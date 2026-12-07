@@ -47,8 +47,14 @@ _STOP = set(
 # --------------------------------------------------------------------------- #
 def _to6(h: str) -> str:
     h = h.lstrip("#").lower()
-    if len(h) == 3:
+    if len(h) == 8:            # #rrggbbaa -> drop alpha
+        h = h[:6]
+    elif len(h) == 4:          # #rgba -> #rrggbb
+        h = "".join(c * 2 for c in h[:3])
+    elif len(h) == 3:          # #rgb -> #rrggbb
         h = "".join(c * 2 for c in h)
+    if len(h) != 6 or any(c not in "0123456789abcdef" for c in h):
+        raise ValueError(f"bad hex colour: {h!r}")
     return "#" + h
 
 
