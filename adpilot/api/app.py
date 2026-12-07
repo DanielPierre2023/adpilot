@@ -108,6 +108,32 @@ def save_settings(payload: dict):
     return {"saved": saved, "cleared": cleared}
 
 
+@app.get("/diag")
+def diag():
+    """Live diagnostics for the store/Convex wiring — no secrets. Reports whether
+    CONVEX_URL is present, whether the store initializes, and whether a live Convex
+    query succeeds (with the error message if not)."""
+    import os as _os
+
+    s = get_settings()
+    out: dict = {
+        "store_backend": s.store_backend,
+        "convex_url_present": bool(s.convex_url or _os.environ.get("CONVEX_URL")),
+    }
+    try:
+        store = get_store()
+        out["store_init"] = "ok"
+        try:
+            n = len(store.list_settings() or {})
+            out["convex_query"] = "ok"
+            out["settings_count"] = n
+        except Exception as e:
+            out["convex_query"] = f"{type(e).__name__}: {str(e)[:220]}"
+    except Exception as e:
+        out["store_init"] = f"{type(e).__name__}: {str(e)[:220]}"
+    return out
+
+
 @app.get("/platforms")
 def platforms():
     return {
