@@ -49,10 +49,10 @@ class Settings:
     video_provider: str = field(default_factory=lambda: _env("ADPILOT_VIDEO_PROVIDER", "template"))
 
     # model names (used when a real provider is selected) ------------------- #
-    openai_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_MODEL", "gpt-4o-mini"))
-    anthropic_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_MODEL", "claude-3-5-sonnet-latest"))
-    gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-2.0-flash"))
-    openrouter_model: str = field(default_factory=lambda: _env("ADPILOT_OPENROUTER_MODEL", "openai/gpt-4o-mini"))
+    openai_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_MODEL", "gpt-6-luna"))
+    anthropic_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_MODEL", "claude-haiku-5-5"))
+    gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-flash-latest"))
+    openrouter_model: str = field(default_factory=lambda: _env("ADPILOT_OPENROUTER_MODEL", "openai/gpt-6-luna"))
     openai_image_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_IMAGE_MODEL", "gpt-image-1"))
 
     # keys (read lazily by providers; kept here only for presence checks) ---- #
