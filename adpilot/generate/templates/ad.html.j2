@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+{% if font_link %}<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="{{ font_link }}" rel="stylesheet">{% endif %}
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:{{ w }}px; height:{{ h }}px; }
+  .stage{
+    position:relative; width:{{ w }}px; height:{{ h }}px; overflow:hidden;
+    display:flex; flex-direction:column; justify-content:space-between;
+    padding:{{ s.pad }}px;
+    background:{{ surface }};
+    color:{{ text }};
+    font-family:{{ font_family }};
+    -webkit-font-smoothing:antialiased;
+  }
+  {% if hero_uri %}
+  .hero{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; }
+  .scrim{ position:absolute; inset:0; z-index:1;
+    background:linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.30) 45%, rgba(0,0,0,.72) 100%); }
+  {% endif %}
+  {% if glow %}
+  .glow{ position:absolute; z-index:0; width:{{ (w*0.9)|int }}px; height:{{ (w*0.9)|int }}px;
+    right:{{ (-w*0.28)|int }}px; top:{{ (-w*0.30)|int }}px; border-radius:50%;
+    background:radial-gradient(circle, {{ accent }}55 0%, transparent 62%); filter:blur({{ (w*0.02)|int }}px); }
+  .glow2{ position:absolute; z-index:0; width:{{ (w*0.7)|int }}px; height:{{ (w*0.7)|int }}px;
+    left:{{ (-w*0.25)|int }}px; bottom:{{ (-w*0.28)|int }}px; border-radius:50%;
+    background:radial-gradient(circle, {{ primary }}44 0%, transparent 60%); filter:blur({{ (w*0.02)|int }}px); }
+  {% endif %}
+  .layer{ position:relative; z-index:2; display:flex; flex-direction:column; height:100%; justify-content:space-between; }
+  .top{ display:flex; align-items:center; gap:{{ (s.pad*0.4)|int }}px; }
+  .brandname{ font-weight:800; font-size:{{ s.brand_px }}px; letter-spacing:.01em; }
+  .logo{ height:{{ (s.brand_px*1.5)|int }}px; width:auto; }
+  .kicker{ text-transform:uppercase; letter-spacing:.18em; font-size:{{ s.kicker_px }}px;
+    font-weight:700; color:{{ accent }}; opacity:.95; }
+  .main{ margin-top:auto; }
+  .rule{ width:{{ (s.headline_px*1.1)|int }}px; height:{{ (s.headline_px*0.10)|int }}px;
+    background:{{ accent }}; border-radius:99px; margin-bottom:{{ (s.pad*0.4)|int }}px; }
+  .headline{ font-weight:800; font-size:{{ s.headline_px }}px; line-height:1.04; letter-spacing:-0.01em;
+    display:-webkit-box; -webkit-line-clamp:{{ s.headline_lines }}; -webkit-box-orient:vertical; overflow:hidden; }
+  .subhead{ margin-top:{{ (s.pad*0.35)|int }}px; font-size:{{ s.subhead_px }}px; line-height:1.3;
+    color:{{ muted }}; font-weight:400; max-width:92%;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .bottom{ display:flex; align-items:center; justify-content:space-between; gap:{{ s.pad }}px;
+    margin-top:{{ (s.pad*0.7)|int }}px; }
+  .cta{ display:inline-block; background:{{ cta_bg }}; color:{{ cta_text }};
+    font-weight:800; font-size:{{ s.cta_px }}px; padding:{{ (s.cta_px*0.8)|int }}px {{ (s.cta_px*1.5)|int }}px;
+    border-radius:{{ (s.cta_px*1.4)|int }}px; letter-spacing:.01em; white-space:nowrap; }
+  .domain{ font-size:{{ (s.cta_px*0.82)|int }}px; color:{{ muted }}; font-weight:600; letter-spacing:.02em; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    {% if hero_uri %}<img class="hero" src="{{ hero_uri }}"><div class="scrim"></div>{% endif %}
+    {% if glow %}<div class="glow"></div><div class="glow2"></div>{% endif %}
+    <div class="layer">
+      <div class="top">
+        {% if logo_uri %}<img class="logo" src="{{ logo_uri }}">{% else %}<span class="brandname">{{ brand_name }}</span>{% endif %}
+      </div>
+      <div class="main">
+        {% if kicker %}<div class="kicker">{{ kicker }}</div>{% endif %}
+        <div class="rule"></div>
+        <div class="headline">{{ headline }}</div>
+        {% if subhead %}<div class="subhead">{{ subhead }}</div>{% endif %}
+        <div class="bottom">
+          <span class="cta">{{ cta }}</span>
+          <span class="domain">{{ domain }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

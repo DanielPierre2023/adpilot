@@ -1,0 +1,250 @@
+[
+  {
+    "brand": "cyprus-lifestyle",
+    "brand_name": "Cyprus Lifestyle",
+    "platform": "meta",
+    "objective": "subscriptions",
+    "variant": "A",
+    "angle": "benefit",
+    "headline": "The island, in full colour",
+    "primary_text": "The island, in full colour \u2014 property, culture and life in Cyprus. Curated guidance for living Cyprus slowly, and well",
+    "description": "Curated guidance for living",
+    "cta": "Subscribe",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/cyprus-lifestyle/meta_square_A.png",
+      "/mnt/attach/outputs/adpilot/samples/cyprus-lifestyle/meta_story_A.png",
+      "/mnt/attach/outputs/adpilot/samples/cyprus-lifestyle/meta_video_A.mp4"
+    ]
+  },
+  {
+    "brand": "cyprus-lifestyle",
+    "brand_name": "Cyprus Lifestyle",
+    "platform": "meta",
+    "objective": "subscriptions",
+    "variant": "B",
+    "angle": "proof",
+    "headline": "The Saturday Letter",
+    "primary_text": "The Saturday Letter: one considered read a week. The island, in full colour \u2014 property, culture and life in Cyprus",
+    "description": "The island, in full colour \u2014",
+    "cta": "Subscribe",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/cyprus-lifestyle/meta_square_B.png",
+      "/mnt/attach/outputs/adpilot/samples/cyprus-lifestyle/meta_story_B.png"
+    ]
+  },
+  {
+    "brand": "cyprus-lifestyle",
+    "brand_name": "Cyprus Lifestyle",
+    "platform": "linkedin",
+    "objective": "subscriptions",
+    "variant": "A",
+    "angle": "benefit",
+    "headline": "The island, in full colour",
+    "primary_text": "The island, in full colour \u2014 property, culture and life in Cyprus. Curated guidance for living Cyprus slowly, and well",
+    "description": "Curated guidance for living Cyprus slowly, and well",
+    "cta": "Subscribe",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/cyprus-lifestyle/linkedin_landscape_A.png"
+    ]
+  },
+  {
+    "brand": "cyprus-lifestyle",
+    "brand_name": "Cyprus Lifestyle",
+    "platform": "linkedin",
+    "objective": "subscriptions",
+    "variant": "B",
+    "angle": "proof",
+    "headline": "The Saturday Letter",
+    "primary_text": "The Saturday Letter: one considered read a week. The island, in full colour \u2014 property, culture and life in Cyprus",
+    "description": "The island, in full colour \u2014 property, culture and life in Cyprus",
+    "cta": "Subscribe",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/cyprus-lifestyle/linkedin_landscape_B.png"
+    ]
+  },
+  {
+    "brand": "add-academy",
+    "brand_name": "ADD Academica",
+    "platform": "meta",
+    "objective": "leads",
+    "variant": "A",
+    "angle": "benefit",
+    "headline": "Build LLMs from Scratch",
+    "primary_text": "Build a real LLM from scratch \u2014 68 lectures, code right in your browser. Master tokenization, attention, transformers",
+    "description": "Master tokenization",
+    "cta": "Sign Up",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/add-academy/meta_square_A.png",
+      "/mnt/attach/outputs/adpilot/samples/add-academy/meta_story_A.png"
+    ]
+  },
+  {
+    "brand": "add-academy",
+    "brand_name": "ADD Academica",
+    "platform": "meta",
+    "objective": "leads",
+    "variant": "B",
+    "angle": "proof",
+    "headline": "Build a real LLM from scratch",
+    "primary_text": "Build a real LLM from scratch \u2014 68 lectures, code right in your browser. Build a real LLM from scratch \u2014 68 lectures, code",
+    "description": "Build a real LLM from scratch",
+    "cta": "Sign Up",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/add-academy/meta_square_B.png",
+      "/mnt/attach/outputs/adpilot/samples/add-academy/meta_story_B.png"
+    ]
+  },
+  {
+    "brand": "add-academy",
+    "brand_name": "ADD Academica",
+    "platform": "tiktok",
+    "objective": "leads",
+    "variant": "A",
+    "angle": "benefit",
+    "headline": "Build LLMs from Scratch",
+    "primary_text": "Build a real LLM from scratch \u2014 68 lectures, code right in your browser. Master tokenization",
+    "description": "Master tokenization, attention, transformers, pretraining & deployment",
+    "cta": "Sign Up",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/add-academy/tiktok_story_A.png",
+      "/mnt/attach/outputs/adpilot/samples/add-academy/tiktok_video_A.mp4"
+    ]
+  },
+  {
+    "brand": "add-academy",
+    "brand_name": "ADD Academica",
+    "platform": "tiktok",
+    "objective": "leads",
+    "variant": "B",
+    "angle": "proof",
+    "headline": "Build a real LLM from scratch",
+    "primary_text": "Build a real LLM from scratch \u2014 68 lectures, code right in your browser. Build a real LLM from",
+    "description": "Build a real LLM from scratch \u2014 68 lectures, code right in your browser",
+    "cta": "Sign Up",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/add-academy/tiktok_story_B.png"
+    ]
+  },
+  {
+    "brand": "add-solutions",
+    "brand_name": "ADD Individual Solutions",
+    "platform": "linkedin",
+    "objective": "leads",
+    "variant": "A",
+    "angle": "benefit",
+    "headline": "Our Vision, Your Way",
+    "primary_text": "Production-grade LLM, ML & GenAI systems \u2014 not throwaway prototypes. Cyprus-based, globally deployed senior engineering team",
+    "description": "Cyprus-based, globally deployed senior engineering team",
+    "cta": "Sign Up",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/add-solutions/linkedin_landscape_A.png",
+      "/mnt/attach/outputs/adpilot/samples/add-solutions/linkedin_square_A.png"
+    ]
+  },
+  {
+    "brand": "add-solutions",
+    "brand_name": "ADD Individual Solutions",
+    "platform": "linkedin",
+    "objective": "leads",
+    "variant": "B",
+    "angle": "proof",
+    "headline": "Production-grade LLM, ML & GenAI systems",
+    "primary_text": "Production-grade LLM, ML & GenAI systems \u2014 not throwaway prototypes. Production-grade LLM, ML & GenAI systems \u2014 not throwaway prototypes",
+    "description": "Production-grade LLM, ML & GenAI systems \u2014 not throwaway prototypes",
+    "cta": "Sign Up",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/add-solutions/linkedin_landscape_B.png",
+      "/mnt/attach/outputs/adpilot/samples/add-solutions/linkedin_square_B.png"
+    ]
+  },
+  {
+    "brand": "add-solutions",
+    "brand_name": "ADD Individual Solutions",
+    "platform": "google",
+    "objective": "leads",
+    "variant": "A",
+    "angle": "benefit",
+    "headline": "Our Vision, Your Way",
+    "primary_text": "Production-grade LLM, ML & GenAI systems \u2014 not throwaway prototypes. Cyprus-based",
+    "description": "Cyprus-based, globally deployed senior engineering team",
+    "cta": "Book a call",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/add-solutions/google_square_A.png"
+    ]
+  },
+  {
+    "brand": "add-solutions",
+    "brand_name": "ADD Individual Solutions",
+    "platform": "google",
+    "objective": "leads",
+    "variant": "B",
+    "angle": "proof",
+    "headline": "Production-grade LLM, ML",
+    "primary_text": "Production-grade LLM, ML & GenAI systems \u2014 not throwaway prototypes. Production-grade LLM",
+    "description": "Production-grade LLM, ML & GenAI systems \u2014 not throwaway prototypes",
+    "cta": "Book a call",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/add-solutions/google_square_B.png"
+    ]
+  },
+  {
+    "brand": "transilvania-times",
+    "brand_name": "Transilvania Times",
+    "platform": "meta",
+    "objective": "traffic",
+    "variant": "A",
+    "angle": "benefit",
+    "headline": "Jurnalism independent",
+    "primary_text": "Independent journalism from the heart of Transylvania. Politics, business and culture \u2014 reported without spin",
+    "description": "Politics, business and culture",
+    "cta": "Learn More",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/transilvania-times/meta_square_A.png"
+    ]
+  },
+  {
+    "brand": "transilvania-times",
+    "brand_name": "Transilvania Times",
+    "platform": "meta",
+    "objective": "traffic",
+    "variant": "B",
+    "angle": "proof",
+    "headline": "Independent journalism from the heart",
+    "primary_text": "Independent journalism from the heart of Transylvania. Independent journalism from the heart of Transylvania",
+    "description": "Independent journalism from",
+    "cta": "Learn More",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/transilvania-times/meta_square_B.png"
+    ]
+  },
+  {
+    "brand": "transilvania-times",
+    "brand_name": "Transilvania Times",
+    "platform": "google",
+    "objective": "traffic",
+    "variant": "A",
+    "angle": "benefit",
+    "headline": "Jurnalism independent",
+    "primary_text": "Independent journalism from the heart of Transylvania. Politics, business and culture \u2014",
+    "description": "Politics, business and culture \u2014 reported without spin",
+    "cta": "Read now",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/transilvania-times/google_landscape_A.png"
+    ]
+  },
+  {
+    "brand": "transilvania-times",
+    "brand_name": "Transilvania Times",
+    "platform": "google",
+    "objective": "traffic",
+    "variant": "B",
+    "angle": "proof",
+    "headline": "Independent journalism from",
+    "primary_text": "Independent journalism from the heart of Transylvania. Independent journalism from the",
+    "description": "Independent journalism from the heart of Transylvania",
+    "cta": "Read now",
+    "files": [
+      "/mnt/attach/outputs/adpilot/samples/transilvania-times/google_landscape_B.png"
+    ]
+  }
+]

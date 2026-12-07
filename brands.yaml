@@ -1,0 +1,139 @@
+# AdPilot brand registry
+# -----------------------------------------------------------------------------
+# One entry per brand/property. These profiles drive copy, creative colours and
+# channel strategy. You can hand-write them (as below) or auto-generate a draft
+# with:  adpilot extract-brand https://yoursite.com --save
+#
+# colors roles: primary | secondary | accent | bg | fg
+# -----------------------------------------------------------------------------
+brands:
+
+  add-solutions:
+    name: ADD Individual Solutions
+    url: https://add-individual-solutions.com
+    tagline: Our Vision, Your Way
+    description: >-
+      Premium AI engineering and web development. Cyprus-based, globally
+      deployed. We build production-grade LLM, machine-learning and generative-AI
+      systems and custom software for teams that need results, not prototypes.
+    audience: Founders, CTOs and product leaders who need production-grade AI and custom software.
+    tone: [expert, premium, precise, forward-looking]
+    value_props:
+      - Production-grade LLM, ML & GenAI systems — not throwaway prototypes
+      - Cyprus-based, globally deployed senior engineering team
+      - Custom AI and web development built around your vision
+      - From AI strategy to shipped deployment, handled end to end
+    products:
+      - LLM & generative-AI development
+      - Machine-learning solutions
+      - Custom web & software development
+      - AI strategy & consulting
+    keywords: [AI engineering, LLM development, generative AI, machine learning, custom software, Cyprus]
+    default_cta: Book a call
+    default_landing_url: https://add-individual-solutions.com
+    languages: [en]
+    currency: EUR
+    colors:
+      - {hex: "#6366F1", role: primary}
+      - {hex: "#22D3EE", role: secondary}
+      - {hex: "#A855F7", role: accent}
+      - {hex: "#0B1120", role: bg}
+      - {hex: "#FFFFFF", role: fg}
+    notes: B2B, high-ticket. Lead with proof and seniority; avoid hype words.
+
+  add-academy:
+    name: ADD Academica
+    url: https://academy.add-individual-solutions.com
+    tagline: Build LLMs from Scratch
+    description: >-
+      An interactive, browser-based course to build large language models from
+      scratch — 68 lectures across 9 stages, 269 runnable code blocks and 59
+      quizzes, in English, Romanian and Greek. Stages 0 & 1 are free forever.
+    audience: Developers and ML engineers who want hands-on transformer and production-AI skills.
+    tone: [practical, encouraging, technical, action-oriented]
+    value_props:
+      - Build a real LLM from scratch — 68 lectures, code right in your browser
+      - Master tokenization, attention, transformers, pretraining & deployment
+      - Stages 0 & 1 free forever — no account required
+      - Finish to unlock deployment-ready GenAI SaaS templates and a certificate
+    products:
+      - "Build LLMs from Scratch (course)"
+      - NeuralForge platform
+      - GenAI SaaS templates
+    keywords: [learn LLM, build LLM from scratch, transformers course, attention mechanism, deploy AI, GenAI course]
+    default_cta: Start Learning
+    default_landing_url: https://academy.add-individual-solutions.com
+    languages: [en, ro, el]
+    currency: EUR
+    colors:
+      - {hex: "#7C3AED", role: primary}
+      - {hex: "#10B981", role: secondary}
+      - {hex: "#22D3EE", role: accent}
+      - {hex: "#0B1120", role: bg}
+      - {hex: "#FFFFFF", role: fg}
+    notes: Free-tier funnel. Push the "free forever, no account" hook hard.
+
+  transilvania-times:
+    name: Transilvania Times
+    url: https://transilvaniatimes.com
+    tagline: Jurnalism independent din inima Transilvaniei
+    description: >-
+      Independent regional journalism from the heart of Transylvania — politics,
+      administration, business, technology, culture, travel and sharp opinion.
+      Romanian first, with an English edition. Free to read, powered by readers.
+    audience: Educated, civically engaged Romanian readers who want independent regional and national reporting.
+    tone: [independent, sharp, credible, civic]
+    value_props:
+      - Independent journalism from the heart of Transylvania
+      - Politics, business and culture — reported without spin
+      - The sharp regional coverage your feed won't give you
+      - Free to read, powered by its readers
+    products:
+      - Independent news
+      - "Newsletter (Buletin informativ)"
+      - Reader support / donations
+    keywords: [stiri Transilvania, jurnalism independent, Transylvania news, Romania news, stiri Cluj]
+    default_cta: Read now
+    default_landing_url: https://transilvaniatimes.com
+    languages: [ro, en]
+    currency: RON
+    colors:
+      - {hex: "#B91C1C", role: primary}
+      - {hex: "#1F2937", role: secondary}
+      - {hex: "#D97706", role: accent}
+      - {hex: "#FFFFFF", role: bg}
+      - {hex: "#111827", role: fg}
+    notes: News brand. Credibility over hype. Romanian copy by default (language ro).
+
+  cyprus-lifestyle:
+    name: Cyprus Lifestyle
+    url: https://cyprus-lifestyle.vercel.app
+    tagline: The island, in full colour
+    description: >-
+      A premium digital magazine covering property, relocation, culture and
+      lifestyle across Cyprus in seven languages. We cover the island the way you
+      would want to live it — slowly, and well.
+    audience: Affluent expats, property buyers, luxury travellers and culturally curious readers moving to or living in Cyprus.
+    tone: [sophisticated, editorial, understated, warm]
+    value_props:
+      - The island, in full colour — property, culture and life in Cyprus
+      - Curated guidance for living Cyprus slowly, and well
+      - Property and relocation intelligence for people moving to Cyprus
+      - "The Saturday Letter: one considered read a week"
+    products:
+      - Digital magazine
+      - Property & relocation guides
+      - "The Saturday Letter (newsletter)"
+      - Membership
+    keywords: [Cyprus lifestyle, Cyprus property, relocate to Cyprus, living in Cyprus, Limassol, Cyprus magazine]
+    default_cta: Read the magazine
+    default_landing_url: https://cyprus-lifestyle.vercel.app
+    languages: [en, el, ro, ar, de, pl, ru]
+    currency: EUR
+    colors:
+      - {hex: "#0E7490", role: primary}
+      - {hex: "#C2905A", role: secondary}
+      - {hex: "#155E75", role: accent}
+      - {hex: "#FAF7F2", role: bg}
+      - {hex: "#1C1917", role: fg}
+    notes: Premium/editorial. Understated, never salesy. Photography-forward.

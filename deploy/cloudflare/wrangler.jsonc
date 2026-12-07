@@ -1,0 +1,20 @@
+{
+  // Cloudflare Worker + Container. The Worker routes /api/adpilot/* to the
+  // container running the FastAPI app (which also renders image/video).
+  "name": "adpilot",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  "containers": [
+    {
+      "class_name": "AdPilotContainer",
+      "image": "../../Dockerfile",         // or build & push to a registry, then set image to that ref
+      "max_instances": 2,
+      "name": "adpilot-api"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "class_name": "AdPilotContainer", "name": "ADPILOT_CONTAINER" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AdPilotContainer"] }]
+  // Set secrets with: wrangler secret put ANTHROPIC_API_KEY  (etc.)
+}

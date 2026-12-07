@@ -1,0 +1,5 @@
+# Creative rendering worker (image + video). Needs Chromium + system ffmpeg.
+-r requirements.txt
+playwright>=1.44
+# after install run:  python -m playwright install chromium
+# and ensure ffmpeg is on PATH:  apt-get install -y ffmpeg   (or brew install ffmpeg)

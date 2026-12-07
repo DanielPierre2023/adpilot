@@ -1,0 +1,63 @@
+"""Default JSON-file store — zero-infrastructure persistence.
+
+Good enough for local runs, demos and small production loads. Swap for a real DB
+by implementing :class:`~adpilot.store.base.Store` (see its docstring).
+"""
+from __future__ import annotations
+
+import json
+import uuid
+from pathlib import Path
+from typing import Optional
+
+from ..config import get_settings
+from ..models import AdSet, Campaign
+from .base import Store
+
+
+class JSONStore(Store):
+    def __init__(self, root: Optional[Path] = None) -> None:
+        self.root = Path(root or get_settings().data_dir)
+        self.campaigns_dir = self.root / "campaigns"
+        self.adsets_dir = self.root / "adsets"
+        self.campaigns_dir.mkdir(parents=True, exist_ok=True)
+        self.adsets_dir.mkdir(parents=True, exist_ok=True)
+
+    # -- campaigns ---------------------------------------------------------- #
+    def save_campaign(self, campaign: Campaign) -> None:
+        path = self.campaigns_dir / f"{campaign.id}.json"
+        path.write_text(campaign.model_dump_json(indent=2), encoding="utf-8")
+
+    def get_campaign(self, campaign_id: str) -> Optional[Campaign]:
+        path = self.campaigns_dir / f"{campaign_id}.json"
+        if not path.exists():
+            return None
+        return Campaign.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def list_campaigns(self, brand: Optional[str] = None) -> list[Campaign]:
+        out = []
+        for p in sorted(self.campaigns_dir.glob("*.json")):
+            c = Campaign.model_validate_json(p.read_text(encoding="utf-8"))
+            if brand is None or c.brand == brand:
+                out.append(c)
+        return out
+
+    # -- ad sets ------------------------------------------------------------ #
+    def save_adset(self, adset: AdSet) -> str:
+        aid = uuid.uuid4().hex[:12]
+        path = self.adsets_dir / f"{adset.brand}_{aid}.json"
+        path.write_text(adset.model_dump_json(indent=2), encoding="utf-8")
+        return aid
+
+    def list_adsets(self, brand: Optional[str] = None) -> list[AdSet]:
+        out = []
+        for p in sorted(self.adsets_dir.glob("*.json")):
+            a = AdSet.model_validate_json(p.read_text(encoding="utf-8"))
+            if brand is None or a.brand == brand:
+                out.append(a)
+        return out
+
+
+def get_store() -> Store:
+    """Return the configured store. Today: JSON. Point this at your DB store."""
+    return JSONStore()

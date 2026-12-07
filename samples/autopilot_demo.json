@@ -1,0 +1,84 @@
+{
+  "launch": [
+    {
+      "platform": "meta",
+      "daily_budget": 24.75,
+      "dry_run": true,
+      "message": "DRY RUN \u2014 nothing was sent to the ad platform.",
+      "campaign_payload": {
+        "name": "[AdPilot] cyprus-lifestyle \u00b7 subscriptions",
+        "objective": "OUTCOME_LEADS",
+        "status": "PAUSED",
+        "special_ad_categories": []
+      },
+      "adset_payload": {
+        "name": "[AdPilot] cyprus-lifestyle \u00b7 adset",
+        "daily_budget": 2475,
+        "billing_event": "IMPRESSIONS",
+        "optimization_goal": "LEAD_GENERATION",
+        "bid_strategy": "LOWEST_COST_WITHOUT_CAP",
+        "targeting": {
+          "geo_locations": {
+            "countries": [
+              "US"
+            ]
+          },
+          "age_min": 18,
+          "age_max": 65
+        },
+        "status": "PAUSED"
+      }
+    },
+    {
+      "platform": "google",
+      "daily_budget": 20.25,
+      "dry_run": true,
+      "message": "DRY RUN \u2014 nothing was sent to the ad platform.",
+      "campaign_payload": {
+        "name": "[AdPilot] cyprus-lifestyle \u00b7 subscriptions",
+        "advertising_channel_type": "SEARCH",
+        "status": "PAUSED",
+        "campaign_budget": "<budget_resource_name>"
+      },
+      "adset_payload": null
+    }
+  ],
+  "optimizer_actions": [
+    {
+      "campaign_id": "166de2f5faf9",
+      "action": "trim",
+      "new_daily_budget": 17.32,
+      "reason": "below half of average (score 1.80 vs avg 6.13)"
+    },
+    {
+      "campaign_id": "2bb740dafac6",
+      "action": "trim",
+      "new_daily_budget": 14.17,
+      "reason": "below half of average (score 1.81 vs avg 6.13)"
+    },
+    {
+      "campaign_id": "a8e8eff77335",
+      "action": "keep",
+      "new_daily_budget": 24.75,
+      "reason": "performing around average"
+    },
+    {
+      "campaign_id": "e7cc1ed3d2d5",
+      "action": "scale",
+      "new_daily_budget": 25.31,
+      "reason": "top performer (score 17.47 vs avg 6.13)"
+    },
+    {
+      "campaign_id": "fab28be32880",
+      "action": "keep",
+      "new_daily_budget": 24.75,
+      "reason": "performing around average"
+    },
+    {
+      "campaign_id": "fb772b67db4a",
+      "action": "trim",
+      "new_daily_budget": 14.17,
+      "reason": "below half of average (score 0.70 vs avg 6.13)"
+    }
+  ]
+}

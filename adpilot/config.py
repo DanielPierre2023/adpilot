@@ -1,0 +1,119 @@
+"""Runtime configuration and brand loading.
+
+All secrets come from the environment (never hard-coded, never read from the
+brand files). Providers are chosen by name so you can run fully offline
+(``echo`` / template renderers) or wire in OpenAI/Anthropic/Meta/etc. by setting
+env vars — no code change required.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+import yaml
+
+from .models import BrandColor, BrandProfile
+
+# Load a .env file if present (optional dependency).
+try:  # pragma: no cover - convenience only
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except Exception:  # pragma: no cover
+    pass
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _env(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+@dataclass
+class Settings:
+    # provider selection ---------------------------------------------------- #
+    llm_provider: str = field(default_factory=lambda: _env("ADPILOT_LLM_PROVIDER", "echo"))
+    # ordered fallback chain, e.g. "anthropic,openai,gemini,openrouter"
+    llm_chain: str = field(default_factory=lambda: _env("ADPILOT_LLM_CHAIN", ""))
+    image_provider: str = field(default_factory=lambda: _env("ADPILOT_IMAGE_PROVIDER", "none"))
+    video_provider: str = field(default_factory=lambda: _env("ADPILOT_VIDEO_PROVIDER", "template"))
+
+    # model names (used when a real provider is selected) ------------------- #
+    openai_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_MODEL", "gpt-4o-mini"))
+    anthropic_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_MODEL", "claude-3-5-sonnet-latest"))
+    gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-2.0-flash"))
+    openrouter_model: str = field(default_factory=lambda: _env("ADPILOT_OPENROUTER_MODEL", "openai/gpt-4o-mini"))
+    openai_image_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_IMAGE_MODEL", "gpt-image-1"))
+
+    # keys (read lazily by providers; kept here only for presence checks) ---- #
+    openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY"))
+    anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
+
+    # persistence ----------------------------------------------------------- #
+    store_backend: str = field(default_factory=lambda: _env("ADPILOT_STORE", "json"))  # json | convex
+    convex_url: str = field(default_factory=lambda: _env("CONVEX_URL"))
+
+    # paths ----------------------------------------------------------------- #
+    data_dir: Path = field(default_factory=lambda: Path(_env("ADPILOT_DATA_DIR", str(ROOT / "data"))))
+    out_dir: Path = field(default_factory=lambda: Path(_env("ADPILOT_OUT_DIR", str(ROOT / "samples"))))
+    brands_file: Path = field(default_factory=lambda: Path(_env("ADPILOT_BRANDS_FILE", str(ROOT / "brands.yaml"))))
+
+    # spend safety rails (see platforms/base.py) ---------------------------- #
+    max_daily_budget: float = field(default_factory=lambda: _env_float("ADPILOT_MAX_DAILY_BUDGET", 50.0))
+    max_total_budget: float = field(default_factory=lambda: _env_float("ADPILOT_MAX_TOTAL_BUDGET", 500.0))
+    live_confirmation_token: str = field(default_factory=lambda: _env("ADPILOT_LIVE_CONFIRM", ""))
+
+    def ensure_dirs(self) -> None:
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+
+
+_settings: Optional[Settings] = None
+
+
+def get_settings() -> Settings:
+    global _settings
+    if _settings is None:
+        _settings = Settings()
+        _settings.ensure_dirs()
+    return _settings
+
+
+# --------------------------------------------------------------------------- #
+# Brand config loading
+# --------------------------------------------------------------------------- #
+def _brand_from_dict(slug: str, raw: dict) -> BrandProfile:
+    colors = [BrandColor(**c) if isinstance(c, dict) else BrandColor(hex=c) for c in raw.get("colors", [])]
+    data = {**raw, "slug": slug, "colors": colors}
+    return BrandProfile(**data)
+
+
+def load_brands(path: Optional[Path] = None) -> dict[str, BrandProfile]:
+    settings = get_settings()
+    path = path or settings.brands_file
+    if not path.exists():
+        return {}
+    with open(path, "r", encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    brands = raw.get("brands", raw)
+    out: dict[str, BrandProfile] = {}
+    for slug, spec in brands.items():
+        out[slug] = _brand_from_dict(slug, spec)
+    return out
+
+
+def get_brand(slug: str) -> BrandProfile:
+    brands = load_brands()
+    if slug not in brands:
+        raise KeyError(f"Unknown brand '{slug}'. Known: {', '.join(brands) or '(none)'}")
+    return brands[slug]
