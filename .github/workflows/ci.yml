@@ -8,4 +8,6 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -r requirements.txt pytest
-      - run: pytest -q
+      # Use `python -m pytest` so the repo root is on sys.path and `import adpilot` works
+      # (bare `pytest` does not add the cwd, which made every test error with ModuleNotFoundError).
+      - run: python -m pytest -q
