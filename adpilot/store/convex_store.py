@@ -76,3 +76,16 @@ class ConvexStore(Store):
 
     def delete_brand(self, slug: str) -> None:
         self.client.mutation("brands:deleteBrand", {"slug": slug})
+
+    # -- settings (API keys etc.) ------------------------------------------- #
+    def get_setting(self, key: str) -> Optional[str]:
+        return self.client.query("settings:getSetting", {"key": key})
+
+    def set_setting(self, key: str, value: str) -> None:
+        self.client.mutation("settings:saveSetting", {"key": key, "value": value})
+
+    def list_settings(self) -> dict:
+        return self.client.query("settings:listSettings", {}) or {}
+
+    def delete_setting(self, key: str) -> None:
+        self.client.mutation("settings:deleteSetting", {"key": key})

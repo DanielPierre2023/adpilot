@@ -51,6 +51,20 @@ class Store(ABC):
     def delete_brand(self, slug: str) -> None:
         raise NotImplementedError("this store does not support dynamic brands")
 
+    # -- settings / secrets (API keys etc., set from the admin UI) ---------- #
+    # Default no-ops so a custom store still works; JSONStore/ConvexStore persist.
+    def get_setting(self, key: str) -> Optional[str]:
+        return None
+
+    def set_setting(self, key: str, value: str) -> None:
+        raise NotImplementedError("this store does not support settings")
+
+    def list_settings(self) -> dict:
+        return {}
+
+    def delete_setting(self, key: str) -> None:
+        pass
+
     # -- metrics ----------------------------------------------------------- #
     def record_metrics(self, campaign_id: str, metrics: Metrics) -> None:
         camp = self.get_campaign(campaign_id)

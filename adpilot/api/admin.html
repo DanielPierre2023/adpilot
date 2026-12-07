@@ -46,6 +46,22 @@
   <h1>AdPilot <span class="muted" style="font-weight:400">· admin</span></h1>
   <p class="sub">Add and manage your projects — with or without a website — and generate ads. No code.</p>
 
+  <!-- SETTINGS / API KEYS ----------------------------------------------- -->
+  <div class="panel">
+    <h2 style="margin-top:0">API keys &amp; settings</h2>
+    <p class="muted" style="margin:0 0 4px;font-size:13px">
+      Paste any one key to switch from built-in template copy to real AI. The same key also
+      powers the pictures and video (one OpenAI <i>or</i> one Google key covers all three).
+      Keys are saved in your private Convex database and used only on the server — they are
+      never shown back to the browser in full.
+    </p>
+    <div id="keyRows"><span class="muted">Loading…</span></div>
+    <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
+      <button onclick="saveSettings()" id="keysBtn">Save keys</button>
+      <span class="muted" id="keysStatus"></span>
+    </div>
+  </div>
+
   <!-- ADD / EDIT -------------------------------------------------------- -->
   <div class="panel">
     <h2 style="margin-top:0" id="formTitle">Add a project</h2>
@@ -223,16 +239,48 @@ async function generate(){
   const out=document.getElementById('g_results'); out.textContent='Generating…';
   try{
     const r=await api('/generate','POST',{brand, platforms, objective, n_variants:2, want_images:false});
-    out.innerHTML = r.variants.map(v=>`<div class="variant">
-      <div class="meta">${v.platform} · variant ${v.ad_copy.variant} · ${v.ad_copy.angle} · ${v.ad_copy.extra&&v.ad_copy.extra.source||''}</div>
-      <b>${v.ad_copy.headline}</b><br>${v.ad_copy.primary_text}<br>
-      <span class="meta">CTA: ${v.ad_copy.cta}</span></div>`).join('');
+    out.innerHTML = r.variants.map(v=>{
+      const c=v.ad_copy, src=(c.extra&&c.extra.source)||'offline';
+      const prov=(c.extra&&c.extra.llm_provider)||'';
+      const badge = src==='llm'
+        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">AI${prov?' · '+prov:''}</span>`
+        : `<span class="pill">template</span>`;
+      return `<div class="variant">
+        <div class="meta">${v.platform} · variant ${c.variant} · ${c.angle} ${badge}</div>
+        <b>${c.headline}</b><br>${c.primary_text}<br>
+        ${c.description?`<span class="meta">${c.description}</span><br>`:''}
+        <span class="meta">CTA: ${c.cta}</span></div>`;
+    }).join('');
   }catch(e){ out.textContent='Generation failed: '+e.message; }
+}
+
+async function loadSettings(){
+  const box=document.getElementById('keyRows');
+  try{
+    const s=await api('/settings');
+    box.innerHTML = Object.entries(s.keys).map(([k,info])=>`
+      <label>${info.label} ${info.set
+        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">set · ${info.hint}</span>`
+        : `<span class="pill">not set</span>`}</label>
+      <input type="password" id="k_${k}" autocomplete="off"
+        placeholder="${info.set?'•••••• (leave blank to keep)':'paste key…'}">`).join('');
+    document.getElementById('keysStatus').textContent =
+      s.has_ai_key ? 'AI is ON — generation uses your key(s).' : 'No key yet — copy runs in template mode.';
+  }catch(e){ box.innerHTML='<span class="muted">Could not load settings.</span>'; }
+}
+async function saveSettings(){
+  const payload={};
+  document.querySelectorAll('[id^="k_"]').forEach(i=>{ const v=i.value.trim(); if(v) payload[i.id.slice(2)]=v; });
+  if(!Object.keys(payload).length){ toast('Paste a key first', true); return; }
+  try{ const r=await api('/settings','POST',payload);
+    toast('Saved ✓ '+(r.saved.join(', ')||'')); await loadSettings(); }
+  catch(e){ toast('Save failed: '+e.message, true); }
 }
 
 // init platform checkboxes
 document.getElementById('g_platforms').innerHTML = PLATFORMS.map(p=>
   `<label class="chip"><input type="checkbox" id="cb_${p}" ${['meta','linkedin'].includes(p)?'checked':''} style="width:auto"> ${p}</label>`).join('');
+loadSettings();
 loadBrands();
 </script>
 </body>

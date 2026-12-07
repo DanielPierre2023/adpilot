@@ -42,6 +42,10 @@ _DEFAULT_BASE = {
     "anthropic": "https://api.anthropic.com/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta",
 }
+# When no explicit ADPILOT_LLM_CHAIN is configured, try every provider and use
+# whichever one has a key (pasted in the admin or set in env). This is what makes
+# "paste any key -> real AI copy" work with zero other configuration.
+_DEFAULT_CHAIN = ["anthropic", "openai", "gemini", "openrouter"]
 
 
 class LLMConfig(BaseModel):
@@ -62,10 +66,10 @@ class LLMConfig(BaseModel):
 
 
 def _env_key(provider: str) -> str:
-    for env in _ENV_KEY.get(provider, ()):
-        if os.environ.get(env):
-            return os.environ[env]
-    return ""
+    # Resolve from the settings store (admin-pasted keys) first, then env.
+    from ..secrets import get_secret
+
+    return get_secret(*_ENV_KEY.get(provider, ()))
 
 
 def _default_model(provider: str, settings: Settings) -> str:
@@ -214,7 +218,10 @@ def _chain_from_env(settings: Settings) -> list[LLMConfig]:
     chain = [p.strip().lower() for p in (settings.llm_chain or "").split(",") if p.strip()]
     if not chain:
         single = (settings.llm_provider or "echo").lower()
-        chain = [] if single in ("echo", "offline", "none", "") else [single]
+        if single and single not in ("echo", "offline", "none"):
+            chain = [single]
+        else:
+            chain = list(_DEFAULT_CHAIN)  # try all; keep whichever has a key
     configs: list[LLMConfig] = []
     for p in chain:
         cfg = LLMConfig(provider=p).resolved(settings)
@@ -250,7 +257,10 @@ def describe_chain(settings: Optional[Settings] = None) -> list[dict]:
     chain = [p.strip().lower() for p in (settings.llm_chain or "").split(",") if p.strip()]
     if not chain:
         single = (settings.llm_provider or "echo").lower()
-        chain = [] if single in ("echo", "offline", "none", "") else [single]
+        if single and single not in ("echo", "offline", "none"):
+            chain = [single]
+        else:
+            chain = list(_DEFAULT_CHAIN)
     out: list[dict] = []
     for p in chain:
         cfg = LLMConfig(provider=p).resolved(settings)

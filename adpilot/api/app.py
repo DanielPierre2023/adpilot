@@ -51,6 +51,63 @@ def providers():
     }
 
 
+# --------------------------------------------------------------------------- #
+# Settings / API keys — pasted in the admin UI, stored in the DB, used at runtime
+# --------------------------------------------------------------------------- #
+# key -> human label shown in the admin. One key often powers copy + images + video.
+SETTING_KEYS: dict[str, str] = {
+    "OPENAI_API_KEY": "OpenAI — copy + images (gpt-image-1) + video (Sora)",
+    "GEMINI_API_KEY": "Google Gemini — copy + images (Imagen) + video (Veo)",
+    "ANTHROPIC_API_KEY": "Anthropic — copy",
+    "OPENROUTER_API_KEY": "OpenRouter — copy (many models, one key)",
+}
+
+
+def _mask(v: str) -> str:
+    if not v:
+        return ""
+    v = str(v)
+    return ("…" + v[-4:]) if len(v) > 4 else "set"
+
+
+@app.get("/settings")
+def get_settings_status():
+    """Which keys are set (masked only — full secrets are never sent to the browser)."""
+    try:
+        raw = get_store().list_settings() or {}
+    except Exception:
+        raw = {}
+    keys = {
+        k: {"label": lbl, "set": bool(raw.get(k)), "hint": _mask(raw.get(k, ""))}
+        for k, lbl in SETTING_KEYS.items()
+    }
+    return {"keys": keys, "has_ai_key": any(raw.get(k) for k in SETTING_KEYS)}
+
+
+@app.post("/settings")
+def save_settings(payload: dict):
+    """Save pasted API keys. Blank or masked values are ignored, so re-saving the
+    form never wipes a key you didn't retype. Send '__clear__' to remove one."""
+    store = get_store()
+    saved, cleared = [], []
+    for k, v in (payload or {}).items():
+        if k not in SETTING_KEYS:
+            continue
+        v = v.strip() if isinstance(v, str) else ""
+        if not v or v.startswith("…"):
+            continue  # untouched / masked placeholder
+        if v == "__clear__":
+            store.delete_setting(k)
+            cleared.append(k)
+            continue
+        store.set_setting(k, v)
+        saved.append(k)
+    from ..secrets import invalidate_secrets_cache
+
+    invalidate_secrets_cache()
+    return {"saved": saved, "cleared": cleared}
+
+
 @app.get("/platforms")
 def platforms():
     return {

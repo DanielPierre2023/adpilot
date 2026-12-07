@@ -81,6 +81,36 @@ class JSONStore(Store):
         if path.exists():
             path.unlink()
 
+    # -- settings ----------------------------------------------------------- #
+    def _settings_path(self) -> Path:
+        return self.root / "settings.json"
+
+    def _load_settings(self) -> dict:
+        p = self._settings_path()
+        if p.exists():
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                return {}
+        return {}
+
+    def get_setting(self, key: str) -> Optional[str]:
+        return self._load_settings().get(key)
+
+    def set_setting(self, key: str, value: str) -> None:
+        data = self._load_settings()
+        data[key] = value
+        self._settings_path().write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    def list_settings(self) -> dict:
+        return self._load_settings()
+
+    def delete_setting(self, key: str) -> None:
+        data = self._load_settings()
+        if key in data:
+            data.pop(key, None)
+            self._settings_path().write_text(json.dumps(data, indent=2), encoding="utf-8")
+
 
 def get_store() -> Store:
     """Return the configured store. Today: JSON. Point this at your DB store."""

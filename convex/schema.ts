@@ -23,4 +23,11 @@ export default defineSchema({
     slug: v.string(),
     data: v.any(),
   }).index("by_slug", ["slug"]),
+
+  // Backend-managed secrets/settings (API keys etc.), pasted in the admin UI and
+  // read server-side. `key` is the name (e.g. OPENAI_API_KEY); `value` the secret.
+  settings: defineTable({
+    key: v.string(),
+    value: v.string(),
+  }).index("by_key", ["key"]),
 });
