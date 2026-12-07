@@ -1,5 +1,6 @@
 # AdPilot container image - SLIM: FastAPI + copy engine + Convex store.
 # No Chromium or ffmpeg (that image was too big for Cloudflare to pull).
+# Convex/config baked in as ENV because the worker's envVars don't reach the container.
 FROM python:3.11-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
@@ -8,5 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir
 COPY adpilot ./adpilot
 COPY brands.yaml ./brands.yaml
 ENV ADPILOT_STORE=convex
+ENV CONVEX_URL=https://coordinated-otter-408.eu-west-1.convex.cloud
+ENV ADPILOT_LLM_CHAIN=anthropic,openai,gemini,openrouter
 EXPOSE 8080
 CMD uvicorn adpilot.api.app:app --host 0.0.0.0 --port 8080
