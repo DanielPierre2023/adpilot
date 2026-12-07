@@ -42,3 +42,27 @@ class OptimizeRequest(BaseModel):
     apply: bool = False
     dry_run: bool = True
     confirm_token: str = ""
+
+
+class BrandUpsert(BaseModel):
+    """Create or update a project/brand — from a URL (auto-extract) or fully manual
+    (for projects that don't have a website yet). All fields optional except that
+    you need either a name or an extractable url."""
+    name: Optional[str] = None
+    slug: Optional[str] = None
+    url: Optional[str] = None
+    extract: bool = False                  # if true and url set, scrape to prefill
+    tagline: Optional[str] = None
+    description: Optional[str] = None
+    audience: Optional[str] = None
+    tone: Optional[list[str]] = None
+    value_props: Optional[list[str]] = None
+    products: Optional[list[str]] = None
+    keywords: Optional[list[str]] = None
+    colors: Optional[list[dict]] = None    # [{"hex": "#0e7490", "role": "primary"}, ...]
+    fonts: Optional[list[str]] = None
+    languages: Optional[list[str]] = None
+    default_cta: Optional[str] = None
+    default_landing_url: Optional[str] = None
+    currency: Optional[str] = None
+    notes: Optional[str] = None

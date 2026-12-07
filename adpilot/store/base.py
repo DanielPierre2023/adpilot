@@ -14,7 +14,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Optional
 
-from ..models import AdSet, Campaign, Metrics
+from ..models import AdSet, BrandProfile, Campaign, Metrics
 
 
 class Store(ABC):
@@ -34,6 +34,22 @@ class Store(ABC):
 
     @abstractmethod
     def list_adsets(self, brand: Optional[str] = None) -> list[AdSet]: ...
+
+    # -- brands (dynamic, runtime-editable) -------------------------------- #
+    # Default no-op implementations so a custom store that only cares about
+    # campaigns/ad sets still works; list_brands() returning [] makes the
+    # yaml+store merge in config.load_brands() a safe no-op.
+    def save_brand(self, brand: BrandProfile) -> None:
+        raise NotImplementedError("this store does not support dynamic brands")
+
+    def get_brand(self, slug: str) -> Optional[BrandProfile]:
+        return None
+
+    def list_brands(self) -> list[BrandProfile]:
+        return []
+
+    def delete_brand(self, slug: str) -> None:
+        raise NotImplementedError("this store does not support dynamic brands")
 
     # -- metrics ----------------------------------------------------------- #
     def record_metrics(self, campaign_id: str, metrics: Metrics) -> None:

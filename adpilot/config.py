@@ -98,17 +98,29 @@ def _brand_from_dict(slug: str, raw: dict) -> BrandProfile:
     return BrandProfile(**data)
 
 
-def load_brands(path: Optional[Path] = None) -> dict[str, BrandProfile]:
+def load_brands(path: Optional[Path] = None, include_store: bool = True) -> dict[str, BrandProfile]:
+    """All brands: the ``brands.yaml`` seed overlaid with brands added at runtime
+    (stored in the DB via the admin UI / API). Stored brands win on slug conflict,
+    so you can add or edit projects — with or without a website — without touching
+    the file. Store access is best-effort: if the DB is unavailable, the yaml seed
+    is still returned."""
     settings = get_settings()
     path = path or settings.brands_file
-    if not path.exists():
-        return {}
-    with open(path, "r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or {}
-    brands = raw.get("brands", raw)
     out: dict[str, BrandProfile] = {}
-    for slug, spec in brands.items():
-        out[slug] = _brand_from_dict(slug, spec)
+    if path.exists():
+        with open(path, "r", encoding="utf-8") as f:
+            raw = yaml.safe_load(f) or {}
+        brands = raw.get("brands", raw)
+        for slug, spec in brands.items():
+            out[slug] = _brand_from_dict(slug, spec)
+    if include_store:
+        try:
+            from .store import get_store
+
+            for b in get_store().list_brands():
+                out[b.slug] = b
+        except Exception:
+            pass  # no DB / offline — yaml seed is enough
     return out
 
 

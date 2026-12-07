@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdPilot — Admin</title>
+<style>
+  :root{ --bg:#0b1120; --panel:#111827; --line:#1f2937; --fg:#e5e7eb; --muted:#94a3b8;
+         --accent:#22d3ee; --accent2:#6366f1; --ok:#10b981; --bad:#ef4444; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:'Inter',system-ui,Arial,sans-serif;
+       line-height:1.45;padding:24px 16px;max-width:1040px;margin:auto}
+  h1{font-size:24px;margin:0 0 2px} h2{font-size:17px;margin:26px 0 12px}
+  .sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+  input,textarea,select{width:100%;background:#0b1322;border:1px solid var(--line);color:var(--fg);
+       border-radius:9px;padding:9px 11px;font-size:14px;font-family:inherit}
+  textarea{min-height:64px;resize:vertical}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .colors{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .colors input[type=color]{height:40px;padding:3px}
+  button{background:var(--accent2);color:#fff;border:0;border-radius:9px;padding:10px 16px;font-weight:700;
+       font-size:14px;cursor:pointer}
+  button:hover{filter:brightness(1.08)} button.ghost{background:#0b1322;border:1px solid var(--line)}
+  button.sm{padding:6px 10px;font-size:12px}
+  button.bad{background:#2a1316;border:1px solid #5b2a2f;color:#fca5a5}
+  .brandcard{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);
+       border-radius:10px;margin-bottom:8px}
+  .brandcard .nm{font-weight:700} .brandcard .u{color:var(--muted);font-size:12px}
+  .pill{font-size:11px;padding:2px 8px;border-radius:99px;background:#0b1322;border:1px solid var(--line);color:var(--muted)}
+  .spacer{flex:1}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0b1322;border:1px solid var(--line);
+       padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;margin:0 8px 8px 0;font-size:13px}
+  .results{white-space:pre-wrap;font-size:13px}
+  .variant{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+  .variant b{color:#fff} .variant .meta{color:var(--muted);font-size:12px}
+  .muted{color:var(--muted)} a{color:var(--accent)}
+  @media(max-width:640px){.row,.row3,.colors{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+  <h1>AdPilot <span class="muted" style="font-weight:400">· admin</span></h1>
+  <p class="sub">Add and manage your projects — with or without a website — and generate ads. No code.</p>
+
+  <!-- ADD / EDIT -------------------------------------------------------- -->
+  <div class="panel">
+    <h2 style="margin-top:0" id="formTitle">Add a project</h2>
+    <div class="row">
+      <div>
+        <label>Project name *</label>
+        <input id="f_name" placeholder="e.g. Turda One">
+      </div>
+      <div>
+        <label>Website URL (optional)</label>
+        <div style="display:flex;gap:8px">
+          <input id="f_url" placeholder="https://… (leave blank if none yet)">
+          <button class="ghost sm" onclick="autofill()" title="Read the site and pre-fill the fields">Auto-fill</button>
+        </div>
+      </div>
+    </div>
+    <label>Tagline</label><input id="f_tagline" placeholder="Short line">
+    <label>Description</label><textarea id="f_description" placeholder="What is it? What does it offer?"></textarea>
+    <label>Target audience</label><input id="f_audience" placeholder="Who is it for?">
+    <div class="row">
+      <div><label>Value propositions (one per line)</label><textarea id="f_valueprops"></textarea></div>
+      <div><label>Products / sections (one per line)</label><textarea id="f_products"></textarea></div>
+    </div>
+    <label>Brand colours</label>
+    <div class="colors">
+      <div><span class="muted" style="font-size:11px">primary</span><input type="color" id="c_primary" value="#6366f1"></div>
+      <div><span class="muted" style="font-size:11px">accent</span><input type="color" id="c_accent" value="#22d3ee"></div>
+      <div><span class="muted" style="font-size:11px">background</span><input type="color" id="c_bg" value="#0b1120"></div>
+      <div><span class="muted" style="font-size:11px">text</span><input type="color" id="c_fg" value="#ffffff"></div>
+    </div>
+    <div class="row3">
+      <div><label>Languages (comma)</label><input id="f_languages" placeholder="en, ro"></div>
+      <div><label>Default call-to-action</label><input id="f_cta" placeholder="Learn more"></div>
+      <div><label>Currency</label><input id="f_currency" placeholder="EUR"></div>
+    </div>
+    <label>Landing URL (optional)</label><input id="f_landing" placeholder="https://…">
+    <label>Notes for the copywriter (optional)</label><input id="f_notes" placeholder="Tone, offers, words to avoid…">
+    <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
+      <button onclick="saveBrand()" id="saveBtn">Save project</button>
+      <button class="ghost" onclick="resetForm()">Clear</button>
+      <span class="muted" id="editHint"></span>
+    </div>
+  </div>
+
+  <!-- PROJECTS ---------------------------------------------------------- -->
+  <h2>Your projects</h2>
+  <div class="panel" id="brandList"><span class="muted">Loading…</span></div>
+
+  <!-- GENERATE ---------------------------------------------------------- -->
+  <h2>Generate ads</h2>
+  <div class="panel">
+    <div class="row">
+      <div><label>Project</label><select id="g_brand"></select></div>
+      <div><label>Objective</label>
+        <select id="g_objective">
+          <option>traffic</option><option>leads</option><option>sales</option>
+          <option>subscriptions</option><option>awareness</option><option>engagement</option>
+        </select>
+      </div>
+    </div>
+    <label>Platforms</label>
+    <div id="g_platforms"></div>
+    <div style="margin-top:12px"><button onclick="generate()" id="genBtn">Generate copy</button>
+      <span class="muted" style="margin-left:8px">(text only — fast; images/video render on the server)</span></div>
+    <div id="g_results" class="results" style="margin-top:14px"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const PLATFORMS = ["meta","google","tiktok","linkedin","x","reddit"];
+let editingSlug = null;
+
+function toast(msg, bad){ const t=document.getElementById('toast'); t.textContent=msg;
+  t.style.borderColor = bad ? 'var(--bad)' : 'var(--line)'; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2600); }
+
+async function api(path, method='GET', body){
+  const opt={method, headers:{'content-type':'application/json'}};
+  if(body) opt.body=JSON.stringify(body);
+  const r=await fetch(path, opt);
+  if(!r.ok){ const t=await r.text(); throw new Error(t||r.status); }
+  return r.status===204 ? null : r.json();
+}
+const lines = el => document.getElementById(el).value.split('\n').map(s=>s.trim()).filter(Boolean);
+const csv   = el => document.getElementById(el).value.split(',').map(s=>s.trim()).filter(Boolean);
+const val   = el => document.getElementById(el).value.trim();
+
+function body(){
+  return {
+    name: val('f_name'), url: val('f_url')||null,
+    tagline: val('f_tagline')||null, description: val('f_description')||null,
+    audience: val('f_audience')||null,
+    value_props: lines('f_valueprops'), products: lines('f_products'),
+    languages: csv('f_languages'), default_cta: val('f_cta')||null,
+    default_landing_url: val('f_landing')||null, currency: val('f_currency')||null,
+    notes: val('f_notes')||null,
+    colors: [
+      {hex: val('c_primary'), role:'primary'}, {hex: val('c_accent'), role:'accent'},
+      {hex: val('c_bg'), role:'bg'}, {hex: val('c_fg'), role:'fg'},
+    ],
+  };
+}
+function fill(b){
+  document.getElementById('f_name').value=b.name||'';
+  document.getElementById('f_url').value=b.url||'';
+  document.getElementById('f_tagline').value=b.tagline||'';
+  document.getElementById('f_description').value=b.description||'';
+  document.getElementById('f_audience').value=b.audience||'';
+  document.getElementById('f_valueprops').value=(b.value_props||[]).join('\n');
+  document.getElementById('f_products').value=(b.products||[]).join('\n');
+  document.getElementById('f_languages').value=(b.languages||[]).join(', ');
+  document.getElementById('f_cta').value=b.default_cta||'';
+  document.getElementById('f_currency').value=b.currency||'';
+  document.getElementById('f_landing').value=b.default_landing_url||'';
+  document.getElementById('f_notes').value=b.notes||'';
+  const byRole={}; (b.colors||[]).forEach(c=>byRole[c.role]=c.hex);
+  if(byRole.primary) document.getElementById('c_primary').value=byRole.primary;
+  if(byRole.accent) document.getElementById('c_accent').value=byRole.accent;
+  if(byRole.bg) document.getElementById('c_bg').value=byRole.bg;
+  if(byRole.fg) document.getElementById('c_fg').value=byRole.fg;
+}
+function resetForm(){ editingSlug=null; document.querySelectorAll('input,textarea').forEach(e=>{if(e.type!=='color')e.value='';});
+  document.getElementById('formTitle').textContent='Add a project';
+  document.getElementById('editHint').textContent=''; document.getElementById('saveBtn').textContent='Save project'; }
+
+async function autofill(){
+  const url=val('f_url'); if(!url){ toast('Enter a URL first', true); return; }
+  toast('Reading '+url+' …');
+  try{ const b=await api('/brands/extract','POST',{url}); fill(b); toast('Pre-filled from the site — review & save'); }
+  catch(e){ toast('Could not read that site', true); }
+}
+async function saveBrand(){
+  if(!val('f_name')){ toast('Project name is required', true); return; }
+  try{
+    if(editingSlug){ await api('/brands/'+editingSlug,'PUT', body()); }
+    else{ await api('/brands','POST', body()); }
+    toast('Saved ✓'); resetForm(); await loadBrands();
+  }catch(e){ toast('Save failed: '+e.message, true); }
+}
+async function editBrand(slug){
+  const b=await api('/brands/'+slug); fill(b); editingSlug=slug;
+  document.getElementById('formTitle').textContent='Edit: '+b.name;
+  document.getElementById('editHint').textContent='editing '+slug;
+  document.getElementById('saveBtn').textContent='Update project';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+async function delBrand(slug){
+  if(!confirm('Delete project "'+slug+'"?')) return;
+  try{ await api('/brands/'+slug,'DELETE'); toast('Deleted'); await loadBrands(); }
+  catch(e){ toast('Delete failed', true); }
+}
+async function loadBrands(){
+  const list=document.getElementById('brandList'); const sel=document.getElementById('g_brand');
+  try{
+    const bs=await api('/brands');
+    if(!bs.length){ list.innerHTML='<span class="muted">No projects yet — add one above.</span>'; }
+    else{
+      list.innerHTML = bs.map(b=>`<div class="brandcard">
+        <div><div class="nm">${b.name}</div><div class="u">${b.url||'<span class=muted>no website</span>'} · <span class="pill">${b.slug}</span></div></div>
+        <div class="spacer"></div>
+        <button class="ghost sm" onclick="editBrand('${b.slug}')">Edit</button>
+        <button class="bad sm" onclick="delBrand('${b.slug}')">Delete</button>
+      </div>`).join('');
+    }
+    sel.innerHTML = bs.map(b=>`<option value="${b.slug}">${b.name}</option>`).join('');
+  }catch(e){ list.innerHTML='<span class="muted">Could not load projects.</span>'; }
+}
+async function generate(){
+  const brand=document.getElementById('g_brand').value;
+  const objective=document.getElementById('g_objective').value;
+  const platforms=PLATFORMS.filter(p=>document.getElementById('cb_'+p).checked);
+  if(!brand){ toast('Add a project first', true); return; }
+  if(!platforms.length){ toast('Pick at least one platform', true); return; }
+  const out=document.getElementById('g_results'); out.textContent='Generating…';
+  try{
+    const r=await api('/generate','POST',{brand, platforms, objective, n_variants:2, want_images:false});
+    out.innerHTML = r.variants.map(v=>`<div class="variant">
+      <div class="meta">${v.platform} · variant ${v.ad_copy.variant} · ${v.ad_copy.angle} · ${v.ad_copy.extra&&v.ad_copy.extra.source||''}</div>
+      <b>${v.ad_copy.headline}</b><br>${v.ad_copy.primary_text}<br>
+      <span class="meta">CTA: ${v.ad_copy.cta}</span></div>`).join('');
+  }catch(e){ out.textContent='Generation failed: '+e.message; }
+}
+
+// init platform checkboxes
+document.getElementById('g_platforms').innerHTML = PLATFORMS.map(p=>
+  `<label class="chip"><input type="checkbox" id="cb_${p}" ${['meta','linkedin'].includes(p)?'checked':''} style="width:auto"> ${p}</label>`).join('');
+loadBrands();
+</script>
+</body>
+</html>

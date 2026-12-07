@@ -18,11 +18,11 @@ from .. import __version__
 from ..config import get_settings, load_brands
 from ..generate import generate_adset
 from ..generate.copy import generate_copy
-from ..models import AdRequest, AdSet, BrandProfile, Objective
+from ..models import AdRequest, AdSet, BrandColor, BrandProfile, Objective, slugify
 from ..platforms.specs import PLATFORM_SPECS
 from ..providers.llm import get_llm
 from ..store import get_store
-from .schemas import ExtractRequest, GenerateRequest, LaunchRequest, OptimizeRequest
+from .schemas import BrandUpsert, ExtractRequest, GenerateRequest, LaunchRequest, OptimizeRequest
 
 app = FastAPI(title="AdPilot", version=__version__,
               description="Your in-house AI marketing team: brand -> ads -> autopilot.")
@@ -85,6 +85,69 @@ def extract(req: ExtractRequest):
         return extract_brand(req.url, sample_image=req.sample_image)
     except Exception as e:
         raise HTTPException(400, f"extraction failed: {e}")
+
+
+def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
+    data = base.model_dump()
+    for f in ("tagline", "description", "audience", "tone", "value_props", "products",
+              "keywords", "fonts", "languages", "default_cta", "default_landing_url",
+              "currency", "notes"):
+        val = getattr(req, f)
+        if val is not None:
+            data[f] = val
+    if req.url:
+        data["url"] = req.url
+    if req.colors is not None:
+        data["colors"] = [BrandColor(**c) for c in req.colors]
+    return BrandProfile(**data)
+
+
+@app.post("/brands", response_model=BrandProfile)
+def create_brand(req: BrandUpsert):
+    """Add a project — from a URL (set extract=true to auto-fill) or fully manual
+    for projects without a website. Persists to the store."""
+    base = None
+    if req.url and req.extract:
+        from ..brand.extractor import extract_brand
+
+        try:
+            base = extract_brand(req.url)
+        except Exception as e:
+            raise HTTPException(400, f"could not read {req.url}: {e}")
+    name = req.name or (base.name if base else None)
+    if not name:
+        raise HTTPException(400, "provide a name, or a url with extract=true")
+    slug = req.slug or (base.slug if base else slugify(name))
+    if base is None:
+        base = BrandProfile(slug=slug, name=name, url=req.url or "")
+    else:
+        base.slug = slug
+        base.name = name
+    brand = _apply_upsert(base, req)
+    get_store().save_brand(brand)
+    return brand
+
+
+@app.put("/brands/{slug}", response_model=BrandProfile)
+def update_brand(slug: str, req: BrandUpsert):
+    """Edit an existing project (merges provided fields onto the current profile)."""
+    current = load_brands().get(slug)
+    if not current:
+        raise HTTPException(404, f"unknown brand '{slug}'")
+    if req.name:
+        current.name = req.name
+    brand = _apply_upsert(current, req)
+    brand.slug = slug
+    get_store().save_brand(brand)
+    return brand
+
+
+@app.delete("/brands/{slug}")
+def delete_brand(slug: str):
+    """Remove a project added via the store. (Seed brands in brands.yaml stay.)"""
+    get_store().delete_brand(slug)
+    still_seeded = slug in load_brands(include_store=False)
+    return {"deleted": slug, "note": "seed brand remains in brands.yaml" if still_seeded else "removed"}
 
 
 @app.post("/generate", response_model=AdSet)
@@ -155,3 +218,22 @@ def optimize(req: OptimizeRequest):
 def campaigns(brand: str | None = None):
     store = get_store()
     return [c.model_dump() for c in store.list_campaigns(brand)]
+
+
+# --------------------------------------------------------------------------- #
+# No-code admin page (served at / and /admin)
+# --------------------------------------------------------------------------- #
+from pathlib import Path as _Path
+
+from fastapi.responses import HTMLResponse as _HTMLResponse
+
+_ADMIN_HTML = _Path(__file__).parent / "admin.html"
+
+
+@app.get("/", response_class=_HTMLResponse)
+@app.get("/admin", response_class=_HTMLResponse)
+def admin_page():
+    try:
+        return _ADMIN_HTML.read_text(encoding="utf-8")
+    except Exception:
+        return "<h1>AdPilot</h1><p>Admin page missing.</p>"

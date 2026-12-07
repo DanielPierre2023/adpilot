@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from ..config import get_settings
-from ..models import AdSet, Campaign
+from ..models import AdSet, BrandProfile, Campaign
 from .base import Store
 
 
@@ -20,8 +20,10 @@ class JSONStore(Store):
         self.root = Path(root or get_settings().data_dir)
         self.campaigns_dir = self.root / "campaigns"
         self.adsets_dir = self.root / "adsets"
+        self.brands_dir = self.root / "brands"
         self.campaigns_dir.mkdir(parents=True, exist_ok=True)
         self.adsets_dir.mkdir(parents=True, exist_ok=True)
+        self.brands_dir.mkdir(parents=True, exist_ok=True)
 
     # -- campaigns ---------------------------------------------------------- #
     def save_campaign(self, campaign: Campaign) -> None:
@@ -56,6 +58,28 @@ class JSONStore(Store):
             if brand is None or a.brand == brand:
                 out.append(a)
         return out
+
+    # -- brands ------------------------------------------------------------- #
+    def save_brand(self, brand: BrandProfile) -> None:
+        path = self.brands_dir / f"{brand.slug}.json"
+        path.write_text(brand.model_dump_json(indent=2), encoding="utf-8")
+
+    def get_brand(self, slug: str) -> Optional[BrandProfile]:
+        path = self.brands_dir / f"{slug}.json"
+        if not path.exists():
+            return None
+        return BrandProfile.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def list_brands(self) -> list[BrandProfile]:
+        out = []
+        for p in sorted(self.brands_dir.glob("*.json")):
+            out.append(BrandProfile.model_validate_json(p.read_text(encoding="utf-8")))
+        return out
+
+    def delete_brand(self, slug: str) -> None:
+        path = self.brands_dir / f"{slug}.json"
+        if path.exists():
+            path.unlink()
 
 
 def get_store() -> Store:

@@ -19,7 +19,7 @@ import os
 from typing import Optional
 
 from ..config import get_settings
-from ..models import AdSet, Campaign
+from ..models import AdSet, BrandProfile, Campaign
 from .base import Store
 
 
@@ -61,3 +61,18 @@ class ConvexStore(Store):
     def list_adsets(self, brand: Optional[str] = None) -> list[AdSet]:
         rows = self.client.query("ads:listAdsets", self._brand_args(brand)) or []
         return [AdSet.model_validate(r) for r in rows]
+
+    # -- brands ------------------------------------------------------------- #
+    def save_brand(self, brand: BrandProfile) -> None:
+        self.client.mutation("brands:saveBrand", {"brand": brand.model_dump(mode="json")})
+
+    def get_brand(self, slug: str) -> Optional[BrandProfile]:
+        row = self.client.query("brands:getBrand", {"slug": slug})
+        return BrandProfile.model_validate(row) if row else None
+
+    def list_brands(self) -> list[BrandProfile]:
+        rows = self.client.query("brands:listBrands", {}) or []
+        return [BrandProfile.model_validate(r) for r in rows]
+
+    def delete_brand(self, slug: str) -> None:
+        self.client.mutation("brands:deleteBrand", {"slug": slug})
