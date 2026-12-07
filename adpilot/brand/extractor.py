@@ -128,9 +128,96 @@ def _assign_palette(hexes: list[str], theme_color: Optional[str], og_color: Opti
 
 
 # --------------------------------------------------------------------------- #
+# Stronger colour extraction — read the real design system, not raw frequency
+# --------------------------------------------------------------------------- #
+def _fetch_css(soup: BeautifulSoup, base_url: str, timeout: int = 6, max_files: int = 4, cap: int = 180000) -> str:
+    """Pull the site's actual stylesheets + inline <style> so we see where brand
+    colours are really defined (CSS variables, button/header/link colours)."""
+    chunks: list[str] = []
+    for link in soup.find_all("link", href=True):
+        rels = [r.lower() for r in (link.get("rel") or [])]
+        href = link["href"]
+        if "stylesheet" not in rels and not href.lower().split("?")[0].endswith(".css"):
+            continue
+        try:
+            r = requests.get(urljoin(base_url, href), headers={"User-Agent": _UA}, timeout=timeout)
+            if r.ok and r.text:
+                chunks.append(r.text[:cap])
+        except Exception:
+            pass
+        if len(chunks) >= max_files:
+            break
+    for st in soup.find_all("style"):
+        chunks.append(st.get_text()[:cap])
+    return "\n".join(chunks)
+
+
+def _candidate_colors(blob: str, soup: BeautifulSoup) -> dict:
+    """Weighted hex candidates: theme-color and brand CSS variables rank highest,
+    then colours applied to elements, then raw frequency as a weak tiebreaker."""
+    weights: dict[str, float] = {}
+
+    def add(h: str, w: float) -> None:
+        try:
+            h6 = _to6(h)
+        except Exception:
+            return
+        weights[h6] = weights.get(h6, 0.0) + w
+
+    tc = _meta(soup, attrs={"name": "theme-color"})
+    if tc:
+        m = _HEX_RE.search(tc)
+        if m:
+            add(m.group(0), 12)
+    for m in re.finditer(r"(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\b", blob):
+        name = m.group(1).lower()
+        add(m.group(2), 8 if re.search(r"primary|brand|accent|main|theme|secondary|cta|link|button", name) else 3)
+    for m in re.finditer(r"(?:background(?:-color)?|[;{]\s*color|border(?:-color)?|fill|stroke)\s*:\s*(#[0-9a-fA-F]{3,8})\b", blob):
+        add(m.group(1), 1.2)
+    for h in _HEX_RE.findall(blob):
+        add(h, 0.15)
+    return weights
+
+
+def _rank_palette(weights: dict, og_color: Optional[str] = None) -> list[BrandColor]:
+    items = sorted(weights.items(), key=lambda kv: kv[1], reverse=True)
+    brand = [h for h, _ in items if not _is_greyish(h) and 22 < _luminance(h) < 235]
+    primary = brand[0] if brand else (og_color or "#2bb3c0")
+    accent = None
+    for h in brand[1:]:
+        if _to6(h) != _to6(primary) and abs(_luminance(h) - _luminance(primary)) > 8:
+            accent = h
+            break
+    darks = sorted([h for h, _ in items if _luminance(h) < 55], key=_luminance)
+    lights = sorted([h for h, _ in items if _luminance(h) > 210], key=_luminance, reverse=True)
+    pal = [BrandColor(hex=primary, role="primary")]
+    if accent:
+        pal.append(BrandColor(hex=accent, role="accent"))
+    pal.append(BrandColor(hex=(darks[0] if darks else "#0b1120"), role="bg"))
+    pal.append(BrandColor(hex=(lights[0] if lights else "#ffffff"), role="fg"))
+    return pal
+
+
+def _llm_colors(data: dict) -> list[BrandColor]:
+    """Turn the LLM's chosen palette into role-tagged BrandColors (validated)."""
+    c = data.get("colors") if isinstance(data, dict) else None
+    if not isinstance(c, dict):
+        return []
+    out: list[BrandColor] = []
+    for role, key in (("primary", "primary"), ("accent", "accent"), ("bg", "background"), ("fg", "text")):
+        v = c.get(key)
+        if isinstance(v, str) and _HEX_RE.match(v.strip()):
+            out.append(BrandColor(hex=_to6(v.strip()), role=role))
+    return out
+
+
+# --------------------------------------------------------------------------- #
 # Text helpers
 # --------------------------------------------------------------------------- #
 def _meta(soup: BeautifulSoup, **attrs) -> Optional[str]:
+    # allow both _meta(soup, property="og:x") and _meta(soup, attrs={"name": "x"})
+    if "attrs" in attrs and isinstance(attrs["attrs"], dict):
+        attrs = attrs["attrs"]
     tag = soup.find("meta", attrs=attrs)
     if tag and tag.get("content"):
         return tag["content"].strip()
@@ -175,13 +262,18 @@ _ANALYZE_SYSTEM = (
 )
 
 
-def _llm_analyze(site_text: str, name: str, url: str, router) -> Optional[dict]:
+def _llm_analyze(site_text: str, name: str, url: str, router,
+                 candidate_hexes: Optional[list] = None) -> Optional[dict]:
     if not site_text.strip():
         return None
+    cands = ", ".join(candidate_hexes or []) or "(none detected)"
     user = f"""Analyze this company from its website and return a brand brief for ad generation.
 
 COMPANY: {name}
 URL: {url}
+
+CANDIDATE BRAND COLOURS found on the site (hex, most prominent first):
+{cands}
 
 WEBSITE CONTENT:
 \"\"\"
@@ -197,10 +289,12 @@ Return ONLY JSON with exactly these keys:
   "value_props": ["4-6 SPECIFIC benefits/differentiators, concrete to this company"],
   "products": ["the real products / services / sections they offer"],
   "keywords": ["6-10 ad-targeting keywords"],
-  "notes": "copywriter guidance: what to emphasize, proof points, offers, claims/words to avoid"
-}}"""
+  "notes": "copywriter guidance: what to emphasize, proof points, offers, claims/words to avoid",
+  "colors": {{"primary": "#rrggbb", "accent": "#rrggbb", "background": "#rrggbb", "text": "#rrggbb"}}
+}}
+For "colors": choose the brand's REAL primary and accent from the candidate list (ignore plain grey/black/white that are just UI chrome); "background" should be the brand's dark shade (or its real page background) and "text" a high-contrast colour. Always valid #rrggbb hex."""
     try:
-        data = router.chat_json(_ANALYZE_SYSTEM, user, max_tokens=1400)
+        data = router.chat_json(_ANALYZE_SYSTEM, user, max_tokens=1500)
         return data if isinstance(data, dict) else None
     except Exception:
         return None
@@ -247,19 +341,17 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
                 nav_labels.append(t)
     products = list(dict.fromkeys(nav_labels))[:8]
 
-    # --- colours ---------------------------------------------------------- #
-    theme_color = _meta(soup, attrs={"name": "theme-color"})
-    cssvar_hexes = _CSSVAR_RE.findall(html)
-    all_hexes = Counter(_to6(h) for h in _HEX_RE.findall(html))
-    # prefer CSS-variable colours, then most frequent, ignoring pure black/white noise
-    ranked = [h for h, _ in all_hexes.most_common(40)]
-    candidate_hexes = list(dict.fromkeys([_to6(h) for h in cssvar_hexes] + ranked))
-
+    # --- colours (from the real design system: stylesheets, CSS vars, theme) --- #
+    css_blob = html + "\n" + _fetch_css(soup, final_url)
+    weights = _candidate_colors(css_blob, soup)
     og_image = _meta(soup, property="og:image")
     if og_image:
         og_image = urljoin(final_url, og_image)
     og_color = _dominant_from_image(og_image) if (sample_image and og_image) else None
-    colors = _assign_palette(candidate_hexes, theme_color, og_color)
+    if og_color:
+        weights[_to6(og_color)] = weights.get(_to6(og_color), 0.0) + 4
+    colors = _rank_palette(weights, og_color)
+    _color_candidates = [h for h, _ in sorted(weights.items(), key=lambda kv: kv[1], reverse=True)][:12]
 
     # --- fonts ------------------------------------------------------------ #
     fonts: list[str] = []
@@ -280,6 +372,17 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
         if "logo" in hint and img.get("src"):
             logo_url = urljoin(final_url, img["src"])
             break
+    if not logo_url:
+        # fall back to the apple-touch-icon / favicon — usually the logo mark
+        apple = icon = None
+        for link in soup.find_all("link", href=True):
+            rels = " ".join(link.get("rel") or []).lower()
+            if "apple-touch-icon" in rels and not apple:
+                apple = link["href"]
+            elif ("icon" in rels or "mask-icon" in rels) and not icon:
+                icon = link["href"]
+        if apple or icon:
+            logo_url = urljoin(final_url, apple or icon)
 
     # --- language --------------------------------------------------------- #
     lang = (soup.html.get("lang") if soup.html and soup.html.get("lang") else "en").split("-")[0]
@@ -298,7 +401,7 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
         except Exception:
             router = None
         if router is not None:
-            data = _llm_analyze(_visible_text(soup), name, final_url, router) or {}
+            data = _llm_analyze(_visible_text(soup), name, final_url, router, _color_candidates) or {}
 
             def _s(key, fb):
                 v = data.get(key)
@@ -316,6 +419,9 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
             products = _l("products", products)
             keywords = _l("keywords", keywords)
             notes = _s("notes", None)
+            llm_pal = _llm_colors(data)
+            if llm_pal:
+                colors = llm_pal
 
     return BrandProfile(
         slug=slugify(name),
