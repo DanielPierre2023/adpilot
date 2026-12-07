@@ -1,0 +1,19 @@
+name: deploy-convex
+on:
+  push:
+    branches: [main]
+    paths: ["convex/**"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+        working-directory: convex
+      - run: npx convex deploy -y
+        working-directory: convex
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
