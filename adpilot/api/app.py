@@ -173,8 +173,8 @@ def extract(req: ExtractRequest):
 def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
     data = base.model_dump()
     for f in ("tagline", "description", "audience", "tone", "value_props", "products",
-              "keywords", "fonts", "languages", "default_cta", "default_landing_url",
-              "currency", "notes"):
+              "keywords", "fonts", "logo_url", "hero_image_url", "languages",
+              "default_cta", "default_landing_url", "currency", "notes"):
         val = getattr(req, f)
         if val is not None:
             data[f] = val
@@ -238,22 +238,29 @@ def generate(req: GenerateRequest):
     b = load_brands().get(req.brand)
     if not b:
         raise HTTPException(404, f"unknown brand '{req.brand}'")
-    router = get_llm(configs=req.llm) if req.llm else None
-    try:
-        return generate_adset(b, req, llm=router)
-    except Exception:
-        # rendering unavailable (e.g. serverless) — fall back to copy-only
-        copies = generate_copy(b, req.platforms, req.objective, req.n_variants, req.language, llm=router)
-        adset = AdSet(brand=b.slug, objective=req.objective)
-        from ..models import AdVariant
+    router = get_llm(configs=req.llm)  # per-request keys, else stored/env chain
+    copies = generate_copy(b, req.platforms, req.objective, req.n_variants, req.language, llm=router)
+    adset = AdSet(brand=b.slug, objective=req.objective)
+    from ..models import AdVariant
 
-        for platform, variants in copies.items():
-            for c in variants:
-                adset.variants.append(AdVariant(
-                    id=f"{b.slug}-{platform.value}-{c.variant}",
-                    platform=platform, objective=req.objective, ad_copy=c,
-                ))
-        return adset
+    compose = None
+    if req.want_images:
+        try:
+            from ..generate.compose import compose_data_uri as compose
+        except Exception:
+            compose = None
+
+    for platform, variants in copies.items():
+        for c in variants:
+            v = AdVariant(id=f"{b.slug}-{platform.value}-{c.variant}",
+                          platform=platform, objective=req.objective, ad_copy=c)
+            if compose is not None:
+                try:
+                    c.extra["image"] = compose(b, c)
+                except Exception as e:
+                    c.extra["image_error"] = str(e)[:150]
+            adset.variants.append(v)
+    return adset
 
 
 @app.post("/autopilot/launch")

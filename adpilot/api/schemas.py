@@ -61,6 +61,8 @@ class BrandUpsert(BaseModel):
     keywords: Optional[list[str]] = None
     colors: Optional[list[dict]] = None    # [{"hex": "#0e7490", "role": "primary"}, ...]
     fonts: Optional[list[str]] = None
+    logo_url: Optional[str] = None
+    hero_image_url: Optional[str] = None
     languages: Optional[list[str]] = None
     default_cta: Optional[str] = None
     default_landing_url: Optional[str] = None

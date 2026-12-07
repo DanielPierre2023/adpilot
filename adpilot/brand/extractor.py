@@ -147,9 +147,70 @@ def _keywords_from_text(texts: list[str], limit: int = 10) -> list[str]:
 
 
 # --------------------------------------------------------------------------- #
+# LLM marketing analysis — read the site like a strategist, fill rich fields
+# --------------------------------------------------------------------------- #
+def _visible_text(soup: BeautifulSoup, limit: int = 6000) -> str:
+    """Readable content text for the LLM: title, meta, headings, list items, paragraphs."""
+    s = BeautifulSoup(str(soup), "html.parser")
+    for tag in s(["script", "style", "noscript", "svg", "header", "footer"]):
+        tag.decompose()
+    parts: list[str] = []
+    if s.title and s.title.string:
+        parts.append("TITLE: " + s.title.string.strip())
+    desc = _meta(s, attrs={"name": "description"}) or _meta(s, property="og:description")
+    if desc:
+        parts.append("META: " + desc)
+    for tag in s.find_all(["h1", "h2", "h3", "li", "p"]):
+        t = tag.get_text(" ", strip=True)
+        if t and len(t) > 2:
+            parts.append(t)
+    return "\n".join(dict.fromkeys(parts))[:limit]
+
+
+_ANALYZE_SYSTEM = (
+    "You are a senior brand strategist and direct-response performance marketer. "
+    "You study a company's website and produce a precise, usable brand brief for generating ads. "
+    "Be specific and concrete to THIS company — never generic filler. Ground every point in the "
+    "content provided; make sensible inferences but do not invent facts."
+)
+
+
+def _llm_analyze(site_text: str, name: str, url: str, router) -> Optional[dict]:
+    if not site_text.strip():
+        return None
+    user = f"""Analyze this company from its website and return a brand brief for ad generation.
+
+COMPANY: {name}
+URL: {url}
+
+WEBSITE CONTENT:
+\"\"\"
+{site_text}
+\"\"\"
+
+Return ONLY JSON with exactly these keys:
+{{
+  "description": "1-2 sentences: what the company actually does and for whom",
+  "tagline": "a short brand tagline, <= 8 words",
+  "audience": "the ideal customer, specific",
+  "tone": ["3-5 adjectives for the brand voice"],
+  "value_props": ["4-6 SPECIFIC benefits/differentiators, concrete to this company"],
+  "products": ["the real products / services / sections they offer"],
+  "keywords": ["6-10 ad-targeting keywords"],
+  "notes": "copywriter guidance: what to emphasize, proof points, offers, claims/words to avoid"
+}}"""
+    try:
+        data = router.chat_json(_ANALYZE_SYSTEM, user, max_tokens=1400)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+# --------------------------------------------------------------------------- #
 # Main entry point
 # --------------------------------------------------------------------------- #
-def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15) -> BrandProfile:
+def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
+                  llm=None, use_llm: bool = True) -> BrandProfile:
     if not urlparse(url).scheme:
         url = "https://" + url
 
@@ -224,6 +285,37 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15) -> 
     lang = (soup.html.get("lang") if soup.html and soup.html.get("lang") else "en").split("-")[0]
 
     keywords = _keywords_from_text([description, tagline] + headings)
+    audience: Optional[str] = None
+    tone: list[str] = []
+    notes: Optional[str] = None
+
+    # --- LLM marketing analysis: rich, company-specific fields ------------- #
+    if use_llm:
+        try:
+            from ..providers.llm import get_llm
+
+            router = llm if llm is not None else get_llm()
+        except Exception:
+            router = None
+        if router is not None:
+            data = _llm_analyze(_visible_text(soup), name, final_url, router) or {}
+
+            def _s(key, fb):
+                v = data.get(key)
+                return v.strip() if isinstance(v, str) and v.strip() else fb
+
+            def _l(key, fb):
+                v = data.get(key)
+                return [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) and v else fb
+
+            description = _s("description", description)
+            tagline = _s("tagline", tagline)
+            audience = _s("audience", None)
+            tone = _l("tone", [])
+            value_props = _l("value_props", value_props)
+            products = _l("products", products)
+            keywords = _l("keywords", keywords)
+            notes = _s("notes", None)
 
     return BrandProfile(
         slug=slugify(name),
@@ -231,8 +323,8 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15) -> 
         url=final_url,
         tagline=tagline or None,
         description=description or None,
-        audience=None,
-        tone=[],
+        audience=audience,
+        tone=tone,
         value_props=value_props,
         products=products,
         keywords=keywords,
@@ -242,4 +334,5 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15) -> 
         hero_image_url=og_image,
         languages=[lang],
         default_landing_url=final_url,
+        notes=notes,
     )

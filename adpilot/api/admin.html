@@ -99,6 +99,11 @@
     </div>
     <label>Landing URL (optional)</label><input id="f_landing" placeholder="https://…">
     <label>Notes for the copywriter (optional)</label><input id="f_notes" placeholder="Tone, offers, words to avoid…">
+    <div class="row">
+      <div><label>Logo URL (auto-filled from your site)</label><input id="f_logo" placeholder="https://…/logo.png"></div>
+      <div><label>Brand tone (comma)</label><input id="f_tone" placeholder="confident, warm, expert"></div>
+    </div>
+    <div id="logoPrev"></div>
     <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
       <button onclick="saveBrand()" id="saveBtn">Save project</button>
       <button class="ghost" onclick="resetForm()">Clear</button>
@@ -124,8 +129,8 @@
     </div>
     <label>Platforms</label>
     <div id="g_platforms"></div>
-    <div style="margin-top:12px"><button onclick="generate()" id="genBtn">Generate copy</button>
-      <span class="muted" style="margin-left:8px">(text only — fast; images/video render on the server)</span></div>
+    <div style="margin-top:12px"><button onclick="generate()" id="genBtn">Generate ads</button>
+      <span class="muted" style="margin-left:8px">copy + a branded image per variant, from your colours &amp; logo</span></div>
     <div id="g_results" class="results" style="margin-top:14px"></div>
   </div>
 
@@ -159,6 +164,8 @@ function body(){
     languages: csv('f_languages'), default_cta: val('f_cta')||null,
     default_landing_url: val('f_landing')||null, currency: val('f_currency')||null,
     notes: val('f_notes')||null,
+    logo_url: val('f_logo')||null,
+    tone: csv('f_tone'),
     colors: [
       {hex: val('c_primary'), role:'primary'}, {hex: val('c_accent'), role:'accent'},
       {hex: val('c_bg'), role:'bg'}, {hex: val('c_fg'), role:'fg'},
@@ -178,6 +185,10 @@ function fill(b){
   document.getElementById('f_currency').value=b.currency||'';
   document.getElementById('f_landing').value=b.default_landing_url||'';
   document.getElementById('f_notes').value=b.notes||'';
+  document.getElementById('f_logo').value=b.logo_url||'';
+  document.getElementById('f_tone').value=(b.tone||[]).join(', ');
+  document.getElementById('logoPrev').innerHTML = b.logo_url
+    ? `<img src="${b.logo_url}" alt="logo" style="max-height:46px;margin-top:8px;background:#fff;border-radius:6px;padding:4px">` : '';
   const byRole={}; (b.colors||[]).forEach(c=>byRole[c.role]=c.hex);
   if(byRole.primary) document.getElementById('c_primary').value=byRole.primary;
   if(byRole.accent) document.getElementById('c_accent').value=byRole.accent;
@@ -238,15 +249,18 @@ async function generate(){
   if(!platforms.length){ toast('Pick at least one platform', true); return; }
   const out=document.getElementById('g_results'); out.textContent='Generating…';
   try{
-    const r=await api('/generate','POST',{brand, platforms, objective, n_variants:2, want_images:false});
+    out.textContent='Generating copy + branded images…';
+    const r=await api('/generate','POST',{brand, platforms, objective, n_variants:2, want_images:true});
     out.innerHTML = r.variants.map(v=>{
       const c=v.ad_copy, src=(c.extra&&c.extra.source)||'offline';
       const prov=(c.extra&&c.extra.llm_provider)||'';
+      const img=(c.extra&&c.extra.image)||'';
       const badge = src==='llm'
         ? `<span class="pill" style="color:var(--ok);border-color:#14532d">AI${prov?' · '+prov:''}</span>`
         : `<span class="pill">template</span>`;
       return `<div class="variant">
         <div class="meta">${v.platform} · variant ${c.variant} · ${c.angle} ${badge}</div>
+        ${img?`<img src="${img}" alt="ad" style="width:100%;max-width:420px;border-radius:10px;margin:10px 0;display:block">`:''}
         <b>${c.headline}</b><br>${c.primary_text}<br>
         ${c.description?`<span class="meta">${c.description}</span><br>`:''}
         <span class="meta">CTA: ${c.cta}</span></div>`;

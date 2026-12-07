@@ -148,27 +148,34 @@ def _google_rsa(brand: BrandProfile) -> dict:
 # --------------------------------------------------------------------------- #
 def _llm_prompt(brand: BrandProfile, spec: PlatformSpec, objective: Objective, n: int, language: str) -> tuple[str, str]:
     system = (
-        "You are a world-class direct-response performance marketer and copywriter. "
-        "You write concise, high-CTR ad copy tailored to each platform and objective. "
-        "You never exceed character limits. You match the brand's tone exactly."
+        "You are a world-class direct-response performance marketer. You write scroll-stopping, "
+        "SPECIFIC ad copy that sounds like a real brand — never generic AI filler. You ground every "
+        "line in the brief's real value props, products and proof. You BAN empty buzzwords such as: "
+        "cutting-edge, unlock, elevate, seamless, take it to the next level, in today's world, "
+        "game-changer, revolutionize, empower, synergy, best-in-class. You match the brand's voice "
+        "and never exceed the character limits."
     )
-    user = f"""Write {n} distinct ad variants for {spec.label}.
+    user = f"""Write {n} distinct, high-CTR ad variants for {spec.label}.
 
 BRAND: {brand.name}
 TAGLINE: {brand.tagline or ''}
-DESCRIPTION: {brand.description or ''}
-AUDIENCE: {brand.audience or ''}
-TONE: {', '.join(brand.tone) or 'professional'}
-VALUE PROPS: {' | '.join(brand.value_props)}
-PRODUCTS: {', '.join(brand.products)}
+WHAT THEY DO: {brand.description or ''}
+AUDIENCE: {brand.audience or 'infer from the brief'}
+VOICE/TONE: {', '.join(brand.tone) or 'confident, specific, human'}
+REAL VALUE PROPS: {' | '.join(brand.value_props) or '(use the description)'}
+PRODUCTS/SERVICES: {', '.join(brand.products) or ''}
 OBJECTIVE: {objective.value}
-LANGUAGE: write ALL copy in '{language}'.
-{('EXTRA NOTES: ' + brand.notes) if brand.notes else ''}
+LANGUAGE: write ALL copy natively in '{language}'.
+{('COPYWRITER NOTES (follow these): ' + brand.notes) if brand.notes else ''}
 
-LIMITS (characters, hard): headline<={spec.copy.headline or 60}, primary_text<={spec.copy.primary_text or 200}, description<={spec.copy.description or 90}.
-Allowed CTAs: {', '.join(spec.ctas)}.
+RULES:
+- Be concrete and specific to THIS company — name real benefits, not vague promises.
+- Lead with the customer's outcome. One clear idea per variant.
+- Sound human and on-brand, not like an AI. No clichés (see banned list).
+- Hard character limits: headline<={spec.copy.headline or 60}, primary_text<={spec.copy.primary_text or 200}, description<={spec.copy.description or 90}.
+- Allowed CTAs only: {', '.join(spec.ctas)}.
+- Each variant uses a DIFFERENT angle: benefit, proof, offer, curiosity, how-to.
 
-Each variant must use a different angle (benefit / proof / offer / curiosity / how-to).
 Return ONLY JSON: {{"variants":[{{"angle","headline","primary_text","description","cta"}}]}}"""
     return system, user
 
