@@ -45,7 +45,8 @@ class Settings:
     llm_provider: str = field(default_factory=lambda: _env("ADPILOT_LLM_PROVIDER", "echo"))
     # ordered fallback chain, e.g. "anthropic,openai,gemini,openrouter"
     llm_chain: str = field(default_factory=lambda: _env("ADPILOT_LLM_CHAIN", ""))
-    image_provider: str = field(default_factory=lambda: _env("ADPILOT_IMAGE_PROVIDER", "none"))
+    # "auto" = use OpenAI images whenever an OpenAI key is available; "none" to disable.
+    image_provider: str = field(default_factory=lambda: _env("ADPILOT_IMAGE_PROVIDER", "auto"))
     video_provider: str = field(default_factory=lambda: _env("ADPILOT_VIDEO_PROVIDER", "template"))
 
     # model names (used when a real provider is selected) ------------------- #

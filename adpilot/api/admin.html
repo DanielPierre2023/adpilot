@@ -77,10 +77,12 @@
       never shown back to the browser in full.
     </p>
     <div id="keyRows"><span class="muted">Loading…</span></div>
-    <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
+    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <button onclick="saveSettings()" id="keysBtn">Save keys</button>
+      <button class="ghost" onclick="testKeys()" id="testBtn">Test my keys</button>
       <span class="muted" id="keysStatus"></span>
     </div>
+    <div id="keyTest" style="margin-top:10px"></div>
   </div>
 
   <!-- BUILD FROM URL — the hero action ---------------------------------- -->
@@ -164,7 +166,7 @@
     <label>Platforms</label>
     <div id="g_platforms"></div>
     <div style="margin-top:12px"><button onclick="generate()" id="genBtn">Generate ads</button>
-      <span class="muted" style="margin-left:8px">copy + a branded image per variant, from your colours &amp; logo</span></div>
+      <span class="muted" style="margin-left:8px">real AI photo (gpt-image-1) when your OpenAI key is set, branded graphic otherwise</span></div>
     <div id="g_results" class="results" style="margin-top:14px"></div>
   </div>
 
@@ -320,18 +322,24 @@ async function generate(){
   if(!platforms.length){ toast('Pick at least one platform', true); return; }
   const out=document.getElementById('g_results'); out.textContent='Generating…';
   try{
-    out.textContent='Generating copy + branded images…';
+    out.textContent='Generating copy + AI photos… (real AI images can take ~30s)';
     const r=await api('/generate','POST',{brand, platforms, objective, n_variants:2, want_images:true});
     out.innerHTML = r.variants.map(v=>{
       const c=v.ad_copy, src=(c.extra&&c.extra.source)||'offline';
       const prov=(c.extra&&c.extra.llm_provider)||'';
       const img=(c.extra&&c.extra.image)||'';
+      const imgsrc=(c.extra&&c.extra.image_source)||'';
+      const imgerr=(c.extra&&c.extra.image_error)||'';
       const badge = src==='llm'
-        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">AI${prov?' · '+prov:''}</span>`
-        : `<span class="pill">template</span>`;
+        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">AI copy${prov?' · '+prov:''}</span>`
+        : `<span class="pill">template copy</span>`;
+      const imgbadge = imgsrc==='openai'
+        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">AI photo</span>`
+        : (imgsrc?`<span class="pill">branded graphic</span>`:'');
       return `<div class="variant">
-        <div class="meta">${v.platform} · variant ${c.variant} · ${c.angle} ${badge}</div>
+        <div class="meta">${v.platform} · variant ${c.variant} · ${c.angle} ${badge} ${imgbadge}</div>
         ${img?`<img src="${img}" alt="ad" style="width:100%;max-width:420px;border-radius:10px;margin:10px 0;display:block">`:''}
+        ${imgerr?`<div class="meta" style="color:#fca5a5">AI image note: ${imgerr}</div>`:''}
         <b>${c.headline}</b><br>${c.primary_text}<br>
         ${c.description?`<span class="meta">${c.description}</span><br>`:''}
         <span class="meta">CTA: ${c.cta}</span></div>`;
@@ -360,6 +368,29 @@ async function saveSettings(){
   try{ const r=await api('/settings','POST',payload);
     toast('Saved ✓ '+(r.saved.join(', ')||'')); await loadSettings(); }
   catch(e){ toast('Save failed: '+e.message, true); }
+}
+async function testKeys(){
+  const box=document.getElementById('keyTest');
+  box.innerHTML='<span class="muted">Testing your keys live — calling each provider… (a few seconds)</span>';
+  try{
+    const r=await api('/diag/llm');
+    const copy=r.copy||{}, img=r.image||{};
+    let html='';
+    if(copy.status==='no_key'){ html+='<div class="muted">'+(copy.detail||'No AI key set.')+'</div>'; }
+    else{
+      html+='<div style="margin-bottom:4px"><b>Copy (text):</b> '+(copy.working
+        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">working · ${copy.working}</span>`
+        : `<span class="pill" style="color:#fca5a5;border-color:#5b2a2f">none working</span>`)+'</div>';
+      (copy.providers||[]).forEach(p=>{
+        html+=`<div class="meta" style="margin:2px 0">${p.ok?'✅':'❌'} ${p.provider} (${p.model})`+
+              (p.error?` — <span style="color:#fca5a5">${p.error}</span>`:'')+'</div>';
+      });
+    }
+    html+='<div style="margin-top:8px"><b>AI photos:</b> '+(img.ready
+      ? `<span class="pill" style="color:var(--ok);border-color:#14532d">ready · ${img.model||'gpt-image-1'}</span>`
+      : `<span class="pill">off — paste an OpenAI key</span>`)+'</div>';
+    box.innerHTML=html;
+  }catch(e){ box.innerHTML='<span style="color:#fca5a5">Test failed: '+e.message+'</span>'; }
 }
 
 // init platform checkboxes

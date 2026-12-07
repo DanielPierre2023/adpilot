@@ -134,6 +134,51 @@ def diag():
     return out
 
 
+@app.get("/diag/llm")
+def diag_llm():
+    """Live key test. Tries one tiny copy call per configured provider and reports
+    which one actually answers — with the REAL error for any that fail (so an
+    OpenAI key that's rejected shows why instead of silently going offline). Also
+    reports whether AI images are ready. No secrets are returned."""
+    from ..providers.llm import _chain_from_env, build_client
+
+    s = get_settings()
+    out: dict = {"copy": {}, "image": {}}
+
+    chain = _chain_from_env(s)  # only providers that have a key + model
+    if not chain:
+        out["copy"] = {"status": "no_key", "detail": "No AI key set — paste one above and save."}
+    else:
+        results, working = [], None
+        for cfg in chain:
+            row = {"provider": cfg.provider, "model": cfg.model}
+            try:
+                data = build_client(cfg).chat_json("Return JSON.", 'Reply with {"ok":true}.', max_tokens=40)
+                row["ok"] = isinstance(data, (dict, list))
+                if row["ok"] and working is None:
+                    working = cfg.provider
+            except Exception as e:
+                row["ok"] = False
+                row["error"] = f"{type(e).__name__}: {str(e)[:220]}"
+            results.append(row)
+        out["copy"] = {"status": "ok" if working else "all_failed", "working": working, "providers": results}
+
+    try:
+        from ..providers.images import get_image_provider
+
+        prov = get_image_provider()
+        out["image"] = {
+            "provider": prov.name,
+            "ready": prov.name != "none",
+            "model": s.openai_image_model if prov.name == "openai" else None,
+            "note": "AI photos ON — paste an OpenAI key to use gpt-image-1."
+            if prov.name == "none" else "AI photos ready (gpt-image-1).",
+        }
+    except Exception as e:
+        out["image"] = {"provider": "error", "ready": False, "error": f"{type(e).__name__}: {str(e)[:220]}"}
+    return out
+
+
 @app.get("/platforms")
 def platforms():
     return {
@@ -233,6 +278,34 @@ def delete_brand(slug: str):
     return {"deleted": slug, "note": "seed brand remains in brands.yaml" if still_seeded else "removed"}
 
 
+def _image_prompt(brand: BrandProfile, copy) -> str:
+    """A photorealistic ad-image brief built from the brand + this variant's angle.
+    Deliberately asks for NO text/logos in the image — the headline, CTA and logo
+    are added by the branded layer, and models render baked-in text badly."""
+    bits = []
+    if brand.description:
+        bits.append(brand.description)
+    if brand.products:
+        bits.append("Offerings: " + ", ".join(brand.products[:4]))
+    if brand.audience:
+        bits.append("For: " + brand.audience)
+    tone = ", ".join(brand.tone[:4]) if brand.tone else "premium, trustworthy, modern"
+    scene = (copy.headline or brand.tagline or brand.name).strip()
+    try:
+        primary, accent = brand.primary_color, brand.accent_color
+    except Exception:
+        primary = accent = ""
+    return (
+        f"Professional, photorealistic advertising photograph for {brand.name}. "
+        f"{' '.join(bits)}. "
+        f"Creative concept inspired by the line: \"{scene}\". "
+        f"High-end commercial photography, natural lighting, clean composition with "
+        f"generous negative space, shallow depth of field. "
+        f"Brand colours {primary} and {accent} present as subtle environmental accents. "
+        f"Mood: {tone}. Absolutely no text, words, letters, logos or watermarks in the image."
+    )
+
+
 @app.post("/generate", response_model=AdSet)
 def generate(req: GenerateRequest):
     b = load_brands().get(req.brand)
@@ -243,6 +316,7 @@ def generate(req: GenerateRequest):
     adset = AdSet(brand=b.slug, objective=req.objective)
     from ..models import AdVariant
 
+    # Branded fallback composer (Pillow) — always available, no API key.
     compose = None
     if req.want_images:
         try:
@@ -250,13 +324,43 @@ def generate(req: GenerateRequest):
         except Exception:
             compose = None
 
+    # Real AI photos (gpt-image-1) — ON whenever an OpenAI key is available.
+    # Capped per request (each image costs money + ~15s) so /generate stays snappy;
+    # remaining variants get the branded graphic. Raise ADPILOT_MAX_AI_IMAGES to taste.
+    import base64 as _b64
+    import os as _os
+
+    img_provider = None
+    ai_budget = 0
+    if req.want_images:
+        try:
+            from ..providers.images import get_image_provider
+
+            img_provider = get_image_provider()
+            if img_provider.name != "none":
+                ai_budget = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "1")))
+        except Exception:
+            img_provider = None
+
     for platform, variants in copies.items():
         for c in variants:
             v = AdVariant(id=f"{b.slug}-{platform.value}-{c.variant}",
                           platform=platform, objective=req.objective, ad_copy=c)
-            if compose is not None:
+            made_ai = False
+            if img_provider is not None and img_provider.name != "none" and ai_budget > 0:
+                try:
+                    raw = img_provider.generate(_image_prompt(b, c), 1024, 1024)
+                    if raw:
+                        c.extra["image"] = "data:image/png;base64," + _b64.b64encode(raw).decode()
+                        c.extra["image_source"] = img_provider.name
+                        made_ai = True
+                        ai_budget -= 1
+                except Exception as e:
+                    c.extra["image_error"] = f"{type(e).__name__}: {str(e)[:160]}"
+            if not made_ai and compose is not None:
                 try:
                     c.extra["image"] = compose(b, c)
+                    c.extra.setdefault("image_source", "branded")
                 except Exception as e:
                     c.extra["image_error"] = str(e)[:150]
             adset.variants.append(v)

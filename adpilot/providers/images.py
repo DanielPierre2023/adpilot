@@ -38,7 +38,15 @@ class OpenAIImageProvider:
 
     def __init__(self, settings: Settings):
         self.model = settings.openai_image_model
-        self.key = settings.openai_api_key or os.environ.get("OPENAI_API_KEY", "")
+        # Resolve the key the SAME way copy does: admin-pasted key in the Convex
+        # store first, then env. (Previously this read env only, so a key pasted
+        # in the admin never powered images.)
+        try:
+            from ..secrets import get_secret
+
+            self.key = get_secret("OPENAI_API_KEY")
+        except Exception:
+            self.key = settings.openai_api_key or os.environ.get("OPENAI_API_KEY", "")
         if not self.key:
             raise RuntimeError("OPENAI_API_KEY is not set")
 
@@ -77,9 +85,24 @@ class OpenAIImageProvider:
         return None
 
 
+def _openai_key_available(settings: Settings) -> bool:
+    try:
+        from ..secrets import get_secret
+
+        if get_secret("OPENAI_API_KEY"):
+            return True
+    except Exception:
+        pass
+    return bool(settings.openai_api_key or os.environ.get("OPENAI_API_KEY", ""))
+
+
 def get_image_provider(settings: Optional[Settings] = None) -> ImageProvider:
     settings = settings or get_settings()
-    provider = (settings.image_provider or "none").lower()
+    provider = (settings.image_provider or "auto").lower()
+    # "auto" (the default): turn AI images ON whenever an OpenAI key is available
+    # — so pasting your GPT key in the admin is all it takes.
+    if provider in ("auto", "default"):
+        return OpenAIImageProvider(settings) if _openai_key_available(settings) else NullImageProvider()
     if provider in ("", "none", "off"):
         return NullImageProvider()
     if provider == "openai":
