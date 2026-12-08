@@ -117,7 +117,19 @@ def _load_logo(url: Optional[str], max_px: int):
     return out
 
 
-def compose_ad(brand: BrandProfile, copy: AdCopy, size=(1080, 1080)) -> Image.Image:
+def _domain(url: Optional[str]) -> str:
+    if not url:
+        return ""
+    try:
+        from urllib.parse import urlparse
+
+        n = urlparse(url if "//" in url else "//" + url).netloc or url
+        return n.replace("www.", "")
+    except Exception:
+        return url
+
+
+def compose_ad(brand: BrandProfile, copy: AdCopy, size=(1080, 1080), link: Optional[str] = None) -> Image.Image:
     W, H = size
     accent, bg, bg2, fg, mute = _palette(brand)
     img = Image.new("RGB", (W, H), bg)
@@ -175,7 +187,98 @@ def compose_ad(brand: BrandProfile, copy: AdCopy, size=(1080, 1080)) -> Image.Im
     d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=int(14 * scale), fill=accent)
     cta_fg = (20, 24, 28) if _lum(accent) > 150 else (255, 255, 255)
     d.text((bx + int(34 * scale), by + int(22 * scale)), cta + "  →", font=f_cta, fill=cta_fg)
+    dom = _domain(link or brand.default_landing_url or brand.url)
+    if dom:
+        d.text((bx + bw + int(22 * scale), by + int(26 * scale)), dom, font=f_cta, fill=mute)
 
+    return img
+
+
+# --------------------------------------------------------------------------- #
+# Compose the branded layer OVER an AI photo — "AI scene + designed type". This
+# is what turns a bare generated photo into a finished, on-brand ad: the headline,
+# logo, CTA and the link are laid onto the image with a legibility scrim, at the
+# platform's exact size. This is the creative you actually publish.
+# --------------------------------------------------------------------------- #
+def _cover(img: Image.Image, W: int, H: int) -> Image.Image:
+    """Resize + center-crop a photo to fill WxH (like CSS background-size: cover)."""
+    iw, ih = img.size
+    scale = max(W / max(iw, 1), H / max(ih, 1))
+    nw, nh = max(W, int(iw * scale + 0.5)), max(H, int(ih * scale + 0.5))
+    img = img.resize((nw, nh), Image.LANCZOS)
+    left, top = (nw - W) // 2, (nh - H) // 2
+    return img.crop((left, top, left + W, top + H))
+
+
+def _scrim(base: Image.Image, brand_bg) -> Image.Image:
+    """A brand-tinted gradient darkening the bottom (for the copy) and a soft top
+    wash (for the logo), so text is always legible over any photo."""
+    W, H = base.size
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    r, g, b = _mix(brand_bg, (0, 0, 0), 0.45)
+    start = int(H * 0.40)
+    for y in range(start, H):
+        t = (y - start) / max(1, H - start)
+        ld.line([(0, y), (W, y)], fill=(r, g, b, int(240 * (t ** 1.25))))
+    top_h = int(H * 0.16)
+    for y in range(top_h):
+        t = 1 - y / max(1, top_h)
+        ld.line([(0, y), (W, y)], fill=(0, 0, 0, int(95 * t)))
+    return Image.alpha_composite(base.convert("RGBA"), layer).convert("RGB")
+
+
+def compose_over_photo(brand: BrandProfile, copy: AdCopy, photo: Image.Image,
+                       size=(1080, 1350), link: Optional[str] = None) -> Image.Image:
+    W, H = size
+    accent, bg, _bg2, _fg, _mute = _palette(brand)
+    img = _scrim(_cover(photo.convert("RGB"), W, H), bg)
+    d = ImageDraw.Draw(img)
+    scale = W / 1080.0
+    M = int(W * 0.066)
+    white, sub_c = (255, 255, 255), (223, 227, 232)
+
+    f_kick = _font("Inter-SemiBold.otf", int(24 * scale))
+    f_head = _font("Poppins-Bold.ttf", int(70 * scale))
+    f_sub = _font("Inter-Regular.otf", int(31 * scale))
+    f_cta = _font("Inter-SemiBold.otf", int(28 * scale))
+
+    head_lines = _wrap(d, copy.headline or brand.name, f_head, W - 2 * M)[:3]
+    sub_lines = _wrap(d, copy.primary_text or copy.description or "", f_sub, W - 2 * M)[:3]
+    lh_head, lh_sub, bh = int(82 * scale), int(44 * scale), int(74 * scale)
+    block = len(head_lines) * lh_head + int(12 * scale) + len(sub_lines) * lh_sub + int(28 * scale) + bh
+    y = H - M - block
+
+    # kicker (brand sections / tagline), in the accent colour, above the headline
+    kick = " · ".join(p.upper() for p in (brand.products or brand.keywords or [])[:3]) or (brand.tagline or "").upper()
+    if kick:
+        d.text((M, y - int(42 * scale)), kick[:64], font=f_kick, fill=_mix(accent, white, 0.25))
+
+    for ln in head_lines:
+        d.text((M, y), ln, font=f_head, fill=white)
+        y += lh_head
+    y += int(12 * scale)
+    for ln in sub_lines:
+        d.text((M, y), ln, font=f_sub, fill=sub_c)
+        y += lh_sub
+    y += int(28 * scale)
+
+    # CTA pill + destination link
+    cta = copy.cta or brand.default_cta or "Learn more"
+    bw = int(d.textlength(cta, font=f_cta)) + int(84 * scale)
+    d.rounded_rectangle([M, y, M + bw, y + bh], radius=int(14 * scale), fill=accent)
+    cta_fg = (20, 24, 28) if _lum(accent) > 150 else (255, 255, 255)
+    d.text((M + int(32 * scale), y + int(21 * scale)), cta + "  →", font=f_cta, fill=cta_fg)
+    dom = _domain(link or brand.default_landing_url or brand.url)
+    if dom:
+        d.text((M + bw + int(22 * scale), y + int(24 * scale)), dom, font=f_cta, fill=white)
+
+    # logo / wordmark, top-left over the soft top scrim
+    logo = _load_logo(brand.logo_url, int(120 * scale))
+    if logo is not None:
+        img.paste(logo, (M, M), logo)
+    else:
+        d.text((M, M), (brand.name or "BRAND")[:28], font=_font("Poppins-Bold.ttf", int(30 * scale)), fill=white)
     return img
 
 
@@ -185,5 +288,19 @@ def to_data_uri(img: Image.Image) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def compose_data_uri(brand: BrandProfile, copy: AdCopy, size=(1080, 1080)) -> str:
-    return to_data_uri(compose_ad(brand, copy, size))
+def compose_data_uri(brand: BrandProfile, copy: AdCopy, size=(1080, 1080), link: Optional[str] = None) -> str:
+    return to_data_uri(compose_ad(brand, copy, size, link))
+
+
+def render_creative(brand: BrandProfile, copy: AdCopy, photo_bytes: Optional[bytes] = None,
+                    size=(1080, 1350), link: Optional[str] = None) -> str:
+    """The finished creative as a data URI: the AI photo with the branded layer
+    composed on top when a photo is given, else the branded graphic. Either way the
+    headline, logo, CTA and link are baked into the image at the platform size."""
+    if photo_bytes:
+        try:
+            photo = Image.open(io.BytesIO(photo_bytes)).convert("RGB")
+            return to_data_uri(compose_over_photo(brand, copy, photo, size, link))
+        except Exception:
+            pass
+    return to_data_uri(compose_ad(brand, copy, size, link))

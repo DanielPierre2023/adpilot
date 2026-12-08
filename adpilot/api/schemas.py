@@ -21,6 +21,9 @@ class GenerateRequest(AdRequest):
     # Optional category/product focus (e.g. "The Saturday Letter") so a campaign
     # targets one section of the brand rather than the brand as a whole.
     focus: Optional[str] = None
+    # Language to write in. None -> the brand's own primary language (so a Romanian
+    # paper gets Romanian ads, not English).
+    language: Optional[str] = None
 
 
 class LaunchRequest(BaseModel):

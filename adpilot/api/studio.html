@@ -92,6 +92,7 @@
   .pillx.ok2{background:#EEF2FF;color:#4F46E5}
   .card .plat .role{color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0}
   .card .tags{font-size:11.5px;color:var(--accent);font-weight:500;margin:-4px 0 10px;line-height:1.5;word-break:break-word}
+  .card .linkline{font-size:11.5px;color:var(--muted);margin:-2px 0 10px;word-break:break-all}
   .bizrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
   .bizrow .bl{flex:none;width:118px;font-size:12px;color:var(--muted);font-weight:600}
   .bizrow .bv{flex:1;min-width:0;font-size:13px;color:var(--ink);word-break:break-word}
@@ -216,6 +217,9 @@
         <div class="fld"><div class="k">Variants (angles)</div>
           <select class="pick" id="g_n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
         </div>
+        <div class="fld"><div class="k">Language</div>
+          <select class="pick" id="g_lang"></select>
+        </div>
         <div class="sp"></div>
         <div class="cost" id="g_cost"></div>
         <button class="btn pri editor-up" id="genBtn" onclick="doGenerate()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Generate</button>
@@ -312,6 +316,7 @@
 // value = backend Platform enum; label = what the user sees. "meta" = Instagram + Facebook.
 const PLATFORMS=[{v:'meta',l:'Instagram / Facebook'},{v:'tiktok',l:'TikTok'},{v:'linkedin',l:'LinkedIn'},{v:'google',l:'Google'},{v:'x',l:'X'}];
 const DEFPLATS=["meta"];
+const LANGS={en:'English',ro:'Română',el:'Ελληνικά',de:'Deutsch',fr:'Français',es:'Español',it:'Italiano',ar:'العربية',pl:'Polski',ru:'Русский',pt:'Português',nl:'Nederlands',tr:'Türkçe'};
 let brands=[], current=null, category="Brand", selPlats=new Set(DEFPLATS), extracted=null;
 let currentUser=null, authMode='login', _authCfg={open_signup:true};
 const COST_PER_IMG=0.07;
@@ -370,6 +375,8 @@ function renderBrand(){
   const cats=['Brand'].concat((b.products||[]).slice(0,5));
   document.getElementById('catTabs').innerHTML=cats.map(c=>`<a class="${c===category?'on':''}" onclick="setCat('${c.replace(/'/g,"\\'")}')">${c}</a>`).join('');
   document.getElementById('crumb').innerHTML='Studio / <b>'+b.name+'</b>';
+  const langs=(b.languages&&b.languages.length?b.languages:['en']);
+  document.getElementById('g_lang').innerHTML=langs.map((l,i)=>`<option value="${l}"${i===0?' selected':''}>${LANGS[l]||l}</option>`).join('');
   renderPlats(); updateCost();
   document.getElementById('results').innerHTML='';
   document.getElementById('rSub').textContent='Pick platforms and hit Generate.';
@@ -398,7 +405,7 @@ async function doGenerate(){
   res.innerHTML=Array(Math.min(plats.length*n,6)).fill('<div class="skeleton"></div>').join('');
   [document.getElementById('genBtn'),document.getElementById('topGen')].forEach(b=>b.disabled=true);
   try{
-    const r=await api('/generate','POST',{brand:current.slug,platforms:plats,objective:document.getElementById('g_obj').value,n_variants:n,want_images:true,focus:category==='Brand'?null:category});
+    const r=await api('/generate','POST',{brand:current.slug,platforms:plats,objective:document.getElementById('g_obj').value,n_variants:n,want_images:true,focus:category==='Brand'?null:category,language:document.getElementById('g_lang').value});
     renderResults(r.variants||[]);
   }catch(e){ res.innerHTML=`<div class="empty" style="color:#B91C1C">Generation failed: ${e.message}</div>`; }
   finally{ [document.getElementById('genBtn'),document.getElementById('topGen')].forEach(b=>b.disabled=false); document.getElementById('rTitle').textContent='Your creatives'; }
@@ -419,8 +426,9 @@ function renderResults(vs){
     const comp=warns.length?`<span class="pillx warn" title="${esc(warns.join(' · '))}">⚠ ${warns.length} to review</span>`:`<span class="pillx ok2">✓ voice check</span>`;
     const tags=x.hashtags||[];
     const tagline=tags.length?`<div class="tags">${tags.map(esc).join(' ')}</div>`:'';
+    const linkline=x.link?`<div class="linkline">→ ${esc(x.link)}${x.language?(' · '+esc(String(x.language).toUpperCase())):''}</div>`:'';
     const role=x.funnel_role?` · <span class="role">${esc(x.funnel_role)}</span>`:'';
-    window.__imgs=window.__imgs||{}; window.__imgs[i]={img,text:`${c.headline}\n\n${c.primary_text}\n\nCTA: ${c.cta}${tags.length?'\n\n'+tags.join(' '):''}`,name:current.slug+'-'+v.platform+'-'+c.variant};
+    window.__imgs=window.__imgs||{}; window.__imgs[i]={img,text:`${c.headline}\n\n${c.primary_text}\n\nCTA: ${c.cta}${x.link?'\nLink: '+x.link:''}${tags.length?'\n\n'+tags.join(' '):''}`,name:current.slug+'-'+v.platform+'-'+c.variant};
     return `<div class="card">
       <div class="imgwrap">${x.angle?`<span class="angle">${ANG[x.angle]||x.angle}</span>`:''}${img?`<img src="${img}">`:'<span style="color:#888;font-size:13px">no image</span>'}</div>
       <div class="body">
@@ -428,6 +436,7 @@ function renderResults(vs){
         <div class="hl">${esc(c.headline)}</div>
         <div class="pt">${esc(c.primary_text)}</div>
         ${tagline}
+        ${linkline}
         <div class="meta">${x.source==='llm'?`<span class="pillx ai">AI copy${x.llm_provider?' · '+String(x.llm_provider).split(':')[0]:''}</span>`:'<span class="pillx">template copy</span>'}${imgpill}${costpill}${comp}${cerr}</div>
         <div class="acts">
           <div class="a" onclick="dl(${i})"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</div>

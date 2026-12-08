@@ -514,21 +514,27 @@ def generate(req: GenerateRequest):
     # is grounded in it, not the brand in general. "Brand" / none -> brand level.
     cat = (req.focus or "").strip() or None
     cat_brief = None
+    link = b.default_landing_url or b.url or None
     if cat and cat.lower() != "brand":
         try:
-            from ..brand.category import category_brief
+            from ..brand.category import category_brief, category_url
 
             cat_brief = category_brief(b.url, cat)
+            cu = category_url(b.url, cat)
+            if cu:
+                link = cu                         # link the ad to that section
         except Exception:
             cat_brief = None
 
-    # Branded fallback composer (Pillow) — always available, no API key.
-    compose = None
-    if req.want_images:
-        try:
-            from ..generate.compose import compose_data_uri as compose
-        except Exception:
-            compose = None
+    # Language: write natively in the brand's own language unless one is requested.
+    # (An English ad for a Romanian paper is exactly the bug this fixes.)
+    lang = (req.language or "").strip() or (b.languages[0] if b.languages else "en")
+
+    # Finished creative: the AI photo with the branded layer (headline, logo, CTA,
+    # link) composed ON TOP — "AI scene + designed type" — at the platform size.
+    from ..generate.compose import render_creative
+
+    CREATIVE_SIZE = (1080, 1350)
 
     # Real AI photos — multi-provider failover (GPT Image 2 -> Google Nano Banana),
     # one bespoke scene per variant. Images-first: a real photo per variant up to a
@@ -556,7 +562,7 @@ def generate(req: GenerateRequest):
     ai_made, ai_cost = 0, 0.0
     for platform in req.platforms:
         concepts = direct_campaign(
-            b, platform, req.objective, req.n_variants, req.language,
+            b, platform, req.objective, req.n_variants, lang,
             category=cat, category_brief=cat_brief, router=router,
         )
         for concept in concepts:
@@ -565,9 +571,12 @@ def generate(req: GenerateRequest):
                 "angle": concept["angle"],
                 "funnel_role": concept["funnel_role"],
                 "scene": concept["scene"],
+                "language": lang,
             }
             if cat:
                 extra["category"] = cat
+            if link:
+                extra["link"] = link
             if concept.get("hashtags"):
                 extra["hashtags"] = concept["hashtags"]
             if concept.get("llm_provider"):
@@ -576,7 +585,7 @@ def generate(req: GenerateRequest):
                 platform=platform, headline=concept["headline"],
                 primary_text=concept["primary_text"], description=concept["description"],
                 cta=concept["cta"], angle=concept["angle"], variant=concept["variant"],
-                language=req.language, extra=extra,
+                language=lang, extra=extra,
             )
             warns = check_copy(b, c)
             if warns:
@@ -590,9 +599,10 @@ def generate(req: GenerateRequest):
                 errs = []
                 for prov in providers:                # try each engine; first success wins
                     try:
-                        raw = prov.generate(prompt, 1024, 1024)
+                        raw = prov.generate(prompt, 1024, 1536)      # portrait 4:5 scene
                         if raw:
-                            c.extra["image"] = "data:image/png;base64," + _b64.b64encode(raw).decode()
+                            # compose the branded layer (headline/logo/CTA/link) ONTO the photo
+                            c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
                             c.extra["image_source"] = prov.name
                             c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, "medium"), 3)
                             made_ai = True
@@ -604,9 +614,9 @@ def generate(req: GenerateRequest):
                         errs.append(f"{prov.name}: {type(e).__name__}: {str(e)[:110]}")
                 if not made_ai and errs:
                     c.extra["image_error"] = " | ".join(errs)
-            if not made_ai and compose is not None:
+            if not made_ai:
                 try:
-                    c.extra["image"] = compose(b, c)
+                    c.extra["image"] = render_creative(b, c, photo_bytes=None, size=CREATIVE_SIZE, link=link)
                     c.extra.setdefault("image_source", "branded")
                     c.extra.setdefault("image_cost_usd", 0.0)
                     if cap_limited and providers:

@@ -94,3 +94,28 @@ def category_brief(brand_url: Optional[str], category: Optional[str], *, timeout
 
     _cache[ck] = (time.time() + _TTL, brief)
     return brief
+
+
+_url_cache: dict[str, tuple[float, Optional[str]]] = {}
+
+
+def category_url(brand_url: Optional[str], category: Optional[str], *, timeout: int = 12) -> Optional[str]:
+    """The on-site URL for `category` (so an ad links to that section / newsletter),
+    or None. Cached; never raises."""
+    if not brand_url or not category or category.strip().lower() in ("", "brand"):
+        return None
+    if not urlparse(brand_url).scheme:
+        brand_url = "https://" + brand_url
+    ck = f"{brand_url}::{category}".lower()
+    hit = _url_cache.get(ck)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    url = None
+    try:
+        resp = _get(brand_url, timeout=timeout)
+        resp.raise_for_status()
+        url = _best_link(BeautifulSoup(resp.text, "html.parser"), str(resp.url), category)
+    except Exception:
+        url = None
+    _url_cache[ck] = (time.time() + _TTL, url)
+    return url
