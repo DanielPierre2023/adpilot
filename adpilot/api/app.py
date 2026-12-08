@@ -386,19 +386,27 @@ def generate(req: GenerateRequest):
     # Real AI photos — multi-provider failover (GPT Image 2 -> Google Nano Banana),
     # one bespoke scene per variant. Images-first: a real photo per variant up to a
     # per-run ceiling (cost + ~15s each); extra variants get the branded graphic.
+    from ..usage import add_usage, budget_images
+
     providers = []
     ai_budget = 0
+    cap_limited = False
     if req.want_images:
         try:
             providers = [p for p in get_image_providers() if p.name != "none"]
             if providers:
                 want = max(1, req.n_variants) * max(1, len(req.platforms))
-                cap = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "6")))
-                ai_budget = min(want, cap)
+                run_cap = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "6")))
+                ai_budget = min(want, run_cap)
+                monthly = budget_images(ai_budget)     # also cap by remaining monthly budget
+                if monthly < ai_budget:
+                    cap_limited = True
+                    ai_budget = monthly
         except Exception:
             providers = []
 
     adset = AdSet(brand=b.slug, objective=req.objective)
+    ai_made, ai_cost = 0, 0.0
     for platform in req.platforms:
         concepts = direct_campaign(
             b, platform, req.objective, req.n_variants, req.language,
@@ -411,6 +419,8 @@ def generate(req: GenerateRequest):
                 "funnel_role": concept["funnel_role"],
                 "scene": concept["scene"],
             }
+            if cat:
+                extra["category"] = cat
             if concept.get("hashtags"):
                 extra["hashtags"] = concept["hashtags"]
             if concept.get("llm_provider"):
@@ -439,6 +449,8 @@ def generate(req: GenerateRequest):
                             c.extra["image_source"] = prov.name
                             c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, "medium"), 3)
                             made_ai = True
+                            ai_made += 1
+                            ai_cost += c.extra["image_cost_usd"]
                             ai_budget -= 1
                             break
                     except Exception as e:
@@ -450,9 +462,26 @@ def generate(req: GenerateRequest):
                     c.extra["image"] = compose(b, c)
                     c.extra.setdefault("image_source", "branded")
                     c.extra.setdefault("image_cost_usd", 0.0)
+                    if cap_limited and providers:
+                        c.extra["image_note"] = "monthly spend cap reached — branded graphic used"
                 except Exception as e:
                     c.extra["image_error"] = str(e)[:150]
             adset.variants.append(v)
+
+    # Record this month's AI spend, and persist a light copy of the campaign
+    # (image data stripped so the record stays small) for the dashboard history.
+    if ai_made:
+        try:
+            add_usage(ai_cost, ai_made)
+        except Exception:
+            pass
+    try:
+        light = adset.model_copy(deep=True)
+        for _v in light.variants:
+            _v.ad_copy.extra.pop("image", None)
+        get_store().save_adset(light)
+    except Exception:
+        pass
     return adset
 
 
@@ -467,6 +496,62 @@ def costs():
         "video_per_15s_clip_usd": {"kling-3.0-720p-audio": 1.9, "gemini-omni": 1.05, "seedance-2.5": 3.5},
         "note": "Approximate Dec 2026 list prices; images-first keeps spend low.",
     }
+
+
+@app.get("/usage")
+def usage():
+    """This month's AI-image spend vs the monthly cap — for the dashboard and the
+    pre-generate budget check. No secrets."""
+    from ..usage import status
+
+    return status()
+
+
+@app.post("/usage/cap")
+def set_usage_cap(payload: dict):
+    """Set the monthly USD spend ceiling. Body: {"cap": 50}."""
+    from ..usage import set_cap, status
+
+    try:
+        cap = float((payload or {}).get("cap"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "cap must be a number")
+    set_cap(cap)
+    return status()
+
+
+@app.get("/history")
+def history(brand: str | None = None, limit: int = 12):
+    """Recent generated campaigns, newest first (metadata only — images aren't
+    stored). Powers the dashboard's recent-campaigns list."""
+    try:
+        adsets = get_store().list_adsets(brand)
+    except Exception:
+        adsets = []
+    rows = []
+    for a in adsets:
+        angles: list[str] = []
+        category = None
+        cost = 0.0
+        for v in a.variants:
+            x = v.ad_copy.extra or {}
+            ang = x.get("angle")
+            if ang and ang not in angles:
+                angles.append(ang)
+            category = category or x.get("category")
+            cost += float(x.get("image_cost_usd") or 0)
+        rows.append({
+            "brand": a.brand,
+            "objective": a.objective.value if hasattr(a.objective, "value") else str(a.objective),
+            "category": category,
+            "variants": len(a.variants),
+            "angles": angles,
+            "cost": round(cost, 3),
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+            "headline": a.variants[0].ad_copy.headline if a.variants else "",
+        })
+    rows.sort(key=lambda r: r["created_at"] or "", reverse=True)
+    return {"campaigns": rows[: max(1, limit)]}
 
 
 @app.post("/autopilot/launch")

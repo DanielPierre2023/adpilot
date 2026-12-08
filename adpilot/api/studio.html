@@ -102,6 +102,26 @@
   .skeleton{height:320px;border-radius:14px;background:linear-gradient(100deg,#eef0f3 30%,#f7f8fa 50%,#eef0f3 70%);background-size:200% 100%;animation:sh 1.3s infinite}
   @keyframes sh{to{background-position:-200% 0}}
   .empty{color:var(--muted);font-size:14px;padding:40px 0;text-align:center}
+  /* dashboard */
+  .dash-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px;gap:16px;flex-wrap:wrap}
+  .dash-h1{font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .dash-sub{font-size:13.5px;color:var(--muted);margin-top:3px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:26px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(16,20,35,.04)}
+  .stat-k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:8px}
+  .stat-v{font-size:26px;font-weight:700;letter-spacing:-.02em}
+  .stat-v .stat-of{font-size:15px;font-weight:500;color:var(--muted)}
+  .stat-s{font-size:12px;color:var(--muted);margin-top:6px}
+  .bar{height:6px;border-radius:999px;background:#EDEFF3;overflow:hidden;margin:9px 0 2px}
+  .bar span{display:block;height:100%;border-radius:999px}
+  .recent{display:flex;flex-direction:column;gap:8px}
+  .rc{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px 16px;cursor:pointer}
+  .rc:hover{border-color:#C7CAF8;background:#FCFCFF}
+  .rc-t{font-size:14px;font-weight:600}
+  .rc-s{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .rc-meta{text-align:right;flex:none}
+  .rc-cost{font-size:13.5px;font-weight:600}
+  .rc-when{font-size:12px;color:var(--muted);margin-top:2px}
   /* settings */
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;max-width:720px;margin-bottom:18px}
   .panel h2{font-size:16px;margin-bottom:4px}
@@ -132,7 +152,8 @@
   <aside class="side">
     <div class="brandmark"><div class="logo">A</div><div class="nm">AdPilot</div></div>
     <nav class="nav">
-      <a data-view="studio" class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></svg>Studio</a>
+      <a data-view="dashboard" class="on"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</a>
+      <a data-view="studio"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></svg>Studio</a>
       <a data-view="settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Settings</a>
     </nav>
     <div class="spacer"></div>
@@ -149,8 +170,19 @@
       <button class="btn pri" id="topGen" onclick="doGenerate()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Generate</button>
     </div>
 
+    <!-- DASHBOARD -->
+    <div class="content" id="view-dashboard">
+      <div class="dash-head">
+        <div><div class="dash-h1" id="dashHi">Welcome back</div><div class="dash-sub">Your AI advertising studio — brands, spend and recent campaigns at a glance</div></div>
+        <button class="btn pri" onclick="switchView('studio')"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>New campaign</button>
+      </div>
+      <div class="stats" id="dashStats"></div>
+      <div class="rhead"><h2>Recent campaigns</h2><div class="s">Click one to open its brand in the Studio</div></div>
+      <div id="dashRecent" class="recent">Loading…</div>
+    </div>
+
     <!-- STUDIO -->
-    <div class="content" id="view-studio">
+    <div class="content hide" id="view-studio">
       <div class="bstrip">
         <div class="mono" id="bMono" style="border:1px solid #C2905A;color:#C2905A">CL</div>
         <div><h1 id="bName">—</h1><div class="tag" id="bTag"></div></div>
@@ -184,6 +216,16 @@
           <button class="btn ghost" onclick="testKeys()">Test my keys</button>
         </div>
         <div id="keyTest"></div>
+      </div>
+      <div class="panel">
+        <h2>Monthly spend cap</h2>
+        <p class="sub">The ceiling AdPilot enforces on AI-image spend each month. When it's reached, generation keeps working but falls back to the no-cost branded graphic — so you never get a surprise bill.</p>
+        <div id="capNow" style="font-size:13px;color:var(--muted);margin-bottom:12px">Loading…</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span style="font-size:14px;color:var(--muted);font-weight:600">$</span>
+          <input class="inp" id="capInput" type="number" min="0" step="1" style="max-width:150px" placeholder="50">
+          <button class="btn pri" onclick="saveCap()">Save cap</button>
+        </div>
       </div>
       <div class="panel">
         <h2>Generation cost (estimates)</h2>
@@ -249,11 +291,11 @@ function cpy(btn){const el=btn.previousElementSibling;const v=el?el.textContent:
 document.querySelectorAll('.nav a').forEach(a=>a.onclick=()=>switchView(a.dataset.view));
 function switchView(v){
   document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.view===v));
-  document.getElementById('view-studio').classList.toggle('hide',v!=='studio');
-  document.getElementById('view-settings').classList.toggle('hide',v!=='settings');
-  document.getElementById('crumb').innerHTML = v==='studio'? ('Studio / <b>'+(current?current.name:'')+'</b>') : 'Settings';
+  ['dashboard','studio','settings'].forEach(name=>{const el=document.getElementById('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
+  document.getElementById('crumb').innerHTML = v==='studio'? ('Studio / <b>'+(current?current.name:'')+'</b>') : (v==='dashboard'?'Dashboard':'Settings');
   document.getElementById('topGen').style.display = v==='studio'?'inline-flex':'none';
-  if(v==='settings'){loadSettings();loadCosts();
+  if(v==='dashboard'){loadDashboard();}
+  if(v==='settings'){loadSettings();loadCosts();loadCap();
     document.getElementById('bizBrand').textContent=current?('Current brand: '+current.name):'No brand selected';
     renderBusiness(current&&current.business&&Object.keys(current.business).length?current.business:null);
   }
@@ -422,6 +464,49 @@ async function loadCosts(){
   }catch(e){document.getElementById('costTable').textContent='—';}
 }
 
+// ---- dashboard ----
+async function loadDashboard(){
+  let u={spend:0,cap:50,remaining:50,images:0,percent:0,over:false,month:''};
+  try{u=await api('/usage');}catch(e){}
+  let keysSet=0;try{const s=await api('/settings');keysSet=Object.values(s.keys||{}).filter(k=>k.set).length;}catch(e){}
+  const pct=Math.min(100,Math.max(0,u.percent||0));
+  document.getElementById('dashStats').innerHTML=`
+    <div class="stat"><div class="stat-k">Brands</div><div class="stat-v">${brands.length}</div><div class="stat-s">in your studio</div></div>
+    <div class="stat"><div class="stat-k">Spend this month</div><div class="stat-v">$${(u.spend||0).toFixed(2)} <span class="stat-of">/ $${(u.cap||0).toFixed(0)}</span></div>
+      <div class="bar"><span style="width:${pct}%;background:${u.over?'var(--bad)':'var(--accent)'}"></span></div>
+      <div class="stat-s">${u.over?'cap reached':('$'+(u.remaining||0).toFixed(2)+' left')}${u.month?(' · '+u.month):''}</div></div>
+    <div class="stat"><div class="stat-k">AI images</div><div class="stat-v">${u.images||0}</div><div class="stat-s">generated this month</div></div>
+    <div class="stat"><div class="stat-k">Providers</div><div class="stat-v">${keysSet}</div><div class="stat-s">API keys connected</div></div>`;
+  const rc=document.getElementById('dashRecent');
+  try{
+    const h=await api('/history?limit=8');const rows=h.campaigns||[];
+    if(!rows.length){rc.innerHTML='<div class="empty" style="padding:28px 0">No campaigns yet — hit “New campaign” to generate your first.</div>';return;}
+    const name={};brands.forEach(b=>name[b.slug]=b.name);
+    rc.innerHTML=rows.map(r=>{
+      const when=r.created_at?new Date(r.created_at).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+      const ang=(r.angles||[]).slice(0,5).join(', ');
+      const label=(name[r.brand]||r.brand)+(r.category?(' · '+r.category):(r.objective?(' · '+r.objective):''));
+      return `<div class="rc" onclick="openBrand('${esc(r.brand)}')">
+        <div class="rc-main"><div class="rc-t">${esc(label)}</div><div class="rc-s">${r.variants} variant${r.variants===1?'':'s'}${ang?(' · '+esc(ang)):''}</div></div>
+        <div class="rc-meta"><div class="rc-cost">$${(r.cost||0).toFixed(2)}</div><div class="rc-when">${esc(when)}</div></div></div>`;
+    }).join('');
+  }catch(e){rc.innerHTML='<div class="empty">Could not load recent campaigns.</div>';}
+}
+function openBrand(slug){const i=brands.findIndex(b=>b.slug===slug);if(i>=0){pickBrand(i);switchView('studio');}}
+
+// ---- spend cap ----
+async function loadCap(){
+  try{const u=await api('/usage');
+    document.getElementById('capNow').innerHTML=`This month: <b>$${(u.spend||0).toFixed(2)}</b> of $${(u.cap||0).toFixed(0)} (${u.images||0} image${u.images===1?'':'s'}) · $${(u.remaining||0).toFixed(2)} left`;
+    const inp=document.getElementById('capInput');if(!inp.value)inp.value=u.cap||'';
+  }catch(e){document.getElementById('capNow').textContent='—';}
+}
+async function saveCap(){
+  const v=parseFloat(document.getElementById('capInput').value);
+  if(isNaN(v)||v<0){toast('Enter a number',true);return;}
+  try{await api('/usage/cap','POST',{cap:v});toast('Monthly cap saved ✓');loadCap();}catch(e){toast('Save failed',true);}
+}
+
 // ---- business details (for platform app registration) ----
 async function pullBusiness(){
   if(!current){toast('Pick a brand in Studio first',true);return;}
@@ -452,7 +537,7 @@ function renderBusiness(biz){
   out.innerHTML=h||'No details found.';
 }
 
-loadBrands();
+loadBrands().then(()=>switchView('dashboard'));
 </script>
 </body>
 </html>
