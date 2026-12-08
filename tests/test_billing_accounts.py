@@ -136,3 +136,16 @@ def test_env_key_overrides_mapping(monkeypatch, tmp_path):
     ov = accounts.env_key_overrides({"keys": {"openai": "sk-1", "google": "g-1"}})
     assert ov["OPENAI_API_KEY"] == "sk-1"
     assert ov["GEMINI_API_KEY"] == "g-1" and ov["GOOGLE_API_KEY"] == "g-1"
+
+
+def test_trial_hard_capped_paid_unlimited(monkeypatch, tmp_path):
+    accounts = _accounts(monkeypatch, tmp_path)
+    accounts.get_or_create("t")                              # trial: 3, hard-capped
+    assert accounts.hard_capped(accounts.get_account("t")) is True
+    assert accounts.remaining_credits(accounts.get_account("t")) == 3
+    accounts.meter("t", 2)
+    assert accounts.remaining_credits(accounts.get_account("t")) == 1
+    accounts.set_plan("t", "starter")                        # paid: not hard-capped
+    assert accounts.hard_capped(accounts.get_account("t")) is False
+    # owner / unlimited -> no cap
+    assert accounts.remaining_credits(accounts.ensure_default()) is None

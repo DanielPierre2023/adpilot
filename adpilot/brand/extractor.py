@@ -23,6 +23,8 @@ from collections import Counter
 from typing import Optional
 from urllib.parse import urljoin, urlparse
 
+from ..netguard import UnsafeURLError, safe_get  # SSRF-guarded fetch
+
 import requests
 from bs4 import BeautifulSoup
 
@@ -51,7 +53,7 @@ def _get(url: str, timeout: int = 15, tries: int = 3):
 
     resp = None
     for i in range(tries):
-        resp = requests.get(url, headers=_browser_headers(), timeout=timeout)
+        resp = safe_get(url, headers=_browser_headers(), timeout=timeout)
         if resp.status_code in (429, 503) and i < tries - 1:
             time.sleep(1.2 * (i + 1))
             continue
@@ -109,7 +111,7 @@ def _dominant_from_image(url: str, timeout: int = 10) -> Optional[str]:
     try:
         from PIL import Image
 
-        resp = requests.get(url, headers=_browser_headers(), timeout=timeout)
+        resp = safe_get(url, headers=_browser_headers(), timeout=timeout)
         resp.raise_for_status()
         img = Image.open(io.BytesIO(resp.content)).convert("RGB")
         img = img.resize((80, 80))
@@ -171,7 +173,7 @@ def _fetch_css(soup: BeautifulSoup, base_url: str, timeout: int = 6, max_files: 
         if "stylesheet" not in rels and not href.lower().split("?")[0].endswith(".css"):
             continue
         try:
-            r = requests.get(urljoin(base_url, href), headers=_browser_headers(), timeout=timeout)
+            r = safe_get(urljoin(base_url, href), headers=_browser_headers(), timeout=timeout)
             if r.ok and r.text:
                 chunks.append(r.text[:cap])
         except Exception:

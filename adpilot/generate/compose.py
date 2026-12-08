@@ -103,7 +103,8 @@ def _load_logo(url: Optional[str], max_px: int):
         return _logo_cache[key]
     out = None
     try:
-        r = requests.get(url, headers={"User-Agent": _UA}, timeout=8)
+        from ..netguard import safe_get
+        r = safe_get(url, headers={"User-Agent": _UA}, timeout=8)
         r.raise_for_status()
         img = Image.open(io.BytesIO(r.content)).convert("RGBA")
         w, h = img.size

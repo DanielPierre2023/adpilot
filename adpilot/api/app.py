@@ -572,6 +572,16 @@ def create_brand(req: BrandUpsert):
     else:
         base.slug = slug
         base.name = name
+    # Re-adding an existing slug must NOT wipe its brand map / business details:
+    # a fresh extract has empty targets, so carry the mapped data over.
+    existing = load_brands().get(slug)
+    if existing:
+        if not base.targets:
+            base.targets = existing.targets
+        if not base.mapped_at:
+            base.mapped_at = existing.mapped_at
+        if not base.business:
+            base.business = existing.business
     brand = _apply_upsert(base, req)
     get_store().save_brand(brand)
     return brand
@@ -717,6 +727,13 @@ def generate(req: GenerateRequest, request: Request):
                 if monthly < ai_budget:
                     cap_limited = True
                     ai_budget = monthly
+                # Trial accounts are HARD-capped at their remaining credits (3 images,
+                # no overage) — paid plans are unlimited and bill overage instead.
+                if accounts.hard_capped(acct):
+                    rem = accounts.remaining_credits(acct)
+                    if rem is not None and rem < ai_budget:
+                        cap_limited = True
+                        ai_budget = rem
         except Exception:
             providers = []
 
@@ -995,7 +1012,8 @@ def publish_run_due(request: Request):
     got = (request.headers.get("x-cron-secret") or "").strip()
     if not want:
         raise HTTPException(503, "scheduler disabled: ADPILOT_CRON_SECRET not set")
-    if not got or got != want:
+    import hmac as _hmac
+    if not got or not _hmac.compare_digest(got, want):   # constant-time compare
         raise HTTPException(401, "bad cron secret")
     from ..publish.publishers import publish_post
     from ..publish.scheduler import process_due
@@ -1005,14 +1023,27 @@ def publish_run_due(request: Request):
 
 @app.get("/costs")
 def costs():
-    """Per-image cost estimates by engine (USD), so you can compare before you
-    generate. Video is quoted per 15s clip. Estimates, not billing."""
+    """What a picture and a video cost — in credits and EUR. The credit price is
+    what drives billing (1 credit = 1 image, a 15s video = 50 credits); raw
+    provider list prices are shown for reference."""
+    from .. import billing
     from ..providers.images import IMAGE_COSTS
 
+    img_c = billing.op_credits("image", n=1)
+    vid_c = billing.op_credits("video", n=1)
     return {
+        "credit_pricing": {
+            "image": {"credits": img_c,
+                      "our_cost_eur": round(billing.credits_to_eur(img_c, billed=False), 3),
+                      "customer_eur": round(billing.credits_to_eur(img_c, billed=True), 3)},
+            "video_15s": {"credits": vid_c,
+                          "our_cost_eur": round(billing.credits_to_eur(vid_c, billed=False), 2),
+                          "customer_eur": round(billing.credits_to_eur(vid_c, billed=True), 2)},
+            "credit_cost_eur": billing.COST_PER_CREDIT_EUR,
+        },
         "image_per_image_usd": {k: v for k, v in IMAGE_COSTS.items() if k != "none"},
-        "video_per_15s_clip_usd": {"kling-3.0-720p-audio": 1.9, "gemini-omni": 1.05, "seedance-2.5": 3.5},
-        "note": "Approximate Dec 2026 list prices; images-first keeps spend low.",
+        "video_per_15s_clip_usd": {"kling-3.0-1080p-audio": 2.52, "kling-3.0-720p-audio": 1.89, "seedance-2.5": 5.18},
+        "note": "Credit pricing is what bills; provider USD prices are Dec-2026 list, for reference.",
     }
 
 

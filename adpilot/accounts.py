@@ -163,6 +163,21 @@ def video_allowed(account: Optional[dict]) -> bool:
     return bool(account.get("video_allowed", True))
 
 
+def hard_capped(account: Optional[dict]) -> bool:
+    """Accounts that may NOT exceed their allowance (no overage billing) — the
+    trial. Paid plans are unlimited and bill overage; the owner is unlimited."""
+    return (account or {}).get("plan") == "trial"
+
+
+def remaining_credits(account: Optional[dict]) -> Optional[int]:
+    """Credits left (included + purchased − used), or None when unlimited."""
+    c = (account or {}).get("credits") or {}
+    inc = int(c.get("included", 0))
+    if inc < 0:
+        return None
+    return max(0, inc + int(c.get("purchased", 0)) - int(c.get("used", 0)))
+
+
 # which env-var name(s) each provider's key is looked up under (see secrets.get_secret)
 PROVIDER_ENV = {
     "openai": ["OPENAI_API_KEY"],
