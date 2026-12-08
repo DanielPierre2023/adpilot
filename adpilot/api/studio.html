@@ -254,14 +254,32 @@
         <div id="teamList" style="font-size:13px;color:var(--muted)">Loading…</div>
       </div>
       <div class="panel">
-        <h2>Monthly spend cap</h2>
-        <p class="sub">The ceiling AdPilot enforces on AI-image spend each month. When it's reached, generation keeps working but falls back to the no-cost branded graphic — so you never get a surprise bill.</p>
-        <div id="capNow" style="font-size:13px;color:var(--muted);margin-bottom:12px">Loading…</div>
-        <div class="owner-only" style="display:flex;gap:10px;align-items:center">
-          <span style="font-size:14px;color:var(--muted);font-weight:600">$</span>
-          <input class="inp" id="capInput" type="number" min="0" step="1" style="max-width:150px" placeholder="50">
-          <button class="btn pri" onclick="saveCap()">Save cap</button>
+        <h2>Plan &amp; token usage</h2>
+        <p class="sub">Your subscription includes a pool of tokens. You can top up and keep generating — nothing is capped. The EUR figure is what you're billed (our cost + margin).</p>
+        <div id="acctUsage" style="font-size:13px;color:var(--muted)">Loading…</div>
+        <div class="owner-only" style="display:flex;gap:10px;align-items:center;margin-top:12px">
+          <input class="inp" id="topupInput" type="number" min="0" step="1000" style="max-width:160px" placeholder="10000 tokens">
+          <button class="btn pri" onclick="topup()">Add tokens</button>
+          <span id="topupHint" style="font-size:12px;color:var(--muted)"></span>
         </div>
+      </div>
+      <div class="panel owner-only">
+        <h2>Generation engines</h2>
+        <p class="sub">GPT Image 2 and Kling are the house defaults. Switch any engine and paste your own API key to run it on your account — otherwise the house engine is used.</p>
+        <div class="engrow"><label class="k" style="min-width:64px">Image</label>
+          <select class="inp" id="imgEngine" onchange="saveProvider('image')" style="max-width:260px">
+            <option value="openai">GPT Image 2 (default)</option>
+            <option value="google">Google · Nano Banana</option>
+            <option value="flux">FLUX.2</option>
+          </select></div>
+        <div class="engrow"><label class="k" style="min-width:64px">Video</label>
+          <select class="inp" id="vidEngine" onchange="saveProvider('video')" style="max-width:260px">
+            <option value="kling">Kling (default)</option>
+            <option value="seedance">Seedance</option>
+            <option value="veo">Google Veo 3.1</option>
+            <option value="runway">Runway</option>
+          </select></div>
+        <div id="byoKeys" style="margin-top:10px"></div>
       </div>
       <div class="panel">
         <h2>Generation cost (estimates)</h2>
@@ -350,6 +368,9 @@
     .mcard .mrow2{display:flex;gap:10px}.mcard .mrow2>div{flex:1}
     .mcard .mi{margin:4px 0 2px}
     .mcard .acts{margin-top:6px}.mcard .acts .a{cursor:pointer;color:#B91C1C;font-size:12px;font-weight:600}
+    .engrow{display:flex;gap:10px;align-items:center;margin:8px 0}
+    .byrow{display:flex;gap:8px;align-items:center;margin:6px 0}
+    .byrow .bl{flex:1;font-size:13px;color:var(--muted)}
     .addlink{display:flex;gap:8px;margin:8px 0}
     .vgrid{display:flex;gap:10px;margin-bottom:8px}.vgrid>div{flex:1}
     .vidout{margin-top:12px;font-size:13px}
@@ -403,7 +424,7 @@ function switchView(v){
   document.getElementById('crumb').innerHTML = v==='studio'? ('Studio / <b>'+(current?current.name:'')+'</b>') : (v==='dashboard'?'Dashboard':'Settings');
   document.getElementById('topGen').style.display = v==='studio'?'inline-flex':'none';
   if(v==='dashboard'){loadDashboard();}
-  if(v==='settings'){loadSettings();loadCosts();loadCap();
+  if(v==='settings'){loadSettings();loadCosts();loadAccount();
     if(currentUser&&currentUser.role==='owner')loadTeam();
     document.getElementById('bizBrand').textContent=current?('Current brand: '+current.name):'No brand selected';
     renderBusiness(current&&current.business&&Object.keys(current.business).length?current.business:null);
@@ -720,16 +741,48 @@ async function loadDashboard(){
 function openBrand(slug){const i=brands.findIndex(b=>b.slug===slug);if(i>=0){pickBrand(i);switchView('studio');}}
 
 // ---- spend cap ----
-async function loadCap(){
-  try{const u=await api('/usage');
-    document.getElementById('capNow').innerHTML=`This month: <b>$${(u.spend||0).toFixed(2)}</b> of $${(u.cap||0).toFixed(0)} (${u.images||0} image${u.images===1?'':'s'}) · $${(u.remaining||0).toFixed(2)} left`;
-    const inp=document.getElementById('capInput');if(!inp.value)inp.value=u.cap||'';
-  }catch(e){document.getElementById('capNow').textContent='—';}
+// ---- account: plan, tokens (EUR), engines, BYO keys ----
+const BYO_PROVIDERS=[{k:'openai',l:'OpenAI (GPT Image 2)'},{k:'google',l:'Google (Nano Banana / Veo)'},{k:'flux',l:'FLUX.2'},{k:'kling',l:'Kling'},{k:'seedance',l:'Seedance'},{k:'runway',l:'Runway'}];
+let _acct=null;
+async function loadAccount(){
+  try{ _acct=await api('/account'); }catch(e){ document.getElementById('acctUsage').textContent='—'; return; }
+  const t=_acct.tokens||{};
+  const used=t.used||0, eur=(_acct.used_eur||0);
+  const line = t.unlimited
+    ? `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> tokens used · <b>€${eur.toFixed(2)}</b> · unlimited`
+    : `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> / ${((t.included||0)+(t.purchased||0)).toLocaleString()} tokens · <b>€${eur.toFixed(2)}</b> · ${(t.remaining||0).toLocaleString()} left`
+      + ((t.over_allowance||0)>0?` · <span style="color:#C2905A">${t.over_allowance.toLocaleString()} over (billed as overage)</span>`:'');
+  document.getElementById('acctUsage').innerHTML=line;
+  const ie=document.getElementById('imgEngine'); if(ie&&_acct.providers) ie.value=_acct.providers.image||'openai';
+  const ve=document.getElementById('vidEngine'); if(ve&&_acct.providers) ve.value=_acct.providers.video||'kling';
+  const set=new Set(_acct.keys_set||[]);
+  document.getElementById('byoKeys').innerHTML='<div class="k" style="margin:6px 0">Your API keys (used only on your account)</div>'+
+    BYO_PROVIDERS.map(p=>`<div class="byrow"><span class="bl">${esc(p.l)} ${set.has(p.k)?'<span style="color:#2E7D32">✓ set</span>':''}</span>
+      <input class="inp" id="key_${p.k}" type="password" placeholder="${set.has(p.k)?'•••••• (replace)':'paste key'}" style="max-width:220px">
+      <button class="btn ghost" onclick="saveAccountKey('${p.k}')">Save</button>
+      ${set.has(p.k)?`<button class="btn ghost" onclick="delAccountKey('${p.k}')">Remove</button>`:''}</div>`).join('');
+  const th=document.getElementById('topupHint'); if(th) th.textContent='';
 }
-async function saveCap(){
-  const v=parseFloat(document.getElementById('capInput').value);
-  if(isNaN(v)||v<0){toast('Enter a number',true);return;}
-  try{await api('/usage/cap','POST',{cap:v});toast('Monthly cap saved ✓');loadCap();}catch(e){toast('Save failed',true);}
+async function saveProvider(media){
+  const engine=document.getElementById(media==='image'?'imgEngine':'vidEngine').value;
+  try{ _acct=await api('/account/providers','POST',{media,engine}); toast((media==='image'?'Image':'Video')+' engine: '+engine+' ✓'); loadAccount(); }
+  catch(e){ toast('Could not save: '+e.message,true); }
+}
+async function saveAccountKey(provider){
+  const el=document.getElementById('key_'+provider); const key=(el&&el.value||'').trim();
+  if(!key){toast('Paste a key first',true);return;}
+  try{ await api('/account/keys','POST',{provider,key}); if(el)el.value=''; toast(provider+' key saved ✓'); loadAccount(); }
+  catch(e){ toast('Could not save: '+e.message,true); }
+}
+async function delAccountKey(provider){
+  try{ await api('/account/keys/'+provider,'DELETE'); toast(provider+' key removed'); loadAccount(); }
+  catch(e){ toast('Could not remove: '+e.message,true); }
+}
+async function topup(){
+  const n=parseInt(document.getElementById('topupInput').value||'0');
+  if(!n||n<=0){toast('Enter a token amount',true);return;}
+  try{ await api('/account/topup','POST',{tokens:n}); document.getElementById('topupInput').value=''; toast(n.toLocaleString()+' tokens added ✓'); loadAccount(); }
+  catch(e){ toast('Top-up failed: '+e.message,true); }
 }
 
 // ---- business details (for platform app registration) ----

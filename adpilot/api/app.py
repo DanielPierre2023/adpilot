@@ -58,6 +58,9 @@ def _required_role(method: str, path: str) -> str:
     # connecting/disconnecting a social account is an account-owner action
     if path.startswith("/connections") and method in ("POST", "DELETE"):
         return "owner"
+    # account config (providers / BYO keys / top-ups) is owner-level
+    if path.startswith("/account/") and method in ("POST", "DELETE"):
+        return "owner"
     if method == "POST" and path in ("/generate", "/video"):
         return "editor"
     # queueing/scheduling a post is editor-level (run-due is secret-guarded below)
@@ -627,7 +630,7 @@ def _image_prompt(brand: BrandProfile, copy, focus: Optional[str] = None) -> str
 
 
 @app.post("/generate", response_model=AdSet)
-def generate(req: GenerateRequest):
+def generate(req: GenerateRequest, request: Request):
     """Generate a campaign via the AI creative director (Phase 2): N distinct
     angles, each with its own copy AND a bespoke photo scene/prompt, grounded in
     the chosen category's own page when one is picked. Each variant is reviewed
@@ -636,6 +639,7 @@ def generate(req: GenerateRequest):
     import base64 as _b64
     import os as _os
 
+    from .. import accounts, billing, secrets as _secrets
     from ..generate.compliance import gate, summarize
     from ..generate.director import direct_campaign
     from ..models import AdCopy, AdVariant
@@ -644,7 +648,12 @@ def generate(req: GenerateRequest):
     b = load_brands().get(req.brand)
     if not b:
         raise HTTPException(404, f"unknown brand '{req.brand}'")
-    router = get_llm(configs=req.llm)  # per-request keys, else stored/env chain
+
+    # Per-account: which image engine, whose keys (BYO), and the token meter.
+    acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    img_engine = accounts.provider_for(acct, "image")           # house default: openai (GPT Image 2)
+    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
+    router = get_llm(configs=req.llm)  # per-request keys, else account/stored/env chain
 
     # Prefer the BRAND MAP: a reviewed target already carries its own destination
     # URL, objective, voice, proof and language — so the ad links exactly where it
@@ -699,7 +708,7 @@ def generate(req: GenerateRequest):
     cap_limited = False
     if req.want_images:
         try:
-            providers = [p for p in get_image_providers() if p.name != "none"]
+            providers = [p for p in get_image_providers(engine=img_engine) if p.name != "none"]
             if providers:
                 want = max(1, req.n_variants) * max(1, len(req.platforms))
                 run_cap = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "6")))
@@ -804,6 +813,15 @@ def generate(req: GenerateRequest):
             add_usage(ai_cost, ai_made)
         except Exception:
             pass
+    # Meter token consumption against the account: copy for every variant + one
+    # image charge per AI photo actually produced (priced at the engine used).
+    try:
+        toks = billing.op_tokens("copy", n_variants=len(adset.variants))
+        toks += ai_made * billing.op_tokens("image", engine=img_engine, quality="medium")
+        acct_usage = accounts.meter(acct["id"], toks, note=f"generate {b.slug}")
+        adset_tokens = toks
+    except Exception:
+        acct_usage, adset_tokens = None, 0
     try:
         light = adset.model_copy(deep=True)
         for _v in light.variants:
@@ -811,20 +829,32 @@ def generate(req: GenerateRequest):
         get_store().save_adset(light)
     except Exception:
         pass
+    _secrets.reset_key_overrides(_ov_token)
+    # expose what this run cost in tokens/EUR so the studio can show it immediately
+    if acct_usage is not None:
+        adset.meta = {**(getattr(adset, "meta", None) or {}),
+                      "tokens_used": adset_tokens,
+                      "tokens_eur": billing.tokens_to_eur(adset_tokens, billed=True),
+                      "account_usage": acct_usage}
     return adset
 
 
 @app.post("/video")
-def video(req: VideoRequest):
+def video(req: VideoRequest, request: Request):
     """Produce a high-end video spot for a brand (optionally one of its targets):
     the four-prompt chain — brief (brand/voice/section + your own input) ->
     storyboard -> master generation prompt -> QA. Returns the full spec; set
     render=true to also render a fallback template MP4 from the storyboard."""
+    from .. import accounts, billing, secrets as _secrets
     from ..generate.video_director import direct_video
 
     b = load_brands().get(req.brand)
     if not b:
         raise HTTPException(404, f"unknown brand '{req.brand}'")
+
+    acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    vid_engine = accounts.provider_for(acct, "video")           # house default: kling
+    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
     router = get_llm(configs=req.llm)
 
     from ..brand.intelligence import find_target
@@ -837,7 +867,19 @@ def video(req: VideoRequest):
             duration=req.duration, aspect=req.aspect, router=router,
         )
     except Exception as e:
+        _secrets.reset_key_overrides(_ov_token)
         raise HTTPException(400, f"video direction failed: {e}")
+    # meter the spot against the account at the account's chosen video engine
+    try:
+        vtok = billing.op_tokens("video", engine=vid_engine, seconds=req.duration)
+        usage = accounts.meter(acct["id"], vtok, note=f"video {b.slug}")
+        spec["engine"] = vid_engine
+        spec["tokens_used"] = vtok
+        spec["tokens_eur"] = billing.tokens_to_eur(vtok, billed=True)
+        spec["account_usage"] = usage
+    except Exception:
+        pass
+    _secrets.reset_key_overrides(_ov_token)
 
     if req.render:
         import os as _os
@@ -992,6 +1034,89 @@ def set_usage_cap(payload: dict):
         raise HTTPException(400, "cap must be a number")
     set_cap(cap)
     return status()
+
+
+# --------------------------------------------------------------------------- #
+# Account: plan, token balance (+ EUR), per-account image/video engine, BYO keys.
+# Consumption isn't capped — users top up and spend freely; we meter and price it.
+# --------------------------------------------------------------------------- #
+@app.get("/plans")
+def plans():
+    """Subscription plans with computed EUR prices (50% margin after VAT) and the
+    token top-up price (30% margin). Numbers are tunable defaults."""
+    from .. import billing
+
+    return {"plans": billing.plans(), "token_cost_eur": billing.TOKEN_COST_EUR,
+            "margins": {"plan": billing.MARGIN_PLAN, "tokens": billing.MARGIN_TOKENS, "vat": billing.VAT}}
+
+
+@app.get("/account")
+def account_get(request: Request):
+    """This account's plan, providers, token balance and EUR used (no key values)."""
+    from .. import accounts
+
+    acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    return accounts.public(acct)
+
+
+@app.get("/account/usage")
+def account_usage(request: Request):
+    """Token + EUR usage for the dashboard meter."""
+    from .. import accounts
+
+    return accounts.usage(accounts.current_account_id(getattr(request.state, "user", None)))
+
+
+@app.post("/account/providers")
+def account_set_provider(payload: dict, request: Request):
+    """Choose the engine for a medium. Body: {"media":"image"|"video","engine":"openai"|"flux"|"kling"|...}."""
+    from .. import accounts
+
+    media = (payload or {}).get("media")
+    engine = (payload or {}).get("engine")
+    if media not in ("image", "video"):
+        raise HTTPException(400, "media must be 'image' or 'video'")
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    return accounts.public(accounts.set_provider(aid, media, engine))
+
+
+@app.post("/account/keys")
+def account_set_key(payload: dict, request: Request):
+    """Store the account's OWN key for a provider (BYO). Write-only: the value is
+    never read back. Body: {"provider":"openai"|"google"|"flux"|"kling"|...,"key":"..."}."""
+    from .. import accounts
+
+    provider = (payload or {}).get("provider")
+    key = (payload or {}).get("key")
+    if not provider or not key:
+        raise HTTPException(400, "provider and key are required")
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    return accounts.public(accounts.set_key(aid, provider, key))
+
+
+@app.delete("/account/keys/{provider}")
+def account_delete_key(provider: str, request: Request):
+    """Forget the account's BYO key for a provider (falls back to the house key)."""
+    from .. import accounts
+
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    return accounts.public(accounts.delete_key(aid, provider))
+
+
+@app.post("/account/topup")
+def account_topup(payload: dict, request: Request):
+    """Credit purchased tokens to the balance. Payment is handled by the billing
+    provider (Stripe) — this records the credit once paid. Body: {"tokens": 10000}."""
+    from .. import accounts
+
+    try:
+        tokens = int((payload or {}).get("tokens"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "tokens must be an integer")
+    if tokens <= 0:
+        raise HTTPException(400, "tokens must be positive")
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    return accounts.topup(aid, tokens)
 
 
 @app.get("/history")

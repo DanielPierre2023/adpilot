@@ -163,11 +163,15 @@ def _available(settings: Settings, name: str) -> bool:
     return False
 
 
-def get_image_providers(settings: Optional[Settings] = None) -> list[ImageProvider]:
+def get_image_providers(settings: Optional[Settings] = None, *, engine: Optional[str] = None) -> list[ImageProvider]:
     """Ordered list of usable image providers for failover. Respects an explicit
-    ADPILOT_IMAGE_PROVIDER (openai/google/none); 'auto' uses every keyed provider."""
+    ADPILOT_IMAGE_PROVIDER (openai/google/none); 'auto' uses every keyed provider.
+    ``engine`` overrides that choice per request (an account's chosen image engine);
+    an unknown engine falls back to the configured behaviour."""
     settings = settings or get_settings()
-    choice = (settings.image_provider or "auto").lower()
+    choice = (engine or settings.image_provider or "auto").lower()
+    if engine and choice not in _BUILDERS and choice not in ("", "none", "off", "auto"):
+        choice = (settings.image_provider or "auto").lower()   # unknown -> house behaviour
     if choice in ("", "none", "off"):
         return [NullImageProvider()]
     if choice in _BUILDERS:

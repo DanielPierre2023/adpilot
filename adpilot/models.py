@@ -217,6 +217,8 @@ class AdSet(BaseModel):
     objective: Objective
     variants: list[AdVariant] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=_utcnow)
+    # optional run metadata (e.g. token/EUR cost + account usage after /generate)
+    meta: Optional[dict[str, Any]] = None
 
 
 # --------------------------------------------------------------------------- #
