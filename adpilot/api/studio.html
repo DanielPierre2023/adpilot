@@ -215,6 +215,7 @@
         <button class="btn ghost editor-up mapbtn" onclick="mapSite()" id="mapBtn">Map site</button>
         <button class="btn ghost editor-up mapbtn" onclick="openMap()" id="reviewBtn" style="display:none">Review map</button>
         <button class="btn ghost editor-up mapbtn" onclick="openVideo()" id="videoBtn">🎬 Video spot</button>
+        <button class="btn ghost editor-up mapbtn" onclick="redetectLangs()" id="langBtn" title="Re-read the site for every language it offers">Languages</button>
       </div>
       <div class="controls">
         <div class="fld"><div class="k">Objective</div>
@@ -529,6 +530,15 @@ function dl(i){
   toast('Downloaded image + copy');
 }
 function pub(){toast('Direct publishing to Meta is being wired — download and upload for now');}
+
+// ---- re-detect languages ----
+async function redetectLangs(){
+  if(!current){toast('Add a brand first',true);return;}
+  const btn=document.getElementById('langBtn'); const old=btn?btn.textContent:''; if(btn){btn.disabled=true;btn.textContent='Reading…';}
+  try{ current=await api('/brands/'+current.slug+'/languages','POST'); renderBrand(); toast('Languages: '+((current.languages||[]).join(', '))+' ✓'); }
+  catch(e){ toast('Could not detect: '+e.message,true); }
+  finally{ if(btn){btn.disabled=false;btn.textContent=old;} }
+}
 
 // ---- brand map (intelligence) ----
 async function mapSite(){

@@ -407,6 +407,33 @@ def refresh_business(slug: str):
     return b
 
 
+@app.post("/brands/{slug}/languages", response_model=BrandProfile)
+def redetect_languages(slug: str):
+    """Re-read the brand's site and detect EVERY language it publishes (hreflang
+    in the page + sitemap.xml), then save them. Fixes brands whose language list
+    never loaded or came back incomplete."""
+    from bs4 import BeautifulSoup
+
+    from ..brand.extractor import _detect_languages, _get
+
+    b = load_brands().get(slug)
+    if not b:
+        raise HTTPException(404, f"unknown brand '{slug}'")
+    if not b.url:
+        raise HTTPException(400, "this brand has no website to read")
+    try:
+        resp = _get(b.url)
+        resp.raise_for_status()
+        soup = BeautifulSoup(resp.text, "html.parser")
+        primary = (soup.html.get("lang") if soup.html and soup.html.get("lang")
+                   else (b.languages[0] if b.languages else "en")).split("-")[0]
+        b.languages = _detect_languages(soup, resp.text, str(resp.url), primary)
+    except Exception as e:
+        raise HTTPException(400, f"could not read {b.url}: {e}")
+    get_store().save_brand(b)
+    return b
+
+
 # --------------------------------------------------------------------------- #
 # Brand map (Phase 3): map the whole site into advertisable targets, review them
 # once, add any link, then every target is one-click.
@@ -498,6 +525,8 @@ def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
         data["url"] = req.url
     if req.colors is not None:
         data["colors"] = [BrandColor(**c) for c in req.colors]
+    if not data.get("languages"):           # a brand is never saved without a language
+        data["languages"] = ["en"]
     return BrandProfile(**data)
 
 

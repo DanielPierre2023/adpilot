@@ -332,6 +332,67 @@ For "colors": choose the brand's REAL primary and accent from the candidate list
 
 
 # --------------------------------------------------------------------------- #
+# Language detection — EVERY language the site publishes, not just <html lang>.
+# High-precision signals that survive a JS-rendered switcher: hreflang tags (in
+# the HTML and in sitemap.xml). A purely JavaScript switcher with no hreflang
+# can't be seen server-side; the brand-map review screen adds those by hand.
+# Never returns an empty list.
+# --------------------------------------------------------------------------- #
+_LANG_CODES = {
+    "en", "ro", "el", "de", "fr", "ar", "ru", "pl", "es", "it", "pt", "nl",
+    "tr", "bg", "hu", "cs", "uk", "sv", "da", "fi", "nb", "no", "sk", "sl",
+    "hr", "sr", "he", "zh", "ja", "ko", "hi", "th", "id", "vi", "ca", "et",
+    "lt", "lv", "ga",
+}
+_HREFLANG_RE = re.compile(r'hreflang=["\']([a-zA-Z]{2}(?:-[a-zA-Z]{2})?)["\']')
+
+
+def _norm_lang(code: Optional[str]) -> Optional[str]:
+    c = (code or "").strip().lower().split("-")[0]
+    if c == "gr":             # common mislabel for Greek
+        c = "el"
+    if c in ("x", "mul", "zz"):   # x-default / multi — not a real language
+        return None
+    return c if c in _LANG_CODES else None
+
+
+def _detect_languages(soup: BeautifulSoup, html: str, base_url: str,
+                      primary: str, *, timeout: int = 6) -> list[str]:
+    """Every language the site publishes (primary first), from hreflang in the
+    HTML and in sitemap.xml. Precise (no guessing from random URL segments) and
+    never empty."""
+    found: list[str] = []
+
+    def add(code: Optional[str]) -> None:
+        n = _norm_lang(code)
+        if n and n not in found:
+            found.append(n)
+
+    add(primary)
+    for tag in soup.find_all(attrs={"hreflang": True}):   # <link>/<a hreflang>
+        add(tag.get("hreflang"))
+    for m in _HREFLANG_RE.finditer(html or ""):           # raw, anything BS4 dropped
+        add(m.group(1))
+    # sitemap.xml <xhtml:link hreflang> — present even when the switcher is JS
+    try:
+        sm = _get(urljoin(base_url, "/sitemap.xml"), timeout=timeout)
+        if getattr(sm, "ok", False) and sm.text:
+            for m in _HREFLANG_RE.finditer(sm.text[:400000]):
+                add(m.group(1))
+            if "sitemapindex" in sm.text[:4000].lower():   # one level down
+                child = re.search(r"<loc>\s*([^<\s]+?\.xml)\s*</loc>", sm.text, re.I)
+                if child:
+                    sm2 = _get(child.group(1).strip(), timeout=timeout)
+                    if getattr(sm2, "ok", False) and sm2.text:
+                        for m in _HREFLANG_RE.finditer(sm2.text[:400000]):
+                            add(m.group(1))
+    except Exception:
+        pass
+
+    return found or [_norm_lang(primary) or "en"]
+
+
+# --------------------------------------------------------------------------- #
 # Main entry point
 # --------------------------------------------------------------------------- #
 def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
@@ -415,8 +476,9 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
         if apple or icon:
             logo_url = urljoin(final_url, apple or icon)
 
-    # --- language --------------------------------------------------------- #
+    # --- language(s) ------------------------------------------------------ #
     lang = (soup.html.get("lang") if soup.html and soup.html.get("lang") else "en").split("-")[0]
+    languages = _detect_languages(soup, html, str(final_url), lang)
 
     keywords = _keywords_from_text([description, tagline] + headings)
     audience: Optional[str] = None
@@ -469,7 +531,7 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
         fonts=fonts,
         logo_url=logo_url,
         hero_image_url=og_image,
-        languages=[lang],
+        languages=languages,
         default_landing_url=final_url,
         notes=notes,
     )
