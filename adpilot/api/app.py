@@ -324,47 +324,68 @@ def generate(req: GenerateRequest):
         except Exception:
             compose = None
 
-    # Real AI photos (gpt-image-1) — ON whenever an OpenAI key is available.
-    # Capped per request (each image costs money + ~15s) so /generate stays snappy;
-    # remaining variants get the branded graphic. Raise ADPILOT_MAX_AI_IMAGES to taste.
+    # Real AI photos — multi-provider failover (GPT Image 2 -> Google Nano Banana),
+    # ON whenever a key is available. Capped per request (each image costs money +
+    # ~15s); remaining variants get the branded graphic. Raise ADPILOT_MAX_AI_IMAGES.
     import base64 as _b64
     import os as _os
 
-    img_provider = None
+    from ..providers.images import estimate_image_cost, get_image_providers
+
+    providers = []
     ai_budget = 0
     if req.want_images:
         try:
-            from ..providers.images import get_image_provider
-
-            img_provider = get_image_provider()
-            if img_provider.name != "none":
+            providers = [p for p in get_image_providers() if p.name != "none"]
+            if providers:
                 ai_budget = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "1")))
         except Exception:
-            img_provider = None
+            providers = []
 
     for platform, variants in copies.items():
         for c in variants:
             v = AdVariant(id=f"{b.slug}-{platform.value}-{c.variant}",
                           platform=platform, objective=req.objective, ad_copy=c)
             made_ai = False
-            if img_provider is not None and img_provider.name != "none" and ai_budget > 0:
-                try:
-                    raw = img_provider.generate(_image_prompt(b, c), 1024, 1024)
-                    if raw:
-                        c.extra["image"] = "data:image/png;base64," + _b64.b64encode(raw).decode()
-                        c.extra["image_source"] = img_provider.name
-                        made_ai = True
-                        ai_budget -= 1
-                except Exception as e:
-                    c.extra["image_error"] = f"{type(e).__name__}: {str(e)[:160]}"
+            if providers and ai_budget > 0:
+                prompt = _image_prompt(b, c)
+                errs = []
+                for prov in providers:            # try each engine; first success wins
+                    try:
+                        raw = prov.generate(prompt, 1024, 1024)
+                        if raw:
+                            c.extra["image"] = "data:image/png;base64," + _b64.b64encode(raw).decode()
+                            c.extra["image_source"] = prov.name
+                            c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, "medium"), 3)
+                            made_ai = True
+                            ai_budget -= 1
+                            break
+                    except Exception as e:
+                        errs.append(f"{prov.name}: {type(e).__name__}: {str(e)[:110]}")
+                if not made_ai and errs:
+                    c.extra["image_error"] = " | ".join(errs)
             if not made_ai and compose is not None:
                 try:
                     c.extra["image"] = compose(b, c)
                     c.extra.setdefault("image_source", "branded")
+                    c.extra.setdefault("image_cost_usd", 0.0)
                 except Exception as e:
                     c.extra["image_error"] = str(e)[:150]
             adset.variants.append(v)
     return adset
+
+
+@app.get("/costs")
+def costs():
+    """Per-image cost estimates by engine (USD), so you can compare before you
+    generate. Video is quoted per 15s clip. Estimates, not billing."""
+    from ..providers.images import IMAGE_COSTS
+
+    return {
+        "image_per_image_usd": {k: v for k, v in IMAGE_COSTS.items() if k != "none"},
+        "video_per_15s_clip_usd": {"kling-3.0-720p-audio": 1.9, "gemini-omni": 1.05, "seedance-2.5": 3.5},
+        "note": "Approximate Dec 2026 list prices; images-first keeps spend low.",
+    }
 
 
 @app.post("/autopilot/launch")

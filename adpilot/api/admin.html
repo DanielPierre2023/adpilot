@@ -333,11 +333,15 @@ async function generate(){
       const badge = src==='llm'
         ? `<span class="pill" style="color:var(--ok);border-color:#14532d">AI copy${prov?' · '+prov:''}</span>`
         : `<span class="pill">template copy</span>`;
-      const imgbadge = imgsrc==='openai'
-        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">AI photo</span>`
-        : (imgsrc?`<span class="pill">branded graphic</span>`:'');
+      const imglabel = {openai:'AI photo · GPT Image 2', google:'AI photo · Nano Banana'}[imgsrc] || (imgsrc?'branded graphic':'');
+      const imgbadge = !imglabel ? ''
+        : (imgsrc==='openai'||imgsrc==='google'
+            ? `<span class="pill" style="color:var(--ok);border-color:#14532d">${imglabel}</span>`
+            : `<span class="pill">${imglabel}</span>`);
+      const cost=(c.extra&&c.extra.image_cost_usd);
+      const costbadge=(cost!=null&&cost>0)?`<span class="pill">~$${cost}/image</span>`:'';
       return `<div class="variant">
-        <div class="meta">${v.platform} · variant ${c.variant} · ${c.angle} ${badge} ${imgbadge}</div>
+        <div class="meta">${v.platform} · variant ${c.variant} · ${c.angle} ${badge} ${imgbadge} ${costbadge}</div>
         ${img?`<img src="${img}" alt="ad" style="width:100%;max-width:420px;border-radius:10px;margin:10px 0;display:block">`:''}
         ${imgerr?`<div class="meta" style="color:#fca5a5">AI image note: ${imgerr}</div>`:''}
         <b>${c.headline}</b><br>${c.primary_text}<br>
