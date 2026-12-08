@@ -19,6 +19,7 @@ anything the crawler got wrong.
 from __future__ import annotations
 
 import re
+import time
 from datetime import datetime, timezone
 from typing import Any, Optional
 from urllib.parse import urljoin, urlparse
@@ -35,7 +36,7 @@ from .extractor import _get, _visible_text
 # (token-regex, objective, default CTA). First match wins; order = priority.
 _INTENT_RULES: list[tuple[str, str, str]] = [
     (r"news\s*letter|subscrib|sign[\s-]?up|abonea|buletin|newsletter|mailing|inscrie", "subscriptions", "Subscribe"),
-    (r"donat|donle|doneaz|sprijin|support\s+us|give|spenden|fundrais", "donations", "Donate"),
+    (r"donat|doneaz|sprijin|sus[tțţ]in|sustin|support\s+us|reader\s+support|\bgive\b|spenden|fundrais", "donations", "Donate"),
     (r"member|abonament|premium|upgrade|pricing|price|plan|pret|tarif|checkout|cart|buy|shop|store|magazin|cumpar|order", "sales", "Shop now"),
     (r"quote|offer(?!s\b)|oferta|cerere|request|demo|consult|contact|kontakt|contatti|get\s+in\s+touch", "leads", "Get quote"),
     (r"download|install|app\s*store|google\s*play|get\s+the\s+app", "app_installs", "Install"),
@@ -307,21 +308,27 @@ def build_brand_map(
     depth: str = "balanced",
     max_targets: int = 8,
     timeout: int = 12,
+    budget_s: float = 16.0,
     capture_screens: bool = False,
 ) -> list[dict]:
     """Return the brand map: a list of target dicts (see module docstring).
 
     depth: "balanced" (default) reads each section's own page; "shallow" uses the
-    nav labels + resolved URLs only (fast, no per-section fetch). Never raises."""
+    nav labels + resolved URLs only (fast, no per-section fetch).
+
+    A wall-clock budget (budget_s) bounds the whole crawl so a serverless/worker
+    request never times out: once it is spent, the remaining sections are added
+    from their nav label + URL alone (fast, no fetch, no LLM). Never raises."""
     url = brand.url
     if not url:
         return [_brand_overview_target(brand)]
     if not urlparse(url).scheme:
         url = "https://" + url
 
+    start = time.monotonic()
     targets: list[dict] = [_brand_overview_target(brand)]
     try:
-        resp = _get(url, timeout=timeout)
+        resp = _get(url, timeout=min(timeout, 10))
         resp.raise_for_status()
         home = BeautifulSoup(resp.text, "html.parser")
         base = str(resp.url)
@@ -329,13 +336,17 @@ def build_brand_map(
         return targets
 
     sections = discover_sections(home, base, limit=max_targets)
+    sec_timeout = min(timeout, 6)
     seen_keys = {"brand"}
     for sec in sections:
         label, sec_url = sec["label"], sec["url"]
+        # once the time budget is spent, finish the rest from label + URL only,
+        # so the request returns instead of exceeding a worker/edge time limit.
+        over_budget = (time.monotonic() - start) > budget_s
         page_text, action_url = "", None
-        if depth != "shallow":
+        if depth != "shallow" and not over_budget:
             try:
-                r = _get(sec_url, timeout=timeout)
+                r = _get(sec_url, timeout=sec_timeout)
                 if r.ok:
                     ssoup = BeautifulSoup(r.text, "html.parser")
                     page_text = _visible_text(ssoup, limit=2800)
@@ -344,7 +355,7 @@ def build_brand_map(
                 page_text, action_url = "", None
 
         target: Optional[dict] = None
-        if router is not None and (page_text or depth != "shallow"):
+        if router is not None and not over_budget and (page_text or depth != "shallow"):
             try:
                 links = [action_url] if action_url else []
                 data = router.chat_json(

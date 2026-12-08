@@ -97,6 +97,27 @@ def test_find_target_by_label_and_key():
     assert I.find_target(b, "nope") is None
 
 
+def test_build_brand_map_time_budget_stops_fetching(monkeypatch):
+    """With the time budget spent, sections are added from label+URL only — no
+    per-section fetch — so a serverless/worker request can't time out."""
+    b = _brand()
+    calls = []
+
+    def fake_get(url, timeout=12, tries=3):
+        calls.append(url)
+        if url.rstrip("/").endswith("transilvaniatimes.com"):
+            return _Resp(HOME, "https://transilvaniatimes.com/")
+        return _Resp("<html><body><p>x</p></body></html>", url)
+
+    monkeypatch.setattr(I, "_get", fake_get)
+    targets = I.build_brand_map(b, router=None, depth="balanced", budget_s=0.0)
+    # only the homepage was fetched; every section came from label + URL
+    assert len(calls) == 1
+    assert len(targets) >= 2
+    # and the sections are still wired with real destination URLs
+    assert any("newsletter" in (t["destination_url"] or "") for t in targets)
+
+
 def test_analyze_link_offline(monkeypatch):
     b = _brand()
 
