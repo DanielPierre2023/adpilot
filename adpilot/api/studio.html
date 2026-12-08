@@ -211,8 +211,9 @@
   <div class="toast" id="toast"></div>
 
 <script>
-const PLATFORMS=["meta","instagram","facebook","tiktok","linkedin","google"];
-const DEFPLATS=["meta","instagram"];
+// value = backend Platform enum; label = what the user sees. "meta" = Instagram + Facebook.
+const PLATFORMS=[{v:'meta',l:'Instagram / Facebook'},{v:'tiktok',l:'TikTok'},{v:'linkedin',l:'LinkedIn'},{v:'google',l:'Google'},{v:'x',l:'X'}];
+const DEFPLATS=["meta"];
 let brands=[], current=null, category="Brand", selPlats=new Set(DEFPLATS), extracted=null;
 const COST_PER_IMG=0.07;
 
@@ -270,7 +271,7 @@ function renderBrand(){
 }
 function setCat(c){category=c;renderBrand();}
 function renderPlats(){
-  document.getElementById('g_plats').innerHTML=PLATFORMS.map(p=>`<span class="chip ${selPlats.has(p)?'on':''}" onclick="togPlat('${p}')">${p}</span>`).join('');
+  document.getElementById('g_plats').innerHTML=PLATFORMS.map(p=>`<span class="chip ${selPlats.has(p.v)?'on':''}" onclick="togPlat('${p.v}')">${p.l}</span>`).join('');
 }
 function togPlat(p){selPlats.has(p)?selPlats.delete(p):selPlats.add(p);renderPlats();updateCost();}
 function updateCost(){
