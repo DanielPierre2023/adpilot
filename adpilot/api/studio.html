@@ -146,6 +146,21 @@
   /* toast */
   .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#101423;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
   .toast.show{opacity:1}
+  /* auth */
+  .authwrap{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+  .authwrap.on{display:flex}
+  .authcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:30px 30px 26px;width:380px;max-width:100%;box-shadow:0 10px 40px rgba(16,20,35,.12)}
+  .authcard .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#6366F1,#22D3EE);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;margin-bottom:16px}
+  .authcard h2{font-size:19px;margin-bottom:4px}
+  .authcard p.sub{font-size:13px;color:var(--muted);margin-bottom:8px}
+  .authcard .err{color:#B91C1C;font-size:12.5px;margin-top:10px;min-height:16px}
+  .authcard .btn.pri{width:100%;justify-content:center;margin-top:16px;padding:11px}
+  .authcard .alt{font-size:13px;color:var(--muted);margin-top:14px;text-align:center}
+  .authcard .alt a{color:var(--accent);cursor:pointer;font-weight:500}
+  /* role gating (server also enforces these) */
+  body[data-role="viewer"] .editor-up{display:none!important}
+  body:not([data-role="owner"]) .owner-only{display:none!important}
+  .me .role{font-size:11px;color:var(--side-muted);text-transform:capitalize}
 </style>
 </head>
 <body>
@@ -159,22 +174,26 @@
     <div class="spacer"></div>
     <div class="menu" id="brandMenu"></div>
     <div class="switcher" onclick="toggleMenu()"><div class="dot"></div><div class="t"><div class="b" id="swName">Loading…</div><div class="s" id="swSub">brands</div></div><div style="color:var(--side-muted)">▾</div></div>
-    <div class="me"><div class="av">D</div><div class="nm">Daniel</div></div>
+    <div class="me" id="meRow">
+      <div class="av" id="meAv">?</div>
+      <div style="flex:1;min-width:0"><div class="nm" id="meName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</div><div class="role" id="meRole"></div></div>
+      <svg class="ic" title="Sign out" style="cursor:pointer;stroke:var(--side-muted)" onclick="logout()" viewBox="0 0 24 24"><path d="M16 17l5-5-5-5M21 12H9M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7"/></svg>
+    </div>
   </aside>
 
   <div class="main">
     <div class="top">
       <div class="crumb" id="crumb">Studio</div>
       <div class="sp"></div>
-      <button class="btn ghost" onclick="openAdd()">+ Add brand</button>
-      <button class="btn pri" id="topGen" onclick="doGenerate()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Generate</button>
+      <button class="btn ghost editor-up" onclick="openAdd()">+ Add brand</button>
+      <button class="btn pri editor-up" id="topGen" onclick="doGenerate()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Generate</button>
     </div>
 
     <!-- DASHBOARD -->
     <div class="content" id="view-dashboard">
       <div class="dash-head">
         <div><div class="dash-h1" id="dashHi">Welcome back</div><div class="dash-sub">Your AI advertising studio — brands, spend and recent campaigns at a glance</div></div>
-        <button class="btn pri" onclick="switchView('studio')"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>New campaign</button>
+        <button class="btn pri editor-up" onclick="switchView('studio')"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>New campaign</button>
       </div>
       <div class="stats" id="dashStats"></div>
       <div class="rhead"><h2>Recent campaigns</h2><div class="s">Click one to open its brand in the Studio</div></div>
@@ -199,7 +218,7 @@
         </div>
         <div class="sp"></div>
         <div class="cost" id="g_cost"></div>
-        <button class="btn pri" id="genBtn" onclick="doGenerate()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Generate</button>
+        <button class="btn pri editor-up" id="genBtn" onclick="doGenerate()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Generate</button>
       </div>
       <div class="rhead"><h2 id="rTitle">Your creatives</h2><div class="s" id="rSub">Pick platforms and hit Generate.</div></div>
       <div class="grid" id="results"></div>
@@ -207,7 +226,7 @@
 
     <!-- SETTINGS -->
     <div class="content hide" id="view-settings">
-      <div class="panel">
+      <div class="panel owner-only">
         <h2>API keys</h2>
         <p class="sub">Direct provider keys, stored in your Convex database, used only on the server. Add any of these for more options — the tool uses them with automatic failover.</p>
         <div id="keyRows"><span style="color:var(--muted)">Loading…</span></div>
@@ -217,11 +236,16 @@
         </div>
         <div id="keyTest"></div>
       </div>
+      <div class="panel owner-only">
+        <h2>Team</h2>
+        <p class="sub">Who can use this AdPilot. Owners manage everything; editors generate and manage brands; viewers are read-only. New sign-ups start as viewers — promote them here.</p>
+        <div id="teamList" style="font-size:13px;color:var(--muted)">Loading…</div>
+      </div>
       <div class="panel">
         <h2>Monthly spend cap</h2>
         <p class="sub">The ceiling AdPilot enforces on AI-image spend each month. When it's reached, generation keeps working but falls back to the no-cost branded graphic — so you never get a surprise bill.</p>
         <div id="capNow" style="font-size:13px;color:var(--muted);margin-bottom:12px">Loading…</div>
-        <div style="display:flex;gap:10px;align-items:center">
+        <div class="owner-only" style="display:flex;gap:10px;align-items:center">
           <span style="font-size:14px;color:var(--muted);font-weight:600">$</span>
           <input class="inp" id="capInput" type="number" min="0" step="1" style="max-width:150px" placeholder="50">
           <button class="btn pri" onclick="saveCap()">Save cap</button>
@@ -236,7 +260,7 @@
         <h2>Business details for platform apps</h2>
         <p class="sub">What Meta, TikTok and LinkedIn ask for to register &amp; verify your brand's app — company name, address, contact, VAT, and policy URLs. AdPilot reads them straight off the brand's website.</p>
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
-          <button class="btn pri" onclick="pullBusiness()" id="bizBtn">Pull from website</button>
+          <button class="btn pri editor-up" onclick="pullBusiness()" id="bizBtn">Pull from website</button>
           <span id="bizBrand" style="font-size:13px;color:var(--muted)"></span>
         </div>
         <div id="bizOut" style="font-size:13px;color:var(--muted)">Select a brand in Studio, then pull its details.</div>
@@ -267,6 +291,21 @@
     </div>
   </div>
 
+  <!-- AUTH -->
+  <div class="authwrap" id="authWrap">
+    <div class="authcard">
+      <div class="logo">A</div>
+      <h2 id="authTitle">Sign in to AdPilot</h2>
+      <p class="sub" id="authSub">Welcome back.</p>
+      <div id="authNameRow"><label class="k">Name</label><input class="inp" id="auth_name" placeholder="Your name" autocomplete="name"></div>
+      <label class="k">Email</label><input class="inp" id="auth_email" type="email" placeholder="you@company.com" autocomplete="email" onkeydown="if(event.key==='Enter')submitAuth()">
+      <label class="k">Password</label><input class="inp" id="auth_pw" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')submitAuth()">
+      <div class="err" id="authErr"></div>
+      <button class="btn pri" id="authBtn" onclick="submitAuth()">Sign in</button>
+      <div class="alt" id="authAlt"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
 <script>
@@ -274,6 +313,7 @@
 const PLATFORMS=[{v:'meta',l:'Instagram / Facebook'},{v:'tiktok',l:'TikTok'},{v:'linkedin',l:'LinkedIn'},{v:'google',l:'Google'},{v:'x',l:'X'}];
 const DEFPLATS=["meta"];
 let brands=[], current=null, category="Brand", selPlats=new Set(DEFPLATS), extracted=null;
+let currentUser=null, authMode='login', _authCfg={open_signup:true};
 const COST_PER_IMG=0.07;
 
 function toast(m,bad){const t=document.getElementById('toast');t.textContent=m;t.style.background=bad?'#B91C1C':'#101423';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
@@ -296,6 +336,7 @@ function switchView(v){
   document.getElementById('topGen').style.display = v==='studio'?'inline-flex':'none';
   if(v==='dashboard'){loadDashboard();}
   if(v==='settings'){loadSettings();loadCosts();loadCap();
+    if(currentUser&&currentUser.role==='owner')loadTeam();
     document.getElementById('bizBrand').textContent=current?('Current brand: '+current.name):'No brand selected';
     renderBusiness(current&&current.business&&Object.keys(current.business).length?current.business:null);
   }
@@ -390,7 +431,7 @@ function renderResults(vs){
         <div class="meta">${x.source==='llm'?`<span class="pillx ai">AI copy${x.llm_provider?' · '+String(x.llm_provider).split(':')[0]:''}</span>`:'<span class="pillx">template copy</span>'}${imgpill}${costpill}${comp}${cerr}</div>
         <div class="acts">
           <div class="a" onclick="dl(${i})"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</div>
-          <div class="a pub" onclick="pub()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M4 12l16-8-6 16-3-7z"/></svg>Publish</div>
+          <div class="a pub editor-up" onclick="pub()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M4 12l16-8-6 16-3-7z"/></svg>Publish</div>
         </div>
       </div></div>`;
   }).join('');
@@ -537,7 +578,78 @@ function renderBusiness(biz){
   out.innerHTML=h||'No details found.';
 }
 
-loadBrands().then(()=>switchView('dashboard'));
+// ---- auth ----
+async function boot(){
+  try{ currentUser=await api('/auth/me'); }catch(e){ currentUser=null; }
+  if(currentUser){ await onAuthed(); } else { await showAuth(); }
+}
+async function onAuthed(){
+  document.getElementById('authWrap').classList.remove('on');
+  applyRole(); renderUserMenu();
+  await loadBrands();
+  switchView('dashboard');
+}
+function applyRole(){ document.body.dataset.role=(currentUser&&currentUser.role)||'viewer'; }
+function renderUserMenu(){
+  if(!currentUser)return;
+  document.getElementById('meAv').textContent=initials(currentUser.name||currentUser.email);
+  document.getElementById('meName').textContent=currentUser.name||currentUser.email;
+  document.getElementById('meRole').textContent=currentUser.role;
+}
+async function showAuth(){
+  try{ _authCfg=await api('/auth/config'); }catch(e){ _authCfg={open_signup:true,needs_setup:false}; }
+  authMode=_authCfg.needs_setup?'setup':'login';
+  renderAuth();
+  document.getElementById('authWrap').classList.add('on');
+  setTimeout(()=>document.getElementById('auth_email').focus(),50);
+}
+function renderAuth(){
+  const setup=authMode==='setup', signup=authMode==='signup'||setup;
+  document.getElementById('authTitle').textContent=setup?'Create your owner account':(signup?'Create your account':'Sign in to AdPilot');
+  document.getElementById('authSub').textContent=setup?'You’re the first user — this account runs the studio.':(signup?'New accounts start with view access until an owner promotes you.':'Welcome back.');
+  document.getElementById('authNameRow').style.display=signup?'block':'none';
+  document.getElementById('authBtn').textContent=setup?'Create owner account':(signup?'Create account':'Sign in');
+  document.getElementById('auth_pw').setAttribute('autocomplete',signup?'new-password':'current-password');
+  const alt=document.getElementById('authAlt');
+  if(setup)alt.innerHTML='';
+  else if(signup)alt.innerHTML='Have an account? <a onclick="toggleAuth()">Sign in</a>';
+  else alt.innerHTML=(_authCfg.open_signup!==false)?'No account? <a onclick="toggleAuth()">Create one</a>':'';
+  document.getElementById('authErr').textContent='';
+}
+function toggleAuth(){ authMode=(authMode==='login')?'signup':'login'; renderAuth(); }
+async function submitAuth(){
+  const email=document.getElementById('auth_email').value.trim();
+  const pw=document.getElementById('auth_pw').value;
+  const name=document.getElementById('auth_name').value.trim();
+  const err=document.getElementById('authErr'); err.textContent='';
+  if(!email||!pw){ err.textContent='Enter your email and password.'; return; }
+  const signup=authMode==='signup'||authMode==='setup';
+  const btn=document.getElementById('authBtn'), o=btn.textContent; btn.disabled=true; btn.textContent='…';
+  try{
+    currentUser=await api(signup?'/auth/signup':'/auth/login','POST',signup?{email,password:pw,name}:{email,password:pw});
+    document.getElementById('auth_pw').value='';
+    await onAuthed();
+  }catch(e){ err.textContent=e.message||'Could not sign in.'; }
+  finally{ btn.disabled=false; btn.textContent=o; }
+}
+async function logout(){ try{ await api('/auth/logout','POST',{}); }catch(e){} location.reload(); }
+
+// ---- team (owner) ----
+async function loadTeam(){
+  const box=document.getElementById('teamList'); if(!box)return;
+  try{
+    const r=await api('/auth/users'); const us=r.users||[];
+    box.innerHTML=us.map(u=>`<div class="bizrow">
+      <span class="bv" style="flex:1">${esc(u.name||u.email)} <span style="color:var(--muted)">· ${esc(u.email)}</span>${u.id===(currentUser&&currentUser.id)?' <span style="color:var(--accent)">· you</span>':''}</span>
+      <select class="pick" style="padding:5px 9px" onchange="setRole('${esc(u.id)}',this.value)">${['viewer','editor','owner'].map(x=>`<option value="${x}"${u.role===x?' selected':''}>${x}</option>`).join('')}</select>
+      <button class="cpy" onclick="removeUser('${esc(u.id)}','${esc((u.name||u.email).replace(/'/g,''))}')">remove</button>
+    </div>`).join('')||'<span style="color:var(--muted)">No users.</span>';
+  }catch(e){ box.innerHTML='<span style="color:var(--muted)">Could not load the team.</span>'; }
+}
+async function setRole(id,role){ try{ await api('/auth/users/'+id+'/role','POST',{role}); toast('Role updated ✓'); }catch(e){ toast(e.message,true);} loadTeam(); }
+async function removeUser(id,name){ if(!confirm('Remove '+name+'? They lose access immediately.'))return; try{ await api('/auth/users/'+id,'DELETE'); toast('Removed ✓'); }catch(e){ toast(e.message,true);} loadTeam(); }
+
+boot();
 </script>
 </body>
 </html>

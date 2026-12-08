@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from .. import __version__
@@ -30,9 +30,156 @@ app = FastAPI(title="AdPilot", version=__version__,
               description="Your in-house AI marketing team: brand -> ads -> autopilot.")
 
 
+# --------------------------------------------------------------------------- #
+# Multi-user auth (Phase 3): one middleware enforces roles by route. The app is
+# "bootstrap-open" while no users exist, so the very first visit can create the
+# owner account (and so existing API tests keep working with no users set up).
+# --------------------------------------------------------------------------- #
+_PUBLIC_PATHS = {"/", "/app", "/admin", "/health", "/openapi.json", "/docs", "/redoc", "/favicon.ico"}
+
+
+def _required_role(method: str, path: str) -> str:
+    if path.startswith("/auth/users") or path.startswith("/diag"):
+        return "owner"
+    if method == "POST" and path in ("/settings", "/usage/cap"):
+        return "owner"
+    if method == "POST" and path == "/generate":
+        return "editor"
+    if path.startswith("/brands") and method in ("POST", "PUT", "DELETE"):
+        return "editor"
+    return "viewer"
+
+
+@app.middleware("http")
+async def _auth_guard(request: Request, call_next):
+    path, method = request.url.path, request.method
+    if method == "OPTIONS" or path in _PUBLIC_PATHS or path.startswith("/auth/"):
+        return await call_next(request)
+    from ..users import count_users
+
+    if count_users() == 0:
+        return await call_next(request)  # bootstrap-open until the first owner signs up
+    from ..auth import COOKIE_NAME, authenticate_token, role_at_least
+
+    user = authenticate_token(request.cookies.get(COOKIE_NAME))
+    if not user:
+        return JSONResponse({"detail": "sign in required"}, status_code=401)
+    need = _required_role(method, path)
+    if not role_at_least(user.get("role"), need):
+        return JSONResponse({"detail": f"this action needs the {need} role"}, status_code=403)
+    request.state.user = user
+    return await call_next(request)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "version": __version__}
+
+
+# --------------------------------------------------------------------------- #
+# Auth endpoints (login / signup / session / team management)
+# --------------------------------------------------------------------------- #
+def _set_session(request: Request, response: Response, user: dict) -> None:
+    from ..auth import COOKIE_NAME, _TOKEN_TTL, make_token
+
+    response.set_cookie(
+        COOKIE_NAME, make_token(user), max_age=_TOKEN_TTL, httponly=True,
+        samesite="lax", secure=(request.url.scheme == "https"), path="/",
+    )
+
+
+@app.get("/auth/config")
+def auth_config():
+    """Public: whether the app needs first-run owner setup, and if signup is open."""
+    from ..users import count_users
+
+    n = count_users()
+    return {"user_count": n, "needs_setup": n == 0, "open_signup": True}
+
+
+@app.get("/auth/me")
+def auth_me(request: Request):
+    from ..auth import COOKIE_NAME, authenticate_token
+
+    u = authenticate_token(request.cookies.get(COOKIE_NAME))
+    if not u:
+        raise HTTPException(401, "not signed in")
+    return u
+
+
+@app.post("/auth/signup")
+def auth_signup(payload: dict, request: Request, response: Response):
+    from ..auth import AuthError, signup
+    from ..users import public
+
+    try:
+        rec = signup(payload.get("email", ""), payload.get("password", ""), payload.get("name"))
+    except AuthError as e:
+        raise HTTPException(400, str(e))
+    _set_session(request, response, rec)
+    return public(rec)
+
+
+@app.post("/auth/login")
+def auth_login(payload: dict, request: Request, response: Response):
+    from ..auth import AuthError, login
+    from ..users import public
+
+    try:
+        rec = login(payload.get("email", ""), payload.get("password", ""))
+    except AuthError as e:
+        raise HTTPException(401, str(e))
+    _set_session(request, response, rec)
+    return public(rec)
+
+
+@app.post("/auth/logout")
+def auth_logout(response: Response):
+    from ..auth import COOKIE_NAME
+
+    response.delete_cookie(COOKIE_NAME, path="/")
+    return {"ok": True}
+
+
+@app.get("/auth/users")
+def auth_users():
+    """Owner-only (enforced by the middleware): list team members."""
+    from ..users import list_users, public
+
+    return {"users": [public(u) for u in list_users()]}
+
+
+@app.post("/auth/users/{uid}/role")
+def auth_set_role(uid: str, payload: dict):
+    from ..auth import ROLES
+    from ..users import get_user_by_id, list_users, public, set_role
+
+    role = (payload or {}).get("role")
+    if role not in ROLES:
+        raise HTTPException(400, f"role must be one of {list(ROLES)}")
+    rec = get_user_by_id(uid)
+    if not rec:
+        raise HTTPException(404, "user not found")
+    if rec.get("role") == "owner" and role != "owner":
+        if len([u for u in list_users() if u.get("role") == "owner"]) <= 1:
+            raise HTTPException(400, "can't change the last owner's role")
+    return public(set_role(rec["email"], role))
+
+
+@app.delete("/auth/users/{uid}")
+def auth_delete_user(uid: str, request: Request):
+    from ..users import delete_user, get_user_by_id, list_users
+
+    rec = get_user_by_id(uid)
+    if not rec:
+        raise HTTPException(404, "user not found")
+    me = getattr(request.state, "user", None)
+    if me and me.get("id") == uid:
+        raise HTTPException(400, "you can't remove your own account")
+    if rec.get("role") == "owner" and len([u for u in list_users() if u.get("role") == "owner"]) <= 1:
+        raise HTTPException(400, "can't remove the last owner")
+    delete_user(rec["email"])
+    return {"deleted": uid}
 
 
 @app.get("/providers")
