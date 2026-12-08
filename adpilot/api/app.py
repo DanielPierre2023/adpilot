@@ -813,15 +813,14 @@ def generate(req: GenerateRequest, request: Request):
             add_usage(ai_cost, ai_made)
         except Exception:
             pass
-    # Meter token consumption against the account: copy for every variant + one
-    # image charge per AI photo actually produced (priced at the engine used).
+    # Meter credits against the account: 1 credit per AI photo actually produced
+    # (copy is bundled/free). A branded-graphic fallback made no AI image -> 0.
     try:
-        toks = billing.op_tokens("copy", n_variants=len(adset.variants))
-        toks += ai_made * billing.op_tokens("image", engine=img_engine, quality="medium")
-        acct_usage = accounts.meter(acct["id"], toks, note=f"generate {b.slug}")
-        adset_tokens = toks
+        credits = billing.op_credits("image", n=ai_made)
+        acct_usage = accounts.meter(acct["id"], credits, note=f"generate {b.slug}")
+        adset_credits = credits
     except Exception:
-        acct_usage, adset_tokens = None, 0
+        acct_usage, adset_credits = None, 0
     try:
         light = adset.model_copy(deep=True)
         for _v in light.variants:
@@ -830,11 +829,11 @@ def generate(req: GenerateRequest, request: Request):
     except Exception:
         pass
     _secrets.reset_key_overrides(_ov_token)
-    # expose what this run cost in tokens/EUR so the studio can show it immediately
+    # expose what this run cost in credits/EUR so the studio can show it immediately
     if acct_usage is not None:
         adset.meta = {**(getattr(adset, "meta", None) or {}),
-                      "tokens_used": adset_tokens,
-                      "tokens_eur": billing.tokens_to_eur(adset_tokens, billed=True),
+                      "credits_used": adset_credits,
+                      "credits_eur": billing.credits_to_eur(adset_credits, billed=True),
                       "account_usage": acct_usage}
     return adset
 
@@ -853,6 +852,9 @@ def video(req: VideoRequest, request: Request):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
 
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    # Trial accounts can't generate video (3 images, no video) — hard block.
+    if not accounts.video_allowed(acct):
+        raise HTTPException(402, "Video isn't available on the trial — upgrade to a paid plan to generate video spots.")
     vid_engine = accounts.provider_for(acct, "video")           # house default: kling
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
     router = get_llm(configs=req.llm)
@@ -869,13 +871,13 @@ def video(req: VideoRequest, request: Request):
     except Exception as e:
         _secrets.reset_key_overrides(_ov_token)
         raise HTTPException(400, f"video direction failed: {e}")
-    # meter the spot against the account at the account's chosen video engine
+    # meter the spot against the account: a 15s video = billing.VIDEO_CREDITS credits
     try:
-        vtok = billing.op_tokens("video", engine=vid_engine, seconds=req.duration)
-        usage = accounts.meter(acct["id"], vtok, note=f"video {b.slug}")
+        vcr = billing.op_credits("video", n=1)
+        usage = accounts.meter(acct["id"], vcr, note=f"video {b.slug}")
         spec["engine"] = vid_engine
-        spec["tokens_used"] = vtok
-        spec["tokens_eur"] = billing.tokens_to_eur(vtok, billed=True)
+        spec["credits_used"] = vcr
+        spec["credits_eur"] = billing.credits_to_eur(vcr, billed=True)
         spec["account_usage"] = usage
     except Exception:
         pass
@@ -1042,12 +1044,16 @@ def set_usage_cap(payload: dict):
 # --------------------------------------------------------------------------- #
 @app.get("/plans")
 def plans():
-    """Subscription plans with computed EUR prices (50% margin after VAT) and the
-    token top-up price (30% margin). Numbers are tunable defaults."""
+    """Subscription plans (credits = ad images; a 15s video = 50 credits), their
+    EUR prices (net + gross) and the margin each holds at full use. Plus the top-up
+    credit price (70% margin)."""
     from .. import billing
 
-    return {"plans": billing.plans(), "token_cost_eur": billing.TOKEN_COST_EUR,
-            "margins": {"plan": billing.MARGIN_PLAN, "tokens": billing.MARGIN_TOKENS, "vat": billing.VAT}}
+    return {"plans": billing.plans(),
+            "credit_cost_eur": billing.COST_PER_CREDIT_EUR,
+            "video_credits": billing.VIDEO_CREDITS,
+            "topup_eur_per_credit": round(billing.topup_price_eur(1), 4),
+            "margins": {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS, "vat": billing.VAT}}
 
 
 @app.get("/account")
@@ -1103,20 +1109,33 @@ def account_delete_key(provider: str, request: Request):
     return accounts.public(accounts.delete_key(aid, provider))
 
 
+@app.post("/account/plan")
+def account_set_plan(payload: dict, request: Request):
+    """Move the account to a plan (trial/starter/growth/pro/scale). Resets the
+    included credit allowance and video access to that plan."""
+    from .. import accounts, billing
+
+    plan = (payload or {}).get("plan")
+    if plan not in billing.PLANS:
+        raise HTTPException(400, f"unknown plan '{plan}'")
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    return accounts.public(accounts.set_plan(aid, plan))
+
+
 @app.post("/account/topup")
 def account_topup(payload: dict, request: Request):
-    """Credit purchased tokens to the balance. Payment is handled by the billing
-    provider (Stripe) — this records the credit once paid. Body: {"tokens": 10000}."""
+    """Credit purchased credits to the balance. Payment is handled by the billing
+    provider (Stripe) — this records the credits once paid. Body: {"credits": 1000}."""
     from .. import accounts
 
     try:
-        tokens = int((payload or {}).get("tokens"))
+        credits = int((payload or {}).get("credits", (payload or {}).get("tokens")))
     except (TypeError, ValueError):
-        raise HTTPException(400, "tokens must be an integer")
-    if tokens <= 0:
-        raise HTTPException(400, "tokens must be positive")
+        raise HTTPException(400, "credits must be an integer")
+    if credits <= 0:
+        raise HTTPException(400, "credits must be positive")
     aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return accounts.topup(aid, tokens)
+    return accounts.topup(aid, credits)
 
 
 @app.get("/history")

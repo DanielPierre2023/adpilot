@@ -1,7 +1,5 @@
-"""Token economics + per-account providers/keys/metering."""
+"""Credit economics + per-account plan/providers/keys/metering."""
 from __future__ import annotations
-
-import math
 
 from adpilot import billing
 
@@ -9,47 +7,35 @@ from adpilot import billing
 # --------------------------------------------------------------------------- #
 # billing (pure)
 # --------------------------------------------------------------------------- #
-def test_tokens_round_up_and_floor_at_zero():
-    assert billing.to_tokens(0) == 0
-    assert billing.to_tokens(0.0001) == 1          # any non-zero cost is >= 1 token
-    assert billing.to_tokens(0.10) == 10           # €0.10 / €0.01
+def test_op_credits():
+    assert billing.op_credits("image", n=3) == 3            # 1 credit / image
+    assert billing.op_credits("video", n=1) == 50           # a 15s video = 50 credits
+    assert billing.op_credits("video", n=2) == 100
+    assert billing.op_credits("copy") == 0                  # copy bundled/free
 
 
-def test_billed_eur_adds_margin_raw_does_not():
-    # 1000 tokens cost us €10; billed adds the 30% gross margin -> 10/0.7
-    assert billing.tokens_to_eur(1000, billed=False) == 10.0
-    assert billing.tokens_to_eur(1000, billed=True) == round(10.0 / 0.7, 4)
-    assert billing.tokens_to_eur(1000, billed=True) > billing.tokens_to_eur(1000, billed=False)
+def test_credits_to_eur_adds_credit_margin():
+    # 100 credits cost us 100*0.046 = €4.60; retail adds the 70% margin -> /0.30
+    assert billing.credits_to_eur(100, billed=False) == round(100 * 0.046, 4)
+    assert billing.credits_to_eur(100, billed=True) == round(4.6 / 0.30, 4)
+    assert billing.topup_price_eur(1000) == round(1000 * 0.046 / 0.30, 2)
 
 
-def test_op_tokens_image_default_engine():
-    # gpt-image-2 medium: $0.07 * 0.92 = €0.0644 -> ceil(/0.01) = 7
-    assert billing.op_tokens("image", engine="openai", quality="medium") == 7
+def test_every_plan_holds_at_least_50pct_margin():
+    for key in ("starter", "growth", "pro", "scale"):
+        assert billing.plan_margin(key) >= 0.50, (key, billing.plan_margin(key))
+    # the lean Starter is the fattest margin, Pro/Scale sit near the 50% floor
+    assert billing.plan_margin("starter") > billing.plan_margin("pro")
 
 
-def test_op_tokens_video_scales_with_seconds():
-    t15 = billing.op_tokens("video", engine="kling", seconds=15)
-    t30 = billing.op_tokens("video", engine="kling", seconds=30)
-    assert t15 == math.ceil(0.112 * 0.92 * 15 / 0.01)      # 155
-    assert t30 > t15
-
-
-def test_unknown_engine_falls_back():
-    assert billing.cost_eur_image("mystery") == billing.cost_eur_image("openai")
-    assert billing.cost_eur_video("mystery", 10) == billing.cost_eur_video("kling", 10)
-
-
-def test_plan_price_hits_margin_after_vat():
-    p = billing.plan_price_eur(15_000)               # cost €150
-    assert p["cost_eur"] == 150.0
-    assert p["net_eur"] == 300.0                     # 150 / (1 - 0.50)
-    assert p["gross_eur"] == round(300.0 * 1.19, 2)  # + 19% VAT
-
-
-def test_plans_catalogue_free_is_free():
+def test_plans_catalogue_shape():
     plans = {p["plan"]: p for p in billing.plans()}
-    assert plans["free"]["price_gross_eur"] == 0.0
-    assert plans["pro"]["price_gross_eur"] > plans["starter"]["price_gross_eur"]
+    assert set(plans) == {"trial", "starter", "growth", "pro", "scale"}
+    assert plans["trial"]["price_gross_eur"] == 0.0 and plans["trial"]["video"] is False
+    assert plans["starter"]["images"] == 100 and plans["starter"]["videos"] == 2
+    assert plans["pro"]["images"] == 1000 and plans["pro"]["videos"] == 20   # 1000 / 50
+    assert plans["scale"]["brands"] == -1                                    # unlimited
+    assert plans["starter"]["price_gross_eur"] == round(19.0 * 1.19, 2)
 
 
 # --------------------------------------------------------------------------- #
@@ -66,29 +52,38 @@ def _accounts(monkeypatch, tmp_path):
     return accounts
 
 
-def test_default_account_is_unlimited(monkeypatch, tmp_path):
+def test_default_account_owner_unlimited_video(monkeypatch, tmp_path):
     accounts = _accounts(monkeypatch, tmp_path)
     d = accounts.ensure_default()
-    assert d["tokens"]["included"] < 0
+    assert d["plan"] == "owner" and d["credits"]["included"] < 0
     u = accounts.usage(accounts.DEFAULT_ACCOUNT)
-    assert u["unlimited"] is True and u["remaining"] is None
+    assert u["unlimited"] is True and u["remaining"] is None and u["video_allowed"] is True
 
 
-def test_new_account_gets_plan_allowance(monkeypatch, tmp_path):
+def test_new_account_starts_on_trial_no_video(monkeypatch, tmp_path):
     accounts = _accounts(monkeypatch, tmp_path)
-    accounts.get_or_create("acme", plan="starter")
+    accounts.get_or_create("acme")                           # no plan -> trial
     u = accounts.usage("acme")
-    assert u["included"] == billing.PLAN_TOKENS["starter"]
-    assert u["remaining"] == billing.PLAN_TOKENS["starter"]
+    assert u["plan"] == "trial" and u["included"] == 3 and u["video_allowed"] is False
+
+
+def test_set_plan_sets_allowance_and_video(monkeypatch, tmp_path):
+    accounts = _accounts(monkeypatch, tmp_path)
+    accounts.get_or_create("acme")
+    accounts.set_plan("acme", "pro")
+    u = accounts.usage("acme")
+    assert u["included"] == 1000 and u["video_allowed"] is True
+    accounts.set_plan("acme", "trial")
+    assert accounts.usage("acme")["video_allowed"] is False
 
 
 def test_provider_override_and_house_default(monkeypatch, tmp_path):
     accounts = _accounts(monkeypatch, tmp_path)
     accounts.get_or_create("acme", plan="pro")
-    assert accounts.provider_for(accounts.get_account("acme"), "image") == "openai"   # house
+    assert accounts.provider_for(accounts.get_account("acme"), "image") == "openai"
     accounts.set_provider("acme", "image", "flux")
     assert accounts.provider_for(accounts.get_account("acme"), "image") == "flux"
-    assert accounts.provider_for(accounts.get_account("acme"), "video") == "kling"    # untouched
+    assert accounts.provider_for(accounts.get_account("acme"), "video") == "kling"
 
 
 def test_byo_key_stored_and_hidden(monkeypatch, tmp_path):
@@ -96,22 +91,21 @@ def test_byo_key_stored_and_hidden(monkeypatch, tmp_path):
     accounts.set_key("acme", "openai", "sk-secret")
     assert accounts.key_for(accounts.get_account("acme"), "openai") == "sk-secret"
     pub = accounts.public(accounts.get_account("acme"))
-    assert "openai" in pub["keys_set"]
-    assert "sk-secret" not in __import__("json").dumps(pub)        # value never leaks
+    assert "openai" in pub["keys_set"] and "sk-secret" not in __import__("json").dumps(pub)
     accounts.delete_key("acme", "openai")
     assert accounts.key_for(accounts.get_account("acme"), "openai") is None
 
 
-def test_meter_counts_and_flags_overage(monkeypatch, tmp_path):
+def test_meter_counts_and_overage_eur(monkeypatch, tmp_path):
     accounts = _accounts(monkeypatch, tmp_path)
-    accounts.get_or_create("acme", plan="free")                   # 500 included
-    accounts.meter("acme", 300)
+    accounts.get_or_create("acme", plan="starter")           # 100 credits
+    accounts.meter("acme", 60)
     u = accounts.usage("acme")
-    assert u["used"] == 300 and u["remaining"] == 200 and u["over_allowance"] == 0
-    accounts.meter("acme", 400)                                   # now 700 > 500
+    assert u["used"] == 60 and u["remaining"] == 40 and u["over_allowance"] == 0
+    accounts.meter("acme", 60)                                # 120 > 100
     u = accounts.usage("acme")
-    assert u["used"] == 700 and u["remaining"] == 0 and u["over_allowance"] == 200
-    assert u["used_eur"] == billing.tokens_to_eur(700, billed=True)
+    assert u["used"] == 120 and u["over_allowance"] == 20
+    assert u["overage_eur"] == billing.topup_price_eur(20)
 
 
 def test_meter_never_blocks_unlimited(monkeypatch, tmp_path):
@@ -123,13 +117,22 @@ def test_meter_never_blocks_unlimited(monkeypatch, tmp_path):
 
 def test_topup_increases_allowance(monkeypatch, tmp_path):
     accounts = _accounts(monkeypatch, tmp_path)
-    accounts.get_or_create("acme", plan="free")                   # 500
-    accounts.topup("acme", 10_000)
+    accounts.get_or_create("acme", plan="starter")           # 100
+    accounts.topup("acme", 500)
     u = accounts.usage("acme")
-    assert u["purchased"] == 10_000 and u["allowance"] == 10_500
+    assert u["purchased"] == 500 and u["allowance"] == 600
 
 
-def test_current_account_id_defaults(monkeypatch, tmp_path):
+def test_video_allowed_helper(monkeypatch, tmp_path):
     accounts = _accounts(monkeypatch, tmp_path)
-    assert accounts.current_account_id(None) == "default"
-    assert accounts.current_account_id({"account_id": "Acme"}) == "acme"
+    accounts.get_or_create("t1")                             # trial
+    accounts.get_or_create("p1", plan="growth")
+    assert accounts.video_allowed(accounts.get_account("t1")) is False
+    assert accounts.video_allowed(accounts.get_account("p1")) is True
+
+
+def test_env_key_overrides_mapping(monkeypatch, tmp_path):
+    accounts = _accounts(monkeypatch, tmp_path)
+    ov = accounts.env_key_overrides({"keys": {"openai": "sk-1", "google": "g-1"}})
+    assert ov["OPENAI_API_KEY"] == "sk-1"
+    assert ov["GEMINI_API_KEY"] == "g-1" and ov["GOOGLE_API_KEY"] == "g-1"

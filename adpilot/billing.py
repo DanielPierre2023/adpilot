@@ -1,122 +1,111 @@
-"""Token economics — the money model behind subscriptions and consumption.
+"""Credit economics — the money model behind subscriptions and consumption.
 
-Daniel's rule (Dec 2026): multi-user accounts do NOT get a hard spend cap. Each
-subscription includes a balance of **tokens**; a user can top up and spend without
-limit; the dashboard shows tokens used and the EUR equivalent, where EUR = our
-provider cost + our margin.
+The customer-facing unit is a **credit**. One credit = one AI ad image. A 15s
+video costs ``VIDEO_CREDITS`` credits, because a 15s 1080p+audio spot costs us
+about 50× what one image does. Copy is bundled (free) — the credit is for the
+visual, the expensive part. This matches how the market sells (Playad, Creatify,
+AdCreative all meter in credits/generations).
 
-A "token" here is a BILLING CREDIT, deliberately decoupled from an LLM's own
-tokens, so one unit means the same tiny slice of money whatever engine produced
-the work. One token = ``TOKEN_COST_EUR`` of OUR cost. What the customer is billed
-for a token is that cost plus margin.
+Verified cost basis (Dec 2026, so margins are real, not guessed):
+  * image  — GPT Image 2 medium, 1024×1536: ~$0.041/image + prompt overhead
+             -> budget $0.05 = €0.046 per credit.
+  * video  — Kling 3.0, 1080p + audio, 15s: $0.168/s -> $2.52 = €2.32
+             -> 50 credits (≈ 50 × the image cost). 720p is cheaper, so this is
+             the conservative basis; real margin runs higher.
+  (Note: gpt-image-2 is deprecated with shutdown ~Feb 2027; move to gpt-image-2.6
+   before then — expected to be priced similarly. FX: $1 = €0.92.)
 
-Two margins, both expressed as gross margin (share of revenue that is profit),
-so ``sell = cost / (1 - margin)``:
-  * plans          — 50% after VAT  (MARGIN_PLAN)
-  * billed tokens  — 30%            (MARGIN_TOKENS)   (overage / top-ups)
+Margins (gross, share of revenue): ``sell = cost / (1 - margin)``.
+  * plans          — at least 50% after VAT (the allowance is sized to hold it)
+  * top-up credits — 70%
 
-EVERY NUMBER HERE IS A TUNABLE DEFAULT. The token value, the per-op costs and the
-plan sizes are Daniel's to set; this module just makes the maths consistent and
-testable. All functions are pure (no store, no I/O).
+All functions are pure (no store, no I/O).
 """
 from __future__ import annotations
 
-import math
+# --- cost basis (verified Dec 2026) ------------------------------------- #
+COST_PER_CREDIT_EUR = 0.046      # our cost for 1 credit = 1 GPT Image 2 image
+VIDEO_CREDITS = 50               # a 15s 1080p+audio Kling spot, in credits
+USD_TO_EUR = 0.92
 
-# --- knobs -------------------------------------------------------------- #
-TOKEN_COST_EUR = 0.01          # 1 token = €0.01 of OUR provider cost
-USD_TO_EUR = 0.92              # ~Dec 2026; providers quote USD
-MARGIN_PLAN = 0.50            # gross margin on subscriptions, after VAT
-MARGIN_TOKENS = 0.30          # gross margin on billed/overage tokens
-VAT = 0.19                    # DE VAT, for plan gross price
+# --- margins / tax ------------------------------------------------------ #
+MARGIN_PLAN = 0.50               # floor margin on plans (after VAT)
+MARGIN_CREDITS = 0.70            # margin on purchased top-up credits
+VAT = 0.19                       # DE VAT, for the gross sticker price
 
-# --- our cost basis (USD), from provider list prices (Dec 2026) --------- #
-# image: medium tier per engine (gpt-image-2 is the house default)
-IMAGE_COST_USD = {"openai": 0.07, "google": 0.13, "flux": 0.03, "none": 0.0}
-# video: USD per second of 1080p output (see the provider comparison)
-VIDEO_COST_USD_PER_S = {
-    "kling-turbo": 0.07, "kling": 0.112, "kling-4k": 0.42,
-    "seedance": 0.24, "seedance-2.5": 0.345,
-    "veo-fast": 0.12, "veo": 0.40,
-    "runway-turbo": 0.05, "runway": 0.12,
-    "gemini": 0.12,
+# house default engines (an account may override with its own key)
+DEFAULT_IMAGE_ENGINE = "openai"  # GPT Image 2
+DEFAULT_VIDEO_ENGINE = "kling"   # Kling 3.0
+
+# --- the plan ladder (Daniel's numbers, Dec 2026) ----------------------- #
+# price_net_eur = monthly, ex-VAT; credits = monthly allowance (1 credit = 1
+# image; video = VIDEO_CREDITS). brands/seats: -1 = unlimited. video=False blocks
+# video generation entirely (the trial guard).
+PLANS: dict[str, dict] = {
+    "trial":   {"name": "Trial",   "price_net_eur": 0.0,   "credits": 3,    "brands": 1,  "seats": 1,  "video": False},
+    "starter": {"name": "Starter", "price_net_eur": 19.0,  "credits": 100,  "brands": 1,  "seats": 1,  "video": True},
+    "growth":  {"name": "Growth",  "price_net_eur": 49.0,  "credits": 400,  "brands": 3,  "seats": 3,  "video": True},
+    "pro":     {"name": "Pro",     "price_net_eur": 99.0,  "credits": 1000, "brands": 10, "seats": 10, "video": True},
+    "scale":   {"name": "Scale",   "price_net_eur": 199.0, "credits": 2000, "brands": -1, "seats": 10, "video": True},
+    # the house/owner workspace — unlimited, uses house keys
+    "owner":   {"name": "Owner",   "price_net_eur": 0.0,   "credits": -1,   "brands": -1, "seats": -1, "video": True},
 }
-COPY_COST_USD = 0.003          # one LLM copy variant (headline+body+cta)
-DEFAULT_VIDEO_ENGINE = "kling"
-DEFAULT_IMAGE_ENGINE = "openai"
+DEFAULT_PLAN = "trial"           # a new signup starts on the trial
 
 
-def _eur(usd: float) -> float:
-    return round(float(usd) * USD_TO_EUR, 6)
-
-
-# --- our EUR cost for one operation ------------------------------------- #
-def cost_eur_image(engine: str = DEFAULT_IMAGE_ENGINE, quality: str = "medium") -> float:
-    usd = IMAGE_COST_USD.get((engine or "").lower(), IMAGE_COST_USD["openai"])
-    # quality tiers roughly scale the medium price
-    mult = {"low": 0.3, "medium": 1.0, "high": 2.7}.get(quality, 1.0)
-    return _eur(usd * mult)
-
-
-def cost_eur_video(engine: str = DEFAULT_VIDEO_ENGINE, seconds: float = 15) -> float:
-    per_s = VIDEO_COST_USD_PER_S.get((engine or "").lower(), VIDEO_COST_USD_PER_S[DEFAULT_VIDEO_ENGINE])
-    return _eur(per_s * max(1.0, float(seconds)))
-
-
-def cost_eur_copy(n_variants: int = 1) -> float:
-    return _eur(COPY_COST_USD * max(0, int(n_variants)))
-
-
-# --- cost <-> tokens <-> billed EUR ------------------------------------- #
-def to_tokens(cost_eur: float) -> int:
-    """Our EUR cost -> whole tokens (round up; any non-zero cost is >= 1 token)."""
-    if cost_eur <= 0:
-        return 0
-    return max(1, math.ceil(cost_eur / TOKEN_COST_EUR))
-
-
-def tokens_to_eur(tokens: int, *, billed: bool = True) -> float:
-    """What `tokens` are worth in EUR. billed=True adds the token margin (the price
-    the customer sees / pays); billed=False is our raw cost."""
-    cost = max(0, int(tokens)) * TOKEN_COST_EUR
-    sell = cost / (1 - MARGIN_TOKENS) if billed else cost
-    return round(sell, 4)
-
-
-def op_tokens(kind: str, **kw) -> int:
-    """Tokens one operation consumes. kind in {image, video, copy}."""
+# --- credits an operation consumes -------------------------------------- #
+def op_credits(kind: str, n: int = 1) -> int:
+    """Credits one operation consumes. image=1 each, video=VIDEO_CREDITS each,
+    copy=0 (bundled)."""
     if kind == "image":
-        return to_tokens(cost_eur_image(kw.get("engine", DEFAULT_IMAGE_ENGINE), kw.get("quality", "medium")))
+        return max(0, int(n))
     if kind == "video":
-        return to_tokens(cost_eur_video(kw.get("engine", DEFAULT_VIDEO_ENGINE), kw.get("seconds", 15)))
-    if kind == "copy":
-        return to_tokens(cost_eur_copy(kw.get("n_variants", 1)))
+        return VIDEO_CREDITS * max(0, int(n))
     return 0
 
 
-# --- plans -------------------------------------------------------------- #
-def plan_price_eur(included_tokens: int) -> dict:
-    """Subscription price that earns MARGIN_PLAN after VAT on the included tokens'
-    cost. Returns our cost, the net (ex-VAT) price and the gross (incl-VAT) price."""
-    cost = included_tokens * TOKEN_COST_EUR
-    net = cost / (1 - MARGIN_PLAN)
-    gross = net * (1 + VAT)
-    return {"cost_eur": round(cost, 2), "net_eur": round(net, 2), "gross_eur": round(gross, 2)}
+# --- credits <-> EUR ---------------------------------------------------- #
+def credits_to_eur(credits: int, *, billed: bool = True) -> float:
+    """EUR value of credits. billed=True = retail (our cost + top-up margin), which
+    is what a credit is 'worth'; billed=False = our raw cost."""
+    cost = max(0, int(credits)) * COST_PER_CREDIT_EUR
+    return round(cost / (1 - MARGIN_CREDITS) if billed else cost, 4)
 
 
-# included token allowances per tier (Daniel to confirm the sizes)
-PLAN_TOKENS = {"free": 500, "starter": 15_000, "pro": 60_000, "scale": 200_000}
+def topup_price_eur(credits: int) -> float:
+    """Price of a top-up pack of `credits`, at the 70% credit margin."""
+    return round(COST_PER_CREDIT_EUR * max(0, int(credits)) / (1 - MARGIN_CREDITS), 2)
+
+
+# --- plan pricing / margin ---------------------------------------------- #
+def plan_gross_eur(net_eur: float) -> float:
+    return round(net_eur * (1 + VAT), 2)
+
+
+def plan_margin(plan_key: str) -> float:
+    """Gross margin on a plan at FULL credit consumption (our worst case). Unlimited
+    plans and free plans return 0.0 here (not meaningful)."""
+    p = PLANS.get(plan_key)
+    if not p or p["price_net_eur"] <= 0 or p["credits"] < 0:
+        return 0.0
+    cost = p["credits"] * COST_PER_CREDIT_EUR
+    return round(1 - cost / p["price_net_eur"], 3)
 
 
 def plans() -> list[dict]:
-    """The plan catalogue with computed prices — for the pricing page / API."""
+    """The plan catalogue for the pricing page / API."""
     out = []
-    for name, toks in PLAN_TOKENS.items():
-        p = plan_price_eur(toks)
+    for key, p in PLANS.items():
+        if key == "owner":
+            continue
         out.append({
-            "plan": name, "included_tokens": toks,
-            "price_net_eur": 0.0 if name == "free" else p["net_eur"],
-            "price_gross_eur": 0.0 if name == "free" else p["gross_eur"],
-            "token_topup_eur_per_1k": round(tokens_to_eur(1000, billed=True), 2),
+            "plan": key, "name": p["name"],
+            "price_net_eur": p["price_net_eur"],
+            "price_gross_eur": plan_gross_eur(p["price_net_eur"]),
+            "credits": p["credits"],
+            "images": p["credits"],                                  # 1 credit = 1 image
+            "videos": (p["credits"] // VIDEO_CREDITS) if p["credits"] >= 0 else -1,
+            "brands": p["brands"], "seats": p["seats"], "video": p["video"],
+            "margin_at_full_use": plan_margin(key),
         })
     return out

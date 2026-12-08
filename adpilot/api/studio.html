@@ -254,12 +254,12 @@
         <div id="teamList" style="font-size:13px;color:var(--muted)">Loading…</div>
       </div>
       <div class="panel">
-        <h2>Plan &amp; token usage</h2>
-        <p class="sub">Your subscription includes a pool of tokens. You can top up and keep generating — nothing is capped. The EUR figure is what you're billed (our cost + margin).</p>
+        <h2>Plan &amp; credits</h2>
+        <p class="sub">Your plan includes a monthly pool of credits — 1 credit = 1 ad image, a 15s video = 50 credits. You can top up and keep generating; nothing is capped.</p>
         <div id="acctUsage" style="font-size:13px;color:var(--muted)">Loading…</div>
         <div class="owner-only" style="display:flex;gap:10px;align-items:center;margin-top:12px">
-          <input class="inp" id="topupInput" type="number" min="0" step="1000" style="max-width:160px" placeholder="10000 tokens">
-          <button class="btn pri" onclick="topup()">Add tokens</button>
+          <input class="inp" id="topupInput" type="number" min="0" step="100" style="max-width:160px" placeholder="1000 credits">
+          <button class="btn pri" onclick="topup()">Add credits</button>
           <span id="topupHint" style="font-size:12px;color:var(--muted)"></span>
         </div>
       </div>
@@ -404,6 +404,35 @@ const LANGS={en:'English',ro:'Română',el:'Ελληνικά',de:'Deutsch',fr:'F
 let brands=[], current=null, category="Brand", selPlats=new Set(DEFPLATS), extracted=null;
 let currentUser=null, authMode='login', _authCfg={open_signup:true};
 const COST_PER_IMG=0.07;
+
+// ---- i18n: platform UI in EN / RO / EL / FR / DE ---------------------------
+const UI_LANGS=[['en','English'],['ro','Română'],['el','Ελληνικά'],['fr','Français'],['de','Deutsch']];
+const I18N={
+  en:{'nav.dashboard':'Dashboard','nav.studio':'Studio','nav.settings':'Settings','top.addBrand':'+ Add brand','top.generate':'Generate','top.newCampaign':'New campaign','dash.welcome':'Welcome back','dash.subtitle':'Your AI advertising studio — brands, spend and recent campaigns at a glance','dash.recent':'Recent campaigns','dash.recentSub':'Click one to open its brand in the Studio','ctrl.objective':'Objective','ctrl.platforms':'Platforms','ctrl.variants':'Variants (angles)','ctrl.language':'Language','results.title':'Your creatives','results.sub':'Pick platforms and hit Generate.','map.video':'🎬 Video spot','map.languages':'Languages','set.apiKeys':'API keys','set.team':'Team','set.plan':'Plan & token usage','set.engines':'Generation engines','set.cost':'Generation cost (estimates)','set.biz':'Business details for platform apps','btn.saveKeys':'Save keys','btn.testKeys':'Test my keys','btn.addTokens':'Add tokens','btn.pullWebsite':'Pull from website','auth.email':'Email','auth.password':'Password','auth.name':'Name','common.save':'Save','common.cancel':'Cancel','common.close':'Close','lang.label':'Language'},
+  ro:{'nav.dashboard':'Panou','nav.studio':'Studio','nav.settings':'Setări','top.addBrand':'+ Adaugă brand','top.generate':'Generează','top.newCampaign':'Campanie nouă','dash.welcome':'Bine ai revenit','dash.subtitle':'Studioul tău AI de publicitate — branduri, costuri și campanii recente dintr-o privire','dash.recent':'Campanii recente','dash.recentSub':'Dă clic pentru a deschide brandul în Studio','ctrl.objective':'Obiectiv','ctrl.platforms':'Platforme','ctrl.variants':'Variante (unghiuri)','ctrl.language':'Limbă','results.title':'Creațiile tale','results.sub':'Alege platforme și apasă Generează.','map.video':'🎬 Spot video','map.languages':'Limbi','set.apiKeys':'Chei API','set.team':'Echipă','set.plan':'Plan și consum de tokenuri','set.engines':'Motoare de generare','set.cost':'Cost de generare (estimări)','set.biz':'Detalii de firmă pentru aplicațiile platformelor','btn.saveKeys':'Salvează cheile','btn.testKeys':'Testează cheile','btn.addTokens':'Adaugă tokenuri','btn.pullWebsite':'Preia de pe site','auth.email':'Email','auth.password':'Parolă','auth.name':'Nume','common.save':'Salvează','common.cancel':'Anulează','common.close':'Închide','lang.label':'Limbă'},
+  el:{'nav.dashboard':'Πίνακας','nav.studio':'Στούντιο','nav.settings':'Ρυθμίσεις','top.addBrand':'+ Προσθήκη μάρκας','top.generate':'Δημιουργία','top.newCampaign':'Νέα καμπάνια','dash.welcome':'Καλώς ήρθες','dash.subtitle':'Το AI στούντιο διαφήμισής σου — μάρκες, δαπάνες και πρόσφατες καμπάνιες με μια ματιά','dash.recent':'Πρόσφατες καμπάνιες','dash.recentSub':'Κάνε κλικ για να ανοίξεις τη μάρκα στο Στούντιο','ctrl.objective':'Στόχος','ctrl.platforms':'Πλατφόρμες','ctrl.variants':'Παραλλαγές (οπτικές)','ctrl.language':'Γλώσσα','results.title':'Τα δημιουργικά σου','results.sub':'Διάλεξε πλατφόρμες και πάτα Δημιουργία.','map.video':'🎬 Βίντεο σποτ','map.languages':'Γλώσσες','set.apiKeys':'Κλειδιά API','set.team':'Ομάδα','set.plan':'Πλάνο & χρήση token','set.engines':'Μηχανές δημιουργίας','set.cost':'Κόστος δημιουργίας (εκτιμήσεις)','set.biz':'Στοιχεία επιχείρησης για τις εφαρμογές πλατφορμών','btn.saveKeys':'Αποθήκευση κλειδιών','btn.testKeys':'Έλεγχος κλειδιών','btn.addTokens':'Προσθήκη token','btn.pullWebsite':'Άντληση από ιστότοπο','auth.email':'Email','auth.password':'Κωδικός','auth.name':'Όνομα','common.save':'Αποθήκευση','common.cancel':'Ακύρωση','common.close':'Κλείσιμο','lang.label':'Γλώσσα'},
+  fr:{'nav.dashboard':'Tableau de bord','nav.studio':'Studio','nav.settings':'Paramètres','top.addBrand':'+ Ajouter une marque','top.generate':'Générer','top.newCampaign':'Nouvelle campagne','dash.welcome':'Bon retour','dash.subtitle':'Votre studio publicitaire IA — marques, dépenses et campagnes récentes en un coup d’œil','dash.recent':'Campagnes récentes','dash.recentSub':'Cliquez pour ouvrir sa marque dans le Studio','ctrl.objective':'Objectif','ctrl.platforms':'Plateformes','ctrl.variants':'Variantes (angles)','ctrl.language':'Langue','results.title':'Vos créations','results.sub':'Choisissez des plateformes et cliquez sur Générer.','map.video':'🎬 Spot vidéo','map.languages':'Langues','set.apiKeys':'Clés API','set.team':'Équipe','set.plan':'Forfait et utilisation de tokens','set.engines':'Moteurs de génération','set.cost':'Coût de génération (estimations)','set.biz':'Informations entreprise pour les apps des plateformes','btn.saveKeys':'Enregistrer les clés','btn.testKeys':'Tester mes clés','btn.addTokens':'Ajouter des tokens','btn.pullWebsite':'Extraire du site','auth.email':'E-mail','auth.password':'Mot de passe','auth.name':'Nom','common.save':'Enregistrer','common.cancel':'Annuler','common.close':'Fermer','lang.label':'Langue'},
+  de:{'nav.dashboard':'Dashboard','nav.studio':'Studio','nav.settings':'Einstellungen','top.addBrand':'+ Marke hinzufügen','top.generate':'Generieren','top.newCampaign':'Neue Kampagne','dash.welcome':'Willkommen zurück','dash.subtitle':'Dein KI-Werbestudio — Marken, Ausgaben und aktuelle Kampagnen auf einen Blick','dash.recent':'Aktuelle Kampagnen','dash.recentSub':'Zum Öffnen der Marke im Studio anklicken','ctrl.objective':'Ziel','ctrl.platforms':'Plattformen','ctrl.variants':'Varianten (Ansätze)','ctrl.language':'Sprache','results.title':'Deine Creatives','results.sub':'Plattformen wählen und auf Generieren klicken.','map.video':'🎬 Videospot','map.languages':'Sprachen','set.apiKeys':'API-Schlüssel','set.team':'Team','set.plan':'Plan & Token-Nutzung','set.engines':'Generierungs-Engines','set.cost':'Generierungskosten (Schätzungen)','set.biz':'Unternehmensdaten für Plattform-Apps','btn.saveKeys':'Schlüssel speichern','btn.testKeys':'Schlüssel testen','btn.addTokens':'Tokens hinzufügen','btn.pullWebsite':'Von Website abrufen','auth.email':'E-Mail','auth.password':'Passwort','auth.name':'Name','common.save':'Speichern','common.cancel':'Abbrechen','common.close':'Schließen','lang.label':'Sprache'},
+};
+let LOCALE='en';
+function detectLocale(){
+  let s=''; try{ s=localStorage.getItem('adpilot_locale')||''; }catch(_){}
+  if(s&&I18N[s]) return s;
+  const n=((navigator.language||'en').slice(0,2)).toLowerCase();
+  return I18N[n]?n:'en';
+}
+function t(key){ return (I18N[LOCALE]&&I18N[LOCALE][key]) || I18N.en[key] || key; }
+function applyI18n(){
+  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent=t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
+  document.documentElement.setAttribute('lang', LOCALE);
+}
+function setLocale(loc){
+  LOCALE=I18N[loc]?loc:'en';
+  try{ localStorage.setItem('adpilot_locale', LOCALE); }catch(_){}
+  applyI18n();
+  const sel=document.getElementById('uiLang'); if(sel) sel.value=LOCALE;
+}
 
 function toast(m,bad){const t=document.getElementById('toast');t.textContent=m;t.style.background=bad?'#B91C1C':'#101423';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
 async function api(path,method='GET',body){
@@ -741,17 +770,17 @@ async function loadDashboard(){
 function openBrand(slug){const i=brands.findIndex(b=>b.slug===slug);if(i>=0){pickBrand(i);switchView('studio');}}
 
 // ---- spend cap ----
-// ---- account: plan, tokens (EUR), engines, BYO keys ----
+// ---- account: plan, credits, engines, BYO keys ----
 const BYO_PROVIDERS=[{k:'openai',l:'OpenAI (GPT Image 2)'},{k:'google',l:'Google (Nano Banana / Veo)'},{k:'flux',l:'FLUX.2'},{k:'kling',l:'Kling'},{k:'seedance',l:'Seedance'},{k:'runway',l:'Runway'}];
 let _acct=null;
 async function loadAccount(){
   try{ _acct=await api('/account'); }catch(e){ document.getElementById('acctUsage').textContent='—'; return; }
-  const t=_acct.tokens||{};
-  const used=t.used||0, eur=(_acct.used_eur||0);
+  const t=_acct.credits||{};
+  const used=t.used||0;
+  const over=(t.over_allowance||0)>0?` · <span style="color:#C2905A">${t.over_allowance.toLocaleString()} over (€${(_acct.overage_eur||0).toFixed(2)} in top-ups)</span>`:'';
   const line = t.unlimited
-    ? `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> tokens used · <b>€${eur.toFixed(2)}</b> · unlimited`
-    : `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> / ${((t.included||0)+(t.purchased||0)).toLocaleString()} tokens · <b>€${eur.toFixed(2)}</b> · ${(t.remaining||0).toLocaleString()} left`
-      + ((t.over_allowance||0)>0?` · <span style="color:#C2905A">${t.over_allowance.toLocaleString()} over (billed as overage)</span>`:'');
+    ? `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> credits used · unlimited`
+    : `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> / ${((t.included||0)+(t.purchased||0)).toLocaleString()} credits · ${(t.remaining||0).toLocaleString()} left`+over;
   document.getElementById('acctUsage').innerHTML=line;
   const ie=document.getElementById('imgEngine'); if(ie&&_acct.providers) ie.value=_acct.providers.image||'openai';
   const ve=document.getElementById('vidEngine'); if(ve&&_acct.providers) ve.value=_acct.providers.video||'kling';
@@ -780,8 +809,8 @@ async function delAccountKey(provider){
 }
 async function topup(){
   const n=parseInt(document.getElementById('topupInput').value||'0');
-  if(!n||n<=0){toast('Enter a token amount',true);return;}
-  try{ await api('/account/topup','POST',{tokens:n}); document.getElementById('topupInput').value=''; toast(n.toLocaleString()+' tokens added ✓'); loadAccount(); }
+  if(!n||n<=0){toast('Enter a credit amount',true);return;}
+  try{ await api('/account/topup','POST',{credits:n}); document.getElementById('topupInput').value=''; toast(n.toLocaleString()+' credits added ✓'); loadAccount(); }
   catch(e){ toast('Top-up failed: '+e.message,true); }
 }
 
