@@ -88,6 +88,14 @@
   .pillx{font-size:11px;font-weight:500;padding:3px 8px;border-radius:999px;background:#F2F3F6;color:var(--muted)}
   .pillx.ai{background:var(--ok-soft);color:#047857}
   .pillx.bad{background:#FEECEC;color:#B91C1C}
+  .pillx.warn{background:#FEF3E2;color:#B45309;cursor:help}
+  .pillx.ok2{background:#EEF2FF;color:#4F46E5}
+  .card .plat .role{color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0}
+  .card .tags{font-size:11.5px;color:var(--accent);font-weight:500;margin:-4px 0 10px;line-height:1.5;word-break:break-word}
+  .bizrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .bizrow .bl{flex:none;width:118px;font-size:12px;color:var(--muted);font-weight:600}
+  .bizrow .bv{flex:1;min-width:0;font-size:13px;color:var(--ink);word-break:break-word}
+  .bizrow .cpy{flex:none;border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 9px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer;font-family:inherit}
   .acts{display:flex;gap:8px}
   .acts .a{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;background:#fff;cursor:pointer}
   .acts .a.pub{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -154,8 +162,8 @@
           <select class="pick" id="g_obj"><option>subscriptions</option><option>traffic</option><option>leads</option><option>sales</option><option>awareness</option><option>engagement</option></select>
         </div>
         <div class="fld"><div class="k">Platforms</div><div class="chips" id="g_plats"></div></div>
-        <div class="fld"><div class="k">Variants</div>
-          <select class="pick" id="g_n"><option>1</option><option selected>2</option><option>3</option></select>
+        <div class="fld"><div class="k">Variants (angles)</div>
+          <select class="pick" id="g_n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
         </div>
         <div class="sp"></div>
         <div class="cost" id="g_cost"></div>
@@ -181,6 +189,15 @@
         <h2>Generation cost (estimates)</h2>
         <p class="sub">Per-image, by engine. Images-first keeps spend low; video is quoted per 15s clip.</p>
         <div id="costTable" style="font-size:13px;color:var(--muted)">Loading…</div>
+      </div>
+      <div class="panel">
+        <h2>Business details for platform apps</h2>
+        <p class="sub">What Meta, TikTok and LinkedIn ask for to register &amp; verify your brand's app — company name, address, contact, VAT, and policy URLs. AdPilot reads them straight off the brand's website.</p>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+          <button class="btn pri" onclick="pullBusiness()" id="bizBtn">Pull from website</button>
+          <span id="bizBrand" style="font-size:13px;color:var(--muted)"></span>
+        </div>
+        <div id="bizOut" style="font-size:13px;color:var(--muted)">Select a brand in Studio, then pull its details.</div>
       </div>
     </div>
   </div>
@@ -225,6 +242,8 @@ async function api(path,method='GET',body){
   return r.status===204?null:r.json();
 }
 function initials(n){return (n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();}
+function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function cpy(btn){const el=btn.previousElementSibling;const v=el?el.textContent:'';if(navigator.clipboard)navigator.clipboard.writeText(v);toast('Copied');}
 
 // ---- views ----
 document.querySelectorAll('.nav a').forEach(a=>a.onclick=()=>switchView(a.dataset.view));
@@ -234,7 +253,10 @@ function switchView(v){
   document.getElementById('view-settings').classList.toggle('hide',v!=='settings');
   document.getElementById('crumb').innerHTML = v==='studio'? ('Studio / <b>'+(current?current.name:'')+'</b>') : 'Settings';
   document.getElementById('topGen').style.display = v==='studio'?'inline-flex':'none';
-  if(v==='settings'){loadSettings();loadCosts();}
+  if(v==='settings'){loadSettings();loadCosts();
+    document.getElementById('bizBrand').textContent=current?('Current brand: '+current.name):'No brand selected';
+    renderBusiness(current&&current.business&&Object.keys(current.business).length?current.business:null);
+  }
 }
 
 // ---- brands ----
@@ -275,9 +297,9 @@ function renderPlats(){
 }
 function togPlat(p){selPlats.has(p)?selPlats.delete(p):selPlats.add(p);renderPlats();updateCost();}
 function updateCost(){
-  const n=parseInt(document.getElementById('g_n').value||'2');
-  const imgs=Math.min(n*selPlats.size,1); // 1 AI photo per run by default (cost-safe)
-  document.getElementById('g_cost').innerHTML=`Est. <b>~$${(imgs*COST_PER_IMG).toFixed(2)}</b><br>${imgs} AI photo · GPT Image 2`;
+  const n=parseInt(document.getElementById('g_n').value||'3');
+  const imgs=Math.min(n*selPlats.size,6); // one bespoke AI photo per variant, capped at 6/run
+  document.getElementById('g_cost').innerHTML=`Est. <b>~$${(imgs*COST_PER_IMG).toFixed(2)}</b><br>${imgs} AI photo${imgs===1?'':'s'} · GPT Image 2`;
 }
 document.getElementById('g_n').onchange=updateCost;
 function toggleMenu(){document.getElementById('brandMenu').classList.toggle('open');}
@@ -300,7 +322,7 @@ async function doGenerate(){
 }
 function renderResults(vs){
   if(!vs.length){document.getElementById('results').innerHTML='<div class="empty">No variants returned.</div>';return;}
-  const ANG={benefit:'Benefit',proof:'Proof',offer:'Offer',curiosity:'Curiosity',how:'How-to',direct:'Direct'};
+  const ANG={benefit:'Benefit',proof:'Proof',offer:'Offer',curiosity:'Curiosity',how:'How-to',direct:'Direct',fomo:'FOMO',seasonal:'Seasonal'};
   document.getElementById('rSub').textContent=vs.length+' variants · ready to download or publish';
   document.getElementById('results').innerHTML=vs.map((v,i)=>{
     const c=v.ad_copy,x=c.extra||{};
@@ -310,14 +332,20 @@ function renderResults(vs){
     const imgpill=isAI?`<span class="pillx ai">AI photo · ${eng}</span>`:(x.image_source?`<span class="pillx">branded graphic</span>`:'');
     const costpill=(x.image_cost_usd>0)?`<span class="pillx">~$${x.image_cost_usd}</span>`:'';
     const cerr=x.image_error?`<span class="pillx bad">image fell back</span>`:'';
-    window.__imgs=window.__imgs||{}; window.__imgs[i]={img,text:`${c.headline}\n\n${c.primary_text}\n\nCTA: ${c.cta}`,name:current.slug+'-'+v.platform+'-'+c.variant};
+    const warns=x.compliance||[];
+    const comp=warns.length?`<span class="pillx warn" title="${esc(warns.join(' · '))}">⚠ ${warns.length} to review</span>`:`<span class="pillx ok2">✓ voice check</span>`;
+    const tags=x.hashtags||[];
+    const tagline=tags.length?`<div class="tags">${tags.map(esc).join(' ')}</div>`:'';
+    const role=x.funnel_role?` · <span class="role">${esc(x.funnel_role)}</span>`:'';
+    window.__imgs=window.__imgs||{}; window.__imgs[i]={img,text:`${c.headline}\n\n${c.primary_text}\n\nCTA: ${c.cta}${tags.length?'\n\n'+tags.join(' '):''}`,name:current.slug+'-'+v.platform+'-'+c.variant};
     return `<div class="card">
       <div class="imgwrap">${x.angle?`<span class="angle">${ANG[x.angle]||x.angle}</span>`:''}${img?`<img src="${img}">`:'<span style="color:#888;font-size:13px">no image</span>'}</div>
       <div class="body">
-        <div class="plat">${v.platform} · variant ${c.variant}</div>
-        <div class="hl">${c.headline||''}</div>
-        <div class="pt">${c.primary_text||''}</div>
-        <div class="meta">${c.extra&&c.extra.source==='llm'?`<span class="pillx ai">AI copy${x.llm_provider?' · '+x.llm_provider.split(':')[0]:''}</span>`:'<span class="pillx">template copy</span>'}${imgpill}${costpill}${cerr}</div>
+        <div class="plat">${esc(v.platform)} · variant ${esc(c.variant)}${role}</div>
+        <div class="hl">${esc(c.headline)}</div>
+        <div class="pt">${esc(c.primary_text)}</div>
+        ${tagline}
+        <div class="meta">${x.source==='llm'?`<span class="pillx ai">AI copy${x.llm_provider?' · '+String(x.llm_provider).split(':')[0]:''}</span>`:'<span class="pillx">template copy</span>'}${imgpill}${costpill}${comp}${cerr}</div>
         <div class="acts">
           <div class="a" onclick="dl(${i})"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</div>
           <div class="a pub" onclick="pub()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M4 12l16-8-6 16-3-7z"/></svg>Publish</div>
@@ -392,6 +420,36 @@ async function loadCosts(){
     document.getElementById('costTable').innerHTML=Object.entries(im).map(([k,v])=>`<div class="row" style="margin:3px 0">${k}: $${v.low}–$${v.high} / image</div>`).join('')
       +`<div class="row" style="margin-top:8px">${Object.entries(c.video_per_15s_clip_usd||{}).map(([k,v])=>k+': $'+v+'/15s').join(' · ')}</div>`;
   }catch(e){document.getElementById('costTable').textContent='—';}
+}
+
+// ---- business details (for platform app registration) ----
+async function pullBusiness(){
+  if(!current){toast('Pick a brand in Studio first',true);return;}
+  const btn=document.getElementById('bizBtn');btn.disabled=true;btn.textContent='Reading website…';
+  const out=document.getElementById('bizOut');out.textContent='Reading '+(current.url||current.name)+' …';
+  try{
+    const b=await api('/brands/'+current.slug+'/business','POST');
+    current=b; renderBusiness(b.business||{}); toast('Business details saved ✓');
+  }catch(e){ out.innerHTML='<span style="color:#B91C1C">Could not read the site: '+esc(e.message)+'</span>'; }
+  finally{ btn.disabled=false; btn.textContent='Pull from website'; }
+}
+function bizRow(label,val){ if(!val) return ''; return `<div class="bizrow"><span class="bl">${esc(label)}</span><span class="bv">${esc(val)}</span><button class="cpy" onclick="cpy(this)">copy</button></div>`; }
+function bizLink(label,url){ if(!url) return ''; const u=esc(url); return `<div class="bizrow"><span class="bl">${esc(label)}</span><a class="bv" href="${u}" target="_blank" rel="noopener" style="color:var(--accent)">${u}</a><button class="cpy" onclick="cpy(this)">copy</button></div>`; }
+function renderBusiness(biz){
+  const out=document.getElementById('bizOut');
+  if(!biz||!Object.keys(biz).length){out.textContent=current?('No details yet for '+current.name+' — click “Pull from website”.'):'Select a brand in Studio, then pull its details.';return;}
+  const pu=biz.policy_urls||{}, so=biz.socials||{};
+  let h='';
+  h+=bizRow('Legal name',biz.legal_name||biz.name);
+  h+=bizRow('Email',biz.email);
+  h+=bizRow('Phone',biz.phone);
+  h+=bizRow('Address',biz.address);
+  h+=bizRow('VAT / reg',biz.vat_id||biz.registration);
+  ['privacy','terms','cookies','imprint','contact'].forEach(k=>{ if(pu[k]) h+=bizLink(k.charAt(0).toUpperCase()+k.slice(1)+' URL',pu[k]); });
+  ['facebook','instagram','linkedin'].forEach(k=>{ if(so[k]) h+=bizLink(k.charAt(0).toUpperCase()+k.slice(1),so[k]); });
+  const pct=Math.round((biz.completeness||0)*100);
+  h+=`<div style="margin-top:11px;font-size:12px;color:var(--muted)">Completeness ${pct}%${biz.source_url?(' · from '+esc(biz.source_url)):''} — review before submitting to a platform.</div>`;
+  out.innerHTML=h||'No details found.';
 }
 
 loadBrands();

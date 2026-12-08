@@ -118,6 +118,11 @@ class BrandProfile(BaseModel):
     currency: str = "EUR"
     # free-form extra hints for the copywriter (offers, USPs, banned words...)
     notes: Optional[str] = None
+    # Legal / business details pulled from the site (company name, address,
+    # contact, VAT/registration, and policy URLs) — used to register and verify
+    # the brand on ad platforms (Meta Business, app review). Free-form so new
+    # fields don't need a migration; see brand.extractor.extract_business().
+    business: dict[str, Any] = Field(default_factory=dict)
 
     # -- colour helpers (with sensible fallbacks so templates never break) --- #
     def _by_role(self, role: str, fallback: str) -> str:

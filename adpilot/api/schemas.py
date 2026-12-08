@@ -71,3 +71,4 @@ class BrandUpsert(BaseModel):
     default_landing_url: Optional[str] = None
     currency: Optional[str] = None
     notes: Optional[str] = None
+    business: Optional[dict] = None        # legal/business details for platform apps

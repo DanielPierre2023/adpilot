@@ -58,8 +58,8 @@ def providers():
 # --------------------------------------------------------------------------- #
 # key -> human label shown in the admin. One key often powers copy + images + video.
 SETTING_KEYS: dict[str, str] = {
-    "OPENAI_API_KEY": "OpenAI — copy + images (gpt-image-1) + video (Sora)",
-    "GEMINI_API_KEY": "Google Gemini — copy + images (Imagen) + video (Veo)",
+    "OPENAI_API_KEY": "OpenAI — copy + images (GPT Image 2)",
+    "GEMINI_API_KEY": "Google Gemini — copy + images (Nano Banana)",
     "ANTHROPIC_API_KEY": "Anthropic — copy",
     "OPENROUTER_API_KEY": "OpenRouter — copy (many models, one key)",
 }
@@ -173,8 +173,8 @@ def diag_llm():
             "provider": prov.name,
             "ready": prov.name != "none",
             "model": s.openai_image_model if prov.name == "openai" else None,
-            "note": "AI photos ON — paste an OpenAI key to use gpt-image-1."
-            if prov.name == "none" else "AI photos ready (gpt-image-1).",
+            "note": "AI photos OFF — paste an OpenAI or Google key to turn them on."
+            if prov.name == "none" else f"AI photos ready ({prov.name}).",
         }
     except Exception as e:
         out["image"] = {"provider": "error", "ready": False, "error": f"{type(e).__name__}: {str(e)[:220]}"}
@@ -217,11 +217,44 @@ def extract(req: ExtractRequest):
         raise HTTPException(400, f"extraction failed: {e}")
 
 
+@app.post("/brands/extract-business")
+def extract_business_ep(req: ExtractRequest):
+    """Pull legal/business details from a site — company (legal) name, address,
+    contact email/phone, VAT/registration, social profiles, and the privacy /
+    terms / cookie / imprint URLs. This is what Meta, TikTok and LinkedIn ask for
+    when you register and verify the brand's developer app. Read-only (no save)."""
+    from ..brand.extractor import extract_business
+
+    try:
+        return extract_business(req.url)
+    except Exception as e:
+        raise HTTPException(400, f"could not read {req.url}: {e}")
+
+
+@app.post("/brands/{slug}/business", response_model=BrandProfile)
+def refresh_business(slug: str):
+    """Extract the brand's legal/business details from its own site and SAVE them
+    onto the brand (brand.business), ready for platform app registration."""
+    b = load_brands().get(slug)
+    if not b:
+        raise HTTPException(404, f"unknown brand '{slug}'")
+    if not b.url:
+        raise HTTPException(400, "this brand has no website to read")
+    from ..brand.extractor import extract_business
+
+    try:
+        b.business = extract_business(b.url)
+    except Exception as e:
+        raise HTTPException(400, f"could not read {b.url}: {e}")
+    get_store().save_brand(b)
+    return b
+
+
 def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
     data = base.model_dump()
     for f in ("tagline", "description", "audience", "tone", "value_props", "products",
               "keywords", "fonts", "logo_url", "hero_image_url", "languages",
-              "default_cta", "default_landing_url", "currency", "notes"):
+              "default_cta", "default_landing_url", "currency", "notes", "business"):
         val = getattr(req, f)
         if val is not None:
             data[f] = val
@@ -312,20 +345,35 @@ def _image_prompt(brand: BrandProfile, copy, focus: Optional[str] = None) -> str
 
 @app.post("/generate", response_model=AdSet)
 def generate(req: GenerateRequest):
+    """Generate a campaign via the AI creative director (Phase 2): N distinct
+    angles, each with its own copy AND a bespoke photo scene/prompt, grounded in
+    the chosen category's own page when one is picked. Each variant is reviewed
+    for banned claims + brand voice, and gets a real AI photo (failover chain)
+    with the branded composer as the always-available fallback."""
+    import base64 as _b64
+    import os as _os
+
+    from ..generate.compliance import check_copy, summarize
+    from ..generate.director import direct_campaign
+    from ..models import AdCopy, AdVariant
+    from ..providers.images import estimate_image_cost, get_image_providers
+
     b = load_brands().get(req.brand)
     if not b:
         raise HTTPException(404, f"unknown brand '{req.brand}'")
     router = get_llm(configs=req.llm)  # per-request keys, else stored/env chain
-    gen_brand = b
-    if req.focus:
-        try:    # steer copy toward one category/product via the copywriter notes
-            gen_brand = b.model_copy(deep=True)
-            gen_brand.notes = ((b.notes or "") + f"\nFocus this campaign specifically on: {req.focus}.").strip()
+
+    # Category/product depth: read the chosen section's own page so the campaign
+    # is grounded in it, not the brand in general. "Brand" / none -> brand level.
+    cat = (req.focus or "").strip() or None
+    cat_brief = None
+    if cat and cat.lower() != "brand":
+        try:
+            from ..brand.category import category_brief
+
+            cat_brief = category_brief(b.url, cat)
         except Exception:
-            gen_brand = b
-    copies = generate_copy(gen_brand, req.platforms, req.objective, req.n_variants, req.language, llm=router)
-    adset = AdSet(brand=b.slug, objective=req.objective)
-    from ..models import AdVariant
+            cat_brief = None
 
     # Branded fallback composer (Pillow) — always available, no API key.
     compose = None
@@ -336,32 +384,54 @@ def generate(req: GenerateRequest):
             compose = None
 
     # Real AI photos — multi-provider failover (GPT Image 2 -> Google Nano Banana),
-    # ON whenever a key is available. Capped per request (each image costs money +
-    # ~15s); remaining variants get the branded graphic. Raise ADPILOT_MAX_AI_IMAGES.
-    import base64 as _b64
-    import os as _os
-
-    from ..providers.images import estimate_image_cost, get_image_providers
-
+    # one bespoke scene per variant. Images-first: a real photo per variant up to a
+    # per-run ceiling (cost + ~15s each); extra variants get the branded graphic.
     providers = []
     ai_budget = 0
     if req.want_images:
         try:
             providers = [p for p in get_image_providers() if p.name != "none"]
             if providers:
-                ai_budget = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "1")))
+                want = max(1, req.n_variants) * max(1, len(req.platforms))
+                cap = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "6")))
+                ai_budget = min(want, cap)
         except Exception:
             providers = []
 
-    for platform, variants in copies.items():
-        for c in variants:
-            v = AdVariant(id=f"{b.slug}-{platform.value}-{c.variant}",
+    adset = AdSet(brand=b.slug, objective=req.objective)
+    for platform in req.platforms:
+        concepts = direct_campaign(
+            b, platform, req.objective, req.n_variants, req.language,
+            category=cat, category_brief=cat_brief, router=router,
+        )
+        for concept in concepts:
+            extra = {
+                "source": concept["source"],
+                "angle": concept["angle"],
+                "funnel_role": concept["funnel_role"],
+                "scene": concept["scene"],
+            }
+            if concept.get("hashtags"):
+                extra["hashtags"] = concept["hashtags"]
+            if concept.get("llm_provider"):
+                extra["llm_provider"] = concept["llm_provider"]
+            c = AdCopy(
+                platform=platform, headline=concept["headline"],
+                primary_text=concept["primary_text"], description=concept["description"],
+                cta=concept["cta"], angle=concept["angle"], variant=concept["variant"],
+                language=req.language, extra=extra,
+            )
+            warns = check_copy(b, c)
+            if warns:
+                c.extra["compliance"] = warns
+                c.extra["compliance_summary"] = summarize(warns)
+            v = AdVariant(id=f"{b.slug}-{platform.value}-{concept['variant']}",
                           platform=platform, objective=req.objective, ad_copy=c)
             made_ai = False
             if providers and ai_budget > 0:
-                prompt = _image_prompt(b, c, req.focus)
+                prompt = concept["image_prompt"]      # the director's bespoke scene
                 errs = []
-                for prov in providers:            # try each engine; first success wins
+                for prov in providers:                # try each engine; first success wins
                     try:
                         raw = prov.generate(prompt, 1024, 1024)
                         if raw:

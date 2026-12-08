@@ -30,8 +30,33 @@ from ..models import BrandColor, BrandProfile, slugify
 
 _UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0 Safari/537.36 AdPilotBrandBot/1.0"
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
+
+
+def _browser_headers() -> dict:
+    """Look like a real browser — a plain bot User-Agent (and the old
+    'AdPilotBrandBot' tag) gets 403/429'd by WAFs like Cloudflare."""
+    return {
+        "User-Agent": _UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+
+
+def _get(url: str, timeout: int = 15, tries: int = 3):
+    """GET with browser headers and a short backoff on throttle responses
+    (429/503), which some sites return on the first automated hit."""
+    import time
+
+    resp = None
+    for i in range(tries):
+        resp = requests.get(url, headers=_browser_headers(), timeout=timeout)
+        if resp.status_code in (429, 503) and i < tries - 1:
+            time.sleep(1.2 * (i + 1))
+            continue
+        break
+    return resp
 _HEX_RE = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 _CSSVAR_RE = re.compile(r"--[\w-]*(?:color|brand|primary|secondary|accent|bg|background|fg|text)[\w-]*\s*:\s*(#[0-9a-fA-F]{3,6})", re.I)
 _FONT_RE = re.compile(r"font-family\s*:\s*([^;{}]+)", re.I)
@@ -84,7 +109,7 @@ def _dominant_from_image(url: str, timeout: int = 10) -> Optional[str]:
     try:
         from PIL import Image
 
-        resp = requests.get(url, headers={"User-Agent": _UA}, timeout=timeout)
+        resp = requests.get(url, headers=_browser_headers(), timeout=timeout)
         resp.raise_for_status()
         img = Image.open(io.BytesIO(resp.content)).convert("RGB")
         img = img.resize((80, 80))
@@ -146,7 +171,7 @@ def _fetch_css(soup: BeautifulSoup, base_url: str, timeout: int = 6, max_files: 
         if "stylesheet" not in rels and not href.lower().split("?")[0].endswith(".css"):
             continue
         try:
-            r = requests.get(urljoin(base_url, href), headers={"User-Agent": _UA}, timeout=timeout)
+            r = requests.get(urljoin(base_url, href), headers=_browser_headers(), timeout=timeout)
             if r.ok and r.text:
                 chunks.append(r.text[:cap])
         except Exception:
@@ -314,7 +339,7 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
     if not urlparse(url).scheme:
         url = "https://" + url
 
-    resp = requests.get(url, headers={"User-Agent": _UA}, timeout=timeout)
+    resp = _get(url, timeout=timeout)
     resp.raise_for_status()
     final_url = resp.url
     soup = BeautifulSoup(resp.text, "html.parser")
@@ -448,3 +473,236 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
         default_landing_url=final_url,
         notes=notes,
     )
+
+
+# --------------------------------------------------------------------------- #
+# Business / legal details — for registering + verifying the brand on ad
+# platforms. Meta Business verification and app review ask for the company's
+# legal name, address, contact, and links to the privacy / terms / cookie
+# policies. This reads them straight off the site (structured data first, then
+# the footer and the imprint/contact page), so you don't hunt for them by hand.
+# --------------------------------------------------------------------------- #
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+_PHONE_RE = re.compile(r"\+?\d[\d\s().\-/]{7,}\d")
+_VAT_RE = re.compile(
+    r"(?:USt[\-\s]?IdNr\.?|VAT(?:\s*(?:ID|No\.?|Reg(?:istration)?)?)?|UID|TVA|BTW|P\.?\s*IVA|NIF|CIF)"
+    r"[:\s]*((?:[A-Z]{2}\s?)?[0-9][\sA-Z0-9.\-]{5,18})", re.I)
+_REG_RE = re.compile(
+    r"(?:Handelsregister|\bHRB\b|\bHRA\b|Company\s*(?:No\.?|Number)|Registration\s*(?:No\.?|Number)|"
+    r"Reg\.?\s*No\.?|Registered\s*in|\bKvK\b)"
+    r"[:\s#]*([A-Z0-9][\sA-Z0-9.\-/]{3,20})", re.I)
+
+_LEGAL_LINK_PATTERNS = {
+    "privacy": r"privacy|datenschutz|privacidad|confidentialit|privacidade|integritet",
+    "terms": r"terms|conditions|\bagb\b|nutzungsbedingungen|t\s*&\s*c|cgu|cgv|termini|condizioni",
+    "cookies": r"cookie",
+    "imprint": r"imprint|impressum|legal\s*notice|mentions\s*l[ée]gales|aviso\s*legal",
+    "contact": r"contact|kontakt|contacto|contatti|contactez",
+}
+
+_SOCIAL_HOSTS = {
+    "facebook": r"facebook\.com", "instagram": r"instagram\.com",
+    "linkedin": r"linkedin\.com", "x": r"(?:twitter|x)\.com",
+    "youtube": r"youtube\.com|youtu\.be", "tiktok": r"tiktok\.com",
+}
+
+
+def _find_legal_links(soup: BeautifulSoup, base_url: str) -> dict:
+    """Role-tagged legal/contact page URLs, matched on link text + href."""
+    found: dict[str, str] = {}
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        if not href or href.lower().startswith(("mailto:", "tel:", "#", "javascript:")):
+            continue
+        hay = ((a.get_text(" ", strip=True) or "") + " " + href).lower()
+        for kind, pat in _LEGAL_LINK_PATTERNS.items():
+            if kind not in found and re.search(pat, hay, re.I):
+                found[kind] = urljoin(base_url, href)
+    return found
+
+
+def _socials_from(soup: BeautifulSoup) -> dict:
+    out: dict[str, str] = {}
+    for a in soup.find_all("a", href=True):
+        href = a["href"]
+        low = href.lower()
+        if any(x in low for x in ("sharer", "/share", "intent/tweet", "/intent")):
+            continue
+        for name, pat in _SOCIAL_HOSTS.items():
+            if name not in out and re.search(pat, href, re.I):
+                out[name] = href.split("?")[0]
+    return out
+
+
+def _jsonld_org(soup: BeautifulSoup) -> dict:
+    """Pull Organization / LocalBusiness fields from JSON-LD structured data —
+    the most reliable source of legal name, address, VAT and contact when a site
+    publishes it (most modern sites do)."""
+    import json
+
+    info: dict = {}
+    _ORG = ("organization", "localbusiness", "corporation", "ngo", "store",
+            "onlinestore", "realestateagent", "professionalservice")
+    for tag in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        raw = tag.string or tag.get_text() or ""
+        if not raw.strip():
+            continue
+        try:
+            data = json.loads(raw)
+        except Exception:
+            continue
+        blocks = data if isinstance(data, list) else [data]
+        flat: list = []
+        for b in blocks:
+            if isinstance(b, dict) and isinstance(b.get("@graph"), list):
+                flat.extend(b["@graph"])
+            else:
+                flat.append(b)
+        for b in flat:
+            if not isinstance(b, dict):
+                continue
+            t = b.get("@type", "")
+            types = [str(x).lower() for x in (t if isinstance(t, list) else [t])]
+            if not any(x in _ORG or "business" in x for x in types):
+                continue
+            if b.get("name"):
+                info.setdefault("name", str(b["name"]).strip())
+            if b.get("legalName"):
+                info.setdefault("legal_name", str(b["legalName"]).strip())
+            if b.get("email"):
+                info.setdefault("email", str(b["email"]).replace("mailto:", "").strip())
+            if b.get("telephone"):
+                info.setdefault("phone", str(b["telephone"]).strip())
+            if b.get("vatID"):
+                info.setdefault("vat_id", str(b["vatID"]).strip())
+            if b.get("taxID"):
+                info.setdefault("registration", str(b["taxID"]).strip())
+            addr = b.get("address")
+            if isinstance(addr, dict):
+                country = addr.get("addressCountry")
+                if isinstance(country, dict):
+                    country = country.get("name")
+                parts = {
+                    "street": addr.get("streetAddress"),
+                    "postal_code": addr.get("postalCode"),
+                    "city": addr.get("addressLocality"),
+                    "region": addr.get("addressRegion"),
+                    "country": country,
+                }
+                parts = {k: str(v).strip() for k, v in parts.items() if v}
+                if parts:
+                    info.setdefault("address_parts", parts)
+            elif isinstance(addr, str) and addr.strip():
+                info.setdefault("address", addr.strip())
+    return {k: v for k, v in info.items() if v}
+
+
+def _addr_string(parts: dict) -> str:
+    return ", ".join(str(parts[k]) for k in ("street", "postal_code", "city", "region", "country") if parts.get(k))
+
+
+def _mailtos_tels(soup: BeautifulSoup, emails: set, phones: set) -> None:
+    for a in soup.find_all("a", href=True):
+        h = a["href"].strip()
+        low = h.lower()
+        if low.startswith("mailto:"):
+            e = h[7:].split("?")[0].strip()
+            if _EMAIL_RE.fullmatch(e or ""):
+                emails.add(e)
+        elif low.startswith("tel:"):
+            p = h[4:].strip()
+            if p:
+                phones.add(p)
+
+
+def extract_business(url: str, *, timeout: int = 15, fetch_pages: bool = True, max_pages: int = 2) -> dict:
+    """Legal/business details for registering + verifying the brand on ad
+    platforms: company (legal) name, address, contact email/phone,
+    VAT/registration number, social profiles, and the URLs of the privacy /
+    terms / cookie / imprint / contact pages.
+
+    Best-effort and rule-based (no API key): structured data (JSON-LD) first,
+    then mailto/tel links and the footer, then the imprint/contact page text.
+    Only a hard fetch failure raises; missing fields are simply omitted."""
+    if not urlparse(url).scheme:
+        url = "https://" + url
+    resp = _get(url, timeout=timeout)
+    resp.raise_for_status()
+    final_url = str(resp.url)
+    soup = BeautifulSoup(resp.text, "html.parser")
+
+    info: dict = {"source_url": final_url}
+    info.update(_jsonld_org(soup))
+    policy_urls = _find_legal_links(soup, final_url)
+    socials = _socials_from(soup)
+
+    if not info.get("name"):
+        nm = _meta(soup, property="og:site_name") or (
+            soup.title.string.strip() if soup.title and soup.title.string else "")
+        if nm:
+            info["name"] = re.split(r"[|\-–—:]", nm)[0].strip()
+
+    emails: set = set()
+    phones: set = set()
+    _mailtos_tels(soup, emails, phones)
+
+    texts: list[str] = []
+    if fetch_pages:
+        seen: set = set()
+        for key in ("imprint", "contact", "privacy", "terms"):
+            turl = policy_urls.get(key)
+            if not turl or turl in seen or len(texts) >= max_pages:
+                continue
+            seen.add(turl)
+            try:
+                r = _get(turl, timeout=timeout)
+                if r.ok:
+                    psoup = BeautifulSoup(r.text, "html.parser")
+                    texts.append(psoup.get_text(" ", strip=True))
+                    _mailtos_tels(psoup, emails, phones)
+                    if not socials:
+                        socials = _socials_from(psoup)
+            except Exception:
+                pass
+
+    blob = " ".join(texts)[:40000]
+    for e in _EMAIL_RE.findall(blob):
+        emails.add(e)
+    if not phones:
+        for m in _PHONE_RE.findall(blob):
+            if 8 <= len(re.sub(r"\D", "", m)) <= 15:
+                phones.add(m.strip())
+    if not info.get("vat_id"):
+        m = _VAT_RE.search(blob)
+        if m:
+            info["vat_id"] = re.sub(r"\s+", " ", m.group(1)).strip(" .-")
+    if not info.get("registration"):
+        m = _REG_RE.search(blob)
+        if m:
+            info["registration"] = re.sub(r"\s+", " ", m.group(1)).strip(" .-")
+
+    def _email_rank(e: str) -> int:
+        local = e.split("@")[0].lower()
+        if local.startswith(("info", "contact", "kontakt", "hello", "office", "support", "mail")):
+            return 0
+        if local.startswith(("no-reply", "noreply", "do-not-reply", "donotreply")):
+            return 3
+        return 1
+
+    if emails and not info.get("email"):
+        info["email"] = sorted(emails, key=_email_rank)[0]
+    if phones and not info.get("phone"):
+        info["phone"] = sorted(phones, key=lambda p: len(re.sub(r"\D", "", p)))[-1]
+
+    if info.get("address_parts") and not info.get("address"):
+        info["address"] = _addr_string(info["address_parts"])
+    if info.get("address_parts", {}).get("country") and not info.get("country"):
+        info["country"] = info["address_parts"]["country"]
+
+    info["policy_urls"] = policy_urls
+    info["socials"] = socials
+    if emails:
+        info["all_emails"] = sorted(emails)[:6]
+    have = [k for k in ("name", "email", "phone", "address", "vat_id", "registration") if info.get(k)]
+    info["completeness"] = round(len(have) / 6, 2)
+    return info
