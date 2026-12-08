@@ -85,6 +85,30 @@ class VideoRequest(BaseModel):
     llm: Optional[list[LLMConfig]] = None
 
 
+class ConnectRequest(BaseModel):
+    """Register a platform connection. In production the token arrives from the
+    platform's OAuth callback, never from the browser; this body lets the backend
+    (or an integration test) store the resolved token + target. The user never
+    types a password — OAuth only."""
+    token: Optional[str] = None             # scoped access token from OAuth
+    target: Optional[str] = None            # Page id / IG business id / org urn
+    name: Optional[str] = None              # human label (Page name, @handle)
+    status: Optional[str] = None            # override status (else derived from token)
+
+
+class PublishRequest(BaseModel):
+    """Post now, or schedule for later. ``scheduled_for`` (ISO 8601) future-dates
+    it; omit it to publish on the next run. ``platform`` is a social destination
+    (meta, instagram, linkedin, tiktok, x) — a broader set than the ad platforms,
+    and validated against the connectable platforms in the endpoint."""
+    brand: str
+    platform: str = "meta"
+    caption: str
+    link: Optional[str] = None
+    image: Optional[str] = None             # image URL for a photo post
+    scheduled_for: Optional[str] = None     # ISO 8601; None = publish now
+
+
 class BrandUpsert(BaseModel):
     """Create or update a project/brand — from a URL (auto-extract) or fully manual
     (for projects that don't have a website yet). All fields optional except that

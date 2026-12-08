@@ -26,6 +26,7 @@ from ..providers.llm import get_llm
 from ..store import get_store
 from .schemas import (
     BrandUpsert,
+    ConnectRequest,
     ExtractRequest,
     GenerateRequest,
     LaunchRequest,
@@ -33,6 +34,7 @@ from .schemas import (
     MapBuildRequest,
     MapSaveRequest,
     OptimizeRequest,
+    PublishRequest,
     VideoRequest,
 )
 
@@ -53,7 +55,15 @@ def _required_role(method: str, path: str) -> str:
         return "owner"
     if method == "POST" and path in ("/settings", "/usage/cap"):
         return "owner"
+    # connecting/disconnecting a social account is an account-owner action
+    if path.startswith("/connections") and method in ("POST", "DELETE"):
+        return "owner"
     if method == "POST" and path in ("/generate", "/video"):
+        return "editor"
+    # queueing/scheduling a post is editor-level (run-due is secret-guarded below)
+    if path == "/publish" and method == "POST":
+        return "editor"
+    if path.startswith("/publish") and method == "DELETE":
         return "editor"
     if path.startswith("/brands") and method in ("POST", "PUT", "DELETE"):
         return "editor"
@@ -64,6 +74,10 @@ def _required_role(method: str, path: str) -> str:
 async def _auth_guard(request: Request, call_next):
     path, method = request.url.path, request.method
     if method == "OPTIONS" or path in _PUBLIC_PATHS or path.startswith("/auth/"):
+        return await call_next(request)
+    # The scheduler runner (a cron) has no session cookie; it authenticates with a
+    # shared secret checked inside the endpoint, so let it past the cookie guard.
+    if path == "/publish/run-due":
         return await call_next(request)
     from ..users import count_users
 
@@ -427,7 +441,11 @@ def redetect_languages(slug: str):
         soup = BeautifulSoup(resp.text, "html.parser")
         primary = (soup.html.get("lang") if soup.html and soup.html.get("lang")
                    else (b.languages[0] if b.languages else "en")).split("-")[0]
-        b.languages = _detect_languages(soup, resp.text, str(resp.url), primary)
+        detected = _detect_languages(soup, resp.text, str(resp.url), primary)
+        # MERGE, never lose: a JS-only switcher isn't visible to a server fetch,
+        # so re-detect only ADDS what the site declares to the existing list.
+        existing = [l for l in (b.languages or []) if l]
+        b.languages = existing + [l for l in detected if l not in existing]
     except Exception as e:
         raise HTTPException(400, f"could not read {b.url}: {e}")
     get_store().save_brand(b)
@@ -837,6 +855,108 @@ def video(req: VideoRequest):
         except Exception as e:
             spec["render_error"] = str(e)[:200]
     return spec
+
+
+# --------------------------------------------------------------------------- #
+# Social publishing (Phase 4): connect a platform once via OAuth, then post &
+# schedule. Tokens are stored server-side and never returned to the browser.
+# --------------------------------------------------------------------------- #
+@app.get("/connections")
+def list_connections():
+    """Connected social platforms (safe view — tokens never leave the server).
+    Shows which of meta/instagram/linkedin/tiktok/x are connected so the studio
+    can prompt the user to connect what's missing."""
+    from ..publish import connections as _conn
+
+    live = {c["platform"]: _conn.public(c) for c in _conn.list_connections()}
+    return {"platforms": [
+        live.get(p) or {"platform": p, "status": "disconnected", "connected": False}
+        for p in _conn.PLATFORMS
+    ]}
+
+
+@app.post("/connections/{platform}")
+def connect_platform(platform: str, req: ConnectRequest):
+    """Store a platform connection (token + target) resolved from OAuth. The token
+    is write-only from the browser's perspective: it's never read back. In
+    production the backend posts here from the OAuth callback; the body never
+    carries a password."""
+    from ..publish import connections as _conn
+
+    if _conn._norm(platform) not in _conn.PLATFORMS:
+        raise HTTPException(400, f"unknown platform '{platform}'")
+    rec = _conn.save_connection({
+        "platform": platform, "token": req.token, "target": req.target,
+        "name": req.name, **({"status": req.status} if req.status else {}),
+    })
+    return _conn.public(rec)
+
+
+@app.delete("/connections/{platform}")
+def disconnect_platform(platform: str):
+    """Disconnect a platform (forget its token)."""
+    from ..publish import connections as _conn
+
+    _conn.delete_connection(platform)
+    return {"ok": True, "platform": _conn._norm(platform), "connected": False}
+
+
+@app.post("/publish")
+def publish(req: PublishRequest):
+    """Queue a post: publish now (no ``scheduled_for``) or schedule for later.
+    Returns the queued record; it posts on the next scheduler run (or, for Meta,
+    Facebook holds a scheduled post natively)."""
+    if req.brand not in load_brands():
+        raise HTTPException(404, f"unknown brand '{req.brand}'")
+    from ..publish import connections as _conn
+    from ..publish.scheduler import enqueue
+
+    if _conn._norm(req.platform) not in _conn.PLATFORMS:
+        raise HTTPException(400, f"unknown platform '{req.platform}'")
+    rec = enqueue(
+        req.brand, req.platform, req.caption,
+        link=req.link, image=req.image, scheduled_for=req.scheduled_for,
+    )
+    return rec
+
+
+@app.get("/publish/posts")
+def publish_posts(brand: str | None = None, status: str | None = None):
+    """Queued/scheduled/published posts, newest first — the content calendar."""
+    from ..publish.scheduler import list_posts
+
+    return {"posts": list_posts(brand=brand, status=status)}
+
+
+@app.delete("/publish/posts/{pid}")
+def publish_delete(pid: str):
+    """Cancel/remove a queued or scheduled post."""
+    from ..publish.scheduler import delete_post, get_post
+
+    if not get_post(pid):
+        raise HTTPException(404, "unknown post")
+    delete_post(pid)
+    return {"ok": True, "id": pid}
+
+
+@app.post("/publish/run-due")
+def publish_run_due(request: Request):
+    """Publish every post whose time has come. This is the scheduler runner — a
+    cron hits it once a minute. It carries no session; it authenticates with the
+    ``X-Cron-Secret`` header matching ``ADPILOT_CRON_SECRET``. Fails closed: if no
+    secret is configured, the runner is disabled."""
+    import os as _os
+
+    want = _os.environ.get("ADPILOT_CRON_SECRET", "").strip()
+    got = (request.headers.get("x-cron-secret") or "").strip()
+    if not want:
+        raise HTTPException(503, "scheduler disabled: ADPILOT_CRON_SECRET not set")
+    if not got or got != want:
+        raise HTTPException(401, "bad cron secret")
+    from ..publish.publishers import publish_post
+    from ..publish.scheduler import process_due
+
+    return process_due(publisher=publish_post)
 
 
 @app.get("/costs")

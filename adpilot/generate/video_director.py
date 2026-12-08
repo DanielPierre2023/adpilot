@@ -56,6 +56,19 @@ VIDEO_QA_SYSTEM = (
     "end-card destination is an automatic block."
 )
 
+# One-shot system: the brief, storyboard and master prompt in a SINGLE LLM call.
+# The staged prompts above stay exposed for inspection, but generation uses this
+# so /video makes ONE model call (not three) and can't exceed the edge time limit.
+ONESHOT_SYSTEM = (
+    "You are an elite brand-film director, storyboard artist and text-to-video "
+    "prompt engineer in one. In a SINGLE pass you produce the brief, the "
+    "storyboard and the master generation prompt for a short ad, from a brand-map "
+    "target and the user's own brief (which overrides your defaults). The hook "
+    "works with sound off; captions are always on; the language is the target's; "
+    "the model makes CLEAN footage (no text, logos or UI), with all branding "
+    "composited in post; the last beat is the CTA end-card with the destination."
+)
+
 
 def _norm_brief(user_brief: Any) -> dict:
     """Accept a dict or a free string of the user's wishes for THIS spot."""
@@ -137,6 +150,37 @@ Return ONLY JSON:
 {{"shots":[{{"prompt":"subject, setting, action, camera motion, lens, lighting, mood, colour, realism, negative space for text","duration_s":2,"aspect":"{brief.get('format',{}).get('aspect','9:16')}","negatives":"NO text, NO logos, NO UI, NO watermark","continuity":"what carries from the previous shot"}}],
 "assembly":{{"order":"shot order","transitions":"cuts/dissolves","music":"{brief.get('music','')}","caption_burn_in":"{brief.get('language','en')}","branded_intro_outro":"logo bumpers","end_card":{brief.get('end_card')}}}}}
 The model makes CLEAN footage only — no text/logos/UI in any shot."""
+
+
+def oneshot_prompt(brand, target, platform, objective, language, user_brief, aspect, duration) -> str:
+    """Brief + storyboard + master prompt in ONE prompt (one model call)."""
+    label, obj, dest, cta, lang, voice, proof, audience = _target_fields(brand, target, objective, language)
+    ub = _norm_brief(user_brief)
+    ub_block = "\n".join(f"  {k}: {v}" for k, v in ub.items()) or "  (none — derive from the brand map)"
+    vadj = ", ".join(voice.get("adjectives", []) or []) if isinstance(voice, dict) else ""
+    try:
+        primary, accent = brand.primary_color, brand.accent_color
+    except Exception:
+        primary = accent = ""
+    return f"""Design a {duration}s {aspect} video ad for {platform}, in ONE pass.
+
+BRAND: {brand.name}   VOICE: {vadj or ', '.join(brand.tone) or 'brand voice'}
+TARGET: {label}  (purpose: {(target or {}).get('purpose','')})
+OBJECTIVE: {obj}   DESTINATION (end-card links here): {dest}   CTA: {cta}
+PROOF POINTS (use, don't invent): {' | '.join(proof) or '(none)'}
+LANGUAGE (captions + any voiceover): {lang}
+BRAND COLOURS: primary {primary}, accent {accent} (composited in post; the model makes clean footage)
+
+USER BRIEF for THIS spot (OVERRIDES defaults where given):
+{ub_block}
+
+Return ONLY JSON with exactly three keys:
+{{
+  "brief": {{"concept":"one line","format":{{"aspect":"{aspect}","duration_s":{duration},"platform_cut":"{platform}"}},"arc":["hook","value","proof","cta"],"pace":"calm|punchy|cinematic","footage_plan":"generated|user_supplied|site_screenshots|mixed","music":"genre, tempo, where it swells","language":"{lang}","must_say":["lines from the user brief, verbatim"],"end_card":{{"cta_label":"{cta}","destination_url":"{dest}"}}}},
+  "storyboard": {{"beats":[{{"t_start":0,"t_end":3,"scene":"what we see","shot":"framing + camera move","on_screen_text":"native, glanceable","voiceover":"native line or empty","branding":"logo / lower-third / end-card"}}]}},
+  "master_prompt": {{"shots":[{{"prompt":"subject, setting, action, camera motion, lens, lighting, mood, colour, realism, negative space; NO text/logos/UI","duration_s":3,"aspect":"{aspect}","negatives":"NO on-screen text, NO logos, NO UI, NO watermark","continuity":"what carries from the previous shot"}}],"assembly":{{"order":"shots then the composited end-card","transitions":"clean cuts + one dissolve","music":"bed","caption_burn_in":"{lang}","branded_intro_outro":"logo bump","end_card":{{"cta_label":"{cta}","destination_url":"{dest}"}}}}}}
+}}
+3-6 beats; the last beat is the CTA end-card. All on_screen_text and voiceover in '{lang}'. Shots exclude the end-card (it is composited in post)."""
 
 
 # --------------------------------------------------------------------------- #
@@ -289,20 +333,27 @@ def direct_video(
 
     if router is not None:
         try:
-            b = router.chat_json(VIDEO_BRIEF_SYSTEM,
-                                 video_brief_prompt(brand, target, pval, objective, lang, user_brief, aspect, duration),
-                                 max_tokens=800)
-            if isinstance(b, dict) and b.get("concept"):
-                brief = b
-                brief.setdefault("end_card", {"cta_label": cta, "destination_url": dest})
-                brief.setdefault("language", lang)
-                sb = router.chat_json(STORYBOARD_SYSTEM, storyboard_prompt(brief, brand), max_tokens=1200)
+            # ONE model call for all three stages, so /video can't exceed the
+            # worker/edge time limit (the three-call chain could run past it).
+            data = router.chat_json(
+                ONESHOT_SYSTEM,
+                oneshot_prompt(brand, target, pval, objective, lang, user_brief, aspect, duration),
+                max_tokens=2600,
+            )
+            if isinstance(data, dict):
+                b = data.get("brief")
+                if isinstance(b, dict) and b.get("concept"):
+                    brief = b
+                    brief.setdefault("end_card", {"cta_label": cta, "destination_url": dest})
+                    brief.setdefault("language", lang)
+                sb = data.get("storyboard")
                 if isinstance(sb, dict) and isinstance(sb.get("beats"), list) and sb["beats"]:
                     storyboard = sb
-                    mp = router.chat_json(MASTER_SYSTEM, master_prompt_prompt(brief, storyboard, brand), max_tokens=1500)
-                    if isinstance(mp, dict) and isinstance(mp.get("shots"), list) and mp["shots"]:
-                        master = mp
-                        source = "llm"
+                mp = data.get("master_prompt")
+                if isinstance(mp, dict) and isinstance(mp.get("shots"), list) and mp["shots"]:
+                    master = mp
+                if brief and storyboard and master:
+                    source = "llm"
         except Exception:
             brief = storyboard = master = None
 
