@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdPilot</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F6F7F9; --panel:#FFFFFF; --ink:#101423; --muted:#6B7280; --line:#E8EAEF;
+    --side:#0E1118; --side-ink:#C7CBD6; --side-muted:#7A8194;
+    --accent:#6366F1; --accent-soft:#EEF0FE; --ok:#10B981; --ok-soft:#E7F7F0; --bad:#EF4444;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);height:100vh;display:flex;overflow:hidden}
+  a{color:inherit;text-decoration:none}
+  svg.ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;flex:none}
+  /* SIDEBAR */
+  .side{width:244px;background:var(--side);color:var(--side-ink);flex:none;display:flex;flex-direction:column;padding:20px 14px}
+  .brandmark{display:flex;align-items:center;gap:10px;padding:6px 10px 18px}
+  .brandmark .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#6366F1,#22D3EE);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+  .brandmark .nm{font-weight:700;color:#fff;font-size:16px}
+  .nav{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+  .nav a{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:9px;color:var(--side-ink);font-size:14px;font-weight:500;cursor:pointer}
+  .nav a.on{background:rgba(99,102,241,.18);color:#fff}
+  .nav a:not(.on):hover{background:rgba(255,255,255,.05)}
+  .spacer{flex:1}
+  .switcher{border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 11px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.03);cursor:pointer;position:relative}
+  .switcher .dot{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#0E7490,#C2905A);flex:none}
+  .switcher .t{flex:1;min-width:0}
+  .switcher .t .b{font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .switcher .t .s{font-size:11px;color:var(--side-muted)}
+  .menu{position:absolute;bottom:52px;left:0;right:0;background:#161A23;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:6px;display:none;max-height:300px;overflow:auto;z-index:20}
+  .menu.open{display:block}
+  .menu div{padding:8px 10px;border-radius:7px;font-size:13px;color:var(--side-ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .menu div:hover{background:rgba(255,255,255,.06)}
+  .menu .add{color:#A5B4FC;border-top:1px solid rgba(255,255,255,.08);margin-top:4px}
+  .me{display:flex;align-items:center;gap:10px;padding:12px 11px 2px}
+  .me .av{width:26px;height:26px;border-radius:50%;background:#374151;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+  .me .nm{font-size:13px;font-weight:500}
+  /* MAIN */
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .top{height:60px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 26px;gap:12px;flex:none}
+  .crumb{font-size:14px;color:var(--muted)} .crumb b{color:var(--ink);font-weight:600}
+  .top .sp{flex:1}
+  .btn{border:0;border-radius:9px;padding:9px 15px;font-weight:600;font-size:13.5px;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+  .btn.pri{background:var(--accent);color:#fff}
+  .btn.pri:disabled{opacity:.55;cursor:default}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .content{flex:1;overflow:auto;padding:24px 26px 48px}
+  .hide{display:none!important}
+  /* brand strip */
+  .bstrip{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .bstrip .mono{width:44px;height:44px;border-radius:11px;background:#0E1118;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px}
+  .bstrip h1{font-size:21px;font-weight:700;letter-spacing:-.02em}
+  .bstrip .tag{font-size:13px;color:var(--muted)}
+  .bstrip .pal{display:flex;gap:5px;margin-left:4px}
+  .bstrip .pal span{width:16px;height:16px;border-radius:5px;border:1px solid var(--line)}
+  /* tabs */
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+  .tabs a{padding:9px 13px;font-size:13.5px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+  .tabs a.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+  /* controls */
+  .controls{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:22px;margin-bottom:22px;box-shadow:0 1px 2px rgba(16,20,35,.04);flex-wrap:wrap}
+  .fld{display:flex;flex-direction:column;gap:6px}
+  .fld .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+  select.pick,.pick{border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:13.5px;font-weight:500;background:#fff;font-family:inherit;color:var(--ink)}
+  .chips{display:flex;gap:7px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:500;color:var(--muted);background:#fff;cursor:pointer;user-select:none}
+  .chip.on{background:var(--accent-soft);border-color:#C7CAF8;color:var(--accent)}
+  .controls .sp{flex:1}
+  .cost{font-size:12.5px;color:var(--muted);text-align:right}
+  .cost b{color:var(--ink)}
+  /* results */
+  .rhead{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .rhead h2{font-size:15px;font-weight:600}
+  .rhead .s{font-size:13px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(16,20,35,.04)}
+  .card .imgwrap{position:relative;background:#111;min-height:260px;display:flex;align-items:center;justify-content:center}
+  .card img{width:100%;display:block}
+  .card .angle{position:absolute;top:10px;left:10px;background:rgba(17,20,35,.82);color:#fff;font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px}
+  .card .body{padding:13px 14px 14px}
+  .card .plat{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+  .card .hl{font-size:14px;font-weight:600;line-height:1.3;margin-bottom:4px}
+  .card .pt{font-size:12.5px;color:var(--muted);line-height:1.45;margin-bottom:10px}
+  .card .meta{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+  .pillx{font-size:11px;font-weight:500;padding:3px 8px;border-radius:999px;background:#F2F3F6;color:var(--muted)}
+  .pillx.ai{background:var(--ok-soft);color:#047857}
+  .pillx.bad{background:#FEECEC;color:#B91C1C}
+  .acts{display:flex;gap:8px}
+  .acts .a{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;background:#fff;cursor:pointer}
+  .acts .a.pub{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .skeleton{height:320px;border-radius:14px;background:linear-gradient(100deg,#eef0f3 30%,#f7f8fa 50%,#eef0f3 70%);background-size:200% 100%;animation:sh 1.3s infinite}
+  @keyframes sh{to{background-position:-200% 0}}
+  .empty{color:var(--muted);font-size:14px;padding:40px 0;text-align:center}
+  /* settings */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;max-width:720px;margin-bottom:18px}
+  .panel h2{font-size:16px;margin-bottom:4px}
+  .panel p.sub{font-size:13px;color:var(--muted);margin-bottom:14px}
+  label.k{display:block;font-size:12px;color:var(--muted);font-weight:600;margin:12px 0 5px}
+  input.inp{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13.5px;font-family:inherit}
+  .kstat{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:8px}
+  .kstat.set{background:var(--ok-soft);color:#047857} .kstat.no{background:#F2F3F6;color:var(--muted)}
+  #keyTest{margin-top:12px;font-size:13px}
+  #keyTest .row{margin:3px 0;color:var(--muted)}
+  /* modal */
+  .modal{position:fixed;inset:0;background:rgba(16,20,35,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .modal.open{display:flex}
+  .sheet{background:#fff;border-radius:16px;width:560px;max-width:100%;max-height:90vh;overflow:auto;padding:24px}
+  .sheet h2{font-size:18px;margin-bottom:4px}
+  .sheet p.sub{font-size:13px;color:var(--muted);margin-bottom:16px}
+  .urlrow{display:flex;gap:10px}
+  .urlrow input{flex:1}
+  .steps{margin-top:12px;font-size:13px;color:var(--muted);display:none}
+  .steps.on{display:block}
+  .modacts{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+  /* toast */
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#101423;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+  <aside class="side">
+    <div class="brandmark"><div class="logo">A</div><div class="nm">AdPilot</div></div>
+    <nav class="nav">
+      <a data-view="studio" class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></svg>Studio</a>
+      <a data-view="settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Settings</a>
+    </nav>
+    <div class="spacer"></div>
+    <div class="menu" id="brandMenu"></div>
+    <div class="switcher" onclick="toggleMenu()"><div class="dot"></div><div class="t"><div class="b" id="swName">Loading…</div><div class="s" id="swSub">brands</div></div><div style="color:var(--side-muted)">▾</div></div>
+    <div class="me"><div class="av">D</div><div class="nm">Daniel</div></div>
+  </aside>
+
+  <div class="main">
+    <div class="top">
+      <div class="crumb" id="crumb">Studio</div>
+      <div class="sp"></div>
+      <button class="btn ghost" onclick="openAdd()">+ Add brand</button>
+      <button class="btn pri" id="topGen" onclick="doGenerate()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Generate</button>
+    </div>
+
+    <!-- STUDIO -->
+    <div class="content" id="view-studio">
+      <div class="bstrip">
+        <div class="mono" id="bMono" style="border:1px solid #C2905A;color:#C2905A">CL</div>
+        <div><h1 id="bName">—</h1><div class="tag" id="bTag"></div></div>
+        <div class="pal" id="bPal"></div>
+      </div>
+      <div class="tabs" id="catTabs"></div>
+      <div class="controls">
+        <div class="fld"><div class="k">Objective</div>
+          <select class="pick" id="g_obj"><option>subscriptions</option><option>traffic</option><option>leads</option><option>sales</option><option>awareness</option><option>engagement</option></select>
+        </div>
+        <div class="fld"><div class="k">Platforms</div><div class="chips" id="g_plats"></div></div>
+        <div class="fld"><div class="k">Variants</div>
+          <select class="pick" id="g_n"><option>1</option><option selected>2</option><option>3</option></select>
+        </div>
+        <div class="sp"></div>
+        <div class="cost" id="g_cost"></div>
+        <button class="btn pri" id="genBtn" onclick="doGenerate()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Generate</button>
+      </div>
+      <div class="rhead"><h2 id="rTitle">Your creatives</h2><div class="s" id="rSub">Pick platforms and hit Generate.</div></div>
+      <div class="grid" id="results"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="content hide" id="view-settings">
+      <div class="panel">
+        <h2>API keys</h2>
+        <p class="sub">Direct provider keys, stored in your Convex database, used only on the server. Add any of these for more options — the tool uses them with automatic failover.</p>
+        <div id="keyRows"><span style="color:var(--muted)">Loading…</span></div>
+        <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
+          <button class="btn pri" onclick="saveSettings()">Save keys</button>
+          <button class="btn ghost" onclick="testKeys()">Test my keys</button>
+        </div>
+        <div id="keyTest"></div>
+      </div>
+      <div class="panel">
+        <h2>Generation cost (estimates)</h2>
+        <p class="sub">Per-image, by engine. Images-first keeps spend low; video is quoted per 15s clip.</p>
+        <div id="costTable" style="font-size:13px;color:var(--muted)">Loading…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD BRAND MODAL -->
+  <div class="modal" id="addModal">
+    <div class="sheet">
+      <h2>Add a brand</h2>
+      <p class="sub">Paste a website. AdPilot reads it like your marketing team — colours, logo, positioning, products — and fills everything in.</p>
+      <div class="urlrow">
+        <input class="inp" id="a_url" placeholder="https://your-company.com" onkeydown="if(event.key==='Enter')analyze()">
+        <button class="btn pri" id="aBtn" onclick="analyze()">Analyze &amp; build</button>
+      </div>
+      <div class="steps" id="aSteps"></div>
+      <div id="aForm" class="hide" style="margin-top:14px">
+        <label class="k">Name</label><input class="inp" id="a_name">
+        <label class="k">Tagline</label><input class="inp" id="a_tag">
+        <label class="k">Products / categories (one per line)</label>
+        <textarea class="inp" id="a_products" style="min-height:70px"></textarea>
+      </div>
+      <div class="modacts">
+        <button class="btn ghost" onclick="closeAdd()">Cancel</button>
+        <button class="btn pri hide" id="aSave" onclick="saveBrand()">Save brand</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const PLATFORMS=["meta","instagram","facebook","tiktok","linkedin","google"];
+const DEFPLATS=["meta","instagram"];
+let brands=[], current=null, category="Brand", selPlats=new Set(DEFPLATS), extracted=null;
+const COST_PER_IMG=0.07;
+
+function toast(m,bad){const t=document.getElementById('toast');t.textContent=m;t.style.background=bad?'#B91C1C':'#101423';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
+async function api(path,method='GET',body){
+  const o={method,headers:{'content-type':'application/json'}};if(body)o.body=JSON.stringify(body);
+  const r=await fetch(path,o);
+  if(!r.ok){let t;try{const j=await r.json();t=j.detail||JSON.stringify(j);}catch(_){t=await r.text();}throw new Error(t||r.status);}
+  return r.status===204?null:r.json();
+}
+function initials(n){return (n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();}
+
+// ---- views ----
+document.querySelectorAll('.nav a').forEach(a=>a.onclick=()=>switchView(a.dataset.view));
+function switchView(v){
+  document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.view===v));
+  document.getElementById('view-studio').classList.toggle('hide',v!=='studio');
+  document.getElementById('view-settings').classList.toggle('hide',v!=='settings');
+  document.getElementById('crumb').innerHTML = v==='studio'? ('Studio / <b>'+(current?current.name:'')+'</b>') : 'Settings';
+  document.getElementById('topGen').style.display = v==='studio'?'inline-flex':'none';
+  if(v==='settings'){loadSettings();loadCosts();}
+}
+
+// ---- brands ----
+async function loadBrands(sel){
+  try{ brands=await api('/brands'); }catch(e){ brands=[]; }
+  const menu=document.getElementById('brandMenu');
+  menu.innerHTML=brands.map((b,i)=>`<div onclick="pickBrand(${i})">${b.name}</div>`).join('')
+    +`<div class="add" onclick="openAdd()">+ Add brand</div>`;
+  document.getElementById('swSub').textContent=brands.length+' brand'+(brands.length===1?'':'s')+' · switch';
+  if(brands.length){ const idx=sel?brands.findIndex(b=>b.slug===sel):0; pickBrand(idx<0?0:idx); }
+  else { document.getElementById('swName').textContent='No brands yet'; document.getElementById('bName').textContent='Add your first brand'; }
+}
+async function pickBrand(i){
+  document.getElementById('brandMenu').classList.remove('open');
+  const b=brands[i]; if(!b) return;
+  try{ current=await api('/brands/'+b.slug); }catch(e){ current=b; }
+  category="Brand";
+  renderBrand();
+}
+function renderBrand(){
+  const b=current; if(!b) return;
+  document.getElementById('swName').textContent=b.name;
+  document.getElementById('bName').textContent=b.name;
+  document.getElementById('bMono').textContent=initials(b.name);
+  document.getElementById('bTag').textContent=(b.tagline||'')+(b.languages&&b.languages.length>1?' · '+b.languages.length+' languages':'');
+  const byRole={}; (b.colors||[]).forEach(c=>byRole[c.role]=c.hex);
+  document.getElementById('bPal').innerHTML=['primary','accent','bg','fg'].map(r=>byRole[r]?`<span style="background:${byRole[r]}"></span>`:'').join('');
+  const cats=['Brand'].concat((b.products||[]).slice(0,5));
+  document.getElementById('catTabs').innerHTML=cats.map(c=>`<a class="${c===category?'on':''}" onclick="setCat('${c.replace(/'/g,"\\'")}')">${c}</a>`).join('');
+  document.getElementById('crumb').innerHTML='Studio / <b>'+b.name+'</b>';
+  renderPlats(); updateCost();
+  document.getElementById('results').innerHTML='';
+  document.getElementById('rSub').textContent='Pick platforms and hit Generate.';
+}
+function setCat(c){category=c;renderBrand();}
+function renderPlats(){
+  document.getElementById('g_plats').innerHTML=PLATFORMS.map(p=>`<span class="chip ${selPlats.has(p)?'on':''}" onclick="togPlat('${p}')">${p}</span>`).join('');
+}
+function togPlat(p){selPlats.has(p)?selPlats.delete(p):selPlats.add(p);renderPlats();updateCost();}
+function updateCost(){
+  const n=parseInt(document.getElementById('g_n').value||'2');
+  const imgs=Math.min(n*selPlats.size,1); // 1 AI photo per run by default (cost-safe)
+  document.getElementById('g_cost').innerHTML=`Est. <b>~$${(imgs*COST_PER_IMG).toFixed(2)}</b><br>${imgs} AI photo · GPT Image 2`;
+}
+document.getElementById('g_n').onchange=updateCost;
+function toggleMenu(){document.getElementById('brandMenu').classList.toggle('open');}
+
+// ---- generate ----
+async function doGenerate(){
+  if(!current){toast('Add a brand first',true);return;}
+  const plats=[...selPlats]; if(!plats.length){toast('Pick at least one platform',true);return;}
+  const n=parseInt(document.getElementById('g_n').value||'2');
+  const res=document.getElementById('results');
+  document.getElementById('rTitle').textContent='Generating…';
+  document.getElementById('rSub').textContent=(category==='Brand'?'Brand campaign':category)+' · '+plats.join(', ')+' · AI photos can take ~30s';
+  res.innerHTML=Array(Math.min(plats.length*n,6)).fill('<div class="skeleton"></div>').join('');
+  [document.getElementById('genBtn'),document.getElementById('topGen')].forEach(b=>b.disabled=true);
+  try{
+    const r=await api('/generate','POST',{brand:current.slug,platforms:plats,objective:document.getElementById('g_obj').value,n_variants:n,want_images:true,focus:category==='Brand'?null:category});
+    renderResults(r.variants||[]);
+  }catch(e){ res.innerHTML=`<div class="empty" style="color:#B91C1C">Generation failed: ${e.message}</div>`; }
+  finally{ [document.getElementById('genBtn'),document.getElementById('topGen')].forEach(b=>b.disabled=false); document.getElementById('rTitle').textContent='Your creatives'; }
+}
+function renderResults(vs){
+  if(!vs.length){document.getElementById('results').innerHTML='<div class="empty">No variants returned.</div>';return;}
+  const ANG={benefit:'Benefit',proof:'Proof',offer:'Offer',curiosity:'Curiosity',how:'How-to',direct:'Direct'};
+  document.getElementById('rSub').textContent=vs.length+' variants · ready to download or publish';
+  document.getElementById('results').innerHTML=vs.map((v,i)=>{
+    const c=v.ad_copy,x=c.extra||{};
+    const img=x.image||'';
+    const isAI=x.image_source==='openai'||x.image_source==='google';
+    const eng={openai:'GPT Image 2',google:'Nano Banana'}[x.image_source];
+    const imgpill=isAI?`<span class="pillx ai">AI photo · ${eng}</span>`:(x.image_source?`<span class="pillx">branded graphic</span>`:'');
+    const costpill=(x.image_cost_usd>0)?`<span class="pillx">~$${x.image_cost_usd}</span>`:'';
+    const cerr=x.image_error?`<span class="pillx bad">image fell back</span>`:'';
+    window.__imgs=window.__imgs||{}; window.__imgs[i]={img,text:`${c.headline}\n\n${c.primary_text}\n\nCTA: ${c.cta}`,name:current.slug+'-'+v.platform+'-'+c.variant};
+    return `<div class="card">
+      <div class="imgwrap">${x.angle?`<span class="angle">${ANG[x.angle]||x.angle}</span>`:''}${img?`<img src="${img}">`:'<span style="color:#888;font-size:13px">no image</span>'}</div>
+      <div class="body">
+        <div class="plat">${v.platform} · variant ${c.variant}</div>
+        <div class="hl">${c.headline||''}</div>
+        <div class="pt">${c.primary_text||''}</div>
+        <div class="meta">${c.extra&&c.extra.source==='llm'?`<span class="pillx ai">AI copy${x.llm_provider?' · '+x.llm_provider.split(':')[0]:''}</span>`:'<span class="pillx">template copy</span>'}${imgpill}${costpill}${cerr}</div>
+        <div class="acts">
+          <div class="a" onclick="dl(${i})"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</div>
+          <div class="a pub" onclick="pub()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M4 12l16-8-6 16-3-7z"/></svg>Publish</div>
+        </div>
+      </div></div>`;
+  }).join('');
+}
+function dl(i){
+  const d=window.__imgs[i]; if(!d)return;
+  if(d.img){const a=document.createElement('a');a.href=d.img;a.download=d.name+'.png';a.click();}
+  const b=document.createElement('a');b.href='data:text/plain;charset=utf-8,'+encodeURIComponent(d.text);b.download=d.name+'.txt';b.click();
+  toast('Downloaded image + copy');
+}
+function pub(){toast('Direct publishing to Meta is being wired — download and upload for now');}
+
+// ---- add brand ----
+function openAdd(){document.getElementById('addModal').classList.add('open');document.getElementById('brandMenu').classList.remove('open');}
+function closeAdd(){document.getElementById('addModal').classList.remove('open');document.getElementById('aForm').classList.add('hide');document.getElementById('aSave').classList.add('hide');document.getElementById('aSteps').classList.remove('on');document.getElementById('a_url').value='';extracted=null;}
+async function analyze(){
+  const url=document.getElementById('a_url').value.trim(); if(!url){toast('Paste a URL first',true);return;}
+  const btn=document.getElementById('aBtn');btn.disabled=true;btn.textContent='Working…';
+  const steps=document.getElementById('aSteps');steps.classList.add('on');steps.textContent='Reading the site, extracting brand colours, logo and positioning…';
+  try{
+    const b=await api('/brands/extract','POST',{url});
+    extracted=b;
+    document.getElementById('a_name').value=b.name||'';
+    document.getElementById('a_tag').value=b.tagline||'';
+    document.getElementById('a_products').value=(b.products||[]).join('\n');
+    document.getElementById('aForm').classList.remove('hide');
+    document.getElementById('aSave').classList.remove('hide');
+    steps.textContent='✓ Built from the site — review and save. Colours, audience and copywriter notes were captured too.';
+  }catch(e){ steps.textContent='Could not read that site: '+e.message; }
+  finally{ btn.disabled=false; btn.innerHTML='Analyze &amp; build'; }
+}
+async function saveBrand(){
+  const name=document.getElementById('a_name').value.trim(); if(!name){toast('Name required',true);return;}
+  const body=Object.assign({},extracted||{},{name,tagline:document.getElementById('a_tag').value.trim()||null,
+    products:document.getElementById('a_products').value.split('\n').map(s=>s.trim()).filter(Boolean)});
+  delete body.slug;
+  try{ const saved=await api('/brands','POST',body); toast('Brand saved ✓'); closeAdd(); await loadBrands(saved.slug); }
+  catch(e){ toast('Save failed: '+e.message,true); }
+}
+
+// ---- settings ----
+async function loadSettings(){
+  const box=document.getElementById('keyRows');
+  try{
+    const s=await api('/settings');
+    box.innerHTML=Object.entries(s.keys).map(([k,info])=>`
+      <label class="k">${info.label}<span class="kstat ${info.set?'set':'no'}">${info.set?'set · '+info.hint:'not set'}</span></label>
+      <input class="inp" type="password" id="k_${k}" autocomplete="off" placeholder="${info.set?'•••••• (leave blank to keep)':'paste key…'}">`).join('');
+  }catch(e){ box.innerHTML='<span style="color:var(--muted)">Could not load settings.</span>'; }
+}
+async function saveSettings(){
+  const p={};document.querySelectorAll('[id^="k_"]').forEach(i=>{const v=i.value.trim();if(v)p[i.id.slice(2)]=v;});
+  if(!Object.keys(p).length){toast('Paste a key first',true);return;}
+  try{const r=await api('/settings','POST',p);toast('Saved ✓ '+(r.saved.join(', ')||''));loadSettings();}catch(e){toast('Save failed',true);}
+}
+async function testKeys(){
+  const box=document.getElementById('keyTest');box.innerHTML='<span style="color:var(--muted)">Testing your keys live…</span>';
+  try{
+    const r=await api('/diag/llm');const copy=r.copy||{},img=r.image||{};let h='';
+    if(copy.status==='no_key')h='<div class="row">No AI key set yet.</div>';
+    else{h='<div class="row"><b>Copy:</b> '+(copy.working?'✅ '+copy.working:'❌ none working')+'</div>';
+      (copy.providers||[]).forEach(p=>h+=`<div class="row">${p.ok?'✅':'❌'} ${p.provider} (${p.model})${p.error?' — <span style="color:#B91C1C">'+p.error+'</span>':''}</div>`);}
+    h+='<div class="row"><b>AI photos:</b> '+(img.ready?'✅ ready · '+(img.model||''):'off — add an OpenAI or Google key')+'</div>';
+    box.innerHTML=h;
+  }catch(e){box.innerHTML='<span style="color:#B91C1C">Test failed: '+e.message+'</span>';}
+}
+async function loadCosts(){
+  try{const c=await api('/costs');const im=c.image_per_image_usd||{};
+    document.getElementById('costTable').innerHTML=Object.entries(im).map(([k,v])=>`<div class="row" style="margin:3px 0">${k}: $${v.low}–$${v.high} / image</div>`).join('')
+      +`<div class="row" style="margin-top:8px">${Object.entries(c.video_per_15s_clip_usd||{}).map(([k,v])=>k+': $'+v+'/15s').join(' · ')}</div>`;
+  }catch(e){document.getElementById('costTable').textContent='—';}
+}
+
+loadBrands();
+</script>
+</body>
+</html>

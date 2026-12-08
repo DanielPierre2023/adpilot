@@ -11,6 +11,8 @@ All money-moving endpoints are dry-run by default. Going live requires
 """
 from __future__ import annotations
 
+from typing import Optional
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
@@ -278,11 +280,13 @@ def delete_brand(slug: str):
     return {"deleted": slug, "note": "seed brand remains in brands.yaml" if still_seeded else "removed"}
 
 
-def _image_prompt(brand: BrandProfile, copy) -> str:
+def _image_prompt(brand: BrandProfile, copy, focus: Optional[str] = None) -> str:
     """A photorealistic ad-image brief built from the brand + this variant's angle.
     Deliberately asks for NO text/logos in the image — the headline, CTA and logo
     are added by the branded layer, and models render baked-in text badly."""
     bits = []
+    if focus:
+        bits.append("Focus of this ad: " + focus)
     if brand.description:
         bits.append(brand.description)
     if brand.products:
@@ -312,7 +316,14 @@ def generate(req: GenerateRequest):
     if not b:
         raise HTTPException(404, f"unknown brand '{req.brand}'")
     router = get_llm(configs=req.llm)  # per-request keys, else stored/env chain
-    copies = generate_copy(b, req.platforms, req.objective, req.n_variants, req.language, llm=router)
+    gen_brand = b
+    if req.focus:
+        try:    # steer copy toward one category/product via the copywriter notes
+            gen_brand = b.model_copy(deep=True)
+            gen_brand.notes = ((b.notes or "") + f"\nFocus this campaign specifically on: {req.focus}.").strip()
+        except Exception:
+            gen_brand = b
+    copies = generate_copy(gen_brand, req.platforms, req.objective, req.n_variants, req.language, llm=router)
     adset = AdSet(brand=b.slug, objective=req.objective)
     from ..models import AdVariant
 
@@ -348,7 +359,7 @@ def generate(req: GenerateRequest):
                           platform=platform, objective=req.objective, ad_copy=c)
             made_ai = False
             if providers and ai_budget > 0:
-                prompt = _image_prompt(b, c)
+                prompt = _image_prompt(b, c, req.focus)
                 errs = []
                 for prov in providers:            # try each engine; first success wins
                     try:
@@ -443,12 +454,24 @@ from pathlib import Path as _Path
 from fastapi.responses import HTMLResponse as _HTMLResponse
 
 _ADMIN_HTML = _Path(__file__).parent / "admin.html"
+_STUDIO_HTML = _Path(__file__).parent / "studio.html"
+
+
+def _page(path: "_Path") -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except Exception:
+        return "<h1>AdPilot</h1><p>Page missing.</p>"
 
 
 @app.get("/", response_class=_HTMLResponse)
+@app.get("/app", response_class=_HTMLResponse)
+def studio_page():
+    # The new multi-brand studio UI. Falls back to the classic admin if missing.
+    html = _page(_STUDIO_HTML)
+    return html if "<title>AdPilot</title>" in html else _page(_ADMIN_HTML)
+
+
 @app.get("/admin", response_class=_HTMLResponse)
 def admin_page():
-    try:
-        return _ADMIN_HTML.read_text(encoding="utf-8")
-    except Exception:
-        return "<h1>AdPilot</h1><p>Admin page missing.</p>"
+    return _page(_ADMIN_HTML)

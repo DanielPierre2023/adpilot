@@ -18,6 +18,9 @@ class GenerateRequest(AdRequest):
     # Optional per-request LLM chain so your backend can plug in keys and rotate
     # providers. Tried in order; first success wins. Keys are never persisted.
     llm: Optional[list[LLMConfig]] = None
+    # Optional category/product focus (e.g. "The Saturday Letter") so a campaign
+    # targets one section of the brand rather than the brand as a whole.
+    focus: Optional[str] = None
 
 
 class LaunchRequest(BaseModel):
