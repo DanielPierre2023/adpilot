@@ -50,6 +50,41 @@ class OptimizeRequest(BaseModel):
     confirm_token: str = ""
 
 
+class MapBuildRequest(BaseModel):
+    """Build (or rebuild) the brand map for a brand."""
+    depth: str = "balanced"                 # "balanced" (read each section) | "shallow"
+    max_targets: int = 8
+    capture_screens: bool = False           # best-effort section screenshots
+    llm: Optional[list[LLMConfig]] = None
+
+
+class MapSaveRequest(BaseModel):
+    """Save the reviewed/edited brand map (the one-time review screen)."""
+    targets: list[dict]
+
+
+class LinkAnalyzeRequest(BaseModel):
+    """Add any URL as a target — analysed the same way a mapped section is."""
+    url: str
+    save: bool = True                       # append to the brand's map and persist
+    llm: Optional[list[LLMConfig]] = None
+
+
+class VideoRequest(BaseModel):
+    """A high-end video spot for a brand (optionally one of its targets)."""
+    brand: str
+    focus: Optional[str] = None             # a target key/label from the brand map
+    platform: Platform = Platform.meta
+    objective: Optional[Objective] = None
+    language: Optional[str] = None
+    duration: int = 15
+    aspect: Optional[str] = None            # "9:16" | "1:1" | "16:9" (default per platform)
+    render: bool = False                    # also render a fallback template MP4
+    # the user's own wishes for THIS spot (offer, must_say, mood, feature, length…)
+    user_brief: Optional[dict] = None
+    llm: Optional[list[LLMConfig]] = None
+
+
 class BrandUpsert(BaseModel):
     """Create or update a project/brand — from a URL (auto-extract) or fully manual
     (for projects that don't have a website yet). All fields optional except that

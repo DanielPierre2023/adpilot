@@ -129,6 +129,17 @@ def _domain(url: Optional[str]) -> str:
         return url
 
 
+def _overlay(copy: AdCopy):
+    """The director's chosen on-image words (kicker/headline/subhead), native and
+    glanceable — preferred over the raw copy fields when present."""
+    ov = (getattr(copy, "extra", None) or {}).get("overlay_lines")
+    if isinstance(ov, dict):
+        return (str(ov.get("kicker") or "").strip(),
+                str(ov.get("headline") or "").strip(),
+                str(ov.get("subhead") or "").strip())
+    return "", "", ""
+
+
 def compose_ad(brand: BrandProfile, copy: AdCopy, size=(1080, 1080), link: Optional[str] = None) -> Image.Image:
     W, H = size
     accent, bg, bg2, fg, mute = _palette(brand)
@@ -161,20 +172,23 @@ def compose_ad(brand: BrandProfile, copy: AdCopy, size=(1080, 1080), link: Optio
         d.text((M + int(15 * scale), M + int(10 * scale)), name[:1], font=f_logo, fill=accent)
         d.text((M + int(66 * scale), M + int(8 * scale)), name[:26], font=f_logo, fill=fg)
 
+    ov_kick, ov_head, ov_sub = _overlay(copy)
+
     # --- kicker ----------------------------------------------------------- #
-    kick = " · ".join([p.upper() for p in (brand.products or brand.keywords or [])[:3]]) or (brand.tagline or "").upper()
+    kick = ov_kick.upper() if ov_kick else (
+        " · ".join([p.upper() for p in (brand.products or brand.keywords or [])[:3]]) or (brand.tagline or "").upper())
     if kick:
         d.text((M, int(H * 0.33)), kick[:60], font=f_kick, fill=accent)
 
     # --- headline --------------------------------------------------------- #
     y = int(H * 0.37)
-    for ln in _wrap(d, copy.headline, f_head, W - 2 * M)[:3]:
+    for ln in _wrap(d, ov_head or copy.headline, f_head, W - 2 * M)[:3]:
         d.text((M, y), ln, font=f_head, fill=fg)
         y += int(92 * scale)
 
     # --- subhead ---------------------------------------------------------- #
     y += int(16 * scale)
-    sub = copy.primary_text or copy.description or ""
+    sub = ov_sub or copy.primary_text or copy.description or ""
     for ln in _wrap(d, sub, f_body, W - 2 * M)[:4]:
         d.text((M, y), ln, font=f_body, fill=mute)
         y += int(45 * scale)
@@ -243,14 +257,16 @@ def compose_over_photo(brand: BrandProfile, copy: AdCopy, photo: Image.Image,
     f_sub = _font("Inter-Regular.otf", int(31 * scale))
     f_cta = _font("Inter-SemiBold.otf", int(28 * scale))
 
-    head_lines = _wrap(d, copy.headline or brand.name, f_head, W - 2 * M)[:3]
-    sub_lines = _wrap(d, copy.primary_text or copy.description or "", f_sub, W - 2 * M)[:3]
+    ov_kick, ov_head, ov_sub = _overlay(copy)
+    head_lines = _wrap(d, ov_head or copy.headline or brand.name, f_head, W - 2 * M)[:3]
+    sub_lines = _wrap(d, ov_sub or copy.primary_text or copy.description or "", f_sub, W - 2 * M)[:3]
     lh_head, lh_sub, bh = int(82 * scale), int(44 * scale), int(74 * scale)
     block = len(head_lines) * lh_head + int(12 * scale) + len(sub_lines) * lh_sub + int(28 * scale) + bh
     y = H - M - block
 
-    # kicker (brand sections / tagline), in the accent colour, above the headline
-    kick = " · ".join(p.upper() for p in (brand.products or brand.keywords or [])[:3]) or (brand.tagline or "").upper()
+    # kicker (the director's, else brand sections / tagline), above the headline
+    kick = ov_kick.upper() if ov_kick else (
+        " · ".join(p.upper() for p in (brand.products or brand.keywords or [])[:3]) or (brand.tagline or "").upper())
     if kick:
         d.text((M, y - int(42 * scale)), kick[:64], font=f_kick, fill=_mix(accent, white, 0.25))
 

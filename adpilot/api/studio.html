@@ -209,6 +209,13 @@
         <div class="pal" id="bPal"></div>
       </div>
       <div class="tabs" id="catTabs"></div>
+      <div class="maprow" id="mapRow">
+        <span class="mapstatus" id="mapStatus"></span>
+        <div class="sp"></div>
+        <button class="btn ghost editor-up mapbtn" onclick="mapSite()" id="mapBtn">Map site</button>
+        <button class="btn ghost editor-up mapbtn" onclick="openMap()" id="reviewBtn" style="display:none">Review map</button>
+        <button class="btn ghost editor-up mapbtn" onclick="openVideo()" id="videoBtn">🎬 Video spot</button>
+      </div>
       <div class="controls">
         <div class="fld"><div class="k">Objective</div>
           <select class="pick" id="g_obj"><option>subscriptions</option><option>traffic</option><option>leads</option><option>sales</option><option>awareness</option><option>engagement</option></select>
@@ -295,6 +302,61 @@
     </div>
   </div>
 
+  <!-- BRAND MAP REVIEW MODAL -->
+  <div class="modal" id="mapModal">
+    <div class="sheet wide">
+      <h2>Brand map</h2>
+      <p class="sub">Every advertisable section, wired with its own destination, objective and CTA. Fix anything the crawler got wrong — this is the one-time review. After you save, each target is one click in the Studio.</p>
+      <div id="mapRows" style="max-height:48vh;overflow:auto;margin:6px 0 4px"></div>
+      <div class="addlink">
+        <input class="inp" id="addLinkUrl" placeholder="Paste any URL to add as a target…" onkeydown="if(event.key==='Enter')addLink()">
+        <button class="btn ghost" id="addLinkBtn" onclick="addLink()">Add link</button>
+      </div>
+      <div class="modacts">
+        <button class="btn ghost" onclick="closeMap()">Close</button>
+        <button class="btn pri" onclick="saveMap()">Save map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIDEO SPOT MODAL -->
+  <div class="modal" id="videoModal">
+    <div class="sheet wide">
+      <h2>Video spot</h2>
+      <p class="sub">A high-end spot built from the brand, its voice and the chosen section — plus anything you tell it. AdPilot writes the brief, storyboard and the master generation prompt, in the reader's language, with the CTA end-card wired to the right destination.</p>
+      <div class="vgrid">
+        <div><label class="k">Target</label><select class="inp" id="vidTarget"></select></div>
+        <div><label class="k">Platform</label><select class="inp" id="vidPlat"><option value="meta">Instagram / Facebook</option><option value="tiktok">TikTok</option><option value="linkedin">LinkedIn</option><option value="google">Google / YouTube</option></select></div>
+        <div><label class="k">Length (s)</label><select class="inp" id="vidDur"><option>10</option><option selected>15</option><option>20</option><option>30</option></select></div>
+      </div>
+      <label class="k">Your brief (optional) — the offer, a must-say line, the mood…</label>
+      <textarea class="inp" id="vidBrief" style="min-height:64px" placeholder="e.g. Promote the weekend edition — cinematic, must say &quot;free every morning&quot;"></textarea>
+      <div class="modacts">
+        <button class="btn ghost" onclick="closeVideo()">Close</button>
+        <button class="btn pri" id="vidRun" onclick="runVideo()">Direct the spot</button>
+      </div>
+      <div id="vidOut" class="vidout"></div>
+    </div>
+  </div>
+
+  <style>
+    .maprow{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+    .mapstatus{font-size:12px;color:var(--muted)}
+    .mapbtn{padding:6px 12px !important;font-size:12px !important}
+    .sheet.wide{max-width:660px;width:94vw;max-height:88vh;overflow:auto}
+    .mcard{border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:rgba(255,255,255,.02)}
+    .mcard .mrow{display:flex;gap:10px;align-items:center;justify-content:space-between}
+    .mcard .mrow2{display:flex;gap:10px}.mcard .mrow2>div{flex:1}
+    .mcard .mi{margin:4px 0 2px}
+    .mcard .acts{margin-top:6px}.mcard .acts .a{cursor:pointer;color:#B91C1C;font-size:12px;font-weight:600}
+    .addlink{display:flex;gap:8px;margin:8px 0}
+    .vgrid{display:flex;gap:10px;margin-bottom:8px}.vgrid>div{flex:1}
+    .vidout{margin-top:12px;font-size:13px}
+    .vidout h3{font-size:13px;margin:12px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+    .beat{border-left:2px solid var(--accent,#C2905A);padding:4px 0 4px 10px;margin:6px 0;color:var(--muted)}
+    .pillx.bad{background:#B91C1C;color:#fff}
+  </style>
+
   <!-- AUTH -->
   <div class="authwrap" id="authWrap">
     <div class="authcard">
@@ -372,8 +434,13 @@ function renderBrand(){
   document.getElementById('bTag').textContent=(b.tagline||'')+(b.languages&&b.languages.length>1?' · '+b.languages.length+' languages':'');
   const byRole={}; (b.colors||[]).forEach(c=>byRole[c.role]=c.hex);
   document.getElementById('bPal').innerHTML=['primary','accent','bg','fg'].map(r=>byRole[r]?`<span style="background:${byRole[r]}"></span>`:'').join('');
-  const cats=['Brand'].concat((b.products||[]).slice(0,5));
+  const tgts=(b.targets||[]).filter(t=>t&&t.key!=='brand');
+  window.__targets={}; tgts.forEach(t=>{window.__targets[t.label]=t;});
+  const cats=['Brand'].concat(tgts.length?tgts.map(t=>t.label):(b.products||[]).slice(0,5));
   document.getElementById('catTabs').innerHTML=cats.map(c=>`<a class="${c===category?'on':''}" onclick="setCat('${c.replace(/'/g,"\\'")}')">${c}</a>`).join('');
+  const ms=document.getElementById('mapStatus'); if(ms) ms.textContent = tgts.length? (tgts.length+' targets mapped — each one is one-click') : 'Site not mapped yet';
+  const mb=document.getElementById('mapBtn'); if(mb) mb.textContent = tgts.length?'Re-scan site':'Map site';
+  const rb=document.getElementById('reviewBtn'); if(rb) rb.style.display = tgts.length?'inline-flex':'none';
   document.getElementById('crumb').innerHTML='Studio / <b>'+b.name+'</b>';
   const langs=(b.languages&&b.languages.length?b.languages:['en']);
   document.getElementById('g_lang').innerHTML=langs.map((l,i)=>`<option value="${l}"${i===0?' selected':''}>${LANGS[l]||l}</option>`).join('');
@@ -381,7 +448,17 @@ function renderBrand(){
   document.getElementById('results').innerHTML='';
   document.getElementById('rSub').textContent='Pick platforms and hit Generate.';
 }
-function setCat(c){category=c;renderBrand();}
+function setCat(c){
+  category=c; renderBrand();
+  const t=(window.__targets||{})[c];
+  if(t){
+    const obj=document.getElementById('g_obj');
+    if(obj&&t.objective){ if(![...obj.options].some(o=>o.value===t.objective))obj.add(new Option(t.objective,t.objective)); obj.value=t.objective; }
+    const lg=document.getElementById('g_lang');
+    if(lg&&t.languages&&t.languages[0]){ if(![...lg.options].some(o=>o.value===t.languages[0]))lg.add(new Option(LANGS[t.languages[0]]||t.languages[0],t.languages[0])); lg.value=t.languages[0]; }
+    const sub=document.getElementById('rSub'); if(sub) sub.innerHTML='Target: <b>'+esc(c)+'</b> → '+esc(t.destination_url||'')+' · '+esc(t.objective||'');
+  }
+}
 function renderPlats(){
   document.getElementById('g_plats').innerHTML=PLATFORMS.map(p=>`<span class="chip ${selPlats.has(p.v)?'on':''}" onclick="togPlat('${p.v}')">${p.l}</span>`).join('');
 }
@@ -452,6 +529,94 @@ function dl(i){
   toast('Downloaded image + copy');
 }
 function pub(){toast('Direct publishing to Meta is being wired — download and upload for now');}
+
+// ---- brand map (intelligence) ----
+async function mapSite(){
+  if(!current){toast('Add a brand first',true);return;}
+  const mb=document.getElementById('mapBtn'); const old=mb.textContent; mb.disabled=true; mb.textContent='Mapping…';
+  try{
+    current=await api('/brands/'+current.slug+'/map','POST',{depth:'balanced'});
+    renderBrand();
+    toast(((current.targets||[]).length)+' targets mapped ✓');
+    openMap();
+  }catch(e){ toast('Map failed: '+e.message,true); }
+  finally{ mb.disabled=false; mb.textContent=old; }
+}
+function openMap(){ if(!current)return; renderMapRows(); document.getElementById('mapModal').classList.add('open'); }
+function closeMap(){ document.getElementById('mapModal').classList.remove('open'); }
+const _OBJS=['subscriptions','leads','sales','traffic','awareness','donations','app_installs'];
+function renderMapRows(){
+  const t=(current.targets||[]).filter(x=>x.key!=='brand');
+  const host=document.getElementById('mapRows');
+  if(!t.length){ host.innerHTML='<div class="sub">No targets yet. Map the site, or add a link below.</div>'; return; }
+  host.innerHTML=t.map((x,i)=>`<div class="mcard" data-i="${i}">
+    <div class="mrow"><input class="inp mi" data-k="label" value="${esc(x.label||'')}" placeholder="Label" style="font-weight:600">
+      <span class="pillx ${(x.risk_flags||[]).length?'warn':'ok2'}" title="${esc((x.risk_flags||[]).join(', '))}">${(x.risk_flags||[]).length?'⚠ review':'✓'}</span></div>
+    <label class="k">Destination URL (where the button goes)</label><input class="inp mi" data-k="destination_url" value="${esc(x.destination_url||'')}">
+    <div class="mrow2">
+      <div><label class="k">Objective</label><select class="inp mi" data-k="objective">${_OBJS.map(o=>`<option${o===x.objective?' selected':''}>${o}</option>`).join('')}</select></div>
+      <div><label class="k">CTA</label><input class="inp mi" data-k="cta" value="${esc(x.cta||'')}"></div>
+    </div>
+    <div class="acts"><div class="a" onclick="delTarget(${i})">Remove target</div></div>
+  </div>`).join('');
+}
+function _readMapRows(){
+  const base=(current.targets||[]).filter(x=>x.key!=='brand');
+  const brandT=(current.targets||[]).filter(x=>x.key==='brand');
+  const cards=[...document.querySelectorAll('#mapRows .mcard')];
+  const edited=cards.map(card=>{ const i=+card.dataset.i; const t=Object.assign({},base[i]||{});
+    card.querySelectorAll('.mi').forEach(el=>{ t[el.dataset.k]=el.value; }); t.status='edited'; return t; });
+  return brandT.concat(edited);
+}
+function delTarget(i){ const kept=_readMapRows(); // capture edits first
+  const nonBrand=kept.filter(x=>x.key!=='brand'); nonBrand.splice(i,1);
+  current.targets=kept.filter(x=>x.key==='brand').concat(nonBrand); renderMapRows(); }
+async function saveMap(){
+  try{ current=await api('/brands/'+current.slug+'/map','PUT',{targets:_readMapRows()}); toast('Map saved ✓'); renderBrand(); closeMap(); }
+  catch(e){ toast('Save failed: '+e.message,true); }
+}
+async function addLink(){
+  const url=document.getElementById('addLinkUrl').value.trim(); if(!url){toast('Paste a URL',true);return;}
+  const b=document.getElementById('addLinkBtn'); b.disabled=true; b.textContent='Analyzing…';
+  try{ await api('/brands/'+current.slug+'/analyze-link','POST',{url,save:true});
+    current=await api('/brands/'+current.slug); document.getElementById('addLinkUrl').value=''; renderMapRows(); renderBrand(); toast('Link added ✓'); }
+  catch(e){ toast('Could not add: '+e.message,true); }
+  finally{ b.disabled=false; b.textContent='Add link'; }
+}
+
+// ---- video spot ----
+function openVideo(){ if(!current){toast('Add a brand first',true);return;}
+  const cats=['Brand'].concat((current.targets||[]).filter(t=>t.key!=='brand').map(t=>t.label));
+  document.getElementById('vidTarget').innerHTML=cats.map(c=>`<option>${esc(c)}</option>`).join('');
+  if(category&&category!=='Brand'&&cats.includes(category))document.getElementById('vidTarget').value=category;
+  document.getElementById('vidOut').innerHTML=''; document.getElementById('vidBrief').value='';
+  document.getElementById('videoModal').classList.add('open'); }
+function closeVideo(){ document.getElementById('videoModal').classList.remove('open'); }
+async function runVideo(){
+  const focus=document.getElementById('vidTarget').value;
+  const brief=document.getElementById('vidBrief').value.trim();
+  const dur=parseInt(document.getElementById('vidDur').value||'15');
+  const plat=document.getElementById('vidPlat').value;
+  const out=document.getElementById('vidOut'); out.innerHTML='<div class="sub">Directing the spot…</div>';
+  const btn=document.getElementById('vidRun'); btn.disabled=true;
+  try{
+    const r=await api('/video','POST',{brand:current.slug,focus:focus==='Brand'?null:focus,platform:plat,duration:dur,user_brief:brief?{message:brief}:null});
+    out.innerHTML=renderVideoSpec(r);
+  }catch(e){ out.innerHTML='<div style="color:#B91C1C">Failed: '+esc(e.message)+'</div>'; }
+  finally{ btn.disabled=false; }
+}
+function renderVideoSpec(r){
+  const b=r.brief||{}, sb=(r.storyboard&&r.storyboard.beats)||[], mp=r.master_prompt||{}, qa=r.qa||{};
+  const beats=sb.map(x=>`<div class="beat"><b>${esc(x.t_start)}–${esc(x.t_end)}s</b> ${esc(x.scene||'')}<br><span class="sub">“${esc(x.on_screen_text||'')}” · ${esc(x.branding||'')}</span></div>`).join('');
+  const shots=(mp.shots||[]).map((s,i)=>`<div class="beat"><b>Shot ${i+1} · ${esc(s.duration_s)}s</b> ${esc(s.prompt||'')}</div>`).join('');
+  const qv=qa.verdict==='block'?`<span class="pillx bad">BLOCKED — ${esc((qa.blocks||[]).join('; '))}</span>`:`<span class="pillx ok2">✓ QA pass</span>`;
+  const ec=b.end_card||{};
+  return `<div class="meta">${qv} <span class="pillx">${esc(r.aspect)} · ${esc(r.duration_s)}s</span> <span class="pillx">${esc(String(r.language).toUpperCase())}</span> <span class="pillx ${r.source==='llm'?'ai':''}">${r.source==='llm'?'AI-directed':'template'}</span></div>
+    <h3>Concept</h3><div>${esc(b.concept||'')}</div>
+    <h3>Storyboard (${sb.length} beats)</h3>${beats}
+    <h3>Master generation prompt (${(mp.shots||[]).length} shots)</h3>${shots}
+    <h3>End card</h3><div>${esc(ec.cta_label||'')} → ${esc(ec.destination_url||'')}</div>`;
+}
 
 // ---- add brand ----
 function openAdd(){document.getElementById('addModal').classList.add('open');document.getElementById('brandMenu').classList.remove('open');}

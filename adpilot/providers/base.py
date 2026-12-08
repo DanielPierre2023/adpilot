@@ -12,18 +12,36 @@ import re
 from typing import Any, Optional
 
 
+def _host(url: str) -> str:
+    try:
+        return url.split("//", 1)[-1].split("/", 1)[0]
+    except Exception:
+        return url
+
+
+def _raise_with_body(status: int, body: str, url: str) -> None:
+    """Raise an error that INCLUDES the API's own message. raise_for_status()
+    hides the response body, so a 400 shows only 'Bad Request' with no reason —
+    useless for diagnosing which parameter a provider rejected. We surface it
+    (truncated) so the admin's 'Test my keys' tells you exactly what to fix."""
+    snippet = re.sub(r"\s+", " ", (body or "")).strip()[:400]
+    raise RuntimeError(f"HTTP {status} from {_host(url)}: {snippet}")
+
+
 def _http_post(url: str, headers: dict, payload: dict, timeout: int = 60) -> dict:
     try:
         import httpx
 
         r = httpx.post(url, headers=headers, json=payload, timeout=timeout)
-        r.raise_for_status()
+        if r.status_code >= 400:
+            _raise_with_body(r.status_code, r.text, url)
         return r.json()
     except ImportError:
         import requests
 
         r = requests.post(url, headers=headers, json=payload, timeout=timeout)
-        r.raise_for_status()
+        if r.status_code >= 400:
+            _raise_with_body(r.status_code, r.text, url)
         return r.json()
 
 

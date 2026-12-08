@@ -101,25 +101,28 @@ class _OpenAICompatClient:
         if "openrouter" in self.cfg.base_url:
             headers["HTTP-Referer"] = os.environ.get("ADPILOT_OPENROUTER_REFERER", "https://adpilot.local")
             headers["X-Title"] = os.environ.get("ADPILOT_OPENROUTER_TITLE", "AdPilot")
-        base: dict[str, Any] = {
-            "model": self.cfg.model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": 0.8,
-            "max_tokens": max_tokens,
-        }
         url = f"{self.cfg.base_url}/chat/completions"
-        # Prefer strict JSON mode, but some models/accounts reject
-        # response_format with a 400. In that case retry once WITHOUT it instead
-        # of failing the whole provider (which is what silently dropped OpenAI
-        # and sent generation to offline/OpenRouter before).
-        if self.json_mode:
+        msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        rf = {"response_format": {"type": "json_object"}} if self.json_mode else {}
+        # Newer OpenAI models reject temperature!=1 and want `max_completion_tokens`
+        # instead of `max_tokens`; older models want `max_tokens` and accept
+        # temperature; some reject response_format. Try the shapes in order and use
+        # whichever the model/account accepts — instead of failing the whole
+        # provider on the first 400 (which silently dropped OpenAI before).
+        variants = [
+            {"temperature": 0.8, "max_tokens": max_tokens, **rf},       # classic + json
+            {"max_completion_tokens": max_tokens, **rf},                # newer models + json
+            {"max_completion_tokens": max_tokens},                      # newer models, no json
+            {"temperature": 0.8, "max_tokens": max_tokens},             # classic, no json
+        ]
+        last_err: Optional[Exception] = None
+        for extra in variants:
             try:
-                data = _http_post(url, headers, {**base, "response_format": {"type": "json_object"}})
+                data = _http_post(url, headers, {"model": self.cfg.model, "messages": msgs, **extra})
                 return extract_json(data["choices"][0]["message"]["content"])
-            except Exception:
-                pass
-        data = _http_post(url, headers, base)
-        return extract_json(data["choices"][0]["message"]["content"])
+            except Exception as e:
+                last_err = e
+        raise last_err if last_err else RuntimeError("OpenAI chat: no response")
 
 
 class _AnthropicClient:

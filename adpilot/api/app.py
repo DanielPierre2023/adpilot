@@ -24,7 +24,17 @@ from ..models import AdRequest, AdSet, BrandColor, BrandProfile, Objective, slug
 from ..platforms.specs import PLATFORM_SPECS
 from ..providers.llm import get_llm
 from ..store import get_store
-from .schemas import BrandUpsert, ExtractRequest, GenerateRequest, LaunchRequest, OptimizeRequest
+from .schemas import (
+    BrandUpsert,
+    ExtractRequest,
+    GenerateRequest,
+    LaunchRequest,
+    LinkAnalyzeRequest,
+    MapBuildRequest,
+    MapSaveRequest,
+    OptimizeRequest,
+    VideoRequest,
+)
 
 app = FastAPI(title="AdPilot", version=__version__,
               description="Your in-house AI marketing team: brand -> ads -> autopilot.")
@@ -43,7 +53,7 @@ def _required_role(method: str, path: str) -> str:
         return "owner"
     if method == "POST" and path in ("/settings", "/usage/cap"):
         return "owner"
-    if method == "POST" and path == "/generate":
+    if method == "POST" and path in ("/generate", "/video"):
         return "editor"
     if path.startswith("/brands") and method in ("POST", "PUT", "DELETE"):
         return "editor"
@@ -397,6 +407,85 @@ def refresh_business(slug: str):
     return b
 
 
+# --------------------------------------------------------------------------- #
+# Brand map (Phase 3): map the whole site into advertisable targets, review them
+# once, add any link, then every target is one-click.
+# --------------------------------------------------------------------------- #
+@app.post("/brands/{slug}/map", response_model=BrandProfile)
+def build_map(slug: str, req: MapBuildRequest = MapBuildRequest()):
+    """Deep-map the brand's site into targets (each wired with its own destination,
+    objective, CTA, voice, proof and language) and SAVE them onto the brand."""
+    from ..brand.intelligence import build_brand_map
+    from datetime import datetime, timezone
+
+    b = load_brands().get(slug)
+    if not b:
+        raise HTTPException(404, f"unknown brand '{slug}'")
+    if not b.url:
+        raise HTTPException(400, "this brand has no website to map")
+    router = get_llm(configs=req.llm)
+    try:
+        b.targets = build_brand_map(
+            b, router=router, depth=req.depth, max_targets=req.max_targets,
+            capture_screens=req.capture_screens,
+        )
+        b.mapped_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    except Exception as e:
+        raise HTTPException(400, f"could not map {b.url}: {e}")
+    get_store().save_brand(b)
+    return b
+
+
+@app.get("/brands/{slug}/map")
+def get_map(slug: str):
+    """The brand's current map (targets + when it was last built)."""
+    b = load_brands().get(slug)
+    if not b:
+        raise HTTPException(404, f"unknown brand '{slug}'")
+    return {"slug": b.slug, "mapped_at": b.mapped_at, "targets": b.targets}
+
+
+@app.put("/brands/{slug}/map", response_model=BrandProfile)
+def save_map(slug: str, req: MapSaveRequest):
+    """Save the reviewed/edited map (the one-time review screen). Marks edited
+    targets so the UI can show what you changed."""
+    b = load_brands().get(slug)
+    if not b:
+        raise HTTPException(404, f"unknown brand '{slug}'")
+    cleaned = []
+    for t in req.targets:
+        if not isinstance(t, dict) or not t.get("label"):
+            continue
+        t.setdefault("status", "reviewed")
+        cleaned.append(t)
+    b.targets = cleaned
+    get_store().save_brand(b)
+    return b
+
+
+@app.post("/brands/{slug}/analyze-link")
+def analyze_link_ep(slug: str, req: LinkAnalyzeRequest):
+    """Analyse any pasted URL into a target (purpose, objective, CTA, voice,
+    destination) and, by default, add it to the brand's map."""
+    from ..brand.intelligence import analyze_link
+
+    b = load_brands().get(slug)
+    if not b:
+        raise HTTPException(404, f"unknown brand '{slug}'")
+    router = get_llm(configs=req.llm)
+    try:
+        target = analyze_link(b, req.url, router=router)
+    except Exception as e:
+        raise HTTPException(400, f"could not analyse {req.url}: {e}")
+    if req.save:
+        keys = {t.get("key") for t in b.targets}
+        if target["key"] in keys:
+            target["key"] = f"{target['key']}-{len(b.targets)}"
+        b.targets = list(b.targets) + [target]
+        get_store().save_brand(b)
+    return target
+
+
 def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
     data = base.model_dump()
     for f in ("tagline", "description", "audience", "tone", "value_props", "products",
@@ -500,7 +589,7 @@ def generate(req: GenerateRequest):
     import base64 as _b64
     import os as _os
 
-    from ..generate.compliance import check_copy, summarize
+    from ..generate.compliance import gate, summarize
     from ..generate.director import direct_campaign
     from ..models import AdCopy, AdVariant
     from ..providers.images import estimate_image_cost, get_image_providers
@@ -510,12 +599,26 @@ def generate(req: GenerateRequest):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
     router = get_llm(configs=req.llm)  # per-request keys, else stored/env chain
 
-    # Category/product depth: read the chosen section's own page so the campaign
-    # is grounded in it, not the brand in general. "Brand" / none -> brand level.
+    # Prefer the BRAND MAP: a reviewed target already carries its own destination
+    # URL, objective, voice, proof and language — so the ad links exactly where it
+    # should and speaks the right language. This is the fix for "Newsletter button
+    # pointed at the homepage" and "English on a Romanian paper".
+    from ..brand.intelligence import find_target
+
+    target = find_target(b, req.focus)
     cat = (req.focus or "").strip() or None
     cat_brief = None
     link = b.default_landing_url or b.url or None
-    if cat and cat.lower() != "brand":
+    objective = req.objective
+    if target:
+        link = target.get("destination_url") or link
+        if target.get("objective"):
+            try:
+                objective = Objective(target["objective"])
+            except Exception:
+                pass
+    elif cat and cat.lower() != "brand":
+        # no map yet — fall back to reading the section page by nav label
         try:
             from ..brand.category import category_brief, category_url
 
@@ -526,9 +629,12 @@ def generate(req: GenerateRequest):
         except Exception:
             cat_brief = None
 
-    # Language: write natively in the brand's own language unless one is requested.
-    # (An English ad for a Romanian paper is exactly the bug this fixes.)
-    lang = (req.language or "").strip() or (b.languages[0] if b.languages else "en")
+    # Language: target language -> explicit request -> brand primary.
+    lang = (req.language or "").strip()
+    if not lang and target and target.get("languages"):
+        lang = target["languages"][0]
+    if not lang:
+        lang = b.languages[0] if b.languages else "en"
 
     # Finished creative: the AI photo with the branded layer (headline, logo, CTA,
     # link) composed ON TOP — "AI scene + designed type" — at the platform size.
@@ -558,21 +664,27 @@ def generate(req: GenerateRequest):
         except Exception:
             providers = []
 
-    adset = AdSet(brand=b.slug, objective=req.objective)
+    adset = AdSet(brand=b.slug, objective=objective)
+    tgt_label = target.get("label") if target else None
+    tgt_obj = target.get("objective") if target else objective.value
     ai_made, ai_cost = 0, 0.0
     for platform in req.platforms:
         concepts = direct_campaign(
-            b, platform, req.objective, req.n_variants, lang,
-            category=cat, category_brief=cat_brief, router=router,
+            b, platform, objective, req.n_variants, lang,
+            category=cat, category_brief=cat_brief, target=target, router=router,
         )
         for concept in concepts:
             extra = {
                 "source": concept["source"],
                 "angle": concept["angle"],
                 "funnel_role": concept["funnel_role"],
+                "format": concept.get("format"),
+                "overlay_lines": concept.get("overlay_lines"),
                 "scene": concept["scene"],
                 "language": lang,
             }
+            if tgt_label:
+                extra["target"] = tgt_label
             if cat:
                 extra["category"] = cat
             if link:
@@ -587,14 +699,27 @@ def generate(req: GenerateRequest):
                 cta=concept["cta"], angle=concept["angle"], variant=concept["variant"],
                 language=lang, extra=extra,
             )
-            warns = check_copy(b, c)
-            if warns:
-                c.extra["compliance"] = warns
-                c.extra["compliance_summary"] = summarize(warns)
+            # The gate: a wrong destination or wrong language is an automatic block.
+            verdict = gate(b, c, objective=tgt_obj, link=link, language=lang)
+            c.extra["qa"] = verdict["verdict"]
+            blocked = bool(verdict["blocks"])
+            if blocked:
+                c.extra["blocked"] = True
+                c.extra["blocks"] = verdict["blocks"]
+                c.extra["compliance_summary"] = "BLOCKED — " + "; ".join(verdict["blocks"])
+                # the offline writer only speaks English — tell the user why a
+                # non-English campaign got blocked and how to fix it.
+                if concept["source"] == "offline" and any("English" in x for x in verdict["blocks"]):
+                    c.extra["block_hint"] = (
+                        f"offline fallback writes English; add an LLM key to generate native '{lang}' copy")
+            elif verdict["issues"]:
+                c.extra["compliance"] = verdict["issues"]
+                c.extra["compliance_summary"] = summarize(verdict["issues"])
             v = AdVariant(id=f"{b.slug}-{platform.value}-{concept['variant']}",
-                          platform=platform, objective=req.objective, ad_copy=c)
+                          platform=platform, objective=objective, ad_copy=c)
             made_ai = False
-            if providers and ai_budget > 0:
+            # don't spend an AI image on a blocked creative — show it, flagged.
+            if providers and ai_budget > 0 and not blocked:
                 prompt = concept["image_prompt"]      # the director's bespoke scene
                 errs = []
                 for prov in providers:                # try each engine; first success wins
@@ -640,6 +765,49 @@ def generate(req: GenerateRequest):
     except Exception:
         pass
     return adset
+
+
+@app.post("/video")
+def video(req: VideoRequest):
+    """Produce a high-end video spot for a brand (optionally one of its targets):
+    the four-prompt chain — brief (brand/voice/section + your own input) ->
+    storyboard -> master generation prompt -> QA. Returns the full spec; set
+    render=true to also render a fallback template MP4 from the storyboard."""
+    from ..generate.video_director import direct_video
+
+    b = load_brands().get(req.brand)
+    if not b:
+        raise HTTPException(404, f"unknown brand '{req.brand}'")
+    router = get_llm(configs=req.llm)
+
+    from ..brand.intelligence import find_target
+
+    target = find_target(b, req.focus)
+    try:
+        spec = direct_video(
+            b, target=target, platform=req.platform, objective=req.objective,
+            language=req.language, user_brief=req.user_brief,
+            duration=req.duration, aspect=req.aspect, router=router,
+        )
+    except Exception as e:
+        raise HTTPException(400, f"video direction failed: {e}")
+
+    if req.render:
+        import os as _os
+        from pathlib import Path as _Path
+
+        from ..config import get_settings
+        from ..generate.video import render_template_video
+
+        try:
+            out_dir = _Path(get_settings().out_dir) / b.slug
+            out_dir.mkdir(parents=True, exist_ok=True)
+            out_path = out_dir / f"{req.platform.value}_spot_{int(__import__('time').time())}.mp4"
+            render_template_video(b, spec["scenes"], str(out_path))
+            spec["video_path"] = str(out_path)
+        except Exception as e:
+            spec["render_error"] = str(e)[:200]
+    return spec
 
 
 @app.get("/costs")

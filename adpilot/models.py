@@ -123,6 +123,15 @@ class BrandProfile(BaseModel):
     # the brand on ad platforms (Meta Business, app review). Free-form so new
     # fields don't need a migration; see brand.extractor.extract_business().
     business: dict[str, Any] = Field(default_factory=dict)
+    # The brand map (Phase 3): every advertisable section/service/pasted link,
+    # each already wired with its own destination URL, purpose, objective, CTA,
+    # voice, proof points and language — so a user picks a target and clicks
+    # Generate. Free-form dicts (see brand.intelligence.build_brand_map) so this
+    # needs no schema migration on the Convex store. Status per target:
+    # auto | reviewed | edited.
+    targets: list[dict[str, Any]] = Field(default_factory=list)
+    # When the brand map was last built, ISO-8601 (None = never mapped).
+    mapped_at: Optional[str] = None
 
     # -- colour helpers (with sensible fallbacks so templates never break) --- #
     def _by_role(self, role: str, fallback: str) -> str:
