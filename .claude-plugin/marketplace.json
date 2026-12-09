@@ -1,0 +1,29 @@
+{
+  "name": "adpilot-capabilities",
+  "owner": { "name": "Everphone / AdPilot" },
+  "metadata": {
+    "description": "External Claude capabilities wired into the AdPilot project — security, design/frontend, workflow, memory and stack tooling. Add this marketplace (`/plugin marketplace add .`) then install what you need. The lightweight skill packs are also vendored directly under .claude/skills/ so they work with no install."
+  },
+  "plugins": [
+    { "name": "superpowers", "source": { "source": "github", "repo": "obra/superpowers" },
+      "description": "Engineering workflow skills: brainstorming, writing-plans, TDD, systematic-debugging, code-review, verification-before-completion, subagent-driven development. (Also vendored under .claude/skills/.)" },
+    { "name": "anthropic-skills", "source": { "source": "github", "repo": "anthropics/skills" },
+      "description": "Official skills: frontend-design, canvas-design, brand-guidelines, theme-factory, web-artifacts-builder, webapp-testing, docx/pptx/pdf/xlsx, mcp-builder, skill-creator. (Frontend/design/testing subset vendored under .claude/skills/.)" },
+    { "name": "security-audit", "source": { "source": "github", "repo": "cloudflare/security-audit-skill" },
+      "description": "Cloudflare's security-audit methodology: recon, coverage-led hunting, adversarial validation, target-neutral reporting. (Vendored under .claude/skills/security-audit/.)" },
+    { "name": "claude-code-security-review", "source": { "source": "github", "repo": "anthropics/claude-code-security-review" },
+      "description": "PR security-review GitHub Action + the category taxonomy used in SECURITY_AUDIT.md. Wire as a CI check on pull requests." },
+    { "name": "impeccable", "source": { "source": "github", "repo": "pbakaus/impeccable" },
+      "description": "Design/quality tooling and skills — relevant to the AdPilot frontend." },
+    { "name": "hallmark", "source": { "source": "github", "repo": "nutlope/hallmark" },
+      "description": "Content/markdown + design tooling." },
+    { "name": "gstack", "source": { "source": "github", "repo": "garrytan/gstack" },
+      "description": "Full-stack boilerplate and its skills — a reference stack for a future AdPilot frontend." },
+    { "name": "claude-mem", "source": { "source": "github", "repo": "thedotmack/claude-mem" },
+      "description": "Persistent memory for Claude across sessions on the project." },
+    { "name": "openmausbot", "source": { "source": "github", "repo": "milind-soni/OpenMausBot" },
+      "description": "Bot framework and skills." },
+    { "name": "awesome-claude-code", "source": { "source": "github", "repo": "hesreallyhim/awesome-claude-code" },
+      "description": "Curated index of Claude Code commands, skills and resources — a catalogue to pull more capabilities from." }
+  ]
+}
