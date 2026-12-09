@@ -58,9 +58,20 @@ class LLMConfig(BaseModel):
 
     def resolved(self, settings: Settings) -> "LLMConfig":
         p = self.provider.lower().strip()
-        key = self.api_key or _env_key(p)
         model = self.model or _default_model(p, settings)
-        base = self.base_url or _DEFAULT_BASE.get(p, "")
+        # SECURITY: for a known provider ALWAYS use its official API host, never a
+        # request-supplied base_url — otherwise a request could set base_url to an
+        # attacker host and, with a blank api_key, have the server send its OWN
+        # stored key there (key exfiltration + SSRF). A custom base_url is only
+        # honoured for an unknown provider, and then only with a key the request
+        # itself supplied (never the server's).
+        default_base = _DEFAULT_BASE.get(p)
+        if default_base:
+            base = default_base
+            key = self.api_key or _env_key(p)        # server key is safe: goes to the real host
+        else:
+            base = self.base_url                     # unknown provider: request's own base
+            key = self.api_key                       # and only the request's own key
         return LLMConfig(provider=p, api_key=key, model=model, base_url=base,
                          label=self.label or p)
 

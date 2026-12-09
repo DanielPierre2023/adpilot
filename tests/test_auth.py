@@ -93,3 +93,12 @@ def test_api_auth_flow_and_role_gating(store):
     assert c.post(f"/auth/users/{vid}/role", json={"role": "editor"}).json()["role"] == "editor"
     oid = next(u for u in us if u["email"] == "owner@x.com")["id"]
     assert c.delete(f"/auth/users/{oid}").status_code == 400        # can't remove last owner
+
+    # SECURITY REGRESSION: the admin /auth/users* endpoints must NOT be reachable
+    # without an owner session (the middleware used to exempt all of /auth/*).
+    assert anon.get("/auth/users").status_code == 401                       # not signed in
+    assert anon.post(f"/auth/users/{vid}/role", json={"role": "owner"}).status_code == 401
+    assert anon.delete(f"/auth/users/{vid}").status_code == 401
+    # a viewer (ed) can't list or change users either
+    assert c2.get("/auth/users").status_code == 403
+    assert c2.post(f"/auth/users/{oid}/role", json={"role": "viewer"}).status_code == 403

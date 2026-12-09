@@ -48,6 +48,9 @@ app = FastAPI(title="AdPilot", version=__version__,
 # owner account (and so existing API tests keep working with no users set up).
 # --------------------------------------------------------------------------- #
 _PUBLIC_PATHS = {"/", "/app", "/admin", "/health", "/openapi.json", "/docs", "/redoc", "/favicon.ico"}
+# ONLY these auth endpoints are public. /auth/users* are admin (owner-only) and must
+# NOT be exempted — otherwise anyone could list users, change roles or delete them.
+_AUTH_PUBLIC = {"/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/auth/logout"}
 
 
 def _required_role(method: str, path: str) -> str:
@@ -63,6 +66,10 @@ def _required_role(method: str, path: str) -> str:
         return "owner"
     if method == "POST" and path in ("/generate", "/video"):
         return "editor"
+    # launching / optimizing live ad campaigns spends real budget — editor minimum
+    # (actually going live still needs the confirm token checked in Autopilot).
+    if path.startswith("/autopilot/"):
+        return "editor"
     # queueing/scheduling a post is editor-level (run-due is secret-guarded below)
     if path == "/publish" and method == "POST":
         return "editor"
@@ -76,7 +83,7 @@ def _required_role(method: str, path: str) -> str:
 @app.middleware("http")
 async def _auth_guard(request: Request, call_next):
     path, method = request.url.path, request.method
-    if method == "OPTIONS" or path in _PUBLIC_PATHS or path.startswith("/auth/"):
+    if method == "OPTIONS" or path in _PUBLIC_PATHS or path in _AUTH_PUBLIC:
         return await call_next(request)
     # The scheduler runner (a cron) has no session cookie; it authenticates with a
     # shared secret checked inside the endpoint, so let it past the cookie guard.
@@ -1278,4 +1285,7 @@ def studio_page():
 
 @app.get("/admin", response_class=_HTMLResponse)
 def admin_page():
-    return _page(_ADMIN_HTML)
+    # The standalone admin.html is retired: it had no auth screen and several
+    # unescaped innerHTML sinks (stored-XSS). /admin now serves the authenticated
+    # studio, which is a superset (brands, generation, settings, roles).
+    return studio_page()
