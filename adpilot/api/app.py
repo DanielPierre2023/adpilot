@@ -702,7 +702,7 @@ def generate(req: GenerateRequest, request: Request):
     import base64 as _b64
     import os as _os
 
-    from .. import accounts, billing, secrets as _secrets
+    from .. import accounts, billing, gallery, secrets as _secrets
     from ..generate.compliance import gate, summarize
     from ..generate.director import direct_campaign
     from ..models import AdCopy, AdVariant
@@ -874,6 +874,11 @@ def generate(req: GenerateRequest, request: Request):
                         c.extra["image_note"] = "monthly spend cap reached — branded graphic used"
                 except Exception as e:
                     c.extra["image_error"] = str(e)[:150]
+            # persist the composed image so the campaign keeps its picture in history
+            if c.extra.get("image"):
+                _saved = gallery.save(c.extra["image"])
+                if _saved:
+                    c.extra["image_id"], c.extra["image_url"] = _saved
             adset.variants.append(v)
 
     # Record this month's AI spend, and persist a light copy of the campaign
@@ -1226,8 +1231,9 @@ def account_topup(payload: dict, request: Request):
 
 @app.get("/history")
 def history(brand: str | None = None, limit: int = 12):
-    """Recent generated campaigns, newest first (metadata only — images aren't
-    stored). Powers the dashboard's recent-campaigns list."""
+    """Recent generated campaigns, newest first. Images are persisted (see
+    gallery.py), so each row carries its picture URLs and the credits it used.
+    Powers the dashboard's recent-campaigns list."""
     try:
         adsets = get_store().list_adsets(brand)
     except Exception:
@@ -1237,6 +1243,8 @@ def history(brand: str | None = None, limit: int = 12):
         angles: list[str] = []
         category = None
         cost = 0.0
+        images: list[str] = []
+        credits = 0
         for v in a.variants:
             x = v.ad_copy.extra or {}
             ang = x.get("angle")
@@ -1244,6 +1252,10 @@ def history(brand: str | None = None, limit: int = 12):
                 angles.append(ang)
             category = category or x.get("category")
             cost += float(x.get("image_cost_usd") or 0)
+            if x.get("image_url"):
+                images.append(x["image_url"])
+            if x.get("image_source") in ("openai", "google"):
+                credits += 1  # one credit per AI photo actually produced
         rows.append({
             "brand": a.brand,
             "objective": a.objective.value if hasattr(a.objective, "value") else str(a.objective),
@@ -1251,11 +1263,27 @@ def history(brand: str | None = None, limit: int = 12):
             "variants": len(a.variants),
             "angles": angles,
             "cost": round(cost, 3),
+            "credits": credits,
+            "images": images[:6],
             "created_at": a.created_at.isoformat() if a.created_at else None,
             "headline": a.variants[0].ad_copy.headline if a.variants else "",
         })
     rows.sort(key=lambda r: r["created_at"] or "", reverse=True)
     return {"campaigns": rows[: max(1, limit)]}
+
+
+@app.get("/gallery/{image_id}")
+def gallery_image(image_id: str):
+    """Serve a persisted generated image by id (see gallery.py). The id is a random
+    128-bit token (unguessable); served to signed-in users of this workspace."""
+    from fastapi.responses import FileResponse
+
+    from .. import gallery
+
+    p = gallery.path_for(image_id)
+    if not p:
+        raise HTTPException(404, "image not found")
+    return FileResponse(str(p), media_type="image/png")
 
 
 @app.post("/autopilot/launch")

@@ -13,6 +13,57 @@ the store layer (`store/base.py`, `jsonstore.py`, `convex_store.py`) and the Con
 
 Legend: **[FIXED]** done in code + test · **[FLAGGED]** needs a decision or infra change (not auto‑fixable).
 
+## Resolution (2026‑12‑09)
+
+All findings have been addressed in code. Status after the enterprise‑hardening pass:
+
+- **Fixed in code (tested, 119 passing):** #1 key‑exfil, #2 broken access control, #3 SSRF,
+  #4 Convex auth (backend‑key gateway + `internalQuery`/`internalMutation` migration),
+  #5 autopilot gate, #6 admin XSS, #7 studio XSS, #8 billing gate (`ADPILOT_BILLING_SECRET`),
+  #9 bounded ad‑set history, #11 first‑owner setup token (`ADPILOT_SETUP_TOKEN`),
+  #12 login/signup rate‑limiting, #13 screenshot SSRF, #14 cron timing, #15 trial cap,
+  #16 brand‑map wipe, #17 Meta token → header, #18 CSRF (same‑origin enforcement),
+  #19 closeable signups (`ADPILOT_OPEN_SIGNUP`), #20 `_host` bug, #22 auth‑secret caching.
+- **Hardened since (code):** #4 — the Convex backend-key guard now **fails closed in
+  production** (`ADPILOT_ENV=production` or `ADPILOT_ENFORCE_BACKEND_KEY=1` → every call is
+  rejected until `ADPILOT_BACKEND_KEY` is set), so the store can't be left world-readable;
+  set the key on Convex + the backend to enforce everywhere (see `CONVEX_SECURITY.md`).
+  #10 — generated images are now **persisted** (`adpilot/gallery.py`): each image is written
+  to the gallery, the campaign keeps its `image_url`, `/gallery/<id>.png` serves it, and
+  `/history` returns the pictures (the studio shows thumbnails). For a multi-node deploy
+  point `ADPILOT_GALLERY_DIR` at a shared volume, or swap the `save`/`path_for` pair for R2.
+- **Still needs an operator action:** #8 — set `ADPILOT_BILLING_SECRET` and wire the Stripe
+  webhook before opening public signups; #21 — switch to gpt‑image‑2.6
+  (`ADPILOT_OPENAI_IMAGE_MODEL`) when its API name is confirmed.
+
+---
+
+## Second pass — external methodology (2026‑12‑09)
+
+Re‑audited against the **Cloudflare security‑audit skill** (principles: adversarial
+validation, severity = likelihood × impact, defence‑in‑depth gaps are hardening
+notes) and **Anthropic's claude‑code‑security‑review** category taxonomy
+(input‑validation, authn/z, crypto/secrets, injection/RCE, data‑exposure). Both were
+read as reference data only. New result:
+
+- **#23 [FIXED — HIGH] Path traversal / arbitrary file write via brand slug.**
+  `create_brand` used `req.slug` **raw**; the JSON store writes `brands_dir/<slug>.json`
+  and the video render uses `out_dir/<slug>`, so `POST /brands {"slug":"../../x"}` could
+  write/delete JSON (or an MP4) anywhere the process can. Fixed: the slug is always
+  `slugify`‑sanitised at the API, **and** the JSON store rejects any path that escapes
+  its own folder (`_child`). Regression test added.
+- **Checked clean:** XXE (sitemap is regex‑scanned; HTML uses `html.parser` — no entity
+  resolution), command injection (list‑form `subprocess`), NoSQL injection (Convex
+  indexed `eq`, not string‑built), unsafe deserialization (no pickle/`yaml.load`/`eval`),
+  sensitive‑data logging (the app logs nothing), client prototype pollution (the two
+  `Object.assign` calls target fresh objects, never `Object.prototype`). `/diag` error
+  echoes are owner‑gated.
+- **Tied to multi‑tenancy (#68, not yet built):** brands, ad‑sets, connections and
+  posts are workspace‑global today (one shared workspace, by design) — when per‑tenant
+  signups land they must be scoped by account to avoid cross‑tenant IDOR.
+
+Test status: **125 passing** (incl. the image-gallery persistence + traversal-guard suite).
+
 ---
 
 ## Critical
@@ -42,7 +93,10 @@ Legend: **[FIXED]** done in code + test · **[FLAGGED]** needs a decision or inf
 
 ## High
 
-4. **[FLAGGED] Convex functions are unauthenticated** — `convex/settings.ts`, `brands.ts`, `ads.ts`.
+4. **[FIXED] Convex functions are unauthenticated** — `convex/settings.ts`, `brands.ts`, `ads.ts`.
+   _Resolved: secret-bearing logic moved to `internalQuery`/`internalMutation`; the public
+   gateways require the backend key (`assertBackend`), which now **fails closed in production**.
+   Set `ADPILOT_BACKEND_KEY` to enforce everywhere._ Original finding:
    These are public `query`/`mutation` functions with **no auth check**. Anyone who knows the
    `CONVEX_URL` can `POST {CONVEX_URL}/api/query` with path `settings:listSettings` and dump the entire
    flat store — API keys, **user password hashes**, social tokens, the JWT signing secret. The URL is
@@ -80,9 +134,12 @@ Legend: **[FIXED]** done in code + test · **[FLAGGED]** needs a decision or inf
    by id; adSets have no id and accumulate). Every `/generate` adds a row forever → storage/cost creep.
    Give adSets an id and patch, or prune old rows.
 
-10. **[FLAGGED] No hosted image gallery** — `/generate` returns images inline (base64) and the history
-    save strips the bytes, so Studio‑generated pictures are never persisted (only the early `samples/`
-    files on disk exist). Needs the R2 image‑hosting decision.
+10. **[FIXED] No hosted image gallery** — `/generate` returned images inline (base64) and the history
+    save stripped the bytes, so Studio‑generated pictures were never persisted. _Resolved:
+    `adpilot/gallery.py` writes each image to a keyed on-disk gallery; the saved campaign keeps its
+    `image_url`; `GET /gallery/<id>.png` serves it (id = random 128-bit token, traversal-guarded);
+    `/history` returns the pictures and the studio shows thumbnails. Proven end-to-end + regression
+    tests. For multi-node, point `ADPILOT_GALLERY_DIR` at a shared volume or swap in R2._
 
 11. **[FLAGGED] Bootstrap‑open race** — until the first signup the app is fully open; the first visitor
     after deploy becomes owner. Claim the owner account immediately post‑deploy.
