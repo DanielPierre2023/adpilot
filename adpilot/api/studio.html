@@ -220,6 +220,7 @@
     <div class="menu" id="brandMenu"></div>
     <div class="switcher" onclick="toggleMenu()"><div class="dot"></div><div class="t"><div class="b" id="swName">Loading…</div><div class="s" id="swSub">brands</div></div><div style="color:var(--side-muted)">▾</div></div>
     <div class="langrow"><svg class="ic" viewBox="0 0 24 24" style="stroke:var(--side-muted)"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><select id="uiLang" onchange="setLocale(this.value)" title="Language"></select></div>
+    <div style="padding:2px 10px 6px"><a onclick="openBug()" style="display:flex;align-items:center;gap:9px;color:var(--side-muted);font-size:13px;cursor:pointer"><svg class="ic" viewBox="0 0 24 24" style="stroke:var(--side-muted);width:15px;height:15px"><rect x="7" y="8" width="10" height="11" rx="5"/><path d="M12 8V5M7 12H4M20 12h-3M7 16l-3 2M17 16l3 2"/></svg><span>Report a problem</span></a></div>
     <div class="me" id="meRow">
       <div class="av" id="meAv">?</div>
       <div style="flex:1;min-width:0"><div class="nm" id="meName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</div><div class="role" id="meRole"></div></div>
@@ -431,6 +432,22 @@
     .beat{border-left:2px solid var(--accent,#C2905A);padding:4px 0 4px 10px;margin:6px 0;color:var(--muted)}
     .pillx.bad{background:#B91C1C;color:#fff}
   </style>
+
+  <!-- REPORT A PROBLEM -->
+  <div class="modal" id="bugModal">
+    <div class="sheet" style="width:460px">
+      <h2>Report a problem</h2>
+      <p class="sub">Tell us what went wrong — it goes straight to the AdPilot team.</p>
+      <label class="k">What happened?</label><input class="inp" id="bug_title" placeholder="e.g. Download button does nothing">
+      <label class="k">Details (optional)</label><textarea class="inp" id="bug_detail" style="min-height:80px" placeholder="Steps, your browser, what you expected…"></textarea>
+      <label class="k">Severity</label>
+      <select class="inp pick" id="bug_sev" style="width:100%"><option value="low">Low — minor</option><option value="medium" selected>Medium</option><option value="high">High — blocks my work</option></select>
+      <div class="modacts">
+        <button class="btn ghost" onclick="closeBug()">Cancel</button>
+        <button class="btn pri" id="bugSend" onclick="submitBug()">Send report</button>
+      </div>
+    </div>
+  </div>
 
   <!-- AUTH -->
   <div class="authwrap" id="authWrap">
@@ -992,6 +1009,19 @@ async function loadTeam(){
 }
 async function setRole(id,role){ try{ await api('/auth/users/'+id+'/role','POST',{role}); toast('Role updated ✓'); }catch(e){ toast(e.message,true);} loadTeam(); }
 async function removeUser(id,name){ if(!confirm('Remove '+name+'? They lose access immediately.'))return; try{ await api('/auth/users/'+id,'DELETE'); toast('Removed ✓'); }catch(e){ toast(e.message,true);} loadTeam(); }
+
+// ---- report a problem ----
+function openBug(){document.getElementById('bug_title').value='';document.getElementById('bug_detail').value='';document.getElementById('bugModal').classList.add('open');}
+function closeBug(){document.getElementById('bugModal').classList.remove('open');}
+async function submitBug(){
+  const title=document.getElementById('bug_title').value.trim();
+  if(!title){toast('Add a short description',true);return;}
+  const btn=document.getElementById('bugSend'); btn.disabled=true;
+  try{ await api('/bugs','POST',{title,detail:document.getElementById('bug_detail').value.trim(),severity:document.getElementById('bug_sev').value,area:'studio'});
+    closeBug(); toast('Thanks — report sent ✓'); }
+  catch(e){ toast('Could not send: '+e.message,true); }
+  finally{ btn.disabled=false; }
+}
 
 boot();
 </script>
