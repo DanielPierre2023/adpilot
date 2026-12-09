@@ -183,7 +183,8 @@ def check_language(text: str, lang: Optional[str]) -> Optional[str]:
 
 def _host(url: Optional[str]) -> str:
     try:
-        return urlparse(url).netloc.lower().lstrip("www.") if url else ""
+        netloc = urlparse(url).netloc.lower() if url else ""
+        return netloc[4:] if netloc.startswith("www.") else netloc   # strip the prefix, not a char set
     except Exception:
         return ""
 

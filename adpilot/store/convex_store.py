@@ -35,6 +35,10 @@ class ConvexStore(Store):
         if not self.url:
             raise RuntimeError("CONVEX_URL is not set")
         self.auth = auth_token or os.environ.get("CONVEX_AUTH_TOKEN", "")
+        # Shared backend key sent with EVERY function call; the Convex functions
+        # verify it against their ADPILOT_BACKEND_KEY env var (see CONVEX_SECURITY.md).
+        # Env-only on purpose: reading it from the store would be circular.
+        self.backend_key = os.environ.get("ADPILOT_BACKEND_KEY", "")
         self._client = httpx.Client(timeout=30.0)
 
     # -- HTTP plumbing ------------------------------------------------------ #
@@ -46,10 +50,13 @@ class ConvexStore(Store):
 
     def _call(self, kind: str, path: str, args: dict) -> Any:
         """kind = 'query' | 'mutation'. Returns the function's value or raises ConvexError."""
+        call_args = dict(args or {})
+        if self.backend_key:
+            call_args["auth"] = self.backend_key   # authenticate to the Convex functions
         try:
             r = self._client.post(
                 f"{self.url}/api/{kind}",
-                json={"path": path, "args": args or {}, "format": "json"},
+                json={"path": path, "args": call_args, "format": "json"},
                 headers=self._headers(),
             )
         except Exception as e:  # network/DNS/TLS

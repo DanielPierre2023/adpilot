@@ -436,6 +436,12 @@ def capture_screenshot(url: str, *, timeout: int = 12, width: int = 1280, height
     available here. Never raises."""
     try:
         from playwright.sync_api import sync_playwright
+
+        from ..netguard import assert_safe_url
+    except Exception:
+        return None
+    try:
+        assert_safe_url(url)   # SSRF: don't let the headless browser hit internal URLs
     except Exception:
         return None
     try:

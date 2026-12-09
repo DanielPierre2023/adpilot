@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from ..config import get_settings
-from ..models import AdSet, BrandProfile, Campaign
+from ..models import AdSet, BrandProfile, Campaign, slugify
 from .base import Store
 
 
@@ -25,13 +25,22 @@ class JSONStore(Store):
         self.adsets_dir.mkdir(parents=True, exist_ok=True)
         self.brands_dir.mkdir(parents=True, exist_ok=True)
 
+    def _child(self, directory: Path, name: str) -> Path:
+        """A file path strictly inside `directory`. Rejects any name (slug / id /
+        brand) that would escape it — defense-in-depth against path traversal, so
+        the store can never read or write outside its own folders."""
+        p = (directory / name).resolve()
+        if directory.resolve() != p.parent:
+            raise ValueError(f"unsafe store path: {name!r}")
+        return p
+
     # -- campaigns ---------------------------------------------------------- #
     def save_campaign(self, campaign: Campaign) -> None:
-        path = self.campaigns_dir / f"{campaign.id}.json"
+        path = self._child(self.campaigns_dir, f"{campaign.id}.json")
         path.write_text(campaign.model_dump_json(indent=2), encoding="utf-8")
 
     def get_campaign(self, campaign_id: str) -> Optional[Campaign]:
-        path = self.campaigns_dir / f"{campaign_id}.json"
+        path = self._child(self.campaigns_dir, f"{campaign_id}.json")
         if not path.exists():
             return None
         return Campaign.model_validate_json(path.read_text(encoding="utf-8"))
@@ -47,7 +56,7 @@ class JSONStore(Store):
     # -- ad sets ------------------------------------------------------------ #
     def save_adset(self, adset: AdSet) -> str:
         aid = uuid.uuid4().hex[:12]
-        path = self.adsets_dir / f"{adset.brand}_{aid}.json"
+        path = self._child(self.adsets_dir, f"{slugify(adset.brand or 'brand')}_{aid}.json")
         path.write_text(adset.model_dump_json(indent=2), encoding="utf-8")
         return aid
 
@@ -61,11 +70,11 @@ class JSONStore(Store):
 
     # -- brands ------------------------------------------------------------- #
     def save_brand(self, brand: BrandProfile) -> None:
-        path = self.brands_dir / f"{brand.slug}.json"
+        path = self._child(self.brands_dir, f"{slugify(brand.slug)}.json")
         path.write_text(brand.model_dump_json(indent=2), encoding="utf-8")
 
     def get_brand(self, slug: str) -> Optional[BrandProfile]:
-        path = self.brands_dir / f"{slug}.json"
+        path = self._child(self.brands_dir, f"{slugify(slug)}.json")
         if not path.exists():
             return None
         return BrandProfile.model_validate_json(path.read_text(encoding="utf-8"))
@@ -77,7 +86,7 @@ class JSONStore(Store):
         return out
 
     def delete_brand(self, slug: str) -> None:
-        path = self.brands_dir / f"{slug}.json"
+        path = self._child(self.brands_dir, f"{slugify(slug)}.json")
         if path.exists():
             path.unlink()
 

@@ -123,8 +123,9 @@ class MetaPublisher(AdPublisher):
 
         token = self.credentials["access_token"]
         url = f"{self.base}/{path}"
-        data = {**data, "access_token": token}
-        r = httpx.post(url, data=data, files=files, timeout=60)
+        # token in the Authorization header, not the body/URL (keeps it out of logs)
+        headers = {"Authorization": f"Bearer {token}"}
+        r = httpx.post(url, data=data, files=files, headers=headers, timeout=60)
         if r.status_code >= 400:
             raise RuntimeError(f"Meta API {r.status_code}: {r.text[:400]}")
         return r.json()
@@ -183,8 +184,8 @@ class MetaPublisher(AdPublisher):
 
         token = self.credentials["access_token"]
         url = f"{self.base}/{campaign.external_id}/insights"
-        params = {"fields": "impressions,clicks,spend,actions,action_values", "access_token": token}
-        r = httpx.get(url, params=params, timeout=60)
+        params = {"fields": "impressions,clicks,spend,actions,action_values"}
+        r = httpx.get(url, params=params, headers={"Authorization": f"Bearer {token}"}, timeout=60)
         r.raise_for_status()
         rows = r.json().get("data", [])
         if not rows:

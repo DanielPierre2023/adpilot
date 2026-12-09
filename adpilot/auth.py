@@ -21,6 +21,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import time
 import uuid
@@ -59,26 +60,39 @@ def verify_password(password: str, stored: str) -> bool:
 # --------------------------------------------------------------------------- #
 # Session tokens (stateless, HMAC-signed — an HS256 JWT)
 # --------------------------------------------------------------------------- #
+_SECRET_CACHE: Optional[bytes] = None
+
+
+def _reset_secret_cache() -> None:
+    global _SECRET_CACHE
+    _SECRET_CACHE = None
+
+
 def _secret() -> bytes:
     """Stable server signing secret. Read from the store/env, generated + stored
-    once if absent (so tokens survive restarts without a manual env var)."""
+    once if absent (so tokens survive restarts without a manual env var). Cached
+    in-process so token verify doesn't hit the store on every request."""
+    global _SECRET_CACHE
+    if _SECRET_CACHE is not None:
+        return _SECRET_CACHE
+    ev = os.environ.get(_SECRET_KEY)
+    if ev:
+        _SECRET_CACHE = ev.encode("utf-8")
+        return _SECRET_CACHE
     try:
         v = users._store().get_setting(_SECRET_KEY)
         if v:
-            return v.encode("utf-8")
+            _SECRET_CACHE = v.encode("utf-8")
+            return _SECRET_CACHE
     except Exception:
         pass
-    import os
-
-    ev = os.environ.get(_SECRET_KEY)
-    if ev:
-        return ev.encode("utf-8")
     new = secrets.token_hex(32)
     try:
         users._store().set_setting(_SECRET_KEY, new)
     except Exception:
         pass
-    return new.encode("utf-8")
+    _SECRET_CACHE = new.encode("utf-8")
+    return _SECRET_CACHE
 
 
 def _b64u(raw: bytes) -> str:
@@ -130,7 +144,13 @@ class AuthError(ValueError):
     pass
 
 
-def signup(email: str, password: str, name: Optional[str] = None) -> dict:
+def signup_open() -> bool:
+    """Whether new (non-owner) sign-ups are accepted. Set ADPILOT_OPEN_SIGNUP=false
+    to close them (e.g. an invite-only or internal deployment)."""
+    return os.environ.get("ADPILOT_OPEN_SIGNUP", "true").strip().lower() not in ("0", "false", "no", "off")
+
+
+def signup(email: str, password: str, name: Optional[str] = None, *, setup_token: str = "") -> dict:
     email = (email or "").strip().lower()
     if "@" not in email or len(email) < 5:
         raise AuthError("enter a valid email")
@@ -139,6 +159,15 @@ def signup(email: str, password: str, name: Optional[str] = None) -> dict:
     if users.get_user(email):
         raise AuthError("an account with that email already exists")
     first = users.count_users() == 0
+    if first:
+        # Optional setup token guards the bootstrap-open window: when set, the very
+        # first (owner) account can only be created by whoever holds the token, so a
+        # random visitor can't claim ownership of a fresh deployment.
+        want = os.environ.get("ADPILOT_SETUP_TOKEN", "").strip()
+        if want and (setup_token or "").strip() != want:
+            raise AuthError("a setup token is required to create the first account")
+    elif not signup_open():
+        raise AuthError("sign-ups are closed for this workspace")
     rec = {
         "id": uuid.uuid4().hex[:16],
         "email": email,

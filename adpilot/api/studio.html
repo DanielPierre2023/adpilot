@@ -390,6 +390,7 @@
       <h2 id="authTitle">Sign in to AdPilot</h2>
       <p class="sub" id="authSub">Welcome back.</p>
       <div id="authNameRow"><label class="k">Name</label><input class="inp" id="auth_name" placeholder="Your name" autocomplete="name"></div>
+      <div id="authSetupRow" style="display:none"><label class="k">Setup token</label><input class="inp" id="auth_setup" placeholder="only if your deployment set one"></div>
       <label class="k">Email</label><input class="inp" id="auth_email" type="email" placeholder="you@company.com" autocomplete="email" onkeydown="if(event.key==='Enter')submitAuth()">
       <label class="k">Password</label><input class="inp" id="auth_pw" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')submitAuth()">
       <div class="err" id="authErr"></div>
@@ -889,6 +890,7 @@ function renderAuth(){
   document.getElementById('authTitle').textContent=setup?'Create your owner account':(signup?'Create your account':'Sign in to AdPilot');
   document.getElementById('authSub').textContent=setup?'You’re the first user — this account runs the studio.':(signup?'New accounts start with view access until an owner promotes you.':'Welcome back.');
   document.getElementById('authNameRow').style.display=signup?'block':'none';
+  document.getElementById('authSetupRow').style.display=setup?'block':'none';
   document.getElementById('authBtn').textContent=setup?'Create owner account':(signup?'Create account':'Sign in');
   document.getElementById('auth_pw').setAttribute('autocomplete',signup?'new-password':'current-password');
   const alt=document.getElementById('authAlt');
@@ -907,7 +909,9 @@ async function submitAuth(){
   const signup=authMode==='signup'||authMode==='setup';
   const btn=document.getElementById('authBtn'), o=btn.textContent; btn.disabled=true; btn.textContent='…';
   try{
-    currentUser=await api(signup?'/auth/signup':'/auth/login','POST',signup?{email,password:pw,name}:{email,password:pw});
+    const st=(document.getElementById('auth_setup')||{}).value||'';
+    const body=signup?{email,password:pw,name,...(authMode==='setup'&&st?{setup_token:st}:{})}:{email,password:pw};
+    currentUser=await api(signup?'/auth/signup':'/auth/login','POST',body);
     document.getElementById('auth_pw').value='';
     await onAuthed();
   }catch(e){ err.textContent=e.message||'Could not sign in.'; }

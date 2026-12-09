@@ -83,6 +83,17 @@ def _required_role(method: str, path: str) -> str:
 @app.middleware("http")
 async def _auth_guard(request: Request, call_next):
     path, method = request.url.path, request.method
+    # CSRF: a state-changing request from a browser always carries an Origin header;
+    # if it's present it must match this host. Cross-site forgeries are blocked;
+    # non-browser callers (Stripe webhook, the cron, server-to-server) send no Origin
+    # and are unaffected. Covers every mutating route, auth included.
+    if method in ("POST", "PUT", "DELETE", "PATCH"):
+        origin = request.headers.get("origin")
+        if origin:
+            from urllib.parse import urlparse as _urlparse
+            o = _urlparse(origin).netloc.lower()
+            if o and o != (request.headers.get("host", "") or "").lower():
+                return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
     if method == "OPTIONS" or path in _PUBLIC_PATHS or path in _AUTH_PUBLIC:
         return await call_next(request)
     # The scheduler runner (a cron) has no session cookie; it authenticates with a
@@ -113,6 +124,29 @@ def health():
 # --------------------------------------------------------------------------- #
 # Auth endpoints (login / signup / session / team management)
 # --------------------------------------------------------------------------- #
+def _require_billing_auth(request: Request) -> None:
+    """Granting plan/credits must come from the billing backend (Stripe webhook),
+    not a customer self-serving. When ADPILOT_BILLING_SECRET is set, the caller must
+    present it in X-Billing-Secret; when it is unset (dev / single workspace) the
+    owner role gate is the only control. Set it before opening public signups."""
+    import hmac as _hmac
+    import os as _os
+
+    want = _os.environ.get("ADPILOT_BILLING_SECRET", "").strip()
+    if not want:
+        return
+    got = (request.headers.get("x-billing-secret") or "").strip()
+    if not got or not _hmac.compare_digest(got, want):
+        raise HTTPException(403, "plan/credit changes must come from the billing provider")
+
+
+def _client_ip(request: Request) -> str:
+    """Caller IP, honouring the edge proxy headers (Cloudflare / X-Forwarded-For)."""
+    h = request.headers
+    return (h.get("cf-connecting-ip") or (h.get("x-forwarded-for", "").split(",")[0].strip())
+            or (request.client.host if request.client else "") or "unknown")
+
+
 def _set_session(request: Request, response: Response, user: dict) -> None:
     from ..auth import COOKIE_NAME, _TOKEN_TTL, make_token
 
@@ -125,10 +159,11 @@ def _set_session(request: Request, response: Response, user: dict) -> None:
 @app.get("/auth/config")
 def auth_config():
     """Public: whether the app needs first-run owner setup, and if signup is open."""
+    from ..auth import signup_open
     from ..users import count_users
 
     n = count_users()
-    return {"user_count": n, "needs_setup": n == 0, "open_signup": True}
+    return {"user_count": n, "needs_setup": n == 0, "open_signup": signup_open()}
 
 
 @app.get("/auth/me")
@@ -143,11 +178,15 @@ def auth_me(request: Request):
 
 @app.post("/auth/signup")
 def auth_signup(payload: dict, request: Request, response: Response):
+    from .. import ratelimit
     from ..auth import AuthError, signup
     from ..users import public
 
+    if not ratelimit.allow(f"signup:{_client_ip(request)}", 5):
+        raise HTTPException(429, "too many sign-up attempts — try again in a minute")
     try:
-        rec = signup(payload.get("email", ""), payload.get("password", ""), payload.get("name"))
+        rec = signup(payload.get("email", ""), payload.get("password", ""), payload.get("name"),
+                     setup_token=payload.get("setup_token", ""))
     except AuthError as e:
         raise HTTPException(400, str(e))
     _set_session(request, response, rec)
@@ -156,11 +195,16 @@ def auth_signup(payload: dict, request: Request, response: Response):
 
 @app.post("/auth/login")
 def auth_login(payload: dict, request: Request, response: Response):
+    from .. import ratelimit
     from ..auth import AuthError, login
     from ..users import public
 
+    ip, email = _client_ip(request), (payload.get("email", "") or "").strip().lower()
+    # brute-force guard: cap attempts per IP and per targeted account
+    if not ratelimit.allow(f"login-ip:{ip}", 10) or not ratelimit.allow(f"login-acct:{email}", 5):
+        raise HTTPException(429, "too many attempts — try again in a minute")
     try:
-        rec = login(payload.get("email", ""), payload.get("password", ""))
+        rec = login(email, payload.get("password", ""))
     except AuthError as e:
         raise HTTPException(401, str(e))
     _set_session(request, response, rec)
@@ -573,7 +617,9 @@ def create_brand(req: BrandUpsert):
     name = req.name or (base.name if base else None)
     if not name:
         raise HTTPException(400, "provide a name, or a url with extract=true")
-    slug = req.slug or (base.slug if base else slugify(name))
+    # ALWAYS slugify: the slug ends up in file paths (JSON store, video out_dir), so
+    # a raw req.slug like "../../x" would be path traversal / arbitrary file write.
+    slug = slugify(req.slug or (base.slug if base else name))
     if base is None:
         base = BrandProfile(slug=slug, name=name, url=req.url or "")
     else:
@@ -603,7 +649,7 @@ def update_brand(slug: str, req: BrandUpsert):
     if req.name:
         current.name = req.name
     brand = _apply_upsert(current, req)
-    brand.slug = slug
+    brand.slug = slugify(slug)
     get_store().save_brand(brand)
     return brand
 
@@ -1153,6 +1199,7 @@ def account_set_plan(payload: dict, request: Request):
     included credit allowance and video access to that plan."""
     from .. import accounts, billing
 
+    _require_billing_auth(request)
     plan = (payload or {}).get("plan")
     if plan not in billing.PLANS:
         raise HTTPException(400, f"unknown plan '{plan}'")
@@ -1166,6 +1213,7 @@ def account_topup(payload: dict, request: Request):
     provider (Stripe) — this records the credits once paid. Body: {"credits": 1000}."""
     from .. import accounts
 
+    _require_billing_auth(request)
     try:
         credits = int((payload or {}).get("credits", (payload or {}).get("tokens")))
     except (TypeError, ValueError):
