@@ -39,7 +39,8 @@ from .schemas import (
 )
 
 app = FastAPI(title="AdPilot", version=__version__,
-              description="Your in-house AI marketing team: brand -> ads -> autopilot.")
+              description="Your in-house AI marketing team: brand -> ads -> autopilot.",
+              docs_url=None, redoc_url=None, openapi_url=None)  # product, not a public API playground; frees /docs for the docs page
 
 
 # --------------------------------------------------------------------------- #
@@ -47,14 +48,14 @@ app = FastAPI(title="AdPilot", version=__version__,
 # "bootstrap-open" while no users exist, so the very first visit can create the
 # owner account (and so existing API tests keep working with no users set up).
 # --------------------------------------------------------------------------- #
-_PUBLIC_PATHS = {"/", "/app", "/admin", "/health", "/openapi.json", "/docs", "/redoc", "/favicon.ico"}
+_PUBLIC_PATHS = {"/", "/app", "/admin", "/docs", "/help", "/health", "/favicon.ico"}
 # ONLY these auth endpoints are public. /auth/users* are admin (owner-only) and must
 # NOT be exempted — otherwise anyone could list users, change roles or delete them.
 _AUTH_PUBLIC = {"/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/auth/logout"}
 
 
 def _required_role(method: str, path: str) -> str:
-    if path.startswith("/auth/users") or path.startswith("/diag"):
+    if path.startswith("/auth/users") or path.startswith("/diag") or path.startswith("/admin/api"):
         return "owner"
     if method == "POST" and path in ("/settings", "/usage/cap"):
         return "owner"
@@ -1338,10 +1339,111 @@ def campaigns(brand: str | None = None):
 # --------------------------------------------------------------------------- #
 from pathlib import Path as _Path
 
+# --------------------------------------------------------------------------- #
+# Bug reports + platform admin console. /admin/api/* is owner-only (role gate);
+# the /admin page itself is public HTML that checks the role client-side.
+# --------------------------------------------------------------------------- #
+@app.post("/bugs")
+def report_bug(payload: dict, request: Request):
+    """Any signed-in user can report a problem; it lands in the owner's admin console."""
+    from .. import bugs as _bugs
+
+    user = getattr(request.state, "user", None) or {}
+    title = (payload or {}).get("title")
+    if not title or not str(title).strip():
+        raise HTTPException(400, "a short title is required")
+    b = _bugs.report(
+        title=str(title), detail=str((payload or {}).get("detail", "")),
+        area=str((payload or {}).get("area", "")),
+        severity=str((payload or {}).get("severity", "medium")),
+        reporter_email=user.get("email", ""), reporter_name=user.get("name", ""),
+    )
+    return {"ok": True, "id": b["id"]}
+
+
+@app.get("/admin/api/overview")
+def admin_overview(request: Request):
+    """Platform KPIs for the owner console: users, subscriptions, revenue, credits, bugs."""
+    from .. import accounts as _acc, billing as _bill, bugs as _bugs
+    from ..users import list_users
+
+    users = list_users()
+    roles = {"owner": 0, "editor": 0, "viewer": 0}
+    for u in users:
+        r = u.get("role", "viewer")
+        roles[r] = roles.get(r, 0) + 1
+
+    accts = _acc.list_accounts() or []
+    plan_dist: dict = {}
+    mrr = 0.0
+    inc = used = purch = 0
+    for a in accts:
+        plan = a.get("plan", "trial")
+        plan_dist[plan] = plan_dist.get(plan, 0) + 1
+        mrr += float((_bill.PLANS.get(plan) or {}).get("price_net_eur", 0) or 0)
+        c = a.get("credits") or {}
+        inc += max(0, int(c.get("included", 0)))
+        used += int(c.get("used", 0))
+        purch += int(c.get("purchased", 0))
+
+    return {
+        "users": {"total": len(users), "by_role": roles},
+        "accounts": {"total": len(accts), "by_plan": plan_dist},
+        "revenue": {
+            "mrr_eur": round(mrr, 2), "arr_eur": round(mrr * 12, 2),
+            "topup_eur": _bill.topup_price_eur(purch),
+            "consumed_value_eur": _bill.credits_to_eur(used, billed=True),
+        },
+        "credits": {"included": inc, "used": used, "purchased": purch},
+        "bugs": _bugs.counts(),
+        "plan_prices": {k: v["price_net_eur"] for k, v in _bill.PLANS.items()},
+    }
+
+
+@app.get("/admin/api/users")
+def admin_users(request: Request):
+    """Users with their role + workspace plan, for the admin users table."""
+    from .. import accounts as _acc
+    from ..users import list_users
+
+    out = []
+    for u in list_users():
+        acct = _acc.get_account(_acc.current_account_id(u))
+        out.append({
+            "id": u.get("id"), "email": u.get("email"), "name": u.get("name"),
+            "role": u.get("role"), "created_at": u.get("created_at"),
+            "plan": (acct or {}).get("plan"),
+        })
+    return {"users": out}
+
+
+@app.get("/admin/api/bugs")
+def admin_bugs(request: Request, status: Optional[str] = None):
+    from .. import bugs as _bugs
+
+    return {"bugs": _bugs.list_bugs(status), "counts": _bugs.counts()}
+
+
+@app.post("/admin/api/bugs/{bug_id}")
+def admin_bug_update(bug_id: str, payload: dict, request: Request):
+    from .. import bugs as _bugs
+
+    try:
+        rec = _bugs.set_status(bug_id, (payload or {}).get("status"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not rec:
+        raise HTTPException(404, "bug not found")
+    return {"ok": True, "bug": rec}
+
+
 from fastapi.responses import HTMLResponse as _HTMLResponse
 
-_ADMIN_HTML = _Path(__file__).parent / "admin.html"
 _STUDIO_HTML = _Path(__file__).parent / "studio.html"
+_LANDING_HTML = _Path(__file__).parent / "landing.html"
+_ADMIN_HTML = _Path(__file__).parent / "admin.html"
+_DOCS_HTML = _Path(__file__).parent / "docs.html"
+_HELP_HTML = _Path(__file__).parent / "help.html"
 
 
 def _page(path: "_Path") -> str:
@@ -1352,16 +1454,31 @@ def _page(path: "_Path") -> str:
 
 
 @app.get("/", response_class=_HTMLResponse)
+def landing_page():
+    """Public marketing landing page."""
+    return _page(_LANDING_HTML)
+
+
 @app.get("/app", response_class=_HTMLResponse)
 def studio_page():
-    # The new multi-brand studio UI. Falls back to the classic admin if missing.
-    html = _page(_STUDIO_HTML)
-    return html if "<title>AdPilot</title>" in html else _page(_ADMIN_HTML)
+    """The product — the multi-brand studio (gates content client-side via /auth/me)."""
+    return _page(_STUDIO_HTML)
 
 
 @app.get("/admin", response_class=_HTMLResponse)
 def admin_page():
-    # The standalone admin.html is retired: it had no auth screen and several
-    # unescaped innerHTML sinks (stored-XSS). /admin now serves the authenticated
-    # studio, which is a superset (brands, generation, settings, roles).
-    return studio_page()
+    """The platform admin console. Public HTML that checks the owner role client-side;
+    every /admin/api/* endpoint is owner-gated server-side."""
+    return _page(_ADMIN_HTML)
+
+
+@app.get("/docs", response_class=_HTMLResponse)
+def docs_page():
+    """Product documentation."""
+    return _page(_DOCS_HTML)
+
+
+@app.get("/help", response_class=_HTMLResponse)
+def help_page():
+    """Knowledge base / help center."""
+    return _page(_HELP_HTML)

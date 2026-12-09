@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdPilot — Autopilot for advertising</title>
+<meta name="description" content="Point AdPilot at your website. It reads your brand like a marketing team, maps every section, and generates on-brand ads — images, copy and video — ready to publish.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='5 4 54 54'><defs><linearGradient id='t' x1='16' y1='4' x2='22' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%231AA8CE'/><stop offset='1' stop-color='%230B6378'/></linearGradient><linearGradient id='c' x1='42' y1='4' x2='48' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E0B079'/><stop offset='1' stop-color='%23B6814B'/></linearGradient></defs><polygon points='32,4 9,58 32,45.5' fill='url(%23t)'/><polygon points='32,4 55,58 32,45.5' fill='url(%23c)'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1118;--ink-2:#161B24;--teal:#0E7490;--teal-br:#1AA8CE;--clay:#C2905A;--clay-lt:#E0B079;
+    --paper:#FFFFFF;--mist:#F6F7F9;--line:#E7E9EF;--ink-line:#242A35;--muted:#6B7280;--muted-d:#97A0B0;
+    --display:'Space Grotesk','Inter',system-ui,sans-serif;--sans:'Inter',system-ui,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:var(--sans);color:var(--ink);background:var(--paper);line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  h1,h2,h3,.dsp{font-family:var(--display);letter-spacing:-.02em;line-height:1.05}
+  .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+  svg{display:block}
+  .btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--sans);font-weight:600;font-size:15px;border-radius:11px;padding:12px 20px;cursor:pointer;border:1px solid transparent;transition:transform .12s ease,background .15s ease}
+  .btn:active{transform:translateY(1px)}
+  .btn-pri{background:var(--teal);color:#fff}
+  .btn-pri:hover{background:#0c647e}
+  .btn-ghost{background:transparent;border-color:var(--ink-line);color:#fff}
+  .btn-ghost:hover{background:rgba(255,255,255,.06)}
+  .btn-light{background:#fff;border-color:var(--line);color:var(--ink)}
+  .btn-light:hover{background:var(--mist)}
+  :focus-visible{outline:2px solid var(--teal-br);outline-offset:3px;border-radius:4px}
+
+  /* NAV */
+  .nav{position:sticky;top:0;z-index:40;background:rgba(14,17,24,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--ink-line)}
+  .nav .wrap{display:flex;align-items:center;gap:28px;height:66px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .brand svg{width:30px;height:30px}
+  .brand .nm{font-family:var(--display);font-weight:700;font-size:19px;color:#fff}
+  .nav .links{display:flex;gap:26px;margin-left:12px}
+  .nav .links a{color:var(--muted-d);font-size:14.5px;font-weight:500}
+  .nav .links a:hover{color:#fff}
+  .nav .sp{flex:1}
+  .nav .act{display:flex;align-items:center;gap:14px}
+  .nav .signin{color:#fff;font-size:14.5px;font-weight:600}
+
+  /* HERO */
+  .hero{background:
+     radial-gradient(900px 480px at 82% -8%,rgba(26,168,206,.16),transparent 60%),
+     radial-gradient(700px 460px at 8% 110%,rgba(194,144,90,.12),transparent 55%),
+     var(--ink);color:#fff;overflow:hidden;position:relative}
+  .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;padding:78px 24px 92px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--teal-br);font-weight:600;margin-bottom:22px}
+  .kicker .d{width:7px;height:7px;border-radius:50%;background:var(--teal-br)}
+  .hero h1{font-size:clamp(38px,5.4vw,60px);font-weight:700;margin-bottom:20px}
+  .hero h1 em{font-style:normal;color:var(--clay-lt)}
+  .hero .sub{font-size:19px;color:#C3CAD6;max-width:520px;margin-bottom:30px}
+  .hero .cta{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .hero .note{margin-top:18px;font-size:13.5px;color:var(--muted-d)}
+  .hero .note b{color:#D7DCE4;font-weight:600}
+
+  /* hero visual: a board of the creatives it makes */
+  .stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:430px}
+  .glow{position:absolute;inset:0;background:radial-gradient(420px 320px at 60% 40%,rgba(26,168,206,.22),transparent 70%);pointer-events:none}
+  .board{position:relative;width:100%;max-width:470px;background:#fff;border-radius:18px;box-shadow:0 30px 70px rgba(0,0,0,.45);overflow:hidden;transform:rotate(-1.2deg)}
+  .board-bar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid #EEF0F3;background:#FBFCFD}
+  .board-bar .bd{width:9px;height:9px;border-radius:50%;background:#E2E5EA}
+  .board-bar .ti{margin-left:8px;font-size:12px;color:#6B7280;font-weight:600}
+  .board-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px}
+  .mini{border:1px solid #EEF0F3;border-radius:12px;overflow:hidden;background:#fff}
+  .mph{height:80px;position:relative;display:flex;align-items:flex-start;padding:8px}
+  .mtag{font-size:9.5px;font-weight:600;background:rgba(14,17,24,.74);color:#fff;padding:2px 7px;border-radius:999px}
+  .mbd{padding:9px 10px 10px}
+  .mhl{font-family:var(--display);font-size:12.5px;font-weight:600;line-height:1.25;color:var(--ink);margin-bottom:7px}
+  .mcta{font-size:9.5px;font-weight:600;color:#fff;background:var(--teal);padding:3px 9px;border-radius:5px;display:inline-block}
+  .ph-1{background:linear-gradient(145deg,#0E7490,#19A7CC)}
+  .ph-2{background:linear-gradient(145deg,#C2905A,#E0B079)}
+  .ph-3{background:linear-gradient(145deg,#1b2230,#0E1118)}
+  .ph-4{background:linear-gradient(145deg,#176076,#C2905A)}
+
+  /* logo strip */
+  .strip{background:var(--ink-2);border-top:1px solid var(--ink-line);border-bottom:1px solid var(--ink-line);color:var(--muted-d)}
+  .strip .wrap{display:flex;align-items:center;gap:30px;padding:18px 24px;flex-wrap:wrap;font-size:14px}
+  .strip b{color:#C3CAD6;font-weight:600}
+  .strip .pill{border:1px solid var(--ink-line);border-radius:999px;padding:5px 13px;font-size:13px;color:#AEB6C4}
+
+  /* sections */
+  section{padding:88px 0}
+  .lead{font-size:14px;color:var(--teal);font-weight:600;margin-bottom:14px}
+  h2.big{font-size:clamp(28px,3.6vw,40px);font-weight:700;margin-bottom:14px}
+  .dek{font-size:17.5px;color:var(--muted);max-width:620px;margin-bottom:46px}
+
+  /* how it works — a real sequence, so numbered */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:26px}
+  .step .n{font-family:var(--display);font-size:15px;font-weight:700;color:var(--teal);width:34px;height:34px;border:1.5px solid #CDE3E8;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+  .step h3{font-size:18px;margin-bottom:7px}
+  .step p{font-size:14.5px;color:var(--muted)}
+  .steps .step{position:relative}
+
+  /* features — deliberately varied, not an identical-card grid */
+  .feat{display:grid;grid-template-columns:1.4fr 1fr 1fr;grid-auto-rows:minmax(0,auto);gap:18px}
+  .tile{border:1px solid var(--line);border-radius:18px;padding:26px;background:#fff}
+  .tile.hero-tile{grid-row:span 2;background:linear-gradient(170deg,#0E1118,#182030);color:#fff;border-color:#222a37;display:flex;flex-direction:column;justify-content:space-between}
+  .tile.hero-tile .ic{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--teal),var(--clay));display:flex;align-items:center;justify-content:center;margin-bottom:auto}
+  .tile h3{font-size:19px;margin:18px 0 8px}
+  .tile.hero-tile h3{font-size:24px}
+  .tile p{font-size:14.5px;color:var(--muted)}
+  .tile.hero-tile p{color:#AEB6C4;font-size:15.5px}
+  .tile .k{font-family:var(--display);font-size:30px;font-weight:700;color:var(--teal)}
+  .ic-sm{width:38px;height:38px;border-radius:10px;background:var(--mist);display:flex;align-items:center;justify-content:center;color:var(--teal)}
+
+  /* pricing */
+  .pricing{background:var(--mist);border-top:1px solid var(--line)}
+  .plans{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;align-items:stretch}
+  .plan{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px 24px;display:flex;flex-direction:column}
+  .plan.pop{border-color:var(--teal);box-shadow:0 0 0 3px rgba(14,116,144,.1);position:relative}
+  .plan .badge{position:absolute;top:-12px;left:24px;background:var(--teal);color:#fff;font-size:11.5px;font-weight:600;padding:4px 11px;border-radius:999px}
+  .plan .pn{font-family:var(--display);font-size:17px;font-weight:600;margin-bottom:4px}
+  .plan .pr{font-family:var(--display);font-size:38px;font-weight:700;letter-spacing:-.03em}
+  .plan .pr s{font-size:15px;font-weight:500;color:var(--muted);text-decoration:none}
+  .plan .cr{font-size:13.5px;color:var(--teal);font-weight:600;margin:10px 0 2px}
+  .plan ul{list-style:none;margin:16px 0 20px;display:flex;flex-direction:column;gap:9px}
+  .plan li{font-size:14px;color:#374151;display:flex;gap:9px;align-items:flex-start}
+  .plan li svg{flex:none;margin-top:3px}
+  .plan .btn{justify-content:center;margin-top:auto}
+  .credits-note{margin-top:26px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 24px;display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+  .credits-note .big-n{font-family:var(--display);font-size:26px;font-weight:700;color:var(--ink)}
+  .credits-note p{font-size:14.5px;color:var(--muted);max-width:620px}
+
+  /* compare */
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+  .cmp .barrow{display:flex;align-items:center;gap:14px;margin:14px 0}
+  .cmp .barrow .nm{width:120px;font-size:14px;font-weight:600}
+  .cmp .bar{flex:1;height:34px;border-radius:9px;background:var(--mist);overflow:hidden;position:relative}
+  .cmp .bar span{position:absolute;inset:0;display:flex;align-items:center;padding:0 12px;color:#fff;font-size:13px;font-weight:600;border-radius:9px}
+
+  /* cta band */
+  .band{background:var(--ink);color:#fff;border-radius:24px;padding:56px;text-align:center;position:relative;overflow:hidden}
+  .band:before{content:"";position:absolute;inset:0;background:radial-gradient(600px 300px at 50% -20%,rgba(26,168,206,.22),transparent 65%)}
+  .band h2{font-size:clamp(28px,3.6vw,40px);position:relative}
+  .band p{color:#C3CAD6;font-size:18px;margin:14px 0 26px;position:relative}
+  .band .cta{display:flex;gap:14px;justify-content:center;position:relative;flex-wrap:wrap}
+
+  /* footer */
+  footer{border-top:1px solid var(--line);padding:46px 0 40px}
+  .foot{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap}
+  .foot .cols{display:flex;gap:56px;flex-wrap:wrap}
+  .foot h4{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:12px}
+  .foot a{display:block;font-size:14px;color:#374151;margin-bottom:9px}
+  .foot a:hover{color:var(--teal)}
+  .foot .copy{font-size:13px;color:var(--muted);margin-top:14px}
+
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+  @media(max-width:920px){
+    .hero .wrap{grid-template-columns:1fr;gap:10px}
+    .stage{height:360px;margin-top:20px}
+    .steps{grid-template-columns:repeat(2,1fr)}
+    .feat{grid-template-columns:1fr 1fr}.tile.hero-tile{grid-row:auto;grid-column:span 2}
+    .plans{grid-template-columns:1fr 1fr}
+    .cmp{grid-template-columns:1fr}
+    .nav .links{display:none}
+  }
+  @media(max-width:560px){.steps,.feat,.plans{grid-template-columns:1fr}.tile.hero-tile{grid-column:auto}.band{padding:38px 22px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="apTeal" x1="16" y1="4" x2="22" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1AA8CE"/><stop offset="1" stop-color="#0B6378"/></linearGradient>
+  <linearGradient id="apClay" x1="42" y1="4" x2="48" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E0B079"/><stop offset="1" stop-color="#B6814B"/></linearGradient>
+  <symbol id="apmark" viewBox="0 0 64 64"><polygon points="32,4 9,58 32,45.5" fill="url(#apTeal)"/><polygon points="32,4 55,58 32,45.5" fill="url(#apClay)"/><polygon points="32,4 32,45.5 26.5,49.6" fill="#fff" opacity=".17"/></symbol>
+</defs></svg>
+
+<!-- NAV -->
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 64 64"><use href="#apmark"/></svg><span class="nm">AdPilot</span></a>
+  <div class="links">
+    <a href="#how">How it works</a>
+    <a href="#features">Features</a>
+    <a href="#pricing">Pricing</a>
+    <a href="/docs">Docs</a>
+    <a href="/help">Help</a>
+  </div>
+  <div class="sp"></div>
+  <div class="act">
+    <a class="signin" href="/app">Sign in</a>
+    <a class="btn btn-pri" href="/app">Start free</a>
+  </div>
+</div></nav>
+
+<!-- HERO -->
+<header class="hero"><div class="wrap">
+  <div>
+    <span class="kicker"><span class="d"></span>Autopilot for advertising</span>
+    <h1>Point it at your website. Get ads that <em>fly</em>.</h1>
+    <p class="sub">AdPilot reads your brand like a marketing team, maps every section of your site, and generates on-brand ads — images, copy and video — ready to publish.</p>
+    <div class="cta">
+      <a class="btn btn-pri" href="/app">Start free</a>
+      <a class="btn btn-ghost" href="#how">See how it works</a>
+    </div>
+    <p class="note">Free trial — <b>3 ad images, no card</b>. Then from <b>€19/mo</b>.</p>
+  </div>
+  <div class="stage" aria-hidden="true">
+    <div class="glow"></div>
+    <div class="board">
+      <div class="board-bar"><span class="bd"></span><span class="bd"></span><span class="bd"></span><span class="ti">Studio — 4 variants ready</span></div>
+      <div class="board-grid">
+        <div class="mini"><div class="mph ph-1"><span class="mtag">Benefit</span></div><div class="mbd"><div class="mhl">Your mornings, delivered.</div><span class="mcta">Subscribe</span></div></div>
+        <div class="mini"><div class="mph ph-2"><span class="mtag">Offer</span></div><div class="mbd"><div class="mhl">Two weeks on us.</div><span class="mcta">Claim offer</span></div></div>
+        <div class="mini"><div class="mph ph-3"><span class="mtag">Proof</span></div><div class="mbd"><div class="mhl">Loved by 2,400 readers.</div><span class="mcta">Read reviews</span></div></div>
+        <div class="mini"><div class="mph ph-4"><span class="mtag">Curiosity</span></div><div class="mbd"><div class="mhl">The 6am secret.</div><span class="mcta">Find out</span></div></div>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<!-- strip -->
+<div class="strip"><div class="wrap">
+  <b>One website in.</b>
+  <span class="pill">Brand colours &amp; logo</span>
+  <span class="pill">Every section mapped</span>
+  <span class="pill">Images · copy · video</span>
+  <span class="pill">5 languages</span>
+  <span class="pill">Publish to Meta, TikTok, LinkedIn</span>
+</div></div>
+
+<!-- HOW -->
+<section id="how"><div class="wrap">
+  <div class="lead">How it works</div>
+  <h2 class="big">From a URL to publish-ready ads</h2>
+  <p class="dek">Four steps. The first time takes a couple of minutes; after that, every new campaign is a click.</p>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>Connect your site</h3><p>Paste a URL. AdPilot reads your colours, logo, products and positioning — the way a new hire would.</p></div>
+    <div class="step"><div class="n">2</div><h3>It maps every section</h3><p>Each page becomes a target with its own destination, objective and call-to-action. Review it once.</p></div>
+    <div class="step"><div class="n">3</div><h3>Generate on-brand ads</h3><p>Pick a section and platforms. Get distinct angles — each with a bespoke photo, copy and a voice check.</p></div>
+    <div class="step"><div class="n">4</div><h3>Publish or autopilot</h3><p>Download, publish to Meta, TikTok and LinkedIn, or let autopilot launch and optimise campaigns.</p></div>
+  </div>
+</div></section>
+
+<!-- FEATURES -->
+<section id="features" style="padding-top:20px"><div class="wrap">
+  <div class="lead">What you get</div>
+  <h2 class="big">A marketing team that never sleeps</h2>
+  <p class="dek">Not a prompt box. A system that understands your brand and produces work you can ship.</p>
+  <div class="feat">
+    <div class="tile hero-tile">
+      <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg></div>
+      <div><h3>It knows your brand</h3><p>Colours, logo, tone, products and audience — pulled from your own site, so every ad sounds like you and links where it should.</p></div>
+    </div>
+    <div class="tile"><div class="ic-sm"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg></div><h3>Real ad creative</h3><p>Bespoke AI photos with your headline, logo and CTA composed on top — not a stock template.</p></div>
+    <div class="tile"><div class="ic-sm"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3l14 9-14 9z"/></svg></div><h3>Video spots</h3><p>A brief, storyboard and master prompt for a high-end 15s spot, in the viewer's language.</p></div>
+    <div class="tile"><div class="k">5</div><h3>Languages, natively</h3><p>English, Română, Ελληνικά, Deutsch, Français — the copy is written in the language, not translated.</p></div>
+    <div class="tile"><div class="ic-sm"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></div><h3>Voice &amp; compliance check</h3><p>Every variant is reviewed for banned claims and off-brand voice before you see it.</p></div>
+  </div>
+</div></section>
+
+<!-- PRICING -->
+<section id="pricing" class="pricing"><div class="wrap">
+  <div class="lead">Pricing</div>
+  <h2 class="big">Priced for small teams, not enterprises</h2>
+  <p class="dek">Every plan is a monthly pool of credits — 1 credit makes 1 ad image, a 15-second video is 50 credits. Nothing is capped: top up and keep going.</p>
+  <div class="plans">
+    <div class="plan">
+      <div class="pn">Starter</div>
+      <div class="pr">€19<s>/mo</s></div>
+      <div class="cr">100 credits / month</div>
+      <ul>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>~100 ad images</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>2 video spots</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>1 brand, all languages</li>
+      </ul>
+      <a class="btn btn-light" href="/app">Choose Starter</a>
+    </div>
+    <div class="plan pop">
+      <span class="badge">Most popular</span>
+      <div class="pn">Growth</div>
+      <div class="pr">€49<s>/mo</s></div>
+      <div class="cr">400 credits / month</div>
+      <ul>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>~400 ad images</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>8 video spots</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>5 brands · publishing</li>
+      </ul>
+      <a class="btn btn-pri" href="/app">Choose Growth</a>
+    </div>
+    <div class="plan">
+      <div class="pn">Pro</div>
+      <div class="pr">€99<s>/mo</s></div>
+      <div class="cr">1,000 credits / month</div>
+      <ul>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>~1,000 ad images</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>20 video spots</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>15 brands · autopilot</li>
+      </ul>
+      <a class="btn btn-light" href="/app">Choose Pro</a>
+    </div>
+    <div class="plan">
+      <div class="pn">Scale</div>
+      <div class="pr">€199<s>/mo</s></div>
+      <div class="cr">2,000 credits / month</div>
+      <ul>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>~2,000 ad images</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>40 video spots</li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2.2"><path d="M5 12l5 5 9-11"/></svg>Unlimited brands · team roles</li>
+      </ul>
+      <a class="btn btn-light" href="/app">Choose Scale</a>
+    </div>
+  </div>
+  <div class="credits-note">
+    <div class="big-n">+ credits</div>
+    <p>Out of credits before month end? Top up any time — credits never expire mid-cycle, and there's no spend cap. Prices shown are net; VAT is added at checkout.</p>
+  </div>
+</div></section>
+
+<!-- COMPARE -->
+<section><div class="wrap">
+  <div class="cmp">
+    <div>
+      <div class="lead">Where we stand</div>
+      <h2 class="big">More creative, less money</h2>
+      <p class="dek" style="margin-bottom:20px">Most ad-creative tools start around $39–$49 for a trickle of generations, then climb fast. AdPilot gives small teams real volume at the entry tier — because our bet is lots of small agencies and solo marketers, not a handful of enterprises.</p>
+      <p style="font-size:14px;color:var(--muted)">Ad images included at the popular tier (per month):</p>
+    </div>
+    <div>
+      <div class="barrow"><span class="nm">AdPilot Growth</span><div class="bar"><span style="width:100%;background:linear-gradient(90deg,#0E7490,#19A7CC)">~400 images · €49</span></div></div>
+      <div class="barrow"><span class="nm">Typical rival</span><div class="bar"><span style="width:38%;background:#9AA3B2">~150 · $49</span></div></div>
+      <div class="barrow"><span class="nm">Entry tools</span><div class="bar"><span style="width:24%;background:#C2905A">~100 · $39</span></div></div>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:10px">Indicative — competitors meter generations differently. AdPilot counts 1 credit per finished ad image.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- CTA -->
+<section style="padding-top:20px"><div class="wrap">
+  <div class="band">
+    <h2>Give your website a marketing team</h2>
+    <p>Start with three free ad images. No card, no setup call.</p>
+    <div class="cta">
+      <a class="btn btn-pri" href="/app">Start free</a>
+      <a class="btn btn-ghost" href="/docs">Read the docs</a>
+    </div>
+  </div>
+</div></section>
+
+<!-- FOOTER -->
+<footer><div class="wrap foot">
+  <div>
+    <a class="brand" href="/" style="margin-bottom:12px"><svg viewBox="0 0 64 64" style="width:28px;height:28px"><use href="#apmark"/></svg><span class="nm" style="color:var(--ink)">AdPilot</span></a>
+    <div class="copy">Autopilot for advertising.<br>© 2026 AdPilot.</div>
+  </div>
+  <div class="cols">
+    <div><h4>Product</h4><a href="#how">How it works</a><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="/app">Sign in</a></div>
+    <div><h4>Resources</h4><a href="/docs">Documentation</a><a href="/help">Help center</a><a href="/app">Studio</a></div>
+    <div><h4>Platform</h4><a href="/docs#security">Security</a><a href="/docs#api">API</a><a href="/docs#deploy">Deployment</a></div>
+  </div>
+</div></footer>
+</body>
+</html>

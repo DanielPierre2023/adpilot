@@ -4,405 +4,341 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AdPilot — Admin</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='5 4 54 54'><defs><linearGradient id='t' x1='16' y1='4' x2='22' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%231AA8CE'/><stop offset='1' stop-color='%230B6378'/></linearGradient><linearGradient id='c' x1='42' y1='4' x2='48' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E0B079'/><stop offset='1' stop-color='%23B6814B'/></linearGradient></defs><polygon points='32,4 9,58 32,45.5' fill='url(%23t)'/><polygon points='32,4 55,58 32,45.5' fill='url(%23c)'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{ --bg:#0b1120; --panel:#111827; --line:#1f2937; --fg:#e5e7eb; --muted:#94a3b8;
-         --accent:#22d3ee; --accent2:#6366f1; --ok:#10b981; --bad:#ef4444; }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);font-family:'Inter',system-ui,Arial,sans-serif;
-       line-height:1.45;padding:24px 16px;max-width:1040px;margin:auto}
-  h1{font-size:24px;margin:0 0 2px} h2{font-size:17px;margin:26px 0 12px}
-  .sub{color:var(--muted);margin:0 0 20px;font-size:14px}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
-  .hero{background:linear-gradient(135deg,#131c31,#111827);border:1px solid #273349}
-  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
-  input,textarea,select{width:100%;background:#0b1322;border:1px solid var(--line);color:var(--fg);
-       border-radius:9px;padding:9px 11px;font-size:14px;font-family:inherit}
-  textarea{min-height:64px;resize:vertical}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-  .colors{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-  .colors input[type=color]{height:40px;padding:3px}
-  button{background:var(--accent2);color:#fff;border:0;border-radius:9px;padding:10px 16px;font-weight:700;
-       font-size:14px;cursor:pointer}
-  button:hover{filter:brightness(1.08)} button.ghost{background:#0b1322;border:1px solid var(--line)}
-  button.sm{padding:6px 10px;font-size:12px}
-  button.bad{background:#2a1316;border:1px solid #5b2a2f;color:#fca5a5}
-  button:disabled{opacity:.6;cursor:default}
-  .brandcard{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);
-       border-radius:10px;margin-bottom:8px}
-  .brandcard .nm{font-weight:700} .brandcard .u{color:var(--muted);font-size:12px}
-  .pill{font-size:11px;padding:2px 8px;border-radius:99px;background:#0b1322;border:1px solid var(--line);color:var(--muted)}
+  :root{
+    --bg:#F6F7F9;--panel:#fff;--ink:#101423;--muted:#6B7280;--line:#E8EAEF;
+    --side:#0E1118;--side-ink:#C7CBD6;--side-muted:#7A8194;
+    --teal:#0E7490;--teal-br:#1AA8CE;--clay:#C2905A;--ok:#128A5B;--bad:#C2453B;--warn:#B4791F;
+    --display:'Space Grotesk','Inter',system-ui,sans-serif;--sans:'Inter',system-ui,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:var(--sans);background:var(--bg);color:var(--ink);height:100vh;display:flex;overflow:hidden}
+  h1,h2,h3,.dsp{font-family:var(--display);letter-spacing:-.02em}
+  svg{display:block}
+  a{color:inherit;text-decoration:none}
+  :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+  .side{width:244px;background:var(--side);color:var(--side-ink);flex:none;display:flex;flex-direction:column;padding:20px 14px}
+  .brandmark{display:flex;align-items:center;gap:11px;padding:6px 10px 6px}
+  .brandmark svg{width:30px;height:30px}
+  .brandmark .nm{font-family:var(--display);font-weight:700;color:#fff;font-size:18px}
+  .badge-admin{font-size:10px;font-weight:600;color:var(--teal-br);border:1px solid #1d3b44;border-radius:999px;padding:2px 8px;margin-left:auto}
+  .nav{display:flex;flex-direction:column;gap:2px;margin-top:20px}
+  .nav a{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:9px;color:var(--side-ink);font-size:14px;font-weight:500;cursor:pointer}
+  .nav a.on{background:rgba(14,116,144,.22);color:#fff}
+  .nav a:not(.on):hover{background:rgba(255,255,255,.05)}
+  .nav svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
   .spacer{flex:1}
-  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0b1322;border:1px solid var(--line);
-       padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:50}
+  .side .foot{border-top:1px solid rgba(255,255,255,.08);padding-top:12px;margin-top:10px}
+  .side .foot a{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;color:var(--side-muted);font-size:13.5px}
+  .side .foot a:hover{color:#fff;background:rgba(255,255,255,.05)}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .top{height:60px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 28px;flex:none;gap:12px}
+  .top h1{font-size:19px}
+  .top .sp{flex:1}
+  .top .who{font-size:13px;color:var(--muted)}
+  .content{flex:1;overflow:auto;padding:26px 28px 60px}
+  .hide{display:none!important}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:26px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--teal);border-radius:14px;padding:17px 18px}
+  .kpi.clay{border-top-color:var(--clay)}
+  .kpi .k{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:9px}
+  .kpi .v{font-family:var(--display);font-size:27px;font-weight:700;letter-spacing:-.02em}
+  .kpi .s{font-size:12.5px;color:var(--muted);margin-top:5px}
+
+  .cols{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:22px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+  .panel h2{font-size:16px;margin-bottom:3px;position:relative;padding-bottom:9px}
+  .panel h2::after{content:"";position:absolute;left:0;bottom:0;width:26px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--teal),var(--clay))}
+  .panel .psub{font-size:13px;color:var(--muted);margin:10px 0 16px}
+
+  .donutrow{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+  .legend{display:flex;flex-direction:column;gap:9px}
+  .legend .li{display:flex;align-items:center;gap:9px;font-size:13.5px;min-width:150px}
+  .legend .dot{width:11px;height:11px;border-radius:3px;flex:none}
+  .legend .li b{font-family:var(--display)}
+  .legend .li .c{color:var(--muted);margin-left:auto;padding-left:18px}
+
+  .bars{display:flex;flex-direction:column;gap:12px}
+  .barrow{display:grid;grid-template-columns:92px 1fr 74px;align-items:center;gap:12px;font-size:13px}
+  .barrow .nm{font-weight:600;text-transform:capitalize}
+  .bartrack{height:26px;background:#EEF0F3;border-radius:7px;overflow:hidden}
+  .barfill{height:100%;border-radius:7px;background:linear-gradient(90deg,var(--teal),var(--teal-br));min-width:2px}
+  .barrow .amt{text-align:right;font-family:var(--display);font-weight:600}
+
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:0 10px 10px;border-bottom:1px solid var(--line)}
+  td{padding:12px 10px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  .ava{width:30px;height:30px;border-radius:50%;background:#E6EAF0;color:#44506a;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;margin-right:9px}
+  .uname{display:flex;align-items:center}
+  .uname .sub{font-size:12px;color:var(--muted)}
+  select.sel{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;font-family:inherit;background:#fff;color:var(--ink);appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:26px}
+  .pill{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;display:inline-block}
+  .pill.owner{background:#E7F0F3;color:var(--teal)}
+  .pill.editor{background:#EAF3EC;color:var(--ok)}
+  .pill.viewer{background:#F2F3F6;color:var(--muted)}
+  .pill.plan{background:#FBF2E7;color:#9A6B32;text-transform:capitalize}
+  .pill.high{background:#FBE9E7;color:var(--bad)}
+  .pill.medium{background:#FEF3E2;color:var(--warn)}
+  .pill.low{background:#EEF1F4;color:var(--muted)}
+  .pill.st-open{background:#FBE9E7;color:var(--bad)}
+  .pill.st-in_progress{background:#FEF3E2;color:var(--warn)}
+  .pill.st-resolved{background:#EAF3EC;color:var(--ok)}
+  .pill.st-closed{background:#F2F3F6;color:var(--muted)}
+  .linkbtn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;font-family:inherit}
+  .linkbtn:hover{color:var(--bad);border-color:#F0C9C4}
+  .bug-detail{font-size:13px;color:#374151;margin-top:4px;max-width:560px}
+  .empty{color:var(--muted);font-size:14px;padding:30px 0;text-align:center}
+  .block{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+  .block .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:34px;max-width:420px;text-align:center;box-shadow:0 10px 40px rgba(16,20,35,.1)}
+  .block svg{width:40px;height:40px;margin:0 auto 14px}
+  .block h2{font-size:20px;margin-bottom:8px}
+  .block p{font-size:14px;color:var(--muted);margin-bottom:18px}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;padding:10px 18px;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;background:var(--teal);color:#fff}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#101423;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
   .toast.show{opacity:1}
-  .chip{display:inline-flex;align-items:center;gap:6px;margin:0 8px 8px 0;font-size:13px}
-  .results{white-space:pre-wrap;font-size:13px}
-  .variant{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
-  .variant b{color:#fff} .variant .meta{color:var(--muted);font-size:12px}
-  .muted{color:var(--muted)} a{color:var(--accent)}
-  /* build-from-url hero */
-  .buildrow{display:flex;gap:10px;align-items:stretch}
-  .buildrow input{font-size:16px;padding:12px 14px}
-  #buildBtn{white-space:nowrap;background:linear-gradient(135deg,#6366f1,#22d3ee)}
-  .steps{margin-top:14px;display:none}
-  .steps.on{display:block}
-  .step{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);padding:3px 0}
-  .step .dot{width:9px;height:9px;border-radius:99px;background:#334155;flex:none}
-  .step.run .dot{background:var(--accent);animation:pulse 1s infinite}
-  .step.done{color:var(--fg)} .step.done .dot{background:var(--ok)}
-  @keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
-  .aifilled{display:none;align-items:center;gap:8px;margin:0 0 6px;font-size:13px;color:var(--ok)}
-  .aifilled.on{display:flex}
-  .swatches{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
-  .sw{border:1px solid var(--line);border-radius:10px;overflow:hidden;width:112px}
-  .sw .chipc{height:46px} .sw .lab{font-size:11px;padding:5px 7px;display:flex;justify-content:space-between;background:#0b1322}
-  .sw .lab .r{color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-  .logowrap{display:flex;align-items:center;gap:12px;margin-top:10px}
-  .logowrap img{max-height:52px;background:#fff;border-radius:8px;padding:6px}
-  @media(max-width:640px){.row,.row3,.colors{grid-template-columns:1fr 1fr}.buildrow{flex-direction:column}}
+  @media(max-width:860px){.kpis{grid-template-columns:1fr 1fr}.cols{grid-template-columns:1fr}.side{display:none}}
 </style>
 </head>
 <body>
-  <h1>AdPilot <span class="muted" style="font-weight:400">· admin</span></h1>
-  <p class="sub">Paste your website. AdPilot reads it like your marketing team and builds the brand — colours, logo, positioning, copy and branded ad images. Review, then generate.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="apTeal" x1="16" y1="4" x2="22" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1AA8CE"/><stop offset="1" stop-color="#0B6378"/></linearGradient>
+  <linearGradient id="apClay" x1="42" y1="4" x2="48" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E0B079"/><stop offset="1" stop-color="#B6814B"/></linearGradient>
+  <symbol id="apmark" viewBox="0 0 64 64"><polygon points="32,4 9,58 32,45.5" fill="url(#apTeal)"/><polygon points="32,4 55,58 32,45.5" fill="url(#apClay)"/><polygon points="32,4 32,45.5 26.5,49.6" fill="#fff" opacity=".17"/></symbol>
+</defs></svg>
 
-  <!-- SETTINGS / API KEYS ----------------------------------------------- -->
-  <div class="panel">
-    <h2 style="margin-top:0">API keys &amp; settings</h2>
-    <p class="muted" style="margin:0 0 4px;font-size:13px">
-      Paste any one key to switch from built-in template copy to real AI. The same key also
-      powers the pictures and video (one OpenAI <i>or</i> one Google key covers all three).
-      Keys are saved in your private Convex database and used only on the server — they are
-      never shown back to the browser in full.
-    </p>
-    <div id="keyRows"><span class="muted">Loading…</span></div>
-    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <button onclick="saveSettings()" id="keysBtn">Save keys</button>
-      <button class="ghost" onclick="testKeys()" id="testBtn">Test my keys</button>
-      <span class="muted" id="keysStatus"></span>
+<aside class="side">
+  <div class="brandmark"><svg viewBox="0 0 64 64"><use href="#apmark"/></svg><span class="nm">AdPilot</span><span class="badge-admin">Admin</span></div>
+  <nav class="nav">
+    <a data-view="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>
+    <a data-view="users"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 4a3 3 0 0 1 0 6M22 20c0-2.5-1.3-4-3.5-4.6"/></svg>Users &amp; teams</a>
+    <a data-view="subs"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/></svg>Subscriptions</a>
+    <a data-view="revenue"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 16v-5M13 16V8M18 16v-7"/></svg>Revenue</a>
+    <a data-view="bugs"><svg viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="11" rx="5"/><path d="M12 8V5M9 5l-2-2M15 5l2-2M7 12H3M21 12h-4M7 16l-3 2M17 16l3 2"/></svg>Bug reports <span id="bugDot" style="margin-left:auto"></span></a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="foot">
+    <a href="/app"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8"><path d="M5 3l14 9-14 9z"/></svg>Open the Studio</a>
+    <a onclick="logout()"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8"><path d="M16 17l5-5-5-5M21 12H9M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7"/></svg>Sign out</a>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="top"><h1 id="pageTitle">Overview</h1><div class="sp"></div><div class="who" id="whoAmI"></div></div>
+
+  <div class="content" id="v-overview">
+    <div class="kpis" id="kpis"></div>
+    <div class="cols">
+      <div class="panel"><h2>Revenue by plan</h2><div class="psub">Monthly recurring revenue, net of VAT.</div><div class="bars" id="revBars"></div></div>
+      <div class="panel"><h2>Plan mix</h2><div class="psub">Workspaces on each plan.</div><div class="donutrow"><div id="donut"></div><div class="legend" id="planLegend"></div></div></div>
     </div>
-    <div id="keyTest" style="margin-top:10px"></div>
+    <div class="panel"><h2>Latest bug reports</h2><div class="psub">Newest first — triage in Bug reports.</div><div id="recentBugs"></div></div>
   </div>
 
-  <!-- BUILD FROM URL — the hero action ---------------------------------- -->
-  <div class="panel hero">
-    <h2 style="margin-top:0" id="formTitle">Build a brand from your website</h2>
-    <p class="muted" style="margin:0 0 12px;font-size:13px">
-      One step. Paste the URL and AdPilot fills everything below for you —
-      real brand colours, logo, what you do, who it's for, your value props and copywriter notes.
-    </p>
-    <div class="buildrow">
-      <input id="f_url" placeholder="https://your-company.com" onkeydown="if(event.key==='Enter')autofill()">
-      <button onclick="autofill()" id="buildBtn">✨ Analyze &amp; build</button>
-    </div>
-    <div class="steps" id="buildSteps">
-      <div class="step" data-step="fetch"><span class="dot"></span>Reading the website</div>
-      <div class="step" data-step="brand"><span class="dot"></span>Extracting brand colours &amp; logo</div>
-      <div class="step" data-step="brief"><span class="dot"></span>Writing your brand brief (what you do, audience, value props, notes)</div>
-      <div class="step" data-step="done"><span class="dot"></span>Done — review below</div>
-    </div>
-  </div>
-
-  <!-- BRAND DETAILS (AI-filled, editable) ------------------------------- -->
-  <div class="panel">
-    <div class="aifilled" id="aiFilled"><span>✨</span><span id="aiFilledMsg">AdPilot read your site and filled this in. Edit anything, then Save.</span></div>
-    <h2 style="margin-top:0">Brand details <span class="muted" style="font-weight:400;font-size:13px;text-transform:none;letter-spacing:0">— edit anything</span></h2>
-    <label>Project name *</label>
-    <input id="f_name" placeholder="Filled from your site — or type it in">
-
-    <label>Brand colours <span class="muted" style="text-transform:none;letter-spacing:0">— read from your site's design</span></label>
-    <div class="swatches" id="colorSwatches"></div>
-    <div class="colors">
-      <div><span class="muted" style="font-size:11px">primary</span><input type="color" id="c_primary" value="#6366f1" oninput="renderSwatches()"></div>
-      <div><span class="muted" style="font-size:11px">accent</span><input type="color" id="c_accent" value="#22d3ee" oninput="renderSwatches()"></div>
-      <div><span class="muted" style="font-size:11px">background</span><input type="color" id="c_bg" value="#0b1120" oninput="renderSwatches()"></div>
-      <div><span class="muted" style="font-size:11px">text</span><input type="color" id="c_fg" value="#ffffff" oninput="renderSwatches()"></div>
-    </div>
-
-    <div class="row">
-      <div><label>Logo</label><input id="f_logo" placeholder="https://…/logo.png"></div>
-      <div><label>Brand tone (comma)</label><input id="f_tone" placeholder="confident, warm, expert"></div>
-    </div>
-    <div id="logoPrev"></div>
-
-    <label>Tagline</label><input id="f_tagline" placeholder="Short line">
-    <label>Description — what the company does</label><textarea id="f_description" placeholder="Filled by the AI from your site"></textarea>
-    <label>Target audience</label><input id="f_audience" placeholder="Who it's for">
-    <div class="row">
-      <div><label>Value propositions (one per line)</label><textarea id="f_valueprops"></textarea></div>
-      <div><label>Products / services (one per line)</label><textarea id="f_products"></textarea></div>
-    </div>
-    <label>Notes for the copywriter</label><textarea id="f_notes" placeholder="What to emphasize, proof points, offers, words to avoid"></textarea>
-    <div class="row3">
-      <div><label>Languages (comma)</label><input id="f_languages" placeholder="en, ro"></div>
-      <div><label>Default call-to-action</label><input id="f_cta" placeholder="Learn more"></div>
-      <div><label>Currency</label><input id="f_currency" placeholder="EUR"></div>
-    </div>
-    <label>Landing URL (optional)</label><input id="f_landing" placeholder="https://…">
-    <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
-      <button onclick="saveBrand()" id="saveBtn">Save project</button>
-      <button class="ghost" onclick="resetForm()">Clear</button>
-      <span class="muted" id="editHint"></span>
+  <div class="content hide" id="v-users">
+    <div class="panel"><h2>Users &amp; teams</h2><div class="psub">Owners manage everything; editors generate and manage brands; viewers are read-only. Change a role from the dropdown.</div>
+      <div id="usersTable"></div>
     </div>
   </div>
 
-  <!-- PROJECTS ---------------------------------------------------------- -->
-  <h2>Your projects</h2>
-  <div class="panel" id="brandList"><span class="muted">Loading…</span></div>
-
-  <!-- GENERATE ---------------------------------------------------------- -->
-  <h2>Generate ads</h2>
-  <div class="panel">
-    <div class="row">
-      <div><label>Project</label><select id="g_brand"></select></div>
-      <div><label>Objective</label>
-        <select id="g_objective">
-          <option>traffic</option><option>leads</option><option>sales</option>
-          <option>subscriptions</option><option>awareness</option><option>engagement</option>
-        </select>
-      </div>
+  <div class="content hide" id="v-subs">
+    <div class="kpis" id="subKpis"></div>
+    <div class="panel"><h2>Plans &amp; pricing</h2><div class="psub">The live plan ladder. Net prices, ex-VAT; credits are the monthly allowance (1 credit = 1 image, a 15s video = 50 credits).</div>
+      <div id="plansTable"></div>
     </div>
-    <label>Platforms</label>
-    <div id="g_platforms"></div>
-    <div style="margin-top:12px"><button onclick="generate()" id="genBtn">Generate ads</button>
-      <span class="muted" style="margin-left:8px">real AI photo (gpt-image-1) when your OpenAI key is set, branded graphic otherwise</span></div>
-    <div id="g_results" class="results" style="margin-top:14px"></div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="content hide" id="v-revenue">
+    <div class="kpis" id="revKpis"></div>
+    <div class="cols">
+      <div class="panel"><h2>MRR by plan</h2><div class="psub">Each plan's monthly contribution.</div><div class="bars" id="revBars2"></div></div>
+      <div class="panel"><h2>Credits</h2><div class="psub">Consumed against the included allowance this cycle.</div><div id="creditMeter"></div></div>
+    </div>
+  </div>
+
+  <div class="content hide" id="v-bugs">
+    <div class="kpis" id="bugKpis"></div>
+    <div class="panel"><h2>Bug reports</h2><div class="psub">Reports from across the platform. Set a status to triage.</div>
+      <div id="bugsList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="block hide" id="block">
+  <div class="card">
+    <svg viewBox="0 0 64 64"><use href="#apmark"/></svg>
+    <h2>Admin access only</h2>
+    <p id="blockMsg">This is the AdPilot platform console. Sign in as an owner to continue.</p>
+    <a class="btn" href="/app">Go to the Studio</a>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
 
 <script>
-const PLATFORMS = ["meta","google","tiktok","linkedin","x","reddit"];
-let editingSlug = null;
-
-function toast(msg, bad){ const t=document.getElementById('toast'); t.textContent=msg;
-  t.style.borderColor = bad ? 'var(--bad)' : 'var(--line)'; t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'), 2600); }
-
-async function api(path, method='GET', body){
-  const opt={method, headers:{'content-type':'application/json'}};
-  if(body) opt.body=JSON.stringify(body);
-  const r=await fetch(path, opt);
-  if(!r.ok){ let t; try{ const j=await r.json(); t=j.detail||JSON.stringify(j);}catch(_){ t=await r.text(); } throw new Error(t||r.status); }
-  return r.status===204 ? null : r.json();
+const PLAN_COLORS={trial:'#9AA3B2',starter:'#1AA8CE',growth:'#0E7490',pro:'#C2905A',scale:'#8E5F2E',owner:'#44506a'};
+function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function eur(n){return '€'+Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0});}
+function initials(n){return (n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();}
+function toast(m,bad){const t=document.getElementById('toast');t.textContent=m;t.style.background=bad?'#C2453B':'#101423';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400);}
+async function api(path,method='GET',body){
+  const o={method,headers:{'content-type':'application/json'}};if(body)o.body=JSON.stringify(body);
+  const r=await fetch(path,o);
+  if(!r.ok){let t;try{const j=await r.json();t=j.detail||JSON.stringify(j);}catch(_){t=await r.text();}throw new Error(t||r.status);}
+  return r.status===204?null:r.json();
 }
-const lines = el => document.getElementById(el).value.split('\n').map(s=>s.trim()).filter(Boolean);
-const csv   = el => document.getElementById(el).value.split(',').map(s=>s.trim()).filter(Boolean);
-const val   = el => document.getElementById(el).value.trim();
+let OV=null, ME=null;
 
-function body(){
-  return {
-    name: val('f_name'), url: val('f_url')||null,
-    tagline: val('f_tagline')||null, description: val('f_description')||null,
-    audience: val('f_audience')||null,
-    value_props: lines('f_valueprops'), products: lines('f_products'),
-    languages: csv('f_languages'), default_cta: val('f_cta')||null,
-    default_landing_url: val('f_landing')||null, currency: val('f_currency')||null,
-    notes: val('f_notes')||null,
-    logo_url: val('f_logo')||null,
-    tone: csv('f_tone'),
-    colors: [
-      {hex: val('c_primary'), role:'primary'}, {hex: val('c_accent'), role:'accent'},
-      {hex: val('c_bg'), role:'bg'}, {hex: val('c_fg'), role:'fg'},
-    ],
-  };
+document.querySelectorAll('.nav a').forEach(a=>a.onclick=()=>show(a.dataset.view));
+function show(v){
+  document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.view===v));
+  ['overview','users','subs','revenue','bugs'].forEach(n=>document.getElementById('v-'+n).classList.toggle('hide',n!==v));
+  document.getElementById('pageTitle').textContent={overview:'Overview',users:'Users & teams',subs:'Subscriptions',revenue:'Revenue',bugs:'Bug reports'}[v];
+  if(v==='users')loadUsers();
+  if(v==='subs')loadSubs();
+  if(v==='revenue')loadRevenue();
+  if(v==='bugs')loadBugs();
 }
-function renderSwatches(){
-  const roles=[['c_primary','primary'],['c_accent','accent'],['c_bg','bg'],['c_fg','text']];
-  document.getElementById('colorSwatches').innerHTML = roles.map(([id,r])=>{
-    const hex=document.getElementById(id).value;
-    return `<div class="sw"><div class="chipc" style="background:${hex}"></div>
-      <div class="lab"><span>${hex}</span><span class="r">${r}</span></div></div>`;
-  }).join('');
-}
-function fill(b){
-  document.getElementById('f_name').value=b.name||'';
-  document.getElementById('f_url').value=b.url||'';
-  document.getElementById('f_tagline').value=b.tagline||'';
-  document.getElementById('f_description').value=b.description||'';
-  document.getElementById('f_audience').value=b.audience||'';
-  document.getElementById('f_valueprops').value=(b.value_props||[]).join('\n');
-  document.getElementById('f_products').value=(b.products||[]).join('\n');
-  document.getElementById('f_languages').value=(b.languages||[]).join(', ');
-  document.getElementById('f_cta').value=b.default_cta||'';
-  document.getElementById('f_currency').value=b.currency||'';
-  document.getElementById('f_landing').value=b.default_landing_url||'';
-  document.getElementById('f_notes').value=b.notes||'';
-  document.getElementById('f_logo').value=b.logo_url||'';
-  document.getElementById('f_tone').value=(b.tone||[]).join(', ');
-  document.getElementById('logoPrev').innerHTML = b.logo_url
-    ? `<div class="logowrap"><img src="${b.logo_url}" alt="logo"><span class="muted" style="font-size:12px">logo read from your site</span></div>` : '';
-  const byRole={}; (b.colors||[]).forEach(c=>byRole[c.role]=c.hex);
-  if(byRole.primary) document.getElementById('c_primary').value=byRole.primary;
-  if(byRole.accent) document.getElementById('c_accent').value=byRole.accent;
-  if(byRole.bg) document.getElementById('c_bg').value=byRole.bg;
-  if(byRole.fg) document.getElementById('c_fg').value=byRole.fg;
-  renderSwatches();
-}
-function resetForm(){ editingSlug=null; document.querySelectorAll('input,textarea').forEach(e=>{if(e.type!=='color')e.value='';});
-  document.getElementById('formTitle').textContent='Build a brand from your website';
-  document.getElementById('aiFilled').classList.remove('on');
-  document.getElementById('buildSteps').classList.remove('on');
-  document.getElementById('logoPrev').innerHTML='';
-  document.getElementById('editHint').textContent=''; document.getElementById('saveBtn').textContent='Save project';
-  renderSwatches(); }
 
-function setStep(name, state){ const el=document.querySelector(`.step[data-step="${name}"]`);
-  if(el){ el.classList.remove('run','done'); if(state) el.classList.add(state); } }
+function kpi(k,v,s,cls){return `<div class="kpi ${cls||''}"><div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div><div class="s">${esc(s||'')}</div></div>`;}
 
-async function autofill(){
-  const url=val('f_url'); if(!url){ toast('Paste your website URL first', true); return; }
-  const btn=document.getElementById('buildBtn'); btn.disabled=true; btn.textContent='Working…';
-  const steps=document.getElementById('buildSteps'); steps.classList.add('on');
-  ['fetch','brand','brief','done'].forEach(s=>setStep(s,''));
-  setStep('fetch','run');
-  // staged visual progress while the single request runs
-  const t1=setTimeout(()=>{setStep('fetch','done');setStep('brand','run');},700);
-  const t2=setTimeout(()=>{setStep('brand','done');setStep('brief','run');},1500);
+async function loadOverview(){
+  OV=await api('/admin/api/overview');
+  const u=OV.users,a=OV.accounts,r=OV.revenue,b=OV.bugs;
+  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
+  document.getElementById('kpis').innerHTML=
+    kpi('Monthly revenue',eur(r.mrr_eur),'MRR, net of VAT')
+   +kpi('Active subscriptions',paid,(a.total||0)+' workspaces total')
+   +kpi('Users',u.total,`${u.by_role.owner} owner · ${u.by_role.editor} editor · ${u.by_role.viewer} viewer`)
+   +kpi('Open bugs',b.open,(b.total||0)+' reported in total',b.open>0?'clay':'');
+  renderRevBars('revBars',a);
+  renderDonut(a.by_plan||{});
+  renderBugDot(b.open);
+  try{const bl=await api('/admin/api/bugs');renderRecentBugs((bl.bugs||[]).slice(0,5));}catch(e){}
+}
+function renderRevBars(id,a){
+  const prices=OV.plan_prices||{};
+  const rows=Object.entries(a.by_plan||{}).map(([plan,n])=>({plan,n,mrr:(prices[plan]||0)*n}))
+    .filter(x=>x.mrr>0).sort((x,y)=>y.mrr-x.mrr);
+  const max=Math.max(1,...rows.map(x=>x.mrr));
+  const el=document.getElementById(id); if(!el)return;
+  el.innerHTML=rows.length?rows.map(x=>`<div class="barrow"><span class="nm">${esc(x.plan)}</span><div class="bartrack"><div class="barfill" style="width:${Math.round(x.mrr/max*100)}%;background:linear-gradient(90deg,${PLAN_COLORS[x.plan]||'#0E7490'},${PLAN_COLORS[x.plan]||'#1AA8CE'})"></div></div><span class="amt">${eur(x.mrr)}</span></div>`).join('')
+    :'<div class="empty">No paid subscriptions yet.</div>';
+}
+function renderDonut(byPlan){
+  const entries=Object.entries(byPlan).filter(([,n])=>n>0);
+  const total=entries.reduce((s,[,n])=>s+n,0)||1;
+  const R=52,C=2*Math.PI*R; let off=0;
+  const segs=entries.map(([plan,n])=>{const len=n/total*C;const s=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${PLAN_COLORS[plan]||'#0E7490'}" stroke-width="20" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;off+=len;return s;}).join('');
+  document.getElementById('donut').innerHTML=`<svg width="140" height="140" viewBox="0 0 140 140">${segs||`<circle r="52" cx="70" cy="70" fill="none" stroke="#EEF0F3" stroke-width="20"/>`}<text x="70" y="66" text-anchor="middle" font-family="Space Grotesk" font-size="26" font-weight="700" fill="#101423">${total}</text><text x="70" y="84" text-anchor="middle" font-size="11" fill="#6B7280">workspaces</text></svg>`;
+  document.getElementById('planLegend').innerHTML=entries.map(([plan,n])=>`<div class="li"><span class="dot" style="background:${PLAN_COLORS[plan]||'#0E7490'}"></span><b style="text-transform:capitalize">${esc(plan)}</b><span class="c">${n}</span></div>`).join('')||'<div class="empty">No accounts.</div>';
+}
+function renderBugDot(open){
+  document.getElementById('bugDot').innerHTML=open>0?`<span style="background:#C2453B;color:#fff;font-size:10px;font-weight:700;border-radius:999px;padding:1px 7px">${open}</span>`:'';
+}
+function renderRecentBugs(bugs){
+  const el=document.getElementById('recentBugs');
+  if(!bugs.length){el.innerHTML='<div class="empty">No bug reports yet.</div>';return;}
+  el.innerHTML='<table><thead><tr><th>Report</th><th>Severity</th><th>Status</th><th>Reporter</th><th>When</th></tr></thead><tbody>'+
+    bugs.map(b=>`<tr><td><b>${esc(b.title)}</b></td><td><span class="pill ${esc(b.severity)}">${esc(b.severity)}</span></td><td><span class="pill st-${esc(b.status)}">${esc((b.status||'').replace('_',' '))}</span></td><td>${esc(b.reporter_name||b.reporter_email||'—')}</td><td>${fmtDate(b.created_at)}</td></tr>`).join('')
+    +'</tbody></table>';
+}
+function fmtDate(s){try{return new Date(s).toLocaleDateString(undefined,{month:'short',day:'numeric'});}catch(_){return '';}}
+
+async function loadUsers(){
+  const el=document.getElementById('usersTable');el.innerHTML='<div class="empty">Loading…</div>';
   try{
-    const b=await api('/brands/extract','POST',{url});
-    clearTimeout(t1); clearTimeout(t2);
-    setStep('fetch','done'); setStep('brand','done'); setStep('brief','done'); setStep('done','done');
-    fill(b);
-    const found=[]; if((b.colors||[]).length) found.push('colours'); if(b.logo_url) found.push('logo');
-    if(b.description) found.push('description'); if((b.value_props||[]).length) found.push((b.value_props.length)+' value props');
-    if((b.products||[]).length) found.push((b.products.length)+' products'); if(b.notes) found.push('copywriter notes');
-    document.getElementById('aiFilledMsg').textContent =
-      'AdPilot built your brand: '+found.join(', ')+'. Edit anything, then Save.';
-    document.getElementById('aiFilled').classList.add('on');
-    toast('Brand built ✓ — review & save');
-    document.getElementById('f_name').scrollIntoView({behavior:'smooth',block:'center'});
-  }catch(e){
-    clearTimeout(t1); clearTimeout(t2); steps.classList.remove('on');
-    toast('Could not read that site: '+e.message, true);
-  }finally{ btn.disabled=false; btn.innerHTML='✨ Analyze &amp; build'; }
+    const r=await api('/admin/api/users');const us=r.users||[];
+    if(!us.length){el.innerHTML='<div class="empty">No users yet.</div>';return;}
+    el.innerHTML='<table><thead><tr><th>User</th><th>Role</th><th>Plan</th><th>Joined</th><th></th></tr></thead><tbody>'+
+      us.map(u=>`<tr>
+        <td><div class="uname"><span class="ava">${esc(initials(u.name||u.email))}</span><div><div><b>${esc(u.name||u.email)}</b>${u.id===(ME&&ME.id)?' <span class="pill owner" style="margin-left:4px">you</span>':''}</div><div class="sub">${esc(u.email)}</div></div></div></td>
+        <td><select class="sel" onchange="setRole('${esc(u.id)}',this.value)">${['viewer','editor','owner'].map(x=>`<option value="${x}"${u.role===x?' selected':''}>${x}</option>`).join('')}</select></td>
+        <td>${u.plan?`<span class="pill plan">${esc(u.plan)}</span>`:'<span class="sub">—</span>'}</td>
+        <td class="sub">${fmtDate(u.created_at)}</td>
+        <td style="text-align:right">${u.id===(ME&&ME.id)?'':`<button class="linkbtn" onclick="removeUser('${esc(u.id)}','${esc((u.name||u.email).replace(/'/g,''))}')">Remove</button>`}</td>
+      </tr>`).join('')+'</tbody></table>';
+  }catch(e){el.innerHTML='<div class="empty">Could not load users.</div>';}
 }
-async function saveBrand(){
-  if(!val('f_name')){ toast('Project name is required — run Analyze or type one', true); return; }
+async function setRole(id,role){try{await api('/auth/users/'+id+'/role','POST',{role});toast('Role updated');loadUsers();}catch(e){toast(e.message,true);}}
+async function removeUser(id,name){if(!confirm('Remove '+name+'? They lose access immediately.'))return;try{await api('/auth/users/'+id,'DELETE');toast('User removed');loadUsers();loadOverview();}catch(e){toast(e.message,true);}}
+
+async function loadSubs(){
+  if(!OV)OV=await api('/admin/api/overview');
+  const a=OV.accounts;
+  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
+  document.getElementById('subKpis').innerHTML=
+    kpi('Workspaces',a.total,'across all plans')
+   +kpi('Paying',paid,'on a paid plan')
+   +kpi('Trial',(a.by_plan||{}).trial||0,'on the free trial')
+   +kpi('MRR',eur(OV.revenue.mrr_eur),'net of VAT','clay');
   try{
-    if(editingSlug){ await api('/brands/'+editingSlug,'PUT', body()); }
-    else{ await api('/brands','POST', body()); }
-    toast('Saved ✓'); resetForm(); await loadBrands();
-  }catch(e){ toast('Save failed: '+e.message, true); }
-}
-async function editBrand(slug){
-  const b=await api('/brands/'+slug); fill(b); editingSlug=slug;
-  document.getElementById('formTitle').textContent='Edit: '+b.name;
-  document.getElementById('editHint').textContent='editing '+slug;
-  document.getElementById('saveBtn').textContent='Update project';
-  window.scrollTo({top:0,behavior:'smooth'});
-}
-async function delBrand(slug){
-  if(!confirm('Delete project "'+slug+'"?')) return;
-  try{ await api('/brands/'+slug,'DELETE'); toast('Deleted'); await loadBrands(); }
-  catch(e){ toast('Delete failed', true); }
-}
-async function loadBrands(){
-  const list=document.getElementById('brandList'); const sel=document.getElementById('g_brand');
-  try{
-    const bs=await api('/brands');
-    if(!bs.length){ list.innerHTML='<span class="muted">No projects yet — paste a URL above and hit Analyze &amp; build.</span>'; }
-    else{
-      list.innerHTML = bs.map(b=>`<div class="brandcard">
-        <div><div class="nm">${b.name}</div><div class="u">${b.url||'<span class=muted>no website</span>'} · <span class="pill">${b.slug}</span></div></div>
-        <div class="spacer"></div>
-        <button class="ghost sm" onclick="editBrand('${b.slug}')">Edit</button>
-        <button class="bad sm" onclick="delBrand('${b.slug}')">Delete</button>
-      </div>`).join('');
-    }
-    sel.innerHTML = bs.map(b=>`<option value="${b.slug}">${b.name}</option>`).join('');
-  }catch(e){ list.innerHTML='<span class="muted">Could not load projects.</span>'; }
-}
-async function generate(){
-  const brand=document.getElementById('g_brand').value;
-  const objective=document.getElementById('g_objective').value;
-  const platforms=PLATFORMS.filter(p=>document.getElementById('cb_'+p).checked);
-  if(!brand){ toast('Add a project first', true); return; }
-  if(!platforms.length){ toast('Pick at least one platform', true); return; }
-  const out=document.getElementById('g_results'); out.textContent='Generating…';
-  try{
-    out.textContent='Generating copy + AI photos… (real AI images can take ~30s)';
-    const r=await api('/generate','POST',{brand, platforms, objective, n_variants:2, want_images:true});
-    out.innerHTML = r.variants.map(v=>{
-      const c=v.ad_copy, src=(c.extra&&c.extra.source)||'offline';
-      const prov=(c.extra&&c.extra.llm_provider)||'';
-      const img=(c.extra&&c.extra.image)||'';
-      const imgsrc=(c.extra&&c.extra.image_source)||'';
-      const imgerr=(c.extra&&c.extra.image_error)||'';
-      const badge = src==='llm'
-        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">AI copy${prov?' · '+prov:''}</span>`
-        : `<span class="pill">template copy</span>`;
-      const imglabel = {openai:'AI photo · GPT Image 2', google:'AI photo · Nano Banana'}[imgsrc] || (imgsrc?'branded graphic':'');
-      const imgbadge = !imglabel ? ''
-        : (imgsrc==='openai'||imgsrc==='google'
-            ? `<span class="pill" style="color:var(--ok);border-color:#14532d">${imglabel}</span>`
-            : `<span class="pill">${imglabel}</span>`);
-      const cost=(c.extra&&c.extra.image_cost_usd);
-      const costbadge=(cost!=null&&cost>0)?`<span class="pill">~$${cost}/image</span>`:'';
-      return `<div class="variant">
-        <div class="meta">${v.platform} · variant ${c.variant} · ${c.angle} ${badge} ${imgbadge} ${costbadge}</div>
-        ${img?`<img src="${img}" alt="ad" style="width:100%;max-width:420px;border-radius:10px;margin:10px 0;display:block">`:''}
-        ${imgerr?`<div class="meta" style="color:#fca5a5">AI image note: ${imgerr}</div>`:''}
-        <b>${c.headline}</b><br>${c.primary_text}<br>
-        ${c.description?`<span class="meta">${c.description}</span><br>`:''}
-        <span class="meta">CTA: ${c.cta}</span></div>`;
-    }).join('');
-  }catch(e){ out.textContent='Generation failed: '+e.message; }
+    const p=await api('/plans');const rows=p.plans||[];
+    document.getElementById('plansTable').innerHTML='<table><thead><tr><th>Plan</th><th>Price / mo</th><th>Credits</th><th>Images</th><th>Videos</th><th>Brands</th><th>On this plan</th></tr></thead><tbody>'+
+      rows.map(pl=>`<tr>
+        <td><b style="text-transform:capitalize">${esc(pl.plan)}</b></td>
+        <td><b class="dsp">€${esc(pl.price_net_eur)}</b> <span class="sub" style="color:var(--muted)">(€${esc(pl.price_gross_eur)} incl.)</span></td>
+        <td>${esc(pl.credits)}</td><td>${esc(pl.images)}</td><td>${pl.videos<0?'∞':esc(pl.videos)}</td>
+        <td>${pl.brands<0?'∞':esc(pl.brands)}</td>
+        <td><span class="pill plan">${(a.by_plan||{})[pl.plan]||0}</span></td>
+      </tr>`).join('')+'</tbody></table>';
+  }catch(e){document.getElementById('plansTable').innerHTML='<div class="empty">Could not load plans.</div>';}
 }
 
-async function loadSettings(){
-  const box=document.getElementById('keyRows');
-  try{
-    const s=await api('/settings');
-    box.innerHTML = Object.entries(s.keys).map(([k,info])=>`
-      <label>${info.label} ${info.set
-        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">set · ${info.hint}</span>`
-        : `<span class="pill">not set</span>`}</label>
-      <input type="password" id="k_${k}" autocomplete="off"
-        placeholder="${info.set?'•••••• (leave blank to keep)':'paste key…'}">`).join('');
-    document.getElementById('keysStatus').textContent =
-      s.has_ai_key ? 'AI is ON — generation uses your key(s).' : 'No key yet — copy runs in template mode.';
-  }catch(e){ box.innerHTML='<span class="muted">Could not load settings.</span>'; }
-}
-async function saveSettings(){
-  const payload={};
-  document.querySelectorAll('[id^="k_"]').forEach(i=>{ const v=i.value.trim(); if(v) payload[i.id.slice(2)]=v; });
-  if(!Object.keys(payload).length){ toast('Paste a key first', true); return; }
-  try{ const r=await api('/settings','POST',payload);
-    toast('Saved ✓ '+(r.saved.join(', ')||'')); await loadSettings(); }
-  catch(e){ toast('Save failed: '+e.message, true); }
-}
-async function testKeys(){
-  const box=document.getElementById('keyTest');
-  box.innerHTML='<span class="muted">Testing your keys live — calling each provider… (a few seconds)</span>';
-  try{
-    const r=await api('/diag/llm');
-    const copy=r.copy||{}, img=r.image||{};
-    let html='';
-    if(copy.status==='no_key'){ html+='<div class="muted">'+(copy.detail||'No AI key set.')+'</div>'; }
-    else{
-      html+='<div style="margin-bottom:4px"><b>Copy (text):</b> '+(copy.working
-        ? `<span class="pill" style="color:var(--ok);border-color:#14532d">working · ${copy.working}</span>`
-        : `<span class="pill" style="color:#fca5a5;border-color:#5b2a2f">none working</span>`)+'</div>';
-      (copy.providers||[]).forEach(p=>{
-        html+=`<div class="meta" style="margin:2px 0">${p.ok?'✅':'❌'} ${p.provider} (${p.model})`+
-              (p.error?` — <span style="color:#fca5a5">${p.error}</span>`:'')+'</div>';
-      });
-    }
-    html+='<div style="margin-top:8px"><b>AI photos:</b> '+(img.ready
-      ? `<span class="pill" style="color:var(--ok);border-color:#14532d">ready · ${img.model||'gpt-image-1'}</span>`
-      : `<span class="pill">off — paste an OpenAI key</span>`)+'</div>';
-    box.innerHTML=html;
-  }catch(e){ box.innerHTML='<span style="color:#fca5a5">Test failed: '+e.message+'</span>'; }
+async function loadRevenue(){
+  if(!OV)OV=await api('/admin/api/overview');
+  const r=OV.revenue,c=OV.credits;
+  document.getElementById('revKpis').innerHTML=
+    kpi('MRR',eur(r.mrr_eur),'monthly recurring, net')
+   +kpi('ARR',eur(r.arr_eur),'annual run-rate','clay')
+   +kpi('Top-up revenue',eur(r.topup_eur),'credits purchased')
+   +kpi('Consumed value',eur(r.consumed_value_eur),'retail value of credits used');
+  renderRevBars('revBars2',OV.accounts);
+  const inc=c.included||0,used=c.used||0,pct=inc?Math.min(100,Math.round(used/inc*100)):0;
+  document.getElementById('creditMeter').innerHTML=
+    `<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;color:var(--muted)"><span>${used.toLocaleString()} used</span><span>${inc.toLocaleString()} included</span></div>
+     <div class="bartrack" style="height:30px"><div class="barfill" style="width:${pct}%"></div></div>
+     <div style="margin-top:14px;font-size:13.5px;color:var(--muted)">${(c.purchased||0).toLocaleString()} credits purchased as top-ups.</div>`;
 }
 
-// init platform checkboxes
-document.getElementById('g_platforms').innerHTML = PLATFORMS.map(p=>
-  `<label class="chip"><input type="checkbox" id="cb_${p}" ${['meta','linkedin'].includes(p)?'checked':''} style="width:auto"> ${p}</label>`).join('');
-renderSwatches();
-loadSettings();
-loadBrands();
+async function loadBugs(){
+  const el=document.getElementById('bugsList');el.innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const r=await api('/admin/api/bugs');const bugs=r.bugs||[],c=r.counts||{};
+    document.getElementById('bugKpis').innerHTML=
+      kpi('Open',c.open||0,'awaiting triage',(c.open||0)>0?'clay':'')
+     +kpi('High severity',(c.by_severity||{}).high||0,'need attention')
+     +kpi('Resolved',(c.by_status||{}).resolved||0,'fixed')
+     +kpi('Total',c.total||0,'all time');
+    if(!bugs.length){el.innerHTML='<div class="empty">No bug reports yet. When a user reports a problem it appears here.</div>';return;}
+    el.innerHTML='<table><thead><tr><th>Report</th><th>Area</th><th>Severity</th><th>Status</th><th>Reporter</th><th>When</th></tr></thead><tbody>'+
+      bugs.map(b=>`<tr>
+        <td style="max-width:360px"><b>${esc(b.title)}</b>${b.detail?`<div class="bug-detail">${esc(b.detail)}</div>`:''}</td>
+        <td class="sub" style="color:var(--muted)">${esc(b.area||'—')}</td>
+        <td><span class="pill ${esc(b.severity)}">${esc(b.severity)}</span></td>
+        <td><select class="sel" onchange="setBug('${esc(b.id)}',this.value)">${['open','in_progress','resolved','closed'].map(x=>`<option value="${x}"${b.status===x?' selected':''}>${x.replace('_',' ')}</option>`).join('')}</select></td>
+        <td>${esc(b.reporter_name||b.reporter_email||'—')}</td>
+        <td class="sub" style="color:var(--muted)">${fmtDate(b.created_at)}</td>
+      </tr>`).join('')+'</tbody></table>';
+  }catch(e){el.innerHTML='<div class="empty">Could not load bug reports.</div>';}
+}
+async function setBug(id,status){try{await api('/admin/api/bugs/'+id,'POST',{status});toast('Status updated');loadBugs();loadOverview();}catch(e){toast(e.message,true);}}
+
+async function logout(){try{await api('/auth/logout','POST',{});}catch(e){}location.href='/app';}
+
+async function boot(){
+  try{ME=await api('/auth/me');}catch(e){ME=null;}
+  if(!ME){document.getElementById('blockMsg').textContent='Sign in as an owner to open the platform console.';document.getElementById('block').classList.remove('hide');return;}
+  if(ME.role!=='owner'){document.getElementById('blockMsg').textContent='Your account is a '+ME.role+'. Only owners can open the platform console.';document.getElementById('block').classList.remove('hide');return;}
+  document.getElementById('whoAmI').textContent=(ME.name||ME.email)+' · owner';
+  try{await loadOverview();}catch(e){toast('Could not load the console',true);}
+}
+boot();
 </script>
 </body>
 </html>
