@@ -1124,9 +1124,16 @@ def connect_platform(platform: str, req: ConnectRequest):
 
     if _conn._norm(platform) not in _conn.PLATFORMS:
         raise HTTPException(400, f"unknown platform '{platform}'")
+    # Preserve already-stored fields when the caller omits them — so a user can update
+    # just the target (Page / IG id) from Settings without re-pasting the token, and the
+    # token they typed once is never cleared by a later edit.
+    existing = _conn.get_connection(platform) or {}
+    token = (req.token or "").strip() or existing.get("token")
+    target = (req.target or "").strip() or existing.get("target")
+    name = (req.name or "").strip() or existing.get("name")
     rec = _conn.save_connection({
-        "platform": platform, "token": req.token, "target": req.target,
-        "name": req.name, **({"status": req.status} if req.status else {}),
+        "platform": platform, "token": token, "target": target,
+        "name": name, **({"status": req.status} if req.status else {}),
     })
     return _conn.public(rec)
 

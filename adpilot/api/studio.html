@@ -353,6 +353,11 @@
         </div>
         <div id="bizOut" style="font-size:13px;color:var(--muted)">Select a brand in Studio, then pull its details.</div>
       </div>
+      <div class="panel owner-only" data-perm="members.manage">
+        <h2>Connect social accounts</h2>
+        <p class="sub">Link your Facebook Page and Instagram so AdPilot can publish for you. In Meta Business Settings, generate a Page access token, then paste it with the Page ID (and your Instagram business account ID) below. Your token is stored on the server and never shown again.</p>
+        <div id="connBody" style="font-size:13px;color:var(--muted)">Loading…</div>
+      </div>
     </div>
   </div>
 
@@ -536,7 +541,7 @@ function switchView(v){
   ['dashboard','studio','settings'].forEach(name=>{const el=document.getElementById('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
   document.getElementById('crumb').innerHTML = v==='studio'? ('Studio / <b>'+esc(current?current.name:'')+'</b>') : (v==='dashboard'?'Dashboard':'Settings');
   if(v==='dashboard'){loadDashboard();}
-  if(v==='settings'){loadSettings();loadCosts();loadAccount();loadMembers();applyPermissions();
+  if(v==='settings'){loadSettings();loadCosts();loadAccount();loadMembers();loadConnections();applyPermissions();
     document.getElementById('bizBrand').textContent=current?('Current brand: '+current.name):'No brand selected';
     renderBusiness(current&&current.business&&Object.keys(current.business).length?current.business:null);
   }
@@ -1066,6 +1071,52 @@ async function inviteMember(){
   try{ await api('/account/members','POST',{name:g('inv_name'),email:g('inv_email'),password:g('inv_pw'),permissions}); toast('Teammate added ✓'); loadMembers(); }catch(e){ toast(e.message||'Could not add teammate',true); }
 }
 async function removeMember(mid,name){ if(!confirm('Remove '+name+' from the account? They lose access immediately.'))return; try{ await api('/account/members/'+mid,'DELETE'); toast('Removed ✓'); loadMembers(); }catch(e){ toast(e.message||'Could not remove',true); } }
+
+// ---- social publishing connections (Settings → Connect social accounts) ----
+const CONN_DEFS=[
+  {key:'meta',      label:'Facebook Page',      idLabel:'Facebook Page ID',               idHint:'The numeric ID of your Facebook Page (Page → About → Page transparency).'},
+  {key:'instagram', label:'Instagram',          idLabel:'Instagram business account ID',  idHint:'Your IG Business/Creator account ID, linked to the Page.'},
+  {key:'linkedin',  label:'LinkedIn',           idLabel:'Organization URN',               idHint:'e.g. urn:li:organization:12345678'},
+  {key:'tiktok',    label:'TikTok',             idLabel:'Advertiser / account ID',        idHint:''},
+  {key:'x',         label:'X (Twitter)',        idLabel:'Account ID',                     idHint:''},
+];
+async function loadConnections(){
+  const el=document.getElementById('connBody'); if(!el)return;
+  const byP={};
+  try{ const r=await api('/connections'); (r.platforms||[]).forEach(p=>byP[p.platform]=p); }
+  catch(e){ el.innerHTML='<div style="color:var(--muted)">Could not load connections.</div>'; return; }
+  el.innerHTML=CONN_DEFS.map(d=>{
+    const c=byP[d.key]||{}; const on=!!c.connected;
+    const badge=on?'<span class="pillx ok2">✓ connected</span>':'<span class="pillx">not connected</span>';
+    const tph=on?'•••••••• stored — paste a new token to replace':'Access token';
+    return `<div class="connrow" style="border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-bottom:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">
+        <div style="font-weight:600">${esc(d.label)}</div>${badge}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <input class="inp" id="conn_${d.key}_target" value="${esc(c.target||'')}" placeholder="${esc(d.idLabel)}">
+        <input class="inp" id="conn_${d.key}_token" type="password" placeholder="${esc(tph)}" autocomplete="off">
+      </div>
+      ${d.idHint?`<div style="font-size:11.5px;color:var(--muted);margin-top:5px">${esc(d.idHint)}</div>`:''}
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn pri" onclick="saveConnection('${d.key}')">${on?'Update':'Connect'}</button>
+        ${on?`<button class="btn ghost" onclick="disconnectPlatform('${d.key}','${esc(d.label)}')">Disconnect</button>`:''}
+      </div></div>`;
+  }).join('');
+}
+async function saveConnection(platform){
+  const target=((document.getElementById('conn_'+platform+'_target')||{}).value||'').trim();
+  const token=((document.getElementById('conn_'+platform+'_token')||{}).value||'').trim();
+  if(!target){ toast('Enter the ID first',true); return; }
+  try{
+    await api('/connections/'+platform,'POST',{target, token: token||undefined});
+    toast('Saved ✓'); loadConnections();
+  }catch(e){ toast(e.message||'Could not connect',true); }
+}
+async function disconnectPlatform(platform,label){
+  if(!confirm('Disconnect '+label+'? AdPilot will stop publishing there until you reconnect.'))return;
+  try{ await api('/connections/'+platform,'DELETE'); toast('Disconnected'); loadConnections(); }
+  catch(e){ toast(e.message||'Could not disconnect',true); }
+}
 
 // ---- report a problem ----
 function openBug(){document.getElementById('bug_title').value='';document.getElementById('bug_detail').value='';document.getElementById('bugModal').classList.add('open');}
