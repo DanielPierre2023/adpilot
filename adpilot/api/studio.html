@@ -226,6 +226,7 @@
       <a data-view="dashboard" class="on"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span data-i18n="nav.dashboard">Dashboard</span></a>
       <a data-view="studio"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></svg><span data-i18n="nav.studio">Studio</span></a>
       <a data-view="settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span data-i18n="nav.settings">Settings</span></a>
+      <a id="navAdmin" href="/admin" style="display:none"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Admin console</span></a>
     </nav>
     <div class="spacer"></div>
     <div class="menu" id="brandMenu"></div>
@@ -529,7 +530,7 @@ function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g
 function cpy(btn){const el=btn.previousElementSibling;const v=el?el.textContent:'';if(navigator.clipboard)navigator.clipboard.writeText(v);toast('Copied');}
 
 // ---- views ----
-document.querySelectorAll('.nav a').forEach(a=>a.onclick=()=>switchView(a.dataset.view));
+document.querySelectorAll('.nav a[data-view]').forEach(a=>a.onclick=()=>switchView(a.dataset.view));
 function switchView(v){
   document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.view===v));
   ['dashboard','studio','settings'].forEach(name=>{const el=document.getElementById('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
@@ -972,7 +973,8 @@ function renderUserMenu(){
   if(!currentUser)return;
   document.getElementById('meAv').textContent=initials(currentUser.name||currentUser.email);
   document.getElementById('meName').textContent=currentUser.name||currentUser.email;
-  document.getElementById('meRole').textContent=currentUser.role;
+  document.getElementById('meRole').textContent=currentUser.platformAdmin?'Platform admin':currentUser.role;
+  var na=document.getElementById('navAdmin'); if(na) na.style.display=currentUser.platformAdmin?'':'none';
 }
 async function showAuth(){
   try{ _authCfg=await api('/auth/config'); }catch(e){ _authCfg={open_signup:true,needs_setup:false}; }
