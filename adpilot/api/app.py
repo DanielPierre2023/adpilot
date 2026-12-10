@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from .. import __version__
+from .. import auth
 from ..config import get_settings, load_brands
 from ..generate import generate_adset
 from ..generate.copy import generate_copy
@@ -55,6 +56,10 @@ _AUTH_PUBLIC = {"/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/aut
 
 
 def _required_role(method: str, path: str) -> str:
+    """What a request needs: a role in the account ladder (viewer < member < owner),
+    ``platform_admin`` for the operator console, or ``perm:<capability>`` for an action
+    an account owner can delegate to a member. The owner always satisfies a ``perm:``
+    gate; a member satisfies it only if granted that permission."""
     # The platform operator's console + diagnostics are platform-admin only — an
     # account owner must never reach another tenant's data or platform-wide controls.
     if path.startswith("/diag") or path.startswith("/admin/api"):
@@ -63,25 +68,33 @@ def _required_role(method: str, path: str) -> str:
         return "owner"
     if method == "POST" and path in ("/settings", "/usage/cap"):
         return "owner"
+    # --- account-owner actions that can be delegated to a member (capability gates) --- #
+    if path.startswith("/account/members"):
+        return "viewer" if method == "GET" else "perm:members.manage"   # view team / manage it
+    if (path.startswith("/account/keys") or path.startswith("/account/providers")) \
+            and method in ("POST", "DELETE"):
+        return "perm:members.manage"                 # owner-only settings: API keys / engines
+    if path == "/account/topup" and method == "POST":
+        return "perm:tokens.add"                      # buy / top up credits
+    if path == "/account/plan" and method == "POST":
+        return "perm:billing.plan"                    # upgrade / downgrade
     # connecting/disconnecting a social account is an account-owner action
     if path.startswith("/connections") and method in ("POST", "DELETE"):
         return "owner"
-    # account config (providers / BYO keys / top-ups) is owner-level
+    # any other account config change stays owner-level
     if path.startswith("/account/") and method in ("POST", "DELETE"):
         return "owner"
+    # creating / editing campaigns, brands, autopilot, publishing → campaigns.manage
     if method == "POST" and path in ("/generate", "/video"):
-        return "editor"
-    # launching / optimizing live ad campaigns spends real budget — editor minimum
-    # (actually going live still needs the confirm token checked in Autopilot).
+        return "perm:campaigns.manage"
     if path.startswith("/autopilot/"):
-        return "editor"
-    # queueing/scheduling a post is editor-level (run-due is secret-guarded below)
+        return "perm:campaigns.manage"
     if path == "/publish" and method == "POST":
-        return "editor"
+        return "perm:campaigns.manage"
     if path.startswith("/publish") and method == "DELETE":
-        return "editor"
+        return "perm:campaigns.manage"
     if path.startswith("/brands") and method in ("POST", "PUT", "DELETE"):
-        return "editor"
+        return "perm:campaigns.manage"
     return "viewer"
 
 
@@ -127,7 +140,7 @@ async def _auth_guard(request: Request, call_next):
 
     if count_users() == 0:
         return await call_next(request)  # bootstrap-open until the first owner signs up
-    from ..auth import COOKIE_NAME, authenticate_token, role_at_least, is_platform_admin
+    from ..auth import COOKIE_NAME, authenticate_token, role_at_least, is_platform_admin, has_permission
 
     user = authenticate_token(request.cookies.get(COOKIE_NAME))
     if not user:
@@ -136,6 +149,11 @@ async def _auth_guard(request: Request, call_next):
     if need == "platform_admin":
         if not is_platform_admin(user):
             return JSONResponse({"detail": "platform admin only"}, status_code=403)
+    elif need.startswith("perm:"):
+        cap = need[5:]
+        # owner has every capability; a member needs it granted; platform admin oversees all
+        if not (is_platform_admin(user) or has_permission(user, cap)):
+            return JSONResponse({"detail": f"your role isn't allowed to {cap}"}, status_code=403)
     elif not (is_platform_admin(user) or role_at_least(user.get("role"), need)):
         # A platform admin oversees everything; otherwise the account role must suffice.
         return JSONResponse({"detail": f"this action needs the {need} role"}, status_code=403)
@@ -1288,6 +1306,96 @@ def account_topup(payload: dict, request: Request):
         raise HTTPException(400, "credits must be positive")
     aid = accounts.current_account_id(getattr(request.state, "user", None))
     return accounts.topup(aid, credits)
+
+
+# --------------------------------------------------------------------------- #
+# Team members (Phase 3): an account owner invites teammates INTO their account and
+# grants each a set of permissions. Everything here is scoped to the caller's account —
+# you can never see or touch another tenant's users.
+# --------------------------------------------------------------------------- #
+@app.get("/account/members")
+def account_members(request: Request):
+    """This account's team (owner + members) with roles & permissions, plus the plan's
+    seat budget. Viewable by any signed-in account user; only members.manage changes it."""
+    from .. import accounts, billing
+    from ..users import list_users, public as _pub
+
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    members = [_pub(u) for u in list_users(account_id=aid)]
+    plan = (accounts.get_or_create(aid) or {}).get("plan")
+    seats = int((billing.PLANS.get(plan) or {}).get("seats", 1))
+    return {"account": aid, "plan": plan, "seats": seats, "seats_used": len(members),
+            "team_enabled": seats != 1, "permissions": list(auth.PERMISSIONS), "members": members}
+
+
+@app.post("/account/members")
+def account_add_member(payload: dict, request: Request):
+    """Add a teammate to THIS account with a set of permissions. Gated by members.manage
+    (the owner has it) and by the plan's seat count — teams start on Growth."""
+    import time
+    import uuid
+
+    from .. import accounts, billing
+    from ..users import get_user, list_users, public as _pub, save_user
+
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    plan = (accounts.get_or_create(aid) or {}).get("plan")
+    seats = int((billing.PLANS.get(plan) or {}).get("seats", 1))
+    if seats == 1:
+        raise HTTPException(402, "team members need a Growth plan or higher — upgrade to add seats")
+    if seats != -1 and len(list_users(account_id=aid)) >= seats:
+        raise HTTPException(402, f"your plan allows {seats} seats — upgrade to add more")
+    email = ((payload or {}).get("email") or "").strip().lower()
+    if "@" not in email or len(email) < 5:
+        raise HTTPException(400, "enter a valid email")
+    password = (payload or {}).get("password") or ""
+    if len(password) < 8:
+        raise HTTPException(400, "set an initial password of at least 8 characters")
+    if get_user(email):
+        raise HTTPException(400, "a user with that email already exists")
+    perms = [p for p in ((payload or {}).get("permissions") or []) if p in auth.PERMISSIONS]
+    rec = {
+        "id": uuid.uuid4().hex[:16], "email": email,
+        "name": ((payload or {}).get("name") or email.split("@")[0]).strip(),
+        "role": "member", "platformAdmin": False, "accountId": aid, "permissions": perms,
+        "password": auth.hash_password(password),
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    return _pub(save_user(rec))
+
+
+@app.put("/account/members/{uid}/permissions")
+def account_set_member_permissions(uid: str, payload: dict, request: Request):
+    """Set a member's permissions. The member must be in THIS account."""
+    from .. import accounts
+    from ..users import get_user_by_id, public as _pub, save_user
+
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    rec = get_user_by_id(uid)
+    if not rec or rec.get("accountId") != aid:
+        raise HTTPException(404, "member not found in this account")
+    if rec.get("role") == "owner":
+        raise HTTPException(400, "the account owner already has every permission")
+    perms = [p for p in ((payload or {}).get("permissions") or []) if p in auth.PERMISSIONS]
+    rec = dict(rec)
+    rec["permissions"] = perms
+    return _pub(save_user(rec))
+
+
+@app.delete("/account/members/{uid}")
+def account_remove_member(uid: str, request: Request):
+    """Remove a teammate from THIS account. The owner can't be removed."""
+    from .. import accounts
+    from ..users import delete_user, get_user_by_id
+
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    rec = get_user_by_id(uid)
+    if not rec or rec.get("accountId") != aid:
+        raise HTTPException(404, "member not found in this account")
+    if rec.get("role") == "owner":
+        raise HTTPException(400, "can't remove the account owner")
+    delete_user(rec.get("email"))
+    return {"removed": uid}
 
 
 @app.get("/history")
