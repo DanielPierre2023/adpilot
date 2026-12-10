@@ -118,9 +118,11 @@ class ConvexStore(Store):
             self._query("settings:getSetting", {"key": "__healthcheck__"})
             out.update(ready=True, status="ok")
         except ConvexError as e:
-            out.update(status=getattr(e, "kind", "error"))
+            # include the raw message (no secrets — Convex errors are about functions, not
+            # keys) so an operator sees the exact cause on /readyz without digging into logs
+            out.update(status=getattr(e, "kind", "error"), message=str(e)[:300])
         except Exception as e:
-            out.update(status="unreachable", detail=type(e).__name__)
+            out.update(status="unreachable", detail=type(e).__name__, message=str(e)[:300])
         return out
 
     def _query(self, path: str, args: Optional[dict] = None) -> Any:

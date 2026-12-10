@@ -9,12 +9,12 @@ RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir
 COPY adpilot ./adpilot
 COPY brands.yaml ./brands.yaml
 ENV ADPILOT_STORE=convex
-# Convex deployment URL = "<deployment>.convex.cloud" — NO region segment. The previous
-# value had an extra ".eu-west-1." label that does not resolve, so the container never
-# reached Convex (empty tables + 500s on every write). Verify the exact value in the Convex
-# dashboard (coordinated-otter-408 -> Settings -> "URL and Deploy Key" -> Deployment URL)
-# and confirm with GET /readyz after deploy.
-ENV CONVEX_URL=https://coordinated-otter-408.convex.cloud
+# Convex Cloud URL for this deployment. It is REGION-qualified because the deployment is
+# in Europe (Ireland): EU Convex deployments are "<name>.eu-west-1.convex.cloud" — the
+# region segment IS part of the real URL. This value is the "Cloud URL" shown in the Convex
+# dashboard under Settings -> General. (The ".convex.site" one is for HTTP Actions, not this.)
+# Confirm connectivity with GET /readyz after deploy -> {"ready":true,"status":"ok"}.
+ENV CONVEX_URL=https://coordinated-otter-408.eu-west-1.convex.cloud
 ENV ADPILOT_LLM_CHAIN=anthropic,openai,gemini,openrouter
 # Public origin(s) the browser uses — lets the same-origin CSRF check pass behind the
 # Cloudflare Worker (which can present the container a different Host). Comma-separated.
