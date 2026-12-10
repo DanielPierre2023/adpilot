@@ -25,8 +25,24 @@ from ..models import AdSet, BrandProfile, Campaign
 from .base import Store
 
 
+import logging as _logging
+
+_log = _logging.getLogger("adpilot.store")
+
+
 class ConvexError(RuntimeError):
-    """A Convex call returned an error (surfaces the message instead of hiding it)."""
+    """A Convex call failed. ``kind`` classifies it for operator diagnostics so an
+    outage is actionable at a glance:
+      unreachable       — DNS / TLS / connection failed (wrong CONVEX_URL or network)
+      unauthorized      — Convex rejected the backend key (ADPILOT_BACKEND_KEY mismatch)
+      misconfigured     — the Convex deployment enforces a key but none is set there
+      function_missing  — the function isn't deployed to this deployment
+      error             — anything else
+    """
+
+    def __init__(self, message: str, kind: str = "error"):
+        super().__init__(message)
+        self.kind = kind
 
 
 class ConvexStore(Store):
@@ -40,6 +56,14 @@ class ConvexStore(Store):
         # Env-only on purpose: reading it from the store would be circular.
         self.backend_key = os.environ.get("ADPILOT_BACKEND_KEY", "")
         self._client = httpx.Client(timeout=30.0)
+        # Fail-fast signal: a Convex deployment URL is "<name>.convex.cloud" (one label
+        # before convex.cloud). An extra label (e.g. a region segment) will not resolve
+        # and every call will fail — log it loudly at construction so it's obvious in the
+        # container logs, not a silent string of 500s.
+        _host = self.url.split("://", 1)[-1].split("/", 1)[0]
+        if _host.endswith(".convex.cloud") and _host.count(".") != 2:
+            _log.warning("CONVEX_URL host %r is non-standard — Convex deployment URLs are "
+                         "<name>.convex.cloud. If it does not resolve, every store call fails.", _host)
 
     # -- HTTP plumbing ------------------------------------------------------ #
     def _headers(self) -> dict:
@@ -59,16 +83,45 @@ class ConvexStore(Store):
                 json={"path": path, "args": call_args, "format": "json"},
                 headers=self._headers(),
             )
-        except Exception as e:  # network/DNS/TLS
-            raise ConvexError(f"{path}: HTTP transport error: {type(e).__name__}: {str(e)[:200]}")
+        except Exception as e:  # network/DNS/TLS — the URL or egress is wrong
+            raise ConvexError(f"{path}: transport error: {type(e).__name__}: {str(e)[:200]}",
+                              kind="unreachable")
         try:
             data = r.json()
         except Exception:
-            raise ConvexError(f"{path}: HTTP {r.status_code}: {r.text[:200]}")
+            raise ConvexError(f"{path}: HTTP {r.status_code}: {r.text[:200]}",
+                              kind="unreachable" if r.status_code >= 500 else "error")
         if isinstance(data, dict) and data.get("status") == "success":
             return data.get("value")
         msg = data.get("errorMessage") if isinstance(data, dict) else str(data)[:200]
-        raise ConvexError(f"{path}: {msg}")
+        raise ConvexError(f"{path}: {msg}", kind=self._classify(msg))
+
+    @staticmethod
+    def _classify(msg: Optional[str]) -> str:
+        """Map a Convex error message to an operator-actionable cause."""
+        m = (msg or "").lower()
+        if "unauthorized" in m or "bad backend key" in m:
+            return "unauthorized"
+        if "misconfigured" in m or "backend_key is not set" in m:
+            return "misconfigured"
+        if "could not find" in m or "not found" in m or "no function named" in m:
+            return "function_missing"
+        return "error"
+
+    def health(self) -> dict:
+        """Operator readiness check. Does a real Convex round-trip and classifies any
+        failure. Sanitized — never returns the URL, the key, or stored values."""
+        out = {"backend": "convex", "ready": False,
+               "url_configured": bool(self.url),
+               "backend_key_configured": bool(self.backend_key)}
+        try:
+            self._query("settings:getSetting", {"key": "__healthcheck__"})
+            out.update(ready=True, status="ok")
+        except ConvexError as e:
+            out.update(status=getattr(e, "kind", "error"))
+        except Exception as e:
+            out.update(status="unreachable", detail=type(e).__name__)
+        return out
 
     def _query(self, path: str, args: Optional[dict] = None) -> Any:
         return self._call("query", path, args or {})

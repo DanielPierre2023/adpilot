@@ -161,6 +161,17 @@ class Store(ABC):
     def delete_subscription(self, account_id: str) -> None:
         self.delete_setting(_SUB_PREFIX + str(account_id))
 
+    # -- operator readiness ------------------------------------------------ #
+    def health(self) -> dict:
+        """Readiness probe: can this store actually be read right now? Sanitized —
+        never returns secrets. Overridden by ConvexStore for a real round-trip."""
+        try:
+            self.get_setting("__healthcheck__")
+            return {"backend": "json", "ready": True, "status": "ok"}
+        except Exception as e:
+            return {"backend": "json", "ready": False, "status": "error",
+                    "detail": type(e).__name__}
+
     # -- metrics ----------------------------------------------------------- #
     def record_metrics(self, campaign_id: str, metrics: Metrics) -> None:
         camp = self.get_campaign(campaign_id)

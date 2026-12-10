@@ -49,7 +49,11 @@ app = FastAPI(title="AdPilot", version=__version__,
 # "bootstrap-open" while no users exist, so the very first visit can create the
 # owner account (and so existing API tests keep working with no users set up).
 # --------------------------------------------------------------------------- #
-_PUBLIC_PATHS = {"/", "/app", "/admin", "/docs", "/help", "/health", "/favicon.ico"}
+import logging as _logging
+
+_log = _logging.getLogger("adpilot")
+
+_PUBLIC_PATHS = {"/", "/app", "/admin", "/docs", "/help", "/health", "/readyz", "/favicon.ico"}
 # ONLY these auth endpoints are public. /auth/users* are admin (owner-only) and must
 # NOT be exempted — otherwise anyone could list users, change roles or delete them.
 _AUTH_PUBLIC = {"/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/auth/logout"}
@@ -138,7 +142,13 @@ async def _auth_guard(request: Request, call_next):
         return await call_next(request)
     from ..users import count_users
 
-    if count_users() == 0:
+    try:
+        _n_users = count_users()
+    except Exception as e:  # the data store is down — fail CLEARLY, not with an opaque 500
+        _log.error("auth guard: data store unreachable: %s", e, exc_info=True)
+        return JSONResponse({"detail": "the service is temporarily unavailable (data store unreachable)",
+                             "code": "store_unavailable"}, status_code=503)
+    if _n_users == 0:
         return await call_next(request)  # bootstrap-open until the first owner signs up
     from ..auth import COOKIE_NAME, authenticate_token, role_at_least, is_platform_admin, has_permission
 
@@ -200,6 +210,21 @@ def health():
     return {"status": "ok", "version": __version__}
 
 
+@app.get("/readyz")
+def readyz():
+    """Readiness probe (PUBLIC, no secrets): is the data store actually reachable and
+    usable? Lets an operator diagnose a store outage WITHOUT signing in — which itself
+    needs the store. ``status`` ∈ ok | unreachable | unauthorized | misconfigured |
+    function_missing | error. Returns 200 when ready, 503 otherwise."""
+    from ..store import get_store
+
+    try:
+        h = get_store().health()
+    except Exception as e:  # e.g. CONVEX_URL unset
+        h = {"backend": "unknown", "ready": False, "status": "error", "detail": type(e).__name__}
+    return JSONResponse(h, status_code=200 if h.get("ready") else 503)
+
+
 # --------------------------------------------------------------------------- #
 # Auth endpoints (login / signup / session / team management)
 # --------------------------------------------------------------------------- #
@@ -241,7 +266,12 @@ def auth_config():
     from ..auth import signup_open
     from ..users import count_users
 
-    n = count_users()
+    try:
+        n = count_users()
+    except Exception as e:  # store down — report it instead of guessing "no setup needed"
+        _log.error("auth/config: data store unreachable: %s", e, exc_info=True)
+        return JSONResponse({"store_unavailable": True, "needs_setup": False, "open_signup": signup_open()},
+                            status_code=503)
     return {"user_count": n, "needs_setup": n == 0, "open_signup": signup_open()}
 
 
@@ -268,6 +298,9 @@ def auth_signup(payload: dict, request: Request, response: Response):
                      setup_token=payload.get("setup_token", ""))
     except AuthError as e:
         raise HTTPException(400, str(e))
+    except Exception as e:  # store down — clear 503; the real cause goes to the logs + /readyz
+        _log.error("signup failed (data store error): %s", e, exc_info=True)
+        raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
     _set_session(request, response, rec)
     return public(rec)
 
@@ -286,6 +319,9 @@ def auth_login(payload: dict, request: Request, response: Response):
         rec = login(email, payload.get("password", ""))
     except AuthError as e:
         raise HTTPException(401, str(e))
+    except Exception as e:  # store down — clear 503; the real cause goes to the logs + /readyz
+        _log.error("login failed (data store error): %s", e, exc_info=True)
+        raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
     _set_session(request, response, rec)
     return public(rec)
 
