@@ -168,7 +168,16 @@
   .authcard .alt a{color:var(--accent);cursor:pointer;font-weight:500}
   /* role gating (server also enforces these) */
   body[data-role="viewer"] .editor-up{display:none!important}
-  body:not([data-role="owner"]) .owner-only{display:none!important}
+  /* owner-only settings stay visible to the whole team but are greyed + locked until the
+     account owner grants the matching right. applyPermissions() toggles .locked. */
+  .owner-only.locked>h2{opacity:.55}
+  .owner-only.locked input,.owner-only.locked select,.owner-only.locked textarea,.owner-only.locked button{pointer-events:none;opacity:.5}
+  .lockbar{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);background:#F4F5F7;border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-top:12px}
+  .lockbar svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;flex:none}
+  .memtab{width:100%;border-collapse:collapse;margin-top:4px}
+  .memtab th{text-align:left;font-size:11px;color:var(--muted);font-weight:600;padding:0 8px 8px;white-space:nowrap}
+  .memtab td{padding:9px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:middle}
+  .memtab .sub{font-size:11.5px;color:var(--muted)}
   .me .role{font-size:11px;color:var(--side-muted);text-transform:capitalize}
   /* accessibility floor: a visible keyboard focus ring on every interactive control */
   a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
@@ -291,7 +300,7 @@
 
     <!-- SETTINGS -->
     <div class="content hide" id="view-settings">
-      <div class="panel owner-only key-panel">
+      <div class="panel owner-only key-panel" data-perm="members.manage">
         <h2 data-i18n="set.apiKeys">API keys</h2>
         <p class="sub">Your own engine keys, stored securely and used only on the server. Add any of these for more options — the tool uses them with automatic failover.</p>
         <div id="keyRows"><span style="color:var(--muted)">Loading…</span></div>
@@ -301,22 +310,22 @@
         </div>
         <div id="keyTest"></div>
       </div>
-      <div class="panel owner-only">
+      <div class="panel owner-only" data-perm="members.manage">
         <h2 data-i18n="set.team">Team</h2>
-        <p class="sub">Who can use this AdPilot. Owners manage everything; editors generate and manage brands; viewers are read-only. New sign-ups start as viewers — promote them here.</p>
-        <div id="teamList" style="font-size:13px;color:var(--muted)">Loading…</div>
+        <p class="sub">Invite teammates into your account and choose exactly what each one can do. Team seats start on the Growth plan.</p>
+        <div id="memberBody" style="font-size:13px;color:var(--muted)">Loading…</div>
       </div>
       <div class="panel">
         <h2 data-i18n="set.plan">Plan &amp; credits</h2>
         <p class="sub">Your plan includes a monthly pool of credits. You can top up and keep generating; nothing is capped.</p>
         <div id="acctUsage" style="font-size:13px;color:var(--muted)">Loading…</div>
-        <div class="owner-only" style="display:flex;gap:10px;align-items:center;margin-top:12px">
+        <div class="owner-only" data-perm="tokens.add" style="display:flex;gap:10px;align-items:center;margin-top:12px">
           <input class="inp" id="topupInput" type="number" min="0" step="100" style="max-width:160px" placeholder="1000 credits">
           <button class="btn pri" onclick="topup()" data-i18n="btn.addCredits">Add credits</button>
           <span id="topupHint" style="font-size:12px;color:var(--muted)"></span>
         </div>
       </div>
-      <div class="panel owner-only">
+      <div class="panel owner-only" data-perm="members.manage">
         <h2 data-i18n="set.engines">Generation engines</h2>
         <p class="sub">Built-in engines are the house defaults. Switch any engine and paste your own API key to run it on your account — otherwise the house engine is used.</p>
         <div class="engrow"><label class="k" style="min-width:64px">Image</label>
@@ -526,8 +535,7 @@ function switchView(v){
   ['dashboard','studio','settings'].forEach(name=>{const el=document.getElementById('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
   document.getElementById('crumb').innerHTML = v==='studio'? ('Studio / <b>'+esc(current?current.name:'')+'</b>') : (v==='dashboard'?'Dashboard':'Settings');
   if(v==='dashboard'){loadDashboard();}
-  if(v==='settings'){loadSettings();loadCosts();loadAccount();
-    if(currentUser&&currentUser.role==='owner')loadTeam();
+  if(v==='settings'){loadSettings();loadCosts();loadAccount();loadMembers();applyPermissions();
     document.getElementById('bizBrand').textContent=current?('Current brand: '+current.name):'No brand selected';
     renderBusiness(current&&current.business&&Object.keys(current.business).length?current.business:null);
   }
@@ -941,11 +949,25 @@ async function boot(){
 }
 async function onAuthed(){
   document.getElementById('authWrap').classList.remove('on');
-  applyRole(); renderUserMenu();
+  applyRole(); applyPermissions(); renderUserMenu();
   await loadBrands();
   switchView('dashboard');
 }
 function applyRole(){ document.body.dataset.role=(currentUser&&currentUser.role)||'viewer'; }
+// Grey + lock owner-only settings unless the user is the owner (or a member granted the right).
+function applyPermissions(){
+  const u=currentUser||{};
+  const owner = u.role==='owner' || u.platformAdmin;
+  const perms = new Set(u.permissions||[]);
+  const LOCK='<svg viewBox="0 0 24 24"><rect x="4.5" y="11" width="15" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
+  document.querySelectorAll('.owner-only[data-perm]').forEach(el=>{
+    const ok = owner || perms.has(el.dataset.perm);
+    el.classList.toggle('locked', !ok);
+    let bar=el.querySelector(':scope > .lockbar');
+    if(!ok && !bar){ bar=document.createElement('div'); bar.className='lockbar'; bar.innerHTML=LOCK+' <span>Only the account owner can change this — ask your owner to grant you access.</span>'; el.appendChild(bar); }
+    else if(ok && bar){ bar.remove(); }
+  });
+}
 function renderUserMenu(){
   if(!currentUser)return;
   document.getElementById('meAv').textContent=initials(currentUser.name||currentUser.email);
@@ -993,20 +1015,55 @@ async function submitAuth(){
 }
 async function logout(){ try{ await api('/auth/logout','POST',{}); }catch(e){} location.reload(); }
 
-// ---- team (owner) ----
-async function loadTeam(){
-  const box=document.getElementById('teamList'); if(!box)return;
+// ---- team members (account-scoped, permission-based) ----
+const PERM_LABELS={'campaigns.manage':'Create & edit campaigns','campaigns.view':'View campaigns','tokens.add':'Buy / top up credits','billing.plan':'Change plan','members.manage':'Manage the team'};
+let MEM=null;
+async function loadMembers(){
+  const box=document.getElementById('memberBody'); if(!box)return;
+  box.innerHTML='Loading…';
   try{
-    const r=await api('/auth/users'); const us=r.users||[];
-    box.innerHTML=us.map(u=>`<div class="bizrow">
-      <span class="bv" style="flex:1">${esc(u.name||u.email)} <span style="color:var(--muted)">· ${esc(u.email)}</span>${u.id===(currentUser&&currentUser.id)?' <span style="color:var(--accent)">· you</span>':''}</span>
-      <select class="pick" style="padding:5px 9px" onchange="setRole('${esc(u.id)}',this.value)">${['viewer','editor','owner'].map(x=>`<option value="${x}"${u.role===x?' selected':''}>${x}</option>`).join('')}</select>
-      <button class="cpy" onclick="removeUser('${esc(u.id)}','${esc((u.name||u.email).replace(/'/g,''))}')">remove</button>
-    </div>`).join('')||'<span style="color:var(--muted)">No users.</span>';
+    MEM=await api('/account/members');
+    const perms=(MEM.permissions&&MEM.permissions.length)?MEM.permissions:Object.keys(PERM_LABELS);
+    if(!MEM.team_enabled){
+      box.innerHTML='<div class="lockbar" style="opacity:1"><svg viewBox="0 0 24 24"><rect x="4.5" y="11" width="15" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg><span>Team seats start on the <b>Growth</b> plan. Upgrade to invite teammates and share this account.</span></div>';
+      return;
+    }
+    const seatTxt=MEM.seats===-1?(MEM.seats_used+' seats used'):(MEM.seats_used+' of '+MEM.seats+' seats used');
+    let h='<div style="margin-bottom:12px;color:var(--muted);font-size:12.5px">'+seatTxt+'</div>';
+    h+='<table class="memtab"><thead><tr><th>Member</th>'+perms.map(p=>'<th>'+esc(PERM_LABELS[p]||p)+'</th>').join('')+'<th></th></tr></thead><tbody>';
+    (MEM.members||[]).forEach(m=>{
+      const isOwner=m.role==='owner';
+      h+='<tr><td><b>'+esc(m.name||m.email)+'</b>'+(isOwner?' <span style="color:var(--accent);font-size:11px">· owner</span>':'')+'<div class="sub">'+esc(m.email)+'</div></td>';
+      perms.forEach(p=>{
+        if(isOwner){ h+='<td style="text-align:center;color:var(--accent)">✓</td>'; }
+        else{ const on=(m.permissions||[]).includes(p); h+='<td style="text-align:center"><input type="checkbox" '+(on?'checked':'')+' data-mid="'+esc(m.id)+'" data-perm="'+esc(p)+'" onchange="saveMemberPerms(\''+esc(m.id)+'\')"></td>'; }
+      });
+      h+='<td style="text-align:right">'+(isOwner?'':'<button class="cpy" onclick="removeMember(\''+esc(m.id)+'\',\''+esc((m.name||m.email).replace(/\x27/g,String.fromCharCode(8217)))+'\')">remove</button>')+'</td></tr>';
+    });
+    h+='</tbody></table>';
+    const full = MEM.seats!==-1 && MEM.seats_used>=MEM.seats;
+    h+='<div style="margin-top:18px;border-top:1px solid var(--line);padding-top:16px"><h3 style="font-size:14px;margin-bottom:10px">Invite a teammate</h3>';
+    if(full){ h+='<div style="color:var(--muted);font-size:13px">All '+MEM.seats+' seats are in use. Upgrade your plan to add more.</div>'; }
+    else{
+      h+='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="inp" id="inv_name" placeholder="Name" style="max-width:150px"><input class="inp" id="inv_email" type="email" placeholder="email@company.com" style="max-width:220px"><input class="inp" id="inv_pw" type="password" placeholder="Initial password (8+ chars)" style="max-width:200px"></div>';
+      h+='<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0">'+perms.map(p=>'<label style="font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" class="inv-perm" value="'+esc(p)+'"> '+esc(PERM_LABELS[p]||p)+'</label>').join('')+'</div>';
+      h+='<button class="btn pri" onclick="inviteMember()">Send invite</button>';
+    }
+    h+='</div>';
+    box.innerHTML=h;
   }catch(e){ box.innerHTML='<span style="color:var(--muted)">Could not load the team.</span>'; }
 }
-async function setRole(id,role){ try{ await api('/auth/users/'+id+'/role','POST',{role}); toast('Role updated ✓'); }catch(e){ toast(e.message,true);} loadTeam(); }
-async function removeUser(id,name){ if(!confirm('Remove '+name+'? They lose access immediately.'))return; try{ await api('/auth/users/'+id,'DELETE'); toast('Removed ✓'); }catch(e){ toast(e.message,true);} loadTeam(); }
+async function saveMemberPerms(mid){
+  const sel=(window.CSS&&CSS.escape)?CSS.escape(mid):mid;
+  const perms=[...document.querySelectorAll('input[data-mid="'+sel+'"]:checked')].map(c=>c.dataset.perm);
+  try{ await api('/account/members/'+mid+'/permissions','PUT',{permissions:perms}); toast('Permissions updated ✓'); }catch(e){ toast(e.message||'Update failed',true); loadMembers(); }
+}
+async function inviteMember(){
+  const g=id=>(document.getElementById(id)||{}).value||'';
+  const permissions=[...document.querySelectorAll('.inv-perm:checked')].map(c=>c.value);
+  try{ await api('/account/members','POST',{name:g('inv_name'),email:g('inv_email'),password:g('inv_pw'),permissions}); toast('Teammate added ✓'); loadMembers(); }catch(e){ toast(e.message||'Could not add teammate',true); }
+}
+async function removeMember(mid,name){ if(!confirm('Remove '+name+' from the account? They lose access immediately.'))return; try{ await api('/account/members/'+mid,'DELETE'); toast('Removed ✓'); loadMembers(); }catch(e){ toast(e.message||'Could not remove',true); } }
 
 // ---- report a problem ----
 function openBug(){document.getElementById('bug_title').value='';document.getElementById('bug_detail').value='';document.getElementById('bugModal').classList.add('open');}

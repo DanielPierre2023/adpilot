@@ -1610,6 +1610,106 @@ def admin_bug_update(bug_id: str, payload: dict, request: Request):
     return {"ok": True, "bug": rec}
 
 
+# --- platform-admin account management (goodwill, discounts, block/renew, delete) --- #
+@app.get("/admin/api/accounts")
+def admin_accounts(request: Request):
+    """Every tenant: owner, plan, subscription status, discount, credit usage, members."""
+    from .. import accounts as _acc
+    from ..users import get_user_by_id, list_users
+
+    out = []
+    for t in _acc.list_tenants():
+        aid = t.get("id")
+        sub = _acc.get_or_create(aid)
+        u = _acc.usage(aid)
+        owner = get_user_by_id(t.get("ownerUserId")) or {}
+        out.append({
+            "id": aid, "name": t.get("name"), "created_at": t.get("created_at"),
+            "owner": {"id": owner.get("id"), "email": owner.get("email"), "name": owner.get("name")},
+            "plan": sub.get("plan"), "status": sub.get("status"),
+            "discount_pct": sub.get("discountPct") or 0,
+            "members": len(list_users(account_id=aid)),
+            "credits": {"included": u["included"], "purchased": u["purchased"], "used": u["used"],
+                        "remaining": u["remaining"], "unlimited": u["unlimited"]},
+        })
+    out.sort(key=lambda a: a.get("created_at") or "")
+    return {"accounts": out}
+
+
+@app.post("/admin/api/accounts/{aid}/tokens")
+def admin_grant_tokens(aid: str, payload: dict, request: Request):
+    """Goodwill: credit tokens to an account for free."""
+    from .. import accounts as _acc
+
+    try:
+        credits = int((payload or {}).get("credits", (payload or {}).get("tokens")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "credits must be an integer")
+    if credits <= 0:
+        raise HTTPException(400, "credits must be positive")
+    if not _acc.get_tenant(aid):
+        raise HTTPException(404, "account not found")
+    return {"ok": True, "usage": _acc.topup(aid, credits)}
+
+
+@app.post("/admin/api/accounts/{aid}/discount")
+def admin_set_discount(aid: str, payload: dict, request: Request):
+    from .. import accounts as _acc
+
+    try:
+        pct = int((payload or {}).get("pct", (payload or {}).get("discount")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "pct must be an integer 0–100")
+    if not _acc.get_tenant(aid):
+        raise HTTPException(404, "account not found")
+    return {"ok": True, "account": _acc.public(_acc.set_discount(aid, pct))}
+
+
+@app.post("/admin/api/accounts/{aid}/status")
+def admin_set_status(aid: str, payload: dict, request: Request):
+    """Block / unblock / cancel / renew a subscription (active|blocked|canceled|trial)."""
+    from .. import accounts as _acc
+
+    status = ((payload or {}).get("status") or "").strip().lower()
+    if status not in ("active", "blocked", "canceled", "trial"):
+        raise HTTPException(400, "status must be active, blocked, canceled or trial")
+    if not _acc.get_tenant(aid):
+        raise HTTPException(404, "account not found")
+    return {"ok": True, "account": _acc.public(_acc.set_status(aid, status))}
+
+
+@app.post("/admin/api/accounts/{aid}/plan")
+def admin_set_account_plan(aid: str, payload: dict, request: Request):
+    """Admin override of an account's plan (renew / move tier)."""
+    from .. import accounts as _acc, billing
+
+    plan = (payload or {}).get("plan")
+    if plan not in billing.PLANS:
+        raise HTTPException(400, f"unknown plan '{plan}'")
+    if not _acc.get_tenant(aid):
+        raise HTTPException(404, "account not found")
+    return {"ok": True, "account": _acc.public(_acc.set_plan(aid, plan))}
+
+
+@app.delete("/admin/api/accounts/{aid}")
+def admin_delete_account(aid: str, request: Request):
+    """Delete an account: its subscription, tenant record and all of its users."""
+    from .. import accounts as _acc
+    from ..store import get_store
+    from ..users import delete_user, list_users
+
+    if not _acc.get_tenant(aid):
+        raise HTTPException(404, "account not found")
+    for u in list_users(account_id=aid):
+        delete_user(u.get("email"))
+    try:
+        get_store().delete_subscription(aid)
+        get_store().delete_account(aid)
+    except Exception:
+        pass
+    return {"deleted": aid}
+
+
 from fastapi.responses import HTMLResponse as _HTMLResponse
 
 _STUDIO_HTML = _Path(__file__).parent / "studio.html"
