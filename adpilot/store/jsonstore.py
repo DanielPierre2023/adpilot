@@ -36,59 +36,77 @@ class JSONStore(Store):
             raise ValueError(f"unsafe store path: {name!r}")
         return p
 
+    @staticmethod
+    def _norm_aid(account_id: Optional[str]) -> str:
+        if account_id is None:   # fall back to the current request's tenant
+            from .. import request_ctx
+            account_id = request_ctx.get_account()
+        a = (account_id or "default").strip().lower() or "default"
+        if "/" in a or "\\" in a or a in (".", ".."):   # path-safe account segment
+            a = "default"
+        return a
+
+    def _acct_dir(self, base: Path, account_id: Optional[str]) -> Path:
+        """A per-account subfolder of `base` (so one tenant's files never mix with
+        another's). Created on demand; the segment is sanitised against traversal."""
+        d = base / self._norm_aid(account_id)
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
     # -- campaigns ---------------------------------------------------------- #
-    def save_campaign(self, campaign: Campaign) -> None:
-        path = self._child(self.campaigns_dir, f"{campaign.id}.json")
+    def save_campaign(self, campaign: Campaign, account_id: Optional[str] = None) -> None:
+        path = self._child(self._acct_dir(self.campaigns_dir, account_id), f"{campaign.id}.json")
         path.write_text(campaign.model_dump_json(indent=2), encoding="utf-8")
 
-    def get_campaign(self, campaign_id: str) -> Optional[Campaign]:
-        path = self._child(self.campaigns_dir, f"{campaign_id}.json")
+    def get_campaign(self, campaign_id: str, account_id: Optional[str] = None) -> Optional[Campaign]:
+        path = self._child(self._acct_dir(self.campaigns_dir, account_id), f"{campaign_id}.json")
         if not path.exists():
             return None
         return Campaign.model_validate_json(path.read_text(encoding="utf-8"))
 
-    def list_campaigns(self, brand: Optional[str] = None) -> list[Campaign]:
+    def list_campaigns(self, brand: Optional[str] = None, account_id: Optional[str] = None) -> list[Campaign]:
         out = []
-        for p in sorted(self.campaigns_dir.glob("*.json")):
+        for p in sorted(self._acct_dir(self.campaigns_dir, account_id).glob("*.json")):
             c = Campaign.model_validate_json(p.read_text(encoding="utf-8"))
             if brand is None or c.brand == brand:
                 out.append(c)
         return out
 
     # -- ad sets ------------------------------------------------------------ #
-    def save_adset(self, adset: AdSet) -> str:
+    def save_adset(self, adset: AdSet, account_id: Optional[str] = None) -> str:
         aid = uuid.uuid4().hex[:12]
-        path = self._child(self.adsets_dir, f"{slugify(adset.brand or 'brand')}_{aid}.json")
+        path = self._child(self._acct_dir(self.adsets_dir, account_id),
+                           f"{slugify(adset.brand or 'brand')}_{aid}.json")
         path.write_text(adset.model_dump_json(indent=2), encoding="utf-8")
         return aid
 
-    def list_adsets(self, brand: Optional[str] = None) -> list[AdSet]:
+    def list_adsets(self, brand: Optional[str] = None, account_id: Optional[str] = None) -> list[AdSet]:
         out = []
-        for p in sorted(self.adsets_dir.glob("*.json")):
+        for p in sorted(self._acct_dir(self.adsets_dir, account_id).glob("*.json")):
             a = AdSet.model_validate_json(p.read_text(encoding="utf-8"))
             if brand is None or a.brand == brand:
                 out.append(a)
         return out
 
     # -- brands ------------------------------------------------------------- #
-    def save_brand(self, brand: BrandProfile) -> None:
-        path = self._child(self.brands_dir, f"{slugify(brand.slug)}.json")
+    def save_brand(self, brand: BrandProfile, account_id: Optional[str] = None) -> None:
+        path = self._child(self._acct_dir(self.brands_dir, account_id), f"{slugify(brand.slug)}.json")
         path.write_text(brand.model_dump_json(indent=2), encoding="utf-8")
 
-    def get_brand(self, slug: str) -> Optional[BrandProfile]:
-        path = self._child(self.brands_dir, f"{slugify(slug)}.json")
+    def get_brand(self, slug: str, account_id: Optional[str] = None) -> Optional[BrandProfile]:
+        path = self._child(self._acct_dir(self.brands_dir, account_id), f"{slugify(slug)}.json")
         if not path.exists():
             return None
         return BrandProfile.model_validate_json(path.read_text(encoding="utf-8"))
 
-    def list_brands(self) -> list[BrandProfile]:
+    def list_brands(self, account_id: Optional[str] = None) -> list[BrandProfile]:
         out = []
-        for p in sorted(self.brands_dir.glob("*.json")):
+        for p in sorted(self._acct_dir(self.brands_dir, account_id).glob("*.json")):
             out.append(BrandProfile.model_validate_json(p.read_text(encoding="utf-8")))
         return out
 
-    def delete_brand(self, slug: str) -> None:
-        path = self._child(self.brands_dir, f"{slugify(slug)}.json")
+    def delete_brand(self, slug: str, account_id: Optional[str] = None) -> None:
+        path = self._child(self._acct_dir(self.brands_dir, account_id), f"{slugify(slug)}.json")
         if path.exists():
             path.unlink()
 

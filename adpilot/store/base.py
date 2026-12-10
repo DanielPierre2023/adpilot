@@ -26,37 +26,41 @@ _SUB_PREFIX = "__sub__"
 
 
 class Store(ABC):
+    # Tenant isolation: every content method takes an ``account_id``. Content is
+    # stored and read within one account, so one subscriber can never see another's
+    # brands, campaigns or ad sets. ``account_id=None`` means the default workspace
+    # (unauthenticated / bootstrap / the house account).
     # -- campaigns ---------------------------------------------------------- #
     @abstractmethod
-    def save_campaign(self, campaign: Campaign) -> None: ...
+    def save_campaign(self, campaign: Campaign, account_id: Optional[str] = None) -> None: ...
 
     @abstractmethod
-    def get_campaign(self, campaign_id: str) -> Optional[Campaign]: ...
+    def get_campaign(self, campaign_id: str, account_id: Optional[str] = None) -> Optional[Campaign]: ...
 
     @abstractmethod
-    def list_campaigns(self, brand: Optional[str] = None) -> list[Campaign]: ...
+    def list_campaigns(self, brand: Optional[str] = None, account_id: Optional[str] = None) -> list[Campaign]: ...
 
     # -- ad sets (generated creatives+copy) -------------------------------- #
     @abstractmethod
-    def save_adset(self, adset: AdSet) -> str: ...
+    def save_adset(self, adset: AdSet, account_id: Optional[str] = None) -> str: ...
 
     @abstractmethod
-    def list_adsets(self, brand: Optional[str] = None) -> list[AdSet]: ...
+    def list_adsets(self, brand: Optional[str] = None, account_id: Optional[str] = None) -> list[AdSet]: ...
 
     # -- brands (dynamic, runtime-editable) -------------------------------- #
     # Default no-op implementations so a custom store that only cares about
     # campaigns/ad sets still works; list_brands() returning [] makes the
     # yaml+store merge in config.load_brands() a safe no-op.
-    def save_brand(self, brand: BrandProfile) -> None:
+    def save_brand(self, brand: BrandProfile, account_id: Optional[str] = None) -> None:
         raise NotImplementedError("this store does not support dynamic brands")
 
-    def get_brand(self, slug: str) -> Optional[BrandProfile]:
+    def get_brand(self, slug: str, account_id: Optional[str] = None) -> Optional[BrandProfile]:
         return None
 
-    def list_brands(self) -> list[BrandProfile]:
+    def list_brands(self, account_id: Optional[str] = None) -> list[BrandProfile]:
         return []
 
-    def delete_brand(self, slug: str) -> None:
+    def delete_brand(self, slug: str, account_id: Optional[str] = None) -> None:
         raise NotImplementedError("this store does not support dynamic brands")
 
     # -- settings / secrets (API keys etc., set from the admin UI) ---------- #

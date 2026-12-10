@@ -88,6 +88,8 @@ def _required_role(method: str, path: str) -> str:
 @app.middleware("http")
 async def _auth_guard(request: Request, call_next):
     path, method = request.url.path, request.method
+    from .. import request_ctx
+    request_ctx.set_account(None)   # default workspace until a signed-in user is resolved
     # CSRF: a state-changing request from a browser always carries an Origin header;
     # if it's present it must match this host. Cross-site forgeries are blocked;
     # non-browser callers (Stripe webhook, the cron, server-to-server) send no Origin
@@ -138,6 +140,8 @@ async def _auth_guard(request: Request, call_next):
         # A platform admin oversees everything; otherwise the account role must suffice.
         return JSONResponse({"detail": f"this action needs the {need} role"}, status_code=403)
     request.state.user = user
+    from .. import accounts as _accounts
+    request_ctx.set_account(_accounts.current_account_id(user))   # scope content to this tenant
     return await call_next(request)
 
 

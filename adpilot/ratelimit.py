@@ -16,6 +16,13 @@ _lock = threading.Lock()
 _hits: dict[str, list[float]] = {}
 
 
+def reset() -> None:
+    """Clear all rate-limit state (used by tests so one test's sign-ups don't
+    exhaust another's budget)."""
+    with _lock:
+        _hits.clear()
+
+
 def allow(key: str, limit: int, window: float = _WINDOW) -> bool:
     """Record a hit for `key`; return True if still within `limit` per `window`
     seconds, False if the limit is exceeded."""

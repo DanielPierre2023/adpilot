@@ -100,12 +100,13 @@ def _brand_from_dict(slug: str, raw: dict) -> BrandProfile:
     return BrandProfile(**data)
 
 
-def load_brands(path: Optional[Path] = None, include_store: bool = True) -> dict[str, BrandProfile]:
-    """All brands: the ``brands.yaml`` seed overlaid with brands added at runtime
-    (stored in the DB via the admin UI / API). Stored brands win on slug conflict,
-    so you can add or edit projects — with or without a website — without touching
-    the file. Store access is best-effort: if the DB is unavailable, the yaml seed
-    is still returned."""
+def load_brands(path: Optional[Path] = None, include_store: bool = True,
+                account_id: Optional[str] = None) -> dict[str, BrandProfile]:
+    """All brands for one account: the ``brands.yaml`` seed (shared, read-only
+    templates) overlaid with the brands this account added at runtime. Store brands are
+    tenant-scoped by ``account_id`` so one subscriber never sees another's. Stored brands
+    win on slug conflict. Store access is best-effort: if the DB is unavailable, the yaml
+    seed is still returned."""
     settings = get_settings()
     path = path or settings.brands_file
     out: dict[str, BrandProfile] = {}
@@ -119,15 +120,15 @@ def load_brands(path: Optional[Path] = None, include_store: bool = True) -> dict
         try:
             from .store import get_store
 
-            for b in get_store().list_brands():
+            for b in get_store().list_brands(account_id=account_id):
                 out[b.slug] = b
         except Exception:
             pass  # no DB / offline — yaml seed is enough
     return out
 
 
-def get_brand(slug: str) -> BrandProfile:
-    brands = load_brands()
+def get_brand(slug: str, account_id: Optional[str] = None) -> BrandProfile:
+    brands = load_brands(account_id=account_id)
     if slug not in brands:
         raise KeyError(f"Unknown brand '{slug}'. Known: {', '.join(brands) or '(none)'}")
     return brands[slug]

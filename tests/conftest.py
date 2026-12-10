@@ -14,6 +14,7 @@ _CACHED = [
     ("adpilot.users", "invalidate"),
     ("adpilot.accounts", "invalidate"),
     ("adpilot.publish.connections", "invalidate"),
+    ("adpilot.ratelimit", "reset"),     # one test's sign-ups must not exhaust another's budget
 ]
 
 

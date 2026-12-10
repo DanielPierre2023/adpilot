@@ -77,43 +77,55 @@ class ConvexStore(Store):
         return self._call("mutation", path, args or {})
 
     @staticmethod
-    def _brand_args(brand: Optional[str]) -> dict:
-        return {} if brand is None else {"brand": brand}
+    def _aid(account_id: Optional[str]) -> str:
+        if account_id is None:   # fall back to the current request's tenant
+            from .. import request_ctx
+            account_id = request_ctx.get_account()
+        return (account_id or "default").strip().lower() or "default"
 
-    # -- campaigns ---------------------------------------------------------- #
-    def save_campaign(self, campaign: Campaign) -> None:
-        self._mutation("ads:saveCampaign", {"campaign": campaign.model_dump(mode="json")})
+    # -- campaigns (tenant-scoped by accountId) ----------------------------- #
+    def save_campaign(self, campaign: Campaign, account_id: Optional[str] = None) -> None:
+        self._mutation("ads:saveCampaign",
+                       {"campaign": campaign.model_dump(mode="json"), "accountId": self._aid(account_id)})
 
-    def get_campaign(self, campaign_id: str) -> Optional[Campaign]:
-        row = self._query("ads:getCampaign", {"id": campaign_id})
+    def get_campaign(self, campaign_id: str, account_id: Optional[str] = None) -> Optional[Campaign]:
+        row = self._query("ads:getCampaign", {"id": campaign_id, "accountId": self._aid(account_id)})
         return Campaign.model_validate(row) if row else None
 
-    def list_campaigns(self, brand: Optional[str] = None) -> list[Campaign]:
-        rows = self._query("ads:listCampaigns", self._brand_args(brand)) or []
+    def list_campaigns(self, brand: Optional[str] = None, account_id: Optional[str] = None) -> list[Campaign]:
+        args: dict = {"accountId": self._aid(account_id)}
+        if brand is not None:
+            args["brand"] = brand
+        rows = self._query("ads:listCampaigns", args) or []
         return [Campaign.model_validate(r) for r in rows]
 
     # -- ad sets ------------------------------------------------------------ #
-    def save_adset(self, adset: AdSet) -> str:
-        return self._mutation("ads:saveAdset", {"adset": adset.model_dump(mode="json")})
+    def save_adset(self, adset: AdSet, account_id: Optional[str] = None) -> str:
+        return self._mutation("ads:saveAdset",
+                              {"adset": adset.model_dump(mode="json"), "accountId": self._aid(account_id)})
 
-    def list_adsets(self, brand: Optional[str] = None) -> list[AdSet]:
-        rows = self._query("ads:listAdsets", self._brand_args(brand)) or []
+    def list_adsets(self, brand: Optional[str] = None, account_id: Optional[str] = None) -> list[AdSet]:
+        args: dict = {"accountId": self._aid(account_id)}
+        if brand is not None:
+            args["brand"] = brand
+        rows = self._query("ads:listAdsets", args) or []
         return [AdSet.model_validate(r) for r in rows]
 
     # -- brands ------------------------------------------------------------- #
-    def save_brand(self, brand: BrandProfile) -> None:
-        self._mutation("brands:saveBrand", {"brand": brand.model_dump(mode="json")})
+    def save_brand(self, brand: BrandProfile, account_id: Optional[str] = None) -> None:
+        self._mutation("brands:saveBrand",
+                       {"brand": brand.model_dump(mode="json"), "accountId": self._aid(account_id)})
 
-    def get_brand(self, slug: str) -> Optional[BrandProfile]:
-        row = self._query("brands:getBrand", {"slug": slug})
+    def get_brand(self, slug: str, account_id: Optional[str] = None) -> Optional[BrandProfile]:
+        row = self._query("brands:getBrand", {"slug": slug, "accountId": self._aid(account_id)})
         return BrandProfile.model_validate(row) if row else None
 
-    def list_brands(self) -> list[BrandProfile]:
-        rows = self._query("brands:listBrands", {}) or []
+    def list_brands(self, account_id: Optional[str] = None) -> list[BrandProfile]:
+        rows = self._query("brands:listBrands", {"accountId": self._aid(account_id)}) or []
         return [BrandProfile.model_validate(r) for r in rows]
 
-    def delete_brand(self, slug: str) -> None:
-        self._mutation("brands:deleteBrand", {"slug": slug})
+    def delete_brand(self, slug: str, account_id: Optional[str] = None) -> None:
+        self._mutation("brands:deleteBrand", {"slug": slug, "accountId": self._aid(account_id)})
 
     # -- settings (API keys etc.) ------------------------------------------- #
     def get_setting(self, key: str) -> Optional[str]:
