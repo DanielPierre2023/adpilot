@@ -860,7 +860,7 @@ async function loadDashboard(){
     }).join('');
   }catch(e){rc.innerHTML='<div class="empty">Could not load recent campaigns.</div>';}
 }
-function openBrand(slug){const i=brands.findIndex(b=>b.slug===slug);if(i>=0){pickBrand(i);switchView('studio');}}
+function openBrand(slug){const i=brands.findIndex(b=>b.slug===slug);if(i>=0){pickBrand(i);switchView('studio');}else{toast('That brand no longer exists — it was removed. Add it again to open its campaigns.');}}
 
 // ---- spend cap ----
 // ---- account: plan, credits, engines, BYO keys ----

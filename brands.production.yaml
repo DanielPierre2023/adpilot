@@ -1,0 +1,8 @@
+# Production brand registry — intentionally EMPTY.
+#
+# AdPilot ships no demo/seed brands in production: every brand is added per-account at
+# runtime (Add brand → Map site, which scrapes the real website for colours, content and
+# targets). The demo seed with placeholder data lives in brands.yaml and is used ONLY by
+# the test suite. The container points ADPILOT_BRANDS_FILE here so no mock brands ever
+# appear in a real account.
+brands: {}

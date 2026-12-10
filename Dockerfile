@@ -8,7 +8,11 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir convex
 COPY adpilot ./adpilot
 COPY brands.yaml ./brands.yaml
+COPY brands.production.yaml ./brands.production.yaml
 ENV ADPILOT_STORE=convex
+# No demo/seed brands in production — each account adds its own real brands at runtime
+# (Add brand → Map site). The seed in brands.yaml is for the test suite only.
+ENV ADPILOT_BRANDS_FILE=/app/brands.production.yaml
 # Convex Cloud URL for this deployment. It is REGION-qualified because the deployment is
 # in Europe (Ireland): EU Convex deployments are "<name>.eu-west-1.convex.cloud" — the
 # region segment IS part of the real URL. This value is the "Cloud URL" shown in the Convex
