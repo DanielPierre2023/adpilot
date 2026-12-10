@@ -19,6 +19,10 @@ ENV ADPILOT_BRANDS_FILE=/app/brands.production.yaml
 # dashboard under Settings -> General. (The ".convex.site" one is for HTTP Actions, not this.)
 # Confirm connectivity with GET /readyz after deploy -> {"ready":true,"status":"ok"}.
 ENV CONVEX_URL=https://coordinated-otter-408.eu-west-1.convex.cloud
+# HTTP Actions URL (same deployment, ".convex.site"). This is where convex/http.ts is
+# served — used server-to-server for durable image storage (/storeImage, /getImage).
+# Never exposed to the browser (images are proxied through the app's own /gallery/<id>).
+ENV CONVEX_SITE_URL=https://coordinated-otter-408.eu-west-1.convex.site
 ENV ADPILOT_LLM_CHAIN=anthropic,openai,gemini,openrouter
 # Public origin(s) the browser uses — lets the same-origin CSRF check pass behind the
 # Cloudflare Worker (which can present the container a different Host). Comma-separated.

@@ -131,6 +131,51 @@ class ConvexStore(Store):
     def _mutation(self, path: str, args: Optional[dict] = None) -> Any:
         return self._call("mutation", path, args or {})
 
+    # -- durable image storage (Convex file storage via convex/http.ts) ----- #
+    def _site_url(self) -> str:
+        """Deployment's HTTP Actions base URL (``.convex.site``), where ``convex/http.ts``
+        is served. Taken from ``CONVEX_SITE_URL`` if set, else derived from the cloud URL."""
+        site = os.environ.get("CONVEX_SITE_URL", "").strip().rstrip("/")
+        if site:
+            return site
+        return self.url.replace(".convex.cloud", ".convex.site")
+
+    def save_image(self, data: bytes) -> Optional[str]:
+        """Store image bytes durably in Convex file storage. Returns a storage id, or None
+        on any failure (the caller then falls back to local disk). Never raises."""
+        site = self._site_url()
+        if not site or not data:
+            return None
+        headers = {"Content-Type": "image/png"}
+        if self.backend_key:
+            headers["x-adpilot-key"] = self.backend_key
+        try:
+            r = self._client.post(f"{site}/storeImage", content=data, headers=headers, timeout=30.0)
+            if r.status_code != 200:
+                return None
+            if not r.headers.get("content-type", "").startswith("application/json"):
+                return None
+            return (r.json() or {}).get("id") or None
+        except Exception:
+            return None
+
+    def get_image(self, image_id: str) -> Optional[bytes]:
+        """Fetch image bytes from Convex file storage by storage id. None if missing or
+        invalid (so a legacy disk id simply falls through). Never raises."""
+        site = self._site_url()
+        if not site or not image_id:
+            return None
+        headers = {}
+        if self.backend_key:
+            headers["x-adpilot-key"] = self.backend_key
+        try:
+            r = self._client.get(f"{site}/getImage", params={"id": image_id}, headers=headers, timeout=30.0)
+            if r.status_code != 200:
+                return None
+            return r.content or None
+        except Exception:
+            return None
+
     @staticmethod
     def _aid(account_id: Optional[str]) -> str:
         if account_id is None:   # fall back to the current request's tenant

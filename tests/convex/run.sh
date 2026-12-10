@@ -23,7 +23,7 @@ cp "$REPO_ROOT"/convex/*.ts "$WORK/convex/"
 cp "$HERE"/shims/server.js "$WORK/convex/_generated/server.js"
 cp "$HERE"/shims/api.js    "$WORK/convex/_generated/api.js"
 # The test itself:
-cp "$HERE"/backend_auth.test.ts "$WORK/convex/backend_auth.test.ts"
+cp "$HERE"/*.test.ts "$WORK/convex/"
 
 cat > "$WORK/vitest.config.ts" <<'CFG'
 import { defineConfig } from "vitest/config";

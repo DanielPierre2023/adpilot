@@ -1514,12 +1514,19 @@ def history(brand: str | None = None, limit: int = 12):
 
 @app.get("/gallery/{image_id}")
 def gallery_image(image_id: str):
-    """Serve a persisted generated image by id (see gallery.py). The id is a random
-    128-bit token (unguessable); served to signed-in users of this workspace."""
-    from fastapi.responses import FileResponse
+    """Serve a persisted generated image by id (see gallery.py). Durable images live in
+    Convex file storage (survive container recycling); older ones may still be on local
+    disk. The browser only ever sees this same-origin path, never the storage backend."""
+    from fastapi.responses import FileResponse, Response
 
     from .. import gallery
 
+    # Durable store first (Convex file storage).
+    data = gallery.load_durable(image_id)
+    if data is not None:
+        return Response(content=data, media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+    # Fallback: local disk (legacy / dev).
     p = gallery.path_for(image_id)
     if not p:
         raise HTTPException(404, "image not found")

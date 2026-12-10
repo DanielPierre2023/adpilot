@@ -47,16 +47,53 @@ def _decode(image: object) -> Optional[bytes]:
 
 def save(image: object) -> Optional[Tuple[str, str]]:
     """Persist an image (``data:`` URL or bytes). Returns ``(image_id, url)`` or None
-    if the input isn't a usable image or the write fails (never raises)."""
+    if the input isn't a usable image or the write fails (never raises).
+
+    Prefers DURABLE storage (Convex file storage) so the picture survives container
+    recycling; falls back to local disk only when the store has no durable backend (dev /
+    JSON store) or the durable write fails. Either way the browser loads the image through
+    our own ``/gallery/<id>`` path, so the storage backend is never exposed."""
     data = _decode(image)
     if not data:
         return None
+    sid = _save_durable(data)
+    if sid:
+        return sid, f"/gallery/{sid}"
     image_id = _secrets.token_hex(16)
     try:
         (_dir() / f"{image_id}.png").write_bytes(data)
     except Exception:
         return None
     return image_id, f"/gallery/{image_id}.png"
+
+
+def _save_durable(data: bytes) -> Optional[str]:
+    """Store bytes via the active store's durable image storage (if it has one). Returns a
+    storage id or None. Never raises."""
+    try:
+        from .store import get_store
+
+        saver = getattr(get_store(), "save_image", None)
+        return saver(data) if saver else None
+    except Exception:
+        return None
+
+
+def load_durable(image_id: str) -> Optional[bytes]:
+    """Bytes for a durably-stored image id (Convex file storage), or None when this id is
+    not a durable one or the store has no durable storage. Never raises."""
+    image_id = (image_id or "")
+    if image_id.endswith(".png"):
+        image_id = image_id[:-4]
+    if not image_id:
+        return None
+    try:
+        from .store import get_store
+
+        getter = getattr(get_store(), "get_image", None)
+        return getter(image_id) if getter else None
+    except Exception:
+        return None
 
 
 def path_for(image_id: str) -> Optional[Path]:
