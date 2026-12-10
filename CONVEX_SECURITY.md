@@ -44,6 +44,25 @@ you set the key on both sides.** Do this immediately after deploy:
 Keep `ADPILOT_BACKEND_KEY` secret and rotate it the same way (set the new value on
 Convex and the backend together).
 
+## Enforcement is opt-in (and why)
+
+`assertBackend` turns auth on **only** when you deliberately ask for it:
+
+| State | Behaviour |
+|-------|-----------|
+| `ADPILOT_BACKEND_KEY` set | Enforced — every call must present the matching key. |
+| No key, `ADPILOT_ENFORCE_BACKEND_KEY=1` | Fail closed loudly (`server misconfigured`) — "lock the door before a key is issued". |
+| No key, no enforce flag | Fail open (allow). Insecure until you set the key. |
+
+It does **not** key enforcement off `NODE_ENV` or a general `ADPILOT_ENV=production`
+marker. Convex injects `NODE_ENV=production` into every production deployment
+automatically, so an earlier version that treated it as an enforcement trigger
+silently failed **every** function call closed the moment the app was deployed to
+production with no key set — surfacing as `server misconfigured: ADPILOT_BACKEND_KEY
+is not set` on signup, login and admin. Platform-injected variables are not a
+security decision; enforcement is driven only by the operator-controlled switches
+above.
+
 ## Why not Convex's own auth / an HTTP action?
 
 Either would also work. A shared backend key verified in each function is the

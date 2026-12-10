@@ -24,10 +24,12 @@ All findings have been addressed in code. Status after the enterprise‑hardenin
   #12 login/signup rate‑limiting, #13 screenshot SSRF, #14 cron timing, #15 trial cap,
   #16 brand‑map wipe, #17 Meta token → header, #18 CSRF (same‑origin enforcement),
   #19 closeable signups (`ADPILOT_OPEN_SIGNUP`), #20 `_host` bug, #22 auth‑secret caching.
-- **Hardened since (code):** #4 — the Convex backend-key guard now **fails closed in
-  production** (`ADPILOT_ENV=production` or `ADPILOT_ENFORCE_BACKEND_KEY=1` → every call is
-  rejected until `ADPILOT_BACKEND_KEY` is set), so the store can't be left world-readable;
-  set the key on Convex + the backend to enforce everywhere (see `CONVEX_SECURITY.md`).
+- **Hardened since (code):** #4 — the Convex backend-key guard is **opt-in**: it enforces as
+  soon as `ADPILOT_BACKEND_KEY` is set (every call must present it), or fails closed loudly
+  when `ADPILOT_ENFORCE_BACKEND_KEY=1` is set without a key. It deliberately does **not** key
+  off `NODE_ENV`/`ADPILOT_ENV` — Convex injects `NODE_ENV=production` into prod, and an earlier
+  version that enforced on it 500'd every call until a key was set (signup/login/admin outage).
+  Set the key on Convex + the backend to enforce everywhere (see `CONVEX_SECURITY.md`).
   #10 — generated images are now **persisted** (`adpilot/gallery.py`): each image is written
   to the gallery, the campaign keeps its `image_url`, `/gallery/<id>.png` serves it, and
   `/history` returns the pictures (the studio shows thumbnails). For a multi-node deploy
