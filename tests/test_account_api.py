@@ -42,14 +42,14 @@ def test_account_default_owner_unlimited(monkeypatch, tmp_path):
     a = c.get("/account").json()
     assert a["id"] == "default" and a["credits"]["unlimited"] is True
     assert a["video_allowed"] is True
-    assert a["providers"] == {"image": "openai", "video": "kling"}
+    assert a["providers"] == {"image": "i1", "video": "v1"}   # engine ids are aliased for the browser
     assert a["keys_set"] == []
 
 
 def test_set_provider(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    a = c.post("/account/providers", json={"media": "image", "engine": "flux"}).json()
-    assert a["providers"]["image"] == "flux" and a["providers"]["video"] == "kling"
+    a = c.post("/account/providers", json={"media": "image", "engine": "i3"}).json()
+    assert a["providers"]["image"] == "i3" and a["providers"]["video"] == "v1"
     assert c.post("/account/providers", json={"media": "audio", "engine": "x"}).status_code == 400
 
 
@@ -62,10 +62,10 @@ def test_set_plan(monkeypatch, tmp_path):
 
 def test_byo_key_write_only(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    a = c.post("/account/keys", json={"provider": "openai", "key": "sk-secret-123"}).json()
-    assert "openai" in a["keys_set"]
+    a = c.post("/account/keys", json={"provider": "i1", "key": "sk-secret-123"}).json()
+    assert "i1" in a["keys_set"]
     assert "sk-secret-123" not in c.get("/account").text
-    assert "openai" not in c.delete("/account/keys/openai").json()["keys_set"]
+    assert "i1" not in c.delete("/account/keys/i1").json()["keys_set"]
 
 
 def test_topup_credits(monkeypatch, tmp_path):

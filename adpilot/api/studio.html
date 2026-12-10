@@ -330,16 +330,16 @@
         <p class="sub">Built-in engines are the house defaults. Switch any engine and paste your own API key to run it on your account — otherwise the house engine is used.</p>
         <div class="engrow"><label class="k" style="min-width:64px">Image</label>
           <select class="inp" id="imgEngine" onchange="saveProvider('image')" style="max-width:260px">
-            <option value="openai">Default image engine</option>
-            <option value="google">Alternate image engine</option>
-            <option value="flux">Experimental image engine</option>
+            <option value="i1">Default image engine</option>
+            <option value="i2">Alternate image engine</option>
+            <option value="i3">Experimental image engine</option>
           </select></div>
         <div class="engrow"><label class="k" style="min-width:64px">Video</label>
           <select class="inp" id="vidEngine" onchange="saveProvider('video')" style="max-width:260px">
-            <option value="kling">Default video engine</option>
-            <option value="seedance">Alternate video engine</option>
-            <option value="veo">Cinematic video engine</option>
-            <option value="runway">Experimental video engine</option>
+            <option value="v1">Default video engine</option>
+            <option value="v2">Alternate video engine</option>
+            <option value="v3">Cinematic video engine</option>
+            <option value="v4">Experimental video engine</option>
           </select></div>
         <div id="byoKeys" style="margin-top:10px"></div>
       </div>
@@ -629,8 +629,8 @@ function renderResults(vs){
   document.getElementById('results').innerHTML=vs.map((v,i)=>{
     const c=v.ad_copy,x=c.extra||{};
     const img=x.image||'';
-    const isAI=x.image_source==='openai'||x.image_source==='google';
-    const eng={openai:'Default engine',google:'Alternate engine'}[x.image_source];
+    const isAI=x.image_source==='i1'||x.image_source==='i2';
+    const eng={i1:'Default engine',i2:'Alternate engine'}[x.image_source];
     const imgpill=isAI?`<span class="pillx ai">AI photo · ${eng}</span>`:(x.image_source?`<span class="pillx">branded graphic</span>`:'');
     const costpill='';
     const cerr=x.image_error?`<span class="pillx bad">image fell back</span>`:'';
@@ -863,7 +863,7 @@ function openBrand(slug){const i=brands.findIndex(b=>b.slug===slug);if(i>=0){pic
 
 // ---- spend cap ----
 // ---- account: plan, credits, engines, BYO keys ----
-const BYO_PROVIDERS=[{k:'openai',l:'Default image engine'},{k:'google',l:'Alternate image engine'},{k:'flux',l:'Experimental image engine'},{k:'kling',l:'Default video engine'},{k:'seedance',l:'Alternate video engine'},{k:'runway',l:'Experimental video engine'}];
+const BYO_PROVIDERS=[{k:'i1',l:'Default image engine'},{k:'i2',l:'Alternate image engine'},{k:'i3',l:'Experimental image engine'},{k:'v1',l:'Default video engine'},{k:'v2',l:'Alternate video engine'},{k:'v4',l:'Experimental video engine'}];
 let _acct=null;
 async function loadAccount(){
   try{ _acct=await api('/account'); }catch(e){ document.getElementById('acctUsage').textContent='—'; return; }
@@ -874,8 +874,8 @@ async function loadAccount(){
     ? `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> credits used · unlimited`
     : `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> / ${((t.included||0)+(t.purchased||0)).toLocaleString()} credits · ${(t.remaining||0).toLocaleString()} left`+over;
   document.getElementById('acctUsage').innerHTML=line;
-  const ie=document.getElementById('imgEngine'); if(ie&&_acct.providers) ie.value=_acct.providers.image||'openai';
-  const ve=document.getElementById('vidEngine'); if(ve&&_acct.providers) ve.value=_acct.providers.video||'kling';
+  const ie=document.getElementById('imgEngine'); if(ie&&_acct.providers) ie.value=_acct.providers.image||'i1';
+  const ve=document.getElementById('vidEngine'); if(ve&&_acct.providers) ve.value=_acct.providers.video||'v1';
   const set=new Set(_acct.keys_set||[]);
   document.getElementById('byoKeys').innerHTML='<div class="k" style="margin:6px 0">Your API keys (used only on your account)</div>'+
     BYO_PROVIDERS.map(p=>`<div class="byrow"><span class="bl">${esc(p.l)} ${set.has(p.k)?'<span style="color:#2E7D32">✓ set</span>':''}</span>
@@ -886,17 +886,17 @@ async function loadAccount(){
 }
 async function saveProvider(media){
   const engine=document.getElementById(media==='image'?'imgEngine':'vidEngine').value;
-  try{ _acct=await api('/account/providers','POST',{media,engine}); toast((media==='image'?'Image':'Video')+' engine: '+engine+' ✓'); loadAccount(); }
+  try{ _acct=await api('/account/providers','POST',{media,engine}); toast((media==='image'?'Image':'Video')+' engine updated ✓'); loadAccount(); }
   catch(e){ toast('Could not save: '+e.message,true); }
 }
 async function saveAccountKey(provider){
   const el=document.getElementById('key_'+provider); const key=(el&&el.value||'').trim();
   if(!key){toast('Paste a key first',true);return;}
-  try{ await api('/account/keys','POST',{provider,key}); if(el)el.value=''; toast(provider+' key saved ✓'); loadAccount(); }
+  try{ await api('/account/keys','POST',{provider,key}); if(el)el.value=''; toast('Key saved ✓'); loadAccount(); }
   catch(e){ toast('Could not save: '+e.message,true); }
 }
 async function delAccountKey(provider){
-  try{ await api('/account/keys/'+provider,'DELETE'); toast(provider+' key removed'); loadAccount(); }
+  try{ await api('/account/keys/'+provider,'DELETE'); toast('Key removed'); loadAccount(); }
   catch(e){ toast('Could not remove: '+e.message,true); }
 }
 async function topup(){

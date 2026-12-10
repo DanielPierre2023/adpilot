@@ -62,7 +62,7 @@ def _required_role(method: str, path: str) -> str:
     gate; a member satisfies it only if granted that permission."""
     # The platform operator's console + diagnostics are platform-admin only — an
     # account owner must never reach another tenant's data or platform-wide controls.
-    if path.startswith("/diag") or path.startswith("/admin/api"):
+    if path.startswith("/diag") or path.startswith("/admin/api") or path == "/providers":
         return "platform_admin"
     if path.startswith("/auth/users"):
         return "owner"
@@ -988,7 +988,12 @@ def generate(req: GenerateRequest, request: Request):
         adset.meta = {**(getattr(adset, "meta", None) or {}),
                       "credits_used": adset_credits,
                       "credits_eur": billing.credits_to_eur(adset_credits, billed=True),
-                      "account_usage": acct_usage}
+                      "account_usage": _alias_account(acct_usage)}
+    # keep real engine names out of the response the browser receives
+    for _v in adset.variants:
+        _src = (_v.ad_copy.extra or {}).get("image_source")
+        if _src:
+            _v.ad_copy.extra["image_source"] = _engine_to_alias(_src)
     return adset
 
 
@@ -1224,13 +1229,42 @@ def plans():
             "margins": {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS, "vat": billing.VAT}}
 
 
+# --- engine aliasing: the browser only ever sees opaque ids (i1/i2/i3, v1..v4). The real
+# provider names stay server-side so they never appear in page source or API responses. --- #
+_ENGINE_A2R = {"i1": "openai", "i2": "google", "i3": "flux",
+               "v1": "kling", "v2": "seedance", "v3": "veo", "v4": "runway"}
+_ENGINE_R2A = {r: a for a, r in _ENGINE_A2R.items()}
+
+
+def _engine_to_real(v):
+    """Map an opaque engine id back to the real provider. Accepts a real name too, so the
+    HTTP API and tests that pass real names keep working."""
+    v = (v or "").strip().lower()
+    return _ENGINE_A2R.get(v, v)
+
+
+def _engine_to_alias(v):
+    return _ENGINE_R2A.get((v or "").strip().lower(), v)
+
+
+def _alias_account(view):
+    """Rewrite provider/engine names in an account view to opaque ids before it reaches the browser."""
+    if isinstance(view, dict):
+        p = view.get("providers")
+        if isinstance(p, dict):
+            view["providers"] = {k: _engine_to_alias(x) for k, x in p.items()}
+        if isinstance(view.get("keys_set"), list):
+            view["keys_set"] = [_engine_to_alias(x) for x in view["keys_set"]]
+    return view
+
+
 @app.get("/account")
 def account_get(request: Request):
     """This account's plan, providers, token balance and EUR used (no key values)."""
     from .. import accounts
 
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
-    return accounts.public(acct)
+    return _alias_account(accounts.public(acct))
 
 
 @app.get("/account/usage")
@@ -1238,7 +1272,7 @@ def account_usage(request: Request):
     """Token + EUR usage for the dashboard meter."""
     from .. import accounts
 
-    return accounts.usage(accounts.current_account_id(getattr(request.state, "user", None)))
+    return _alias_account(accounts.usage(accounts.current_account_id(getattr(request.state, "user", None))))
 
 
 @app.post("/account/providers")
@@ -1247,11 +1281,11 @@ def account_set_provider(payload: dict, request: Request):
     from .. import accounts
 
     media = (payload or {}).get("media")
-    engine = (payload or {}).get("engine")
+    engine = _engine_to_real((payload or {}).get("engine"))
     if media not in ("image", "video"):
         raise HTTPException(400, "media must be 'image' or 'video'")
     aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return accounts.public(accounts.set_provider(aid, media, engine))
+    return _alias_account(accounts.public(accounts.set_provider(aid, media, engine)))
 
 
 @app.post("/account/keys")
@@ -1264,8 +1298,9 @@ def account_set_key(payload: dict, request: Request):
     key = (payload or {}).get("key")
     if not provider or not key:
         raise HTTPException(400, "provider and key are required")
+    provider = _engine_to_real(provider)
     aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return accounts.public(accounts.set_key(aid, provider, key))
+    return _alias_account(accounts.public(accounts.set_key(aid, provider, key)))
 
 
 @app.delete("/account/keys/{provider}")
@@ -1274,7 +1309,7 @@ def account_delete_key(provider: str, request: Request):
     from .. import accounts
 
     aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return accounts.public(accounts.delete_key(aid, provider))
+    return _alias_account(accounts.public(accounts.delete_key(aid, _engine_to_real(provider))))
 
 
 @app.post("/account/plan")
@@ -1288,7 +1323,7 @@ def account_set_plan(payload: dict, request: Request):
     if plan not in billing.PLANS:
         raise HTTPException(400, f"unknown plan '{plan}'")
     aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return accounts.public(accounts.set_plan(aid, plan))
+    return _alias_account(accounts.public(accounts.set_plan(aid, plan)))
 
 
 @app.post("/account/topup")
@@ -1305,7 +1340,7 @@ def account_topup(payload: dict, request: Request):
     if credits <= 0:
         raise HTTPException(400, "credits must be positive")
     aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return accounts.topup(aid, credits)
+    return _alias_account(accounts.topup(aid, credits))
 
 
 # --------------------------------------------------------------------------- #
