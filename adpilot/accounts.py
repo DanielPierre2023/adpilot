@@ -1,24 +1,20 @@
-"""Accounts — the per-tenant home for plan, credits, providers and keys.
+"""Accounts & subscriptions — per-tenant billing.
 
-Each customer workspace is one account. It carries:
-  * ``plan`` + a ``credits`` balance (included / purchased / used)         -> billing
-  * ``video_allowed`` — False on the trial (3 images, no video)            -> trial guard
-  * ``providers`` — the engine chosen per medium (image/video)            -> BYO choice
-  * ``keys`` — the account's OWN provider API keys, server-side only      -> BYO keys
+Each account (tenant) is one subscriber's workspace. Its *identity* (name, owner)
+lives in the ``accounts`` table; its *subscription* — plan, credit balance, chosen
+engines and the account's OWN provider API keys — lives in the ``subscriptions``
+table. One credit = one AI image; a 15s video = ``billing.VIDEO_CREDITS`` credits.
+A new signup starts on the trial (3 image credits, video blocked); paid plans set
+their allowance from ``billing.PLANS``.
 
-Daniel's model: GPT Image 2 (openai) is the house image default and Kling the house
-video default; any account can switch engines by adding its own key. One credit =
-one AI image; a 15s video = ``billing.VIDEO_CREDITS`` credits. A new signup starts
-on the trial (3 image credits, video blocked); paid plans set their allowance from
-``billing.PLANS``.
-
-One ``default`` account stands in for today's single workspace (the owner plan:
-unlimited, video on, house keys). Records live in the shared settings store, keyed
-``__acct__<id>`` — same pattern as users and connections.
+The in-memory billing record keeps a familiar shape
+``{id, plan, status, providers:{image,video,keys:{...}}, credits:{...}}`` so the
+generation + billing paths in the API are unchanged; only persistence moved from the
+settings KV to the dedicated subscription table. A platform admin has no account and
+no subscription — they oversee everyone else's.
 """
 from __future__ import annotations
 
-import json
 import threading
 import time
 from datetime import datetime, timezone
@@ -26,14 +22,9 @@ from typing import Optional
 
 from . import billing
 
-ACCT_PREFIX = "__acct__"
 DEFAULT_ACCOUNT = "default"
-_TTL = 10.0
-_cache: dict = {"at": 0.0, "by_id": {}}
 # Serialises read-modify-write on an account so concurrent requests can't lose an
-# update (two /generate calls both reading used=10 and both writing 11). Process-
-# local: for a horizontally-scaled deploy (several Worker containers) the durable
-# fix is a store-atomic increment (Convex mutation / SQL UPDATE ... SET used=used+n).
+# update (two /generate calls both reading used=10 and both writing 11). Process-local.
 _LOCK = threading.RLock()
 
 
@@ -47,85 +38,99 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _norm(aid: str) -> str:
+def invalidate() -> None:
+    # No in-process cache any more — the store (subscription table) is the single
+    # source of truth. Kept as a no-op so callers/tests that reset caches still work.
+    return None
+
+
+def _norm(aid: Optional[str]) -> str:
     return (aid or "").strip().lower() or DEFAULT_ACCOUNT
 
 
-def _key(aid: str) -> str:
-    return ACCT_PREFIX + _norm(aid)
+def current_account_id(user: Optional[dict]) -> str:
+    """The account behind a request = the user's tenant. A platform admin has no
+    account (they oversee everyone); unauthenticated / bootstrap requests fall back
+    to the default workspace so the public API and tests keep working."""
+    return _norm((user or {}).get("accountId") or DEFAULT_ACCOUNT)
 
 
-def _blank(aid: str, name: str = "", plan: Optional[str] = None) -> dict:
+# --- tenant identity (the `accounts` table) --------------------------------- #
+def create_tenant(account_id: str, name: str, owner_user_id: str) -> dict:
+    rec = {"id": _norm(account_id), "name": (name or _norm(account_id)).strip(),
+           "ownerUserId": owner_user_id, "created_at": _now_iso()}
+    return _store().save_account(rec)
+
+
+def get_tenant(account_id: str) -> Optional[dict]:
+    return _store().get_account(_norm(account_id))
+
+
+def list_tenants() -> list[dict]:
+    return _store().list_accounts()
+
+
+def tenant_name(account_id: str) -> str:
+    t = get_tenant(account_id)
+    return (t or {}).get("name") or _norm(account_id)
+
+
+# --- subscription / billing record ------------------------------------------ #
+def _video_allowed(plan: Optional[str]) -> bool:
+    spec = billing.PLANS.get(plan or "", {})
+    return bool(spec.get("video", True))
+
+
+def _blank(aid: str, plan: Optional[str] = None) -> dict:
     is_default = _norm(aid) == DEFAULT_ACCOUNT
     plan = "owner" if is_default else (plan or billing.DEFAULT_PLAN)
     spec = billing.PLANS.get(plan, billing.PLANS[billing.DEFAULT_PLAN])
     return {
         "id": _norm(aid),
-        "name": name or _norm(aid),
         "plan": plan,
-        "providers": {},                       # {"image": "openai", "video": "kling"}
-        "keys": {},                            # {"openai": "...", "kling": "..."} server-side
+        "status": "trial" if plan == "trial" else "active",
+        "providers": {},                       # {"image","video","keys":{...}}
         "credits": {"included": spec["credits"], "purchased": 0, "used": 0},  # included<0 => unlimited
-        "video_allowed": bool(spec["video"]),  # the trial blocks video
         "created_at": _now_iso(),
     }
 
 
-def _load() -> dict:
-    now = time.time()
-    if now - _cache["at"] < _TTL and _cache["by_id"]:
-        return _cache["by_id"]
-    out: dict = {}
-    try:
-        for k, v in (_store().list_settings() or {}).items():
-            if isinstance(k, str) and k.startswith(ACCT_PREFIX):
-                try:
-                    rec = json.loads(v) if isinstance(v, str) else v
-                    if isinstance(rec, dict) and rec.get("id"):
-                        out[_norm(rec["id"])] = rec
-                except Exception:
-                    pass
-    except Exception:
-        out = {}
-    _cache.update(at=now, by_id=out)
-    return out
+def _sub_to_record(sub: Optional[dict]) -> Optional[dict]:
+    if not sub:
+        return None
+    return {
+        "id": _norm(sub.get("accountId")),
+        "plan": sub.get("plan"),
+        "status": sub.get("status"),
+        "providers": sub.get("providers") or {},
+        "credits": sub.get("credits") or {"included": 0, "purchased": 0, "used": 0},
+        "discountPct": sub.get("discountPct"),
+        "created_at": sub.get("created_at"),
+    }
 
 
-def invalidate() -> None:
-    _cache.update(at=0.0, by_id={})
+def _record_to_sub(rec: dict) -> dict:
+    return {
+        "accountId": _norm(rec.get("id")),
+        "plan": rec.get("plan") or billing.DEFAULT_PLAN,
+        "status": rec.get("status") or "active",
+        "credits": rec.get("credits") or {"included": 0, "purchased": 0, "used": 0},
+        "providers": rec.get("providers") or {},
+        "discountPct": rec.get("discountPct"),
+        "created_at": rec.get("created_at") or _now_iso(),
+        "updated_at": _now_iso(),
+    }
 
 
 def _read_account(aid: str) -> Optional[dict]:
-    """Read one account straight from the store, bypassing the 10s read cache. Used
-    inside the lock so a concurrent *cached* read (e.g. usage()) can't repopulate the
-    shared cache mid-update and feed a stale value into a read-modify-write."""
     try:
-        v = _store().get_setting(_key(aid))
-        if v:
-            rec = json.loads(v) if isinstance(v, str) else v
-            if isinstance(rec, dict) and rec.get("id"):
-                return rec
+        return _sub_to_record(_store().get_subscription(_norm(aid)))
     except Exception:
-        pass
-    return None
-
-
-def _apply(aid: str, mutate) -> dict:
-    """Atomic read-modify-write of one account. Holds the process lock and reads the
-    record straight from the store (not the cache) so concurrent mutations can't
-    clobber one another. ``mutate(rec)`` edits the record in place; it is then saved."""
-    with _LOCK:
-        rec = _read_account(aid) or _blank(aid)
-        mutate(rec)
-        return save_account(rec)
-
-
-def list_accounts() -> list[dict]:
-    return list(_load().values())
+        return None
 
 
 def get_account(aid: str) -> Optional[dict]:
-    return _load().get(_norm(aid))
+    return _read_account(aid)
 
 
 def save_account(rec: dict) -> dict:
@@ -134,18 +139,16 @@ def save_account(rec: dict) -> dict:
     rec.setdefault("created_at", _now_iso())
     rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
     rec.setdefault("providers", {})
-    rec.setdefault("keys", {})
-    rec.setdefault("video_allowed", True)
-    _store().set_setting(_key(rec["id"]), json.dumps(rec))
-    invalidate()
+    rec.setdefault("status", "active")
+    _store().save_subscription(_record_to_sub(rec))
     return rec
 
 
 def get_or_create(aid: str, **defaults) -> dict:
-    rec = get_account(aid)
+    rec = _read_account(aid)
     if rec:
         return rec
-    return save_account(_blank(aid, **defaults))
+    return save_account(_blank(aid, plan=defaults.get("plan")))
 
 
 def ensure_default() -> dict:
@@ -153,29 +156,47 @@ def ensure_default() -> dict:
     return get_or_create(DEFAULT_ACCOUNT)
 
 
-def current_account_id(user: Optional[dict]) -> str:
-    """The account behind a request. Multi-tenant signups will stamp
-    ``account_id`` on the user; until then everyone is the default workspace."""
-    return _norm((user or {}).get("account_id") or DEFAULT_ACCOUNT)
+def _apply(aid: str, mutate) -> dict:
+    """Atomic read-modify-write of one subscription. Holds the process lock and reads
+    straight from the store so concurrent mutations can't clobber one another."""
+    with _LOCK:
+        rec = _read_account(aid) or _blank(aid)
+        mutate(rec)
+        return save_account(rec)
+
+
+def list_accounts() -> list[dict]:
+    return [r for r in (_sub_to_record(s) for s in (_store().list_subscriptions() or [])) if r]
 
 
 def set_plan(aid: str, plan: str) -> dict:
-    """Move an account to a plan — resets its included allowance and video access
-    to that plan's spec (purchased credits and usage are kept)."""
+    """Move an account to a plan — resets its included allowance and video access to
+    that plan's spec (purchased credits and usage are kept)."""
     spec = billing.PLANS.get(plan)
     if not spec:
         raise ValueError(f"unknown plan '{plan}'")
 
     def _m(rec: dict) -> None:
         rec["plan"] = plan
+        rec["status"] = "trial" if plan == "trial" else "active"
         rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
         rec["credits"]["included"] = spec["credits"]
-        rec["video_allowed"] = bool(spec["video"])
 
     return _apply(aid, _m)
 
 
-# --- providers & keys (BYO) --------------------------------------------- #
+def set_status(aid: str, status: str) -> dict:
+    """Admin lever: block / unblock / cancel / renew a subscription."""
+    return _apply(aid, lambda rec: rec.__setitem__("status", status))
+
+
+def set_discount(aid: str, pct: int) -> dict:
+    """Admin lever: apply a discount percentage (0–100) to an account."""
+    pct = max(0, min(100, int(pct)))
+    return _apply(aid, lambda rec: rec.__setitem__("discountPct", pct))
+
+
+# --- providers & keys (BYO — stored under rec["providers"]) ----------------- #
 def provider_for(account: Optional[dict], media: str) -> str:
     house = billing.DEFAULT_IMAGE_ENGINE if media == "image" else billing.DEFAULT_VIDEO_ENGINE
     if not account:
@@ -183,22 +204,28 @@ def provider_for(account: Optional[dict], media: str) -> str:
     return (account.get("providers") or {}).get(media) or house
 
 
+def _keys(account: Optional[dict]) -> dict:
+    return ((account or {}).get("providers") or {}).get("keys") or {}
+
+
 def key_for(account: Optional[dict], provider: str) -> Optional[str]:
     if not account:
         return None
-    return (account.get("keys") or {}).get((provider or "").lower()) or None
+    return _keys(account).get((provider or "").lower()) or None
 
 
 def video_allowed(account: Optional[dict]) -> bool:
     """Whether this account may generate video (the trial may not)."""
     if not account:
         return True
-    return bool(account.get("video_allowed", True))
+    if (account or {}).get("status") in ("blocked", "canceled"):
+        return False
+    return _video_allowed((account or {}).get("plan"))
 
 
 def hard_capped(account: Optional[dict]) -> bool:
-    """Accounts that may NOT exceed their allowance (no overage billing) — the
-    trial. Paid plans are unlimited and bill overage; the owner is unlimited."""
+    """Accounts that may NOT exceed their allowance (no overage billing) — the trial.
+    Paid plans are unlimited and bill overage; the owner is unlimited."""
     return (account or {}).get("plan") == "trial"
 
 
@@ -229,7 +256,7 @@ PROVIDER_ENV = {
 
 def env_key_overrides(account: Optional[dict]) -> dict:
     out: dict = {}
-    for provider, value in ((account or {}).get("keys") or {}).items():
+    for provider, value in _keys(account).items():
         if not value:
             continue
         for env_name in PROVIDER_ENV.get((provider or "").lower(), []):
@@ -238,21 +265,30 @@ def env_key_overrides(account: Optional[dict]) -> dict:
 
 
 def set_provider(aid: str, media: str, engine: str) -> dict:
-    return _apply(aid, lambda rec: rec.setdefault("providers", {}).__setitem__(media, (engine or "").lower()))
+    def _m(rec: dict) -> None:
+        rec.setdefault("providers", {})[media] = (engine or "").lower()
+
+    return _apply(aid, _m)
 
 
 def set_key(aid: str, provider: str, key: str) -> dict:
-    return _apply(aid, lambda rec: rec.setdefault("keys", {}).__setitem__((provider or "").lower(), key))
+    def _m(rec: dict) -> None:
+        rec.setdefault("providers", {}).setdefault("keys", {})[(provider or "").lower()] = key
+
+    return _apply(aid, _m)
 
 
 def delete_key(aid: str, provider: str) -> dict:
-    return _apply(aid, lambda rec: (rec.get("keys") or {}).pop((provider or "").lower(), None))
+    def _m(rec: dict) -> None:
+        ((rec.get("providers") or {}).get("keys") or {}).pop((provider or "").lower(), None)
+
+    return _apply(aid, _m)
 
 
-# --- credit metering ----------------------------------------------------- #
+# --- credit metering -------------------------------------------------------- #
 def meter(aid: str, credits: int, note: str = "") -> dict:
     """Record consumed credits. Never blocks and never raises — consumption is
-    unlimited; we only count it. Returns the account's usage."""
+    counted, not gated here. Returns the account's usage."""
     def _m(rec: dict) -> None:
         c = rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
         c["used"] = int(c.get("used", 0)) + max(0, int(credits))
@@ -265,8 +301,8 @@ def meter(aid: str, credits: int, note: str = "") -> dict:
 
 
 def topup(aid: str, credits: int) -> dict:
-    """Add purchased credits (payment handled by the billing provider — Stripe —
-    this records the credit once paid)."""
+    """Add purchased credits (payment handled by the billing provider — Stripe — this
+    records the credit once paid). Also the admin 'goodwill tokens' lever."""
     def _m(rec: dict) -> None:
         c = rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
         c["purchased"] = int(c.get("purchased", 0)) + max(0, int(credits))
@@ -287,7 +323,7 @@ def usage(aid: str) -> dict:
     remaining = None if unlimited else max(0, allowance - used)
     over = 0 if unlimited else max(0, used - allowance)
     return {
-        "account": rec["id"], "plan": rec.get("plan"),
+        "account": rec["id"], "plan": rec.get("plan"), "status": rec.get("status"),
         "included": included, "purchased": purchased, "used": used,
         "unlimited": unlimited, "allowance": allowance, "remaining": remaining,
         "over_allowance": over,
@@ -296,21 +332,22 @@ def usage(aid: str) -> dict:
         "used_cost_eur": billing.credits_to_eur(used, billed=False),    # our raw cost
         "overage_eur": billing.topup_price_eur(over),                   # owed for overage at top-up rate
         "providers": {"image": provider_for(rec, "image"), "video": provider_for(rec, "video")},
-        "keys_set": sorted((rec.get("keys") or {}).keys()),
+        "keys_set": sorted(_keys(rec).keys()),
     }
 
 
 def public(rec: Optional[dict]) -> Optional[dict]:
-    """Account view safe for the browser — key VALUES are never included, only
-    which providers have one."""
+    """Account view safe for the browser — key VALUES are never included, only which
+    providers have one."""
     if not rec:
         return None
     u = usage(rec["id"])
     return {
-        "id": rec["id"], "name": rec.get("name"), "plan": rec.get("plan"),
+        "id": rec["id"], "name": tenant_name(rec["id"]), "plan": rec.get("plan"),
+        "status": rec.get("status"),
         "video_allowed": u["video_allowed"],
         "providers": {"image": provider_for(rec, "image"), "video": provider_for(rec, "video")},
-        "keys_set": sorted((rec.get("keys") or {}).keys()),
+        "keys_set": sorted(_keys(rec).keys()),
         "credits": {"included": u["included"], "purchased": u["purchased"], "used": u["used"],
                     "unlimited": u["unlimited"], "remaining": u["remaining"],
                     "over_allowance": u["over_allowance"]},

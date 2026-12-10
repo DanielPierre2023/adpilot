@@ -506,8 +506,14 @@ function toast(m,bad){const t=document.getElementById('toast');t.textContent=m;t
 async function api(path,method='GET',body){
   const o={method,headers:{'content-type':'application/json'}};if(body)o.body=JSON.stringify(body);
   const r=await fetch(path,o);
-  if(!r.ok){let t;try{const j=await r.json();t=j.detail||JSON.stringify(j);}catch(_){t=await r.text();}throw new Error(t||r.status);}
-  return r.status===204?null:r.json();
+  const raw=r.status===204?'':await r.text();   // read the body exactly once (never json() then text())
+  if(!r.ok){
+    let t=raw;
+    if(raw){try{const j=JSON.parse(raw);t=j.detail||j.message||JSON.stringify(j);}catch(_){/* non-JSON error body: keep the raw text */}}
+    throw new Error(t||('HTTP '+r.status));
+  }
+  if(!raw)return null;
+  try{return JSON.parse(raw);}catch(_){return raw;}
 }
 function initials(n){return (n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();}
 function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}

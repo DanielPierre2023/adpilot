@@ -1,33 +1,86 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-// AdPilot persistence. The full Campaign/AdSet JSON lives in `data`; a few
-// columns are promoted for indexed lookups.
+// AdPilot persistence. Two levels of identity:
+//   • Platform Admin  — ADD / the operator. Oversees every account. Has no subscription.
+//   • Account Owner   — a paying subscriber. Owns one account (tenant), carries its
+//                       subscription, and can invite editor/viewer teammates.
+// Customer content (brands, campaigns, ad sets) is scoped to an account via `accountId`
+// so an owner sees only their own, while a platform admin can read across all accounts.
 export default defineSchema({
+  // People. `platformAdmin` grants cross-account oversight (the operator, not a tenant
+  // role). `accountId` + `accountRole` place a normal user inside their tenant.
+  users: defineTable({
+    userId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    passwordHash: v.string(),
+    platformAdmin: v.boolean(),            // true = operator (ADD); oversees everything
+    accountId: v.optional(v.string()),     // tenant this user belongs to (null for pure admins)
+    accountRole: v.optional(v.string()),   // owner | member, within their account
+    permissions: v.optional(v.array(v.string())), // member capabilities granted by the owner
+    createdAt: v.string(),
+  })
+    .index("by_email", ["email"])
+    .index("by_userId", ["userId"])
+    .index("by_account", ["accountId"]),
+
+  // Tenants. One per subscriber, created at signup and owned by an account owner.
+  accounts: defineTable({
+    accountId: v.string(),
+    name: v.string(),
+    ownerUserId: v.string(),
+    createdAt: v.string(),
+  })
+    .index("by_accountId", ["accountId"])
+    .index("by_owner", ["ownerUserId"]),
+
+  // Subscriptions. Exactly one per account — the subscriber's plan, credit balance and
+  // billing. Platform admins never have one.
+  subscriptions: defineTable({
+    accountId: v.string(),
+    plan: v.string(),                       // trial | starter | growth | ...
+    status: v.string(),                     // trial | active | past_due | canceled
+    credits: v.any(),                       // { included, purchased, used }  (included < 0 => unlimited)
+    providers: v.optional(v.any()),         // per-account engine selection / BYO API keys
+    stripeCustomerId: v.optional(v.string()),
+    currentPeriodEnd: v.optional(v.string()),
+    discountPct: v.optional(v.number()),    // admin-granted discount (0–100)
+    createdAt: v.string(),
+    updatedAt: v.optional(v.string()),
+  }).index("by_account", ["accountId"]),
+
+  // Platform secrets only (API keys etc.). No people and no billing live here anymore.
+  settings: defineTable({
+    key: v.string(),
+    value: v.string(),
+  }).index("by_key", ["key"]),
+
+  // Customer content, now tenant-scoped via `accountId` (optional so the 5 existing
+  // brand rows stay valid; new writes always set it).
+  brands: defineTable({
+    accountId: v.optional(v.string()),
+    slug: v.string(),
+    data: v.any(),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_account", ["accountId"]),
+
   adCampaigns: defineTable({
+    accountId: v.optional(v.string()),
     campaignId: v.string(),
     brand: v.string(),
     data: v.any(),
   })
     .index("by_campaignId", ["campaignId"])
-    .index("by_brand", ["brand"]),
+    .index("by_brand", ["brand"])
+    .index("by_account", ["accountId"]),
 
   adSets: defineTable({
+    accountId: v.optional(v.string()),
     brand: v.string(),
     data: v.any(),
-  }).index("by_brand", ["brand"]),
-
-  // Dynamic brands added at runtime (from the admin UI / API), with or without
-  // a website. `slug` is the key; the full BrandProfile JSON lives in `data`.
-  brands: defineTable({
-    slug: v.string(),
-    data: v.any(),
-  }).index("by_slug", ["slug"]),
-
-  // Backend-managed secrets/settings (API keys etc.), pasted in the admin UI and
-  // read server-side. `key` is the name (e.g. OPENAI_API_KEY); `value` the secret.
-  settings: defineTable({
-    key: v.string(),
-    value: v.string(),
-  }).index("by_key", ["key"]),
+  })
+    .index("by_brand", ["brand"])
+    .index("by_account", ["accountId"]),
 });

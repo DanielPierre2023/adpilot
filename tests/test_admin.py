@@ -83,24 +83,23 @@ def test_bug_requires_title(monkeypatch, tmp_path):
     assert c.post("/bugs", json={"detail": "no title"}).status_code == 400
 
 
-# --- owner-gating: a viewer cannot reach the admin API ------------------ #
-def test_admin_api_is_owner_only(monkeypatch, tmp_path):
+# --- platform-admin-gating: an account owner cannot reach the admin API --- #
+def test_admin_api_is_platform_admin_only(monkeypatch, tmp_path):
     app = _fresh(monkeypatch, tmp_path)
+    admin = TestClient(app)
     owner = TestClient(app)
-    viewer = TestClient(app)
-    # first signup becomes the owner; second is a viewer
-    assert owner.post("/auth/signup", json={"email": "boss@x.com", "password": "pw-aaaaaa1", "name": "Boss"}).status_code == 200
-    assert viewer.post("/auth/signup", json={"email": "vee@x.com", "password": "pw-bbbbbb2", "name": "Vee"}).status_code == 200
+    # first signup = PLATFORM ADMIN; second = a customer ACCOUNT OWNER
+    assert admin.post("/auth/signup", json={"email": "boss@x.com", "password": "pw-aaaaaa1", "name": "Boss"}).status_code == 200
+    assert owner.post("/auth/signup", json={"email": "cust@x.com", "password": "pw-bbbbbb2", "name": "Cust"}).status_code == 200
 
-    # viewer is blocked from the admin API and from reading users
-    assert viewer.get("/admin/api/overview").status_code == 403
-    assert viewer.get("/admin/api/bugs").status_code == 403
-    # owner is allowed
-    assert owner.get("/admin/api/overview").status_code == 200
-    # the overview counts both users with correct roles
-    ov = owner.get("/admin/api/overview").json()
+    # the account owner is blocked from the platform admin API
+    assert owner.get("/admin/api/overview").status_code == 403
+    assert owner.get("/admin/api/bugs").status_code == 403
+    # the platform admin is allowed
+    assert admin.get("/admin/api/overview").status_code == 200
+    ov = admin.get("/admin/api/overview").json()
     assert ov["users"]["total"] == 2
-    assert ov["users"]["by_role"]["owner"] == 1 and ov["users"]["by_role"]["viewer"] == 1
+    assert ov["users"]["platform_admins"] == 1 and ov["users"]["account_owners"] == 1
 
-    # a signed-in viewer CAN still report a bug (that's not admin)
-    assert viewer.post("/bugs", json={"title": "typo on pricing"}).status_code == 200
+    # a signed-in account owner CAN still report a bug (that's not admin)
+    assert owner.post("/bugs", json={"title": "typo on pricing"}).status_code == 200

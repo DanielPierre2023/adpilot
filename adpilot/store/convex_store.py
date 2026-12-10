@@ -127,3 +127,131 @@ class ConvexStore(Store):
 
     def delete_setting(self, key: str) -> None:
         self._mutation("settings:deleteSetting", {"key": key})
+
+    # -- users (dedicated `users` table) ----------------------------------- #
+    @staticmethod
+    def _user_from_row(row: Optional[dict]) -> Optional[dict]:
+        if not row:
+            return None
+        return {
+            "id": row.get("userId"),
+            "email": row.get("email"),
+            "name": row.get("name"),
+            "role": row.get("accountRole"),
+            "platformAdmin": bool(row.get("platformAdmin")),
+            "accountId": row.get("accountId"),
+            "permissions": row.get("permissions") or [],
+            "password": row.get("passwordHash"),
+            "created_at": row.get("createdAt"),
+        }
+
+    def save_user(self, rec: dict) -> dict:
+        rec = dict(rec)
+        email = (rec.get("email") or "").strip().lower()
+        args: dict = {
+            "userId": rec["id"],
+            "email": email,
+            "name": rec.get("name") or "",
+            "passwordHash": rec.get("password") or "",
+            "platformAdmin": bool(rec.get("platformAdmin")),
+            "createdAt": rec.get("created_at") or "",
+        }
+        if rec.get("accountId") is not None:
+            args["accountId"] = rec["accountId"]
+        if rec.get("role") is not None:
+            args["accountRole"] = rec["role"]
+        if rec.get("permissions") is not None:
+            args["permissions"] = rec["permissions"]
+        self._mutation("users:saveUser", args)
+        rec["email"] = email
+        return rec
+
+    def get_user_by_email(self, email: str) -> Optional[dict]:
+        return self._user_from_row(
+            self._query("users:getUserByEmail", {"email": (email or "").strip().lower()}))
+
+    def get_user_by_id(self, uid: str) -> Optional[dict]:
+        return self._user_from_row(self._query("users:getUserById", {"userId": uid}))
+
+    def list_users(self, account_id: Optional[str] = None) -> list[dict]:
+        args = {} if account_id is None else {"accountId": account_id}
+        rows = self._query("users:listUsers", args) or []
+        return [self._user_from_row(r) for r in rows if r]
+
+    def delete_user(self, email: str) -> None:
+        self._mutation("users:deleteUser", {"email": (email or "").strip().lower()})
+
+    # -- accounts (dedicated `accounts` table) ----------------------------- #
+    @staticmethod
+    def _acct_from_row(row: Optional[dict]) -> Optional[dict]:
+        if not row:
+            return None
+        return {
+            "id": row.get("accountId"),
+            "name": row.get("name"),
+            "ownerUserId": row.get("ownerUserId"),
+            "created_at": row.get("createdAt"),
+        }
+
+    def save_account(self, rec: dict) -> dict:
+        rec = dict(rec)
+        self._mutation("accounts:saveAccount", {
+            "accountId": rec["id"],
+            "name": rec.get("name") or "",
+            "ownerUserId": rec.get("ownerUserId") or "",
+            "createdAt": rec.get("created_at") or "",
+        })
+        return rec
+
+    def get_account(self, account_id: str) -> Optional[dict]:
+        return self._acct_from_row(self._query("accounts:getAccount", {"accountId": account_id}))
+
+    def list_accounts(self) -> list[dict]:
+        return [self._acct_from_row(r) for r in (self._query("accounts:listAccounts", {}) or []) if r]
+
+    def delete_account(self, account_id: str) -> None:
+        self._mutation("accounts:deleteAccount", {"accountId": account_id})
+
+    # -- subscriptions (dedicated `subscriptions` table) ------------------- #
+    @staticmethod
+    def _sub_from_row(row: Optional[dict]) -> Optional[dict]:
+        if not row:
+            return None
+        return {
+            "accountId": row.get("accountId"),
+            "plan": row.get("plan"),
+            "status": row.get("status"),
+            "credits": row.get("credits") or {},
+            "providers": row.get("providers") or {},
+            "stripeCustomerId": row.get("stripeCustomerId"),
+            "currentPeriodEnd": row.get("currentPeriodEnd"),
+            "discountPct": row.get("discountPct"),
+            "created_at": row.get("createdAt"),
+            "updated_at": row.get("updatedAt"),
+        }
+
+    def save_subscription(self, rec: dict) -> dict:
+        rec = dict(rec)
+        args: dict = {
+            "accountId": rec["accountId"],
+            "plan": rec.get("plan") or "trial",
+            "status": rec.get("status") or "trial",
+            "credits": rec.get("credits") or {},
+            "createdAt": rec.get("created_at") or "",
+        }
+        for k_py, k_cx in (("providers", "providers"), ("stripeCustomerId", "stripeCustomerId"),
+                           ("currentPeriodEnd", "currentPeriodEnd"), ("discountPct", "discountPct"),
+                           ("updated_at", "updatedAt")):
+            if rec.get(k_py) is not None:
+                args[k_cx] = rec[k_py]
+        self._mutation("subscriptions:saveSubscription", args)
+        return rec
+
+    def get_subscription(self, account_id: str) -> Optional[dict]:
+        return self._sub_from_row(self._query("subscriptions:getSubscription", {"accountId": account_id}))
+
+    def list_subscriptions(self) -> list[dict]:
+        return [self._sub_from_row(r) for r in (self._query("subscriptions:listSubscriptions", {}) or []) if r]
+
+    def delete_subscription(self, account_id: str) -> None:
+        self._mutation("subscriptions:deleteSubscription", {"accountId": account_id})

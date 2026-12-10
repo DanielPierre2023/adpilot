@@ -29,8 +29,13 @@ from typing import Optional
 
 from . import users
 
-ROLES = ("viewer", "editor", "owner")
-_RANK = {"viewer": 0, "editor": 1, "owner": 2}
+ROLES = ("viewer", "member", "editor", "owner")
+# Within an account: viewer < member < owner. (editor kept as a member-equivalent
+# alias for backward compatibility with older records/tests.)
+_RANK = {"viewer": 0, "member": 1, "editor": 1, "owner": 2}
+
+# Capability permissions an account owner can grant a member.
+PERMISSIONS = ("campaigns.manage", "campaigns.view", "tokens.add", "billing.plan", "members.manage")
 _PBKDF2_ITERS = 210_000
 _TOKEN_TTL = 7 * 24 * 3600  # 7 days
 COOKIE_NAME = "adpilot_session"
@@ -106,8 +111,9 @@ def _b64u_dec(s: str) -> bytes:
 def make_token(user: dict) -> str:
     now = int(time.time())
     header = {"alg": "HS256", "typ": "JWT"}
-    payload = {"sub": user["id"], "email": user["email"], "role": user["role"],
-               "name": user.get("name"), "iat": now, "exp": now + _TOKEN_TTL}
+    payload = {"sub": user["id"], "email": user["email"], "role": user.get("role"),
+               "name": user.get("name"), "platformAdmin": bool(user.get("platformAdmin")),
+               "accountId": user.get("accountId"), "iat": now, "exp": now + _TOKEN_TTL}
     signing_input = _b64u(json.dumps(header, separators=(",", ":")).encode()) + "." + \
         _b64u(json.dumps(payload, separators=(",", ":")).encode())
     sig = hmac.new(_secret(), signing_input.encode("ascii"), hashlib.sha256).digest()
@@ -137,6 +143,19 @@ def role_at_least(role: Optional[str], minimum: str) -> bool:
     return _RANK.get(role or "", -1) >= _RANK.get(minimum, 99)
 
 
+def is_platform_admin(user: Optional[dict]) -> bool:
+    return bool((user or {}).get("platformAdmin"))
+
+
+def has_permission(user: Optional[dict], perm: str) -> bool:
+    """Whether a user may perform `perm`. Platform admins and account owners can do
+    everything within their scope; a member needs the permission granted explicitly."""
+    u = user or {}
+    if u.get("platformAdmin") or u.get("role") == "owner":
+        return True
+    return perm in (u.get("permissions") or [])
+
+
 # --------------------------------------------------------------------------- #
 # Sign-up / login
 # --------------------------------------------------------------------------- #
@@ -158,23 +177,51 @@ def signup(email: str, password: str, name: Optional[str] = None, *, setup_token
         raise AuthError("password must be at least 8 characters")
     if users.get_user(email):
         raise AuthError("an account with that email already exists")
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    display = (name or email.split("@")[0]).strip()
     first = users.count_users() == 0
     if first:
-        # Optional setup token guards the bootstrap-open window: when set, the very
-        # first (owner) account can only be created by whoever holds the token, so a
-        # random visitor can't claim ownership of a fresh deployment.
+        # The very first account is the PLATFORM ADMIN (the operator, e.g. ADD). It
+        # oversees every account and never carries a subscription. The optional setup
+        # token guards this bootstrap window so a random visitor can't claim the
+        # platform: set ADPILOT_SETUP_TOKEN and the first signup must present it.
         want = os.environ.get("ADPILOT_SETUP_TOKEN", "").strip()
         if want and (setup_token or "").strip() != want:
-            raise AuthError("a setup token is required to create the first account")
-    elif not signup_open():
-        raise AuthError("sign-ups are closed for this workspace")
+            raise AuthError("a setup token is required to create the platform admin account")
+        rec = {
+            "id": uuid.uuid4().hex[:16],
+            "email": email,
+            "name": display,
+            "role": "owner",
+            "platformAdmin": True,
+            "accountId": None,
+            "permissions": [],
+            "password": hash_password(password),
+            "created_at": now,
+        }
+        return users.save_user(rec)
+
+    # Every later public signup is a NEW CUSTOMER: an account owner with their own
+    # tenant + a trial subscription. (Teammates are invited from inside an account,
+    # not created through public signup.)
+    if not signup_open():
+        raise AuthError("sign-ups are closed")
+    from . import accounts
+
+    uid = uuid.uuid4().hex[:16]
+    account_id = uuid.uuid4().hex[:16]
+    accounts.create_tenant(account_id, name=f"{display}'s workspace", owner_user_id=uid)
+    accounts.get_or_create(account_id)  # creates the trial subscription for the new tenant
     rec = {
-        "id": uuid.uuid4().hex[:16],
+        "id": uid,
         "email": email,
-        "name": (name or email.split("@")[0]).strip(),
-        "role": "owner" if first else "viewer",   # first user runs the place
+        "name": display,
+        "role": "owner",          # owner OF THEIR OWN account (not the platform)
+        "platformAdmin": False,
+        "accountId": account_id,
+        "permissions": [],
         "password": hash_password(password),
-        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "created_at": now,
     }
     return users.save_user(rec)
 

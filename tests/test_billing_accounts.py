@@ -133,7 +133,7 @@ def test_video_allowed_helper(monkeypatch, tmp_path):
 
 def test_env_key_overrides_mapping(monkeypatch, tmp_path):
     accounts = _accounts(monkeypatch, tmp_path)
-    ov = accounts.env_key_overrides({"keys": {"openai": "sk-1", "google": "g-1"}})
+    ov = accounts.env_key_overrides({"providers": {"keys": {"openai": "sk-1", "google": "g-1"}}})
     assert ov["OPENAI_API_KEY"] == "sk-1"
     assert ov["GEMINI_API_KEY"] == "g-1" and ov["GOOGLE_API_KEY"] == "g-1"
 

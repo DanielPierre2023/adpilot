@@ -11,10 +11,18 @@ That is exactly how you mount AdPilot inside the cyprus-lifestyle backend: write
 """
 from __future__ import annotations
 
+import json
 from abc import ABC, abstractmethod
 from typing import Optional
 
 from ..models import AdSet, BrandProfile, Campaign, Metrics
+
+# Key prefixes for the KV-backed default implementations of the identity tables.
+# ConvexStore overrides these to use real `users` / `accounts` / `subscriptions`
+# tables; the JSON store (local/dev/tests) uses this settings-KV fallback.
+_USER_PREFIX = "__user__"
+_ACCT_PREFIX = "__acct__"
+_SUB_PREFIX = "__sub__"
 
 
 class Store(ABC):
@@ -64,6 +72,90 @@ class Store(ABC):
 
     def delete_setting(self, key: str) -> None:
         pass
+
+    # -- identity: users / accounts / subscriptions ------------------------ #
+    # Default KV-backed implementations (settings store, prefixed keys) so the JSON
+    # store and tests work with no extra code. ConvexStore overrides these to use the
+    # real `users` / `accounts` / `subscriptions` tables.
+    def _kv_save(self, prefix: str, key: str, rec: dict) -> dict:
+        self.set_setting(prefix + str(key), json.dumps(rec))
+        return rec
+
+    def _kv_get(self, prefix: str, key: str) -> Optional[dict]:
+        v = self.get_setting(prefix + str(key))
+        if not v:
+            return None
+        try:
+            r = json.loads(v) if isinstance(v, str) else v
+            return r if isinstance(r, dict) else None
+        except Exception:
+            return None
+
+    def _kv_list(self, prefix: str) -> list[dict]:
+        out: list[dict] = []
+        for k, v in (self.list_settings() or {}).items():
+            if isinstance(k, str) and k.startswith(prefix):
+                try:
+                    r = json.loads(v) if isinstance(v, str) else v
+                    if isinstance(r, dict):
+                        out.append(r)
+                except Exception:
+                    pass
+        return out
+
+    # users ---------------------------------------------------------------- #
+    def save_user(self, rec: dict) -> dict:
+        rec = dict(rec)
+        rec["email"] = (rec.get("email") or "").strip().lower()
+        return self._kv_save(_USER_PREFIX, rec["email"], rec)
+
+    def get_user_by_email(self, email: str) -> Optional[dict]:
+        return self._kv_get(_USER_PREFIX, (email or "").strip().lower())
+
+    def get_user_by_id(self, uid: str) -> Optional[dict]:
+        if not uid:
+            return None
+        for r in self._kv_list(_USER_PREFIX):
+            if r.get("id") == uid:
+                return r
+        return None
+
+    def list_users(self, account_id: Optional[str] = None) -> list[dict]:
+        us = self._kv_list(_USER_PREFIX)
+        if account_id is not None:
+            us = [u for u in us if u.get("accountId") == account_id]
+        return us
+
+    def delete_user(self, email: str) -> None:
+        self.delete_setting(_USER_PREFIX + (email or "").strip().lower())
+
+    # accounts (tenants) --------------------------------------------------- #
+    def save_account(self, rec: dict) -> dict:
+        rec = dict(rec)
+        return self._kv_save(_ACCT_PREFIX, rec["id"], rec)
+
+    def get_account(self, account_id: str) -> Optional[dict]:
+        return self._kv_get(_ACCT_PREFIX, account_id)
+
+    def list_accounts(self) -> list[dict]:
+        return self._kv_list(_ACCT_PREFIX)
+
+    def delete_account(self, account_id: str) -> None:
+        self.delete_setting(_ACCT_PREFIX + str(account_id))
+
+    # subscriptions -------------------------------------------------------- #
+    def save_subscription(self, rec: dict) -> dict:
+        rec = dict(rec)
+        return self._kv_save(_SUB_PREFIX, rec["accountId"], rec)
+
+    def get_subscription(self, account_id: str) -> Optional[dict]:
+        return self._kv_get(_SUB_PREFIX, account_id)
+
+    def list_subscriptions(self) -> list[dict]:
+        return self._kv_list(_SUB_PREFIX)
+
+    def delete_subscription(self, account_id: str) -> None:
+        self.delete_setting(_SUB_PREFIX + str(account_id))
 
     # -- metrics ----------------------------------------------------------- #
     def record_metrics(self, campaign_id: str, metrics: Metrics) -> None:

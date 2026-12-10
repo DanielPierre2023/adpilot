@@ -11,5 +11,8 @@ COPY brands.yaml ./brands.yaml
 ENV ADPILOT_STORE=convex
 ENV CONVEX_URL=https://coordinated-otter-408.eu-west-1.convex.cloud
 ENV ADPILOT_LLM_CHAIN=anthropic,openai,gemini,openrouter
+# Public origin(s) the browser uses — lets the same-origin CSRF check pass behind the
+# Cloudflare Worker (which can present the container a different Host). Comma-separated.
+ENV ADPILOT_ALLOWED_ORIGINS=adpilot.daniel-dobos.workers.dev
 EXPOSE 8080
 CMD uvicorn adpilot.api.app:app --host 0.0.0.0 --port 8080

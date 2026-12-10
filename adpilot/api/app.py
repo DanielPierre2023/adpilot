@@ -55,7 +55,11 @@ _AUTH_PUBLIC = {"/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/aut
 
 
 def _required_role(method: str, path: str) -> str:
-    if path.startswith("/auth/users") or path.startswith("/diag") or path.startswith("/admin/api"):
+    # The platform operator's console + diagnostics are platform-admin only — an
+    # account owner must never reach another tenant's data or platform-wide controls.
+    if path.startswith("/diag") or path.startswith("/admin/api"):
+        return "platform_admin"
+    if path.startswith("/auth/users"):
         return "owner"
     if method == "POST" and path in ("/settings", "/usage/cap"):
         return "owner"
@@ -92,8 +96,24 @@ async def _auth_guard(request: Request, call_next):
         origin = request.headers.get("origin")
         if origin:
             from urllib.parse import urlparse as _urlparse
+            import os as _os
             o = _urlparse(origin).netloc.lower()
-            if o and o != (request.headers.get("host", "") or "").lower():
+            # Same-origin is normally Origin == Host. Behind a reverse proxy / Cloudflare
+            # Worker -> Container the Host the app sees can be an internal address, so also
+            # accept the forwarded host and any operator-allowlisted origins
+            # (ADPILOT_ALLOWED_ORIGINS="host1,host2"). SameSite=Lax cookies stay the primary
+            # CSRF defence; this origin check is defence-in-depth and must not false-positive
+            # on a legitimate same-site POST behind the proxy (that was blocking signup/login).
+            allowed = set()
+            for h in (request.headers.get("host", ""), request.headers.get("x-forwarded-host", "")):
+                h = (h or "").split(",")[0].strip().lower()
+                if h:
+                    allowed.add(h)
+            for a in (_os.environ.get("ADPILOT_ALLOWED_ORIGINS", "") or "").split(","):
+                a = a.strip().lower()
+                if a:
+                    allowed.add(_urlparse(a if "//" in a else "//" + a).netloc.lower() or a)
+            if o and o not in allowed:
                 return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
     if method == "OPTIONS" or path in _PUBLIC_PATHS or path in _AUTH_PUBLIC:
         return await call_next(request)
@@ -105,13 +125,17 @@ async def _auth_guard(request: Request, call_next):
 
     if count_users() == 0:
         return await call_next(request)  # bootstrap-open until the first owner signs up
-    from ..auth import COOKIE_NAME, authenticate_token, role_at_least
+    from ..auth import COOKIE_NAME, authenticate_token, role_at_least, is_platform_admin
 
     user = authenticate_token(request.cookies.get(COOKIE_NAME))
     if not user:
         return JSONResponse({"detail": "sign in required"}, status_code=401)
     need = _required_role(method, path)
-    if not role_at_least(user.get("role"), need):
+    if need == "platform_admin":
+        if not is_platform_admin(user):
+            return JSONResponse({"detail": "platform admin only"}, status_code=403)
+    elif not (is_platform_admin(user) or role_at_least(user.get("role"), need)):
+        # A platform admin oversees everything; otherwise the account role must suffice.
         return JSONResponse({"detail": f"this action needs the {need} role"}, status_code=403)
     request.state.user = user
     return await call_next(request)
@@ -1400,8 +1424,12 @@ def admin_overview(request: Request):
     from ..users import list_users
 
     users = list_users()
-    roles = {"owner": 0, "editor": 0, "viewer": 0}
+    roles = {"owner": 0, "member": 0, "viewer": 0}
+    platform_admins = 0
     for u in users:
+        if u.get("platformAdmin"):
+            platform_admins += 1            # the operator(s) — not an account role
+            continue
         r = u.get("role", "viewer")
         roles[r] = roles.get(r, 0) + 1
 
@@ -1419,7 +1447,8 @@ def admin_overview(request: Request):
         purch += int(c.get("purchased", 0))
 
     return {
-        "users": {"total": len(users), "by_role": roles},
+        "users": {"total": len(users), "platform_admins": platform_admins,
+                  "account_owners": roles.get("owner", 0), "by_role": roles},
         "accounts": {"total": len(accts), "by_plan": plan_dist},
         "revenue": {
             "mrr_eur": round(mrr, 2), "arr_eur": round(mrr * 12, 2),
