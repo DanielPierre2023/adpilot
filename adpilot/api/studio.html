@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AdPilot</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='5 4 54 54'><defs><linearGradient id='t' x1='16' y1='4' x2='22' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%231AA8CE'/><stop offset='1' stop-color='%230B6378'/></linearGradient><linearGradient id='c' x1='42' y1='4' x2='48' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E0B079'/><stop offset='1' stop-color='%23B6814B'/></linearGradient></defs><polygon points='32,4 9,58 32,45.5' fill='url(%23t)'/><polygon points='32,4 55,58 32,45.5' fill='url(%23c)'/></svg>">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#F6F7F9; --panel:#FFFFFF; --ink:#101423; --muted:#6B7280; --line:#E8EAEF;
-    --side:#0E1118; --side-ink:#C7CBD6; --side-muted:#7A8194;
-    --accent:#0E7490; --accent-soft:#E2F0F3; --ok:#10B981; --ok-soft:#E7F7F0; --bad:#EF4444;
+    --bg:#F7F8FB; --panel:#FFFFFF; --ink:#13172A; --muted:#5C6473; --line:#E6E9F0;
+    --side:#14182A; --side-ink:#C7CBD6; --side-muted:#7A8194;
+    --accent:#0E7D9C; --accent2:#0B6378; --accent-soft:#E2F0F4; --ok:#2FA36B; --ok-soft:#E7F7F0; --bad:#EF4444;
+    --grid:#EAEDF3; --fd:'Archivo',system-ui,sans-serif; --fb:'Hanken Grotesk',system-ui,sans-serif; --fm:'Space Mono',ui-monospace,monospace;
   }
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);height:100vh;display:flex;overflow:hidden}
+  body{font-family:var(--fb);background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;background-position:-1px -1px;color:var(--ink);height:100vh;display:flex;overflow:hidden}
   a{color:inherit;text-decoration:none}
   svg.ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;flex:none}
   /* SIDEBAR */
@@ -65,7 +67,7 @@
   /* controls */
   .controls{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:22px;margin-bottom:22px;box-shadow:0 1px 2px rgba(16,20,35,.04);flex-wrap:wrap}
   .fld{display:flex;flex-direction:column;gap:6px}
-  .fld .k{font-size:11px;letter-spacing:.01em;color:var(--muted);font-weight:600}
+  .fld .k{font-family:var(--fm);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700}
   select.pick,.pick{border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:13.5px;font-weight:500;background:#fff;font-family:inherit;color:var(--ink)}
   .chips{display:flex;gap:7px;flex-wrap:wrap}
   .chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:500;color:var(--muted);background:#fff;cursor:pointer;user-select:none}
@@ -111,7 +113,7 @@
   .dash-sub{font-size:13.5px;color:var(--muted);margin-top:3px}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:26px}
   .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(16,20,35,.04)}
-  .stat-k{font-size:11px;letter-spacing:.01em;color:var(--muted);font-weight:600;margin-bottom:8px}
+  .stat-k{font-family:var(--fm);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px}
   .stat-v{font-size:26px;font-weight:700;letter-spacing:-.02em}
   .stat-v .stat-of{font-size:15px;font-weight:500;color:var(--muted)}
   .stat-s{font-size:12px;color:var(--muted);margin-top:6px}
@@ -178,7 +180,7 @@
       transition-duration:.001ms!important;scroll-behavior:auto!important}
   }
   /* distinctive display face for headings — a voice beyond default Inter */
-  .dash-h1,.bstrip h1,.authcard h2,.brandmark .nm,.panel h2,.sheet h2,.rhead h2,.stat-v,#studioEmpty h2{font-family:'Space Grotesk','Inter',system-ui,sans-serif;letter-spacing:-.01em}
+  .dash-h1,.bstrip h1,.authcard h2,.brandmark .nm,.panel h2,.sheet h2,.rhead h2,.stat-v,#studioEmpty h2{font-family:var(--fd);letter-spacing:-.02em;font-weight:700}
   /* custom-styled selects so native dropdowns match the inputs */
   select.pick,select.inp{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
   /* residual indigo → brand teal/clay */
@@ -291,7 +293,7 @@
     <div class="content hide" id="view-settings">
       <div class="panel owner-only key-panel">
         <h2 data-i18n="set.apiKeys">API keys</h2>
-        <p class="sub">Direct provider keys, stored in your Convex database, used only on the server. Add any of these for more options — the tool uses them with automatic failover.</p>
+        <p class="sub">Your own engine keys, stored securely and used only on the server. Add any of these for more options — the tool uses them with automatic failover.</p>
         <div id="keyRows"><span style="color:var(--muted)">Loading…</span></div>
         <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
           <button class="btn pri" onclick="saveSettings()" data-i18n="btn.saveKeys">Save keys</button>
@@ -306,7 +308,7 @@
       </div>
       <div class="panel">
         <h2 data-i18n="set.plan">Plan &amp; credits</h2>
-        <p class="sub">Your plan includes a monthly pool of credits — 1 credit = 1 ad image, a 15s video = 50 credits. You can top up and keep generating; nothing is capped.</p>
+        <p class="sub">Your plan includes a monthly pool of credits. You can top up and keep generating; nothing is capped.</p>
         <div id="acctUsage" style="font-size:13px;color:var(--muted)">Loading…</div>
         <div class="owner-only" style="display:flex;gap:10px;align-items:center;margin-top:12px">
           <input class="inp" id="topupInput" type="number" min="0" step="100" style="max-width:160px" placeholder="1000 credits">
@@ -316,26 +318,21 @@
       </div>
       <div class="panel owner-only">
         <h2 data-i18n="set.engines">Generation engines</h2>
-        <p class="sub">GPT Image 2 and Kling are the house defaults. Switch any engine and paste your own API key to run it on your account — otherwise the house engine is used.</p>
+        <p class="sub">Built-in engines are the house defaults. Switch any engine and paste your own API key to run it on your account — otherwise the house engine is used.</p>
         <div class="engrow"><label class="k" style="min-width:64px">Image</label>
           <select class="inp" id="imgEngine" onchange="saveProvider('image')" style="max-width:260px">
-            <option value="openai">GPT Image 2 (default)</option>
-            <option value="google">Google · Nano Banana</option>
-            <option value="flux">FLUX.2</option>
+            <option value="openai">Default image engine</option>
+            <option value="google">Alternate image engine</option>
+            <option value="flux">Experimental image engine</option>
           </select></div>
         <div class="engrow"><label class="k" style="min-width:64px">Video</label>
           <select class="inp" id="vidEngine" onchange="saveProvider('video')" style="max-width:260px">
-            <option value="kling">Kling (default)</option>
-            <option value="seedance">Seedance</option>
-            <option value="veo">Google Veo 3.1</option>
-            <option value="runway">Runway</option>
+            <option value="kling">Default video engine</option>
+            <option value="seedance">Alternate video engine</option>
+            <option value="veo">Cinematic video engine</option>
+            <option value="runway">Experimental video engine</option>
           </select></div>
         <div id="byoKeys" style="margin-top:10px"></div>
-      </div>
-      <div class="panel">
-        <h2 data-i18n="set.cost">Generation cost (estimates)</h2>
-        <p class="sub">Per-image, by engine. Images-first keeps spend low; video is quoted per 15s clip.</p>
-        <div id="costTable" style="font-size:13px;color:var(--muted)">Loading…</div>
       </div>
       <div class="panel">
         <h2 data-i18n="set.biz">Business details for platform apps</h2>
@@ -513,7 +510,7 @@ async function api(path,method='GET',body){
   return r.status===204?null:r.json();
 }
 function initials(n){return (n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();}
-function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function cpy(btn){const el=btn.previousElementSibling;const v=el?el.textContent:'';if(navigator.clipboard)navigator.clipboard.writeText(v);toast('Copied');}
 
 // ---- views ----
@@ -555,7 +552,7 @@ function renderBrand(){
   document.getElementById('bMono').textContent=initials(b.name);
   document.getElementById('bTag').textContent=(b.tagline||'')+(b.languages&&b.languages.length>1?' · '+b.languages.length+' languages':'');
   const byRole={}; (b.colors||[]).forEach(c=>byRole[c.role]=c.hex);
-  document.getElementById('bPal').innerHTML=['primary','accent','bg','fg'].map(r=>byRole[r]?`<span style="background:${byRole[r]}"></span>`:'').join('');
+  document.getElementById('bPal').innerHTML=['primary','accent','bg','fg'].map(r=>byRole[r]?`<span style="background:${esc(byRole[r])}"></span>`:'').join('');
   const tgts=(b.targets||[]).filter(t=>t&&t.key!=='brand');
   window.__targets={}; tgts.forEach(t=>{window.__targets[t.label]=t;});
   const cats=['Brand'].concat(tgts.length?tgts.map(t=>t.label):(b.products||[]).slice(0,5));
@@ -619,9 +616,9 @@ function renderResults(vs){
     const c=v.ad_copy,x=c.extra||{};
     const img=x.image||'';
     const isAI=x.image_source==='openai'||x.image_source==='google';
-    const eng={openai:'GPT Image 2',google:'Nano Banana'}[x.image_source];
+    const eng={openai:'Default engine',google:'Alternate engine'}[x.image_source];
     const imgpill=isAI?`<span class="pillx ai">AI photo · ${eng}</span>`:(x.image_source?`<span class="pillx">branded graphic</span>`:'');
-    const costpill=(x.image_cost_usd>0)?`<span class="pillx">~$${x.image_cost_usd}</span>`:'';
+    const costpill='';
     const cerr=x.image_error?`<span class="pillx bad">image fell back</span>`:'';
     const warns=x.compliance||[];
     const comp=warns.length?`<span class="pillx warn" title="${esc(warns.join(' · '))}">⚠ ${warns.length} to review</span>`:`<span class="pillx ok2">✓ voice check</span>`;
@@ -799,20 +796,15 @@ async function testKeys(){
   try{
     const r=await api('/diag/llm');const copy=r.copy||{},img=r.image||{};let h='';
     if(copy.status==='no_key')h='<div class="row">No AI key set yet.</div>';
-    else{h='<div class="row"><b>Copy:</b> '+(copy.working?'✅ '+copy.working:'❌ none working')+'</div>';
-      (copy.providers||[]).forEach(p=>h+=`<div class="row">${p.ok?'✅':'❌'} ${p.provider} (${p.model})${p.error?' — <span style="color:#B91C1C">'+p.error+'</span>':''}</div>`);}
-    h+='<div class="row"><b>AI photos:</b> '+(img.ready?'✅ ready · '+(img.model||''):'off — add an OpenAI or Google key')+'</div>';
+    else{h='<div class="row"><b>Copy:</b> '+(copy.working?'✅ working':'❌ none working')+'</div>';
+      (copy.providers||[]).forEach((p,i)=>h+=`<div class="row">${p.ok?'✅':'❌'} engine ${i+1}${p.error?' — <span style="color:#B91C1C">'+p.error+'</span>':''}</div>`);}
+    h+='<div class="row"><b>AI photos:</b> '+(img.ready?'✅ ready':'off — add an image-engine key in Settings')+'</div>';
     box.innerHTML=h;
   }catch(e){box.innerHTML='<span style="color:#B91C1C">Test failed: '+e.message+'</span>';}
 }
 async function loadCosts(){
-  try{const c=await api('/costs');const cp=c.credit_pricing||{};const im=cp.image||{},vd=cp.video_15s||{};
-    const ref=c.image_per_image_usd||{};
-    document.getElementById('costTable').innerHTML=
-       `<div class="row" style="margin:3px 0"><b>Picture</b> — ${im.credits} credit · our cost €${im.our_cost_eur} · customer €${im.customer_eur}</div>`
-      +`<div class="row" style="margin:3px 0"><b>Video (15s)</b> — ${vd.credits} credits · our cost €${vd.our_cost_eur} · customer €${vd.customer_eur}</div>`
-      +`<div class="row" style="margin:8px 0 2px;color:var(--muted)">Reference — raw provider list (USD/image): ${Object.entries(ref).map(([k,v])=>k+' $'+v.low+'–$'+v.high).join(' · ')}</div>`;
-  }catch(e){document.getElementById('costTable').textContent='—';}
+  /* internal cost & margin details are intentionally not shown in the UI */
+  return;
 }
 
 // ---- dashboard ----
@@ -857,7 +849,7 @@ function openBrand(slug){const i=brands.findIndex(b=>b.slug===slug);if(i>=0){pic
 
 // ---- spend cap ----
 // ---- account: plan, credits, engines, BYO keys ----
-const BYO_PROVIDERS=[{k:'openai',l:'OpenAI (GPT Image 2)'},{k:'google',l:'Google (Nano Banana / Veo)'},{k:'flux',l:'FLUX.2'},{k:'kling',l:'Kling'},{k:'seedance',l:'Seedance'},{k:'runway',l:'Runway'}];
+const BYO_PROVIDERS=[{k:'openai',l:'Default image engine'},{k:'google',l:'Alternate image engine'},{k:'flux',l:'Experimental image engine'},{k:'kling',l:'Default video engine'},{k:'seedance',l:'Alternate video engine'},{k:'runway',l:'Experimental video engine'}];
 let _acct=null;
 async function loadAccount(){
   try{ _acct=await api('/account'); }catch(e){ document.getElementById('acctUsage').textContent='—'; return; }

@@ -78,7 +78,9 @@ class ReplicateVideoProvider:
             if poll["status"] == "succeeded":
                 out = poll["output"]
                 video_url = out[-1] if isinstance(out, list) else out
-                data = requests.get(video_url, timeout=120).content
+                from ..netguard import safe_get  # SSRF-guard the asset URL from the API response
+
+                data = safe_get(video_url, timeout=120).content
                 with open(out_path, "wb") as f:
                     f.write(data)
                 return out_path

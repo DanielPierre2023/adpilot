@@ -117,6 +117,38 @@ async def _auth_guard(request: Request, call_next):
     return await call_next(request)
 
 
+# --------------------------------------------------------------------------- #
+# Security headers — applied to every response (defense-in-depth).
+# CSP permits inline <script>/<style> because the studio UI uses inline event
+# handlers and inline styles; that gap is mitigated by universal output escaping
+# (esc()) and the absence of eval(). Moving to per-request nonces is a tracked
+# hardening item. Everything else (framing, plugins, base-uri, form targets) is
+# locked down. See SECURITY_AUDIT.md.
+# --------------------------------------------------------------------------- #
+_CSP = (
+    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
+    "form-action 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "script-src 'self' 'unsafe-inline'; connect-src 'self'"
+)
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    response = await call_next(request)
+    h = response.headers
+    h.setdefault("Content-Security-Policy", _CSP)
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), browsing-topics=()")
+    h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    if request.url.scheme == "https":
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "version": __version__}
@@ -284,10 +316,10 @@ def providers():
 # --------------------------------------------------------------------------- #
 # key -> human label shown in the admin. One key often powers copy + images + video.
 SETTING_KEYS: dict[str, str] = {
-    "OPENAI_API_KEY": "OpenAI — copy + images (GPT Image 2)",
-    "GEMINI_API_KEY": "Google Gemini — copy + images (Nano Banana)",
-    "ANTHROPIC_API_KEY": "Anthropic — copy",
-    "OPENROUTER_API_KEY": "OpenRouter — copy (many models, one key)",
+    "OPENAI_API_KEY": "Primary engine — copy + images",
+    "GEMINI_API_KEY": "Alternate engine — copy + images",
+    "ANTHROPIC_API_KEY": "Copy engine",
+    "OPENROUTER_API_KEY": "Aggregated copy engine (one key)",
 }
 
 

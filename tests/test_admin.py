@@ -26,11 +26,24 @@ def _client(monkeypatch, tmp_path):
 # --- pages -------------------------------------------------------------- #
 def test_pages_serve(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    assert "Autopilot for advertising" in c.get("/").text          # landing
+    assert "campaign engine" in c.get("/").text                    # landing (Machine design)
     assert c.get("/admin").status_code == 200                      # admin console page
     assert c.get("/docs").status_code == 200                       # docs (not swagger)
     assert c.get("/help").status_code == 200                       # help center
     assert "<title>AdPilot</title>" in c.get("/app").text          # studio
+
+
+def test_security_headers(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    r = c.get("/")
+    csp = r.headers.get("Content-Security-Policy", "")
+    assert "default-src 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "object-src 'none'" in csp
+    assert r.headers.get("X-Frame-Options") == "DENY"
+    assert r.headers.get("X-Content-Type-Options") == "nosniff"
+    assert "strict-origin" in r.headers.get("Referrer-Policy", "")
+    assert "camera=()" in r.headers.get("Permissions-Policy", "")
 
 
 # --- overview + bugs (bootstrap-open: no users yet) --------------------- #

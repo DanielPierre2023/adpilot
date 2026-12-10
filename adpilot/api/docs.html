@@ -8,8 +8,8 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='5 4 54 54'><defs><linearGradient id='t' x1='16' y1='4' x2='22' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%231AA8CE'/><stop offset='1' stop-color='%230B6378'/></linearGradient><linearGradient id='c' x1='42' y1='4' x2='48' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E0B079'/><stop offset='1' stop-color='%23B6814B'/></linearGradient></defs><polygon points='32,4 9,58 32,45.5' fill='url(%23t)'/><polygon points='32,4 55,58 32,45.5' fill='url(%23c)'/></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{--ink:#101423;--muted:#5B6372;--bg:#fff;--soft:#F6F7F9;--line:#E7E9EF;--teal:#0E7490;--teal-br:#1AA8CE;--clay:#C2905A;--side:#0E1118;
-    --display:'Space Grotesk','Inter',system-ui,sans-serif;--sans:'Inter',system-ui,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+  :root{--ink:#13172A;--muted:#5B6372;--bg:#fff;--soft:#F7F8FB;--line:#E7E9EF;--teal:#0E7D9C;--teal-br:#1AA8CE;--clay:#C2905A;--side:#14182A;
+    --display:'Archivo',system-ui,sans-serif;--sans:'Hanken Grotesk',system-ui,sans-serif;--mono:'Space Mono',ui-monospace,monospace}
   *{margin:0;padding:0;box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.65}
@@ -88,18 +88,14 @@
       <a href="#publishing">Publishing &amp; scheduling</a>
     </div>
     <div class="sgrp"><div class="h">Billing</div>
-      <a href="#billing">Plans &amp; credits</a>
-      <a href="#topups">Top-ups &amp; overage</a>
+      <a href="#billing">Plans &amp; campaigns</a>
+      <a href="#topups">Top-ups</a>
     </div>
     <div class="sgrp"><div class="h">Administration</div>
       <a href="#roles">Accounts, roles &amp; teams</a>
-      <a href="#admin">Admin console</a>
     </div>
-    <div class="sgrp"><div class="h">Platform</div>
-      <a href="#security">Security</a>
-      <a href="#api">API reference</a>
-      <a href="#deploy">Deployment</a>
-      <a href="#env">Environment variables</a>
+    <div class="sgrp"><div class="h">Legal</div>
+      <a href="#privacy">Privacy &amp; your data</a>
     </div>
   </nav>
 
@@ -126,7 +122,7 @@
         <li><strong>Generate.</strong> Pick a target and platforms, choose how many angles, and hit <em>Generate</em>. Each variant arrives with an image, copy and a voice check.</li>
         <li><strong>Ship.</strong> Download the image and copy, or publish. Generated images are saved to your gallery and appear in your campaign history.</li>
       </ol>
-      <div class="note"><b>Free trial.</b> New workspaces start on the trial: 3 ad images, no video, no card. Upgrade any time from <strong>Settings → Plan &amp; credits</strong>.</div>
+      <div class="note"><b>Free trial.</b> New workspaces start on the trial: 3 campaigns, no video, no card. Upgrade any time from <strong>Settings → Plan &amp; credits</strong>.</div>
     </section>
 
     <section id="concepts"><h2>Core concepts</h2>
@@ -136,8 +132,8 @@
       <p>An advertisable section of the site — a product, a newsletter, a landing page — wired with its own <strong>destination URL</strong>, <strong>objective</strong> and <strong>CTA</strong>. Mapping is a one-time review; after it, each target is one click in the Studio. This is what fixes "the newsletter ad pointed at the homepage".</p>
       <h3>Angle</h3>
       <p>A creative approach for a variant: Benefit, Proof, Offer, Curiosity, How-to, Direct, FOMO or Seasonal. Each generated variant takes a distinct angle so you get real options, not near-duplicates.</p>
-      <h3>Credit</h3>
-      <p>The billing unit. <strong>1 credit = 1 ad image.</strong> A 15-second video spot costs <strong>50 credits</strong>. Copy is bundled (free). See <a href="#billing">Plans &amp; credits</a>.</p>
+      <h3>Campaign (your credit)</h3>
+      <p>The billing unit is a <strong>campaign</strong> — the copy plus one on-brand image. Each plan includes a monthly pool of campaigns; building one spends a credit, even if you skip the image. Video spots have their own separate allowance. See <a href="#billing">Plans &amp; campaigns</a>.</p>
     </section>
 
     <section id="brands"><h2>Brands &amp; the map</h2>
@@ -151,7 +147,7 @@
     </section>
 
     <section id="generating"><h2>Generating ads</h2>
-      <p>In the Studio, pick a target tab (or <em>Brand</em> for a general campaign), choose your platforms and the number of angles, and select a language. The cost preview shows how many credits the run will use (one credit per AI photo, capped at six per run).</p>
+      <p>In the Studio, pick a target tab (or <em>Brand</em> for a general campaign), choose your platforms and the number of angles, and select a language. The cost preview shows how many campaign credits the run will use — one per campaign.</p>
       <p>Each variant is produced by the creative director: a distinct angle, a bespoke photo prompt, native-language copy, and a destination link taken from the target. Every variant is reviewed for banned claims and off-brand voice; a blocked variant is shown, flagged, and never spends an AI image.</p>
       <h3>What you get back</h3>
       <ul>
@@ -161,12 +157,12 @@
         <li>Pills showing the engine used, the credit cost, and the voice-check result.</li>
       </ul>
       <p>Download the image and copy together, or publish. Generated images are persisted to your gallery, so past campaigns keep their pictures.</p>
-      <div class="note"><b>Engines.</b> GPT Image 2 is the house image engine and Kling the house video engine. On <strong>Settings → Generation engines</strong> you can switch engines and paste your own API key to run an engine on your account.</div>
+      <div class="note"><b>Engines.</b> Built-in engines handle images and video out of the box. On <strong>Settings → Generation engines</strong> you can switch engines and paste your own API key to run an engine on your account.</div>
     </section>
 
     <section id="video"><h2>Video spots</h2>
       <p>From a brand (optionally one of its targets), <em>Video spot</em> directs a high-end short: a four-step chain of brief → storyboard → master generation prompt → QA. You give the platform, length and an optional creative brief; AdPilot writes the concept, a beat-by-beat storyboard, the shot prompts and the end-card CTA wired to the right destination, in the viewer's language.</p>
-      <p>A 15-second spot costs 50 credits. Video is not available on the trial.</p>
+      <p>Video spots draw on your plan's separate video allowance, not your campaign credits. Video isn't available on the trial.</p>
     </section>
 
     <section id="publishing"><h2>Publishing &amp; scheduling</h2>
@@ -174,23 +170,13 @@
       <div class="note warn"><b>Going live spends real budget.</b> Autopilot's launch and optimise actions require the editor role and a confirmation token; nothing goes live by accident.</div>
     </section>
 
-    <section id="billing"><h2>Plans &amp; credits</h2>
-      <p>Every plan is a monthly pool of credits. 1 credit = 1 ad image; a 15-second video = 50 credits. Prices are net (ex-VAT); VAT is added at checkout.</p>
-      <table>
-        <thead><tr><th>Plan</th><th>Price / mo (net)</th><th>Credits</th><th>Images</th><th>Videos</th><th>Brands</th></tr></thead>
-        <tbody>
-          <tr><td>Trial</td><td>€0</td><td>3</td><td>3</td><td>—</td><td>1</td></tr>
-          <tr><td>Starter</td><td>€19</td><td>100</td><td>100</td><td>2</td><td>1</td></tr>
-          <tr><td>Growth <span class="pill">popular</span></td><td>€49</td><td>400</td><td>400</td><td>8</td><td>3</td></tr>
-          <tr><td>Pro</td><td>€99</td><td>1,000</td><td>1,000</td><td>20</td><td>10</td></tr>
-          <tr><td>Scale</td><td>€199</td><td>2,000</td><td>2,000</td><td>40</td><td>∞</td></tr>
-        </tbody>
-      </table>
-      <p>Plans hold at least a 50% margin at full credit use; billed top-up credits carry a 70% margin. The owner workspace is unlimited.</p>
+    <section id="billing"><h2>Plans &amp; campaigns</h2>
+      <p>A campaign is copy plus one on-brand image. Each plan is a monthly pool of campaigns, with a separate allowance of video spots. Prices are net (ex-VAT); VAT is added at checkout.</p>
+      <p>There's a free trial to start, then monthly plans that scale the campaign pool, the video allowance and the number of brands. <strong>Current plans and prices are shown in the app</strong>, under Settings → Plan &amp; credits. Each campaign includes one image, so campaigns and images match.</p>
     </section>
 
-    <section id="topups"><h2>Top-ups &amp; overage</h2>
-      <p>There is no spend cap. If you use your monthly credits, top up any time — purchased credits are added to your balance. Paid plans bill overage at the top-up rate; the trial is the only plan that is hard-capped (3 images). Credit and plan changes are driven by the billing provider (Stripe), not self-served.</p>
+    <section id="topups"><h2>Top-ups</h2>
+      <p>When your monthly campaigns run out, building pauses until you top up — buy more campaign credits and keep going. Nothing bills you by surprise, and purchased credits are added to your balance. Top-ups and plan changes are handled by the billing provider (Stripe).</p>
     </section>
 
     <section id="roles"><h2>Accounts, roles &amp; teams</h2>
@@ -206,79 +192,13 @@
       <p>New sign-ups start as viewers; an owner promotes them from <strong>Settings → Team</strong> or the admin console.</p>
     </section>
 
-    <section id="admin"><h2>Admin console</h2>
-      <p>Owners get a platform console at <code>/admin</code>: KPIs (MRR, active subscriptions, users, open bugs), revenue by plan and plan-mix charts, a users &amp; teams table with role management, the plan ladder, a revenue view, and bug-report triage. Every <code>/admin/api/*</code> endpoint is owner-gated server-side; the page itself checks the role client-side and blocks non-owners.</p>
-      <h3>Bug reports</h3>
-      <p>Any signed-in user can file a report from <em>Report a problem</em> in the Studio. Reports land in the console with a severity and status you can move through open → in progress → resolved → closed.</p>
+    <section id="privacy"><h2>Privacy &amp; your data</h2>
+      <p>AdPilot sets <strong>one functional cookie</strong> — a signed, HttpOnly session cookie (SameSite=Lax, Secure over HTTPS) that keeps you signed in. There are no tracking, analytics or advertising cookies, so nothing beyond a short notice is needed.</p>
+      <h3 id="data">Your data</h3>
+      <p>We do <strong>not</strong> train models on your brands, briefs or generated campaigns. Your workspace data is yours: export it any time, and we delete it on request. AdPilot is operated from the EU.</p>
+      <p>Security controls include stdlib password hashing (PBKDF2) with signed sessions, same-origin CSRF protection on every state-changing request, role-based access enforced server-side, SSRF-guarded outbound fetches, and a strict security-header policy (Content-Security-Policy, HSTS, X-Frame-Options and more) on every response.</p>
     </section>
 
-    <section id="security"><h2>Security</h2>
-      <p>AdPilot is built to an enterprise security bar. Highlights:</p>
-      <ul>
-        <li><strong>Auth</strong> — PBKDF2-HMAC-SHA256 (210k iterations) password hashing, HS256 session tokens whose verifier ignores the header <code>alg</code>, with role re-read per request.</li>
-        <li><strong>Access control</strong> — a route-based role gate; admin and user-management endpoints are owner-only.</li>
-        <li><strong>SSRF</strong> — every outbound site fetch resolves the host and blocks private, loopback, link-local and metadata addresses, re-validating each redirect.</li>
-        <li><strong>Secrets</strong> — provider keys are server-side only; settings return masked values; per-request BYO keys use a context var with no cross-request bleed.</li>
-        <li><strong>CSRF</strong> — same-origin checks on all state-changing requests. <strong>Rate-limiting</strong> on login and signup.</li>
-        <li><strong>Backend data</strong> — Convex functions sit behind an authenticated gateway; set <code>ADPILOT_BACKEND_KEY</code> to enforce (it fails closed in production).</li>
-      </ul>
-      <p>See <code>SECURITY_AUDIT.md</code> in the repository for the full line-by-line audit.</p>
-    </section>
-
-    <section id="api"><h2>API reference</h2>
-      <p>The backend is a FastAPI service. All endpoints are JSON. Key routes:</p>
-      <table>
-        <thead><tr><th>Method · Path</th><th>Purpose</th></tr></thead>
-        <tbody>
-          <tr><td><code>POST /auth/signup</code> · <code>/auth/login</code></td><td>Create a session (first signup = owner).</td></tr>
-          <tr><td><code>GET /auth/me</code></td><td>Current user &amp; role.</td></tr>
-          <tr><td><code>POST /brands</code> · <code>GET /brands</code></td><td>Create / list brands.</td></tr>
-          <tr><td><code>POST /brands/{slug}/map</code></td><td>Build the brand map (targets).</td></tr>
-          <tr><td><code>POST /generate</code></td><td>Generate a campaign (angles + images + copy).</td></tr>
-          <tr><td><code>POST /video</code></td><td>Direct a video spot.</td></tr>
-          <tr><td><code>POST /publish</code></td><td>Publish or schedule a post.</td></tr>
-          <tr><td><code>GET /account</code> · <code>GET /plans</code> · <code>GET /costs</code></td><td>Plan, credits, pricing.</td></tr>
-          <tr><td><code>POST /bugs</code></td><td>File a bug report (any signed-in user).</td></tr>
-          <tr><td><code>GET /admin/api/overview</code></td><td>Platform KPIs (owner only).</td></tr>
-          <tr><td><code>GET /gallery/{id}.png</code></td><td>A persisted generated image.</td></tr>
-        </tbody>
-      </table>
-      <div class="note">The interactive API schema is disabled in production for safety. Enable it in a dev build if you need Swagger.</div>
-    </section>
-
-    <section id="deploy"><h2>Deployment</h2>
-      <p>AdPilot runs as a FastAPI app with a Convex database. Copy generation is serverless-friendly; image and video rendering need Chromium and ffmpeg, so run rendering on a worker/host that has them. A typical deploy:</p>
-      <pre><code># install
-pip install -r requirements.txt
-
-# run (dev)
-uvicorn adpilot.api.app:app --reload
-
-# the app serves:
-#   /       landing     /app   studio     /admin  console
-#   /docs   these docs   /help  help center</code></pre>
-      <p>The repository ships a <code>Dockerfile</code> and deploy notes. After deploy, claim the owner account immediately (the first visitor becomes owner) and set the environment variables below.</p>
-    </section>
-
-    <section id="env"><h2>Environment variables</h2>
-      <table>
-        <thead><tr><th>Variable</th><th>What it does</th></tr></thead>
-        <tbody>
-          <tr><td><code>ADPILOT_BACKEND_KEY</code></td><td>Shared secret the backend sends to Convex. Set it to enforce authenticated DB access. <strong>Required in production</strong> (the guard fails closed when <code>ADPILOT_ENV=production</code>).</td></tr>
-          <tr><td><code>ADPILOT_ENV</code></td><td><code>production</code> turns on fail-closed security defaults.</td></tr>
-          <tr><td><code>ADPILOT_BILLING_SECRET</code></td><td>Required in <code>X-Billing-Secret</code> for plan/credit changes (the Stripe webhook). Set before opening public signups.</td></tr>
-          <tr><td><code>ADPILOT_SETUP_TOKEN</code></td><td>If set, the first owner signup must present this token.</td></tr>
-          <tr><td><code>ADPILOT_OPEN_SIGNUP</code></td><td>Whether new sign-ups are allowed.</td></tr>
-          <tr><td><code>ADPILOT_LIVE_CONFIRM</code></td><td>Confirmation token required for autopilot to go live.</td></tr>
-          <tr><td><code>ADPILOT_GALLERY_DIR</code></td><td>Where generated images are stored (default <code>&lt;data&gt;/gallery</code>). Point at shared storage, or swap for R2/S3, in a multi-node deploy.</td></tr>
-          <tr><td><code>ADPILOT_DATA_DIR</code></td><td>Local data directory for the JSON store (dev).</td></tr>
-          <tr><td><code>ADPILOT_LLM_CHAIN</code></td><td>Provider failover order for copy, e.g. <code>anthropic,openai,gemini</code>.</td></tr>
-          <tr><td><code>CONVEX_URL</code></td><td>The Convex deployment URL.</td></tr>
-          <tr><td>Provider keys</td><td><code>OPENAI_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>KLING_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, and others — set server-side, or let each account add its own.</td></tr>
-        </tbody>
-      </table>
-      <div class="note warn"><b>Before public launch:</b> set <code>ADPILOT_BACKEND_KEY</code> and <code>ADPILOT_BILLING_SECRET</code>, wire the Stripe webhook, and point <code>ADPILOT_GALLERY_DIR</code> at durable shared storage.</div>
-    </section>
   </main>
 </div>
 

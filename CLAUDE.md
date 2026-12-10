@@ -57,7 +57,9 @@ an HTML sink, or an outbound URL (`adpilot/netguard.py` for fetches).
 **Frontend / design.** Use the `frontend-design` + `theme-factory` + `brand-guidelines`
 skills. The studio UI must: escape every value rendered into `innerHTML` (use `esc()`),
 work at phone width, keep the i18n string table (EN/RO/EL/FR/DE) in sync, and match the
-dark studio theme. No inline secrets; CSP-friendly (no eval).
+**Machine design system** (cool blueprint light; Archivo display + Space Mono labels +
+Hanken Grotesk body; teal accent `--accent`; 44px blueprint grid; dark slate rail
+`--side`). No inline secrets; CSP-friendly (no eval).
 
 **Testing.** TDD where practical; add a regression test for every bug fixed (see the
 security tests in `tests/`). Run the suite and the studio JS check

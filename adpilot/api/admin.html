@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AdPilot — Admin</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='5 4 54 54'><defs><linearGradient id='t' x1='16' y1='4' x2='22' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%231AA8CE'/><stop offset='1' stop-color='%230B6378'/></linearGradient><linearGradient id='c' x1='42' y1='4' x2='48' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E0B079'/><stop offset='1' stop-color='%23B6814B'/></linearGradient></defs><polygon points='32,4 9,58 32,45.5' fill='url(%23t)'/><polygon points='32,4 55,58 32,45.5' fill='url(%23c)'/></svg>">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#F6F7F9;--panel:#fff;--ink:#101423;--muted:#6B7280;--line:#E8EAEF;
-    --side:#0E1118;--side-ink:#C7CBD6;--side-muted:#7A8194;
-    --teal:#0E7490;--teal-br:#1AA8CE;--clay:#C2905A;--ok:#128A5B;--bad:#C2453B;--warn:#B4791F;
-    --display:'Space Grotesk','Inter',system-ui,sans-serif;--sans:'Inter',system-ui,sans-serif;
+    --side:#14182A;--side-ink:#C7CBD6;--side-muted:#7A8194;--grid:#EAEDF3;
+    --teal:#0E7D9C;--teal-br:#1AA8CE;--clay:#C2905A;--ok:#128A5B;--bad:#C2453B;--warn:#B4791F;
+    --display:'Archivo',system-ui,sans-serif;--sans:'Hanken Grotesk',system-ui,sans-serif;--mono:'Space Mono',ui-monospace,monospace;
   }
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:var(--sans);background:var(--bg);color:var(--ink);height:100vh;display:flex;overflow:hidden}
+  body{font-family:var(--sans);background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;background-position:-1px -1px;color:var(--ink);height:100vh;display:flex;overflow:hidden}
   h1,h2,h3,.dsp{font-family:var(--display);letter-spacing:-.02em}
   svg{display:block}
   a{color:inherit;text-decoration:none}
@@ -182,7 +183,7 @@
 
 <script>
 const PLAN_COLORS={trial:'#9AA3B2',starter:'#1AA8CE',growth:'#0E7490',pro:'#C2905A',scale:'#8E5F2E',owner:'#44506a'};
-function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function eur(n){return '€'+Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0});}
 function initials(n){return (n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();}
 function toast(m,bad){const t=document.getElementById('toast');t.textContent=m;t.style.background=bad?'#C2453B':'#101423';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400);}

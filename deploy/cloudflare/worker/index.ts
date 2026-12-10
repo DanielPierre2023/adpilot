@@ -1,7 +1,10 @@
-// Routes the AdPilot app behind the Worker. The whole app (landing, studio,
-// docs, help, admin + the API) is served by the FastAPI container at the root.
-// Back-compat: /api/adpilot/* strips the prefix so existing API callers that
-// POST /api/adpilot/generate etc. keep working.
+// Cloudflare Worker in front of the FastAPI container.
+// Forwards every request to the container so the full app is served at the root:
+//   /                -> landing page
+//   /app             -> studio
+//   /admin /docs /help, /auth/*, /account, /generate, /brands, ... -> FastAPI
+// Back-compat: requests under /api/adpilot/* keep working — the prefix is
+// stripped so old callers of /api/adpilot/generate still reach FastAPI's /generate.
 import { Container, getContainer } from "@cloudflare/containers";
 
 export class AdPilotContainer extends Container {
@@ -13,11 +16,16 @@ export default {
   async fetch(request: Request, env: any): Promise<Response> {
     const url = new URL(request.url);
     const container = getContainer(env.ADPILOT_CONTAINER);
+
+    // Legacy API prefix: strip /api/adpilot so FastAPI sees /generate, etc.
     if (url.pathname.startsWith("/api/adpilot")) {
       const target = new URL(request.url);
       target.pathname = url.pathname.replace(/^\/api\/adpilot/, "") || "/";
       return container.fetch(new Request(target.toString(), request));
     }
+
+    // Everything else (the UI and the rest of the API) goes straight to FastAPI,
+    // so the landing page is served at https://adpilot.<you>.workers.dev/
     return container.fetch(request);
   },
 };

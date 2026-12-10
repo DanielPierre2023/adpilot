@@ -92,9 +92,9 @@ class OpenAIImageProvider:
         url = d0.get("url")
         if url:
             try:
-                import requests
+                from ..netguard import safe_get  # SSRF-guard the asset URL from the API response
 
-                return requests.get(url, timeout=60).content
+                return safe_get(url, timeout=60).content
             except Exception:
                 return None
         return None

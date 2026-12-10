@@ -6,6 +6,8 @@ by implementing :class:`~adpilot.store.base.Store` (see its docstring).
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -103,13 +105,35 @@ class JSONStore(Store):
                 return {}
         return {}
 
+    def _write_settings(self, data: dict) -> None:
+        """Write the settings file atomically (temp file + os.replace). A concurrent
+        reader therefore always sees a complete file — the old one or the new one,
+        never a half-written/truncated one. This is what keeps a settings read-
+        modify-write (e.g. credit metering) from losing keys or resetting a counter
+        under load; the write itself is still serialised by the caller's lock."""
+        p = self._settings_path()
+        text = json.dumps(data, indent=2)
+        fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=".settings-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(text)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, p)                 # atomic rename on POSIX & Windows
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
     def get_setting(self, key: str) -> Optional[str]:
         return self._load_settings().get(key)
 
     def set_setting(self, key: str, value: str) -> None:
         data = self._load_settings()
         data[key] = value
-        self._settings_path().write_text(json.dumps(data, indent=2), encoding="utf-8")
+        self._write_settings(data)
 
     def list_settings(self) -> dict:
         return self._load_settings()
@@ -118,7 +142,7 @@ class JSONStore(Store):
         data = self._load_settings()
         if key in data:
             data.pop(key, None)
-            self._settings_path().write_text(json.dumps(data, indent=2), encoding="utf-8")
+            self._write_settings(data)
 
 
 def get_store() -> Store:

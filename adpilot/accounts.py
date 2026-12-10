@@ -19,6 +19,7 @@ unlimited, video on, house keys). Records live in the shared settings store, key
 from __future__ import annotations
 
 import json
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Optional
@@ -29,6 +30,11 @@ ACCT_PREFIX = "__acct__"
 DEFAULT_ACCOUNT = "default"
 _TTL = 10.0
 _cache: dict = {"at": 0.0, "by_id": {}}
+# Serialises read-modify-write on an account so concurrent requests can't lose an
+# update (two /generate calls both reading used=10 and both writing 11). Process-
+# local: for a horizontally-scaled deploy (several Worker containers) the durable
+# fix is a store-atomic increment (Convex mutation / SQL UPDATE ... SET used=used+n).
+_LOCK = threading.RLock()
 
 
 def _store():
@@ -89,6 +95,31 @@ def invalidate() -> None:
     _cache.update(at=0.0, by_id={})
 
 
+def _read_account(aid: str) -> Optional[dict]:
+    """Read one account straight from the store, bypassing the 10s read cache. Used
+    inside the lock so a concurrent *cached* read (e.g. usage()) can't repopulate the
+    shared cache mid-update and feed a stale value into a read-modify-write."""
+    try:
+        v = _store().get_setting(_key(aid))
+        if v:
+            rec = json.loads(v) if isinstance(v, str) else v
+            if isinstance(rec, dict) and rec.get("id"):
+                return rec
+    except Exception:
+        pass
+    return None
+
+
+def _apply(aid: str, mutate) -> dict:
+    """Atomic read-modify-write of one account. Holds the process lock and reads the
+    record straight from the store (not the cache) so concurrent mutations can't
+    clobber one another. ``mutate(rec)`` edits the record in place; it is then saved."""
+    with _LOCK:
+        rec = _read_account(aid) or _blank(aid)
+        mutate(rec)
+        return save_account(rec)
+
+
 def list_accounts() -> list[dict]:
     return list(_load().values())
 
@@ -134,12 +165,14 @@ def set_plan(aid: str, plan: str) -> dict:
     spec = billing.PLANS.get(plan)
     if not spec:
         raise ValueError(f"unknown plan '{plan}'")
-    rec = get_or_create(aid)
-    rec["plan"] = plan
-    rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
-    rec["credits"]["included"] = spec["credits"]
-    rec["video_allowed"] = bool(spec["video"])
-    return save_account(rec)
+
+    def _m(rec: dict) -> None:
+        rec["plan"] = plan
+        rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
+        rec["credits"]["included"] = spec["credits"]
+        rec["video_allowed"] = bool(spec["video"])
+
+    return _apply(aid, _m)
 
 
 # --- providers & keys (BYO) --------------------------------------------- #
@@ -205,32 +238,27 @@ def env_key_overrides(account: Optional[dict]) -> dict:
 
 
 def set_provider(aid: str, media: str, engine: str) -> dict:
-    rec = get_or_create(aid)
-    rec.setdefault("providers", {})[media] = (engine or "").lower()
-    return save_account(rec)
+    return _apply(aid, lambda rec: rec.setdefault("providers", {}).__setitem__(media, (engine or "").lower()))
 
 
 def set_key(aid: str, provider: str, key: str) -> dict:
-    rec = get_or_create(aid)
-    rec.setdefault("keys", {})[(provider or "").lower()] = key
-    return save_account(rec)
+    return _apply(aid, lambda rec: rec.setdefault("keys", {}).__setitem__((provider or "").lower(), key))
 
 
 def delete_key(aid: str, provider: str) -> dict:
-    rec = get_or_create(aid)
-    (rec.get("keys") or {}).pop((provider or "").lower(), None)
-    return save_account(rec)
+    return _apply(aid, lambda rec: (rec.get("keys") or {}).pop((provider or "").lower(), None))
 
 
 # --- credit metering ----------------------------------------------------- #
 def meter(aid: str, credits: int, note: str = "") -> dict:
     """Record consumed credits. Never blocks and never raises — consumption is
     unlimited; we only count it. Returns the account's usage."""
-    try:
-        rec = get_or_create(aid)
+    def _m(rec: dict) -> None:
         c = rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
         c["used"] = int(c.get("used", 0)) + max(0, int(credits))
-        save_account(rec)
+
+    try:
+        _apply(aid, _m)
     except Exception:
         pass
     return usage(aid)
@@ -239,10 +267,11 @@ def meter(aid: str, credits: int, note: str = "") -> dict:
 def topup(aid: str, credits: int) -> dict:
     """Add purchased credits (payment handled by the billing provider — Stripe —
     this records the credit once paid)."""
-    rec = get_or_create(aid)
-    c = rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
-    c["purchased"] = int(c.get("purchased", 0)) + max(0, int(credits))
-    save_account(rec)
+    def _m(rec: dict) -> None:
+        c = rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
+        c["purchased"] = int(c.get("purchased", 0)) + max(0, int(credits))
+
+    _apply(aid, _m)
     return usage(aid)
 
 

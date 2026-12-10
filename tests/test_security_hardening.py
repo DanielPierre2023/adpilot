@@ -101,3 +101,59 @@ def test_signup_rate_limited(monkeypatch, tmp_path):
              for i in range(7)]
     assert 429 in codes                         # the limiter kicks in within 7 rapid attempts
     assert codes[0] == 200                       # ...but the first ones went through
+
+
+# --------------------------------------------------------------------------- #
+# Credit metering is atomic — concurrent /generate meters must not lose updates
+# (regression: read-modify-write on the account used to clobber under load, made
+#  worse by the 10s read cache; accounts._apply now serialises the RMW).
+# --------------------------------------------------------------------------- #
+def test_meter_is_atomic_under_concurrency(monkeypatch, tmp_path):
+    import threading
+
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from adpilot import accounts
+
+    accounts.invalidate()
+    aid = "race-test"
+    accounts.get_or_create(aid)
+
+    n = 50
+    start = threading.Barrier(n)
+
+    def worker():
+        start.wait()            # fire all threads at once -> maximal contention
+        accounts.meter(aid, 1)
+
+    threads = [threading.Thread(target=worker) for _ in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    accounts.invalidate()
+    assert accounts.usage(aid)["used"] == n   # every credit counted, none lost
+
+
+# --------------------------------------------------------------------------- #
+# SSRF — an asset URL returned in a provider API response is fetched through the
+# netguard, so a response pointing at cloud metadata / loopback is refused.
+# --------------------------------------------------------------------------- #
+def test_image_provider_asset_download_is_ssrf_guarded(monkeypatch):
+    import base64 as _b64
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from adpilot.providers.images import OpenAIImageProvider
+
+    p = OpenAIImageProvider(cfg.get_settings())
+    # a normal inline image still decodes (no network involved)
+    assert p._extract({"data": [{"b64_json": _b64.b64encode(b"img").decode()}]}) == b"img"
+    # internal / metadata asset URLs are blocked before any fetch -> None
+    assert p._extract({"data": [{"url": "http://169.254.169.254/latest/meta-data/"}]}) is None
+    assert p._extract({"data": [{"url": "http://127.0.0.1:8000/x.png"}]}) is None
