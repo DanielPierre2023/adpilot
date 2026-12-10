@@ -143,6 +143,24 @@
   /* modal */
   .modal{position:fixed;inset:0;background:rgba(16,20,35,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
   .modal.open{display:flex}
+  /* creative editor */
+  .ed-shell{background:var(--panel);border-radius:16px;width:min(1040px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(16,20,35,.3)}
+  .ed-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .ed-body{display:flex;gap:0;min-height:0;flex:1}
+  .ed-canvas{flex:1;background:#0f1016;display:flex;align-items:center;justify-content:center;padding:18px;min-width:0}
+  #edStage{position:relative;max-width:100%;max-height:70vh;line-height:0;box-shadow:0 2px 14px rgba(0,0,0,.4)}
+  #edStage img#edBaseImg{max-width:100%;max-height:70vh;display:block}
+  #edDrop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:420px;height:300px;border:2px dashed #3a3f55;border-radius:12px;color:#9aa0b4;font-size:13px;cursor:pointer}
+  .edlayer{position:absolute;transform:translate(-50%,-50%);cursor:move;user-select:none;touch-action:none;white-space:pre-wrap;line-height:1.2;max-width:94%}
+  .edlayer.sel{outline:2px dashed #4aa3c7;outline-offset:3px}
+  .edlayer img{display:block;width:100%;pointer-events:none}
+  .ed-side{width:300px;border-left:1px solid var(--line);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+  .ed-side .grp{display:flex;flex-direction:column;gap:7px}
+  .ed-side label.k{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  .ed-row{display:flex;gap:8px;flex-wrap:wrap}
+  .ed-swatches{display:flex;gap:6px;flex-wrap:wrap}
+  .ed-sw{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+  .ed-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
   .sheet{background:#fff;border-radius:16px;width:560px;max-width:100%;max-height:90vh;overflow:auto;padding:24px}
   .sheet h2{font-size:18px;margin-bottom:4px}
   .sheet p.sub{font-size:13px;color:var(--muted);margin-bottom:16px}
@@ -477,6 +495,46 @@
     </div>
   </div>
 
+  <!-- CREATIVE EDITOR -->
+  <div class="modal" id="editorModal">
+    <div class="ed-shell">
+      <div class="ed-head">
+        <div>
+          <div style="font-weight:700;font-size:15px">Creative editor</div>
+          <div style="font-size:12px;color:var(--muted)">Add text and your logo, or drop in your own image.</div>
+        </div>
+        <svg class="ic" style="cursor:pointer;stroke:var(--muted)" onclick="closeEditor()" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </div>
+      <div class="ed-body">
+        <div class="ed-canvas">
+          <div id="edStage">
+            <img id="edBaseImg" alt="" style="display:none">
+            <div id="edDrop" onclick="document.getElementById('edBaseFile').click()">
+              <svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#9aa0b4;fill:none;stroke-width:1.6"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+              <div>Click to upload an image or video frame</div>
+              <div style="font-size:11px">PNG, JPG · or open a generated creative with “Edit”</div>
+            </div>
+          </div>
+        </div>
+        <div class="ed-side">
+          <div class="ed-row">
+            <button class="btn ghost" onclick="edAddText()" style="flex:1">+ Text</button>
+            <button class="btn ghost" onclick="document.getElementById('edLogoFile').click()" style="flex:1">+ Logo</button>
+          </div>
+          <button class="btn ghost" onclick="document.getElementById('edBaseFile').click()">Upload / replace image</button>
+          <input type="file" id="edBaseFile" accept="image/*" style="display:none" onchange="edUploadBaseFile(this.files[0]);this.value=''">
+          <input type="file" id="edLogoFile" accept="image/*" style="display:none" onchange="edAddLogoFile(this.files[0]);this.value=''">
+          <div id="edControls" style="font-size:13px;color:var(--muted)">Add a text or logo layer, then drag it on the image.</div>
+        </div>
+      </div>
+      <div class="ed-foot">
+        <button class="btn ghost" onclick="closeEditor()">Close</button>
+        <button class="btn ghost" onclick="edDownload()">Download</button>
+        <button class="btn pri" onclick="edSave()">Save to creatives</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
 <script>
@@ -657,6 +715,7 @@ function renderResults(vs){
         ${linkline}
         <div class="meta">${x.source==='llm'?`<span class="pillx ai">AI copy${x.llm_provider?' · '+String(x.llm_provider).split(':')[0]:''}</span>`:'<span class="pillx">template copy</span>'}${imgpill}${costpill}${comp}${cerr}</div>
         <div class="acts">
+          <div class="a" onclick="openEditor((window.__imgs[${i}]||{}).img)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Edit</div>
           <div class="a" onclick="dl(${i})"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</div>
           <div class="a pub editor-up" onclick="pub()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff"><path d="M4 12l16-8-6 16-3-7z"/></svg>Publish</div>
         </div>
@@ -952,6 +1011,14 @@ async function boot(){
   initI18n();
   try{ currentUser=await api('/auth/me'); }catch(e){ currentUser=null; }
   if(currentUser){ await onAuthed(); } else { await showAuth(); }
+  // result of a Facebook OAuth round-trip (/connections/facebook/callback → /app?fb=…)
+  const fbp=new URLSearchParams(location.search).get('fb');
+  if(fbp){
+    const m={connected:'Facebook connected ✓',denied:'Facebook connection was cancelled',badstate:'Facebook login expired — please try again',error:'Facebook connection failed — check your app settings and redirect URI'};
+    toast(m[fbp]||('Facebook: '+fbp), fbp!=='connected');
+    try{ history.replaceState({}, '', location.pathname); }catch(e){}
+    if(fbp==='connected' && currentUser){ try{ switchView('settings'); }catch(e){} }
+  }
 }
 async function onAuthed(){
   document.getElementById('authWrap').classList.remove('on');
@@ -1074,35 +1141,79 @@ async function removeMember(mid,name){ if(!confirm('Remove '+name+' from the acc
 
 // ---- social publishing connections (Settings → Connect social accounts) ----
 const CONN_DEFS=[
-  {key:'meta',      label:'Facebook Page',      idLabel:'Facebook Page ID',               idHint:'The numeric ID of your Facebook Page (Page → About → Page transparency).'},
-  {key:'instagram', label:'Instagram',          idLabel:'Instagram business account ID',  idHint:'Your IG Business/Creator account ID, linked to the Page.'},
-  {key:'linkedin',  label:'LinkedIn',           idLabel:'Organization URN',               idHint:'e.g. urn:li:organization:12345678'},
-  {key:'tiktok',    label:'TikTok',             idLabel:'Advertiser / account ID',        idHint:''},
-  {key:'x',         label:'X (Twitter)',        idLabel:'Account ID',                     idHint:''},
+  {key:'linkedin',  label:'LinkedIn',    idLabel:'Organization URN',        idHint:'e.g. urn:li:organization:12345678'},
+  {key:'tiktok',    label:'TikTok',      idLabel:'Advertiser / account ID', idHint:''},
+  {key:'x',         label:'X (Twitter)', idLabel:'Account ID',              idHint:''},
 ];
+function connRowHtml(d,c){
+  const on=!!c.connected;
+  const badge=on?'<span class="pillx ok2">✓ connected</span>':'<span class="pillx">not connected</span>';
+  const tph=on?'•••••••• stored — paste a new token to replace':'Access token';
+  return `<div class="connrow" style="border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-bottom:10px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">
+      <div style="font-weight:600">${esc(d.label)}</div>${badge}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <input class="inp" id="conn_${d.key}_target" value="${esc(c.target||'')}" placeholder="${esc(d.idLabel)}">
+      <input class="inp" id="conn_${d.key}_token" type="password" placeholder="${esc(tph)}" autocomplete="off">
+    </div>
+    ${d.idHint?`<div style="font-size:11.5px;color:var(--muted);margin-top:5px">${esc(d.idHint)}</div>`:''}
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn pri" onclick="saveConnection('${d.key}')">${on?'Update':'Connect'}</button>
+      ${on?`<button class="btn ghost" onclick="disconnectPlatform('${d.key}','${esc(d.label)}')">Disconnect</button>`:''}
+    </div></div>`;
+}
+function fbAppFormHtml(appId){
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <input class="inp" id="fb_app_id" value="${esc(appId||'')}" placeholder="Meta App ID">
+      <input class="inp" id="fb_app_secret" type="password" placeholder="Meta App Secret" autocomplete="off">
+    </div>
+    <div style="margin-top:8px"><button class="btn pri" onclick="fbSaveApp()">Save app</button></div>`;
+}
 async function loadConnections(){
   const el=document.getElementById('connBody'); if(!el)return;
-  const byP={};
-  try{ const r=await api('/connections'); (r.platforms||[]).forEach(p=>byP[p.platform]=p); }
-  catch(e){ el.innerHTML='<div style="color:var(--muted)">Could not load connections.</div>'; return; }
-  el.innerHTML=CONN_DEFS.map(d=>{
-    const c=byP[d.key]||{}; const on=!!c.connected;
-    const badge=on?'<span class="pillx ok2">✓ connected</span>':'<span class="pillx">not connected</span>';
-    const tph=on?'•••••••• stored — paste a new token to replace':'Access token';
-    return `<div class="connrow" style="border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-bottom:10px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px">
-        <div style="font-weight:600">${esc(d.label)}</div>${badge}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <input class="inp" id="conn_${d.key}_target" value="${esc(c.target||'')}" placeholder="${esc(d.idLabel)}">
-        <input class="inp" id="conn_${d.key}_token" type="password" placeholder="${esc(tph)}" autocomplete="off">
-      </div>
-      ${d.idHint?`<div style="font-size:11.5px;color:var(--muted);margin-top:5px">${esc(d.idHint)}</div>`:''}
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="btn pri" onclick="saveConnection('${d.key}')">${on?'Update':'Connect'}</button>
-        ${on?`<button class="btn ghost" onclick="disconnectPlatform('${d.key}','${esc(d.label)}')">Disconnect</button>`:''}
-      </div></div>`;
-  }).join('');
+  const byP={}; let fbcfg={configured:false,app_id:null};
+  try{
+    const r=await api('/connections'); (r.platforms||[]).forEach(p=>byP[p.platform]=p);
+    try{ fbcfg=await api('/connections/facebook/config'); }catch(e){}
+  }catch(e){ el.innerHTML='<div style="color:var(--muted)">Could not load connections.</div>'; return; }
+  const meta=byP['meta']||{}, ig=byP['instagram']||{};
+  const metaOn=!!meta.connected, igOn=!!ig.connected;
+  const redir=location.origin+'/connections/facebook/callback';
+  let html=`<div class="connrow" style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px">
+      <div style="font-weight:600">Facebook &amp; Instagram</div>
+      <div>${metaOn?'<span class="pillx ok2">✓ Facebook</span> ':''}${igOn?'<span class="pillx ok2">✓ Instagram</span>':''}${(!metaOn&&!igOn)?'<span class="pillx">not connected</span>':''}</div>
+    </div>`;
+  if(fbcfg.configured){
+    html+=`<p class="sub" style="margin:2px 0 10px">One click to connect your Page and Instagram — no token to paste.</p>
+      <button class="btn pri" onclick="fbConnect()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff;width:15px;height:15px"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>Connect with Facebook</button>
+      ${metaOn?`<button class="btn ghost" style="margin-left:8px" onclick="disconnectPlatform('meta','Facebook')">Disconnect</button>`:''}
+      <div style="font-size:11.5px;color:var(--muted);margin-top:8px">Meta app set (App ID ${esc(fbcfg.app_id||'')}). <a onclick="fbToggleApp()" style="color:var(--accent);cursor:pointer">Change app</a></div>
+      <div id="fbAppForm" style="display:none;margin-top:10px">${fbAppFormHtml(fbcfg.app_id)}</div>`;
+  } else {
+    html+=`<p class="sub" style="margin:2px 0 10px">Connect your Meta app once so one-click login works. In your Facebook app → Facebook Login → Settings, add this Valid OAuth Redirect URI:<br><code style="font-size:11.5px;word-break:break-all;background:rgba(16,20,35,.05);padding:2px 5px;border-radius:4px">${esc(redir)}</code></p>
+      <div id="fbAppForm">${fbAppFormHtml('')}</div>`;
+  }
+  html+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--muted)">Advanced: paste a token manually instead</summary>
+    <div style="margin-top:10px">
+      ${connRowHtml({key:'meta',label:'Facebook Page',idLabel:'Facebook Page ID',idHint:'Numeric Page ID'},meta)}
+      ${connRowHtml({key:'instagram',label:'Instagram',idLabel:'IG business account ID',idHint:'Linked to the Page'},ig)}
+    </div></details></div>`;
+  html+=CONN_DEFS.map(d=>connRowHtml(d, byP[d.key]||{})).join('');
+  el.innerHTML=html;
 }
+async function fbConnect(){
+  try{ const r=await api('/connections/facebook/oauth/start'); if(r&&r.url){ location.href=r.url; } }
+  catch(e){ toast(e.message||'Could not start Facebook login',true); }
+}
+async function fbSaveApp(){
+  const id=((document.getElementById('fb_app_id')||{}).value||'').trim();
+  const sec=((document.getElementById('fb_app_secret')||{}).value||'').trim();
+  if(!id){ toast('Enter your Meta App ID',true); return; }
+  try{ await api('/connections/facebook/config','POST',{app_id:id, app_secret:sec||undefined}); toast('Meta app saved ✓'); loadConnections(); }
+  catch(e){ toast(e.message||'Could not save',true); }
+}
+function fbToggleApp(){ const f=document.getElementById('fbAppForm'); if(f) f.style.display=(f.style.display==='none'?'block':'none'); }
 async function saveConnection(platform){
   const target=((document.getElementById('conn_'+platform+'_target')||{}).value||'').trim();
   const token=((document.getElementById('conn_'+platform+'_token')||{}).value||'').trim();
@@ -1117,6 +1228,98 @@ async function disconnectPlatform(platform,label){
   try{ await api('/connections/'+platform,'DELETE'); toast('Disconnected'); loadConnections(); }
   catch(e){ toast(e.message||'Could not disconnect',true); }
 }
+
+// ---- creative editor (text + logo overlay; upload your own image) ----------
+let ED={base:'',layers:[],sel:null,nid:1};
+const ED_FONTS=['Inter, system-ui, sans-serif','Georgia, serif','"Courier New", monospace','Impact, sans-serif','"Times New Roman", serif','Verdana, sans-serif'];
+const ED_COLORS=['#ffffff','#111111','#0e7490','#e11d48','#f59e0b','#10b981','#6d28d9'];
+function openEditor(src){
+  if(src===undefined||src===null) src='';
+  ED={base:src,layers:[],sel:null,nid:1};
+  document.getElementById('editorModal').classList.add('open');
+  edSetBase(src); edRenderLayers(); edRenderControls();
+}
+function closeEditor(){ document.getElementById('editorModal').classList.remove('open'); }
+function edSetBase(src){
+  ED.base=src||'';
+  const img=document.getElementById('edBaseImg'), drop=document.getElementById('edDrop');
+  if(ED.base){ img.src=ED.base; img.style.display='block'; drop.style.display='none'; img.onload=()=>edRenderLayers(); }
+  else { img.removeAttribute('src'); img.style.display='none'; drop.style.display='flex'; }
+}
+function edUploadBaseFile(f){ if(!f)return; const r=new FileReader(); r.onload=()=>edSetBase(r.result); r.readAsDataURL(f); }
+function edAddText(){ if(!ED.base){ toast('Add an image first',true); return; }
+  const id=ED.nid++; ED.layers.push({id,type:'text',text:'Your message',x:50,y:50,size:8,color:'#ffffff',font:ED_FONTS[0],weight:800});
+  ED.sel=id; edRenderLayers(); edRenderControls(); }
+function edAddLogoFile(f){ if(!f)return; if(!ED.base){ toast('Add an image first',true); return; }
+  const r=new FileReader(); r.onload=()=>{ const id=ED.nid++; ED.layers.push({id,type:'logo',src:r.result,x:82,y:84,w:22}); ED.sel=id; edRenderLayers(); edRenderControls(); }; r.readAsDataURL(f); }
+function edLayer(id){ return ED.layers.find(l=>l.id===id); }
+function edStageSize(){ const s=document.getElementById('edStage').getBoundingClientRect(); return {w:s.width||1,h:s.height||1}; }
+function edRenderLayers(){
+  const stage=document.getElementById('edStage'); if(!stage)return;
+  stage.querySelectorAll('.edlayer').forEach(e=>e.remove());
+  const ss=edStageSize();
+  ED.layers.forEach(l=>{
+    const d=document.createElement('div'); d.className='edlayer'+(ED.sel===l.id?' sel':''); d.dataset.id=l.id;
+    d.style.left=l.x+'%'; d.style.top=l.y+'%';
+    if(l.type==='text'){ d.style.color=l.color; d.style.fontFamily=l.font; d.style.fontWeight=l.weight; d.style.textAlign='center'; d.style.fontSize=(l.size/100*ss.h)+'px'; d.textContent=l.text; }
+    else { d.style.width=l.w+'%'; const im=document.createElement('img'); im.src=l.src; d.appendChild(im); }
+    d.addEventListener('pointerdown',e=>edDragStart(e,l.id));
+    stage.appendChild(d);
+  });
+}
+function edDragStart(e,id){
+  e.preventDefault(); ED.sel=id; edRenderControls();
+  const stage=document.getElementById('edStage'); const rect=stage.getBoundingClientRect(); const l=edLayer(id); if(!l)return;
+  const move=(ev)=>{ l.x=Math.max(0,Math.min(100,((ev.clientX-rect.left)/rect.width)*100)); l.y=Math.max(0,Math.min(100,((ev.clientY-rect.top)/rect.height)*100)); edRenderLayers(); };
+  const up=()=>{ window.removeEventListener('pointermove',move); window.removeEventListener('pointerup',up); };
+  window.addEventListener('pointermove',move); window.addEventListener('pointerup',up); edRenderLayers();
+}
+function edUpd(prop,val){ const l=edLayer(ED.sel); if(!l)return; l[prop]=val; edRenderLayers(); }
+function edDelSel(){ ED.layers=ED.layers.filter(l=>l.id!==ED.sel); ED.sel=null; edRenderLayers(); edRenderControls(); }
+function edRenderControls(){
+  const el=document.getElementById('edControls'); if(!el)return; const l=edLayer(ED.sel);
+  if(!l){ el.innerHTML='<div style="color:var(--muted)">Add a text or logo layer, then drag it on the image.</div>'; return; }
+  if(l.type==='text'){
+    el.innerHTML=`<div class="grp"><label class="k">Text</label><textarea class="inp" rows="2" oninput="edUpd('text',this.value)">${esc(l.text)}</textarea></div>
+      <div class="grp"><label class="k">Font</label><select class="inp" onchange="edUpd('font',this.value)">${ED_FONTS.map(f=>`<option value='${esc(f)}' ${f===l.font?'selected':''}>${esc(f.split(',')[0].replace(/"/g,''))}</option>`).join('')}</select></div>
+      <div class="grp"><label class="k">Size</label><input type="range" min="3" max="22" value="${l.size}" oninput="edUpd('size',+this.value)"></div>
+      <div class="grp"><label class="k">Color</label><div class="ed-swatches">${ED_COLORS.map(c=>`<span class="ed-sw" style="background:${c}" onclick="edUpd('color','${c}')"></span>`).join('')}<input type="color" value="${l.color}" oninput="edUpd('color',this.value)" style="width:26px;height:26px;border:none;background:none;cursor:pointer"></div></div>
+      <button class="btn ghost" onclick="edDelSel()">Delete layer</button>`;
+  } else {
+    el.innerHTML=`<div class="grp"><label class="k">Logo size</label><input type="range" min="6" max="60" value="${l.w}" oninput="edUpd('w',+this.value)"></div>
+      <div style="font-size:12px;color:var(--muted)">Drag the logo on the image to position it.</div>
+      <button class="btn ghost" onclick="edDelSel()">Delete layer</button>`;
+  }
+}
+function edComposite(cb){
+  if(!ED.base){ cb(null); return; }
+  const base=new Image();
+  base.onload=()=>{
+    const W=base.naturalWidth||1080, H=base.naturalHeight||1080;
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d'); ctx.drawImage(base,0,0,W,H);
+    const logos=ED.layers.filter(l=>l.type==='logo'); let pending=logos.length;
+    const drawText=()=>{ ED.layers.filter(l=>l.type==='text').forEach(l=>{
+        const fpx=l.size/100*H; ctx.font=`${l.weight} ${fpx}px ${l.font}`; ctx.fillStyle=l.color; ctx.textAlign='center'; ctx.textBaseline='middle';
+        const lines=String(l.text||'').split('\n'); const lh=fpx*1.2;
+        lines.forEach((ln,i)=>ctx.fillText(ln, l.x/100*W, l.y/100*H+(i-(lines.length-1)/2)*lh));
+      }); try{ cb(cv.toDataURL('image/png')); }catch(e){ cb(null); } };
+    if(!pending){ drawText(); return; }
+    logos.forEach(l=>{ const im=new Image(); im.onload=()=>{ const w=l.w/100*W, h=w*((im.naturalHeight/im.naturalWidth)||1); ctx.drawImage(im, l.x/100*W-w/2, l.y/100*H-h/2, w, h); if(--pending===0) drawText(); }; im.onerror=()=>{ if(--pending===0) drawText(); }; im.src=l.src; });
+  };
+  base.onerror=()=>cb(null); base.src=ED.base;
+}
+function edDownload(){ edComposite(d=>{ if(!d){ toast('Nothing to export',true); return; } const a=document.createElement('a'); a.href=d; a.download=(current&&current.slug?current.slug:'adpilot')+'-creative.png'; a.click(); }); }
+async function edSave(){
+  edComposite(async d=>{ if(!d){ toast('Nothing to save',true); return; }
+    try{ const r=await api('/media/upload','POST',{image:d}); toast('Saved to your creatives ✓');
+      const g=document.getElementById('results');
+      if(g){ const card=document.createElement('div'); card.className='card';
+        card.innerHTML=`<div class="imgwrap"><img src="${esc(r.url)}"></div><div class="body"><div class="plat">Edited creative</div><div class="acts"><div class="a" onclick="openEditor('${esc(r.url)}')"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Edit again</div><a class="a" href="${esc(r.url)}" download><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</a></div></div>`;
+        g.prepend(card); }
+      closeEditor();
+    }catch(e){ toast(e.message||'Could not save',true); } });
+}
+window.addEventListener('resize',()=>{ const m=document.getElementById('editorModal'); if(m&&m.classList.contains('open')) edRenderLayers(); });
 
 // ---- report a problem ----
 function openBug(){document.getElementById('bug_title').value='';document.getElementById('bug_detail').value='';document.getElementById('bugModal').classList.add('open');}

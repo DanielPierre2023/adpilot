@@ -1147,6 +1147,69 @@ def disconnect_platform(platform: str):
     return {"ok": True, "platform": _conn._norm(platform), "connected": False}
 
 
+# --- one-click Facebook / Instagram connect (Meta OAuth) ------------------- #
+def _public_origin(request: Request) -> str:
+    """The public https origin the browser uses — for building OAuth redirect URIs.
+    Prefers the first ADPILOT_ALLOWED_ORIGINS entry, else the request base URL."""
+    import os as _os
+
+    for a in (_os.environ.get("ADPILOT_ALLOWED_ORIGINS", "") or "").split(","):
+        a = a.strip()
+        if a:
+            return (a if "://" in a else "https://" + a).rstrip("/")
+    return str(request.base_url).rstrip("/")
+
+
+def _fb_redirect_uri(request: Request) -> str:
+    return _public_origin(request) + "/connections/facebook/callback"
+
+
+@app.get("/connections/facebook/config")
+def fb_config_get():
+    """Whether the owner's Meta app is configured. The App Secret is never returned."""
+    from ..publish import oauth
+
+    return oauth.public_config()
+
+
+@app.post("/connections/facebook/config")
+def fb_config_set(payload: dict):
+    """Store the owner's Meta App ID + App Secret (the secret is write-only)."""
+    from ..publish import oauth
+
+    return oauth.set_config((payload or {}).get("app_id"), (payload or {}).get("app_secret"))
+
+
+@app.get("/connections/facebook/oauth/start")
+def fb_oauth_start(request: Request):
+    """Build the Facebook login URL the browser opens to grant access."""
+    from ..publish import oauth
+
+    try:
+        return {"url": oauth.auth_url(_fb_redirect_uri(request))}
+    except Exception as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/connections/facebook/callback")
+def fb_oauth_callback(request: Request, code: str = "", state: str = "", error: str = ""):
+    """Facebook redirects here after the user authorises. Exchange the code for a Page
+    access token, store the connection(s), and bounce back to the studio."""
+    from fastapi.responses import RedirectResponse
+    from ..publish import oauth
+
+    if error:
+        return RedirectResponse(url="/app?fb=denied", status_code=303)
+    if not oauth.check_state(state):
+        return RedirectResponse(url="/app?fb=badstate", status_code=303)
+    try:
+        oauth.exchange_and_connect(code, _fb_redirect_uri(request))
+    except Exception as e:
+        _log.error("facebook oauth failed: %s", e, exc_info=True)
+        return RedirectResponse(url="/app?fb=error", status_code=303)
+    return RedirectResponse(url="/app?fb=connected", status_code=303)
+
+
 @app.post("/publish")
 def publish(req: PublishRequest):
     """Queue a post: publish now (no ``scheduled_for``) or schedule for later.
@@ -1538,6 +1601,23 @@ def gallery_image(image_id: str):
     if not p:
         raise HTTPException(404, "image not found")
     return FileResponse(str(p), media_type="image/png")
+
+
+@app.post("/media/upload")
+def media_upload(payload: dict):
+    """Store an uploaded or edited image (a ``data:`` URL) durably, returning ``{id, url}``.
+    Used by the creative editor (composited images) and by users uploading their own base
+    image. Signed-in users only (middleware-gated)."""
+    from .. import gallery
+
+    img = (payload or {}).get("image") or ""
+    if not isinstance(img, str) or not img.startswith("data:"):
+        raise HTTPException(400, "expected an image as a data: URL")
+    saved = gallery.save(img)
+    if not saved:
+        raise HTTPException(400, "could not store the image")
+    image_id, url = saved
+    return {"id": image_id, "url": url}
 
 
 @app.post("/autopilot/launch")
