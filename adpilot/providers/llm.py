@@ -323,7 +323,8 @@ class _AnthropicClient:
         from .costs import usage_from_response
 
         self.last_usage = usage_from_response("anthropic", data)
-        self.last_usage["model"] = data.get("model") or payload.get("model")
+        if self.last_usage:
+            self.last_usage["model"] = data.get("model") or payload.get("model")
         stop = data.get("stop_reason")
         if stop == "refusal":
             raise RuntimeError("anthropic: the request was declined (stop_reason=refusal)")
@@ -468,7 +469,7 @@ class LLMRouter:
 
     def _record(self, cfg: LLMConfig, client, model: str, fast: bool) -> None:
         raw = getattr(client, "last_usage", None)
-        if not isinstance(raw, dict) or not raw:
+        if not isinstance(raw, dict) or not (raw.get("tokens_in") or raw.get("tokens_out")):
             self.last_usage = None
             return
         from .costs import book_llm_usage, llm_cost
