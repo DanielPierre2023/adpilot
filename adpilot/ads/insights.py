@@ -178,16 +178,25 @@ def sync_account(account_id: Optional[str]) -> dict:
 
 @jobs.register(JOB)
 def _job(ctx: jobs.JobContext) -> dict:
+    from . import launch
+
     out = sync_account(ctx.account_id)
-    schedule(ctx.account_id, delay_s=SYNC_EVERY_S)
+    if any(r.get("status") in ("active", "paused") for r in launch.list_campaigns(ctx.account_id)):
+        schedule(ctx.account_id, delay_s=SYNC_EVERY_S)       # keep syncing while campaigns exist
     return out
 
 
 def schedule(account_id: Optional[str], delay_s: float = 60.0) -> dict:
-    """Queue the next sync (one per account per time bucket)."""
-    due = time.time() + delay_s
-    return jobs.enqueue(JOB, {}, _aid(account_id), idempotency_key=f"bucket:{int(due // SYNC_EVERY_S)}",
-                        delay_s=delay_s)
+    """Queue the next sync unless one is already queued for the account (two chains
+    converge: a run only re-queues when nothing is queued)."""
+    aid = _aid(account_id)
+    try:
+        queued = _store().list_records(jobs.COLLECTION, aid, where={"kind": JOB, "status": "queued"}, limit=5)
+    except Exception:
+        queued = []
+    if queued:
+        return queued[0]
+    return jobs.enqueue(JOB, {}, aid, delay_s=delay_s)
 
 
 # --------------------------------------------------------------------------- #

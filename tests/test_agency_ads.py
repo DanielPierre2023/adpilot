@@ -488,3 +488,21 @@ def test_autopilot_launch_when_browser_is_missing(env, monkeypatch):
     r = owner.post("/autopilot/launch", json={"brand": "acme", "platforms": ["meta"]})
     assert r.status_code == 200, r.text
     assert r.json()["campaigns"][0]["platform"] == "meta"
+
+
+def test_insights_job_reschedules_only_while_campaigns_exist(env, fake):
+    from adpilot import jobs
+    from adpilot.ads import insights
+    from adpilot.store import get_store
+
+    app, admin, owner, aid = env
+    job = insights.schedule(aid, delay_s=0)
+    jobs.run_pending(limit=5)
+    assert get_store().get_record(jobs.COLLECTION, job["id"], aid)["status"] == "succeeded"
+    queued = [j for j in get_store().list_records(jobs.COLLECTION, aid, limit=50) if j.get("status") == "queued"]
+    assert queued == []                                     # no campaigns: the chain stops
+    camp = _launch_live(owner, aid, fake)
+    _insights(fake, camp["ads"][0]["adId"], camp["ads"][1]["adId"])
+    rec = get_store().list_records(jobs.COLLECTION, aid, limit=50)
+    pending = [j for j in rec if j.get("kind") == insights.JOB and j.get("status") == "queued"]
+    assert len(pending) == 1                                # the launch queued the next sync
