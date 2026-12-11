@@ -396,7 +396,7 @@ def render(doc, account_id: Optional[str] = None, *, watermark: bool = False) ->
     t0 = time.perf_counter()
     img, warns, boxes = render_image(doc, account_id, watermark=watermark)
     out = io.BytesIO()
-    img.save(out, "PNG", compress_level=6)
+    img.save(out, "PNG", compress_level=3)   # ~3x faster than 6, ~2% larger
     ms = int((time.perf_counter() - t0) * 1000)
     return RenderResult(out.getvalue(), img.width, img.height, warns, boxes, ms)
 

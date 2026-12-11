@@ -97,7 +97,7 @@ def store_background(photo: Optional[bytes], account_id: str) -> Optional[str]:
         im = im.convert("RGB")
         im.thumbnail((2560, 2560))
         buf = io.BytesIO()
-        im.save(buf, "PNG", compress_level=6)
+        im.save(buf, "PNG", compress_level=3)
         saved = gallery.save(buf.getvalue(), account_id=account_id)
         return saved[0] if saved else None
     except Exception as e:
