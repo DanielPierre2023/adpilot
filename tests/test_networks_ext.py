@@ -141,3 +141,32 @@ def test_panel_renders_rows_and_drives_the_network_routes(tmp_path):
     assert res["toasts"][0] == ["Connected", False]                  # return from the consent screen
     assert ["Saved", False] in res["toasts"] and ["Disconnected", False] in res["toasts"]
     assert res["replaced"] == ["/app?tab=1"]                         # connect/status stripped, rest kept
+
+
+VIEW_ONLY = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const p=rec.panels[0]; const host=new El('div');
+  p.render(host); await tick(); await tick();
+  const buttons=host.all().filter(e=>e.tagName==='button').map(b=>b.textContent);
+  const notes=host.all().filter(e=>e.className==='net-intro').map(e=>e.textContent);
+  const rows=host.all().filter(e=>e.className==='net-row').map(r=>r.attrs['data-network']);
+  process.stdout.write(JSON.stringify({buttons:buttons,notes:notes,rows:rows,owner:(rec.i18n.en||{})['net.ownerOnly']}));
+})();
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_panel_shows_state_only_to_non_owners(tmp_path):
+    """The connect / change / disconnect routes are owner-only; an editor or viewer
+    sees each network's state and a note instead of buttons that would answer 403."""
+    resp = dict(RESP)
+    resp["GET /networks"] = {**RESP["GET /networks"], "can_manage": False}
+    js = SHIM.replace("__RESP__", json.dumps(resp)) + EXT.read_text(encoding="utf-8") + VIEW_ONLY
+    f = tmp_path / "run.js"
+    f.write_text(js)
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    res = json.loads(out.stdout)
+    assert res["buttons"] == [] and res["rows"] == ["x", "pinterest", "threads", "youtube"]
+    assert res["owner"] in res["notes"]

@@ -8,7 +8,8 @@ page / board / channel / location the connection posts to, and forgets.
 * ``GET /networks`` (any signed-in role): each network's public description
   (``describe()``: name, display, supports, configured, glyph, brand_color,
   target_label, caption_max, formats ...) plus the caller's account connection for it
-  (:func:`_public_conn`: never a token).
+  (:func:`_public_conn`: never a token), and ``can_manage`` (whether the caller may
+  use the owner routes below).
 * ``GET /networks/{network}/targets`` (account owner): what the connected sign-in may
   post as, listed live from the network with the stored token (refreshed first when it
   is near expiry). Each row is ``{id, name, kind, selected}``.
@@ -71,8 +72,15 @@ def _token_of(c: _base.NetworkConnector, aid: str) -> tuple[dict, _base.TokenSet
     conn = ensure_fresh(conn, aid) or conn
     if conn.get("status") == "needs_reconnect":
         raise HTTPException(409, conn.get("status_reason") or f"reconnect {c.display or c.name}")
+    # the sign-in's own id (TikTok open_id, Threads user id) is the stored target: hand it
+    # back so listing does not fall back to a username
+    ident = str(conn.get("target") or "")
+    extra = {"open_id": ident, "user_id": ident} if ident else {}
+    if conn.get("refresh_expires_at"):
+        extra["refresh_expires_at"] = conn["refresh_expires_at"]
     tok = _base.TokenSet(access_token=conn["token"], refresh_token=conn.get("refresh_token"),
-                         expires_at=conn.get("expires_at"), scopes=tuple(conn.get("scopes") or ()))
+                         expires_at=conn.get("expires_at"), scopes=tuple(conn.get("scopes") or ()),
+                         extra=extra)
     return conn, tok
 
 
@@ -89,8 +97,16 @@ def _targets(c: _base.NetworkConnector, tok: _base.TokenSet) -> list:
         raise HTTPException(502, str(e)) from None
 
 
+def _can_manage(user: Optional[dict]) -> bool:
+    """Whether ``user`` passes the owner guard of the routes below (the panel hides
+    Connect / Change / Disconnect otherwise)."""
+    from ..auth import is_platform_admin, role_at_least
+
+    return bool(user) and (is_platform_admin(user) or role_at_least(user.get("role"), "owner"))
+
+
 @router.get("/networks")
-def networks_status(_r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+def networks_status(user=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     rows = {r.get("platform"): r for r in _conn.list_connections(aid) if r}
     out = []
     for name in NETWORKS:
@@ -98,7 +114,7 @@ def networks_status(_r=Depends(require_role("viewer")), aid=Depends(current_acco
         if c is None:
             continue
         out.append({**c.describe(), "connection": _public_conn(rows.get(name))})
-    return {"networks": out}
+    return {"networks": out, "can_manage": _can_manage(user)}
 
 
 @router.get("/networks/{network}/targets")

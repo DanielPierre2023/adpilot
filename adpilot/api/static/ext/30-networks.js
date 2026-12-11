@@ -18,7 +18,8 @@
     'net.done.connected': 'Connected', 'net.done.denied': 'Connection cancelled',
     'net.done.badstate': 'That sign-in link expired. Please try again.',
     'net.done.error': 'The network refused the connection. Please try again.',
-    'net.saved': 'Saved', 'net.disconnected': 'Disconnected'
+    'net.saved': 'Saved', 'net.disconnected': 'Disconnected',
+    'net.ownerOnly': 'Only the account owner can connect or change networks.'
   });
   AP.i18n.add('ro', {
     'net.title': 'Rețele sociale',
@@ -32,7 +33,8 @@
     'net.done.connected': 'Conectat', 'net.done.denied': 'Conectare anulată',
     'net.done.badstate': 'Linkul de autentificare a expirat. Încearcă din nou.',
     'net.done.error': 'Rețeaua a refuzat conectarea. Încearcă din nou.',
-    'net.saved': 'Salvat', 'net.disconnected': 'Deconectat'
+    'net.saved': 'Salvat', 'net.disconnected': 'Deconectat',
+    'net.ownerOnly': 'Doar proprietarul contului poate conecta sau modifica rețelele.'
   });
   AP.i18n.add('el', {
     'net.title': 'Κοινωνικά δίκτυα',
@@ -46,7 +48,8 @@
     'net.done.connected': 'Συνδέθηκε', 'net.done.denied': 'Η σύνδεση ακυρώθηκε',
     'net.done.badstate': 'Ο σύνδεσμος σύνδεσης έληξε. Δοκιμάστε ξανά.',
     'net.done.error': 'Το δίκτυο αρνήθηκε τη σύνδεση. Δοκιμάστε ξανά.',
-    'net.saved': 'Αποθηκεύτηκε', 'net.disconnected': 'Αποσυνδέθηκε'
+    'net.saved': 'Αποθηκεύτηκε', 'net.disconnected': 'Αποσυνδέθηκε',
+    'net.ownerOnly': 'Μόνο ο κάτοχος του λογαριασμού μπορεί να συνδέσει ή να αλλάξει δίκτυα.'
   });
   AP.i18n.add('fr', {
     'net.title': 'Réseaux sociaux',
@@ -60,7 +63,8 @@
     'net.done.connected': 'Connecté', 'net.done.denied': 'Connexion annulée',
     'net.done.badstate': 'Ce lien de connexion a expiré. Réessayez.',
     'net.done.error': 'Le réseau a refusé la connexion. Réessayez.',
-    'net.saved': 'Enregistré', 'net.disconnected': 'Déconnecté'
+    'net.saved': 'Enregistré', 'net.disconnected': 'Déconnecté',
+    'net.ownerOnly': 'Seul le propriétaire du compte peut connecter ou modifier les réseaux.'
   });
   AP.i18n.add('de', {
     'net.title': 'Soziale Netzwerke',
@@ -74,7 +78,8 @@
     'net.done.connected': 'Verbunden', 'net.done.denied': 'Verbindung abgebrochen',
     'net.done.badstate': 'Der Anmeldelink ist abgelaufen. Bitte erneut versuchen.',
     'net.done.error': 'Das Netzwerk hat die Verbindung abgelehnt. Bitte erneut versuchen.',
-    'net.saved': 'Gespeichert', 'net.disconnected': 'Getrennt'
+    'net.saved': 'Gespeichert', 'net.disconnected': 'Getrennt',
+    'net.ownerOnly': 'Nur der Kontoinhaber kann Netzwerke verbinden oder ändern.'
   });
 
   var NAME_RE = /^[a-z][a-z0-9_]{0,31}$/;
@@ -159,7 +164,7 @@
     }).catch(function () { if (box.parentNode) box.parentNode.removeChild(box); });
   }
 
-  function renderRow(n, list, reload) {
+  function renderRow(n, list, reload, canManage) {
     if (!n || !NAME_RE.test(String(n.name || ''))) return;
     var st = stateOf(n);
     var row = el('div', 'net-row');
@@ -171,7 +176,7 @@
     main.appendChild(el('div', 'net-name', n.display || n.name));
     main.appendChild(el('div', 'net-state ' + st.cls, st.text));
     var acts = el('div', 'net-acts');
-    if (!st.off) {
+    if (!st.off && canManage) {
       if (!st.on || st.stale) {
         var c = btn(st.stale ? 'net.reconnect' : 'net.connect', 'pri');
         c.addEventListener('click', function () { connect(n); });
@@ -206,7 +211,10 @@
     function reload() { render(host); }
     AP.api('/networks', { quiet: true }).then(function (d) {
       list.textContent = '';
-      ((d && d.networks) || []).forEach(function (n) { renderRow(n, list, reload); });
+      // the connect / change / disconnect routes are owner-only: other roles see the state
+      var canManage = !(d && d.can_manage === false);
+      if (!canManage) list.appendChild(el('p', 'net-intro', AP.t('net.ownerOnly')));
+      ((d && d.networks) || []).forEach(function (n) { renderRow(n, list, reload, canManage); });
     }).catch(function () { list.textContent = ''; });
   }
 
