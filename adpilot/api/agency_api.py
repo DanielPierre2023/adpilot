@@ -1,0 +1,247 @@
+"""The operations behind the public REST API (``/api/v1``) and the MCP server (``/mcp``).
+
+Every function takes the API-key principal from ``apikeys.verify`` and runs as the
+key's creator inside the key's account: the same brand access (agency client
+restrictions), plan entitlements, account status checks, approval holds and publish
+quotas as the studio. Nothing here trusts an account id from the caller.
+"""
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+from fastapi import HTTPException
+from starlette.requests import Request
+
+JOB_KIT = "api.campaign_kit"
+
+
+class ApiError(Exception):
+    def __init__(self, detail: str, status_code: int = 400):
+        super().__init__(detail)
+        self.detail = detail
+        self.status_code = status_code
+
+
+def need(p: dict, scope: str) -> None:
+    if scope not in (p or {}).get("scopes", []):
+        raise ApiError(f"this API key lacks the '{scope}' scope", 403)
+
+
+def _request(p: dict, path: str) -> Request:
+    """A request carrying the key's user and tenant, for reusing the studio's routes."""
+    from .. import request_ctx
+
+    request_ctx.set_account(p["account"])
+    req = Request({"type": "http", "method": "POST", "path": path, "headers": [], "query_string": b"",
+                   "client": ("api-key", 0)})
+    req.state.user = p["user"]
+    return req
+
+
+def _active(p: dict) -> None:
+    from .. import accounts
+
+    try:
+        accounts.assert_active(accounts.get_or_create(p["account"]))
+    except accounts.AccountInactive as e:
+        raise ApiError(e.detail, e.status_code) from None
+
+
+def _brand(p: dict, slug: str) -> None:
+    from .. import clients
+    from ..config import load_brands
+
+    if not isinstance(slug, str) or slug not in load_brands(account_id=p["account"]) \
+            or not clients.brand_allowed(p["user"], slug):
+        raise ApiError("unknown brand", 404)
+
+
+def _studio():
+    """The studio's route module (``adpilot.api`` re-exports the FastAPI app as ``app``)."""
+    import importlib
+
+    return importlib.import_module("adpilot.api.app")
+
+
+def _origin(aid: str) -> str:
+    """Where a client opens a review link: the agency's active custom domain, else
+    ADPILOT_PUBLIC_ORIGIN (empty -> a path relative to this API's host)."""
+    import os
+
+    from .. import whitelabel as wl
+
+    for h in wl.list_hosts(aid):
+        if h.get("status") == "active" and h.get("hostname"):
+            return f"https://{h['hostname']}"
+    return os.environ.get("ADPILOT_PUBLIC_ORIGIN", "").strip().rstrip("/")
+
+
+def _wrap(fn, *a, **kw):
+    """Call a studio route function, turning its HTTPException into ApiError."""
+    from .. import entitlements as ent
+
+    try:
+        return fn(*a, **kw)
+    except HTTPException as e:
+        raise ApiError(str(e.detail), e.status_code) from None
+    except ent.EntitlementError as e:
+        raise ApiError(str(e.detail), e.status_code) from None
+
+
+# --------------------------------------------------------------------------- #
+# Operations
+# --------------------------------------------------------------------------- #
+def list_brands(p: dict) -> list:
+    from .. import clients
+    from ..config import load_brands
+
+    need(p, "read")
+    allowed = clients.allowed_brands(p["user"])
+    out = []
+    for slug, b in load_brands(account_id=p["account"]).items():
+        if allowed is not None and slug not in allowed:
+            continue
+        c = clients.client_for_brand(p["account"], slug) or {}
+        out.append({"slug": slug, "name": b.name, "url": b.url, "languages": list(b.languages or []),
+                    "client": c.get("name") or None})
+    return out
+
+
+def create_campaign_kit(p: dict, brand: str, objective: str = "traffic", n_variants: int = 2,
+                        platforms: Optional[list] = None, language: Optional[str] = None,
+                        focus: Optional[str] = None, landing_url: Optional[str] = None) -> dict:
+    """Queue a campaign kit (copy + images) generation; poll ``get_job``."""
+    from .. import jobs
+    from .schemas import GenerateRequest
+
+    need(p, "generate")
+    _brand(p, brand)
+    _active(p)
+    body = {"brand": brand, "objective": objective, "n_variants": n_variants,
+            "platforms": platforms or ["meta"], "focus": focus, "landing_url": landing_url}
+    if language:
+        body["language"] = language
+    try:
+        req = GenerateRequest(**{k: v for k, v in body.items() if v is not None})
+    except Exception as e:
+        raise ApiError(f"invalid request: {str(e)[:300]}") from None
+    job = jobs.enqueue(JOB_KIT, {"request": req.model_dump(mode="json"), "userId": p["user"]["id"],
+                                 "keyId": p["key_id"]}, p["account"])
+    return public_job(job)
+
+
+def public_job(job: Optional[dict]) -> Optional[dict]:
+    from .. import jobs
+
+    if not job:
+        return None
+    j = jobs.public(job) or {}
+    return {k: j.get(k) for k in ("id", "kind", "status", "progress", "result", "error",
+                                  "createdAt", "finishedAt")}
+
+
+def get_job(p: dict, job_id: str) -> dict:
+    from .. import jobs
+
+    need(p, "read")
+    if not isinstance(job_id, str) or not re.fullmatch(r"j[a-f0-9]{24,31}", job_id):
+        raise ApiError("unknown job", 404)
+    j = jobs.get(job_id, p["account"])
+    if not j:
+        raise ApiError("unknown job", 404)
+    return public_job(j)
+
+
+def list_creatives(p: dict, brand: Optional[str] = None, limit: int = 12) -> list:
+    from .. import clients
+    studio = _studio()
+
+    need(p, "read")
+    if brand:
+        _brand(p, brand)
+    _request(p, "/history")
+    out = _wrap(studio.history, brand=brand, limit=max(1, min(50, int(limit or 12))))
+    rows = out.get("campaigns", []) if isinstance(out, dict) else list(out or [])
+    allowed = clients.allowed_brands(p["user"])
+    return [r for r in rows if allowed is None or r.get("brand") in allowed]
+
+
+def request_approval(p: dict, brand: str, items: list, title: str = "", note: str = "",
+                     review_link: bool = True, ttl_hours: int = 168) -> dict:
+    from .. import approvals as ap
+
+    need(p, "approvals")
+    _brand(p, brand)
+    actor = {**ap.actor_user(p["user"]), "via": f"api:{p['key_id']}"}
+    try:
+        rec = ap.create(p["account"], brand=brand, items=items, actor=actor, title=title, note=note, source="api")
+        out = {"approval": ap.public_view(p["account"], rec, for_reviewer=False)}
+        if review_link:
+            link = ap.create_link(p["account"], rec["id"], actor, label="API", ttl_hours=ttl_hours)
+            out["review_url"] = f"{_origin(p['account'])}/review#{link['token']}"
+            out["review_link_expires_at"] = link["expires_at"]
+        return out
+    except ap.ApprovalError as e:
+        raise ApiError(e.detail, e.status_code) from None
+
+
+def schedule_post(p: dict, brand: str, caption: str, platform: str = "meta", link: Optional[str] = None,
+                  image: Optional[str] = None, scheduled_for: Optional[str] = None) -> dict:
+    """Queue an organic post. A client that requires approval holds it for sign-off."""
+    studio = _studio()
+    from .schemas import PublishRequest
+
+    need(p, "publish")
+    _brand(p, brand)
+    _active(p)
+    try:
+        req = PublishRequest(brand=brand, platform=platform, caption=str(caption or "")[:5000], link=link,
+                             image=image, scheduled_for=scheduled_for)
+    except Exception as e:
+        raise ApiError(f"invalid request: {str(e)[:300]}") from None
+    if not req.caption.strip():
+        raise ApiError("caption is required")
+    request = _request(p, "/publish")
+    return _wrap(studio.publish, req, request)
+
+
+# --------------------------------------------------------------------------- #
+# The campaign-kit job
+# --------------------------------------------------------------------------- #
+def _register_job() -> None:
+    from .. import jobs
+
+    @jobs.register(JOB_KIT)
+    def _kit(ctx: jobs.JobContext) -> dict:
+        from .. import apikeys
+        from ..users import get_user_by_id
+        studio = _studio()
+        from .schemas import GenerateRequest
+
+        user = get_user_by_id(str(ctx.payload.get("userId") or ""))
+        from ..accounts import current_account_id
+
+        if not user or current_account_id(user) != ctx.account_id:
+            raise jobs.PermanentError("the key's creator is no longer in this account")
+        p = {"account": ctx.account_id, "user": {k: v for k, v in user.items() if k != "password"},
+             "scopes": ["generate"], "key_id": str(ctx.payload.get("keyId") or "")}
+        _ = apikeys  # the key was verified when the job was queued
+        ctx.progress(10, "generating")
+        req = GenerateRequest(**ctx.payload["request"])
+        try:
+            adset = _wrap(studio.generate, req, _request(p, "/generate"))
+        except ApiError as e:
+            if e.status_code in (400, 402, 403, 404):
+                raise jobs.PermanentError(e.detail) from None
+            raise RuntimeError(e.detail) from None
+        variants = []
+        for v in adset.variants:
+            x = v.ad_copy.extra or {}
+            variants.append({"id": v.id, "headline": v.ad_copy.headline, "primary_text": v.ad_copy.primary_text,
+                             "cta": v.ad_copy.cta, "angle": v.ad_copy.angle,
+                             "image_id": x.get("image_id"), "image_url": x.get("image_url")})
+        return {"brand": adset.brand, "created_at": adset.created_at.isoformat(), "variants": variants[:12]}
+
+
+_register_job()

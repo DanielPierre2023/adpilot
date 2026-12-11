@@ -92,8 +92,8 @@ def _required_role(method: str, path: str) -> str:
     # --- account-owner actions that can be delegated to a member (capability gates) --- #
     if path.startswith("/account/members"):
         return "viewer" if method == "GET" else "perm:members.manage"   # view team / manage it
-    if (path.startswith("/account/keys") or path.startswith("/account/providers")) \
-            and method in ("POST", "DELETE"):
+    if (path.startswith("/account/keys") or path.startswith("/account/providers")
+            or path.startswith("/account/api-keys")) and method in ("POST", "DELETE"):
         return "perm:keys.manage"                    # BYO API keys / engines (owner unless granted)
     if path == "/account/topup" and method == "POST":
         return "perm:tokens.add"                      # buy / top up credits
