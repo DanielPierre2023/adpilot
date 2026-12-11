@@ -10,8 +10,9 @@ Two ways to put the product in a scene:
 * ``edit``: an image-edit model (OpenAI images/edits, Gemini, fal Kontext) gets
   the product photo as a reference and renders the scene around it.
 
-Every result gets a fidelity check: a perceptual hash (dHash) of the product is
-searched for in the final image. Edits that drifted too far are rejected and
+Every result gets a fidelity check: a perceptual hash (dHash) of the product and
+its colours (mean RGB difference over the product's pixels) are searched for in
+the final image. Edits that drifted too far are rejected and
 the job falls back to ``composite``. The result also says, for ad-policy
 disclosure, whether the scene or the product pixels are AI-generated.
 """
@@ -25,6 +26,9 @@ from PIL import Image, ImageFilter, ImageOps
 
 PASS_DISTANCE = 10        # of 64 bits: same product
 REVIEW_DISTANCE = 18      # likely the same product, worth a human look
+COLOR_PASS = 32           # mean RGB difference (0-255) over the product's pixels
+COLOR_REVIEW = 56
+WORK_SIDE = 384           # the fidelity search runs at this size (cost is size-independent)
 MAX_SIDE = 2048
 
 
@@ -171,24 +175,60 @@ def _window_distance(window: Image.Image, product: Image.Image) -> int:
     return bin(dhash(window) ^ dhash(composed)).count("1")
 
 
+def _color_delta(window: Image.Image, product: Image.Image) -> float:
+    """Mean absolute RGB difference (0-255) between the window and the product
+    over the product's opaque pixels. dHash only sees luminance structure, so a
+    recoloured product, or a plain product against a flat area, needs this."""
+    side = 32
+    w = window.convert("RGB").resize((side, side), Image.BILINEAR)
+    p = product.convert("RGBA").resize((side, side), Image.BILINEAR)
+    mask = p.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+    if not mask.getbbox():
+        return 255.0
+    from PIL import ImageChops, ImageStat
+
+    diff = ImageChops.difference(w, p.convert("RGB"))
+    return round(sum(ImageStat.Stat(diff, mask=mask).mean) / 3.0, 2)
+
+
+def _verdict(distance: int, color: float) -> str:
+    if distance <= PASS_DISTANCE and color <= COLOR_PASS:
+        return "pass"
+    if distance <= REVIEW_DISTANCE and color <= COLOR_REVIEW:
+        return "review"
+    return "reject"
+
+
 def find_product(scene: Image.Image, product: Image.Image, *,
                  scales=(0.3, 0.4, 0.5, 0.6, 0.75, 0.9, 1.0), steps: int = 7,
                  box: Optional[tuple] = None) -> dict:
-    """How faithfully ``scene`` shows ``product``: the smallest window distance
-    (see _window_distance) over a coarse multi-scale grid refined around the
-    best hit, or at ``box`` when the placement is known. Returns
-    {distance, box, verdict}."""
+    """How faithfully ``scene`` shows ``product``: over a coarse multi-scale grid
+    refined around the best hit (or at ``box`` when the placement is known), the
+    window with the smallest combined score of structure (see _window_distance)
+    and colour (see _color_delta). The search runs on downscaled copies so its
+    cost does not grow with the image size. Returns {distance, color_delta,
+    box, verdict}; ``box`` is in the scene's own pixels."""
     rgb = scene.convert("RGB")
+    f = min(1.0, WORK_SIDE / max(rgb.size))
+    if f < 1.0:
+        rgb = rgb.resize((max(1, int(rgb.width * f)), max(1, int(rgb.height * f))), Image.BILINEAR)
+    prod = product.copy()
+    prod.thumbnail((WORK_SIDE, WORK_SIDE))
     sw, sh = rgb.size
-    ar = product.width / max(1, product.height)
+    ar = prod.width / max(1, prod.height)
 
     def at(b):
-        return _window_distance(rgb.crop(b), product)
+        win = rgb.crop(b)
+        d = _window_distance(win, prod)
+        c = _color_delta(win, prod)
+        return (d + c / 6.0, d, c)
 
     if box:
-        best = (at(box), tuple(box))
+        bx = tuple(int(round(v * f)) for v in box)
+        bx = (max(0, bx[0]), max(0, bx[1]), min(sw, max(bx[0] + 1, bx[2])), min(sh, max(bx[1] + 1, bx[3])))
+        best = (at(bx), bx)
     else:
-        best = (65, None)
+        best = ((1e9, 65, 255.0), None)
         for s in scales:
             h = int(sh * s)
             w = int(h * ar)
@@ -200,9 +240,9 @@ def find_product(scene: Image.Image, product: Image.Image, *,
                 y = int((sh - h) * iy / max(1, steps - 1))
                 for ix in range(steps):
                     x = int((sw - w) * ix / max(1, steps - 1))
-                    d = at((x, y, x + w, y + h))
-                    if d < best[0]:
-                        best = (d, (x, y, x + w, y + h))
+                    sc = at((x, y, x + w, y + h))
+                    if sc[0] < best[0][0]:
+                        best = (sc, (x, y, x + w, y + h))
         if best[1]:
             x0, y0, x1, y1 = best[1]
             for _ in range(2):                       # local refinement
@@ -215,13 +255,15 @@ def find_product(scene: Image.Image, product: Image.Image, *,
                             nx, ny = x0 + dx - (nw - w) // 2, y0 + dy - (nh - h) // 2
                             if nx < 0 or ny < 0 or nx + nw > sw or ny + nh > sh or nw < 16:
                                 continue
-                            d = at((nx, ny, nx + nw, ny + nh))
-                            if d < best[0]:
-                                best = (d, (nx, ny, nx + nw, ny + nh))
+                            sc = at((nx, ny, nx + nw, ny + nh))
+                            if sc[0] < best[0][0]:
+                                best = (sc, (nx, ny, nx + nw, ny + nh))
                 x0, y0, x1, y1 = best[1]
-    d = best[0]
-    verdict = "pass" if d <= PASS_DISTANCE else ("review" if d <= REVIEW_DISTANCE else "reject")
-    return {"distance": d, "box": best[1], "verdict": verdict}
+    (_, d, c), b = best
+    out_box = tuple(int(round(v / f)) for v in b) if b else None
+    if box:
+        out_box = tuple(box)
+    return {"distance": d, "color_delta": c, "box": out_box, "verdict": _verdict(d, c)}
 
 
 # --------------------------------------------------------------------------- #
@@ -286,14 +328,18 @@ EDIT_PREFIX = ("Place the product from the reference image into the scene descri
 def lock(product, scene_prompt: str, *, width: int = 1024, height: int = 1280, mode: str = "composite",
          quality: str = "medium", brand_colors: tuple = ("#e8eef2", "#ffffff"),
          run: Optional[Callable] = None, remover: Optional[Callable] = None,
-         use_ai_scene: bool = True) -> LockResult:
+         use_ai_scene: bool = True, provider_cutout: bool = True) -> LockResult:
     """Build one product-locked image. ``product`` is a URL or bytes. ``run`` is
-    the image router's ``run`` (injectable for tests)."""
+    the image router's ``run`` (injectable for tests). ``provider_cutout=False``
+    keeps background removal local (the simple matte), so no paid provider is
+    called; callers use it when no paid work was reserved."""
     from ..providers import router as R
 
     run = run or R.run
     src = load_product_image(product)
-    cut, method = cutout(src, remover=remover if remover is not None else default_remover())
+    if remover is None and provider_cutout:
+        remover = default_remover()
+    cut, method = cutout(src, remover=remover)
     flags: list[str] = []
     attempts: list = []
     usd = 0.0

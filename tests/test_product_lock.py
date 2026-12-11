@@ -196,3 +196,49 @@ def test_fal_adapter_downloads_through_netguard(monkeypatch):
     assert R.FalAdapter("fk").generate("p", 1024, 1024) == b"img"
     assert seen["url"] == "https://fal.run/fal-ai/flux-2" and seen["h"]["Authorization"] == "Key fk"
     assert seen["dl"] == "https://fal.media/files/x.png"
+
+
+# --------------------------------------------------------------------------- #
+# review regressions: the fidelity check must see colour, and stay fast
+# --------------------------------------------------------------------------- #
+def test_recoloured_product_is_not_a_pass():
+    """dHash is colour-blind: a red bottle turned blue keeps the same luminance
+    structure. The check must still reject it."""
+    a = PL.load_product_image(_packshot())
+    cut_a, _ = PL.cutout(a)
+    blue, _ = PL.cutout(PL.load_product_image(_packshot(color=(30, 60, 200))))
+    out, box = PL.composite(Image.new("RGB", (512, 640), (180, 200, 220)), blue)
+    assert PL.find_product(out, cut_a)["verdict"] == "reject"
+    assert PL.find_product(out, cut_a, box=box)["verdict"] == "reject"
+    same, box2 = PL.composite(Image.new("RGB", (512, 640), (180, 200, 220)), cut_a)
+    assert PL.find_product(same, cut_a, box=box2)["verdict"] == "pass"
+
+
+def test_flat_region_does_not_match_a_plain_product():
+    """A plain product and a scene where the model left only a flat wall have
+    equal (all-zero) dHashes; that is not the product."""
+    scene = Image.new("RGB", (512, 640), (200, 100, 50))
+    prod = Image.new("RGBA", (200, 300), (10, 200, 30, 255))
+    assert PL.find_product(scene, prod)["verdict"] == "reject"
+
+
+def test_edit_that_recolours_the_product_falls_back_to_composite():
+    log = []
+    blue, _ = PL.cutout(PL.load_product_image(_packshot(color=(30, 60, 200))))
+    out, _ = PL.composite(Image.new("RGB", (512, 640), (180, 200, 220)), blue)
+    buf = io.BytesIO()
+    out.save(buf, "PNG")
+    res = PL.lock(_packshot(), "studio", width=512, height=640, mode="edit",
+                  run=_run_returning({"edit": buf.getvalue(), "photoreal": _scene_png()}, log),
+                  remover=lambda b: None)
+    assert "edit_rejected_product_drift" in res.flags and res.mode == "composite"
+
+
+def test_fidelity_search_is_bounded_on_large_images():
+    import time
+
+    scene = Image.new("RGB", (2048, 2048), (200, 100, 50))
+    prod = Image.new("RGBA", (2048, 2048), (10, 200, 30, 255))
+    t = time.monotonic()
+    PL.find_product(scene, prod)
+    assert time.monotonic() - t < 5.0
