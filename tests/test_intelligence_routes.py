@@ -389,3 +389,17 @@ def test_performance_learning_survives_extreme_metrics(app_env):
     assert r.status_code == 200, r.text
     assert any(p["value"] == "offer" for p in r.json()["winning_patterns"])
     assert a.get("/memory/acme").status_code == 200
+
+
+def test_brand_memory_reaches_the_llm_in_generate_and_autopilot(app_env):
+    """Not just wrapped: the memory text is in the system prompt the LLM receives."""
+    _, a, _, fake = app_env
+    assert a.put("/memory/acme", json={"voice": "Warm and direct.", "banned_words": ["cheap"]}).status_code == 200
+    fake.calls.clear()
+    a.post("/generate", json={"brand": "acme", "n_variants": 1, "want_images": False})
+    assert fake.calls and all(c["system"].startswith("BRAND MEMORY") for c in fake.calls)
+    fake.calls.clear()
+    r = a.post("/autopilot/launch", json={"brand": "acme", "platforms": ["meta"], "n_variants": 1,
+                                          "want_images": False})
+    assert r.status_code == 200, r.text
+    assert fake.calls and all("Warm and direct." in c["system"] for c in fake.calls)

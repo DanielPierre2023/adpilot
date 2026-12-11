@@ -2094,6 +2094,8 @@ def launch(req: LaunchRequest, request: Request):
     ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token, llm=router)
     plan_spec = _ent.plan(acct.get("plan"))
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
+    # Brand Memory leads every copy prompt of the launch too (as in /generate and /video)
+    ap.llm = _brand_memory.wrap_router(router if router is not None else get_llm(), req.brand, acct.get("id"))
     try:
         results = ap.launch(
             req.brand, req.objective, req.daily_budget, platforms=req.platforms,
