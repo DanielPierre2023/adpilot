@@ -668,6 +668,12 @@ def diag():
             out["convex_query"] = f"{type(e).__name__}: {str(e)[:220]}"
     except Exception as e:
         out["store_init"] = f"{type(e).__name__}: {str(e)[:220]}"
+    try:  # what the creative renderer can do in this image (no Chromium in the slim one)
+        from ..render.engine import capabilities as _render_caps
+
+        out["renderer"] = _render_caps()
+    except Exception as e:
+        out["renderer"] = {"error": type(e).__name__}
     return out
 
 

@@ -29,7 +29,7 @@ Playad bundles five jobs. Decomposed, they are very different in difficulty:
 |---|---|---|
 | Brand extraction from a URL | `adpilot/brand/extractor.py` | Trivial. Free. |
 | Ad **copy** generation | `adpilot/generate/copy.py` | Cheap — cents per batch with an LLM key, free offline. |
-| **Image** creatives | `adpilot/generate/creative.py` | Free (HTML template → Chromium render). |
+| **Image** creatives | `adpilot/render/` (Pillow layout engine, every placement) | Free to render; the AI background costs credits. |
 | **Video** creatives | `adpilot/generate/video.py` | Free (ffmpeg), or paid AI video via API. |
 | **Autopilot** media buying + optimisation | `adpilot/platforms/*`, `adpilot/autopilot/*` | **This is the hard part** — each ad platform needs a developer app, OAuth, review, and real-money budget logic. |
 
@@ -181,26 +181,29 @@ Run locally: `adpilot serve` → http://127.0.0.1:8000/docs (interactive Swagger
 
 ## Deployment (Cloudflare + Convex)
 
-AdPilot runs as a **Cloudflare Container** (FastAPI + Chromium + ffmpeg, so it does
-copy *and* rendering) behind a **Worker** that routes `/api/adpilot/*` to it. State
-lives in **Convex**.
+AdPilot runs as a **Cloudflare Container** (the slim root `Dockerfile`: FastAPI +
+Pillow renderer + bundled Noto fonts; no Chromium, no ffmpeg) behind a **Worker** that
+routes `/api/adpilot/*` to it. State lives in **Convex**.
 
 ```
-Cloudflare Worker  ──►  Cloudflare Container (FastAPI + Chromium + ffmpeg)
+Cloudflare Worker  ──►  Cloudflare Container (FastAPI + Pillow renderer)
   /api/adpilot/*            copy · creatives · autopilot
                                      │
                                      ▼
                               Convex (campaigns, ad sets)
 ```
 
-- **Cloudflare** — `deploy/cloudflare/` has the `Dockerfile`, `wrangler.jsonc`, and
-  the Worker. `wrangler secret put ANTHROPIC_API_KEY` (etc.), then `wrangler deploy`.
+- **Cloudflare** — `deploy/cloudflare/` has `wrangler.jsonc` (which builds the root
+  `Dockerfile`) and the Worker. `deploy/cloudflare/Dockerfile` is an optional, larger
+  image with Chromium + ffmpeg that wrangler does not use. `wrangler secret put ANTHROPIC_API_KEY` (etc.), then `wrangler deploy`.
   Full steps in `deploy/cloudflare/README.md`.
 - **Convex** — set `ADPILOT_STORE=convex` + `CONVEX_URL`. The `convex/` folder has
   the schema + functions; `convex/README.md` has setup (`npx convex dev`).
-- **Rendering** lives in the same container (it has Chromium + ffmpeg), so unlike a
-  serverless target there's no separate render worker to run. `/generate` still
-  degrades to copy-only if rendering is ever unavailable.
+- **Rendering** lives in the same container: image creatives are laid out and drawn
+  by `adpilot/render/` with Pillow (multi-script fonts, RTL shaping via libraqm +
+  libfribidi, SVG logos via resvg), so no browser is needed. Chromium-only features
+  (HTML templates, section screenshots) are off in this image; `GET /diag` reports
+  them under `renderer` (`html_templates: false`).
 
 **Database seam.** AdPilot persists through the `Store` interface
 (`adpilot/store/base.py`). Default is a JSON file store; `ConvexStore`

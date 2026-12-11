@@ -171,3 +171,23 @@ def test_story_concepts_lead_with_the_vertical_creative(client, monkeypatch):
     r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 1,
                                      "placements": ["square"]})
     assert [c["placement"] for c in r.json()["variants"][0]["ad_copy"]["extra"]["creatives"]] == ["square"]
+
+
+def test_diag_reports_renderer_capabilities(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from adpilot import accounts, users
+
+    users.invalidate()
+    accounts.invalidate()
+    from adpilot.api.app import app
+
+    admin = TestClient(app)
+    admin.post("/auth/signup", json={"email": "admin@x.com", "password": "password1"})
+    r = admin.get("/diag")
+    assert r.status_code == 200, r.text
+    caps = r.json()["renderer"]
+    assert caps["engine"] == "pillow" and "Noto Sans" in caps["families"]
+    assert {"complex_text_layout", "svg_logos", "html_templates"} <= set(caps)

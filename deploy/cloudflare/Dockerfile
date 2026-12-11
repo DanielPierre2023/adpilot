@@ -1,3 +1,5 @@
+# NOT USED BY wrangler.jsonc, which builds the slim root ../../Dockerfile.
+# Optional larger image with Chromium + ffmpeg for HTML templates and screenshots.
 # Build context = project root:
 #   docker build -f deploy/cloudflare/Dockerfile -t adpilot .
 FROM python:3.11-slim
