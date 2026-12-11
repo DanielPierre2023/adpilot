@@ -1,0 +1,302 @@
+"""Studio support routes: the 2-click campaign defaults, the layered editor's
+version restore and background regeneration, and per-creative copy edits.
+
+* ``GET  /studio/defaults?brand=``          smart defaults for a one-click campaign
+  (objective from the brand's intent, platforms from the connected networks, the
+  site's language, a variant count the balance can cover) — viewer+.
+* ``GET  /creatives/{id}/versions/{n}``     one saved version of a creative document,
+  so the editor can show and restore it — viewer+.
+* ``POST /studio/background``               a new AI background for the editor (no text
+  in the picture). Metered like one standard image: reserve 1 before the provider is
+  called, commit on success, release on failure; BYO keys count against the plan's
+  BYO allowance instead of credits — editor+, active account.
+* ``PUT  /studio/copy/{key}``               save edited ad copy (headline, primary
+  text, description, CTA, hashtags) for one generated creative; ``key`` is the
+  creative's ``image_id``. The compliance gate re-checks the copy — editor+.
+* ``GET  /studio/copy?keys=a,b``            the saved edits for those creatives — viewer+.
+
+Everything is scoped to the caller's account (tenant records); another account's
+data is never visible.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from typing import Optional
+
+from fastapi import Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field, field_validator
+
+from .. import creative_doc as cd
+from .deps import current_account_id, new_router, require_active_account, require_role
+
+_log = logging.getLogger("adpilot.studio")
+
+router = new_router(tags=["studio"])
+
+COPY = "variant_copy"
+_KEY = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+_LANG = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
+
+# Words on a site that reveal what the brand wants people to do, in priority order.
+_INTENT = [
+    ("sales", r"\b(shop|store|buy|cart|checkout|order now|add to bag|price|sale|discount|free shipping)\b"),
+    ("subscriptions", r"\b(subscribe|subscription|newsletter|membership|member|sign up|signup|join)\b"),
+    ("leads", r"\b(book|booking|appointment|quote|demo|consultation|contact us|get in touch|enquire|inquire)\b"),
+    ("app_installs", r"\b(app store|google play|download the app|get the app)\b"),
+]
+# Connected networks -> the generator's platform families.
+_NET_TO_PLATFORM = {
+    "meta": "meta", "facebook": "meta", "instagram": "meta", "threads": "meta",
+    "linkedin": "linkedin", "tiktok": "tiktok", "x": "x", "twitter": "x",
+    "google": "google", "youtube": "google", "google_business": "google",
+}
+_PLATFORM_ORDER = ["meta", "linkedin", "tiktok", "google", "x"]
+
+
+def _brand(slug: str):
+    from ..config import load_brands
+
+    b = load_brands().get(slug or "")
+    if not b:
+        raise HTTPException(404, "unknown brand")
+    return b
+
+
+def _intent_objective(b) -> tuple[str, str]:
+    """(objective, why) from the brand map's brand target, else from the site's words."""
+    for t in b.targets or []:
+        if isinstance(t, dict) and t.get("key") == "brand" and t.get("objective"):
+            return str(t["objective"]), "map"
+    text = " ".join([b.description or "", b.tagline or "", b.default_cta or "", b.notes or ""]
+                    + list(b.products or []) + list(b.keywords or []) + list(b.value_props or [])).lower()
+    for obj, pat in _INTENT:
+        if re.search(pat, text):
+            return obj, "site"
+    return "traffic", "default"
+
+
+def _connected_platforms(aid: str) -> list[str]:
+    try:
+        from ..publish import connections
+
+        rows = connections.list_connections(aid) or []
+    except Exception:
+        rows = []
+    found = set()
+    for r in rows:
+        if not isinstance(r, dict) or r.get("connected") is False:
+            continue
+        net = str(r.get("platform") or r.get("network") or "").lower()
+        p = _NET_TO_PLATFORM.get(net)
+        if p:
+            found.add(p)
+    return [p for p in _PLATFORM_ORDER if p in found]
+
+
+@router.get("/studio/defaults")
+def studio_defaults(brand: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from .. import entitlements as ent
+
+    b = _brand(brand)
+    objective, why = _intent_objective(b)
+    connected = _connected_platforms(aid)
+    platforms = connected[:2] or ["meta"]
+    lang = (b.languages or ["en"])[0]
+    try:
+        left = ent.available(aid)
+    except Exception:
+        left = None
+    per_platform = 3
+    if left is not None and left >= 0:
+        # never plan more AI photos than the balance covers; at 0 the run still makes
+        # copy plus free branded graphics
+        per_platform = max(1, min(3, left // max(1, len(platforms)))) if left else 3
+    try:
+        p = ent.plan(ent.plan_of(aid))
+        video = bool(p.get("video"))
+    except Exception:
+        video = False
+    return {
+        "brand": b.slug, "objective": objective, "objective_source": why,
+        "platforms": platforms, "connected": connected, "language": lang,
+        "n_variants": per_platform, "credits_left": left,
+        "estimated_credits": per_platform * len(platforms) if left != 0 else 0,
+        "video": video,
+    }
+
+
+@router.get("/creatives/{doc_id}/versions/{version}")
+def creative_version(doc_id: str, version: int, _r=Depends(require_role("viewer")),
+                     aid=Depends(current_account_id)):
+    if not cd.get_doc(doc_id, aid):
+        raise HTTPException(404, "unknown creative")
+    rec = cd.get_version(doc_id, version, aid)
+    if not rec:
+        raise HTTPException(404, "unknown version")
+    out = {k: v for k, v in rec.items() if k != "docId"}
+    out["id"] = doc_id
+    return out
+
+
+class BackgroundRequest(BaseModel):
+    brand: str = Field(max_length=200)
+    prompt: str = Field("", max_length=1000)
+    width: int = Field(1080, ge=16, le=cd.MAX_SIDE)
+    height: int = Field(1350, ge=16, le=cd.MAX_SIDE)
+
+
+def _provider_size(w: int, h: int) -> tuple[int, int]:
+    r = w / float(h or 1)
+    if r > 1.2:
+        return 1536, 1024
+    if r < 0.85:
+        return 1024, 1536
+    return 1024, 1024
+
+
+@router.post("/studio/background")
+def studio_background(req: BackgroundRequest, request: Request, _r=Depends(require_role("editor")),
+                      _a=Depends(require_active_account), aid=Depends(current_account_id)):
+    from .. import accounts, gallery
+    from .. import entitlements as ent
+    from .. import secrets as _secrets
+    from ..providers.images import estimate_image_cost, get_image_providers
+    from ..usage import NOMINAL_IMAGE_COST, add_usage, budget_images
+    from .app import _account_rate_limit
+
+    _account_rate_limit(request, "generate")
+    b = _brand(req.brand)
+    acct = accounts.get_or_create(aid)
+    engine = accounts.provider_for(acct, "image")
+    byo = ent.uses_byo(acct, engine)
+    try:
+        providers = [p for p in get_image_providers(engine=engine) if p.name != "none"]
+    except Exception:
+        providers = []
+    if not providers:
+        raise HTTPException(503, "no image engine is configured — upload your own background instead")
+    if not byo and min(budget_images(1), ent.house_budget_units(aid, 1, NOMINAL_IMAGE_COST)) < 1:
+        raise ent.QuotaExceeded("The monthly image spend cap is reached — upload your own background "
+                                "or try again next period.")
+    # entitlement errors propagate to the app's handler: {detail, code} + X-AdPilot-Code
+    res = ent.reserve(aid, "image", 1, byo=byo, meta={"route": "studio/background", "brand": b.slug})
+    scene = (req.prompt or "").strip() or (
+        f"An evocative scene for {b.name}" + (f": {b.description}" if b.description else ""))
+    prompt = (f"Professional, photorealistic advertising photograph. {scene}. High-end commercial "
+              "photography, natural lighting, clean composition with generous negative space for "
+              "a headline. Absolutely no text, words, letters, logos or watermarks in the image.")
+    pw, ph = _provider_size(req.width, req.height)
+    token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if ent.plan(acct.get("plan"))["byo"] else {})
+    raw, used, errors = None, None, []
+    try:
+        for prov in providers:
+            try:
+                raw = prov.generate(prompt, pw, ph)
+                if raw:
+                    used = prov.name
+                    break
+            except Exception as e:
+                errors.append(type(e).__name__)
+    except BaseException:
+        ent.release(res, note="background failed")
+        raise
+    finally:
+        _secrets.reset_key_overrides(token)
+    saved = gallery.save(raw, account_id=aid) if raw else None
+    if not saved:
+        ent.release(res, note="background failed")
+        _log.warning("studio background failed for %s: %s", aid, ",".join(errors) or "no image")
+        raise HTTPException(502, "the image engine did not return a picture — try again or upload one")
+    ent.commit(res, used_units=1, ref=f"background:{saved[0]}")
+    if not byo:
+        cost = round(estimate_image_cost(used, "medium"), 3)
+        try:
+            add_usage(cost, 1)
+        except Exception:
+            pass
+        ent.record_house_spend(aid, cost)
+    return {"asset_id": saved[0], "url": saved[1], "credits_used": 0 if byo else int(round(res.per_unit)),
+            "byo": byo, "prompt": scene}
+
+
+class CopyEdit(BaseModel):
+    brand: str = Field("", max_length=200)
+    platform: str = Field("meta", max_length=20)
+    headline: str = Field("", max_length=300)
+    primary_text: str = Field("", max_length=3000)
+    description: str = Field("", max_length=500)
+    cta: str = Field("", max_length=80)
+    hashtags: list[str] = Field(default_factory=list, max_length=30)
+    link: Optional[str] = Field(None, max_length=2048)
+    language: str = Field("", max_length=20)
+
+    @field_validator("hashtags")
+    @classmethod
+    def _tags(cls, v):
+        out = []
+        for t in v or []:
+            t = re.sub(r"\s+", "", str(t or ""))[:60]
+            if t:
+                out.append(t if t.startswith("#") else "#" + t)
+        return out
+
+    @field_validator("language")
+    @classmethod
+    def _lang(cls, v):
+        v = (v or "").strip()
+        if v and not _LANG.match(v):
+            raise ValueError("invalid language")
+        return v
+
+
+def _key(key: str) -> str:
+    if not _KEY.match(key or ""):
+        raise HTTPException(400, "invalid creative key")
+    return key
+
+
+@router.put("/studio/copy/{key}")
+def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+    from ..store import get_store
+
+    _key(key)
+    qa = None
+    if body.brand:
+        b = _brand(body.brand)
+        try:
+            from ..generate.compliance import gate
+            from ..models import AdCopy, Platform
+
+            try:
+                plat = Platform(body.platform)
+            except ValueError:
+                plat = Platform.meta
+            c = AdCopy(platform=plat, headline=body.headline, primary_text=body.primary_text,
+                       description=body.description or None, cta=body.cta or "Learn more",
+                       language=body.language or "en", extra={})
+            qa = gate(b, c, link=body.link or None, language=body.language or None)
+        except Exception as e:                       # the check is advisory here
+            _log.info("copy gate skipped: %s", type(e).__name__)
+    data = body.model_dump()
+    data["qa"] = qa
+    rec = get_store().put_record(COPY, key, data, aid)
+    return {"key": key, "copy": {k: rec.get(k) for k in ("headline", "primary_text", "description", "cta", "hashtags")},
+            "qa": qa, "updatedAt": rec.get("updatedAt")}
+
+
+@router.get("/studio/copy")
+def get_copy(keys: str = Query("", max_length=4000), _r=Depends(require_role("viewer")),
+             aid=Depends(current_account_id)):
+    from ..store import get_store
+
+    out = {}
+    s = get_store()
+    for k in [k for k in (keys or "").split(",") if k][:60]:
+        if not _KEY.match(k):
+            continue
+        rec = s.get_record(COPY, k, aid)
+        if rec:
+            out[k] = {f: rec.get(f) for f in ("headline", "primary_text", "description", "cta", "hashtags", "qa",
+                                              "updatedAt")}
+    return {"copy": out}

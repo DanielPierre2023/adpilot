@@ -1,0 +1,161 @@
+"""/studio/* routes: one-click defaults, version restore, metered background
+regeneration and saved copy edits — all scoped to the caller's account."""
+from __future__ import annotations
+
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.test_studio_backend_fixes import _fresh, _signup
+
+
+def _png(w=32, h=40):
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), (20, 120, 150)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def two(monkeypatch, tmp_path):
+    app = _fresh(monkeypatch, tmp_path)
+    _signup(app, "admin@x.com")
+    acme, me = _signup(app, "a@acme.com")
+    globex, _ = _signup(app, "b@globex.com")
+    r = acme.post("/brands", json={"name": "Acme Shop", "url": "https://acme.example",
+                                   "description": "Buy handmade mugs online with free shipping",
+                                   "languages": ["ro", "en"]})
+    assert r.status_code == 200, r.text
+    return app, acme, globex, me
+
+
+def test_defaults_infer_objective_language_and_fall_back_to_meta(two):
+    _, acme, globex, _ = two
+    d = acme.get("/studio/defaults", params={"brand": "acme-shop"}).json()
+    assert d["objective"] == "sales" and d["objective_source"] == "site"
+    assert d["language"] == "ro"
+    assert d["platforms"] == ["meta"] and d["connected"] == []
+    assert d["credits_left"] == 10 and d["n_variants"] == 3 and d["estimated_credits"] == 3
+    assert d["video"] is False                      # Free has no video
+    assert globex.get("/studio/defaults", params={"brand": "acme-shop"}).status_code == 404
+
+
+def test_defaults_use_connected_networks(two, monkeypatch):
+    _, acme, _, _ = two
+    from adpilot.publish import connections
+
+    monkeypatch.setattr(connections, "list_connections",
+                        lambda aid=None: [{"platform": "instagram", "connected": True},
+                                          {"platform": "linkedin", "connected": True},
+                                          {"platform": "pinterest", "connected": True}])
+    d = acme.get("/studio/defaults", params={"brand": "acme-shop"}).json()
+    assert d["platforms"] == ["meta", "linkedin"]
+
+
+def test_version_content_for_restore_is_tenant_scoped(two):
+    _, acme, globex, _ = two
+    doc = {"id": "doc1", "brand": "acme-shop", "width": 1080, "height": 1350,
+           "layers": [{"type": "text", "id": "h", "text": "First"}]}
+    assert acme.put("/creatives/doc1", json=doc).status_code == 200
+    doc["layers"][0]["text"] = "Second"
+    assert acme.put("/creatives/doc1", params={"expected_version": 1}, json=doc).status_code == 200
+    v1 = acme.get("/creatives/doc1/versions/1")
+    assert v1.status_code == 200 and v1.json()["layers"][0]["text"] == "First" and v1.json()["id"] == "doc1"
+    assert "docId" not in v1.json()
+    assert acme.get("/creatives/doc1/versions/9").status_code == 404
+    assert globex.get("/creatives/doc1/versions/1").status_code == 404
+
+
+class _Prov:
+    name = "openai"
+
+    def __init__(self, data=None, fail=False):
+        self.data, self.fail, self.calls = data, fail, []
+
+    def generate(self, prompt, w, h):
+        self.calls.append((prompt, w, h))
+        if self.fail:
+            raise RuntimeError("boom")
+        return self.data
+
+
+def _credits(client):
+    return client.get("/account").json()["credits"]["remaining"]
+
+
+def test_background_is_metered_and_owned(two, monkeypatch):
+    _, acme, globex, _ = two
+    import adpilot.providers.images as images
+
+    prov = _Prov(_png())
+    monkeypatch.setattr(images, "get_image_providers", lambda *a, **k: [prov])
+    before = _credits(acme)
+    r = acme.post("/studio/background", json={"brand": "acme-shop", "prompt": "a sunny cafe table",
+                                               "width": 1080, "height": 1920})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["credits_used"] == 1 and body["url"].startswith("/gallery/")
+    assert _credits(acme) == before - 1
+    prompt, w, h = prov.calls[0]
+    assert "sunny cafe table" in prompt and "no text" in prompt and (w, h) == (1024, 1536)
+    assert acme.get(body["url"]).status_code == 200
+    assert globex.get(body["url"]).status_code == 404
+
+
+def test_background_failure_is_not_billed(two, monkeypatch):
+    _, acme, _, _ = two
+    import adpilot.providers.images as images
+
+    monkeypatch.setattr(images, "get_image_providers", lambda *a, **k: [_Prov(fail=True)])
+    before = _credits(acme)
+    r = acme.post("/studio/background", json={"brand": "acme-shop"})
+    assert r.status_code == 502
+    assert _credits(acme) == before
+
+
+def test_background_without_an_engine_or_credits(two, monkeypatch):
+    _, acme, _, me = two
+    import adpilot.providers.images as images
+
+    monkeypatch.setattr(images, "get_image_providers", lambda *a, **k: [])
+    assert acme.post("/studio/background", json={"brand": "acme-shop"}).status_code == 503
+    from adpilot import entitlements
+
+    monkeypatch.setattr(images, "get_image_providers", lambda *a, **k: [_Prov(_png())])
+    left = entitlements.available(me["accountId"])
+    entitlements.consume_unchecked(me["accountId"], left, note="test")
+    r = acme.post("/studio/background", json={"brand": "acme-shop"})
+    assert r.status_code == 402 and r.json()["code"] == "quota_exceeded"
+
+
+def test_write_routes_need_the_editor_role():
+    from adpilot.api.routes_studio import router
+
+    def guards(path, method):
+        r = next(r for r in router.routes if r.path == path and method in r.methods)
+        return {getattr(d.call, "__name__", "") for d in r.dependant.dependencies}
+
+    assert "require_role_editor" in guards("/studio/background", "POST")
+    assert "require_role_editor" in guards("/studio/copy/{key}", "PUT")
+    assert "require_role_viewer" in guards("/studio/defaults", "GET")
+    assert "require_role_viewer" in guards("/creatives/{doc_id}/versions/{version}", "GET")
+
+
+def test_copy_edits_round_trip_and_are_checked(two):
+    _, acme, globex, _ = two
+    key = "abc12345xyz"
+    r = acme.put(f"/studio/copy/{key}", json={"brand": "acme-shop", "platform": "meta",
+                                              "headline": "Mugs that make mornings",
+                                              "primary_text": "Handmade in Cluj.", "cta": "Shop now",
+                                              "hashtags": ["mugs", "#handmade", "two words"],
+                                              "language": "en", "link": "https://acme.example"})
+    assert r.status_code == 200, r.text
+    assert r.json()["copy"]["hashtags"] == ["#mugs", "#handmade", "#twowords"]
+    assert r.json()["qa"]["verdict"] in ("pass", "revise", "block")
+    got = acme.get("/studio/copy", params={"keys": f"{key},bad key,missing123"}).json()["copy"]
+    assert list(got) == [key] and got[key]["headline"] == "Mugs that make mornings"
+    assert globex.get("/studio/copy", params={"keys": key}).json()["copy"] == {}
+    assert acme.put("/studio/copy/..%2Fx", json={"headline": "x"}).status_code in (400, 404)
+    assert acme.put("/studio/copy/short", json={"headline": "x"}).status_code == 400
