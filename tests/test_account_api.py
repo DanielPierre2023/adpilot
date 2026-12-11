@@ -31,11 +31,13 @@ def test_plans_endpoint(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     js = c.get("/plans").json()
     plans = {p["plan"]: p for p in js["plans"]}
-    assert plans["trial"]["price_gross_eur"] == 0.0 and plans["trial"]["video"] is False
-    assert plans["starter"]["images"] == 100 and plans["pro"]["videos"] == 20
+    assert plans["free"]["price_gross_eur"] == 0.0 and plans["free"]["video"] is False
+    assert plans["free"]["credits"] == 10 and plans["free"]["publishes"] == 3
+    assert plans["creator"]["credits"] == 150 and plans["agency"]["publishes"] == 400
+    assert "owner" not in plans
     assert "margins" not in js and "credit_cost_eur" not in js     # internal: admin only
     assert all("margin_at_full_use" not in p for p in js["plans"])
-    assert js["video_credits"] == 50
+    assert js["video_credits"] == 55              # a standard 15s video
 
 
 def test_account_default_owner_unlimited(monkeypatch, tmp_path):
@@ -63,7 +65,7 @@ def test_set_plan_requires_checkout(monkeypatch, tmp_path):
     from adpilot import accounts
 
     a = accounts.public(accounts.set_plan("default", "pro"))   # the server-side lever still works
-    assert a["plan"] == "pro" and a["credits"]["remaining"] == 1000
+    assert a["plan"] == "agency" and a["credits"]["remaining"] == 1400     # "pro" is the old name
 
 
 def test_byo_key_write_only(monkeypatch, tmp_path):
@@ -106,7 +108,8 @@ def test_video_blocked_on_trial(monkeypatch, tmp_path):
 
     accounts.set_plan("default", "trial")                     # force the workspace onto trial
     r = c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15})
-    assert r.status_code == 402 and "trial" in r.json()["detail"].lower()
+    assert r.status_code == 402 and "free plan" in r.json()["detail"].lower()
+    assert r.headers["X-AdPilot-Code"] == "not_in_plan"
     # back on a paid plan, video works
     accounts.set_plan("default", "starter")
     assert c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15}).status_code == 200

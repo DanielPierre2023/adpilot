@@ -176,7 +176,7 @@ def test_launch_video_blocked_on_trial(monkeypatch, tmp_path):
     app = _fresh(monkeypatch, tmp_path)
     _, cust, _ = _tenant(app)
     r = cust.post("/autopilot/launch", json={"brand": "demo", "want_video": True, "want_images": False})
-    assert r.status_code == 402 and "trial" in r.json()["detail"].lower()
+    assert r.status_code == 402 and "free plan" in r.json()["detail"].lower()
 
 
 def test_launch_meters_rendered_videos(monkeypatch, tmp_path):
@@ -203,9 +203,10 @@ def test_launch_meters_rendered_videos(monkeypatch, tmp_path):
     monkeypatch.setattr(Autopilot, "launch", fake_launch)
     r = cust.post("/autopilot/launch", json={"brand": "demo", "platforms": ["meta"], "want_video": True})
     assert r.status_code == 200, r.text
-    assert r.json()["credits_used"] == billing.op_credits("video", n=1)
+    # one template spot per channel, priced at the "draft" weight (25 credits / 15s)
+    assert r.json()["credits_used"] == billing.credits_for("video", 1, quality="draft") == 25
     used = cust.get("/account").json()["credits"]["used"]
-    assert used == billing.op_credits("video", n=1)
+    assert used == 25
 
 
 def test_launch_rejects_house_key_premium_model(monkeypatch, tmp_path):

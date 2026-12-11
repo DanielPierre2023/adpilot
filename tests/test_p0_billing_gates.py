@@ -57,7 +57,7 @@ def test_plans_endpoint_marks_purchasable(monkeypatch, tmp_path):
     c = TestClient(_fresh(monkeypatch, tmp_path))
     plans = {p["plan"]: p for p in c.get("/plans").json()["plans"]}
     assert "owner" not in plans
-    assert plans["trial"]["purchasable"] is False and plans["pro"]["purchasable"] is True
+    assert plans["free"]["purchasable"] is False and plans["agency"]["purchasable"] is True
 
 
 def test_customer_cannot_take_the_owner_plan(monkeypatch, tmp_path):
@@ -69,7 +69,7 @@ def test_customer_cannot_take_the_owner_plan(monkeypatch, tmp_path):
     assert r.status_code == 402 and r.json()["checkout"] is True
     assert cust.post("/account/topup", json={"credits": 10**9}).status_code == 402
     a = cust.get("/account").json()
-    assert a["plan"] == "trial" and a["credits"]["unlimited"] is False and a["credits"]["purchased"] == 0
+    assert a["plan"] == "free" and a["credits"]["unlimited"] is False and a["credits"]["purchased"] == 0
 
 
 # --------------------------------------------------------------------------- #

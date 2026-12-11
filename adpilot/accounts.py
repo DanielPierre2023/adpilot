@@ -79,18 +79,21 @@ def tenant_name(account_id: str) -> str:
 
 # --- subscription / billing record ------------------------------------------ #
 def _video_allowed(plan: Optional[str]) -> bool:
-    spec = billing.PLANS.get(plan or "", {})
-    return bool(spec.get("video", True))
+    from . import entitlements
+
+    return bool(entitlements.plan(plan)["video"])
 
 
 def _blank(aid: str, plan: Optional[str] = None) -> dict:
+    from . import entitlements
+
     is_default = _norm(aid) == DEFAULT_ACCOUNT
-    plan = "owner" if is_default else (plan or billing.DEFAULT_PLAN)
-    spec = billing.PLANS.get(plan, billing.PLANS[billing.DEFAULT_PLAN])
+    plan = "owner" if is_default else entitlements.canonical_plan(plan or billing.DEFAULT_PLAN)
+    spec = billing.PLANS[plan]
     return {
         "id": _norm(aid),
         "plan": plan,
-        "status": "trial" if plan == "trial" else "active",
+        "status": "trial" if plan == "free" else "active",
         "providers": {},                       # {"image","video","keys":{...}}
         "credits": {"included": spec["credits"], "purchased": 0, "used": 0},  # included<0 => unlimited
         "created_at": _now_iso(),
@@ -100,9 +103,11 @@ def _blank(aid: str, plan: Optional[str] = None) -> dict:
 def _sub_to_record(sub: Optional[dict]) -> Optional[dict]:
     if not sub:
         return None
+    from . import entitlements
+
     return {
         "id": _norm(sub.get("accountId")),
-        "plan": sub.get("plan"),
+        "plan": entitlements.canonical_plan(sub.get("plan")),   # legacy names -> approved catalog
         "status": sub.get("status"),
         "providers": sub.get("providers") or {},
         "credits": sub.get("credits") or {"included": 0, "purchased": 0, "used": 0},
@@ -201,19 +206,29 @@ def list_accounts() -> list[dict]:
     return [r for r in (_sub_to_record(s) for s in (_store().list_subscriptions() or [])) if r]
 
 
-def set_plan(aid: str, plan: str) -> dict:
-    """Move an account to a plan — resets its included allowance and video access to
-    that plan's spec (purchased credits and usage are kept)."""
-    spec = billing.PLANS.get(plan)
-    if not spec:
+def set_plan(aid: str, plan: str, *, _from_entitlements: bool = False) -> dict:
+    """Move an account to a plan. Goes through entitlements.change_plan, which resets
+    the period's included credits / publishes / BYO cap to the plan's allowance
+    (purchased credits are kept) and records it in the ledger. Old plan names
+    (trial, starter, growth, pro, scale) map to the approved catalog."""
+    from . import entitlements
+
+    key = entitlements.canonical_plan(plan) if (plan or "").strip().lower() in billing.PLANS \
+        or (plan or "").strip().lower() in entitlements.PLAN_ALIASES else None
+    if not key:
         raise ValueError(f"unknown plan '{plan}'")
+    if not _from_entitlements:
+        get_or_create(aid)        # a store failure raises AccountStoreError before any write
+        entitlements.change_plan(aid, key)
+        return get_account(aid) or {}
+    spec = billing.PLANS[key]
 
     def _m(rec: dict) -> None:
-        rec["plan"] = plan
+        rec["plan"] = key
         # Only move between the trial and active states. A canceled / past-due status
         # and the admin hold are separate decisions a plan change never clears.
         if (rec.get("status") or "active") in ("trial", "trialing", "active"):
-            rec["status"] = "trial" if plan == "trial" else "active"
+            rec["status"] = "trial" if key == "free" else "active"
         rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
         rec["credits"]["included"] = spec["credits"]
 
@@ -349,18 +364,18 @@ def video_allowed(account: Optional[dict]) -> bool:
 
 
 def hard_capped(account: Optional[dict]) -> bool:
-    """Accounts that may NOT exceed their allowance (no overage billing) — the trial.
-    Paid plans are unlimited and bill overage; the owner is unlimited."""
-    return (account or {}).get("plan") == "trial"
+    """Every metered plan is hard-capped (no overage): generation stops at the
+    balance until the customer tops up or upgrades. Only unlimited plans aren't."""
+    return remaining_credits(account) is not None
 
 
 def remaining_credits(account: Optional[dict]) -> Optional[int]:
-    """Credits left (included + purchased − used), or None when unlimited."""
-    c = (account or {}).get("credits") or {}
-    inc = int(c.get("included", 0))
-    if inc < 0:
+    """Credits left this period (included + purchased), or None when unlimited."""
+    from . import entitlements
+
+    if not account:
         return None
-    return max(0, inc + int(c.get("purchased", 0)) - int(c.get("used", 0)))
+    return entitlements.snapshot(account.get("id"))["credits"]["remaining"]
 
 
 # which env-var name(s) each provider's key is looked up under (see secrets.get_secret)
@@ -423,54 +438,55 @@ def delete_key(aid: str, provider: str) -> dict:
     return _apply(aid, _m)
 
 
-# --- credit metering -------------------------------------------------------- #
+# --- credit metering (delegates to entitlements.py) -------------------------- #
 def meter(aid: str, credits: int, note: str = "") -> dict:
-    """Record consumed credits. Never blocks and never raises — consumption is
-    counted, not gated here. Returns the account's usage."""
-    def _m(rec: dict) -> None:
-        c = rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
-        c["used"] = int(c.get("used", 0)) + max(0, int(credits))
+    """Legacy metering: count consumed credits without gating. New code reserves
+    before the work (entitlements.reserve / commit / release). Never raises."""
+    from . import entitlements
 
     try:
-        _apply(aid, _m)
+        entitlements.consume_unchecked(aid, credits, note=note)
     except Exception as e:  # keep the generation result, but make the miss visible
         _log.error("credit metering failed for %s (%s credits, %s): %s", aid, credits, note, e)
     try:
         return usage(aid)
-    except AccountStoreError:
+    except (AccountStoreError, entitlements.EntitlementError):
         return {}
 
 
-def topup(aid: str, credits: int) -> dict:
-    """Add purchased credits (payment handled by the billing provider — Stripe — this
-    records the credit once paid). Also the admin 'goodwill tokens' lever."""
-    def _m(rec: dict) -> None:
-        c = rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
-        c["purchased"] = int(c.get("purchased", 0)) + max(0, int(credits))
+def topup(aid: str, credits: int, *, kind: str = "purchase", ref: str = "", actor: str = "",
+          note: str = "") -> dict:
+    """Add purchased credits (Stripe add-on once paid) or, with kind="goodwill", an
+    admin grant. Recorded in the ledger either way."""
+    from . import entitlements
 
-    _apply(aid, _m)
+    get_or_create(aid)            # a store failure raises AccountStoreError before any write
+    entitlements.grant(aid, "credits", max(0, int(credits)), kind=kind, ref=ref, actor=actor, note=note)
     return usage(aid)
 
 
 def usage(aid: str) -> dict:
-    """Credit + EUR usage for the dashboard meter."""
+    """Credit + publish usage for the dashboard meter (from entitlements)."""
+    from . import entitlements
+
     rec = get_or_create(aid)
-    c = rec.get("credits") or {}
-    included = int(c.get("included", 0))
-    purchased = int(c.get("purchased", 0))
-    used = int(c.get("used", 0))
-    unlimited = included < 0
-    allowance = None if unlimited else included + purchased
-    remaining = None if unlimited else max(0, allowance - used)
-    over = 0 if unlimited else max(0, used - allowance)
+    snap = entitlements.snapshot(aid)
+    cr = snap["credits"]
+    unlimited = cr["unlimited"]
+    remaining = cr["remaining"]
+    used = cr["used"]
     return {
-        "account": rec["id"], "plan": rec.get("plan"), "status": rec.get("status"),
-        "included": included, "purchased": purchased, "used": used,
-        "unlimited": unlimited, "allowance": allowance, "remaining": remaining,
-        "over_allowance": over,
+        "account": rec["id"], "plan": snap["plan"], "status": rec.get("status"),
+        "included": cr["allowance"], "purchased": cr["purchasedRemaining"], "used": used,
+        "included_remaining": cr["includedRemaining"],
+        "unlimited": unlimited, "allowance": None if unlimited else remaining + used,
+        "remaining": remaining,
+        "over_allowance": 0,                       # hard cap: no overage is ever accrued
         "video_allowed": video_allowed(rec),
         "used_eur": billing.credits_to_eur(used, billed=True),          # retail value consumed
-        "overage_eur": billing.topup_price_eur(over),                   # owed for overage at top-up rate
+        "overage_eur": 0.0,
+        "publishes": snap["publishes"], "byo": snap["byo"],
+        "periodStart": snap["periodStart"], "periodEnd": snap["periodEnd"],
         "providers": {"image": provider_for(rec, "image"), "video": provider_for(rec, "video")},
         "keys_set": sorted(_keys(rec).keys()),
     }
@@ -492,5 +508,7 @@ def public(rec: Optional[dict]) -> Optional[dict]:
         "credits": {"included": u["included"], "purchased": u["purchased"], "used": u["used"],
                     "unlimited": u["unlimited"], "remaining": u["remaining"],
                     "over_allowance": u["over_allowance"]},
+        "publishes": u["publishes"], "byo": u["byo"],
+        "periodStart": u["periodStart"], "periodEnd": u["periodEnd"],
         "used_eur": u["used_eur"], "overage_eur": u["overage_eur"],
     }

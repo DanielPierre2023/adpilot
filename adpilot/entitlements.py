@@ -1,0 +1,820 @@
+"""Entitlements — what an account may generate and publish, metered atomically.
+
+This is the ONE place paid work is gated. Two meters (approved pricing, Dec 2026):
+
+* **credits** — generation on the HOUSE keys. Consumed included-then-purchased.
+* **publishes** — posts that go live. Hard-capped by plan for everyone (R5): a
+  customer on their own (BYO) keys skips credits but never publishing limits.
+
+BYO-key generation is counted against the plan's ``byo_gen_cap`` (in credit units)
+— never against house credits, never against the platform spend ceiling.
+
+Flow for any paid operation (``/generate``, ``/video``, ``/autopilot/launch`` ...)::
+
+    res = entitlements.reserve(account_id, "image", units=4, byo=False, meta={...})
+    try:
+        ... do the work, count what was actually produced ...
+        entitlements.commit(res, used_units=made)     # refunds the unused part
+    except Exception:
+        entitlements.release(res)                     # failed work is not billed
+        raise
+
+``reserve`` is atomic (``Store.draw_down`` = one Convex mutation / file-locked JSON
+write) and FAILS CLOSED: if the balance can't be read or written it raises
+:class:`StoreUnavailable` (HTTP 503) before any provider money is spent.
+
+Storage (tenant-scoped records, adpilot/store/records.py):
+
+* counters ``entitlements``/``balance``: ``includedRemaining``, ``purchasedRemaining``,
+  ``used`` (credits this period), ``publishesIncludedRemaining``,
+  ``publishesPurchasedRemaining``, ``publishesUsed``, ``byoRemaining``, ``byoUsed``,
+  ``extraBrands``, ``extraSeats``, ``houseSpendUsd``.
+* record ``entitlements``/``period``: ``{plan, periodStart, periodEnd}``.
+* records ``reservations``/<id>: one per reserve, ``status`` reserved|committed|released.
+* records ``ledger``/<id>: every grant / consume / refund / publish (BIL-15):
+  ``{ts, kind, meter, delta, ref, actor, note, reservationId}``.
+
+Accounts created before entitlements existed are initialised lazily from their
+subscription's ``credits`` ({included, purchased, used}); the house workspace
+(plan ``owner``) is unlimited and never touches counters except ``used``.
+
+Errors (all :class:`EntitlementError`, carrying ``status_code`` and ``code``):
+``NotEntitled`` (403/402: the plan lacks the feature), ``QuotaExceeded`` (402),
+``AccountNotActive`` (402/403), ``StoreUnavailable`` (503). Map them to HTTP with
+:func:`http_error`.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import math
+import secrets
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+_log = logging.getLogger("adpilot.entitlements")
+
+# --------------------------------------------------------------------------- #
+# Catalog (approved pricing; prices ex VAT, Stripe Tax computes VAT)
+# --------------------------------------------------------------------------- #
+ALL_NETWORKS = ("meta", "google", "tiktok", "linkedin", "x", "pinterest", "youtube", "snapchat")
+
+# credits: per billing period (free: one-time). publishes: organic+paid posts per period.
+# brands/seats/credits/publishes/byo_gen_cap: -1 = unlimited. paid_networks: networks a
+# PAID launch (ads with budget) may target. byo: may run generation on its own keys.
+PLANS: dict[str, dict] = {
+    "free": {"name": "Free", "price_net_eur": 0.0, "price_annual_month_eur": 0.0,
+             "credits": 10, "credits_one_time": True, "publishes": 3, "brands": 1, "seats": 1,
+             "video": False, "byo": False, "byo_gen_cap": 0, "watermark": True,
+             "paid_networks": (), "purchasable": False},
+    "creator": {"name": "Creator", "price_net_eur": 29.0, "price_annual_month_eur": 24.0,
+                "credits": 150, "publishes": 30, "brands": 1, "seats": 1,
+                "video": True, "byo": True, "byo_gen_cap": 300, "watermark": False,
+                "paid_networks": ("meta",), "purchasable": True},
+    "business": {"name": "Business", "price_net_eur": 79.0, "price_annual_month_eur": 65.0,
+                 "credits": 500, "publishes": 120, "brands": 3, "seats": 3,
+                 "video": True, "byo": True, "byo_gen_cap": 1200, "watermark": False,
+                 "paid_networks": ("meta", "google", "tiktok", "linkedin"), "purchasable": True},
+    "agency": {"name": "Agency", "price_net_eur": 199.0, "price_annual_month_eur": 165.0,
+               "credits": 1400, "publishes": 400, "brands": 10, "seats": 5,
+               "video": True, "byo": True, "byo_gen_cap": 4000, "watermark": False,
+               "paid_networks": ALL_NETWORKS, "purchasable": True},
+    "agency_pro": {"name": "Agency Pro", "price_net_eur": 449.0, "price_annual_month_eur": 375.0,
+                   "credits": 3500, "publishes": 1200, "brands": 30, "seats": 15,
+                   "video": True, "byo": True, "byo_gen_cap": 12000, "watermark": False,
+                   "paid_networks": ALL_NETWORKS, "purchasable": True},
+    # custom contract: limits are set per account (record entitlements/overrides); these
+    # are the defaults until sales sets them. Never self-serve.
+    "enterprise": {"name": "Enterprise", "price_net_eur": None, "price_annual_month_eur": None,
+                   "credits": 3500, "publishes": 1200, "brands": 30, "seats": 15,
+                   "video": True, "byo": True, "byo_gen_cap": 12000, "watermark": False,
+                   "paid_networks": ALL_NETWORKS, "purchasable": False, "custom": True},
+    # the internal house workspace — unlimited, never purchasable, never shown.
+    "owner": {"name": "Owner", "price_net_eur": 0.0, "price_annual_month_eur": 0.0,
+              "credits": -1, "publishes": -1, "brands": -1, "seats": -1,
+              "video": True, "byo": True, "byo_gen_cap": -1, "watermark": False,
+              "paid_networks": ALL_NETWORKS, "purchasable": False, "internal": True},
+}
+DEFAULT_PLAN = "free"
+PURCHASABLE_PLANS: tuple[str, ...] = tuple(k for k, p in PLANS.items() if p.get("purchasable"))
+# plan names used before the approved catalog; stored subscriptions may still carry them
+PLAN_ALIASES = {"trial": "free", "starter": "creator", "growth": "business", "pro": "agency",
+                "scale": "agency_pro"}
+
+# credit weights per unit. Video weights are per 15 seconds (longer = more blocks).
+CREDIT_WEIGHTS: dict[str, dict[str, int]] = {
+    "image": {"standard": 1, "premium": 3, "4k": 5},
+    "video": {"draft": 25, "standard": 55, "premium": 130, "4k": 200},
+    "copy": {"standard": 0},
+}
+VIDEO_BLOCK_SECONDS = 15
+
+# add-ons (EUR ex VAT). kind -> what it grants.
+ADDONS: dict[str, dict] = {
+    "credits_100": {"grants": "credits", "qty": 100, "price_eur": 15.0},
+    "credits_500": {"grants": "credits", "qty": 500, "price_eur": 75.0},
+    "credits_2000": {"grants": "credits", "qty": 2000, "price_eur": 299.0},
+    "publishes_100": {"grants": "publishes", "qty": 100, "price_eur": 15.0},
+    "extra_brand": {"grants": "brands", "qty": 1, "price_eur": 12.0},
+    "extra_seat": {"grants": "seats", "qty": 1, "price_eur": 10.0},
+}
+
+BAL = "entitlements"      # counters collection (rid "balance") + period record
+BAL_RID = "balance"
+PERIOD_RID = "period"
+RES = "reservations"
+LEDGER = "ledger"
+PERIOD_DAYS = 30
+
+
+# --------------------------------------------------------------------------- #
+# Errors
+# --------------------------------------------------------------------------- #
+class EntitlementError(Exception):
+    status_code = 402
+    code = "entitlement"
+
+    def __init__(self, detail: str, *, status_code: Optional[int] = None, code: Optional[str] = None):
+        super().__init__(detail)
+        self.detail = detail
+        if status_code is not None:
+            self.status_code = status_code
+        if code is not None:
+            self.code = code
+
+
+class NotEntitled(EntitlementError):
+    status_code = 402
+    code = "not_in_plan"
+
+
+class QuotaExceeded(EntitlementError):
+    status_code = 402
+    code = "quota_exceeded"
+
+
+class AccountNotActive(EntitlementError):
+    code = "account_inactive"
+
+
+class StoreUnavailable(EntitlementError):
+    status_code = 503
+    code = "store_unavailable"
+
+
+def http_error(e: EntitlementError):
+    """The FastAPI HTTPException for an entitlement error (detail + code)."""
+    from fastapi import HTTPException
+
+    return HTTPException(e.status_code, e.detail, headers={"X-AdPilot-Code": e.code})
+
+
+# --------------------------------------------------------------------------- #
+# Catalog helpers
+# --------------------------------------------------------------------------- #
+def canonical_plan(name: Optional[str]) -> str:
+    n = (name or "").strip().lower()
+    n = PLAN_ALIASES.get(n, n)
+    return n if n in PLANS else DEFAULT_PLAN
+
+
+def plan(name: Optional[str]) -> dict:
+    return PLANS[canonical_plan(name)]
+
+
+def is_purchasable(name: str) -> bool:
+    return (name or "") in PURCHASABLE_PLANS
+
+
+def credits_for(kind: str, units: int = 1, *, quality: str = "standard",
+                duration_s: int = VIDEO_BLOCK_SECONDS) -> int:
+    """Credits ``units`` of ``kind`` cost. Video is charged per started 15 s block."""
+    table = CREDIT_WEIGHTS.get(kind)
+    if table is None:
+        raise ValueError(f"unknown kind {kind!r}")
+    w = table.get(quality)
+    if w is None:
+        raise ValueError(f"unknown quality {quality!r} for {kind}")
+    n = max(0, int(units))
+    if kind == "video":
+        n *= max(1, math.ceil(max(1, int(duration_s)) / VIDEO_BLOCK_SECONDS))
+    return w * n
+
+
+def catalog() -> list[dict]:
+    """The customer-facing plan list (internal plans excluded)."""
+    out = []
+    for key, p in PLANS.items():
+        if p.get("internal"):
+            continue
+        out.append({"plan": key, **{k: (list(v) if isinstance(v, tuple) else v) for k, v in p.items()}})
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Internals
+# --------------------------------------------------------------------------- #
+def _store():
+    from .store import get_store
+
+    return get_store()
+
+
+def _now_iso(dt: Optional[datetime] = None) -> str:
+    return (dt or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+
+
+def _norm(aid: Optional[str]) -> str:
+    return (aid or "").strip().lower() or "default"
+
+
+def _subscription(aid: str) -> dict:
+    from . import accounts
+
+    try:
+        return accounts.get_or_create(aid)
+    except accounts.AccountStoreError as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+
+
+def plan_of(aid: str) -> str:
+    return canonical_plan(_subscription(_norm(aid)).get("plan"))
+
+
+def unlimited(aid: str) -> bool:
+    return plan(plan_of(aid))["credits"] < 0
+
+
+def _ledger(aid: str, kind: str, meter: str, delta: float, *, ref: str = "", actor: str = "",
+            note: str = "", reservation: str = "", rid: Optional[str] = None) -> dict:
+    rec = {"ts": _now_iso(), "kind": kind, "meter": meter, "delta": delta, "ref": ref,
+           "actor": actor, "note": (note or "")[:300], "reservationId": reservation}
+    try:
+        return _store().put_record(LEDGER, rid or secrets.token_hex(12), rec, _norm(aid))
+    except Exception as e:   # the balance change already happened; never lose it silently
+        _log.error("ledger write failed for %s (%s %s %s): %s", aid, kind, meter, delta, e)
+        return rec
+
+
+def _idem_rid(prefix: str, ref: str) -> str:
+    return prefix + hashlib.sha256(ref.encode("utf-8")).hexdigest()[:32]
+
+
+def _ensure(aid: str) -> dict:
+    """Initialise the account's counters once (race-safe: set only if absent)."""
+    aid = _norm(aid)
+    s = _store()
+    try:
+        per = s.get_record(BAL, PERIOD_RID, aid)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    if per:
+        return per
+    sub = _subscription(aid)
+    p = plan(sub.get("plan"))
+    c = sub.get("credits") or {}
+    inc = int(c.get("included", p["credits"]) if c else p["credits"])
+    pur = int(c.get("purchased", 0) or 0)
+    used = int(c.get("used", 0) or 0)
+    if inc < 0 or p["credits"] < 0:
+        inc_rem, pur_rem = 0, pur
+    else:
+        remaining = max(0, inc + pur - used)
+        inc_rem = max(0, inc - used)
+        pur_rem = max(0, remaining - inc_rem)
+    now = datetime.now(timezone.utc)
+    try:
+        for fld, val in (("includedRemaining", inc_rem), ("purchasedRemaining", pur_rem), ("used", used),
+                         ("publishesIncludedRemaining", max(0, p["publishes"])),
+                         ("publishesPurchasedRemaining", 0), ("publishesUsed", 0),
+                         ("byoRemaining", max(0, p["byo_gen_cap"])), ("byoUsed", 0),
+                         ("extraBrands", 0), ("extraSeats", 0), ("houseSpendUsd", 0)):
+            s.set_counter(BAL, BAL_RID, fld, val, aid, only_if_absent=True)
+        per = s.put_record(BAL, PERIOD_RID, {
+            "plan": canonical_plan(sub.get("plan")),
+            "periodStart": _now_iso(now),
+            "periodEnd": None if p.get("credits_one_time") else _now_iso(now + timedelta(days=PERIOD_DAYS)),
+        }, aid)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    _ledger(aid, "init", "credits", inc_rem + pur_rem, note="initialised from subscription")
+    return per
+
+
+def _counters(aid: str) -> dict:
+    try:
+        return _store().get_counters(BAL, BAL_RID, _norm(aid)) or {}
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+
+
+# --------------------------------------------------------------------------- #
+# Account state
+# --------------------------------------------------------------------------- #
+def require_active(account_id: Optional[str]) -> dict:
+    """The account's subscription record if it may use paid features, else raises
+    AccountNotActive (402 past due / canceled, 403 admin hold)."""
+    from . import accounts
+
+    acct = _subscription(_norm(account_id))
+    try:
+        accounts.assert_active(acct)
+    except accounts.AccountInactive as e:
+        raise AccountNotActive(e.detail, status_code=e.status_code) from None
+    return acct
+
+
+def snapshot(account_id: Optional[str]) -> dict:
+    """Everything a dashboard needs: plan, period, both meters, BYO usage, limits."""
+    aid = _norm(account_id)
+    sub = _subscription(aid)
+    pkey = canonical_plan(sub.get("plan"))
+    p = PLANS[pkey]
+    per = _ensure(aid)
+    c = _counters(aid)
+    unl = p["credits"] < 0
+    inc_rem, pur_rem = int(c.get("includedRemaining", 0)), int(c.get("purchasedRemaining", 0))
+    pub_unl = p["publishes"] < 0
+    return {
+        "account": aid, "plan": pkey, "plan_name": p["name"], "status": sub.get("status"),
+        "periodStart": per.get("periodStart"), "periodEnd": per.get("periodEnd"),
+        "credits": {
+            "unlimited": unl, "allowance": p["credits"], "one_time": bool(p.get("credits_one_time")),
+            "includedRemaining": None if unl else inc_rem,
+            "purchasedRemaining": pur_rem,
+            "remaining": None if unl else inc_rem + pur_rem,
+            "used": int(c.get("used", 0)),
+        },
+        "publishes": {
+            "unlimited": pub_unl, "allowance": p["publishes"],
+            "includedRemaining": None if pub_unl else int(c.get("publishesIncludedRemaining", 0)),
+            "purchasedRemaining": int(c.get("publishesPurchasedRemaining", 0)),
+            "remaining": None if pub_unl else int(c.get("publishesIncludedRemaining", 0))
+            + int(c.get("publishesPurchasedRemaining", 0)),
+            "used": int(c.get("publishesUsed", 0)),
+        },
+        "byo": {"allowed": bool(p["byo"]), "cap": p["byo_gen_cap"],
+                "remaining": None if p["byo_gen_cap"] < 0 else int(c.get("byoRemaining", 0)),
+                "used": int(c.get("byoUsed", 0))},
+        "limits": {"brands": brand_limit(aid, _plan=p, _c=c), "seats": seat_limit(aid, _plan=p, _c=c),
+                   "video": bool(p["video"]), "watermark": bool(p["watermark"]),
+                   "paid_networks": list(p["paid_networks"])},
+        "houseSpendUsd": round(float(c.get("houseSpendUsd", 0) or 0), 4),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Reservations (credits / BYO cap)
+# --------------------------------------------------------------------------- #
+@dataclass
+class Reservation:
+    id: str
+    account_id: str
+    kind: str
+    units: int
+    credits: int
+    byo: bool = False
+    unlimited: bool = False
+    taken: dict = field(default_factory=dict)       # {counter field: amount drawn}
+    meta: dict = field(default_factory=dict)
+    status: str = "reserved"
+
+    @property
+    def per_unit(self) -> float:
+        return (self.credits / self.units) if self.units else 0.0
+
+
+def reserve(account_id: Optional[str], kind: str, units: int = 1, *, byo: bool = False,
+            quality: str = "standard", duration_s: int = VIDEO_BLOCK_SECONDS,
+            meta: Optional[dict] = None, idempotency_key: Optional[str] = None) -> Reservation:
+    """Atomically set aside what ``units`` of ``kind`` cost, before doing the work.
+
+    House keys draw from includedRemaining then purchasedRemaining; ``byo=True``
+    draws from the plan's BYO cap (byoRemaining) instead. Raises NotEntitled (the
+    plan lacks video / BYO), QuotaExceeded (not enough left), StoreUnavailable."""
+    aid = _norm(account_id)
+    units = max(0, int(units))
+    p = plan(plan_of(aid))
+    if kind == "video" and not p["video"]:
+        raise NotEntitled(f"Video isn't available on the {p['name']} plan — upgrade to a paid plan "
+                          "to generate video spots.")
+    if byo and not p["byo"]:
+        raise NotEntitled(f"Using your own API keys isn't available on the {p['name']} plan.")
+    credits = credits_for(kind, units, quality=quality, duration_s=duration_s)
+    rid = _idem_rid("r", idempotency_key) if idempotency_key else secrets.token_hex(12)
+    s = _store()
+    if idempotency_key:
+        try:
+            prev = s.get_record(RES, rid, aid)
+        except Exception as e:
+            raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+        if prev:
+            return _res_from(prev, aid)
+    _ensure(aid)
+    unl = (p["byo_gen_cap"] < 0) if byo else (p["credits"] < 0)
+    taken: dict = {}
+    if credits and not unl:
+        fields = ["byoRemaining"] if byo else ["includedRemaining", "purchasedRemaining"]
+        from .store.records import InsufficientBalance
+
+        try:
+            taken = s.draw_down(BAL, BAL_RID, fields, credits, aid)
+        except InsufficientBalance as e:
+            left = int(e.available or 0) if e.available is not None else 0
+            what = "BYO generation allowance" if byo else "credits"
+            raise QuotaExceeded(f"Not enough {what}: this needs {credits}, {left} left. "
+                                "Top up or upgrade your plan to continue.") from None
+        except Exception as e:
+            raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    res = Reservation(id=rid, account_id=aid, kind=kind, units=units, credits=credits, byo=byo,
+                      unlimited=unl, taken=taken, meta=dict(meta or {}))
+    try:
+        s.put_record(RES, rid, _res_to(res), aid)
+    except Exception as e:
+        _refund(res, res.taken)          # don't keep credits we can't account for
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    _ledger(aid, "reserve", "byo" if byo else "credits", -credits, reservation=rid,
+            note=f"{kind} x{units}")
+    return res
+
+
+def _res_to(r: Reservation) -> dict:
+    return {"kind": r.kind, "units": r.units, "credits": r.credits, "byo": r.byo,
+            "unlimited": r.unlimited, "taken": r.taken, "meta": r.meta, "status": r.status,
+            "ts": _now_iso()}
+
+
+def _res_from(rec: dict, aid: str) -> Reservation:
+    return Reservation(id=rec["id"], account_id=aid, kind=rec.get("kind", ""), units=int(rec.get("units", 0)),
+                       credits=int(rec.get("credits", 0)), byo=bool(rec.get("byo")),
+                       unlimited=bool(rec.get("unlimited")), taken=dict(rec.get("taken") or {}),
+                       meta=dict(rec.get("meta") or {}), status=rec.get("status", "reserved"))
+
+
+def _refund(res: Reservation, amounts: dict) -> None:
+    """Give drawn amounts back to the fields they came from."""
+    s = _store()
+    for fld, amt in (amounts or {}).items():
+        if amt:
+            try:
+                s.add_counter(BAL, BAL_RID, fld, amt, res.account_id)
+            except Exception as e:
+                _log.error("refund failed for %s %s=%s (reservation %s): %s",
+                           res.account_id, fld, amt, res.id, e)
+
+
+def _split_refund(res: Reservation, refund_credits: int) -> dict:
+    """Which fields to refund ``refund_credits`` to: purchased first (it was drawn
+    last), then included; BYO back to byoRemaining."""
+    out: dict = {}
+    left = refund_credits
+    for fld in ("byoRemaining", "purchasedRemaining", "includedRemaining"):
+        t = min(int(res.taken.get(fld, 0) or 0), left)
+        if t:
+            out[fld] = t
+            left -= t
+    return out
+
+
+def commit(res: Reservation, used_units: Optional[int] = None, *, ref: str = "") -> Reservation:
+    """Bill the work actually done. ``used_units`` < reserved units refunds the rest
+    (e.g. 6 images reserved, 4 produced). Idempotent per reservation."""
+    if res.status != "reserved":
+        return res
+    used_units = res.units if used_units is None else max(0, min(res.units, int(used_units)))
+    used_credits = int(round(res.per_unit * used_units))
+    refund = res.credits - used_credits
+    if refund > 0 and not res.unlimited:
+        _refund(res, _split_refund(res, refund))
+    s = _store()
+    try:
+        if used_credits:
+            s.add_counter(BAL, BAL_RID, "byoUsed" if res.byo else "used", used_credits, res.account_id)
+    except Exception as e:
+        _log.error("usage counter update failed for %s: %s", res.account_id, e)
+    res.status = "committed"
+    try:
+        s.put_record(RES, res.id, {**_res_to(res), "usedUnits": used_units, "usedCredits": used_credits},
+                     res.account_id)
+    except Exception as e:
+        _log.error("reservation %s commit record failed: %s", res.id, e)
+    _ledger(res.account_id, "consume", "byo" if res.byo else "credits", -used_credits, ref=ref,
+            reservation=res.id, note=f"{res.kind} x{used_units}")
+    if refund > 0:
+        _ledger(res.account_id, "refund", "byo" if res.byo else "credits", refund,
+                reservation=res.id, note="unused part of the reservation")
+    return res
+
+
+def release(res: Optional[Reservation], *, note: str = "work failed") -> None:
+    """Cancel a reservation: everything drawn goes back (failed work isn't billed)."""
+    if res is None or res.status != "reserved":
+        return
+    if not res.unlimited:
+        _refund(res, res.taken)
+    res.status = "released"
+    try:
+        _store().put_record(RES, res.id, _res_to(res), res.account_id)
+    except Exception as e:
+        _log.error("reservation %s release record failed: %s", res.id, e)
+    _ledger(res.account_id, "refund", "byo" if res.byo else "credits", res.credits,
+            reservation=res.id, note=note)
+
+
+def record_house_spend(account_id: Optional[str], usd: float) -> None:
+    """Track house-key provider spend per account (never call for BYO work)."""
+    if usd and usd > 0:
+        try:
+            _store().add_counter(BAL, BAL_RID, "houseSpendUsd", float(usd), _norm(account_id))
+        except Exception as e:
+            _log.error("house spend counter failed for %s: %s", account_id, e)
+
+
+def available(account_id: Optional[str], *, byo: bool = False) -> Optional[int]:
+    """Credits (or, with ``byo``, BYO-cap units) left right now; None = unlimited."""
+    aid = _norm(account_id)
+    p = plan(plan_of(aid))
+    if (p["byo_gen_cap"] if byo else p["credits"]) < 0:
+        return None
+    _ensure(aid)
+    c = _counters(aid)
+    if byo:
+        return max(0, int(c.get("byoRemaining", 0)))
+    return max(0, int(c.get("includedRemaining", 0))) + max(0, int(c.get("purchasedRemaining", 0)))
+
+
+def uses_byo(account: Optional[dict], provider: str) -> bool:
+    """True when this account's work on ``provider`` runs on the account's OWN key:
+    the plan allows BYO and a key for that provider is stored. Plans without BYO
+    always run on the house keys (and pay credits), even if a key was saved."""
+    from . import accounts
+
+    if not account or not plan(account.get("plan"))["byo"]:
+        return False
+    try:
+        return bool(accounts.key_for(account, (provider or "").lower()))
+    except Exception:
+        return False
+
+
+# Per-account house-key spend cap (ENG-21 / BIL-10). Credits already bound what an
+# account can consume; this is the money backstop if a provider's real price drifts
+# above the credit price. Default: USD_PER_CREDIT_CEILING x (allowance + purchased
+# + already used) per period. ADPILOT_ACCOUNT_SPEND_CAP_USD overrides it with a flat
+# per-period number for every customer plan. The house workspace (unlimited) has no
+# per-account cap; the platform-wide ceiling (usage.py, ADPILOT_MONTHLY_CAP) still
+# applies to all house-key spend.
+DEFAULT_USD_PER_CREDIT_CEILING = 0.10
+
+
+def account_spend_cap_usd(account_id: Optional[str]) -> float:
+    """This period's house-key spend cap for the account in USD; -1 = none."""
+    import os
+
+    aid = _norm(account_id)
+    p = plan(plan_of(aid))
+    if p["credits"] < 0:
+        return -1.0
+    flat = (os.environ.get("ADPILOT_ACCOUNT_SPEND_CAP_USD") or "").strip()
+    if flat:
+        try:
+            return max(0.0, float(flat))
+        except ValueError:
+            _log.warning("ADPILOT_ACCOUNT_SPEND_CAP_USD is not a number; using the plan default")
+    try:
+        ceiling = float(os.environ.get("ADPILOT_USD_PER_CREDIT_CEILING") or DEFAULT_USD_PER_CREDIT_CEILING)
+    except ValueError:
+        ceiling = DEFAULT_USD_PER_CREDIT_CEILING
+    _ensure(aid)
+    c = _counters(aid)
+    pool = int(c.get("includedRemaining", 0)) + int(c.get("purchasedRemaining", 0)) + int(c.get("used", 0))
+    return round(max(p["credits"], pool) * ceiling, 4)
+
+
+def house_budget_units(account_id: Optional[str], desired: int, per_unit_usd: float) -> int:
+    """How many of ``desired`` house-key units still fit under the account's spend cap."""
+    desired = max(0, int(desired))
+    cap = account_spend_cap_usd(account_id)
+    if cap < 0 or desired == 0 or per_unit_usd <= 0:
+        return desired
+    spent = float(_counters(_norm(account_id)).get("houseSpendUsd", 0) or 0)
+    left = cap - spent
+    if left <= 0:
+        return 0
+    return max(0, min(desired, int(left // per_unit_usd)))
+
+
+# --------------------------------------------------------------------------- #
+# Publishing meter (hard cap for everyone, BYO included)
+# --------------------------------------------------------------------------- #
+def check_publish(account_id: Optional[str], n: int = 1) -> None:
+    """Raise QuotaExceeded if ``n`` more publishes would exceed the plan (no change)."""
+    aid = _norm(account_id)
+    p = plan(plan_of(aid))
+    if p["publishes"] < 0:
+        return
+    _ensure(aid)
+    c = _counters(aid)
+    left = int(c.get("publishesIncludedRemaining", 0)) + int(c.get("publishesPurchasedRemaining", 0))
+    if left < n:
+        raise QuotaExceeded(f"Your plan's publishing limit is reached ({left} left). "
+                            "Add publishes or upgrade to post more.")
+
+
+def record_publish(account_id: Optional[str], n: int = 1, *, ref: str = "") -> dict:
+    """Atomically consume ``n`` publishes (included first). Raises QuotaExceeded."""
+    aid = _norm(account_id)
+    p = plan(plan_of(aid))
+    s = _store()
+    taken: dict = {}
+    if p["publishes"] >= 0:
+        _ensure(aid)
+        from .store.records import InsufficientBalance
+
+        try:
+            taken = s.draw_down(BAL, BAL_RID, ["publishesIncludedRemaining", "publishesPurchasedRemaining"],
+                                n, aid)
+        except InsufficientBalance:
+            raise QuotaExceeded("Your plan's publishing limit is reached. "
+                                "Add publishes or upgrade to post more.") from None
+        except Exception as e:
+            raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    try:
+        s.add_counter(BAL, BAL_RID, "publishesUsed", n, aid)
+    except Exception as e:
+        _log.error("publishesUsed update failed for %s: %s", aid, e)
+    _ledger(aid, "publish", "publishes", -n, ref=ref)
+    return taken
+
+
+def refund_publish(account_id: Optional[str], taken: dict, *, ref: str = "") -> None:
+    """Give back publishes recorded for a post that then failed to go live."""
+    aid = _norm(account_id)
+    s = _store()
+    n = 0
+    for fld, amt in (taken or {}).items():
+        if amt:
+            s.add_counter(BAL, BAL_RID, fld, amt, aid)
+            n += amt
+    if n:
+        s.add_counter(BAL, BAL_RID, "publishesUsed", -n, aid)
+        _ledger(aid, "refund", "publishes", n, ref=ref)
+
+
+# --------------------------------------------------------------------------- #
+# Brand / seat limits
+# --------------------------------------------------------------------------- #
+def brand_limit(account_id: Optional[str], *, _plan: Optional[dict] = None, _c: Optional[dict] = None) -> int:
+    p = _plan or plan(plan_of(_norm(account_id)))
+    if p["brands"] < 0:
+        return -1
+    c = _c if _c is not None else _counters(_norm(account_id))
+    return p["brands"] + int(c.get("extraBrands", 0) or 0)
+
+
+def seat_limit(account_id: Optional[str], *, _plan: Optional[dict] = None, _c: Optional[dict] = None) -> int:
+    p = _plan or plan(plan_of(_norm(account_id)))
+    if p["seats"] < 0:
+        return -1
+    c = _c if _c is not None else _counters(_norm(account_id))
+    return p["seats"] + int(c.get("extraSeats", 0) or 0)
+
+
+def check_brand_limit(account_id: Optional[str], current_count: int) -> None:
+    lim = brand_limit(account_id)
+    if lim >= 0 and current_count >= lim:
+        raise QuotaExceeded(f"Your plan allows {lim} brand{'s' if lim != 1 else ''} — "
+                            "add a brand or upgrade to add more.")
+
+
+def check_seat_limit(account_id: Optional[str], current_count: int) -> None:
+    lim = seat_limit(account_id)
+    if lim >= 0 and current_count >= lim:
+        raise QuotaExceeded(f"Your plan allows {lim} seat{'s' if lim != 1 else ''} — "
+                            "add a seat or upgrade to add more.")
+
+
+# --------------------------------------------------------------------------- #
+# Grants: billing periods (Stripe webhook), purchases, goodwill
+# --------------------------------------------------------------------------- #
+def start_period(account_id: Optional[str], plan_name: str, period_end, *, period_start=None,
+                 ref: str = "", actor: str = "stripe") -> dict:
+    """Begin a billing period on ``plan_name`` (the Stripe ``invoice.paid`` /
+    ``customer.subscription.updated`` handler calls this). Resets included credits,
+    included publishes and the BYO cap to the plan's allowance (unused included
+    credits expire; purchased credits carry over), sets the subscription's plan and
+    records periodStart/periodEnd. Idempotent per ``ref`` (e.g. the invoice id).
+    ``period_end``/``period_start``: datetime, ISO string or unix seconds."""
+    from . import accounts
+
+    aid = _norm(account_id)
+    pkey = canonical_plan(plan_name)
+    if pkey not in PLANS:
+        raise ValueError(f"unknown plan {plan_name!r}")
+    s = _store()
+    if ref:
+        grid = _idem_rid("g", ref)
+        if s.get_record(LEDGER, grid, aid):
+            return s.get_record(BAL, PERIOD_RID, aid) or {}
+    p = PLANS[pkey]
+    accounts.set_plan(aid, pkey, _from_entitlements=True)
+    _ensure(aid)
+
+    def _ts(v, default):
+        if v is None:
+            return default
+        if isinstance(v, (int, float)):
+            return datetime.fromtimestamp(float(v), timezone.utc)
+        if isinstance(v, str):
+            d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+            return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+        return v
+
+    start = _ts(period_start, datetime.now(timezone.utc))
+    end = _ts(period_end, start + timedelta(days=PERIOD_DAYS))
+    if p["credits"] >= 0:
+        s.set_counter(BAL, BAL_RID, "includedRemaining", p["credits"], aid)
+    s.set_counter(BAL, BAL_RID, "used", 0, aid)
+    s.set_counter(BAL, BAL_RID, "publishesIncludedRemaining", max(0, p["publishes"]), aid)
+    s.set_counter(BAL, BAL_RID, "publishesUsed", 0, aid)
+    s.set_counter(BAL, BAL_RID, "byoRemaining", max(0, p["byo_gen_cap"]), aid)
+    s.set_counter(BAL, BAL_RID, "byoUsed", 0, aid)
+    s.set_counter(BAL, BAL_RID, "houseSpendUsd", 0, aid)
+    per = s.put_record(BAL, PERIOD_RID, {"plan": pkey, "periodStart": _now_iso(start),
+                                          "periodEnd": _now_iso(end)}, aid)
+    _ledger(aid, "grant_plan", "credits", max(0, p["credits"]), ref=ref, actor=actor,
+            note=f"period on {pkey}", rid=_idem_rid("g", ref) if ref else None)
+    return per
+
+
+def change_plan(account_id: Optional[str], plan_name: str, *, actor: str = "admin") -> dict:
+    """An immediate plan change outside Stripe (admin). Paid plans start a fresh
+    period; moving to Free keeps at most Free's allowance of what is left."""
+    aid = _norm(account_id)
+    pkey = canonical_plan(plan_name)
+    if PLANS[pkey].get("credits_one_time"):
+        from . import accounts
+
+        accounts.set_plan(aid, pkey, _from_entitlements=True)
+        _ensure(aid)
+        c = _counters(aid)
+        cap = PLANS[pkey]["credits"]
+        s = _store()
+        s.set_counter(BAL, BAL_RID, "includedRemaining", min(cap, int(c.get("includedRemaining", 0))), aid)
+        s.set_counter(BAL, BAL_RID, "publishesIncludedRemaining",
+                      min(PLANS[pkey]["publishes"], int(c.get("publishesIncludedRemaining", 0))), aid)
+        s.set_counter(BAL, BAL_RID, "byoRemaining", 0, aid)
+        per = s.put_record(BAL, PERIOD_RID, {"plan": pkey, "periodStart": _now_iso(), "periodEnd": None}, aid)
+        _ledger(aid, "plan_change", "credits", 0, actor=actor, note=f"moved to {pkey}")
+        return per
+    return start_period(aid, pkey, None, actor=actor)
+
+
+def grant(account_id: Optional[str], what: str, qty: int, *, kind: str = "purchase", ref: str = "",
+          actor: str = "", note: str = "") -> dict:
+    """Add purchased/goodwill ``credits`` | ``publishes`` | ``brands`` | ``seats``.
+    ``kind``: purchase (Stripe add-on) | goodwill (admin) | chargeback (negative qty).
+    Idempotent per ``ref``. Returns the new snapshot."""
+    aid = _norm(account_id)
+    fld = {"credits": "purchasedRemaining", "publishes": "publishesPurchasedRemaining",
+           "brands": "extraBrands", "seats": "extraSeats"}.get(what)
+    if not fld:
+        raise ValueError(f"unknown grant {what!r}")
+    s = _store()
+    rid = _idem_rid("p", f"{what}:{ref}") if ref else None
+    if rid and s.get_record(LEDGER, rid, aid):
+        return snapshot(aid)
+    _ensure(aid)
+    s.add_counter(BAL, BAL_RID, fld, int(qty), aid)
+    _ledger(aid, kind, what, int(qty), ref=ref, actor=actor, note=note, rid=rid)
+    return snapshot(aid)
+
+
+def ledger(account_id: Optional[str], limit: int = 100) -> list[dict]:
+    """The account's ledger, newest first."""
+    return _store().list_records(LEDGER, _norm(account_id), limit=limit)
+
+
+def consume_unchecked(account_id: Optional[str], credits: int, *, note: str = "") -> None:
+    """Legacy metering (accounts.meter): take what is available, count it all as used,
+    never raise for an empty balance. New code must use reserve/commit."""
+    aid = _norm(account_id)
+    credits = max(0, int(credits))
+    if not credits:
+        return
+    _ensure(aid)
+    s = _store()
+    if not unlimited(aid):
+        c = _counters(aid)
+        avail = max(0, int(c.get("includedRemaining", 0))) + max(0, int(c.get("purchasedRemaining", 0)))
+        take = min(avail, credits)
+        if take:
+            from .store.records import InsufficientBalance
+
+            try:
+                s.draw_down(BAL, BAL_RID, ["includedRemaining", "purchasedRemaining"], take, aid)
+            except InsufficientBalance:
+                pass
+    s.add_counter(BAL, BAL_RID, "used", credits, aid)
+    _ledger(aid, "consume", "credits", -credits, note=note or "metered")

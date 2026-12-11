@@ -313,6 +313,21 @@ async def _account_store_error(request: Request, exc: Exception):
                          "code": "store_unavailable"}, status_code=503)
 
 
+from ..entitlements import EntitlementError as _EntitlementError  # noqa: E402
+
+
+@app.exception_handler(_EntitlementError)
+async def _entitlement_error(request: Request, exc: Exception):
+    """Plan / quota / store failures from entitlements.py: 402 (not in plan, quota
+    exhausted), 402/403 (inactive account) or 503 (billing store unavailable). The
+    machine-readable reason is in ``code``."""
+    if getattr(exc, "status_code", 500) >= 500:
+        _log.error("entitlements store error on %s: %s", request.url.path, exc)
+    return JSONResponse({"detail": getattr(exc, "detail", "not allowed"), "code": getattr(exc, "code", "")},
+                        status_code=getattr(exc, "status_code", 402),
+                        headers={"X-AdPilot-Code": getattr(exc, "code", "")})
+
+
 # --------------------------------------------------------------------------- #
 # Per-request LLM configs and per-account generation rate limits
 # --------------------------------------------------------------------------- #
@@ -897,10 +912,31 @@ def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
     return BrandProfile(**data)
 
 
+def _check_brand_limit(request: Optional[Request], slug: Optional[str]) -> None:
+    """402 when adding a NEW brand would exceed the plan's brand count (plus any
+    extra-brand add-ons). Re-saving an existing slug is always allowed."""
+    from .. import accounts, entitlements as _ent
+
+    aid = accounts.current_account_id(getattr(getattr(request, "state", None), "user", None))
+    try:
+        own = {b.slug for b in get_store().list_brands(account_id=aid)}   # yaml seeds don't count
+    except Exception as e:
+        _log.error("brand count failed for %s: %s", aid, e)
+        raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
+    if slug and slug in own:
+        return
+    try:
+        _ent.check_brand_limit(aid, len(own))
+    except _ent.EntitlementError as e:
+        raise _ent.http_error(e) from None
+
+
 @app.post("/brands", response_model=BrandProfile)
-def create_brand(req: BrandUpsert):
+def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[assignment]
     """Add a project — from a URL (set extract=true to auto-fill) or fully manual
-    for projects without a website. Persists to the store."""
+    for projects without a website. Persists to the store. A new brand counts
+    against the plan's brand limit (checked before the site is fetched)."""
+    _check_brand_limit(request, slugify(req.slug) if req.slug else None)
     base = None
     if req.url and req.extract:
         from ..brand.extractor import extract_brand
@@ -923,6 +959,8 @@ def create_brand(req: BrandUpsert):
     # Re-adding an existing slug must NOT wipe its brand map / business details:
     # a fresh extract has empty targets, so carry the mapped data over.
     existing = load_brands().get(slug)
+    if not existing:
+        _check_brand_limit(request, slug)
     if existing:
         if not base.targets:
             base.targets = existing.targets
@@ -1009,11 +1047,17 @@ def generate(req: GenerateRequest, request: Request):
     if not b:
         raise HTTPException(404, f"unknown brand '{req.brand}'")
 
-    # Per-account: which image engine, whose keys (BYO), and the token meter.
+    # Per-account: which image engine, whose keys (BYO), and the credit meter.
+    from .. import entitlements as _ent
+
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
     img_engine = accounts.provider_for(acct, "image")           # house default: openai (GPT Image 2)
-    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
+    # BYO keys only count on plans that include BYO; otherwise the house keys run and
+    # the account pays credits (a saved key is ignored, not silently free).
+    byo = _ent.uses_byo(acct, img_engine)
+    plan_spec = _ent.plan(acct.get("plan"))
     router = _request_router(req.llm)  # per-request keys (validated), else account/stored/env chain
+    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
 
     # Prefer the BRAND MAP: a reviewed target already carries its own destination
     # URL, objective, voice, proof and language — so the ad links exactly where it
@@ -1063,136 +1107,170 @@ def generate(req: GenerateRequest, request: Request):
     # per-run ceiling (cost + ~15s each); extra variants get the branded graphic.
     from ..usage import add_usage, budget_images
 
+    from ..usage import NOMINAL_IMAGE_COST
+
     providers = []
     ai_budget = 0
-    cap_limited = False
+    cap_limited = False          # a spend ceiling (platform or account) stopped AI images
+    quota_limited = False        # the account ran out of credits / BYO allowance
+    res = None                   # the credit reservation for this run
     if req.want_images:
         try:
             providers = [p for p in get_image_providers(engine=img_engine) if p.name != "none"]
-            if providers:
-                want = max(1, req.n_variants) * max(1, len(req.platforms))
-                run_cap = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "6")))
-                ai_budget = min(want, run_cap)
-                monthly = budget_images(ai_budget)     # also cap by remaining monthly budget
-                if monthly < ai_budget:
-                    cap_limited = True
-                    ai_budget = monthly
-                # Trial accounts are HARD-capped at their remaining credits (3 images,
-                # no overage) — paid plans are unlimited and bill overage instead.
-                if accounts.hard_capped(acct):
-                    rem = accounts.remaining_credits(acct)
-                    if rem is not None and rem < ai_budget:
-                        cap_limited = True
-                        ai_budget = rem
         except Exception:
             providers = []
-
-    adset = AdSet(brand=b.slug, objective=objective)
-    tgt_label = target.get("label") if target else None
-    tgt_obj = target.get("objective") if target else objective.value
-    ai_made, ai_cost = 0, 0.0
-    for platform in req.platforms:
-        concepts = direct_campaign(
-            b, platform, objective, req.n_variants, lang,
-            category=cat, category_brief=cat_brief, target=target, router=router,
-        )
-        for concept in concepts:
-            extra = {
-                "source": concept["source"],
-                "angle": concept["angle"],
-                "funnel_role": concept["funnel_role"],
-                "format": concept.get("format"),
-                "overlay_lines": concept.get("overlay_lines"),
-                "scene": concept["scene"],
-                "language": lang,
-            }
-            if tgt_label:
-                extra["target"] = tgt_label
-            if cat:
-                extra["category"] = cat
-            if link:
-                extra["link"] = link
-            if concept.get("hashtags"):
-                extra["hashtags"] = concept["hashtags"]
-            if concept.get("llm_provider"):
-                extra["llm_provider"] = concept["llm_provider"]
-            c = AdCopy(
-                platform=platform, headline=concept["headline"],
-                primary_text=concept["primary_text"], description=concept["description"],
-                cta=concept["cta"], angle=concept["angle"], variant=concept["variant"],
-                language=lang, extra=extra,
-            )
-            # The gate: a wrong destination or wrong language is an automatic block.
-            verdict = gate(b, c, objective=tgt_obj, link=link, language=lang)
-            c.extra["qa"] = verdict["verdict"]
-            blocked = bool(verdict["blocks"])
-            if blocked:
-                c.extra["blocked"] = True
-                c.extra["blocks"] = verdict["blocks"]
-                c.extra["compliance_summary"] = "BLOCKED — " + "; ".join(verdict["blocks"])
-                # the offline writer only speaks English — tell the user why a
-                # non-English campaign got blocked and how to fix it.
-                if concept["source"] == "offline" and any("English" in x for x in verdict["blocks"]):
-                    c.extra["block_hint"] = (
-                        f"offline fallback writes English; add an LLM key to generate native '{lang}' copy")
-            elif verdict["issues"]:
-                c.extra["compliance"] = verdict["issues"]
-                c.extra["compliance_summary"] = summarize(verdict["issues"])
-            v = AdVariant(id=f"{b.slug}-{platform.value}-{concept['variant']}",
-                          platform=platform, objective=objective, ad_copy=c)
-            made_ai = False
-            # don't spend an AI image on a blocked creative — show it, flagged.
-            if providers and ai_budget > 0 and not blocked:
-                prompt = concept["image_prompt"]      # the director's bespoke scene
-                errs = []
-                for prov in providers:                # try each engine; first success wins
+        if providers:
+            want = max(1, req.n_variants) * max(1, len(req.platforms))
+            run_cap = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "6")))
+            ai_budget = min(want, run_cap)
+            try:
+                if not byo:
+                    # house-key money: the platform ceiling AND this account's spend cap
+                    ceiling = min(budget_images(ai_budget),
+                                  _ent.house_budget_units(acct["id"], ai_budget, NOMINAL_IMAGE_COST))
+                    if ceiling < ai_budget:
+                        cap_limited, ai_budget = True, ceiling
+                # Reserve BEFORE any provider is called (hard cap, fails closed). If the
+                # balance can't cover the whole run, take what is left; at zero the run
+                # still returns copy + free branded graphics.
+                if ai_budget > 0:
                     try:
-                        raw = prov.generate(prompt, 1024, 1536)      # portrait 4:5 scene
-                        if raw:
-                            # compose the branded layer (headline/logo/CTA/link) ONTO the photo
-                            c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
-                            c.extra["image_source"] = prov.name
-                            c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, "medium"), 3)
-                            made_ai = True
-                            ai_made += 1
-                            ai_cost += c.extra["image_cost_usd"]
-                            ai_budget -= 1
-                            break
-                    except Exception as e:
-                        errs.append(f"{prov.name}: {type(e).__name__}: {str(e)[:110]}")
-                if not made_ai and errs:
-                    c.extra["image_error"] = " | ".join(errs)
-            if not made_ai:
-                try:
-                    c.extra["image"] = render_creative(b, c, photo_bytes=None, size=CREATIVE_SIZE, link=link)
-                    c.extra.setdefault("image_source", "branded")
-                    c.extra.setdefault("image_cost_usd", 0.0)
-                    if cap_limited and providers:
-                        c.extra["image_note"] = "monthly spend cap reached — branded graphic used"
-                except Exception as e:
-                    c.extra["image_error"] = str(e)[:150]
-            # persist the composed image so the campaign keeps its picture in history
-            if c.extra.get("image"):
-                _saved = gallery.save(c.extra["image"])
-                if _saved:
-                    c.extra["image_id"], c.extra["image_url"] = _saved
-            adset.variants.append(v)
+                        res = _ent.reserve(acct["id"], "image", ai_budget, byo=byo,
+                                           meta={"route": "generate", "brand": b.slug})
+                    except _ent.QuotaExceeded:
+                        quota_limited = True
+                        left = _ent.available(acct["id"], byo=byo) or 0
+                        ai_budget = min(ai_budget, left)
+                        res = None
+                        if ai_budget > 0:
+                            try:
+                                res = _ent.reserve(acct["id"], "image", ai_budget, byo=byo,
+                                                   meta={"route": "generate", "brand": b.slug})
+                            except _ent.QuotaExceeded:
+                                ai_budget = 0
+            except _ent.EntitlementError as e:
+                _secrets.reset_key_overrides(_ov_token)
+                raise _ent.http_error(e) from None
 
-    # Record this month's AI spend, and persist a light copy of the campaign
-    # (image data stripped so the record stays small) for the dashboard history.
-    if ai_made:
+    try:
+        adset = AdSet(brand=b.slug, objective=objective)
+        tgt_label = target.get("label") if target else None
+        tgt_obj = target.get("objective") if target else objective.value
+        ai_made, ai_cost = 0, 0.0
+        for platform in req.platforms:
+            concepts = direct_campaign(
+                b, platform, objective, req.n_variants, lang,
+                category=cat, category_brief=cat_brief, target=target, router=router,
+            )
+            for concept in concepts:
+                extra = {
+                    "source": concept["source"],
+                    "angle": concept["angle"],
+                    "funnel_role": concept["funnel_role"],
+                    "format": concept.get("format"),
+                    "overlay_lines": concept.get("overlay_lines"),
+                    "scene": concept["scene"],
+                    "language": lang,
+                }
+                if tgt_label:
+                    extra["target"] = tgt_label
+                if cat:
+                    extra["category"] = cat
+                if link:
+                    extra["link"] = link
+                if concept.get("hashtags"):
+                    extra["hashtags"] = concept["hashtags"]
+                if concept.get("llm_provider"):
+                    extra["llm_provider"] = concept["llm_provider"]
+                c = AdCopy(
+                    platform=platform, headline=concept["headline"],
+                    primary_text=concept["primary_text"], description=concept["description"],
+                    cta=concept["cta"], angle=concept["angle"], variant=concept["variant"],
+                    language=lang, extra=extra,
+                )
+                # The gate: a wrong destination or wrong language is an automatic block.
+                verdict = gate(b, c, objective=tgt_obj, link=link, language=lang)
+                c.extra["qa"] = verdict["verdict"]
+                blocked = bool(verdict["blocks"])
+                if blocked:
+                    c.extra["blocked"] = True
+                    c.extra["blocks"] = verdict["blocks"]
+                    c.extra["compliance_summary"] = "BLOCKED — " + "; ".join(verdict["blocks"])
+                    # the offline writer only speaks English — tell the user why a
+                    # non-English campaign got blocked and how to fix it.
+                    if concept["source"] == "offline" and any("English" in x for x in verdict["blocks"]):
+                        c.extra["block_hint"] = (
+                            f"offline fallback writes English; add an LLM key to generate native '{lang}' copy")
+                elif verdict["issues"]:
+                    c.extra["compliance"] = verdict["issues"]
+                    c.extra["compliance_summary"] = summarize(verdict["issues"])
+                v = AdVariant(id=f"{b.slug}-{platform.value}-{concept['variant']}",
+                              platform=platform, objective=objective, ad_copy=c)
+                made_ai = False
+                # don't spend an AI image on a blocked creative — show it, flagged.
+                if providers and ai_budget > 0 and not blocked:
+                    prompt = concept["image_prompt"]      # the director's bespoke scene
+                    errs = []
+                    for prov in providers:                # try each engine; first success wins
+                        try:
+                            raw = prov.generate(prompt, 1024, 1536)      # portrait 4:5 scene
+                            if raw:
+                                # compose the branded layer (headline/logo/CTA/link) ONTO the photo
+                                c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
+                                c.extra["image_source"] = prov.name
+                                c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, "medium"), 3)
+                                made_ai = True
+                                ai_made += 1
+                                ai_cost += c.extra["image_cost_usd"]
+                                ai_budget -= 1
+                                break
+                        except Exception as e:
+                            errs.append(f"{prov.name}: {type(e).__name__}: {str(e)[:110]}")
+                    if not made_ai and errs:
+                        c.extra["image_error"] = " | ".join(errs)
+                if not made_ai:
+                    try:
+                        c.extra["image"] = render_creative(b, c, photo_bytes=None, size=CREATIVE_SIZE, link=link)
+                        c.extra.setdefault("image_source", "branded")
+                        c.extra.setdefault("image_cost_usd", 0.0)
+                        if quota_limited and providers:
+                            c.extra["image_note"] = "out of credits — branded graphic used"
+                        elif cap_limited and providers:
+                            c.extra["image_note"] = "spend cap reached — branded graphic used"
+                    except Exception as e:
+                        c.extra["image_error"] = str(e)[:150]
+                # persist the composed image so the campaign keeps its picture in history
+                if c.extra.get("image"):
+                    _saved = gallery.save(c.extra["image"])
+                    if _saved:
+                        c.extra["image_id"], c.extra["image_url"] = _saved
+                adset.variants.append(v)
+    except BaseException:
+        _ent.release(res, note="generation failed")
+        _secrets.reset_key_overrides(_ov_token)
+        raise
+
+    # Bill what was produced: commit the reservation for the AI photos actually made
+    # (the unused part is refunded; copy and branded graphics are free). House-key
+    # spend counts against the platform ceiling and the account's spend cap; BYO
+    # spend is the customer's own and counts against neither.
+    adset_credits = 0
+    if res is not None:
+        try:
+            _ent.commit(res, used_units=ai_made, ref=f"generate:{b.slug}")
+            adset_credits = 0 if res.byo else int(round(res.per_unit * ai_made))
+        except Exception as e:
+            _log.error("credit commit failed for %s: %s", acct["id"], e)
+    if ai_made and not byo:
         try:
             add_usage(ai_cost, ai_made)
         except Exception:
             pass
-    # Meter credits against the account: 1 credit per AI photo actually produced
-    # (copy is bundled/free). A branded-graphic fallback made no AI image -> 0.
+        _ent.record_house_spend(acct["id"], ai_cost)
     try:
-        credits = billing.op_credits("image", n=ai_made)
-        acct_usage = accounts.meter(acct["id"], credits, note=f"generate {b.slug}")
-        adset_credits = credits
+        acct_usage = accounts.usage(acct["id"])
     except Exception:
-        acct_usage, adset_credits = None, 0
+        acct_usage = None
     try:
         light = adset.model_copy(deep=True)
         for _v in light.variants:
@@ -1226,6 +1304,7 @@ def generate(req: GenerateRequest, request: Request):
     if acct_usage is not None:
         adset.meta = {**(getattr(adset, "meta", None) or {}),
                       "credits_used": adset_credits,
+                      "byo": byo,
                       "credits_eur": billing.credits_to_eur(adset_credits, billed=True),
                       "account_usage": _alias_account(acct_usage)}
     # keep real engine names out of the response the browser receives
@@ -1250,13 +1329,23 @@ def video(req: VideoRequest, request: Request):
     if not b:
         raise HTTPException(404, f"unknown brand '{req.brand}'")
 
+    from .. import entitlements as _ent
+
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
-    # Trial accounts can't generate video (3 images, no video) — hard block.
-    if not accounts.video_allowed(acct):
-        raise HTTPException(402, "Video isn't available on the trial — upgrade to a paid plan to generate video spots.")
     vid_engine = accounts.provider_for(acct, "video")           # house default: kling
-    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
     router = _request_router(req.llm)
+    # Reserve the spot's credits BEFORE any work. The rendered MP4 is the template
+    # render (Pillow + ffmpeg, no paid video model), priced at the "draft" weight per
+    # 15s block. Plans without video (Free) get 402 here; an empty balance 402; a
+    # billing-store failure 503 — nothing is spent in any of those cases.
+    dur = int(req.duration or _ent.VIDEO_BLOCK_SECONDS)
+    try:
+        res = _ent.reserve(acct["id"], "video", 1, quality="draft", duration_s=dur,
+                           meta={"route": "video", "brand": b.slug})
+    except _ent.EntitlementError as e:
+        raise _ent.http_error(e) from None
+    plan_spec = _ent.plan(acct.get("plan"))
+    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
 
     from ..brand.intelligence import find_target
 
@@ -1269,18 +1358,14 @@ def video(req: VideoRequest, request: Request):
         )
     except Exception as e:
         _secrets.reset_key_overrides(_ov_token)
+        _ent.release(res, note="video direction failed")
         raise HTTPException(400, f"video direction failed: {e}")
-    # meter the spot against the account: a 15s video = billing.VIDEO_CREDITS credits
-    try:
-        vcr = billing.op_credits("video", n=1)
-        usage = accounts.meter(acct["id"], vcr, note=f"video {b.slug}")
-        spec["engine"] = vid_engine
-        spec["credits_used"] = vcr
-        spec["credits_eur"] = billing.credits_to_eur(vcr, billed=True)
-        spec["account_usage"] = usage
-    except Exception:
-        pass
+    except BaseException:
+        _secrets.reset_key_overrides(_ov_token)
+        _ent.release(res, note="video direction failed")
+        raise
     _secrets.reset_key_overrides(_ov_token)
+    spec["engine"] = vid_engine
 
     # Render a REAL MP4 spot — Pillow scenes + bundled ffmpeg (no browser), fast and
     # synchronous — store it durably, and hand back a same-origin URL the studio plays.
@@ -1311,6 +1396,19 @@ def video(req: VideoRequest, request: Request):
     except Exception as e:
         _log.warning("video render failed: %s", e, exc_info=True)
         spec["render_error"] = str(e)[:200]
+    # Bill only a stored MP4; a failed render is refunded in full.
+    if spec.get("video_id"):
+        _ent.commit(res, ref=f"video:{spec['video_id']}")
+        vcr = res.credits
+    else:
+        _ent.release(res, note="video render failed")
+        vcr = 0
+    spec["credits_used"] = vcr
+    spec["credits_eur"] = billing.credits_to_eur(vcr, billed=True)
+    try:
+        spec["account_usage"] = accounts.usage(acct["id"])
+    except Exception:
+        pass
     return spec
 
 
@@ -1526,7 +1624,8 @@ def publish_run_due(request: Request):
 @app.get("/costs")
 def costs():
     """What a picture and a video cost — in credits and EUR. The credit price is
-    what drives billing (1 credit = 1 image, a 15s video = 50 credits); raw
+    what drives billing (entitlements.CREDIT_WEIGHTS: a standard image = 1 credit,
+    a standard 15s video = 55, a draft/template 15s video = 25, copy is free); raw
     provider list prices are shown for reference."""
     from .. import billing
     from ..providers.images import IMAGE_COSTS
@@ -1542,6 +1641,7 @@ def costs():
                           "our_cost_eur": round(billing.credits_to_eur(vid_c, billed=False), 2),
                           "customer_eur": round(billing.credits_to_eur(vid_c, billed=True), 2)},
             "credit_cost_eur": billing.COST_PER_CREDIT_EUR,
+            "weights": billing.CREDIT_WEIGHTS,
         },
         "image_per_image_usd": {k: v for k, v in IMAGE_COSTS.items() if k != "none"},
         "video_per_15s_clip_usd": {"kling-3.0-1080p-audio": 2.52, "kling-3.0-720p-audio": 1.89, "seedance-2.5": 5.18},
@@ -1703,13 +1803,15 @@ def account_topup(payload: dict, request: Request):
 def account_members(request: Request):
     """This account's team (owner + members) with roles & permissions, plus the plan's
     seat budget. Viewable by any signed-in account user; only members.manage changes it."""
-    from .. import accounts, billing
+    from .. import accounts
     from ..users import list_users, public as _pub
 
     aid = accounts.current_account_id(getattr(request.state, "user", None))
     members = [_pub(u) for u in list_users(account_id=aid)]
-    plan = (accounts.get_or_create(aid) or {}).get("plan")
-    seats = int((billing.PLANS.get(plan) or {}).get("seats", 1))
+    from .. import entitlements as _ent
+
+    plan = _ent.canonical_plan((accounts.get_or_create(aid) or {}).get("plan"))
+    seats = _ent.seat_limit(aid)
     return {"account": aid, "plan": plan, "seats": seats, "seats_used": len(members),
             "team_enabled": seats != 1, "permissions": list(auth.PERMISSIONS), "members": members}
 
@@ -1721,16 +1823,19 @@ def account_add_member(payload: dict, request: Request):
     import time
     import uuid
 
-    from .. import accounts, billing
+    from .. import accounts
     from ..users import get_user, list_users, public as _pub, save_user
 
+    from .. import entitlements as _ent
+
     aid = accounts.current_account_id(getattr(request.state, "user", None))
-    plan = (accounts.get_or_create(aid) or {}).get("plan")
-    seats = int((billing.PLANS.get(plan) or {}).get("seats", 1))
-    if seats == 1:
-        raise HTTPException(402, "team members need a Growth plan or higher — upgrade to add seats")
-    if seats != -1 and len(list_users(account_id=aid)) >= seats:
-        raise HTTPException(402, f"your plan allows {seats} seats — upgrade to add more")
+    try:
+        seats = _ent.seat_limit(aid)
+        if seats == 1:
+            raise HTTPException(402, "team members need a Business plan or higher, or an extra seat")
+        _ent.check_seat_limit(aid, len(list_users(account_id=aid)))
+    except _ent.EntitlementError as e:
+        raise _ent.http_error(e) from None
     email = ((payload or {}).get("email") or "").strip().lower()
     if "@" not in email or len(email) < 5:
         raise HTTPException(400, "enter a valid email")
@@ -1952,16 +2057,29 @@ def launch(req: LaunchRequest, request: Request):
     /generate and /video: rate limit, the trial's no-video rule, BYO key overrides and
     credit metering (template images are free like the branded fallback; each
     rendered video costs a video's credits)."""
-    from .. import accounts, billing, secrets as _secrets
+    from .. import accounts, secrets as _secrets
     from ..autopilot import Autopilot
+
+    from .. import entitlements as _ent
+    from ..models import Platform
 
     _account_rate_limit(request, "launch")
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
-    if req.want_video and not accounts.video_allowed(acct):
-        raise HTTPException(402, "Video isn't available on the trial — upgrade to a paid plan to generate video spots.")
     router = _request_router(req.llm, none_if_absent=True)
+    # At most one template video per channel is rendered: reserve that many "draft"
+    # spots up front (402 without video in the plan / not enough credits, 503 if the
+    # billing store is down), commit the number actually rendered, release on failure.
+    res = None
+    if req.want_video:
+        n_channels = len(req.platforms) if req.platforms else len(list(Platform))
+        try:
+            res = _ent.reserve(acct["id"], "video", n_channels, quality="draft",
+                               meta={"route": "autopilot/launch", "brand": req.brand})
+        except _ent.EntitlementError as e:
+            raise _ent.http_error(e) from None
     ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token, llm=router)
-    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
+    plan_spec = _ent.plan(acct.get("plan"))
+    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
     try:
         results = ap.launch(
             req.brand, req.objective, req.daily_budget, platforms=req.platforms,
@@ -1969,13 +2087,23 @@ def launch(req: LaunchRequest, request: Request):
             want_images=req.want_images, want_video=req.want_video,
         )
     except Exception as e:
+        _ent.release(res, note="autopilot launch failed")
         raise HTTPException(400, str(e))
+    except BaseException:
+        _ent.release(res, note="autopilot launch failed")
+        raise
     finally:
         _secrets.reset_key_overrides(_ov_token)
     videos = sum(1 for r in results for v in r["adset"].variants
                  for cr in (v.creatives or []) if getattr(cr, "video_path", None))
-    credits = billing.op_credits("video", n=videos) if videos else 0
-    usage = accounts.meter(acct["id"], credits, note=f"autopilot {req.brand}") if credits else None
+    credits = 0
+    if res is not None:
+        _ent.commit(res, used_units=min(videos, res.units), ref=f"autopilot:{req.brand}")
+        credits = int(round(res.per_unit * min(videos, res.units)))
+    try:
+        usage = accounts.usage(acct["id"]) if res is not None else None
+    except Exception:
+        usage = None
     return {
         "brand": req.brand,
         "dry_run": req.dry_run,
@@ -2066,7 +2194,7 @@ def admin_overview(request: Request):
     for a in accts:
         plan = a.get("plan", "trial")
         plan_dist[plan] = plan_dist.get(plan, 0) + 1
-        mrr += float((_bill.PLANS.get(plan) or {}).get("price_net_eur", 0) or 0)
+        mrr += float((_bill.PLANS.get(_bill.canonical_plan(plan)) or {}).get("price_net_eur", 0) or 0)
         c = a.get("credits") or {}
         inc += max(0, int(c.get("included", 0)))
         used += int(c.get("used", 0))
@@ -2200,9 +2328,12 @@ def admin_set_account_plan(aid: str, payload: dict, request: Request):
     """Admin override of an account's plan (renew / move tier)."""
     from .. import accounts as _acc, billing
 
-    plan = (payload or {}).get("plan")
-    if plan not in billing.PLANS:
-        raise HTTPException(400, f"unknown plan '{plan}'")
+    from .. import entitlements as _ent
+
+    raw = str((payload or {}).get("plan") or "").strip().lower()
+    plan = _ent.canonical_plan(raw) if (raw in billing.PLANS or raw in _ent.PLAN_ALIASES) else None
+    if not plan:
+        raise HTTPException(400, f"unknown plan '{raw[:40]}'")
     if not _acc.get_tenant(aid):
         raise HTTPException(404, "account not found")
     return {"ok": True, "account": _acc.public(_acc.set_plan(aid, plan))}

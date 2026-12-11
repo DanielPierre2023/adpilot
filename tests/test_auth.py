@@ -84,7 +84,7 @@ def test_signup_first_admin_then_account_owner(store):
     owner = auth.signup("cust@x.com", "password2", "Cust")
     assert owner["platformAdmin"] is False and owner["role"] == "owner" and owner["accountId"]
     assert accounts.get_tenant(owner["accountId"])["ownerUserId"] == owner["id"]
-    assert accounts.get_or_create(owner["accountId"])["plan"] == "trial"
+    assert accounts.get_or_create(owner["accountId"])["plan"] == "free"
     with pytest.raises(auth.AuthError):
         auth.signup("admin@x.com", "password3")        # duplicate email
     with pytest.raises(auth.AuthError):
