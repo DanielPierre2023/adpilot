@@ -432,7 +432,13 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 - Calendar: `GET /publish/posts?start=&end=`, `PATCH` (reschedule), `DELETE`
   (removes a Facebook-scheduled post remotely first), `POST .../retry`.
 - Studio UI: `static/ext/40-publish.js` (Publish sheet, Calendar view, Publishing
-  connections panel). `window.AdPilotPublish.open(ctx)` opens the sheet.
+  connections panel). `window.AdPilotPublish.open(ctx)` opens the sheet;
+  `window.AdPilotPublish.publishAll({brand, variants})` is the results bar's one-click
+  **Publish all** (R3: generate, then one click). It posts every variant to
+  `POST /publish/all` with no mode or confirm step and shows a toast with the summary,
+  **Undo** (`DELETE /publish/groups/{id}`) and **View calendar**. With no usable
+  account it opens Settings at the connections panel instead. **More options** next to
+  it opens the full sheet.
 - `POST /publish/all` (R3, one click) takes the generated variants
   (`{platform, caption, media, link, format}`) and schedules each one to every usable
   destination of its own network (`meta` -> Facebook Page + Instagram, `facebook` ->

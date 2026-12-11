@@ -43,7 +43,25 @@
       'pub.connectedOk': 'Accounts connected', 'pub.connectFailed': 'Connecting did not complete. Please try again.',
       'pub.confirmDisconnect': 'Disconnect this account? Posts scheduled to it will wait until you reconnect.',
       'pub.saved': 'Saved', 'pub.attempts': 'Attempts', 'pub.noConn': 'No accounts connected yet.',
-      'pub.videoCaption': 'Write a caption for the video', 'pub.queued': 'Queued: it will go out within a minute.'
+      'pub.videoCaption': 'Write a caption for the video', 'pub.queued': 'Queued: it will go out within a minute.',
+      'pub.connectFirst': 'Connect a social account first: your posts go out there.',
+      'pub.allDone.one': '{n} post scheduled, first at {first}.',
+      'pub.allDone.few': '{n} posts scheduled, first at {first}.',
+      'pub.allDone.other': '{n} posts scheduled, first at {first}.',
+      'pub.allHeld.one': '{n} post sent to the client for approval.',
+      'pub.allHeld.few': '{n} posts sent to the client for approval.',
+      'pub.allHeld.other': '{n} posts sent to the client for approval.',
+      'pub.allLimited.one': '{n} more did not fit your plan’s publishing limit.',
+      'pub.allLimited.few': '{n} more did not fit your plan’s publishing limit.',
+      'pub.allLimited.other': '{n} more did not fit your plan’s publishing limit.',
+      'pub.allSkipped.one': '{n} variant has no connected account for its network.',
+      'pub.allSkipped.few': '{n} variants have no connected account for their network.',
+      'pub.allSkipped.other': '{n} variants have no connected account for their network.',
+      'pub.undo': 'Undo', 'pub.undone': 'Cancelled: nothing will be posted.',
+      'pub.undoneKept.one': 'Cancelled {canceled}; {n} post was already live and stays.',
+      'pub.undoneKept.few': 'Cancelled {canceled}; {n} posts were already live and stay.',
+      'pub.undoneKept.other': 'Cancelled {canceled}; {n} posts were already live and stay.',
+      'pub.viewCalendar': 'View calendar', 'pub.failed': 'Publishing failed. Please try again.'
     },
     ro: {
       'pub.publish': 'Publică', 'pub.destinations': 'Destinații',
@@ -79,7 +97,25 @@
       'pub.connectedOk': 'Conturi conectate', 'pub.connectFailed': 'Conectarea nu s-a încheiat. Încearcă din nou.',
       'pub.confirmDisconnect': 'Deconectezi acest cont? Postările programate pe el vor aștepta până te reconectezi.',
       'pub.saved': 'Salvat', 'pub.attempts': 'Încercări', 'pub.noConn': 'Niciun cont conectat încă.',
-      'pub.videoCaption': 'Scrie un text pentru video', 'pub.queued': 'În coadă: pleacă în cel mult un minut.'
+      'pub.videoCaption': 'Scrie un text pentru video', 'pub.queued': 'În coadă: pleacă în cel mult un minut.',
+      'pub.connectFirst': 'Conectează mai întâi un cont social: acolo pleacă postările.',
+      'pub.allDone.one': '{n} postare programată, prima la {first}.',
+      'pub.allDone.few': '{n} postări programate, prima la {first}.',
+      'pub.allDone.other': '{n} de postări programate, prima la {first}.',
+      'pub.allHeld.one': '{n} postare trimisă clientului spre aprobare.',
+      'pub.allHeld.few': '{n} postări trimise clientului spre aprobare.',
+      'pub.allHeld.other': '{n} de postări trimise clientului spre aprobare.',
+      'pub.allLimited.one': 'Încă {n} nu a încăput în limita de publicare a planului.',
+      'pub.allLimited.few': 'Încă {n} nu au încăput în limita de publicare a planului.',
+      'pub.allLimited.other': 'Încă {n} nu au încăput în limita de publicare a planului.',
+      'pub.allSkipped.one': '{n} variantă nu are un cont conectat pentru rețeaua ei.',
+      'pub.allSkipped.few': '{n} variante nu au un cont conectat pentru rețeaua lor.',
+      'pub.allSkipped.other': '{n} de variante nu au un cont conectat pentru rețeaua lor.',
+      'pub.undo': 'Anulează', 'pub.undone': 'Anulat: nu se va posta nimic.',
+      'pub.undoneKept.one': 'Anulate: {canceled}; {n} postare era deja publicată și rămâne.',
+      'pub.undoneKept.few': 'Anulate: {canceled}; {n} postări erau deja publicate și rămân.',
+      'pub.undoneKept.other': 'Anulate: {canceled}; {n} de postări erau deja publicate și rămân.',
+      'pub.viewCalendar': 'Vezi calendarul', 'pub.failed': 'Publicarea a eșuat. Încearcă din nou.'
     },
     el: {
       'pub.publish': 'Δημοσίευση', 'pub.destinations': 'Προορισμοί',
@@ -115,7 +151,25 @@
       'pub.connectedOk': 'Οι λογαριασμοί συνδέθηκαν', 'pub.connectFailed': 'Η σύνδεση δεν ολοκληρώθηκε. Δοκίμασε ξανά.',
       'pub.confirmDisconnect': 'Αποσύνδεση αυτού του λογαριασμού; Οι προγραμματισμένες αναρτήσεις θα περιμένουν μέχρι να συνδεθείς ξανά.',
       'pub.saved': 'Αποθηκεύτηκε', 'pub.attempts': 'Προσπάθειες', 'pub.noConn': 'Δεν υπάρχουν ακόμη συνδεδεμένοι λογαριασμοί.',
-      'pub.videoCaption': 'Γράψε κείμενο για το βίντεο', 'pub.queued': 'Στην ουρά: θα δημοσιευτεί μέσα σε ένα λεπτό.'
+      'pub.videoCaption': 'Γράψε κείμενο για το βίντεο', 'pub.queued': 'Στην ουρά: θα δημοσιευτεί μέσα σε ένα λεπτό.',
+      'pub.connectFirst': 'Σύνδεσε πρώτα έναν λογαριασμό κοινωνικού δικτύου: εκεί θα δημοσιευτούν οι αναρτήσεις.',
+      'pub.allDone.one': '{n} ανάρτηση προγραμματίστηκε, πρώτη στις {first}.',
+      'pub.allDone.few': '{n} αναρτήσεις προγραμματίστηκαν, πρώτη στις {first}.',
+      'pub.allDone.other': '{n} αναρτήσεις προγραμματίστηκαν, πρώτη στις {first}.',
+      'pub.allHeld.one': '{n} ανάρτηση στάλθηκε στον πελάτη για έγκριση.',
+      'pub.allHeld.few': '{n} αναρτήσεις στάλθηκαν στον πελάτη για έγκριση.',
+      'pub.allHeld.other': '{n} αναρτήσεις στάλθηκαν στον πελάτη για έγκριση.',
+      'pub.allLimited.one': 'Ακόμη {n} δεν χώρεσε στο όριο δημοσιεύσεων του πακέτου σου.',
+      'pub.allLimited.few': 'Ακόμη {n} δεν χώρεσαν στο όριο δημοσιεύσεων του πακέτου σου.',
+      'pub.allLimited.other': 'Ακόμη {n} δεν χώρεσαν στο όριο δημοσιεύσεων του πακέτου σου.',
+      'pub.allSkipped.one': '{n} παραλλαγή δεν έχει συνδεδεμένο λογαριασμό για το δίκτυό της.',
+      'pub.allSkipped.few': '{n} παραλλαγές δεν έχουν συνδεδεμένο λογαριασμό για το δίκτυό τους.',
+      'pub.allSkipped.other': '{n} παραλλαγές δεν έχουν συνδεδεμένο λογαριασμό για το δίκτυό τους.',
+      'pub.undo': 'Αναίρεση', 'pub.undone': 'Ακυρώθηκε: δεν θα δημοσιευτεί τίποτα.',
+      'pub.undoneKept.one': 'Ακυρώθηκαν {canceled}· {n} ανάρτηση είχε ήδη δημοσιευτεί και μένει.',
+      'pub.undoneKept.few': 'Ακυρώθηκαν {canceled}· {n} αναρτήσεις είχαν ήδη δημοσιευτεί και μένουν.',
+      'pub.undoneKept.other': 'Ακυρώθηκαν {canceled}· {n} αναρτήσεις είχαν ήδη δημοσιευτεί και μένουν.',
+      'pub.viewCalendar': 'Προβολή ημερολογίου', 'pub.failed': 'Η δημοσίευση απέτυχε. Δοκίμασε ξανά.'
     },
     fr: {
       'pub.publish': 'Publier', 'pub.destinations': 'Destinations',
@@ -151,7 +205,25 @@
       'pub.connectedOk': 'Comptes connectés', 'pub.connectFailed': 'La connexion n’a pas abouti. Réessayez.',
       'pub.confirmDisconnect': 'Déconnecter ce compte ? Les publications programmées attendront votre reconnexion.',
       'pub.saved': 'Enregistré', 'pub.attempts': 'Tentatives', 'pub.noConn': 'Aucun compte connecté pour l’instant.',
-      'pub.videoCaption': 'Écrivez un texte pour la vidéo', 'pub.queued': 'En file : elle partira dans la minute.'
+      'pub.videoCaption': 'Écrivez un texte pour la vidéo', 'pub.queued': 'En file : elle partira dans la minute.',
+      'pub.connectFirst': 'Connectez d’abord un compte social : vos publications partiront là.',
+      'pub.allDone.one': '{n} publication programmée, la première à {first}.',
+      'pub.allDone.few': '{n} publications programmées, la première à {first}.',
+      'pub.allDone.other': '{n} publications programmées, la première à {first}.',
+      'pub.allHeld.one': '{n} publication envoyée au client pour approbation.',
+      'pub.allHeld.few': '{n} publications envoyées au client pour approbation.',
+      'pub.allHeld.other': '{n} publications envoyées au client pour approbation.',
+      'pub.allLimited.one': '{n} de plus ne tenait pas dans la limite de publication de votre offre.',
+      'pub.allLimited.few': '{n} de plus ne tenaient pas dans la limite de publication de votre offre.',
+      'pub.allLimited.other': '{n} de plus ne tenaient pas dans la limite de publication de votre offre.',
+      'pub.allSkipped.one': '{n} variante n’a pas de compte connecté pour son réseau.',
+      'pub.allSkipped.few': '{n} variantes n’ont pas de compte connecté pour leur réseau.',
+      'pub.allSkipped.other': '{n} variantes n’ont pas de compte connecté pour leur réseau.',
+      'pub.undo': 'Annuler', 'pub.undone': 'Annulé : rien ne sera publié.',
+      'pub.undoneKept.one': '{canceled} annulée(s) ; {n} publication était déjà en ligne et reste.',
+      'pub.undoneKept.few': '{canceled} annulée(s) ; {n} publications étaient déjà en ligne et restent.',
+      'pub.undoneKept.other': '{canceled} annulée(s) ; {n} publications étaient déjà en ligne et restent.',
+      'pub.viewCalendar': 'Voir le calendrier', 'pub.failed': 'La publication a échoué. Réessayez.'
     },
     de: {
       'pub.publish': 'Veröffentlichen', 'pub.destinations': 'Ziele',
@@ -187,7 +259,25 @@
       'pub.connectedOk': 'Konten verbunden', 'pub.connectFailed': 'Die Verbindung wurde nicht abgeschlossen. Bitte erneut versuchen.',
       'pub.confirmDisconnect': 'Dieses Konto trennen? Geplante Beiträge warten, bis du es neu verbindest.',
       'pub.saved': 'Gespeichert', 'pub.attempts': 'Versuche', 'pub.noConn': 'Noch keine Konten verbunden.',
-      'pub.videoCaption': 'Schreibe einen Text für das Video', 'pub.queued': 'In der Warteschlange: geht innerhalb einer Minute raus.'
+      'pub.videoCaption': 'Schreibe einen Text für das Video', 'pub.queued': 'In der Warteschlange: geht innerhalb einer Minute raus.',
+      'pub.connectFirst': 'Verbinde zuerst ein Social-Media-Konto: Dort erscheinen deine Beiträge.',
+      'pub.allDone.one': '{n} Beitrag geplant, der erste um {first}.',
+      'pub.allDone.few': '{n} Beiträge geplant, der erste um {first}.',
+      'pub.allDone.other': '{n} Beiträge geplant, der erste um {first}.',
+      'pub.allHeld.one': '{n} Beitrag wurde dem Kunden zur Freigabe gesendet.',
+      'pub.allHeld.few': '{n} Beiträge wurden dem Kunden zur Freigabe gesendet.',
+      'pub.allHeld.other': '{n} Beiträge wurden dem Kunden zur Freigabe gesendet.',
+      'pub.allLimited.one': '{n} weiterer passte nicht mehr in das Veröffentlichungslimit deines Tarifs.',
+      'pub.allLimited.few': '{n} weitere passten nicht mehr in das Veröffentlichungslimit deines Tarifs.',
+      'pub.allLimited.other': '{n} weitere passten nicht mehr in das Veröffentlichungslimit deines Tarifs.',
+      'pub.allSkipped.one': '{n} Variante hat kein verbundenes Konto für ihr Netzwerk.',
+      'pub.allSkipped.few': '{n} Varianten haben kein verbundenes Konto für ihr Netzwerk.',
+      'pub.allSkipped.other': '{n} Varianten haben kein verbundenes Konto für ihr Netzwerk.',
+      'pub.undo': 'Rückgängig', 'pub.undone': 'Abgebrochen: Es wird nichts veröffentlicht.',
+      'pub.undoneKept.one': '{canceled} abgebrochen; {n} Beitrag war schon live und bleibt.',
+      'pub.undoneKept.few': '{canceled} abgebrochen; {n} Beiträge waren schon live und bleiben.',
+      'pub.undoneKept.other': '{canceled} abgebrochen; {n} Beiträge waren schon live und bleiben.',
+      'pub.viewCalendar': 'Kalender ansehen', 'pub.failed': 'Veröffentlichen fehlgeschlagen. Bitte erneut versuchen.'
     }
   };
   Object.keys(L).forEach(function (lang) { if (AP.i18n && AP.i18n.add) AP.i18n.add(lang, L[lang]); });
@@ -393,6 +483,12 @@
     '.appub-conn summary{cursor:pointer;color:var(--muted);font-size:12.5px}' +
     '.appub-conn label{display:inline-flex;gap:6px;align-items:center;margin:6px 12px 0 0;font-size:13px}' +
     '.btn.sm{padding:6px 11px;font-size:12.5px}' +
+    '.appub-toast{flex-wrap:wrap;align-items:flex-start}' +
+    '.appub-toast .appub-tmsg{flex:1 1 220px;min-width:0;line-height:1.4}' +
+    '.appub-toast .appub-tmsg small{display:block;opacity:.8;margin-top:3px}' +
+    '.appub-toast .appub-tacts{display:flex;gap:6px;flex-wrap:wrap}' +
+    '.appub-toast .appub-tacts button{min-height:44px;min-width:44px;padding:6px 12px;font-family:var(--fm);font-size:12px;letter-spacing:.02em}' +
+    '.appub-toast .appub-tacts .appub-undo{background:var(--accent,#0E7C86)}' +
     '@media (max-width:640px){' +
     '.appub-ov{padding:0;align-items:stretch}' +
     '.appub-sheet{border-radius:0;max-height:100vh;height:100%}' +
@@ -999,5 +1095,96 @@
     }
   } catch (_) {}
 
-  W.AdPilotPublish = Object.freeze({ open: openSheet, openCalendar: function () { if (W.switchView) W.switchView('ext-calendar'); }, util: util });
+  // ------------------------------------------- one click: "Publish all" (R3) --
+  // Every generated variant goes to every connected destination of its own network at
+  // the server's smart default times (POST /publish/all, rule in publish/slots.py). No
+  // mode or confirm step: the toast that follows carries Undo (cancels the batch) and a
+  // link to the calendar. Nothing connected yet -> the connect flow instead.
+  function tv(k, vars) {
+    var s = AP.t ? AP.t(k, vars) : k;
+    return String(s).replace(/\{(\w+)\}/g, function (m, n) { return vars && vars[n] != null ? String(vars[n]) : m; });
+  }
+  function plural(base, n, vars) {
+    var form = 'other';
+    try { form = new Intl.PluralRules((AP.i18n && AP.i18n.locale && AP.i18n.locale()) || 'en').select(Number(n) || 0); } catch (_) {}
+    var k = base + '.' + form;
+    if (!AP.t || AP.t(k) === k) k = base + '.other';
+    return tv(k, Object.assign({ n: n }, vars || {}));
+  }
+  function openCalendar() { if (W.switchView) W.switchView('ext-calendar'); }
+  function openConnect() {
+    AP.toast(t('pub.connectFirst'));
+    if (W.switchView) W.switchView('settings');
+    setTimeout(function () {
+      var el = document.querySelector('#ext-set-publish-connections') || document.querySelector('#ext-set-networks');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var b = el && el.querySelector && el.querySelector('button');
+      if (b && b.focus) b.focus();
+    }, 60);
+  }
+  function batchMessage(res) {
+    var sm = (res && res.summary) || {};
+    var n = sm.count || ((res && res.posts) || []).length;
+    var main = res && res.held_for_approval ? plural('pub.allHeld', n)
+      : plural('pub.allDone', n, { first: fmtTime(sm.first) });
+    var notes = [];
+    var nets = Object.keys(sm.networks || {}).map(function (p) { return netInfo(p, state.labels).label + ' ' + sm.networks[p]; });
+    if (nets.length) notes.push(nets.join(' · '));
+    if (sm.limited_by_quota) notes.push(plural('pub.allLimited', sm.limited_by_quota));
+    if ((sm.skipped || []).length) notes.push(plural('pub.allSkipped', sm.skipped.length));
+    return { main: main, notes: notes };
+  }
+  function batchToast(res) {
+    var host = document.querySelector('#toasts') || document.body;
+    var m = batchMessage(res);
+    var box = h('div', { cls: 'toast appub-toast', role: 'status', 'aria-live': 'polite' });
+    var msg = h('div', { cls: 'appub-tmsg' }, [h('span', { text: m.main })]);
+    m.notes.forEach(function (x) { msg.appendChild(h('small', { text: x })); });
+    var timer = null;
+    function dismiss() { if (timer) clearTimeout(timer); if (box.parentNode) box.parentNode.removeChild(box); }
+    var undo = h('button', { cls: 'appub-undo', type: 'button', text: t('pub.undo'), onclick: function () {
+      undo.disabled = true;
+      api('/publish/groups/' + encodeURIComponent(res.group_id), { method: 'DELETE' }).then(function (r) {
+        dismiss();
+        AP.toast(r && r.kept ? plural('pub.undoneKept', r.kept, { canceled: r.canceled || 0 }) : t('pub.undone'));
+      }, function () { undo.disabled = false; });
+    } });
+    var acts = h('div', { cls: 'appub-tacts' }, [
+      undo,
+      h('button', { type: 'button', text: t('pub.viewCalendar'), onclick: function () { dismiss(); openCalendar(); } }),
+      h('button', { type: 'button', text: '×', 'aria-label': t('pub.close'), onclick: dismiss })]);
+    box.appendChild(msg); box.appendChild(acts);
+    host.appendChild(box);
+    timer = setTimeout(dismiss, 15000);          // Undo stays possible later from the calendar
+    return box;
+  }
+  var allBusy = false;
+  function publishAll(ctx) {
+    ctx = ctx || {};
+    var brand = ctx.brand || brandNow();
+    var vs = (ctx.variants || []).slice(0, 60);
+    if (!brand || !brand.slug) { AP.toast(t('pub.noDest'), true); return Promise.resolve(null); }
+    if (!vs.length || allBusy) return Promise.resolve(null);
+    allBusy = true;
+    return Promise.all([api('/publish/destinations?brand=' + encodeURIComponent(brand.slug), { quiet: true }), specs()]).then(function (rs) {
+      var usable = ((rs[0] && rs[0].destinations) || []).filter(function (d) { return d.usable; });
+      if (!usable.length) { openConnect(); return null; }
+      var body = { brand: brand.slug, timezone: localTz(), idempotency_key: randKey(),
+        variants: vs.map(function (v) {
+          var c = fromVariant(v);
+          return { platform: String((v && v.platform) || ''), caption: c.caption, link: c.link, media: c.media };
+        }) };
+      return api('/publish/all', { method: 'POST', body: body, quiet: true }).then(function (res) {
+        batchToast(res);
+        return res;
+      });
+    }).then(function (x) { allBusy = false; return x; }, function (e) {
+      allBusy = false;
+      if (e && e.code === 'no_destination_connected') { openConnect(); return null; }
+      AP.toast((e && e.message) || t('pub.failed'), true);
+      return null;
+    });
+  }
+
+  W.AdPilotPublish = Object.freeze({ open: openSheet, openCalendar: openCalendar, publishAll: publishAll, util: util });
 })(window.AdPilot);

@@ -409,3 +409,130 @@ process.stdout.write(JSON.stringify({{
     assert res["badColor"]["color"] == "#000000"                    # only #rrggbb reaches a style
     assert res["proto"]["short"] == "__"
 
+
+
+ONE_CLICK = r"""
+const {makeDom, byText} = require(FAKE);
+const document = makeDom(); global.document = document;
+const toasts = document.createElement('div'); toasts.setAttribute('id', 'toasts'); document.body.appendChild(toasts);
+const rec = {calls: [], toasts: [], views: []};
+let dests = [], allReply = null, allError = null;
+const T = {'pub.allDone.one': '{n} post, first {first}', 'pub.allDone.other': '{n} posts, first {first}',
+           'pub.allLimited.other': '{n} over limit', 'pub.allSkipped.one': '{n} skipped', 'pub.allSkipped.other': '{n} skipped',
+           'pub.allHeld.other': '{n} held', 'pub.undoneKept.one': 'cancelled {canceled}, kept {n}'};
+const AP = {
+  esc: s => String(s), t: (k, v) => (T[k] || k).replace(/\{(\w+)\}/g, (m, n) => v && v[n] != null ? v[n] : m),
+  toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + m), safeUrl: u => u,
+  i18n: {add: () => {}, locale: () => 'en'}, on: () => {}, registerView: () => true, registerSettingsPanel: () => true,
+  api: (path, opts) => {
+    opts = opts || {};
+    const method = (opts.method || 'GET').toUpperCase();
+    rec.calls.push({method, path, body: opts.body === undefined ? null : JSON.parse(JSON.stringify(opts.body)), quiet: !!opts.quiet});
+    const p = path.split('?')[0];
+    if (p === '/publish/specs') return Promise.resolve({networks: {}, labels: {meta: {short: 'FB', label: 'Facebook'},
+                                                                              linkedin: {short: 'LI', label: 'LinkedIn'}}});
+    if (p === '/publish/destinations') return Promise.resolve({destinations: dests});
+    if (p === '/publish/all') return allError ? Promise.reject(allError) : Promise.resolve(JSON.parse(JSON.stringify(allReply)));
+    if (method === 'DELETE' && p.indexOf('/publish/groups/') === 0) return Promise.resolve({ok: true, canceled: 2, kept: 1});
+    return Promise.reject(new Error('no stub ' + path));
+  },
+};
+global.window = {AdPilot: AP, location: {origin: 'https://app.test', search: '', pathname: '/app', hash: '', href: ''},
+  history: {replaceState: () => {}}, innerWidth: 390, crypto: require('crypto').webcrypto,
+  switchView: v => rec.views.push(v)};
+const wait = (ms) => new Promise(r => setTimeout(r, ms || 0));
+require(EXT);
+const W = window, out = {};
+const brand = {slug: 'acme', name: 'Acme'};
+const vs = [{platform: 'meta', ad_copy: {headline: 'H1', primary_text: 'P1', extra: {image: '/gallery/i1', hashtags: ['#a']}}},
+            {platform: 'linkedin', ad_copy: {headline: 'H2', primary_text: 'P2', extra: {link: 'https://acme.test'}}}];
+(async () => {
+  // 1. nothing connected -> the connect flow, no publish request
+  dests = [{id: 'meta:1', platform: 'meta', usable: false}];
+  await W.AdPilotPublish.publishAll({brand, variants: vs}); await wait(100);
+  out.connectViews = rec.views.slice();
+  out.connectToasts = rec.toasts.slice();
+  out.postedWhenNone = rec.calls.some(c => c.path === '/publish/all');
+  out.sheetsWhenNone = document.body.querySelectorAll('.appub-sheet').length;
+  // 2. one click: a single POST with every variant, no sheet, then an actionable toast
+  dests = [{id: 'meta:1', platform: 'meta', usable: true}, {id: 'linkedin:9', platform: 'linkedin', usable: true}];
+  rec.toasts.length = 0; rec.views.length = 0;
+  allReply = {group_id: 'g0123456789abcdef', held_for_approval: false, posts: [{id: 'a'}, {id: 'b'}, {id: 'c'}],
+              summary: {count: 3, networks: {meta: 2, linkedin: 1}, destinations: 2, first: '2031-05-04T06:30:00+00:00',
+                        limited_by_quota: 1, skipped: [{variant: 2}]}};
+  const res = await W.AdPilotPublish.publishAll({brand, variants: vs});
+  const post = rec.calls.filter(c => c.path === '/publish/all');
+  out.posts = post.length;
+  out.body = post[0].body;
+  out.sheets = document.body.querySelectorAll('.appub-sheet').length;
+  const tst = toasts.querySelectorAll('.appub-toast');
+  out.toastCount = tst.length;
+  out.toastRole = tst[0].attributes.role;
+  out.toastText = tst[0].textContent;
+  out.toastButtons = tst[0].querySelectorAll('button').map(b => b.textContent);
+  out.group = res.group_id;
+  // View calendar switches view; Undo deletes the group
+  byText(tst[0], 'pub.viewCalendar')[0].click();
+  out.calendarView = rec.views.slice(-1)[0];
+  out.toastGoneAfterNav = toasts.querySelectorAll('.appub-toast').length;
+  await W.AdPilotPublish.publishAll({brand, variants: vs});
+  const t2 = toasts.querySelectorAll('.appub-toast')[0];
+  byText(t2, 'pub.undo')[0].click(); await wait(30);
+  const del = rec.calls.filter(c => c.method === 'DELETE');
+  out.undo = del.map(c => c.path);
+  out.afterUndo = rec.toasts.slice(-1)[0];
+  out.toastGoneAfterUndo = toasts.querySelectorAll('.appub-toast').length;
+  out.keysDiffer = post.length === 1 && rec.calls.filter(c => c.path === '/publish/all')[1].body.idempotency_key !== out.body.idempotency_key;
+  // 3. the server says nothing is connected (raced) -> connect flow; other errors -> translated toast
+  rec.views.length = 0;
+  allError = Object.assign(new Error('err.code.no_destination_connected'), {code: 'no_destination_connected', status: 409});
+  await W.AdPilotPublish.publishAll({brand, variants: vs});
+  out.raceViews = rec.views.slice();
+  allError = Object.assign(new Error('Your plan publishing limit is reached'), {code: 'quota_exceeded', status: 402});
+  await W.AdPilotPublish.publishAll({brand, variants: vs});
+  out.quotaToast = rec.toasts.slice(-1)[0];
+  // 4. a double click while one is in flight sends one request
+  allError = null;
+  const before = rec.calls.filter(c => c.path === '/publish/all').length;
+  await Promise.all([W.AdPilotPublish.publishAll({brand, variants: vs}), W.AdPilotPublish.publishAll({brand, variants: vs})]);
+  out.doubleClick = rec.calls.filter(c => c.path === '/publish/all').length - before;
+  process.stdout.write(JSON.stringify(out));
+})().catch(e => { console.error(e && e.stack || e); process.exit(1); });
+"""
+
+
+@needs_node
+def test_publish_all_is_one_click_with_undo_and_connects_first_when_needed(tmp_path):
+    res = _node(tmp_path, f"const FAKE={json.dumps(str(FAKE))}, EXT={json.dumps(str(EXT))};\n" + ONE_CLICK)
+    # nothing connected: the connect flow opens instead of a request or a sheet
+    assert res["connectViews"] == ["settings"] and res["connectToasts"] == ["pub.connectFirst"]
+    assert res["postedWhenNone"] is False and res["sheetsWhenNone"] == 0
+    # one click = one request carrying every variant with its own network; no sheet, no confirm
+    assert res["posts"] == 1 and res["sheets"] == 0
+    b = res["body"]
+    assert b["brand"] == "acme" and re.fullmatch(r"ui-[0-9a-f]{16}", b["idempotency_key"]) and b["timezone"]
+    assert b["variants"] == [
+        {"platform": "meta", "caption": "H1\n\nP1\n\n#a", "link": None, "media": [{"type": "image", "url": "/gallery/i1"}]},
+        {"platform": "linkedin", "caption": "H2\n\nP2", "link": "https://acme.test", "media": []}]
+    # the summary toast: count, networks from the registry, quota and skipped notes, Undo + calendar
+    assert res["toastCount"] == 1 and res["toastRole"] == "status"
+    t = res["toastText"]
+    assert t.startswith("3 posts, first ") and "Facebook 2" in t and "LinkedIn 1" in t
+    assert "1 over limit" in t and "1 skipped" in t
+    assert res["toastButtons"][:2] == ["pub.undo", "pub.viewCalendar"]
+    assert res["calendarView"] == "ext-calendar" and res["toastGoneAfterNav"] == 0
+    assert res["undo"] == ["/publish/groups/g0123456789abcdef"]
+    assert res["afterUndo"] == "cancelled 2, kept 1" and res["toastGoneAfterUndo"] == 0
+    assert res["keysDiffer"] is True                      # every click is its own batch
+    assert res["raceViews"] == ["settings"]
+    assert res["quotaToast"] == "!Your plan publishing limit is reached"
+    assert res["doubleClick"] == 1
+
+
+def test_studio_results_bar_has_one_click_publish_all_and_more_options():
+    html = (ROOT / "adpilot" / "api" / "studio.html").read_text(encoding="utf-8")
+    assert 'id="pubAllBtn" data-act="publishAll"' in html and 'id="pubMoreBtn" data-act="publishMore"' in html
+    assert "P.publishAll({brand:current,variants:vs})" in html
+    for lang_label in ("'res.publishAll':'Publish all'", "'res.publishMore':'More options'"):
+        assert lang_label in html
+    assert html.count("'res.publishMore':") == 5

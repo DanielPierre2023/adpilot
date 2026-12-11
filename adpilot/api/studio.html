@@ -552,7 +552,8 @@
           <h2 id="rTitle" tabindex="-1" data-i18n="results.title">Your creatives</h2><div class="s" id="rSub" aria-live="polite"></div>
           <div class="sp"></div>
           <button type="button" class="btn ghost sm hide" id="dlAllBtn" data-act="downloadAll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span data-i18n="res.downloadAll">Download all</span></button>
-          <button type="button" class="btn dark hide editor-up" id="pubAllBtn" data-act="publishAll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg><span data-i18n="res.publishAll">Publish all / Schedule</span></button>
+          <button type="button" class="btn dark hide editor-up" id="pubAllBtn" data-act="publishAll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg><span data-i18n="res.publishAll">Publish all</span></button>
+          <button type="button" class="btn ghost sm hide" id="pubMoreBtn" data-act="publishMore"><span data-i18n="res.publishMore">More options</span></button>
         </div>
         <div class="grid" id="results" aria-live="polite" aria-busy="false"></div>
       </div>
@@ -865,7 +866,7 @@ en:{
 'results.title':'Your creatives','results.sub':'Paste your website above, or pick settings and press Generate.','results.generating':'Creating your ads…',
 'results.ready.one':'{n} ad ready to edit, download or publish','results.ready.other':'{n} ads ready to edit, download or publish',
 'results.reopened.one':'{n} saved creative reopened','results.reopened.other':'{n} saved creatives reopened',
-'res.downloadAll':'Download all','res.publishAll':'Publish all / Schedule','res.zipping':'Preparing…',
+'res.downloadAll':'Download all','res.publishAll':'Publish all','res.publishMore':'More options','res.zipping':'Preparing…',
 'res.zipped.one':'Downloaded {n} ad with its copy','res.zipped.other':'Downloaded {n} ads with their copy',
 'slot.pending':'Creating this ad','slot.failed':'This ad could not be made.','slot.retry':'Try again','slot.generate':'Create this ad',
 'card.variant':'Variant {v}','card.edit':'Edit','card.download':'Download','card.publish':'Publish','card.regen':'New version',
@@ -1062,7 +1063,7 @@ ro:{
 'results.title':'Reclamele tale','results.sub':'Lipește site-ul mai sus sau alege setările și apasă Generează.','results.generating':'Îți creăm reclamele…',
 'results.ready.one':'{n} reclamă gata de editat, descărcat sau publicat','results.ready.few':'{n} reclame gata de editat, descărcat sau publicat','results.ready.other':'{n} de reclame gata de editat, descărcat sau publicat',
 'results.reopened.one':'{n} reclamă salvată redeschisă','results.reopened.few':'{n} reclame salvate redeschise','results.reopened.other':'{n} de reclame salvate redeschise',
-'res.downloadAll':'Descarcă tot','res.publishAll':'Publică tot / Programează','res.zipping':'Se pregătește…',
+'res.downloadAll':'Descarcă tot','res.publishAll':'Publică tot','res.publishMore':'Mai multe opțiuni','res.zipping':'Se pregătește…',
 'res.zipped.one':'Ai descărcat {n} reclamă cu textul ei','res.zipped.few':'Ai descărcat {n} reclame cu textele lor','res.zipped.other':'Ai descărcat {n} de reclame cu textele lor',
 'slot.pending':'Se creează reclama','slot.failed':'Reclama aceasta nu a putut fi creată.','slot.retry':'Încearcă din nou','slot.generate':'Creează reclama',
 'card.variant':'Varianta {v}','card.edit':'Editează','card.download':'Descarcă','card.publish':'Publică','card.regen':'Versiune nouă',
@@ -1257,7 +1258,7 @@ el:{
 'results.title':'Οι διαφημίσεις σου','results.sub':'Επικόλλησε τον ιστότοπό σου παραπάνω ή διάλεξε ρυθμίσεις και πάτα Δημιουργία.','results.generating':'Δημιουργούμε τις διαφημίσεις σου…',
 'results.ready.one':'{n} διαφήμιση έτοιμη για επεξεργασία, λήψη ή δημοσίευση','results.ready.other':'{n} διαφημίσεις έτοιμες για επεξεργασία, λήψη ή δημοσίευση',
 'results.reopened.one':'Άνοιξε ξανά {n} αποθηκευμένη διαφήμιση','results.reopened.other':'Άνοιξαν ξανά {n} αποθηκευμένες διαφημίσεις',
-'res.downloadAll':'Λήψη όλων','res.publishAll':'Δημοσίευση όλων / Προγραμματισμός','res.zipping':'Προετοιμασία…',
+'res.downloadAll':'Λήψη όλων','res.publishAll':'Δημοσίευση όλων','res.publishMore':'Περισσότερες επιλογές','res.zipping':'Προετοιμασία…',
 'res.zipped.one':'Έγινε λήψη {n} διαφήμισης με το κείμενό της','res.zipped.other':'Έγινε λήψη {n} διαφημίσεων με τα κείμενά τους',
 'slot.pending':'Δημιουργείται η διαφήμιση','slot.failed':'Αυτή η διαφήμιση δεν δημιουργήθηκε.','slot.retry':'Δοκίμασε ξανά','slot.generate':'Δημιούργησε τη διαφήμιση',
 'card.variant':'Παραλλαγή {v}','card.edit':'Επεξεργασία','card.download':'Λήψη','card.publish':'Δημοσίευση','card.regen':'Νέα εκδοχή',
@@ -1452,7 +1453,7 @@ fr:{
 'results.title':'Vos annonces','results.sub':'Collez votre site ci-dessus, ou choisissez vos réglages et appuyez sur Générer.','results.generating':'Création de vos annonces…',
 'results.ready.one':'{n} annonce prête à modifier, télécharger ou publier','results.ready.other':'{n} annonces prêtes à modifier, télécharger ou publier',
 'results.reopened.one':'{n} annonce enregistrée rouverte','results.reopened.other':'{n} annonces enregistrées rouvertes',
-'res.downloadAll':'Tout télécharger','res.publishAll':'Tout publier / Programmer','res.zipping':'Préparation…',
+'res.downloadAll':'Tout télécharger','res.publishAll':'Tout publier','res.publishMore':'Plus d’options','res.zipping':'Préparation…',
 'res.zipped.one':'{n} annonce téléchargée avec son texte','res.zipped.other':'{n} annonces téléchargées avec leurs textes',
 'slot.pending':'Création de l’annonce','slot.failed':'Cette annonce n’a pas pu être créée.','slot.retry':'Réessayer','slot.generate':'Créer cette annonce',
 'card.variant':'Variante {v}','card.edit':'Modifier','card.download':'Télécharger','card.publish':'Publier','card.regen':'Nouvelle version',
@@ -1647,7 +1648,7 @@ de:{
 'results.title':'Deine Anzeigen','results.sub':'Füge oben deine Website ein oder wähle Einstellungen und klicke auf Erstellen.','results.generating':'Deine Anzeigen werden erstellt…',
 'results.ready.one':'{n} Anzeige bereit zum Bearbeiten, Herunterladen oder Veröffentlichen','results.ready.other':'{n} Anzeigen bereit zum Bearbeiten, Herunterladen oder Veröffentlichen',
 'results.reopened.one':'{n} gespeicherte Anzeige wieder geöffnet','results.reopened.other':'{n} gespeicherte Anzeigen wieder geöffnet',
-'res.downloadAll':'Alle herunterladen','res.publishAll':'Alle veröffentlichen / Planen','res.zipping':'Wird vorbereitet…',
+'res.downloadAll':'Alle herunterladen','res.publishAll':'Alle veröffentlichen','res.publishMore':'Weitere Optionen','res.zipping':'Wird vorbereitet…',
 'res.zipped.one':'{n} Anzeige mit Text heruntergeladen','res.zipped.other':'{n} Anzeigen mit Texten heruntergeladen',
 'slot.pending':'Anzeige wird erstellt','slot.failed':'Diese Anzeige konnte nicht erstellt werden.','slot.retry':'Erneut versuchen','slot.generate':'Diese Anzeige erstellen',
 'card.variant':'Variante {v}','card.edit':'Bearbeiten','card.download':'Herunterladen','card.publish':'Veröffentlichen','card.regen':'Neue Version',
@@ -2525,6 +2526,7 @@ function renderSlots(){
   const n=ri;
   $('dlAllBtn').classList.toggle('hide',!n);
   $('pubAllBtn').classList.toggle('hide',!n);
+  $('pubMoreBtn').classList.toggle('hide',!n);
   const sub=$('rSub');
   if(SLOTS.length&&sub){ sub.textContent=RUN?t('run.progress',{done:fmtNum(n),total:fmtNum(SLOTS.length)}):tn('results.ready',n); }
   else if(sub&&!SLOTS.length) applyTargetInfo();
@@ -2594,7 +2596,16 @@ function pub(){
   }
   toast(t('pub.unavailable'));
 }
+// R3: "Publish all" is one click. Every variant is scheduled to its own network's
+// connected accounts at smart default times; the toast that follows offers Undo.
+// "More options" keeps the full publish sheet (destinations, captions, time, format).
 ACT.publishAll=()=>{
+  const vs=window.__variants||[]; if(!vs.length) return;
+  const P=window.AdPilotPublish;
+  if(P&&typeof P.publishAll==='function'){ P.publishAll({brand:current,variants:vs}); return; }
+  ACT.publishMore();
+};
+ACT.publishMore=()=>{
   const vs=window.__variants||[]; if(!vs.length) return;
   const P=window.AdPilotPublish;
   if(P&&typeof P.open==='function'){
