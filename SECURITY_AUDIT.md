@@ -34,8 +34,11 @@ All findings have been addressed in code. Status after the enterprise‑hardenin
   to the gallery, the campaign keeps its `image_url`, `/gallery/<id>.png` serves it, and
   `/history` returns the pictures (the studio shows thumbnails). For a multi-node deploy
   point `ADPILOT_GALLERY_DIR` at a shared volume, or swap the `save`/`path_for` pair for R2.
-- **Still needs an operator action:** #8 — set `ADPILOT_BILLING_SECRET` and wire the Stripe
-  webhook before opening public signups; #21 — switch to gpt‑image‑2.6
+- **Still needs an operator action:** #8 — superseded (2026‑12‑11, billing track): the
+  `ADPILOT_BILLING_SECRET` header path is removed. Plans and credits are granted only by
+  the Stripe webhook `POST /billing/webhook`, which verifies `Stripe-Signature` over the raw
+  body with `STRIPE_WEBHOOK_SECRET` (5‑minute tolerance) and processes each event id once;
+  set `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` before opening public signups; #21 — switch to gpt‑image‑2.6
   (`ADPILOT_OPENAI_IMAGE_MODEL`) when its API name is confirmed.
 
 ---

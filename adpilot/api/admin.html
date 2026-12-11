@@ -228,7 +228,7 @@ function kpi(k,v,s,cls){return `<div class="kpi ${cls||''}"><div class="k">${esc
 async function loadOverview(){
   OV=await api('/admin/api/overview');
   const u=OV.users,a=OV.accounts,r=OV.revenue,b=OV.bugs;
-  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
+  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','free','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
   document.getElementById('kpis').innerHTML=
     kpi('Monthly revenue',eur(r.mrr_eur),'MRR, net of VAT')
    +kpi('Active subscriptions',paid,(a.total||0)+' workspaces total')
@@ -240,9 +240,11 @@ async function loadOverview(){
   try{const bl=await api('/admin/api/bugs');renderRecentBugs((bl.bugs||[]).slice(0,5));}catch(e){}
 }
 function renderRevBars(id,a){
-  const prices=OV.plan_prices||{};
-  const rows=Object.entries(a.by_plan||{}).map(([plan,n])=>({plan,n,mrr:(prices[plan]||0)*n}))
-    .filter(x=>x.mrr>0).sort((x,y)=>y.mrr-x.mrr);
+  // MRR per plan from the Stripe subscriptions the webhook stored (net of VAT, annual / 12)
+  const by=(OV.revenue&&OV.revenue.mrr_by_plan_eur)||{};
+  let rows=Object.entries(by).map(([plan,mrr])=>({plan,mrr:Number(mrr)||0}));
+  if(OV.revenue&&OV.revenue.addons_mrr_eur) rows.push({plan:'add-ons',mrr:Number(OV.revenue.addons_mrr_eur)||0});
+  rows=rows.filter(x=>x.mrr>0).sort((x,y)=>y.mrr-x.mrr);
   const max=Math.max(1,...rows.map(x=>x.mrr));
   const el=document.getElementById(id); if(!el)return;
   el.innerHTML=rows.length?rows.map(x=>`<div class="barrow"><span class="nm">${esc(x.plan)}</span><div class="bartrack"><div class="barfill" style="width:${Math.round(x.mrr/max*100)}%;background:linear-gradient(90deg,${PLAN_COLORS[x.plan]||'#0E7490'},${PLAN_COLORS[x.plan]||'#1AA8CE'})"></div></div><span class="amt">${eur(x.mrr)}</span></div>`).join('')
@@ -345,18 +347,18 @@ async function deleteAccount(aid,name){
 async function loadSubs(){
   if(!OV)OV=await api('/admin/api/overview');
   const a=OV.accounts;
-  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
+  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','free','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
   document.getElementById('subKpis').innerHTML=
     kpi('Workspaces',a.total,'across all plans')
    +kpi('Paying',paid,'on a paid plan')
-   +kpi('Trial',(a.by_plan||{}).trial||0,'on the free trial')
+   +kpi('Free',((a.by_plan||{}).free||0)+((a.by_plan||{}).trial||0),'on the Free plan')
    +kpi('MRR',eur(OV.revenue.mrr_eur),'net of VAT','clay');
   try{
     const p=await api('/plans');const rows=p.plans||[];
     document.getElementById('plansTable').innerHTML='<table><thead><tr><th>Plan</th><th>Price / mo</th><th>Credits</th><th>Images</th><th>Videos</th><th>Brands</th><th>On this plan</th></tr></thead><tbody>'+
       rows.map(pl=>`<tr>
         <td><b style="text-transform:capitalize">${esc(pl.plan)}</b></td>
-        <td><b class="dsp">€${esc(pl.price_net_eur)}</b> <span class="sub" style="color:var(--muted)">(€${esc(pl.price_gross_eur)} incl.)</span></td>
+        <td><b class="dsp">€${esc(pl.price_net_eur)}</b> <span class="sub" style="color:var(--muted)">ex VAT · €${esc(pl.price_annual_month_eur)}/mo annual</span></td>
         <td>${esc(pl.credits)}</td><td>${esc(pl.images)}</td><td>${pl.videos<0?'∞':esc(pl.videos)}</td>
         <td>${pl.brands<0?'∞':esc(pl.brands)}</td>
         <td><span class="pill plan">${(a.by_plan||{})[pl.plan]||0}</span></td>

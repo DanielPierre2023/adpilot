@@ -44,17 +44,13 @@ def test_csrf_allows_same_origin_and_no_origin(monkeypatch, tmp_path):
 # Billing gate — customers never grant themselves a plan or credits
 # --------------------------------------------------------------------------- #
 def test_customer_plan_and_topup_always_need_checkout(monkeypatch, tmp_path):
-    monkeypatch.setenv("ADPILOT_BILLING_SECRET", "whsec")
+    # the retired X-Billing-Secret header grants nothing: plans and credits come only
+    # from a signed Stripe webhook (tests/test_stripe_billing.py)
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
     c = _client(monkeypatch, tmp_path)
     for hdrs in ({}, {"x-billing-secret": "whsec"}):
         assert c.post("/account/plan", json={"plan": "pro"}, headers=hdrs).status_code == 402
         assert c.post("/account/topup", json={"credits": 100}, headers=hdrs).status_code == 402
-
-
-def test_billing_closed_in_dev_when_secret_unset(monkeypatch, tmp_path):
-    monkeypatch.delenv("ADPILOT_BILLING_SECRET", raising=False)
-    c = _client(monkeypatch, tmp_path)
-    assert c.post("/account/topup", json={"credits": 100}).status_code == 402
 
 
 # --------------------------------------------------------------------------- #

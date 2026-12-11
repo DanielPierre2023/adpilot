@@ -31,7 +31,8 @@ def test_every_plan_holds_at_least_50pct_margin():
 def test_plans_catalogue_shape():
     plans = {p["plan"]: p for p in billing.plans()}
     assert set(plans) == {"free", "creator", "business", "agency", "agency_pro", "enterprise"}
-    assert plans["free"]["price_gross_eur"] == 0.0 and plans["free"]["video"] is False
+    assert plans["free"]["price_net_eur"] == 0.0 and plans["free"]["video"] is False
+    assert all("price_gross_eur" not in p for p in plans.values())   # Stripe Tax computes VAT
     assert plans["free"]["credits"] == 10 and plans["free"]["credits_one_time"] is True
     assert plans["creator"]["images"] == 150 and plans["creator"]["videos"] == 2      # 150 // 55
     assert plans["agency"]["credits"] == 1400 and plans["agency"]["byo_gen_cap"] == 4000

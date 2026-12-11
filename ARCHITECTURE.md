@@ -48,7 +48,7 @@ attaches the user and account when a valid cookie is present. The endpoint must
 authenticate the request itself, for example with a signature or a cron secret.
 
 Registered public paths: `/publish/run-due`, `/m/`, `/jobs/run`, `/static/`,
-`/app/extensions.js`.
+`/app/extensions.js`, `/billing/webhook` (Stripe signature), `/plans` (public catalog).
 
 ### 2. Tenant-scoped records — `adpilot/store/records.py` and `Store`
 
@@ -400,3 +400,59 @@ tables and `convex/records.ts` are required by the records layer.
 - `bash tests/convex/run.sh` for the Convex functions (needs npm).
 - Studio JS checks are in `tests/test_studio_extensions.py` (`node --check`) and
   `tests/test_p0_xss.py`.
+
+---
+
+## Billing — `adpilot/payments/stripe_billing.py`, `adpilot/api/routes_billing.py`
+
+AdPilot bills on ADD Individual Solutions Ltd's own Stripe account (direct charges,
+not Connect). The catalog (plans, allowances, add-ons, EUR net prices) lives in
+`adpilot/entitlements.py`; Stripe Tax adds VAT at checkout. The app never grants a plan or
+credits on a client request: every grant comes from a verified webhook event.
+
+| Route | Guard | Does |
+| --- | --- | --- |
+| `GET /plans` | public | Catalog: plans, credit weights, add-ons, currency, trial. |
+| `POST /billing/checkout` | `billing.plan` (packs: `tokens.add`) | Checkout Session for a plan (`plan`, `interval` month/year), a credit pack (`pack`) or an add-on (`addon`, `quantity`). A plan change on an existing subscription returns a Customer Portal confirm link instead. |
+| `POST /billing/portal` | `billing.plan` | Customer Portal session URL. |
+| `POST /billing/webhook` | public, `Stripe-Signature` | Verifies the signature over the raw body (`STRIPE_WEBHOOK_SECRET`, 300 s tolerance), processes each `event.id` once. |
+| `GET /billing/summary` | viewer | Plan, status, period end, meters, invoices (Stripe-hosted links). |
+| `POST /account/email/verify/start` / `confirm` | owner (`/account/*` middleware) | Email verification code (required before Free-plan generation in production when an email provider is configured). |
+| `GET /admin/api/billing` | platform admin | MRR from stored Stripe subscriptions. |
+
+`/account/plan` and `/account/topup` return the same checkout URL (or 402 with
+`checkout: true` when Stripe is not configured).
+
+**Webhook events.** `checkout.session.completed`, `customer.subscription.created`
+/ `updated` / `deleted` / `trial_will_end`, `invoice.paid` (starts the period via
+`entitlements.start_period`), `invoice.payment_failed` (past due, 7-day grace, then
+read-only), `charge.refunded` and `charge.dispute.created` (proportional claw-back of
+pack credits; a dispute also sets an admin hold).
+
+**Periods.** `invoice.paid` starts an allowance period once per (subscription,
+period start); `allowancePeriodStart` in `billing/stripe` is written only there, so
+the order Stripe delivers subscription and invoice events in doesn't matter. Annual
+plans pay for twelve monthly allowances: the first window is one month and
+`entitlements._roll_if_due` starts the next window on the first read after it ends,
+until `paidThrough` (the paid term). A subscription that ends downgrades the account
+to Free only if it is the current plan subscription, and then cancels the account's
+recurring add-on subscriptions in Stripe. Opening a plan Checkout expires the
+account's previous open plan Checkout. Billing-record updates are serialised per
+account in-process (the deployment runs one container instance).
+
+**Email verification.** Required before Free-plan generation when
+`ADPILOT_REQUIRE_EMAIL_VERIFICATION=1`, and by default in production only when an
+email provider (`RESEND_API_KEY` or `SMTP_HOST`) is configured.
+
+**Records.** Account-scoped: `billing/stripe` (customer, subscription, status),
+`stripe_subscriptions`, `stripe_payments`, `email_verification`. Platform-scoped:
+`stripe_customers` (customer → account), `stripe_events` (processed ids),
+`stripe_event_claims` counters (one worker per event).
+
+**Environment.** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, optional
+`STRIPE_PRICE_<PLAN>_<MONTHLY|ANNUAL>`, `STRIPE_PRICE_PACK_<100|500|2000>`,
+`STRIPE_PRICE_PUBLISHES_100`, `STRIPE_PRICE_EXTRA_BRAND`, `STRIPE_PRICE_EXTRA_SEAT`
+(otherwise resolved by lookup key), `STRIPE_PORTAL_CONFIGURATION`,
+`STRIPE_TRIAL_DAYS`, `STRIPE_REQUIRE_TOS`; email via `RESEND_API_KEY` or `SMTP_*`
+and `ADPILOT_EMAIL_FROM`. `scripts/stripe_bootstrap.py` creates the test-mode
+catalog and prints these lines.

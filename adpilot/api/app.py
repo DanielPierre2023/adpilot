@@ -394,12 +394,6 @@ def readyz():
 # --------------------------------------------------------------------------- #
 # Auth endpoints (login / signup / session / team management)
 # --------------------------------------------------------------------------- #
-def _checkout_required() -> JSONResponse:
-    """Plans and credits are granted by the billing provider after payment (checkout),
-    never by a customer request. The admin console keeps its own override routes."""
-    return JSONResponse({"detail": "use checkout", "checkout": True}, status_code=402)
-
-
 def _client_ip(request: Request) -> str:
     """Caller IP, honouring the edge proxy headers (Cloudflare / X-Forwarded-For)."""
     h = request.headers
@@ -1679,25 +1673,30 @@ def set_usage_cap(payload: dict):
 
 
 # --------------------------------------------------------------------------- #
-# Account: plan, token balance (+ EUR), per-account image/video engine, BYO keys.
-# Consumption isn't capped — users top up and spend freely; we meter and price it.
+# Account: plan, credit balance, per-account image/video engine, BYO keys.
+# Every metered plan is hard-capped (entitlements.py); plans and packs are bought
+# through Stripe (routes_billing.py).
 # --------------------------------------------------------------------------- #
 @app.get("/plans")
 def plans(request: Request):
-    """Subscription plans (credits = ad images; a 15s video = 50 credits), their EUR
-    prices (net + gross) and the top-up credit price. Our cost per credit and the
-    margins are internal: only the platform admin sees them."""
-    from .. import billing
+    """The public pricing catalogue (no session needed — see routes_billing): plans
+    with monthly and annual prices, credit weights and add-ons. Prices are net of
+    VAT; Stripe Tax computes VAT at checkout for the buyer's country. Our cost per
+    credit and the margins are internal: only the platform admin sees them."""
+    from .. import billing, entitlements as _ent
     from ..auth import is_platform_admin
+    from ..payments import stripe_billing as _sb
 
     out = {"plans": billing.plans(),
            "video_credits": billing.VIDEO_CREDITS,
-           "topup_eur_per_credit": round(billing.topup_price_eur(1), 4),
-           "vat": billing.VAT}
+           "credit_weights": _ent.CREDIT_WEIGHTS,
+           "addons": [{"addon": k, **v} for k, v in _ent.ADDONS.items()],
+           "currency": "EUR", "prices_exclude_vat": True,
+           "trial_days": _sb._trial_days(), "trial_plans": list(_sb.TRIAL_PLANS),
+           "payments_configured": _sb.configured()}
     if is_platform_admin(getattr(request.state, "user", None)):
         out["credit_cost_eur"] = billing.COST_PER_CREDIT_EUR
-        out["margins"] = {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS,
-                          "vat": billing.VAT}
+        out["margins"] = {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS}
     else:
         for p in out["plans"]:
             p.pop("margin_at_full_use", None)
@@ -1789,16 +1788,46 @@ def account_delete_key(provider: str, request: Request):
 
 @app.post("/account/plan")
 def account_set_plan(payload: dict, request: Request):
-    """Customers change plan through checkout only: this always answers 402
-    {"detail": "use checkout", "checkout": true}. Admins use /admin/api/accounts/{id}/plan."""
-    return _checkout_required()
+    """Customers change plan through Stripe only: this returns a checkout (or portal)
+    URL — ``{"checkout": true, "url": ...}`` — and never grants a plan itself. Body:
+    ``{"plan": "business", "interval": "month"|"year"}``. 503 until Stripe is
+    configured. Admins use /admin/api/accounts/{id}/plan."""
+    return _checkout_url(request, {"plan": (payload or {}).get("plan"),
+                                   "interval": (payload or {}).get("interval") or "month"})
 
 
 @app.post("/account/topup")
 def account_topup(payload: dict, request: Request):
-    """Customers buy credits through checkout only: this always answers 402.
-    Admins grant credits with /admin/api/accounts/{id}/tokens."""
-    return _checkout_required()
+    """Customers buy credits through Stripe only: returns a checkout URL for the
+    smallest credit pack (100 / 500 / 2000) that covers ``credits`` (or ``pack``).
+    Never grants credits itself. Admins grant with /admin/api/accounts/{id}/tokens."""
+    p = payload or {}
+    pack = p.get("pack")
+    if pack is None:
+        try:
+            want = int(p.get("credits") or 100)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "credits must be a number")
+        pack = next((n for n in (100, 500, 2000) if want <= n), 2000)
+    return _checkout_url(request, {"pack": pack})
+
+
+def _checkout_url(request: Request, body: dict) -> JSONResponse:
+    from ..payments import stripe_billing as _sb
+    from .routes_billing import billing_checkout
+
+    user = getattr(request.state, "user", None) or {}
+    from .. import accounts as _acc
+
+    try:
+        out = billing_checkout(request, body, None, user, _acc.current_account_id(user))
+    except HTTPException as e:
+        # 402 "payment required — use checkout" (the legacy contract of these routes);
+        # the reason is in detail / code. Nothing is ever granted here.
+        code = (getattr(e, "headers", None) or {}).get("X-AdPilot-Code", "checkout_unavailable")
+        return JSONResponse({"detail": e.detail, "checkout": True, "code": code},
+                            status_code=429 if e.status_code == 429 else 402)
+    return JSONResponse({"checkout": True, **out})
 
 
 # --------------------------------------------------------------------------- #
@@ -2196,12 +2225,14 @@ def admin_overview(request: Request):
 
     accts = _acc.list_accounts() or []
     plan_dist: dict = {}
-    mrr = 0.0
     inc = used = purch = 0
+    from ..payments import stripe_billing as _sb
+
+    stripe_mrr = _sb.mrr_summary()          # from Stripe subscription data, not plan labels
+    mrr = float(stripe_mrr.get("mrr_eur") or 0)
     for a in accts:
         plan = a.get("plan", "trial")
         plan_dist[plan] = plan_dist.get(plan, 0) + 1
-        mrr += float((_bill.PLANS.get(_bill.canonical_plan(plan)) or {}).get("price_net_eur", 0) or 0)
         c = a.get("credits") or {}
         inc += max(0, int(c.get("included", 0)))
         used += int(c.get("used", 0))
@@ -2212,7 +2243,9 @@ def admin_overview(request: Request):
                   "account_owners": roles.get("owner", 0), "by_role": roles},
         "accounts": {"total": len(accts), "by_plan": plan_dist},
         "revenue": {
-            "mrr_eur": round(mrr, 2), "arr_eur": round(mrr * 12, 2),
+            "mrr_eur": round(mrr, 2), "arr_eur": round(mrr * 12, 2), "mrr_source": "stripe",
+            "mrr_by_plan_eur": stripe_mrr.get("by_plan_eur", {}), "addons_mrr_eur": stripe_mrr.get("addons_eur", 0),
+            "subscriptions": stripe_mrr.get("subscriptions", {}),
             "topup_eur": _bill.topup_price_eur(purch),
             "consumed_value_eur": _bill.credits_to_eur(used, billed=True),
         },
@@ -2355,6 +2388,12 @@ def admin_delete_account(aid: str, request: Request):
 
     if not _acc.get_tenant(aid):
         raise HTTPException(404, "account not found")
+    from ..payments import stripe_billing as _sb
+
+    try:   # never leave a live Stripe subscription billing a deleted account
+        _sb.cancel_for_deleted_account(aid)
+    except _sb.BillingError as e:
+        raise HTTPException(e.status_code, f"could not cancel the Stripe subscription: {e.detail}")
     for u in list_users(account_id=aid):
         delete_user(u.get("email"))
     try:
@@ -2383,8 +2422,10 @@ def _page(path: "_Path") -> str:
 
 @app.get("/", response_class=_HTMLResponse)
 def landing_page():
-    """Public marketing landing page."""
-    return _page(_LANDING_HTML)
+    """Public marketing landing page (pricing rows filled from the plan catalog)."""
+    from ..payments.pricing_html import render as _pricing
+
+    return _pricing(_page(_LANDING_HTML))
 
 
 @app.get("/app", response_class=_HTMLResponse)

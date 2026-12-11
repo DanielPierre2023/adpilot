@@ -31,7 +31,8 @@ def test_plans_endpoint(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     js = c.get("/plans").json()
     plans = {p["plan"]: p for p in js["plans"]}
-    assert plans["free"]["price_gross_eur"] == 0.0 and plans["free"]["video"] is False
+    assert plans["free"]["price_net_eur"] == 0.0 and plans["free"]["video"] is False
+    assert all("price_gross_eur" not in p for p in plans.values())   # Stripe Tax computes VAT
     assert plans["free"]["credits"] == 10 and plans["free"]["publishes"] == 3
     assert plans["creator"]["credits"] == 150 and plans["agency"]["publishes"] == 400
     assert "owner" not in plans
@@ -60,7 +61,7 @@ def test_set_plan_requires_checkout(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     for plan in ("pro", "owner", "enterprise"):
         r = c.post("/account/plan", json={"plan": plan})
-        assert r.status_code == 402 and r.json() == {"detail": "use checkout", "checkout": True}
+        assert r.status_code == 402 and r.json()["checkout"] is True and "url" not in r.json()
     assert c.get("/account").json()["plan"] == "owner"        # unchanged
     from adpilot import accounts
 
