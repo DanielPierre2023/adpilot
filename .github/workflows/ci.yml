@@ -39,6 +39,8 @@ jobs:
         run: python scripts/check_js.py
       - name: Cloudflare Worker tests (vitest, offline)
         run: bash tests/worker/run.sh
+      - name: Convex functions type-check against the schema (offline)
+        run: bash scripts/convex_typecheck.sh
 
   e2e:
     runs-on: ubuntu-latest

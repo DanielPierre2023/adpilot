@@ -11,8 +11,7 @@ import { assertBackend } from "./lib";
 async function _find(ctx: any, accountId: string, slug: string) {
   return await ctx.db
     .query("brands")
-    .withIndex("by_account", (q: any) => q.eq("accountId", accountId))
-    .filter((q: any) => q.eq(q.field("slug"), slug))
+    .withIndex("by_account_slug", (q: any) => q.eq("accountId", accountId).eq("slug", slug))
     .unique();
 }
 

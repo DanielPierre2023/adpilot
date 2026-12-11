@@ -66,7 +66,8 @@ export default defineSchema({
     data: v.any(),
   })
     .index("by_slug", ["slug"])
-    .index("by_account", ["accountId"]),
+    .index("by_account", ["accountId"])
+    .index("by_account_slug", ["accountId", "slug"]),
 
   adCampaigns: defineTable({
     accountId: v.optional(v.string()),
@@ -76,7 +77,9 @@ export default defineSchema({
   })
     .index("by_campaignId", ["campaignId"])
     .index("by_brand", ["brand"])
-    .index("by_account", ["accountId"]),
+    .index("by_account", ["accountId"])
+    .index("by_account_campaignId", ["accountId", "campaignId"])
+    .index("by_account_brand", ["accountId", "brand"]),
 
   adSets: defineTable({
     accountId: v.optional(v.string()),
@@ -84,7 +87,8 @@ export default defineSchema({
     data: v.any(),
   })
     .index("by_brand", ["brand"])
-    .index("by_account", ["accountId"]),
+    .index("by_account", ["accountId"])
+    .index("by_account_brand", ["accountId", "brand"]),
 
   // Generic tenant-scoped records (see convex/records.ts and adpilot/store/records.py).
   // One row per (accountId, collection, rid). accountId is always set: a tenant id,
