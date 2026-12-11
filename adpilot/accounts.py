@@ -389,8 +389,10 @@ PROVIDER_ENV = {
     "replicate": ["REPLICATE_API_TOKEN"],
     "kling": ["KLING_API_KEY"],
     "seedance": ["SEEDANCE_API_KEY"],
-    "runway": ["RUNWAY_API_KEY"],
+    "runway": ["RUNWAY_API_KEY", "RUNWAYML_API_SECRET"],
     "veo": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+    "fal": ["FAL_KEY"],                      # Kling 3.0 / Seedance 2.0 run through fal.ai
+    "elevenlabs": ["ELEVENLABS_API_KEY"],    # voice-over (TTS)
 }
 
 

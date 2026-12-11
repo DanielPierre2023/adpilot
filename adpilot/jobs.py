@@ -36,7 +36,8 @@ Semantics:
   file-locked write). Two runners never execute the same attempt.
 * A handler exception retries with exponential backoff (30s, 60s, 120s ... capped at
   1h) until ``max_attempts`` (default 3); then ``status="failed"``. Raise
-  :class:`PermanentError` to fail at once. A job whose runner died (``running`` past
+  :class:`PermanentError` to fail at once. Raise :class:`Reschedule` (``delay_s``)
+  to run again later without counting an attempt (polling an external render). A job whose runner died (``running`` past
   its lease) is retried the same way.
 * Status: ``queued`` -> ``running`` -> ``succeeded`` | ``failed`` (or back to
   ``queued`` for a retry). ``progress`` is ``{pct, message}``.
@@ -63,12 +64,24 @@ BACKOFF_MAX_S = 3600.0
 LEASE_S = 15 * 60.0                  # a running job older than this is presumed dead
 MAX_PAYLOAD_BYTES = 64 * 1024
 STATUSES = ("queued", "running", "succeeded", "failed")
+MAX_TICKS = 1000                     # Reschedule budget per job (~3 h at 10 s)
 
 _HANDLERS: dict[str, Callable[["JobContext"], Any]] = {}
 
 
 class PermanentError(Exception):
     """Raise from a handler to fail the job without retrying."""
+
+
+class Reschedule(Exception):
+    """Raise from a handler to run the job again after ``delay_s`` WITHOUT counting a
+    failed attempt — for work that waits on something external (a provider render
+    being polled). The job goes back to ``queued``; ``progress`` is kept. A job may
+    reschedule itself at most :data:`MAX_TICKS` times, then it fails."""
+
+    def __init__(self, delay_s: float = 10.0, message: str = ""):
+        super().__init__(message or "waiting")
+        self.delay_s = max(1.0, min(BACKOFF_MAX_S, float(delay_s)))
 
 
 class JobError(ValueError):
@@ -190,8 +203,10 @@ def _update(rec: dict, **changes) -> dict:
 
 
 def _claim(rec: dict, attempt: int) -> bool:
+    ticks = int(rec.get("ticks") or 0)
+    fld = f"a{attempt}" + (f"t{ticks}" if ticks else "")     # each reschedule is a new claim
     try:
-        v = _store().add_counter(CLAIMS, rec["id"], f"a{attempt}", 1, rec["accountId"])
+        v = _store().add_counter(CLAIMS, rec["id"], fld, 1, rec["accountId"])
     except Exception as e:
         _log.warning("job claim failed for %s: %s", rec.get("id"), e)
         return False
@@ -253,6 +268,12 @@ def run_one(rec: dict) -> Optional[dict]:
     tok = request_ctx._account.set(rec["accountId"])
     try:
         result = handler(ctx)
+    except Reschedule as e:
+        ticks = int(rec.get("ticks") or 0) + 1
+        if ticks > MAX_TICKS:
+            return _finish_failure(rec, "the job waited too long", permanent=True, now=_now())
+        return _update(rec, status="queued", attempts=attempt - 1, ticks=ticks,
+                       runAfter=_now() + e.delay_s, leaseUntil=None)
     except PermanentError as e:
         return _finish_failure(rec, f"{type(e).__name__}: {e}", permanent=True, now=_now())
     except Exception as e:

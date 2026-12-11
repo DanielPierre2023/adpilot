@@ -105,7 +105,8 @@ PLAN_ALIASES = {"trial": "free", "starter": "creator", "growth": "business", "pr
 # credit weights per unit. Video weights are per 15 seconds (longer = more blocks).
 CREDIT_WEIGHTS: dict[str, dict[str, int]] = {
     "image": {"standard": 1, "premium": 3, "4k": 5},
-    "video": {"draft": 25, "standard": 55, "premium": 130, "4k": 200},
+    # "motion": the labelled template "motion graphic" (stills + text, no AI footage)
+    "video": {"motion": 2, "draft": 25, "standard": 55, "premium": 130, "4k": 200},
     "copy": {"standard": 0},
 }
 VIDEO_BLOCK_SECONDS = 15
@@ -450,6 +451,17 @@ def _res_from(rec: dict, aid: str) -> Reservation:
                        credits=int(rec.get("credits", 0)), byo=bool(rec.get("byo")),
                        unlimited=bool(rec.get("unlimited")), taken=dict(rec.get("taken") or {}),
                        meta=dict(rec.get("meta") or {}), status=rec.get("status", "reserved"))
+
+
+def get_reservation(account_id: Optional[str], reservation_id: str) -> Optional[Reservation]:
+    """A stored reservation of ``account_id`` (None if unknown) — for background jobs
+    that reserve in the request and commit/release when the work finishes."""
+    aid = _norm(account_id)
+    try:
+        rec = _store().get_record(RES, reservation_id, aid)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    return _res_from(rec, aid) if rec else None
 
 
 def _refund(res: Reservation, amounts: dict) -> None:
