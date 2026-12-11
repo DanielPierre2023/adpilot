@@ -1,6 +1,6 @@
 # AdPilot — HANDOVER
 
-**Date:** 2026-12-07 · **Version:** 0.2 · **Status:** ✅ working, 19 tests pass
+**Date:** 2026-12-07 · **Version:** 0.2 · **Status:** ✅ working (historical snapshot — the suite has since grown; see the README "Testing" section)
 
 This document lets a new Claude session (e.g. on a different account) pick up
 exactly where this one stopped. Give the new session **this file + the project
@@ -23,7 +23,7 @@ Full project lives in this folder; the delivered zip is `adpilot.zip`.
 ## Current status (verified this session)
 
 - `python scripts/demo.py` generates **16 real creatives + 2 videos** across the 4 brands (offline, no keys) → `samples/index.html`.
-- `pytest -q` → **19 passed** (specs, copy limits, strategy, optimiser, dry-run safety, **LLM failover**).
+- `pytest -q` → **19 passed** at the time of this handover (specs, copy limits, strategy, optimiser, dry-run safety, **LLM failover**). The current suite is much larger (504 at the ops track); run it rather than trusting this number.
 - API imports and all routes present: `/generate`, `/autopilot/launch|optimize`, `/brands*`, `/platforms`, `/campaigns`.
 
 ## What changed this session (v0.1 → v0.2)

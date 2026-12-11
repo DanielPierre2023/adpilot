@@ -390,6 +390,44 @@ only stored.
 | `ADPILOT_ACCOUNT_SPEND_CAP_USD`, `ADPILOT_USD_PER_CREDIT_CEILING` | Per-account house-key spend cap |
 | `ADPILOT_SERVE_LEGACY_MEDIA` | Whether unowned legacy media stays readable |
 | `ADPILOT_JOBS_INPROCESS` | In-process job runner (dev only) |
+| `ADPILOT_RATELIMIT_BACKEND` | `store` (shared, default in production) or `memory` |
+| `ADPILOT_REQUIRE_ADMIN_MFA`, `ADPILOT_REQUIRE_CONSENT` | 2FA for platform admins and terms consent; on by default in production |
+| `ADPILOT_TERMS_VERSION`, `ADPILOT_PRIVACY_VERSION` | Consent versions in force |
+| `RESEND_API_KEY` / `SMTP_*`, `ADPILOT_EMAIL_FROM` | Reset and invite email |
+| `ADPILOT_LOG_FORMAT`, `ADPILOT_LOG_LEVEL`, `SENTRY_DSN` | Logs and error reporting |
+| `ADPILOT_MEDIA_RETENTION_DAYS` | Media retention, enforced by the daily maintenance cron |
+| `ADPILOT_CSP_STRICT_ALL` | Enforce the nonce CSP on studio/admin as well |
+
+The full list with defaults is in `.env.example` ("Operations").
+
+**Ops modules** (routes live in `adpilot/api/routes_ops.py`; studio UI in
+`adpilot/api/static/ext/90-ops.js`):
+
+- `observability.py`: a request-id middleware that sets `X-Request-ID`, JSON
+  logs with secret redaction, per-process metrics flushed to the store, an
+  optional Sentry hook and `fetch_error()` for sanitised site-read errors.
+  `GET /ops/readyz` (cron secret) is the deploy gate; `GET /admin/api/ops/metrics`
+  is the admin view.
+- `ratelimit.py`: fixed-window counters in the store (atomic `counters`), so
+  limits hold across container instances. It also adds progressive delays on
+  failed logins. The Worker adds an edge limiter (`AUTH_LIMITER`) for the auth paths.
+- `auth_lifecycle.py`, `mfa.py`, `consent.py`, `email.py`:
+  - password reset, change and invites, using hashed single-use tokens delivered in
+    the URL fragment;
+  - "sign out everywhere", via the session version `sv` claim;
+  - TOTP 2FA with recovery codes; the secret is sealed with the encryption key;
+  - terms/privacy consent.
+- `gdpr.py`: `GET /account/export` (a zip of the account's records and media),
+  `DELETE /account` (erasure; Convex side in `convex/gdpr.ts`) and media
+  retention.
+- `csp.py`: a per-response nonce CSP. It is enforced on landing/docs/help;
+  studio/admin get the compatible policy plus a Report-Only strict one.
+- `netguard.guard_browser_context()`: every request the screenshot browser makes
+  goes through the same SSRF rules as server-side fetches. Redirects are followed
+  hop by hop, and websockets and service workers are blocked.
+
+**Maintenance cron:** the Worker calls `POST /ops/maintenance/run` daily (03:17 UTC),
+which runs media retention and flushes metrics.
 
 **After changing `convex/`,** run `npx convex deploy`. The `records` and `counters`
 tables and `convex/records.ts` are required by the records layer.
@@ -397,6 +435,9 @@ tables and `convex/records.ts` are required by the records layer.
 **Tests:**
 
 - `python -m pytest -q`
+- `python scripts/check_js.py`, `python scripts/check_lock.py`,
+  `bash tests/worker/run.sh`, `bash scripts/convex_typecheck.sh`, `tests/e2e`
+  (Playwright at 390px). CI runs all of them.
 - `bash tests/convex/run.sh` for the Convex functions (needs npm).
 - Studio JS checks are in `tests/test_studio_extensions.py` (`node --check`) and
   `tests/test_p0_xss.py`.
