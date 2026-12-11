@@ -39,7 +39,9 @@ def rows() -> str:
             continue
         month = _eur(p.get("price_net_eur"))
         year = _eur(p.get("price_annual_month_eur") or p.get("price_net_eur"))
-        credits = _n(p.get("credits")) + (" one-time" if p.get("credits_one_time") else "")
+        once = " one-time" if p.get("credits_one_time") else ""
+        credits = _n(p.get("credits")) + once
+        publishes = _n(p.get("publishes")) + once
         if key == "free":
             cta, cls = "Start free", "pbtn"
         elif key in sb.TRIAL_PLANS and sb._trial_days():
@@ -50,7 +52,7 @@ def rows() -> str:
             f"<tr{best}><td class=\"pn\">{name}</td>"
             f"<td class=\"n\"><span class=\"pp\" data-month=\"{escape(month)}\" data-year=\"{escape(year)}\">"
             f"{escape(month)}</span></td>"
-            f"<td class=\"n\">{escape(credits)}</td><td class=\"n\">{escape(_n(p.get('publishes')))}</td>"
+            f"<td class=\"n\">{escape(credits)}</td><td class=\"n\">{escape(publishes)}</td>"
             f"<td class=\"n\">{escape(_n(p.get('brands')))}</td><td class=\"n\">{escape(_n(p.get('seats')))}</td>"
             f"<td>{'yes' if p.get('video') else 'no'}</td>"
             f"<td class=\"act\"><a class=\"{cls}\" href=\"/app\">{escape(cta)}</a></td></tr>")

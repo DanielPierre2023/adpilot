@@ -34,6 +34,7 @@ def test_landing_pricing_rows_match_the_catalog(client):
         assert f'data-month="€{m}" data-year="€{y}"' in html, key
         assert f'<td class="pn">{p["name"]}</td>' in html
     assert '<td class="pn">Free</td>' in html and "10 one-time" in html
+    assert "<td class=\"n\">3 one-time</td>" in html                 # Free publishes don't renew either
     assert '<td class="pn">Enterprise</td>' in html and "Owner" not in re.findall(r'class="pn">([^<]+)<', html)
     assert "100 for €15" in html and "2,000 for €299" in html
     assert "exclude VAT" in html
