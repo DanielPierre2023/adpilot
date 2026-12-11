@@ -363,13 +363,33 @@ def billing_record(account_id: Optional[str]) -> dict:
                            code="store_unavailable") from e
 
 
+_SAVE_LOCKS: dict = {}
+_SAVE_LOCKS_GUARD = threading.Lock()
+
+
+def _account_lock(aid: str) -> threading.Lock:
+    with _SAVE_LOCKS_GUARD:
+        lk = _SAVE_LOCKS.get(aid)
+        if lk is None:
+            if len(_SAVE_LOCKS) > 10_000:
+                _SAVE_LOCKS.clear()
+            lk = _SAVE_LOCKS[aid] = threading.Lock()
+        return lk
+
+
 def _save_billing(account_id: str, **changes) -> dict:
+    """Merge ``changes`` into the account's billing record. The read-modify-write is
+    serialised per account in this process, so webhook events Stripe delivers at the
+    same time (checkout.session.completed + customer.subscription.created +
+    invoice.paid) don't overwrite each other's fields. The deployment runs a single
+    container instance; several instances would need a store-level lock."""
     aid = _norm(account_id)
-    cur = billing_record(aid)
-    cur.update(changes)
-    for k in ("id", "accountId", "updatedAt"):
-        cur.pop(k, None)
-    return _store().put_record(BILLING, BILLING_RID, cur, aid)
+    with _account_lock(aid):
+        cur = billing_record(aid)
+        cur.update(changes)
+        for k in ("id", "accountId", "updatedAt"):
+            cur.pop(k, None)
+        return _store().put_record(BILLING, BILLING_RID, cur, aid)
 
 
 def account_for_customer(customer_id: Optional[str]) -> Optional[str]:

@@ -204,3 +204,30 @@ def test_add_months_clamps_the_day(day, months, expect):
 
     d = datetime.fromisoformat(day).replace(tzinfo=timezone.utc)
     assert entitlements.add_months(d, months).date().isoformat() == expect
+
+
+def test_concurrent_billing_record_updates_keep_every_field(monkeypatch, tmp_path):
+    """checkout.session.completed, customer.subscription.created and invoice.paid
+    arrive together; their billing-record writes must not overwrite each other."""
+    import threading
+
+    _fake, _admin, _cust, aid = _customer(monkeypatch, tmp_path)
+    from adpilot.payments import stripe_billing as sb
+
+    real = sb.billing_record
+
+    def slow(a):
+        rec = real(a)
+        time.sleep(0.05)                 # widen the read-modify-write window
+        return rec
+
+    monkeypatch.setattr(sb, "billing_record", slow)
+    fields = [{"hadSubscription": True}, {"planSubscriptionId": "sub_z"}, {"allowancePeriodStart": "x"},
+              {"customerId": "cus_z"}]
+    ts = [threading.Thread(target=sb._save_billing, args=(aid,), kwargs=f) for f in fields]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    rec = real(aid)
+    for f in fields:
+        for k, v in f.items():
+            assert rec.get(k) == v, k
