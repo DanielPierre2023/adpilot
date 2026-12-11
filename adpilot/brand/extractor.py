@@ -29,6 +29,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from ..models import BrandColor, BrandProfile, slugify
+from ..providers.llm import chat_fast
 
 _UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -327,7 +328,7 @@ Return ONLY JSON with exactly these keys:
 }}
 For "colors": choose the brand's REAL primary and accent from the candidate list (ignore plain grey/black/white that are just UI chrome); "background" should be the brand's dark shade (or its real page background) and "text" a high-contrast colour. Always valid #rrggbb hex."""
     try:
-        data = router.chat_json(_ANALYZE_SYSTEM, user, max_tokens=1500)
+        data = chat_fast(router, _ANALYZE_SYSTEM, user, max_tokens=1500)
         return data if isinstance(data, dict) else None
     except Exception:
         return None

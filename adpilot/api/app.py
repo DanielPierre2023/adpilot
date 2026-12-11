@@ -628,7 +628,7 @@ def diag_llm():
         for cfg in chain:
             row = {"provider": cfg.provider, "model": cfg.model}
             try:
-                data = build_client(cfg).chat_json("Return JSON.", 'Reply with {"ok":true}.', max_tokens=40)
+                data = build_client(cfg).chat_json("Return JSON.", 'Reply with {"ok":true}.', max_tokens=40, fast=True)
                 row["ok"] = isinstance(data, (dict, list))
                 if row["ok"] and working is None:
                     working = cfg.provider

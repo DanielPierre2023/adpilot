@@ -27,6 +27,7 @@ from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
 
 from ..models import BrandProfile, slugify
+from ..providers.llm import chat_fast
 from ..providers.base import extract_json  # noqa: F401  (kept for callers/tests)
 from .extractor import _get, _visible_text
 
@@ -453,7 +454,8 @@ def build_brand_map(
         if router is not None and not over_budget and (page_text or depth != "shallow"):
             try:
                 links = [action_url] if action_url else []
-                data = router.chat_json(
+                data = chat_fast(
+                    router,
                     TARGET_INTEL_SYSTEM,
                     _target_intel_prompt(brand, label, sec_url, page_text, links),
                     max_tokens=700,
@@ -507,7 +509,8 @@ def analyze_link(brand: BrandProfile, link: str, *, router=None, timeout: int = 
     if router is not None and page_text:
         try:
             links = [action_url] if action_url else []
-            data = router.chat_json(
+            data = chat_fast(
+                router,
                 TARGET_INTEL_SYSTEM,
                 _target_intel_prompt(brand, label, link, page_text, links),
                 max_tokens=700,

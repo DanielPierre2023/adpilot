@@ -57,6 +57,9 @@ class LLMConfig(BaseModel):
     model: str = ""
     base_url: str = ""
     label: str = ""                     # optional friendly name for logs
+    # cheaper model for simple extraction tasks (``fast=True`` calls); set from settings
+    # only when the model itself wasn't chosen explicitly
+    fast_model: str = ""
 
     def resolved(self, settings: Settings) -> "LLMConfig":
         p = self.provider.lower().strip()
@@ -74,8 +77,11 @@ class LLMConfig(BaseModel):
         else:
             base = self.base_url                     # unknown provider: request's own base
             key = self.api_key                       # and only the request's own key
+        fast = self.fast_model
+        if not fast and not self.model and p == "anthropic":
+            fast = getattr(settings, "anthropic_fast_model", "") or ""
         return LLMConfig(provider=p, api_key=key, model=model, base_url=base,
-                         label=self.label or p)
+                         label=self.label or p, fast_model=fast)
 
 
 # --------------------------------------------------------------------------- #
@@ -165,7 +171,7 @@ class _OpenAICompatClient:
         self.cfg = cfg
         self.json_mode = json_mode
 
-    def chat_json(self, system: str, user: str, max_tokens: int = 1200) -> Any:
+    def chat_json(self, system: str, user: str, max_tokens: int = 1200, fast: bool = False) -> Any:
         headers = {"Authorization": f"Bearer {self.cfg.api_key}", "Content-Type": "application/json"}
         if "openrouter" in self.cfg.base_url:
             headers["HTTP-Referer"] = os.environ.get("ADPILOT_OPENROUTER_REFERER", "https://adpilot.local")
@@ -194,22 +200,64 @@ class _OpenAICompatClient:
         raise last_err if last_err else RuntimeError("OpenAI chat: no response")
 
 
+# Claude models that reject non-default sampling parameters (temperature/top_p/top_k)
+# and run adaptive thinking by default: the 5 family (Opus/Sonnet/Haiku/Fable/Mythos 5.x)
+# and Opus 4.7/4.8. Older models still accept temperature.
+_CLAUDE_NO_SAMPLING = re.compile(r"^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-5|opus-4-[78])")
+# Models with a server-side refusal fallback (beta). Claude Haiku 5.5 has none: sending
+# `fallbacks` there is pointless ("default") or a 400 (a list).
+_CLAUDE_SERVER_FALLBACK = re.compile(r"^claude-(?:sonnet-5-5|opus-5|fable-5)")
+_ANTHROPIC_FALLBACK_BETA = "server-side-fallback-2026-07-01"
+_ANTHROPIC_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+
 class _AnthropicClient:
+    """Anthropic Messages API over raw HTTP (the project's providers share one httpx
+    path). Current-model rules applied here, per Anthropic's docs:
+    - no temperature on the Claude 5 family / Opus 4.7+ (non-default values are a 400);
+    - adaptive thinking is on by default and spends output tokens, so max_tokens gets
+      headroom and depth is set with output_config.effort (low for fast tasks);
+    - the reply may contain thinking blocks: only ``text`` blocks are read;
+    - stop_reason "refusal" / "max_tokens" are failures (the router moves on)."""
+
     def __init__(self, cfg: LLMConfig):
         if not cfg.api_key:
             raise RuntimeError(f"{cfg.label}: no API key")
         self.cfg = cfg
 
-    def chat_json(self, system: str, user: str, max_tokens: int = 1200) -> Any:
+    def build_request(self, system: str, user: str, max_tokens: int = 1200,
+                      fast: bool = False) -> tuple[dict, dict]:
+        model = (self.cfg.fast_model if (fast and self.cfg.fast_model) else self.cfg.model)
         headers = {"x-api-key": self.cfg.api_key, "anthropic-version": "2023-06-01",
                    "Content-Type": "application/json"}
-        payload = {
-            "model": self.cfg.model, "max_tokens": max_tokens, "temperature": 0.8,
+        payload: dict = {
+            "model": model, "max_tokens": max_tokens,
             "system": system + "\nRespond with valid JSON only, no prose.",
             "messages": [{"role": "user", "content": user}],
         }
-        data = _http_post(f"{self.cfg.base_url}/messages", headers, payload)
-        text = "".join(b.get("text", "") for b in data.get("content", []))
+        if _CLAUDE_NO_SAMPLING.match(model or ""):
+            payload["max_tokens"] = max(int(max_tokens) * 4, 8000)
+            effort = "low" if fast else (os.environ.get("ADPILOT_ANTHROPIC_EFFORT", "") or "medium").strip().lower()
+            if effort not in _ANTHROPIC_EFFORTS:
+                effort = "medium"
+            payload["output_config"] = {"effort": effort}
+            if _CLAUDE_SERVER_FALLBACK.match(model) and os.environ.get("ADPILOT_ANTHROPIC_FALLBACKS", "1") != "0":
+                headers["anthropic-beta"] = _ANTHROPIC_FALLBACK_BETA
+                payload["fallbacks"] = "default"
+        else:
+            payload["temperature"] = 0.8
+        return headers, payload
+
+    def chat_json(self, system: str, user: str, max_tokens: int = 1200, fast: bool = False) -> Any:
+        headers, payload = self.build_request(system, user, max_tokens, fast)
+        data = _http_post(f"{self.cfg.base_url}/messages", headers, payload, timeout=120)
+        stop = data.get("stop_reason")
+        if stop == "refusal":
+            raise RuntimeError("anthropic: the request was declined (stop_reason=refusal)")
+        if stop == "max_tokens":
+            raise RuntimeError("anthropic: the reply hit max_tokens before finishing")
+        text = "".join(b.get("text", "") for b in (data.get("content") or [])
+                       if isinstance(b, dict) and b.get("type") == "text")
         return extract_json(text)
 
 
@@ -219,7 +267,7 @@ class _GeminiClient:
             raise RuntimeError(f"{cfg.label}: no API key")
         self.cfg = cfg
 
-    def chat_json(self, system: str, user: str, max_tokens: int = 1200) -> Any:
+    def chat_json(self, system: str, user: str, max_tokens: int = 1200, fast: bool = False) -> Any:
         # key goes in a header (x-goog-api-key), never the URL
         headers = {"x-goog-api-key": self.cfg.api_key, "Content-Type": "application/json"}
         payload = {
@@ -271,7 +319,9 @@ class LLMRouter:
     def usable(self) -> bool:
         return any(c.api_key and c.model for c in self.configs)
 
-    def chat_json(self, system: str, user: str, max_tokens: int = 1200) -> Any:
+    def chat_json(self, system: str, user: str, max_tokens: int = 1200, fast: bool = False) -> Any:
+        """``fast=True`` marks a simple extraction task: providers with a cheaper
+        configured model (Anthropic: ADPILOT_ANTHROPIC_FAST_MODEL) use it."""
         errors: list[str] = []
         for cfg in self.configs:
             try:
@@ -280,8 +330,9 @@ class LLMRouter:
                 errors.append(f"{cfg.label}: {e}")
                 continue
             try:
-                result = client.chat_json(system, user, max_tokens)
-                self.last_provider = f"{cfg.label}:{cfg.model}"
+                result = client.chat_json(system, user, max_tokens, fast=fast)
+                used = cfg.fast_model if (fast and cfg.fast_model) else cfg.model
+                self.last_provider = f"{cfg.label}:{used}"
                 return result
             except Exception as e:  # quota, 429, auth, network, bad JSON -> next link
                 errors.append(f"{cfg.label}({cfg.model}): {type(e).__name__}: {str(e)[:160]}")
@@ -333,6 +384,14 @@ def get_llm(
     if not env_chain:
         return None
     return LLMRouter(env_chain, settings)
+
+
+def chat_fast(router, system: str, user: str, max_tokens: int = 1200) -> Any:
+    """Run a cheap extraction call on ``router`` (the fast model where one is set).
+    Any other object with a ``chat_json(system, user, max_tokens)`` is called as is."""
+    if isinstance(router, LLMRouter):
+        return router.chat_json(system, user, max_tokens, fast=True)
+    return router.chat_json(system, user, max_tokens=max_tokens)
 
 
 def describe_chain(settings: Optional[Settings] = None) -> list[dict]:

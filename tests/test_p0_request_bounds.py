@@ -107,10 +107,10 @@ def test_house_key_only_runs_allowlisted_models(monkeypatch, tmp_path):
 
 
 def test_extra_house_models_from_env(monkeypatch, tmp_path):
-    _fresh(monkeypatch, tmp_path, ADPILOT_HOUSE_MODELS="openai:gpt-6-mini, anthropic:claude-sonnet-5-5")
+    _fresh(monkeypatch, tmp_path, ADPILOT_HOUSE_MODELS="openai:gpt-6-mini, anthropic:claude-opus-5-5")
     from adpilot.providers.llm import check_request_configs
 
-    check_request_configs([{"provider": "anthropic", "model": "claude-sonnet-5-5"}])
+    check_request_configs([{"provider": "anthropic", "model": "claude-opus-5-5"}])
     check_request_configs([{"provider": "openai", "model": "gpt-6-mini"}])
 
 

@@ -51,11 +51,15 @@ class Settings:
 
     # model names (used when a real provider is selected) ------------------- #
     openai_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_MODEL", "gpt-6-luna"))
-    anthropic_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_MODEL", "claude-haiku-5-5"))
-    gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-flash-latest"))
+    # Creative direction runs on Claude Sonnet 5.5; cheap extraction (brand analysis,
+    # section reading) on Claude Haiku 5.5. Both verified against Anthropic's model list.
+    anthropic_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_MODEL", "claude-sonnet-5-5"))
+    anthropic_fast_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_FAST_MODEL", "claude-haiku-5-5"))
+    # Gemini: the stable 3.8 Flash text model and Nano Banana 2 (3.1 Flash Image).
+    gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-3.8-flash"))
     openrouter_model: str = field(default_factory=lambda: _env("ADPILOT_OPENROUTER_MODEL", "openai/gpt-6-luna"))
     openai_image_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_IMAGE_MODEL", "gpt-image-2"))
-    gemini_image_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_IMAGE_MODEL", "gemini-3-flash-image"))
+    gemini_image_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image"))
 
     # keys (read lazily by providers; kept here only for presence checks) ---- #
     openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY"))
