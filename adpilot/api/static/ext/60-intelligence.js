@@ -41,7 +41,7 @@
       'ip.s.open': 'open', 'ip.s.they_own': 'they own', 'ip.s.you_own': 'you own', 'ip.s.contested': 'contested',
       'ip.x.sub': 'Native copy, local prices, occasions and visual direction for each country.',
       'ip.x.headline': 'Headline', 'ip.x.primary': 'Primary text', 'ip.x.cta': 'CTA', 'ip.x.visual': 'Visual direction',
-      'ip.x.price': 'Price (optional)', 'ip.x.markets': 'Target countries (max 10)', 'ip.x.go': 'Localise',
+      'ip.x.price': 'Price (optional)', 'ip.x.currency': 'Price currency', 'ip.x.markets': 'Target countries (max 10)', 'ip.x.go': 'Localise',
       'ip.x.holidays': 'Local occasions', 'ip.x.notes': 'Cultural notes', 'ip.x.needs': 'Not translated — add an LLM key for native copy',
       'ip.x.gen': 'Generate this variant', 'ip.x.fromLast': 'Use the last generated ad',
       'ip.k.sub': 'EU AI Act marking, platform AI labels and regulated-claims checks.',
@@ -85,7 +85,7 @@
       'ip.s.open': 'liber', 'ip.s.they_own': 'al lor', 'ip.s.you_own': 'al tău', 'ip.s.contested': 'disputat',
       'ip.x.sub': 'Text nativ, prețuri locale, ocazii și direcție vizuală pentru fiecare țară.',
       'ip.x.headline': 'Titlu', 'ip.x.primary': 'Text principal', 'ip.x.cta': 'CTA', 'ip.x.visual': 'Direcție vizuală',
-      'ip.x.price': 'Preț (opțional)', 'ip.x.markets': 'Țări țintă (max. 10)', 'ip.x.go': 'Localizează',
+      'ip.x.price': 'Preț (opțional)', 'ip.x.currency': 'Moneda prețului', 'ip.x.markets': 'Țări țintă (max. 10)', 'ip.x.go': 'Localizează',
       'ip.x.holidays': 'Ocazii locale', 'ip.x.notes': 'Note culturale', 'ip.x.needs': 'Netradus — adaugă o cheie LLM pentru text nativ',
       'ip.x.gen': 'Generează această variantă', 'ip.x.fromLast': 'Folosește ultima reclamă generată',
       'ip.k.sub': 'Marcaj AI Act UE, etichete AI pe platforme și verificări pentru afirmații reglementate.',
@@ -129,7 +129,7 @@
       'ip.s.open': 'ελεύθερο', 'ip.s.they_own': 'δικό τους', 'ip.s.you_own': 'δικό σου', 'ip.s.contested': 'διεκδικούμενο',
       'ip.x.sub': 'Εγγενές κείμενο, τοπικές τιμές, περιστάσεις και οπτική κατεύθυνση για κάθε χώρα.',
       'ip.x.headline': 'Τίτλος', 'ip.x.primary': 'Κύριο κείμενο', 'ip.x.cta': 'CTA', 'ip.x.visual': 'Οπτική κατεύθυνση',
-      'ip.x.price': 'Τιμή (προαιρετικά)', 'ip.x.markets': 'Χώρες-στόχοι (έως 10)', 'ip.x.go': 'Τοπικοποίηση',
+      'ip.x.price': 'Τιμή (προαιρετικά)', 'ip.x.currency': 'Νόμισμα τιμής', 'ip.x.markets': 'Χώρες-στόχοι (έως 10)', 'ip.x.go': 'Τοπικοποίηση',
       'ip.x.holidays': 'Τοπικές περιστάσεις', 'ip.x.notes': 'Πολιτισμικές σημειώσεις', 'ip.x.needs': 'Χωρίς μετάφραση — πρόσθεσε κλειδί LLM για εγγενές κείμενο',
       'ip.x.gen': 'Δημιουργία αυτής της παραλλαγής', 'ip.x.fromLast': 'Χρήση της τελευταίας διαφήμισης',
       'ip.k.sub': 'Σήμανση AI Act της ΕΕ, ετικέτες AI στις πλατφόρμες και έλεγχοι ρυθμιζόμενων ισχυρισμών.',
@@ -173,7 +173,7 @@
       'ip.s.open': 'libre', 'ip.s.they_own': 'à eux', 'ip.s.you_own': 'à vous', 'ip.s.contested': 'disputé',
       'ip.x.sub': 'Texte natif, prix locaux, occasions et direction visuelle pour chaque pays.',
       'ip.x.headline': 'Titre', 'ip.x.primary': 'Texte principal', 'ip.x.cta': 'CTA', 'ip.x.visual': 'Direction visuelle',
-      'ip.x.price': 'Prix (facultatif)', 'ip.x.markets': 'Pays cibles (10 max.)', 'ip.x.go': 'Localiser',
+      'ip.x.price': 'Prix (facultatif)', 'ip.x.currency': 'Devise du prix', 'ip.x.markets': 'Pays cibles (10 max.)', 'ip.x.go': 'Localiser',
       'ip.x.holidays': 'Occasions locales', 'ip.x.notes': 'Notes culturelles', 'ip.x.needs': 'Non traduit — ajoutez une clé LLM pour un texte natif',
       'ip.x.gen': 'Générer cette variante', 'ip.x.fromLast': 'Utiliser la dernière publicité générée',
       'ip.k.sub': 'Marquage AI Act de l’UE, étiquettes IA des plateformes et contrôle des allégations réglementées.',
@@ -217,7 +217,7 @@
       'ip.s.open': 'frei', 'ip.s.they_own': 'besetzt', 'ip.s.you_own': 'deins', 'ip.s.contested': 'umkämpft',
       'ip.x.sub': 'Muttersprachliche Texte, lokale Preise, Anlässe und Bildsprache für jedes Land.',
       'ip.x.headline': 'Überschrift', 'ip.x.primary': 'Haupttext', 'ip.x.cta': 'CTA', 'ip.x.visual': 'Bildsprache',
-      'ip.x.price': 'Preis (optional)', 'ip.x.markets': 'Zielländer (max. 10)', 'ip.x.go': 'Lokalisieren',
+      'ip.x.price': 'Preis (optional)', 'ip.x.currency': 'Preiswährung', 'ip.x.markets': 'Zielländer (max. 10)', 'ip.x.go': 'Lokalisieren',
       'ip.x.holidays': 'Lokale Anlässe', 'ip.x.notes': 'Kulturelle Hinweise', 'ip.x.needs': 'Nicht übersetzt — füge einen LLM-Schlüssel für muttersprachliche Texte hinzu',
       'ip.x.gen': 'Diese Variante generieren', 'ip.x.fromLast': 'Letzte generierte Anzeige verwenden',
       'ip.k.sub': 'EU-AI-Act-Kennzeichnung, KI-Labels der Plattformen und Prüfung regulierter Aussagen.',
@@ -237,7 +237,7 @@
   var TONES = [['formal', 'casual', 'formal'], ['playful', 'serious', 'playful'], ['bold', 'understated', 'bold'],
     ['emotional', 'rational', 'emotional'], ['modern', 'classic', 'modern']];
   var CATS = ['health', 'finance', 'real_estate', 'alcohol', 'gambling', 'crypto'];
-  var state = { brand: null, lastAdset: null, markets: null };
+  var state = { brand: null, lastAdset: null, markets: null, currencies: null };
 
   if (!document.getElementById('ip-css')) {
     var ln = document.createElement('link');
@@ -692,13 +692,20 @@
     el.appendChild(wrap);
     header(wrap, 'ip.nav.markets', 'ip.x.sub');
     if (!state.markets) {
-      try { state.markets = (await AP.api('/expand/markets')).markets || []; } catch (e) { return; }
+      try {
+        var mk = await AP.api('/expand/markets');
+        state.markets = mk.markets || [];
+        state.currencies = mk.currencies || ['EUR'];
+      } catch (e) { return; }
     }
     var head = h('input', { type: 'text', maxlength: 300 });
     var prim = h('textarea', { maxlength: 3000 });
     var cta = h('input', { type: 'text', maxlength: 80 });
     var vis = h('textarea', { maxlength: 1200 });
     var price = h('input', { type: 'number', min: 0, step: '0.01' });
+    // the currency the price is in: shown as given in every market, never converted
+    var currency = h('select', {}, (state.currencies || ['EUR']).map(function (c) { return h('option', { value: c, text: c }); }));
+    currency.value = 'EUR';
     function fillFromLast() {
       var v = state.lastAdset && (state.lastAdset.variants || [])[0];
       var c = copyOf(v);
@@ -720,7 +727,7 @@
       busy(go, true);
       try {
         var body = { markets: ms, base: { headline: head.value.trim(), primary_text: prim.value.trim(), cta: cta.value.trim(), visual_prompt: vis.value.trim() } };
-        if (price.value !== '') body.price = parseFloat(price.value);
+        if (price.value !== '') { body.price = parseFloat(price.value); body.price_currency = currency.value || 'EUR'; }
         var r = await AP.api('/expand/' + enc(slug()), { method: 'POST', body: body });
         renderExpansion(out, r.variants || []);
       } catch (e) { /* toasted */ }
@@ -729,7 +736,7 @@
     wrap.appendChild(h('div', { cls: 'ip-panel' }, [
       h('div', { cls: 'ip-row', style: 'justify-content:flex-end' }, [btn(T('ip.x.fromLast'), fillFromLast, 'ghost')]),
       field(T('ip.x.headline'), head), field(T('ip.x.primary'), prim),
-      h('div', { cls: 'ip-grid' }, [field(T('ip.x.cta'), cta), field(T('ip.x.price'), price)]),
+      h('div', { cls: 'ip-grid' }, [field(T('ip.x.cta'), cta), field(T('ip.x.price'), price), field(T('ip.x.currency'), currency)]),
       field(T('ip.x.visual'), vis),
       h('div', { cls: 'ip-k', text: T('ip.x.markets') }), mBox,
       h('div', { cls: 'ip-row', style: 'margin-top:12px' }, [go])

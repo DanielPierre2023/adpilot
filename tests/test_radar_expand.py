@@ -265,3 +265,15 @@ def test_ad_snapshot_url_token_is_never_kept():
     assert al.redact_url("https://x/?id=9&access_token=SECRET#f") == "https://x/?id=9#f"
     assert "SECRET" not in al.redact_url("https://x/?ACCESS_TOKEN=SECRET&token=SECRET")
 
+
+def test_money_in_a_foreign_currency_is_not_relabelled():
+    from adpilot.expand import locales
+
+    nb = " "
+    assert locales.format_money(19.99, "RO", currency="EUR") == f"19,99{nb}€"
+    assert locales.format_money(19.99, "RO", currency="RON") == f"19,99{nb}lei"
+    assert locales.format_money(1234.5, "GB", currency="EUR") == "€1,234.50"
+    assert locales.format_money(1234.5, "HU", currency="EUR") == f"1{nb}234,50{nb}€"
+    assert locales.format_money(1999.6, "DE", currency="HUF") == f"2.000{nb}Ft"
+    with pytest.raises(ValueError):
+        locales.format_money(1, "DE", currency="XYZ")

@@ -342,6 +342,24 @@ def test_radar_redacts_tokens_in_previously_stored_scans(app_env):
     assert got.status_code == 200 and "OLDTOKEN" not in got.text
 
 
+def test_expand_does_not_relabel_the_price_currency(app_env):
+    """A EUR price must not be shown as 19,99 lei / zł / Kč: no FX conversion is done."""
+    _, a, _, _ = app_env
+    r = a.post("/expand/acme", json={"markets": ["RO", "DE"], "price": 19.99,
+                                     "base": {"headline": "Run further", "primary_text": "Light shoes."}})
+    assert r.status_code == 200, r.text
+    ro, de = r.json()["variants"]
+    assert ro["price_text"].replace("\xa0", " ") == "19,99 €" and ro["price_currency"] == "EUR"
+    assert any(i["id"] == "expand.price_currency" for i in ro["issues"])
+    assert de["price_text"].replace("\xa0", " ") == "19,99 €"
+    assert not any(i["id"] == "expand.price_currency" for i in de["issues"])
+    r = a.post("/expand/acme", json={"markets": ["RO"], "price": 99, "price_currency": "RON",
+                                     "base": {"headline": "x"}})
+    assert r.status_code == 200 and r.json()["variants"][0]["price_text"].replace("\xa0", " ") == "99,00 lei"
+    assert a.post("/expand/acme", json={"markets": ["RO"], "price": 1, "price_currency": "XYZ",
+                                        "base": {"headline": "x"}}).status_code == 422
+
+
 def _account_of(client) -> str:
     """The account id behind ``client`` (read back from its stored brand memory)."""
     from adpilot import brand_memory as bm

@@ -60,20 +60,24 @@ def adapt_visual(base_prompt: str, lc: locales.Locale, today: date) -> str:
 
 
 def localise(base: dict, market: str, *, router=None, base_language: str = "en", price: Optional[float] = None,
-             categories=(), brand_disclaimers=(), today: Optional[date] = None) -> dict:
+             price_currency: str = "", categories=(), brand_disclaimers=(), today: Optional[date] = None) -> dict:
     lc = locales.get(market)
     if lc is None:
         raise ValueError("unknown market")
     today = today or date.today()
     soon = holidays.upcoming(lc.market, start=today, days=90)[:6]
-    price_text = locales.format_money(price, lc.market) if price is not None else ""
+    # the price keeps its own currency (no FX conversion): default is the market's currency
+    cur = (price_currency or lc.currency).upper()
+    price_text = locales.format_money(price, lc.market, currency=cur) if price is not None else ""
     copy = {k: clean(base.get(k), 1500) for k in ("headline", "primary_text", "description", "cta")}
     out: dict = {}
     source = "heuristic"
     if router is not None:
         user = "\n".join([
             f"Target market: {lc.name} ({lc.market}); language: {locales.LANGUAGE_NAMES.get(lc.language)} "
-            f"({lc.language}); currency {lc.currency}" + (f"; the price reads: {price_text}" if price_text else ""),
+            f"({lc.language}); currency {lc.currency}"
+            + (f"; the price reads exactly: {price_text} (write it as given; never convert it to another "
+               "currency)" if price_text else ""),
             "Upcoming local occasions: " + (", ".join(f"{h['name']} {h['date']}" for h in soon) or "none"),
             f"Original language: {base_language}. Original ad and visual:",
             fence("ORIGINAL_AD", "\n".join(f"{k}: {v}" for k, v in copy.items() if v) +
@@ -90,10 +94,14 @@ def localise(base: dict, market: str, *, router=None, base_language: str = "en",
                       market=lc.market, language=lc.language, extra_disclaimers=brand_disclaimers)
     out["primary_text"] = rules.apply_disclaimers(out.get("primary_text", ""), [d for d in chk["disclaimers"]
                                                                                   if not d["present"]])
+    issues = [i for i in chk["issues"] if i.get("fix") != "add_disclaimer"]
+    if price_text and cur != lc.currency:
+        issues.append({"id": "expand.price_currency", "severity": "medium", "category": "price",
+                       "message": f"The price is in {cur}; {lc.name} pays in {lc.currency}. Prices are not "
+                                  f"converted: give a {lc.currency} price for this market, or keep {cur} on purpose."})
     return {"market": lc.market, "country": lc.name, "language": lc.language, "currency": lc.currency,
-            "price_text": price_text, "copy": out, "holidays": soon, "source": source,
-            "needs_translation": needs, "blocked": chk["blocked"],
-            "issues": [i for i in chk["issues"] if i.get("fix") != "add_disclaimer"]}
+            "price_text": price_text, "price_currency": cur if price_text else "", "copy": out, "holidays": soon,
+            "source": source, "needs_translation": needs, "blocked": chk["blocked"], "issues": issues}
 
 
 def brief_for(result: dict) -> str:

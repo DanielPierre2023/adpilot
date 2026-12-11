@@ -97,14 +97,27 @@ def format_number(amount, lc: Locale, decimals: Optional[int] = None) -> str:
     return ("-" if neg else "") + out
 
 
-def format_money(amount, market: str, *, decimals: Optional[int] = None) -> str:
+# every currency a price may be given in: the markets' own plus USD
+CURRENCIES: dict[str, tuple[str, int]] = {"EUR": ("€", 2), "USD": ("$", 2)}
+for _lc in _L:
+    CURRENCIES.setdefault(_lc.currency, (_lc.symbol, _lc.decimals))
+
+
+def format_money(amount, market: str, *, currency: Optional[str] = None, decimals: Optional[int] = None) -> str:
+    """``amount`` written the way ``market`` writes money. ``currency`` is the currency the
+    amount is IN (default: the market's own). Nothing is converted: an EUR price shown in
+    Romania stays an EUR price (``19,99 €``), it never becomes ``19,99 lei``."""
     lc = get(market)
     if lc is None:
         raise ValueError("unknown market")
-    num = format_number(amount, lc, decimals)
+    cur = (currency or lc.currency).upper()
+    if cur not in CURRENCIES:
+        raise ValueError("unknown currency")
+    symbol, cur_decimals = (lc.symbol, lc.decimals) if cur == lc.currency else CURRENCIES[cur]
+    num = format_number(amount, lc, cur_decimals if decimals is None else decimals)
     if lc.symbol_first:
-        return lc.symbol + (NBSP if lc.space else "") + num
-    return num + NBSP + lc.symbol
+        return symbol + (NBSP if lc.space else "") + num
+    return num + NBSP + symbol
 
 
 def summary(market: str) -> dict:

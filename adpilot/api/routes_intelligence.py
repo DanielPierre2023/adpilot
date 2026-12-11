@@ -21,8 +21,10 @@ Radar (``/radar/{brand}``)
 
 Expansion (``/expand``)
   GET /markets (viewer) · GET /holidays/{market}?days= (viewer) · POST /{brand}
-  ``{markets, base, base_language, price}`` (editor; metered per market) -> per-country
-  copy, price format, holidays, visual prompt and a ``brief_id`` per market.
+  ``{markets, base, base_language, price, price_currency}`` (editor; metered per market) ->
+  per-country copy, the price in local number format (never converted: a market whose
+  currency differs gets a ``expand.price_currency`` issue), holidays, visual prompt and a
+  ``brief_id`` per market.
 """
 from __future__ import annotations
 
@@ -295,13 +297,16 @@ class ExpandIn(BaseModel):
     base: BaseAd
     base_language: str = Field("en", pattern=r"^[A-Za-z]{2}(-[A-Za-z]{2})?$")
     price: Optional[float] = Field(None, ge=0, le=100_000_000)
+    # the currency ``price`` is in; never converted (a EUR price stays EUR in Romania)
+    price_currency: str = Field("EUR", pattern=r"^[A-Za-z]{3}$")
 
 
 @router.get("/expand/markets")
 def expand_markets(_r=Depends(require_role("viewer"))):
     from ..expand import locales
 
-    return {"markets": [locales.summary(m) for m in sorted(locales.LOCALES)]}
+    return {"markets": [locales.summary(m) for m in sorted(locales.LOCALES)],
+            "currencies": sorted(locales.CURRENCIES)}
 
 
 @router.get("/expand/holidays/{market}")
@@ -320,6 +325,9 @@ def expand_brand(brand: str, body: ExpandIn, _r=Depends(require_role("editor")),
     from ..score.policy import market_disclaimers
 
     brand_or_404(brand, aid)
+    currency = body.price_currency.upper()
+    if currency not in locales.CURRENCIES:
+        raise HTTPException(422, f"unsupported currency {currency[:3]!r}")
     markets = []
     for m in body.markets:
         lc = locales.get(m)
@@ -335,7 +343,7 @@ def expand_brand(brand: str, body: ExpandIn, _r=Depends(require_role("editor")),
             r = transcreate.localise(body.base.model_dump(), m,
                                      router=bm.wrap_router(llm, brand, aid, market=m) if llm else None,
                                      base_language=body.base_language, price=body.price,
-                                     categories=mem.regulated_categories,
+                                     price_currency=currency, categories=mem.regulated_categories,
                                      brand_disclaimers=market_disclaimers(mem, m))
             brief = bm.save_brief(aid, brand, "market", transcreate.brief_for(r), meta={"market": m})
             r["brief_id"] = brief["id"]
