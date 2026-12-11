@@ -192,6 +192,11 @@ def mfa_setup(body: dict = Body(...), user=Depends(require_role("viewer"))):
 
     u = _real_user(user)
     rec = _reauth(u, str(body.get("password") or ""))
+    # Replacing an active factor needs that factor, exactly like turning it off:
+    # a session plus the password alone must not be enough to swap in a new device.
+    if mfa.is_enabled(u["id"]) and not mfa.verify(u["id"], str(body.get("code") or "")):
+        raise HTTPException(400, "enter a current code from your authenticator app",
+                            headers={"X-AdPilot-Code": "mfa_invalid"})
     return mfa.begin(u["id"], rec.get("email") or "")
 
 

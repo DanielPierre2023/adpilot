@@ -179,6 +179,13 @@ def require_platform_admin(user: dict = Depends(current_user)) -> dict:
 
     if not is_platform_admin(user):
         raise HTTPException(403, "platform admin only")
+    # Same rule as the middleware applies to /admin/api/*: when admin MFA is enforced,
+    # the session must have passed a second factor, whatever path the route is on.
+    from ..mfa import enforced_for_admins
+
+    if not user.get("mfa") and enforced_for_admins():
+        raise HTTPException(403, "sign in with two-factor authentication to use the admin console "
+                                 "(set it up under Settings > Security)", headers={"X-AdPilot-Code": "mfa_required"})
     return user
 
 

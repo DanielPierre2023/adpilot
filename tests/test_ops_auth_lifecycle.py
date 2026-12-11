@@ -315,6 +315,56 @@ def test_platform_admin_routes_require_mfa_when_enforced(monkeypatch, tmp_path):
     assert admin.post("/auth/mfa/disable", json={"password": "password1"}).status_code == 400
 
 
+def test_replacing_an_active_factor_needs_a_current_code(monkeypatch, tmp_path):
+    """A session plus the password must not be enough to swap the authenticator."""
+    app = _fresh(monkeypatch, tmp_path)
+    _, owner, _ = _setup(app)
+    secret, _ = _enrol(owner)
+    from adpilot import mfa
+
+    r = owner.post("/auth/mfa/setup", json={"password": "password1"})
+    assert r.status_code == 400 and r.headers["x-adpilot-code"] == "mfa_invalid"
+    r = owner.post("/auth/mfa/setup", json={"password": "password1", "code": "123456"})
+    assert r.status_code == 400
+    assert owner.post("/auth/mfa/activate", json={"code": mfa.totp(secret, at=time.time() + 30)}).status_code == 400
+    # with a current code from the enrolled factor, re-enrolment works
+    r = owner.post("/auth/mfa/setup", json={"password": "password1", "code": mfa.totp(secret, at=time.time() + 30)})
+    assert r.status_code == 200, r.text
+    new = r.json()["secret"]
+    assert owner.post("/auth/mfa/activate", json={"code": mfa.totp(new, at=time.time() - 30)}).status_code == 200
+
+
+def test_router_platform_admin_dependency_requires_mfa_when_enforced(monkeypatch, tmp_path):
+    """deps.require_platform_admin enforces admin MFA on any path, not only /admin/api/*."""
+    from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient as TC
+
+    from adpilot.api.deps import require_platform_admin
+
+    _fresh(monkeypatch, tmp_path, ADPILOT_REQUIRE_ADMIN_MFA="1")
+    from adpilot import auth, users
+
+    users.save_user({"id": "adm1", "email": "admin@x.com", "name": "A", "role": "owner", "platformAdmin": True,
+                     "accountId": None, "permissions": [], "password": auth.hash_password("password1"),
+                     "created_at": "2026-01-01T00:00:00Z"})
+    mini = FastAPI()
+
+    @mini.get("/ext/admin-thing")
+    def _thing(_a=Depends(require_platform_admin)):
+        return {"ok": True}
+
+    rec = users.get_user("admin@x.com")
+    c = TC(mini)
+    c.cookies.set(auth.COOKIE_NAME, auth.make_token(rec, mfa=False))
+    r = c.get("/ext/admin-thing")
+    assert r.status_code == 403 and r.headers["x-adpilot-code"] == "mfa_required"
+    c.cookies.set(auth.COOKIE_NAME, auth.make_token(rec, mfa=True))
+    assert c.get("/ext/admin-thing").status_code == 200
+    monkeypatch.setenv("ADPILOT_REQUIRE_ADMIN_MFA", "0")
+    c.cookies.set(auth.COOKIE_NAME, auth.make_token(rec, mfa=False))
+    assert c.get("/ext/admin-thing").status_code == 200
+
+
 # --------------------------------------------------------------------------- #
 # consent
 # --------------------------------------------------------------------------- #
