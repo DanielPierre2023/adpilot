@@ -1,0 +1,14 @@
+# secrets — never commit (SuperCMO vendor keys live in ~/.supercmo/.env, outside the repo)
+.env
+.env.*
+!.env.example
+
+# SuperCMO skill output (generated media + per-run working files)
+supercmo-media/
+supercmo-files/
+.supercmo/
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
