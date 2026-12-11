@@ -6,3 +6,4 @@ htmlcov/
 .venv/
 node_modules/
 .env
+.claude/worktrees/
