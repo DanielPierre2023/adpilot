@@ -43,6 +43,12 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_CUSTOMER_ID",
   "TIKTOK_ACCESS_TOKEN", "TIKTOK_ADVERTISER_ID",
   "LINKEDIN_ACCESS_TOKEN", "LINKEDIN_AD_ACCOUNT_ID", "LINKEDIN_ORG_URN",
+  // ops: logging, error reporting, auth lifecycle, GDPR retention, email
+  "SENTRY_DSN", "SENTRY_ENVIRONMENT", "SENTRY_TRACES_SAMPLE_RATE", "ADPILOT_LOG_LEVEL", "ADPILOT_LOG_FORMAT",
+  "ADPILOT_RATELIMIT_BACKEND", "ADPILOT_REQUIRE_ADMIN_MFA", "ADPILOT_REQUIRE_CONSENT",
+  "ADPILOT_TERMS_VERSION", "ADPILOT_PRIVACY_VERSION", "ADPILOT_MEDIA_RETENTION_DAYS",
+  "ADPILOT_CSP_STRICT_ALL", "RESEND_API_KEY", "ADPILOT_EMAIL_FROM",
+  "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_STARTTLS",
 ];
 
 type Env = Record<string, unknown> & { ADPILOT_CONTAINER: unknown };
@@ -90,6 +96,7 @@ export const CRON_PATHS: readonly string[] = ["/publish/run-due", "/jobs/run"];
 export async function runScheduled(
   env: Record<string, unknown>,
   fetcher: { fetch(req: Request): Promise<Response> },
+  paths: readonly string[] = CRON_PATHS,
 ): Promise<Record<string, number>> {
   const secret = env.ADPILOT_CRON_SECRET;
   const results: Record<string, number> = {};
@@ -97,7 +104,7 @@ export async function runScheduled(
     console.warn("adpilot cron: ADPILOT_CRON_SECRET is not set; scheduler not run");
     return results;
   }
-  for (const path of CRON_PATHS) {
+  for (const path of paths) {
     try {
       const res = await fetcher.fetch(
         new Request(`http://container${path}`, {
@@ -117,14 +124,91 @@ export async function runScheduled(
   return results;
 }
 
+/** Daily maintenance (retention, metrics flush) — the "17 3 * * *" cron in wrangler.jsonc. */
+export const MAINTENANCE_CRON = "17 3 * * *";
+export const MAINTENANCE_PATHS: readonly string[] = ["/ops/maintenance/run"];
+
+export function pathsForCron(cron: unknown): readonly string[] {
+  return cron === MAINTENANCE_CRON ? MAINTENANCE_PATHS : CRON_PATHS;
+}
+
+// --------------------------------------------------------------------------- //
+// Edge rate limit for the credential endpoints (Workers rate-limit binding
+// AUTH_LIMITER in wrangler.jsonc). The app keeps its own store-backed limits and
+// progressive login delays; this stops floods before they reach the container.
+// --------------------------------------------------------------------------- //
+export const EDGE_LIMITED_PATHS: readonly string[] = [
+  "/auth/login", "/auth/signup", "/auth/password/forgot", "/auth/password/reset",
+  "/auth/invite/accept", "/auth/mfa/activate",
+];
+
+type RateLimiter = { limit(opts: { key: string }): Promise<{ success: boolean }> };
+
+export async function edgeLimit(request: Request, env: Record<string, unknown>): Promise<Response | null> {
+  const limiter = env.AUTH_LIMITER as RateLimiter | undefined;
+  if (!limiter || request.method !== "POST") return null;
+  const path = new URL(request.url).pathname.replace(/^\/api\/adpilot/, "");
+  if (!EDGE_LIMITED_PATHS.includes(path)) return null;
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  try {
+    const { success } = await limiter.limit({ key: `${ip}:${path}` });
+    if (success) return null;
+  } catch {
+    return null;                                    // fail open: the app still limits
+  }
+  return new Response(JSON.stringify({ detail: "too many attempts — try again in a minute" }), {
+    status: 429,
+    headers: { "content-type": "application/json", "retry-after": "60", "cache-control": "no-store" },
+  });
+}
+
+// --------------------------------------------------------------------------- //
+// Routing. Stateless API calls are spread over ADPILOT_API_INSTANCES container
+// instances (the app keeps rate limits, sessions and metering in the store, so any
+// instance can serve any request). Heavy render calls go to the optional
+// ADPILOT_RENDER_CONTAINER binding when it is configured (see README.md, "Render
+// container"), otherwise to the API container as before.
+// --------------------------------------------------------------------------- //
+const RENDER_PATHS = [/^\/creatives\/[^/]+\/render$/, /^\/video$/, /^\/autopilot\/launch$/];
+
+export function isRenderRequest(request: Request): boolean {
+  if (request.method !== "POST") return false;
+  const path = new URL(request.url).pathname.replace(/^\/api\/adpilot/, "");
+  return RENDER_PATHS.some((re) => re.test(path));
+}
+
+export function apiInstanceName(env: Record<string, unknown>, rand: () => number = Math.random): string | undefined {
+  const n = Math.max(1, Math.min(10, parseInt(String(env.ADPILOT_API_INSTANCES ?? "1"), 10) || 1));
+  const i = Math.floor(rand() * n);
+  return i === 0 ? undefined : `api-${i}`;           // instance 0 keeps the original singleton
+}
+
+export class AdPilotRenderContainer extends Container {
+  defaultPort = 8080;
+  sleepAfter = "5m";
+
+  constructor(ctx: any, env: any) {
+    super(ctx, env);
+    this.envVars = containerEnv(env);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const container = getContainer(env.ADPILOT_CONTAINER as any);
+    const limited = await edgeLimit(request, env);
+    if (limited) return limited;
+    if (env.ADPILOT_RENDER_CONTAINER && isRenderRequest(request)) {
+      return getContainer(env.ADPILOT_RENDER_CONTAINER as any).fetch(toContainerRequest(request));
+    }
+    const name = apiInstanceName(env);
+    const container = name ? getContainer(env.ADPILOT_CONTAINER as any, name) : getContainer(env.ADPILOT_CONTAINER as any);
     return container.fetch(toContainerRequest(request));
   },
 
-  async scheduled(_controller: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+  async scheduled(controller: { cron?: string } | undefined, env: Env,
+                  ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+    // scheduler state (due posts, job queue) lives in the store; the singleton runs it
     const container = getContainer(env.ADPILOT_CONTAINER as any);
-    ctx.waitUntil(runScheduled(env, container));
+    ctx.waitUntil(runScheduled(env, container, pathsForCron(controller?.cron)));
   },
 };
