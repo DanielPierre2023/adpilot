@@ -562,6 +562,7 @@
     var left = h('div'), right = h('div');
     ui.sheet.appendChild(h('div', { cls: 'appub-body' }, [left, right]));
     var result = h('div', { cls: 'appub-res' });
+    var errBox = null;
     var checkBtn = h('button', { cls: 'btn ghost', type: 'button', text: t('pub.check') });
     var goBtn = h('button', { cls: 'btn pri', type: 'button', text: t('pub.now') });
     ui.sheet.appendChild(h('div', { cls: 'appub-foot' }, [checkBtn, goBtn]));
@@ -770,9 +771,13 @@
       if (!jobs.length) { AP.toast(t('pub.pickDest'), true); st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); return; }
       var posts = [];
       var chain = Promise.resolve();
+      if (errBox && errBox.parentNode) errBox.parentNode.removeChild(errBox);
+      errBox = null;
       jobs.forEach(function (body) {
         chain = chain.then(function () {
-          return api('/publish', { method: 'POST', body: body }).then(function (r) {
+          // quiet: a refusal is shown once, in the sheet (below), not again as a toast
+          // that would sit over the sheet's own message and buttons
+          return api('/publish', { method: 'POST', body: body, quiet: true }).then(function (r) {
             posts = posts.concat((r && r.posts) || []); showResults(posts);
             if (r && r.held_for_approval) st.held = true;
           }, function (e) {
@@ -789,8 +794,9 @@
         if (calendar.refresh) calendar.refresh();
       }, function (e) {
         // keep the reason in the sheet (the toast fades): e.g. the plan's publish limit
-        var msg = e && e.message ? String(e.message).slice(0, 300) : '';
-        if (msg) result.appendChild(h('div', { cls: 'appub-iss' }, [h('div', { cls: 'error', text: msg })]));
+        var msg = e && e.status && e.message ? String(e.message).slice(0, 300) : t('pub.failed');
+        errBox = h('div', { cls: 'appub-iss' }, [h('div', { cls: 'error', role: 'alert', text: msg })]);
+        result.appendChild(errBox);
       }).then(function () { st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); });
     });
 

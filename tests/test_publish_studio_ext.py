@@ -546,3 +546,61 @@ def test_studio_results_bar_has_one_click_publish_all_and_more_options():
     for lang_label in ("'res.publishAll':'Publish all'", "'res.publishMore':'More options'"):
         assert lang_label in html
     assert html.count("'res.publishMore':") == 5
+
+
+SHEET_REFUSED = r"""
+const {makeDom, byText} = require(FAKE);
+const document = makeDom(); global.document = document;
+const rec = {calls: [], toasts: []};
+const R = {
+  'GET /publish/specs': {networks: {meta: {label: 'Facebook Page', caption_max: 63206, formats: ['post']}}},
+  'GET /publish/destinations': {destinations: [{id: 'meta:1', platform: 'meta', name: 'Acme Page', usable: true, last_used: true}],
+                                timezone: 'Europe/Bucharest'},
+};
+const AP = {
+  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + m), safeUrl: u => u,
+  i18n: {add: () => {}, locale: () => 'en'}, on: () => {}, registerView: () => true, registerSettingsPanel: () => true,
+  // like the studio's AdPilot.api: a refusal is toasted unless the caller passes quiet
+  api: (path, opts) => {
+    opts = opts || {};
+    const method = (opts.method || 'GET').toUpperCase();
+    rec.calls.push({method, path: path.split('?')[0], quiet: !!opts.quiet});
+    if (method === 'POST' && path === '/publish') {
+      const e = Object.assign(new Error('Ai folosit alocarea acestei perioade.'), {status: 402, code: 'quota_exceeded'});
+      if (!opts.quiet) AP.toast(e.message, true);
+      return Promise.reject(e);
+    }
+    const r = R[method + ' ' + path.split('?')[0]];
+    return r === undefined ? Promise.reject(new Error('no stub ' + path)) : Promise.resolve(JSON.parse(JSON.stringify(r)));
+  },
+};
+global.window = {AdPilot: AP, location: {origin: 'https://app.test', search: '', pathname: '/app', hash: '', href: ''},
+  history: {replaceState: () => {}}, confirm: () => true, innerWidth: 390, crypto: require('crypto').webcrypto};
+const wait = (ms) => new Promise(r => setTimeout(r, ms || 0));
+require(EXT);
+(async () => {
+  window.AdPilotPublish.open({brand: {slug: 'acme', name: 'Acme'}, caption: 'Hi', link: null, media: [], kind: 'variant'});
+  await wait(300);
+  const sh = document.body.querySelectorAll('.appub-sheet')[0];
+  const go = sh.querySelector('.appub-foot').childNodes[1];
+  go.click(); await wait(50);
+  go.click(); await wait(50);                        // a second try replaces the message
+  const errs = sh.querySelectorAll('.appub-res .error');
+  process.stdout.write(JSON.stringify({
+    errors: errs.map(e => e.textContent), role: errs.map(e => e.attributes.role),
+    toasts: rec.toasts, posts: rec.calls.filter(c => c.path === '/publish').map(c => c.quiet)}));
+})();
+"""
+
+
+@needs_node
+def test_a_refused_publish_is_explained_once_in_the_sheet_not_also_as_a_toast(tmp_path):
+    """Regression (e2e at 390 px): a refused post (e.g. the plan's publish limit) showed
+    the message in the sheet AND as a sticky error toast that covered that message and
+    the sheet's buttons; each retry stacked another toast."""
+    res = _node(tmp_path, f"const FAKE={json.dumps(str(FAKE))}, EXT={json.dumps(str(EXT))};\n" + SHEET_REFUSED)
+    assert res["posts"] == [True, True]
+    assert res["toasts"] == []
+    assert res["errors"] == ["Ai folosit alocarea acestei perioade."]
+    assert res["role"] == ["alert"]
+
