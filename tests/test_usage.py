@@ -57,3 +57,26 @@ def test_status_over_flag(monkeypatch):
     assert st["over"] is True
     assert st["remaining"] == 0.0
     assert st["percent"] >= 100
+
+
+def test_usage_counters_are_atomic_and_include_legacy_value(monkeypatch, tmp_path):
+    """OPS-11: on a store with counters, concurrent add_usage calls never lose an update,
+    and a month total written by the old settings path is still counted."""
+    import json
+    import threading
+
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from adpilot.store import get_store
+
+    m = usage.month_key()
+    get_store().set_setting(usage._usage_key(m), json.dumps({"spend": 1.0, "images": 10}))
+    threads = [threading.Thread(target=usage.add_usage, args=(0.5, 1)) for _ in range(20)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    u = usage.get_usage(m)
+    assert u["images"] == 30 and abs(u["spend"] - 11.0) < 1e-6
