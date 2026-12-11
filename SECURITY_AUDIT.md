@@ -73,6 +73,114 @@ GET form); rate limits are per process; the official Anthropic SDK and structure
 
 ---
 
+## Final security review (2026‑12‑11)
+
+Scope: `git diff 107f34d..HEAD` on `claude/peaceful-gauss-fynw4c`, read against the taxonomy below
+(input validation and path traversal, authn/authz and tenant isolation, crypto and secrets,
+injection/XSS, data exposure and SSRF, webhook signatures, OAuth state and PKCE, open redirects,
+CSRF, rate limits, MCP and API-key scoping). The reviewer is not the author of the reviewed code.
+Statuses are from reading the current code and running the test suite locally; nothing was
+checked against the live deployment.
+
+### Changes made in this review
+
+| Area | What the code now does | Where | Regression test |
+| --- | --- | --- | --- |
+| Media ownership | An absolute `https://` URL on `ADPILOT_PUBLIC_ORIGIN` that points at `/gallery`, `/m/...` or `/video/file` is parsed as the app's own media, so `authorize` applies the ownership check to it as it does for relative paths. | `adpilot/publish/media.py` (`_is_own_origin`, `parse`) | `tests/test_security_cross_tenant.py::test_a_post_cannot_name_another_tenants_media_by_absolute_url` |
+| Agency client access | Routes keyed by a record id (creative docs, versions, render, score, video docs and renders, render concepts, jobs, `/api/v1` jobs) check the record's brand against the member's allowed clients and answer 404 otherwise; a doc cannot be moved into or out of an allowed client. `/videos` lists only allowed brands. | `adpilot/api/deps.py` (`check_brand_access`), `routes_creatives.py`, `routes_score.py`, `routes_studio.py`, `routes_render.py`, `routes_video.py`, `routes_jobs.py`, `agency_api.py` | `test_record_id_routes_apply_client_access` |
+| Saved copy edits | `PUT /studio/copy/{key}` stores the brand a copy edit was first saved under and checks it on later saves; `GET /studio/copy` skips records outside the caller's clients. | `adpilot/api/routes_studio.py` | `test_saved_copy_edits_keep_their_brand_and_apply_client_access` |
+| Review page | Fonts load from the self-hosted `/static/fonts/fonts.css` (matches `font-src 'self'`). | `adpilot/api/review.html` | `tests/test_agency_portal.py` (review link test) |
+
+New cross-tenant suite (`tests/test_security_cross_tenant.py`): two tenants on the agency plan; every
+registered route and method is called by tenant B with tenant A's ids (brands, creatives, media,
+connections, posts, jobs, approvals, review links, ad accounts, clients, invites, memory, API keys).
+It asserts that no tenant-A marker or token appears in any response and that tenant A's records are
+unchanged afterwards. It also covers tenant B's API key against the REST API and every MCP tool,
+review-token binding (a token opens only its own approval; a forged payload gets 401), platform
+routes refusing a tenant owner, and a client-restricted agency member sweeping all routes with
+another client's ids.
+
+### Audit findings (critical and high, plus the two medium XSS items)
+
+Fixed: the finding is addressed in code; the file is where to look. Partial or remaining: the reason is given.
+
+| Id | Status | Reference / reason |
+| --- | --- | --- |
+| SEC1-01, SEC2-02, BIL-08, OPS-02 | Fixed in code; **owner action** | `convex/lib.ts` `assertBackend` and `convex/http.ts` fail closed without `ADPILOT_BACKEND_KEY` (unless `ADPILOT_ALLOW_OPEN_STORE=1`); every public query/mutation calls it; constant-time key compare. The key must be set on Convex and the container in production, and values stored while the store was open must be rotated. |
+| SEC1-02 | Fixed | `adpilot/auth.py`: signing secret from env only (≥32 chars in production), `alg`/`iss`/`aud` checked, session-version revocation. |
+| SEC1-03 | Fixed | `adpilot/api/app.py` `_required_role`: `/auth/users*` is platform-admin only; tenants use `/account/members*`. Test: `test_admin_and_user_routes_refuse_a_tenant_owner`. |
+| SEC1-04, BIL-09, UX-01, OPS-04 | Fixed | `/settings`, `/usage/cap` and `/connections/facebook/config` are platform-admin only (`app.py` `_required_role`); per-account spend lives on the subscription (`adpilot/entitlements.py`). |
+| SEC1-05, SEC2-01, PUB-01, OPS-03 | Fixed | Connections and posts are tenant records keyed by account (`adpilot/publish/connections.py`, `scheduler.py`, `adpilot/store/records.py`); `process_due` resolves connections by the post's account. Covered by the cross-tenant sweep. |
+| PUB-02 | Fixed | `adpilot/publish/oauth.py`: the Meta app comes from `META_APP_ID`/`META_APP_SECRET` (admin-only fallback). |
+| SEC1-06, BIL-01, BIL-02, BIL-03, OPS-05, UX-16 | Fixed in code; **owner action** | `adpilot/payments/stripe_billing.py`, `adpilot/api/routes_billing.py`: plans and credits change only from a signature-verified Stripe webhook (300 s tolerance, event-id dedupe, account from the customer mapping) or platform admin; `/account/plan` and `/account/topup` return a Checkout session; `owner`/`enterprise` are not purchasable. Studio checkout in `adpilot/api/static/ext/40-billing.js`. Needs Stripe keys, Price IDs and webhook endpoint configured. |
+| SEC1-07, BIL-05 | Fixed | `app.py` `_check_account_active` on paid routes; admin hold stored separately from plan status (`adpilot/accounts.py`); `entitlements.require_active` in the scheduler and autopilot. |
+| SEC1-08, BIL-04, BIL-12 | Fixed (hard stop) | `adpilot/entitlements.py`: per-plan quotas (generation, publish, channels, brands, seats, video) enforced with 402. Metered overage via Stripe meter events is not implemented; usage beyond the allowance is refused instead. |
+| SEC2-03, UX-04 | Fixed | Studio card values, including the angle label and image `src`, go through `esc()` (`adpilot/api/studio.html` card template); the director normalises angles (`adpilot/generate/director.py` `_norm_angle`). |
+| SEC2-10 | Fixed | `adpilot/api/schemas.py`: `n_variants` bounded (`MAX_VARIANTS`), platforms de-duplicated and capped; generation is credit-reserved. |
+| BIL-06 | Fixed | Reservations use `drawDown`/`addCounter` Convex mutations (`convex/records.ts`), so check and debit are one transaction. |
+| BIL-07 | Fixed | `adpilot/accounts.py` `_read_account` raises `AccountStoreError` on store failure; no blank record is written over a real one. |
+| BIL-11, ENG-19 | Fixed | `/autopilot/launch` reserves and commits credits through `entitlements` and works without Playwright (`adpilot/autopilot/orchestrator.py`). |
+| BIL-13, ENG-02, OPS-08 | Fixed | Video renders run as async jobs; credits are reserved and released on failure (`adpilot/video/pipeline.py`), priced by quality (`adpilot/billing.py`). |
+| BIL-14 | Fixed | Billing periods (`periodStart`/`periodEnd`, included vs purchased credits) in `accounts.py`/`entitlements.py`, renewed from Stripe invoices. |
+| BIL-17 | Fixed in code; **owner action** | `automatic_tax` and `tax_id_collection` on Checkout (`stripe_billing.py`). Stripe Tax registrations (OSS, home VAT) and invoice settings must be configured in the Stripe dashboard. |
+| BIL-18 | Fixed in code; **owner action** | Customer Portal session and `invoice.payment_failed` / subscription lifecycle handling in `stripe_billing.py`. Portal configuration and dunning settings live in the Stripe dashboard. |
+| ENG-21 | Fixed | House-key spend is recorded per account (`entitlements.record_house_spend`); BYO spend is excluded from the platform cap (`app.py` generate path). |
+| ENG-01 | Fixed in code; **owner action** | `adpilot/providers/video_router.py`: generative video providers with failover. Needs provider keys. |
+| ENG-03 | Fixed | `adpilot/video/assemble.py` renders storyboard beats and the end card. |
+| ENG-04 | Fixed | `adpilot/render/fonts.py`: per-script Noto fallback chain, RAQM layout where available. |
+| ENG-05, UX-08 | Fixed | `adpilot/render/placements.py`: one composition per placement. |
+| ENG-07, UX-05, UX-06 | Fixed | `adpilot/creative_doc.py`: layered creative documents with versions; the editor edits the document. |
+| ENG-08 | Fixed | `adpilot/providers/llm.py`: no `temperature` for models that reject it, `output_config` effort and JSON schema, `stop_reason` checked. |
+| ENG-12 | Fixed | `adpilot/generate/product_lock.py`. |
+| ENG-13 | Fixed | `adpilot/brand/structured.py` (JSON-LD/OpenGraph/platform feeds); fetches go through `adpilot/netguard.py`. |
+| PUB-03, UX-02 | Fixed | Studio Publish/Schedule buttons call the publish API (`adpilot/api/studio.html`). |
+| PUB-04, OPS-06 | Fixed in code; **owner action** | `deploy/cloudflare/wrangler.jsonc` cron triggers; the Worker sends `X-Cron-Secret` to `/publish/run-due` and `/jobs/run`. `ADPILOT_CRON_SECRET` must be set on the Worker and container. |
+| OPS-01 | Fixed in code; **owner action** | `deploy/cloudflare/worker/index.ts` passes an allow-listed set of Worker secrets to the container. The secrets themselves must be created. |
+| PUB-05 | Fixed | `adpilot/publish/meta.py` only uses native scheduling 10 minutes to 30 days ahead; a past time is never sent. |
+| PUB-06 | Fixed in code; **owner action** | Instagram publishing in `adpilot/publish/meta.py`/`publishers.py`. Needs Meta app review for the publishing permissions. |
+| PUB-07 | Partial | LinkedIn, TikTok, X, Pinterest, YouTube, Threads and Google Business Profile publishers exist (`adpilot/publish/networks/`). Snapchat and Reddit publishers are not implemented. Each network needs its own app credentials and app review. |
+| PUB-08 | Fixed | `adpilot/ads/launch.py`, `adpilot/ads/accounts.py`: per-tenant ad accounts; launch needs a typed phrase and the password. |
+| PUB-09 | Fixed | `adpilot/meta_graph.py`: default Graph API `v27.0` with a deprecation table. |
+| UX-03 | Not re-verified | Click count was not measured in a browser during this review. |
+| UX-07 | Fixed | Video documents are editable and re-renderable (`adpilot/api/routes_video.py`). |
+| UX-09 | Fixed | `studio.html` has a ≤900 px layout. Not checked in a browser during this review. |
+| UX-10 | Fixed | Interactive controls are `<button>` elements. Not checked with a keyboard during this review. |
+| OPS-07 | Fixed | `wrangler.jsonc`: `standard-1`, `max_instances: 4`. |
+| OPS-09 | Fixed | The auth middleware runs store calls in the thread pool and caches bootstrap state (`app.py`). |
+| OPS-10 | Fixed | Dedicated `records` and `counters` tables with account indexes (`convex/schema.ts`, `convex/records.ts`). |
+
+### Remaining hardening notes (not exploitable as found; recorded for follow-up)
+
+1. **Legacy unowned media**: media with no owner record is readable by any signed-in user while
+   `ADPILOT_SERVE_LEGACY_MEDIA` is unset (default `1`). Ids are 128-bit random. Set it to `0` once
+   legacy media has been migrated (`adpilot/gallery.py`).
+2. **Client IP fallback**: `app.py` `_client_ip` and `routes_api.py` fall back to the first
+   `X-Forwarded-For` entry when `cf-connecting-ip` is absent. Behind the Worker the Cloudflare header
+   is always present; the fallback only matters if the container is reached directly.
+3. **Provider-returned video URLs**: `adpilot/video/fetch.py` validates the URL with `assert_safe_url`
+   and then fetches without IP pinning. These URLs come from video providers, not users.
+4. **White-label hosts**: `whitelabel.tenant_for_host` serves hosts in manual (unverified) status;
+   the first claimant of a host keeps it.
+5. **Inline handlers**: `admin.html` still uses one inline `onclick` with an escaped value, and the
+   studio/admin pages keep the compat CSP with `'unsafe-inline'` (strict policy in Report-Only).
+6. **Queued API jobs**: a campaign-kit job queued through the API or MCP still runs if its API key is
+   revoked after queueing.
+7. **Store-down tokens**: when the store is unreachable, `make_token` issues a token with session
+   version 0; `authenticate_token` accepts it only while the stored version is also 0.
+8. **Copy edits saved before this review** carry no brand, so the client check cannot apply to them.
+
+### Owner actions (cannot be done from the repository)
+
+- Set `ADPILOT_BACKEND_KEY` on Convex and as a container secret; rotate every key and token that was
+  stored while the store was open.
+- Set `ADPILOT_AUTH_SECRET` (≥32 random characters), `ADPILOT_CRON_SECRET` (Worker and container),
+  and `ADPILOT_PUBLIC_ORIGIN`.
+- Stripe: `STRIPE_SECRET_KEY` (restricted key), `STRIPE_WEBHOOK_SECRET`, Price IDs; register the
+  webhook endpoint; configure Stripe Tax, invoices, Customer Portal and dunning.
+- Social and ad platforms: app credentials per network and the platform app reviews (Meta publishing
+  and ads permissions, LinkedIn, TikTok, X, Pinterest, Google/YouTube, Threads).
+- Set `ADPILOT_SERVE_LEGACY_MEDIA=0` once no legacy media remains.
+
 ## Second pass — external methodology (2026‑12‑09)
 
 Re‑audited against the **Cloudflare security‑audit skill** (principles: adversarial
@@ -232,3 +340,5 @@ Test status: **125 passing** (incl. the image-gallery persistence + traversal-gu
 `112 passing` after this pass (new: SSRF guard, access‑control regression, trial cap, XSS payload check).
 After Phase 0 (2026‑12‑11): `303 passed` (pytest), Convex functions 14 passed (`tests/convex/run.sh`),
 Worker 11 passed (`tests/worker/run.sh`), studio inline JS passes `node --check`.
+After the final security review (2026‑12‑11): `1237 passed` (pytest, local, external HTTP mocked);
+studio and admin inline JS and the `static/ext` and `static/review` scripts pass `node --check`.
