@@ -159,3 +159,27 @@ def test_anonymous_requests_to_every_private_route_get_401(app_with_owner):
                 leaks.append(f"{method} {r.path} -> {res.status_code}")
     assert checked > 150
     assert not leaks, "anonymous access to private routes: " + "; ".join(leaks)
+
+
+def _plain_routes(routes):
+    """Starlette routes that are not FastAPI routes (no dependency system)."""
+    from starlette.routing import Route
+
+    for r in routes:
+        if type(r).__name__ == "_IncludedRouter":
+            yield from _plain_routes(r.original_router.routes)
+        elif isinstance(r, Route) and not isinstance(r, APIRoute):
+            yield r
+
+
+def test_plain_routes_are_reviewed_and_authenticate_themselves(app_with_owner):
+    """Routes outside FastAPI's dependency system (the MCP endpoint) have no guard to
+    inspect: each must be on the reviewed list and refuse an anonymous call itself."""
+    from adpilot.api.routers import ROUTERS
+
+    plain = [r for rt in ROUTERS for r in _plain_routes(rt.routes)]
+    assert {r.path for r in plain} == {"/mcp"}
+    anon = TestClient(app_with_owner)
+    for r in plain:
+        for method in sorted(r.methods - {"HEAD", "OPTIONS"}):
+            assert anon.request(method, r.path, json={}).status_code == 401, (method, r.path)
