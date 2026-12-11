@@ -58,9 +58,12 @@ _NET_TO_PLATFORM = {
 _PLATFORM_ORDER = ["meta", "linkedin", "tiktok", "google", "x"]
 
 
-def _brand(slug: str):
+def _brand(slug: str, user: Optional[dict]):
+    """The brand, or 404 (also for a member whose clients don't include it: routes
+    check here themselves rather than rely on the auth middleware seeing the body)."""
     from ..config import load_brands
 
+    check_brand_access(user, slug, "brand")
     b = load_brands().get(slug or "")
     if not b:
         raise HTTPException(404, "unknown brand")
@@ -107,7 +110,7 @@ def studio_defaults(brand: str, _r=Depends(require_role("viewer")), aid=Depends(
     from .. import accounts
     from .. import entitlements as ent
 
-    b = _brand(brand)
+    b = _brand(brand, _r)
     objective, why = _intent_objective(b)
     connected = _connected_platforms(aid)
     platforms = connected[:2] or ["meta"]
@@ -204,8 +207,8 @@ def studio_background(req: BackgroundRequest, request: Request, _r=Depends(requi
     from ..usage import NOMINAL_IMAGE_COST, add_usage, budget_images
     from .app import _account_rate_limit
 
+    b = _brand(req.brand, _r)
     _account_rate_limit(request, "generate")
-    b = _brand(req.brand)
     acct = accounts.get_or_create(aid)
     engine = accounts.provider_for(acct, "image")
     byo = ent.uses_byo(acct, engine)
@@ -363,12 +366,14 @@ def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=
     prev = s.get_record(COPY, key, aid) or {}
     if prev.get("brand"):
         check_brand_access(_r, prev["brand"], "creative")
+    if body.brand:
+        check_brand_access(_r, body.brand, "brand")
     data = {f: prev.get(f) for f in _FIELDS}
     data["brand"] = prev.get("brand") or (body.brand or None)
     data.update({f: getattr(body, f) for f in _FIELDS if getattr(body, f) is not None})
     qa = None
     if body.brand and any(getattr(body, f) is not None for f in ("headline", "primary_text", "description", "cta")):
-        b = _brand(body.brand)
+        b = _brand(body.brand, _r)
         try:
             from ..generate.compliance import gate
             from ..models import AdCopy, Platform

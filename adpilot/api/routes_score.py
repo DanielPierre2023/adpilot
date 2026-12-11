@@ -144,7 +144,7 @@ def score_fix(doc_id: str, body: FixIn, _r=Depends(require_role("editor")), aid=
 def score_variant(body: VariantIn, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
     from .. import gallery
 
-    brand_or_404(body.brand, aid)
+    brand_or_404(body.brand, aid, _r)
     v = body.variant
     copy = v.get("ad_copy") if isinstance(v.get("ad_copy"), dict) else v
     extra = copy.get("extra") if isinstance(copy.get("extra"), dict) else {}

@@ -53,9 +53,12 @@ def _limit(kind: str, aid: str, env: str, default: int) -> None:
         raise HTTPException(429, "too many requests for this account — try again in a minute")
 
 
-def _brand(slug: str, aid: str):
+def _brand(slug: str, aid: str, user: Optional[dict]):
+    """The account's brand, or 404 (also for a member whose clients don't include it)."""
     from ..config import load_brands
+    from .deps import check_brand_access
 
+    check_brand_access(user, slug, "brand")
     if not _SLUG.match(slug or ""):
         raise HTTPException(404, "unknown brand")
     b = load_brands(account_id=aid).get(slug)
@@ -94,7 +97,7 @@ def intel_build(slug: str, req: IntelRequest = Body(default_factory=IntelRequest
     from ..store import get_store
 
     _limit("scrape", aid, "ADPILOT_RATE_SCRAPE_PER_MIN", 8)
-    b = _brand(slug, aid)
+    b = _brand(slug, aid, _r)
     if not b.url:
         raise HTTPException(400, "this brand has no website to read")
     try:
@@ -127,7 +130,7 @@ def intel_build(slug: str, req: IntelRequest = Body(default_factory=IntelRequest
 def intel_get(slug: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     from ..store import get_store
 
-    b = _brand(slug, aid)
+    b = _brand(slug, aid, _r)
     try:
         rec = get_store().get_record(INTEL_COLLECTION, slug, aid)
     except Exception:
@@ -148,7 +151,7 @@ def intel_settings(slug: str, req: IntelSettings, _r=Depends(require_role("edito
                    aid=Depends(current_account_id)):
     from ..store import get_store
 
-    b = _brand(slug, aid)
+    b = _brand(slug, aid, _r)
     if req.homepage_is_action_page is not None:
         b.homepage_is_action_page = bool(req.homepage_is_action_page)
         get_store().save_brand(b, account_id=aid)
@@ -229,7 +232,7 @@ def product_lock(req: ProductLockRequest, _r=Depends(require_role("editor")),
     from ..providers import router as R
 
     _limit("generate", aid, "ADPILOT_RATE_GENERATE_PER_MIN", 10)
-    b = _brand(req.brand, aid) if req.brand else None
+    b = _brand(req.brand, aid, _r) if req.brand else None
     product = _product_bytes(req, aid)
 
     # Reserve for the AI images this run may make, before any provider is called.

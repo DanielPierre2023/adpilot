@@ -53,14 +53,14 @@ def _validation(e: ValidationError):
 # --------------------------------------------------------------------------- #
 @router.get("/memory/{brand}")
 def memory_get(brand: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, _r)
     return bm.get(brand, aid)
 
 
 @router.put("/memory/{brand}")
 def memory_put(brand: str, body: dict = Body(...), expected_version: Optional[int] = None,
                user=Depends(require_role("editor")), aid=Depends(current_account_id)):
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, user)
     rate_limit("memory", aid)
     data = {k: v for k, v in dict(body or {}).items()
             if k not in ("brand", "version", "updatedAt", "updatedBy", "accountId", "id")}
@@ -77,14 +77,14 @@ def memory_put(brand: str, body: dict = Body(...), expected_version: Optional[in
 
 @router.get("/memory/{brand}/versions")
 def memory_versions(brand: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, _r)
     return {"brand": brand, "versions": bm.list_versions(brand, aid)}
 
 
 @router.post("/memory/{brand}/restore/{version}")
 def memory_restore(brand: str, version: int, user=Depends(require_role("editor")),
                    aid=Depends(current_account_id)):
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, user)
     out = bm.restore(brand, version, aid, actor=actor(user))
     if out is None:
         raise HTTPException(404, "unknown version")
@@ -94,7 +94,7 @@ def memory_restore(brand: str, version: int, user=Depends(require_role("editor")
 @router.get("/memory/{brand}/prompt")
 def memory_prompt(brand: str, market: str = "", _r=Depends(require_role("viewer")),
                   aid=Depends(current_account_id)):
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, _r)
     return {"brand": brand, "prompt": bm.prompt_block(bm.model_of(brand, aid), market=market[:2])}
 
 
@@ -114,7 +114,7 @@ class PerformanceIn(BaseModel):
 @router.post("/memory/{brand}/feedback")
 def memory_feedback(brand: str, body: FeedbackIn, user=Depends(require_role("editor")),
                     aid=Depends(current_account_id)):
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, user)
     rate_limit("memory", aid)
     bm.record_feedback(aid, brand, body.variant, body.verdict, reason=body.reason, actor=actor(user))
     return bm.learn(aid, brand)
@@ -123,7 +123,7 @@ def memory_feedback(brand: str, body: FeedbackIn, user=Depends(require_role("edi
 @router.post("/memory/{brand}/performance")
 def memory_performance(brand: str, body: PerformanceIn, _r=Depends(require_role("editor")),
                        aid=Depends(current_account_id)):
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, _r)
     rate_limit("memory", aid)
     bm.record_performance(aid, brand, body.variant, body.metrics)
     return bm.learn(aid, brand)
@@ -151,7 +151,7 @@ def shield_check(body: CheckIn, _r=Depends(require_role("viewer")), aid=Depends(
         raise HTTPException(422, f"unknown category {bad[0][:40]!r}")
     banned, discl, cats = [], [], list(body.categories)
     if body.brand:
-        brand_or_404(body.brand, aid)
+        brand_or_404(body.brand, aid, _r)
         mem = bm.model_of(body.brand, aid)
         banned, discl = list(mem.banned_words), policy.market_disclaimers(mem, body.market)
         cats = sorted(set(cats) | set(mem.regulated_categories))
@@ -237,7 +237,7 @@ class BeatIn(BaseModel):
 def radar_get(brand: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     from ..radar import ad_library, service
 
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, _r)
     return {"scan": service.last_scan(aid, brand), "gaps": service.gaps(aid, brand)["matrix"],
             "ad_library": ad_library.configured()}
 
@@ -247,7 +247,7 @@ def radar_scan(brand: str, body: ScanIn, _r=Depends(require_role("editor")), aid
     from ..radar import service
     from ..shield.rules import norm_market
 
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, _r)
     countries = [norm_market(c) for c in body.countries]
     if not all(countries):
         raise HTTPException(422, "unknown country code")
@@ -265,7 +265,7 @@ def radar_scan(brand: str, body: ScanIn, _r=Depends(require_role("editor")), aid
 def radar_beat(brand: str, body: BeatIn, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
     from ..radar import angles, service
 
-    b = brand_or_404(brand, aid)
+    b = brand_or_404(brand, aid, _r)
     ad = service.find_ad(aid, brand, body.ad_id)
     if not ad:
         raise HTTPException(404, "unknown competitor ad — scan again")
@@ -324,7 +324,7 @@ def expand_brand(brand: str, body: ExpandIn, _r=Depends(require_role("editor")),
     from ..expand import locales, transcreate
     from ..score.policy import market_disclaimers
 
-    brand_or_404(brand, aid)
+    brand_or_404(brand, aid, _r)
     currency = body.price_currency.upper()
     if currency not in locales.CURRENCIES:
         raise HTTPException(422, f"unsupported currency {currency[:3]!r}")

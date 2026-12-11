@@ -719,7 +719,12 @@ written to the `audit_log` collection (`GET /agency/audit`, owner). New permissi
 brands; `client_access/<user id>` restricts a member to some clients. The auth guard
 then 404s any other brand named in the path (`/brands|memory|radar|expand/{slug}`), the
 `?brand=` query or a JSON body's `brand` (bodies up to 1 MB), and `/brands`, `/history`,
-`/publish/posts` are filtered; `/publish`, `/video` and the post routes check again. A restricted
+`/publish/posts` are filtered. The middleware is only the first layer (it skips bodies
+without a Content-Length, e.g. chunked): every route that takes a brand in its body
+checks it itself with `deps.check_brand_access` (or `brand_or_404(slug, aid, user)` /
+the routers' `_brand(slug, ..., user)` helpers), and
+`tests/test_security_cross_tenant.py::BODY_BRAND_ROUTES` sweeps them with chunked bodies;
+a new route whose body model has a `brand` field fails that test until it is added. A restricted
 member manages only its own clients, can't assign a brand it can't reach, and manages
 only members restricted to (a subset of) its clients; members it adds inherit its
 restriction. `GET /agency/usage.csv?month=YYYY-MM` exports per-client

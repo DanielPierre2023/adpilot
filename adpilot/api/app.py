@@ -1094,6 +1094,11 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
     # Re-adding an existing slug must NOT wipe its brand map / business details:
     # a fresh extract has empty targets, so carry the mapped data over.
     existing = load_brands().get(slug)
+    if existing and request is not None:
+        # re-adding merges onto the saved brand: only for members who may reach it
+        from .deps import check_brand_access
+
+        check_brand_access(getattr(request.state, "user", None), slug, "brand")
     if not existing:
         _check_brand_limit(request, slug)
     if existing:
@@ -2273,7 +2278,15 @@ def optimize(req: OptimizeRequest, request: Request):
 
     if not req.dry_run:
         raise HTTPException(400, "live changes go through /ads/campaigns/{id}/activate and /pause")
-    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    from .. import clients as _clients
+    from .deps import check_brand_access
+
+    user = getattr(request.state, "user", None)
+    if req.brand:
+        check_brand_access(user, req.brand, "brand")
+    elif _clients.allowed_brands(user) is not None:      # a client-restricted member: one brand at a time
+        raise HTTPException(400, "choose a brand to optimize")
+    aid = accounts.current_account_id(user)
     ap = Autopilot(dry_run=True, account_id=aid)
     actions = ap.optimize(req.brand, apply=req.apply)
     return {"actions": [a.__dict__ for a in actions]}

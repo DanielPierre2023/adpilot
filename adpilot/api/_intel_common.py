@@ -26,9 +26,14 @@ def rate_limit(kind: str, aid: str) -> None:
         raise HTTPException(429, "too many requests for this account — try again in a minute")
 
 
-def brand_or_404(slug: str, aid: str):
+def brand_or_404(slug: str, aid: str, user: Optional[dict]):
+    """The account's brand ``slug``, or 404 — also when ``user`` is an agency member
+    restricted to clients that don't include it (checked here, not only by the auth
+    middleware, which can't see every request body)."""
     from ..config import load_brands
+    from .deps import check_brand_access
 
+    check_brand_access(user, slug, "brand")
     b = load_brands(account_id=aid).get(slug or "")
     if not b:
         raise HTTPException(404, "unknown brand")

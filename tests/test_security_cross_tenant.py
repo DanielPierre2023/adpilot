@@ -561,3 +561,115 @@ def test_saved_copy_edits_keep_their_brand_and_apply_client_access(agency):
     assert mem.put(f"/studio/copy/{own}", json={"brand": "open-brand", "headline": "mine"}).status_code == 200
     assert mem.put(f"/studio/copy/{own}", json={"headline": "mine 2"}).status_code == 200
     assert mem.get("/studio/copy", params={"keys": own}).json()["copy"][own]["headline"] == "mine 2"
+
+
+# Every route that takes a brand in its JSON body, with a body that passes validation.
+# The auth middleware only inspects bodies that declare a Content-Length (up to 1 MB),
+# so each of these routes must check the brand itself.
+_H = "hidden-brand"
+BODY_BRAND_ROUTES = [
+    ("POST", "/generate", {"brand": _H}),
+    ("POST", "/autopilot/launch", {"brand": _H}),
+    ("POST", "/autopilot/optimize", {"brand": _H}),
+    ("POST", "/brands", {"slug": _H, "name": "taken over"}),
+    ("POST", "/publish/preview", {"brand": _H, "caption": "x"}),
+    ("POST", "/publish", {"brand": _H, "caption": "x"}),
+    ("POST", "/publish/all", {"brand": _H, "variants": [{"platform": "meta", "caption": "x"}]}),
+    ("POST", "/intel/product-lock", {"brand": _H, "scene": "a calm studio", "product_url": "https://p.example.com/x.png"}),
+    ("POST", "/video", {"brand": _H}),
+    ("POST", "/studio/background", {"brand": _H}),
+    ("PUT", "/studio/copy/{key}", {"brand": _H, "headline": "x"}),
+    ("POST", "/score/variant", {"brand": _H, "variant": {"headline": "x", "primary_text": "y"}}),
+    ("POST", "/shield/check", {"brand": _H, "text": "x"}),
+    ("POST", "/approvals", {"brand": _H, "title": "x", "items": [{"kind": "creative", "ref": "cdopen9"}]}),
+    ("POST", "/ads/launch/preview", {"brand": _H}),
+    ("PUT", "/creatives/{doc_id}", {"id": "cdchunked1", "kind": "image", "brand": _H, "placement": "meta_feed",
+                                      "width": 400, "height": 500, "layers": []}),
+    ("PUT", "/videos/{doc_id}", {"brand": _H}),
+]
+_PATH_IDS = {"/studio/copy/{key}": "/studio/copy/imgchunked01", "/creatives/{doc_id}": "/creatives/cdchunked1",
+             "/videos/{doc_id}": "/videos/vdopen9"}
+
+
+def _chunked(body: dict):
+    import json as _json
+
+    raw = _json.dumps(body).encode()
+
+    def gen():                       # no Content-Length: sent with Transfer-Encoding: chunked
+        yield raw[:5]
+        yield raw[5:]
+
+    return gen()
+
+
+def test_body_brand_routes_check_client_access_without_the_middleware(agency, monkeypatch):
+    """A client-restricted member names another client's brand in a chunked JSON body
+    (which the auth middleware does not read): each route refuses it with 404, the
+    refusal comes from the route's own check, and nothing changes."""
+    w = agency
+    from adpilot import clients, creative_doc as cd
+    from adpilot.api.routes_studio import COPY
+    from adpilot.config import load_brands
+    from adpilot.store import get_store
+
+    aid, mem = w["aid"], w["mem"]
+    cd.save_doc(cd.VideoDoc(id="vdopen9", brand="open-brand", title="v", duration=15.0), aid)
+    seen: list = []
+    real = clients.brand_allowed
+
+    def spy(user, slug):
+        seen.append(slug)
+        return real(user, slug)
+
+    monkeypatch.setattr(clients, "brand_allowed", spy)
+    hidden_before = load_brands(account_id=aid)["hidden-brand"].model_dump()
+    for method, path, body in BODY_BRAND_ROUTES:
+        seen.clear()
+        r = mem.request(method, _PATH_IDS.get(path, path), content=_chunked(body),
+                        headers={"content-type": "application/json"})
+        assert r.status_code == 404, (method, path, r.status_code, r.text[:300])
+        assert _H in seen, f"{method} {path} did not check the body's brand itself"
+        assert MARK2 not in r.text
+    # the same requests with a Content-Length are stopped by the middleware too
+    r = mem.post("/studio/background", json={"brand": _H})
+    assert r.status_code == 404
+    # nothing was created or changed for the hidden client
+    assert load_brands(account_id=aid)["hidden-brand"].model_dump() == hidden_before
+    assert get_store().get_record(COPY, "imgchunked01", aid) is None
+    assert cd.get_doc("cdchunked1", aid) is None
+    assert (cd.get_doc("vdopen9", aid) or {}).get("brand") == "open-brand"
+
+
+def test_body_brand_sweep_covers_every_route_with_a_brand_field(agency):
+    """A new route whose body model has a ``brand`` field must join the sweep above."""
+    swept = {(m, p) for m, p, _ in BODY_BRAND_ROUTES}
+    found, missing = 0, []
+    for path, route in _api_routes(agency["app"]):
+        if path.startswith("/api/v1"):            # API-key routes: the key's own client access applies
+            continue
+        bf = route.body_field
+        model = getattr(bf, "type_", None) or getattr(getattr(bf, "field_info", None), "annotation", None)
+        if "brand" not in (getattr(model, "model_fields", None) or {}):
+            continue
+        for method in route.methods & {"POST", "PUT", "PATCH"}:
+            found += 1
+            if (method, path) not in swept:
+                missing.append(f"{method} {path}")
+    assert found >= 10
+    assert not missing, "add these routes to BODY_BRAND_ROUTES: " + ", ".join(missing)
+
+
+def _api_routes(app):
+    from fastapi.routing import APIRoute
+
+    def walk(routes, prefix=""):
+        for r in routes:
+            if type(r).__name__ == "_IncludedRouter":
+                ctx = r.include_context
+                yield from walk(r.original_router.routes, prefix + (ctx.prefix or ""))
+            elif isinstance(r, APIRoute):
+                yield prefix + r.path, r
+
+    return list(walk(app.routes))
+
