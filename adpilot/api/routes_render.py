@@ -119,14 +119,14 @@ def concept_get(concept_id: str, _r=Depends(require_role("viewer")), aid=Depends
     return {**rec, "docs": docs}
 
 
-def _gate(rec: dict, overlay: dict, copy: dict) -> Optional[dict]:
+def _gate(rec: dict, overlay: dict, copy: dict, aid: str) -> Optional[dict]:
     """Re-run the compliance gate on the edited copy (None if the brand is gone)."""
     try:
         from ..config import load_brands
         from ..generate.compliance import gate
         from ..models import AdCopy, Platform
 
-        brand = load_brands().get(rec.get("brand") or "")
+        brand = load_brands(account_id=aid).get(rec.get("brand") or "")
         if not brand:
             return None
         ad = AdCopy(platform=Platform(rec.get("platform") or "meta"), headline=copy.get("headline") or "",
@@ -195,7 +195,7 @@ def concept_apply(concept_id: str, body: dict = Body(...), _r=Depends(require_ro
     cta_layer = next((la for la in first.layers if la.role == "cta"), None)
     if "cta" in edits and edits["cta"].get("text") and not (req.copy_ and req.copy_.cta):
         copy["cta"] = cta_layer.text if cta_layer else copy.get("cta")
-    qa = _gate(rec, overlay, copy)
+    qa = _gate(rec, overlay, copy, aid)
     upd = {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")}
     upd.update(copy=copy, overlay=overlay,
                qa={"verdict": qa["verdict"], "blocks": qa["blocks"], "issues": qa["issues"]} if qa else None)
