@@ -1148,7 +1148,21 @@
     var msg = h('div', { cls: 'appub-tmsg' }, [h('span', { text: m.main })]);
     m.notes.forEach(function (x) { msg.appendChild(h('small', { text: x })); });
     var timer = null;
-    function dismiss() { if (timer) clearTimeout(timer); if (box.parentNode) box.parentNode.removeChild(box); }
+    // Keyboard users: the toast sits at the end of the page, dozens of Tabs away, and goes
+    // in 15 s. When Publish all was pressed from the keyboard, focus moves to the toast
+    // (one Tab to Undo); the timer waits while focus or the pointer is on it, and closing
+    // it returns focus to the button.
+    var opener = document.activeElement;
+    var byKeys = false;
+    try { byKeys = !!(opener && opener.matches && opener.matches(':focus-visible')); } catch (_) { byKeys = false; }
+    function arm() { if (timer) clearTimeout(timer); timer = setTimeout(dismiss, 15000); }
+    function pause() { if (timer) clearTimeout(timer); timer = null; }
+    function dismiss() {
+      if (timer) clearTimeout(timer);
+      var had = box.contains(document.activeElement);
+      if (box.parentNode) box.parentNode.removeChild(box);
+      if (had && opener && opener.focus && document.contains(opener)) opener.focus();
+    }
     var undo = h('button', { cls: 'appub-undo', type: 'button', text: t('pub.undo'), onclick: function () {
       undo.disabled = true;
       api('/publish/groups/' + encodeURIComponent(res.group_id), { method: 'DELETE' }).then(function (r) {
@@ -1164,7 +1178,13 @@
       h('button', { type: 'button', text: '×', 'aria-label': t('pub.close'), onclick: dismiss })]);
     box.appendChild(msg); box.appendChild(acts);
     host.appendChild(box);
-    timer = setTimeout(dismiss, 15000);          // Undo stays possible later from the calendar
+    box.addEventListener('focusin', pause);
+    box.addEventListener('focusout', function (e) { if (!box.contains(e.relatedTarget)) arm(); });
+    box.addEventListener('mouseenter', pause);
+    box.addEventListener('mouseleave', function () { if (!box.contains(document.activeElement)) arm(); });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); dismiss(); } });
+    arm();                                       // Undo stays possible later from the calendar
+    if (byKeys) { box.setAttribute('tabindex', '-1'); box.focus(); }
     return box;
   }
   var allBusy = false;

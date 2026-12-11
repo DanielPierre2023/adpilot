@@ -436,7 +436,9 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   `window.AdPilotPublish.publishAll({brand, variants})` is the results bar's one-click
   **Publish all** (R3: generate, then one click). It posts every variant to
   `POST /publish/all` with no mode or confirm step and shows a toast with the summary,
-  **Undo** (`DELETE /publish/groups/{id}`) and **View calendar**. With no usable
+  **Undo** (`DELETE /publish/groups/{id}`) and **View calendar**. Pressed from the keyboard,
+  focus moves to the toast (one Tab to Undo; Esc closes it and returns focus); the toast
+  stays while focus or the pointer is on it. With no usable
   account it opens Settings at the connections panel instead. **More options** next to
   it opens the full sheet.
 - `POST /publish/all` (R3, one click) takes the generated variants

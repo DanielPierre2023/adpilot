@@ -214,3 +214,38 @@ def test_keyboard_focus_is_kept_through_generate_and_the_editor(page, base_url):
     assert page.evaluate("!!document.activeElement.closest('#results .card')"), \
         "focus did not return to the creative after closing the editor"
     assert not page.errors, page.errors
+
+
+def _connect_page(page):
+    from adpilot.publish import connections
+
+    aid = page.evaluate("() => fetch('/auth/me').then(r => r.json()).then(m => m.accountId)")
+    connections.save_connection({"platform": "meta", "token": "PT", "target": "111", "name": "Verdana Page"}, aid)
+    connections.invalidate()
+
+
+def test_publish_all_toast_takes_keyboard_focus_only_from_the_keyboard(page, base_url):
+    """Regression (keyboard-only e2e pass): after Publish all from the keyboard, the toast
+    with Undo was ~50 Tabs away at the end of the page and gone after 15 s. Focus now
+    moves to the toast (one Tab to Undo) and returns to the button when it closes; a
+    mouse click leaves focus alone."""
+    _signed_in_with_creatives(page, base_url)
+    _connect_page(page)
+    page.click("#pubAllBtn")
+    page.wait_for_selector(".appub-toast")
+    page.wait_for_timeout(100)
+    assert not _focus_in(page, ".appub-toast"), "a mouse click moved focus into the toast"
+    page.click(".appub-toast button[aria-label]")          # close it
+    page.wait_for_selector(".appub-toast", state="detached")
+
+    page.focus("#pubAllBtn")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(".appub-toast")
+    page.wait_for_timeout(100)
+    assert _focus_in(page, ".appub-toast"), "focus stayed behind the Publish all toast"
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.className") == "appub-undo"
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".appub-toast", state="detached")
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "pubAllBtn"
+    assert not page.errors, page.errors
