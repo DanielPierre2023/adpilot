@@ -74,14 +74,23 @@ def test_connect_unknown_platform_400(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # Publish queue
 # --------------------------------------------------------------------------- #
-def test_publish_now_is_pending(monkeypatch, tmp_path):
+def test_publish_needs_a_connected_destination(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     _brand(c)
-    r = c.post("/publish", json={"brand": "demo", "platform": "meta",
-                                 "caption": "Hello world", "link": "https://demo.example"})
-    assert r.status_code == 200
-    rec = r.json()
+    r = c.post("/publish", json={"brand": "demo", "platform": "meta", "caption": "Hello world"})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "needs_connect"
+
+
+def test_publish_now_queues_when_not_sent_inline(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    _brand(c)
+    c.post("/connections/meta", json={"token": "tok", "target": "123", "name": "Demo Page"})
+    r = c.post("/publish", json={"brand": "demo", "platform": "meta", "caption": "Hello world",
+                                 "link": "https://demo.example", "sync": False})
+    assert r.status_code == 200, r.text
+    rec = r.json()["posts"][0]
     assert rec["status"] == "pending" and rec["scheduled_for"] is None and rec["id"]
+    assert rec["connection_id"] == "meta:123" and rec["target_name"] == "Demo Page"
 
     posts = c.get("/publish/posts").json()["posts"]
     assert len(posts) == 1 and posts[0]["caption"] == "Hello world"
@@ -90,10 +99,26 @@ def test_publish_now_is_pending(monkeypatch, tmp_path):
 def test_publish_scheduled_is_scheduled(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     _brand(c)
-    when = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
-    rec = c.post("/publish", json={"brand": "demo", "platform": "instagram",
-                                   "caption": "Later", "scheduled_for": when}).json()
-    assert rec["status"] == "scheduled" and rec["scheduled_for"] == when
+    c.post("/connections/instagram", json={"token": "tok", "target": "1784"})
+    when = (datetime.now(timezone.utc) + timedelta(days=1)).replace(microsecond=0)
+    rec = c.post("/publish", json={"brand": "demo", "platform": "instagram", "caption": "Later",
+                                   "image": "https://cdn.example/a.jpg",
+                                   "scheduled_for": when.isoformat(), "timezone": "Europe/Bucharest"}).json()
+    post = rec["posts"][0]
+    assert post["status"] == "scheduled" and post["scheduled_for"] == when.isoformat()
+    assert post["timezone"] == "Europe/Bucharest"
+
+
+def test_publish_rejects_bad_times(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    _brand(c)
+    c.post("/connections/meta", json={"token": "tok", "target": "123"})
+    naive = (datetime.now() + timedelta(days=1)).replace(microsecond=0).isoformat()
+    past = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    for bad in ("next tuesday", naive, past):
+        r = c.post("/publish", json={"brand": "demo", "platform": "meta", "caption": "x", "scheduled_for": bad})
+        assert r.status_code == 400 and r.json()["detail"]["code"] == "bad_schedule", bad
+    assert c.get("/publish/posts").json()["posts"] == []
 
 
 def test_publish_unknown_brand_404(monkeypatch, tmp_path):
@@ -105,8 +130,9 @@ def test_publish_unknown_brand_404(monkeypatch, tmp_path):
 def test_publish_delete(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     _brand(c)
+    c.post("/connections/meta", json={"token": "tok", "target": "123"})
     pid = c.post("/publish", json={"brand": "demo", "platform": "meta",
-                                   "caption": "bye"}).json()["id"]
+                                   "caption": "bye", "sync": False}).json()["posts"][0]["id"]
     assert c.delete(f"/publish/posts/{pid}").status_code == 200
     assert c.delete(f"/publish/posts/{pid}").status_code == 404   # gone
     assert c.get("/publish/posts").json()["posts"] == []
@@ -135,13 +161,16 @@ def test_run_due_processes_due_posts_gated(monkeypatch, tmp_path):
     monkeypatch.setenv("ADPILOT_CRON_SECRET", "s3cret")
     c = _client(monkeypatch, tmp_path)
     _brand(c)
-    c.post("/publish", json={"brand": "demo", "platform": "meta", "caption": "now"})
+    from adpilot.publish import scheduler
+
+    scheduler.enqueue("demo", "meta", "now")
     r = c.post("/publish/run-due", headers={"x-cron-secret": "s3cret"})
     assert r.status_code == 200
-    assert r.json() == {"processed": 1, "posted": 0, "failed": 1}
+    out = r.json()
+    assert out["processed"] == 1 and out["posted"] == 0 and out["needs_reconnect"] == 1
 
     post = c.get("/publish/posts").json()["posts"][0]
-    assert post["status"] == "failed"
+    assert post["status"] == "needs_reconnect"
     assert post["result"]["needs_connect"] is True
 
 
@@ -168,7 +197,7 @@ def test_scheduler_publishes_due_leaves_future(monkeypatch, tmp_path):
         return {"ok": True, "remote_id": "R1"}
 
     summary = scheduler.process_due(now=now, publisher=fake_pub)
-    assert summary == {"processed": 1, "posted": 1, "failed": 0}
+    assert (summary["processed"], summary["posted"], summary["failed"]) == (1, 1, 0)
     assert sent == [due["id"]]                                   # only the due one
 
     assert scheduler.get_post(due["id"])["status"] == "posted"
@@ -199,8 +228,7 @@ def test_publisher_gated_without_connection(monkeypatch, tmp_path):
 
 def test_instagram_rides_on_meta_connection(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    # connect meta; instagram should resolve to it (no IG flow yet -> not_implemented,
-    # but crucially it is NOT needs_connect once meta is connected)
+    # a legacy single-slot meta connection also authorises instagram posts
     c.post("/connections/meta", json={"token": "tok", "target": "99"})
     from adpilot.publish import connections
     connections.invalidate()

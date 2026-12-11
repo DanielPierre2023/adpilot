@@ -23,7 +23,7 @@ import os
 import time
 from typing import Optional
 
-KINDS = ("image", "video")
+KINDS = ("image", "video", "jpeg")   # jpeg: an image served as JPEG (Instagram)
 DEFAULT_TTL = 3600
 MAX_TTL = 7 * 24 * 3600
 
