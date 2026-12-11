@@ -142,7 +142,10 @@ def test_approval_flow_with_review_link_and_held_post(env, monkeypatch):
     assert "/review#rv1." in link["url"] and "?" not in link["url"]
     token = link["url"].split("#", 1)[1]
     anon = TestClient(app)
-    assert anon.get("/review").status_code == 200
+    page = anon.get("/review")
+    assert page.status_code == 200
+    assert "fonts.googleapis.com" not in page.text                # self-hosted fonts only
+    assert anon.get("/static/fonts/fonts.css").status_code == 200
     assert anon.get("/review/api/session").status_code == 401
     s = anon.get("/review/api/session", headers={"X-Review-Token": token})
     assert s.status_code == 200 and s.headers["cache-control"] == "no-store"
