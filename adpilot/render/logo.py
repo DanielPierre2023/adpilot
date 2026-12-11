@@ -33,7 +33,8 @@ _UA = "Mozilla/5.0 (compatible; AdPilotBrandBot/1.0)"
 
 
 def sanitize_svg(svg: str) -> str:
-    s = re.sub(r"<!DOCTYPE[^\[>]*(\[[\s\S]*?\])?\s*>", "", svg, flags=re.I)
+    s = re.sub(r"<!--[\s\S]*?-->", "", svg)          # comments carry nothing a logo needs
+    s = re.sub(r"<!DOCTYPE[^\[>]*(\[[\s\S]*?\])?\s*>", "", s, flags=re.I)
     s = re.sub(r"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)[A-Za-z_][\w.-]*;", "", s)
     s = re.sub(r"<!ENTITY[^>]*>", "", s, flags=re.I)
     s = re.sub(r"<\?xml-stylesheet[^>]*\?>", "", s, flags=re.I)
@@ -71,11 +72,13 @@ def rasterize_svg(data: bytes, long_side: int = TARGET_LONG) -> Optional[bytes]:
         import resvg_py
 
         svg = sanitize_svg(data.decode("utf-8", "replace"))
-        # Render ONCE at the target size: the declared size is attacker-controlled (a
-        # width="100000" logo must not allocate a 40 GB canvas first).
-        w, h = svg_intrinsic_size(svg)
-        zoom = long_side / max(1.0, w, h)
-        png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True, zoom=zoom)
+        # Render ONCE, fitted into a long_side x long_side box: resvg scales the SVG's
+        # own size (whatever it declares) into that box, so the canvas is bounded by
+        # construction. A zoom computed from our own reading of the size is not safe:
+        # a decoy "<svg width=1>" in a comment or a nested <svg> made us compute a huge
+        # zoom, and resvg aborts the whole process when an allocation fails.
+        side = max(1, int(long_side))
+        png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True, width=side, height=side)
         return bytes(png)
     except Exception as e:
         _log.info("svg logo could not be rasterised: %s", type(e).__name__)

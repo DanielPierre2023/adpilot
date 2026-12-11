@@ -411,6 +411,42 @@ def test_svg_declared_size_cannot_force_a_huge_canvas():
     im = Image.open(io.BytesIO(png))
     assert max(im.size) <= logo.TARGET_LONG + 1 and time.perf_counter() - t0 < 2
 
+
+@pytest.mark.parametrize("svg", [
+    # a decoy root in a comment used to fool the size reader into a huge zoom
+    '<!-- <svg width="1" height="1"> --><svg xmlns="http://www.w3.org/2000/svg" '
+    'width="20000" height="20000"><rect width="100" height="100" fill="#0a7"/></svg>',
+    # extreme aspect ratio: fitting the width alone would still be enormous
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="100000">'
+    '<rect width="1" height="100" fill="#0a7"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1e9 1e9"><rect width="9" height="9"/></svg>',
+])
+def test_svg_render_is_bounded_whatever_the_markup_declares(svg):
+    """resvg aborts the PROCESS when an allocation fails, so this runs in a child
+    process with a memory limit: a regression shows up as a failed child, not a dead
+    test run."""
+    import subprocess
+    import sys
+
+    from adpilot.render import logo
+
+    if not logo.svg_available():
+        pytest.skip("resvg-py not installed")
+    code = (
+        "import io, resource, sys\n"
+        "resource.setrlimit(resource.RLIMIT_AS, (3 * 1024 ** 3, 3 * 1024 ** 3))\n"
+        "from PIL import Image\n"
+        "from adpilot.render import logo\n"
+        "png = logo.rasterize_svg(sys.stdin.buffer.read())\n"
+        "print('none' if png is None else '%dx%d' % Image.open(io.BytesIO(png)).size)\n"
+    )
+    r = subprocess.run([sys.executable, "-c", code], input=svg.encode(), capture_output=True, timeout=60)
+    assert r.returncode == 0, r.stderr.decode(errors="replace")[-400:]
+    out = r.stdout.decode().strip()
+    if out != "none":
+        w, h = (int(v) for v in out.split("x"))
+        assert max(w, h) <= logo.TARGET_LONG
+
 def test_logo_fetch_uses_netguard_and_caches(env, monkeypatch):
     from adpilot import netguard
     from adpilot.render import logo
