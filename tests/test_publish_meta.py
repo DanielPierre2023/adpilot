@@ -665,9 +665,9 @@ def test_meta_connect_stores_every_page_and_validates_scopes(env, monkeypatch):
     def fake_get_json(url, params):
         if url.endswith("/me/accounts"):
             return {"data": [
-                {"id": "P1", "name": "One", "access_token": "T1",
+                {"id": "P1", "name": "One", "access_token": "PAGE-TOKEN-ONE",
                  "instagram_business_account": {"id": "IG1", "username": "one.ig"}},
-                {"id": "P2", "name": "Two", "access_token": "T2"}]}
+                {"id": "P2", "name": "Two", "access_token": "PAGE-TOKEN-TWO"}]}
         if url.endswith("/me/permissions"):
             return {"data": [{"permission": p, "status": "granted"} for p in
                              ("pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic")]
@@ -682,13 +682,13 @@ def test_meta_connect_stores_every_page_and_validates_scopes(env, monkeypatch):
     connections.invalidate()
     rows = {r["id"]: r for r in connections.list_connections("default")}
     assert set(rows) == {"meta:P1", "meta:P2", "instagram:IG1"}
-    assert rows["meta:P2"]["token"] == "T2" and rows["meta:P1"]["status"] == "connected"
+    assert rows["meta:P2"]["token"] == "PAGE-TOKEN-TWO" and rows["meta:P1"]["status"] == "connected"
     ig = rows["instagram:IG1"]
     assert ig["status"] == "needs_reconnect" and ig["missing_scopes"] == ["instagram_content_publish"]
     assert ig["username"] == "one.ig" and ig["parent"] == "meta:P1" and ig["meta_user_id"] == "FBUSER1"
     c, _ = env
     body = c.get("/publish/connections").text
-    assert "T1" not in body and "T2" not in body and "instagram_content_publish" in body
+    assert "PAGE-TOKEN" not in body and "instagram_content_publish" in body
 
 
 def test_token_health_check_marks_expiring_and_revoked(env, monkeypatch):
