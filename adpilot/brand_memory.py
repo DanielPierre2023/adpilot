@@ -123,7 +123,8 @@ class Pattern(_M):
     value: str = Field(min_length=1, max_length=120)
     approvals: int = Field(0, ge=0)
     rejections: int = Field(0, ge=0)
-    lift: Optional[float] = None                 # performance vs the brand's average (1.0 = average)
+    # performance vs the brand's average (1.0 = average); finite only (NaN/inf break JSON replies)
+    lift: Optional[float] = Field(None, ge=0, le=1_000_000, allow_inf_nan=False)
     source: Literal["learned", "manual", "performance"] = "manual"
 
 
@@ -433,9 +434,12 @@ def record_feedback(account_id: Optional[str], brand: str, variant: dict, verdic
 
 
 def record_performance(account_id: Optional[str], brand: str, variant: dict, metrics: dict) -> dict:
-    imp = max(0, int(metrics.get("impressions") or 0))
-    clicks = max(0, int(metrics.get("clicks") or 0))
-    conv = max(0, int(metrics.get("conversions") or 0))
+    cap = 10 ** 12
+
+    def num(k):
+        return max(0, min(cap, int(metrics.get(k) or 0)))
+
+    imp, clicks, conv = num("impressions"), num("clicks"), num("conversions")
     rid = "pf_" + secrets.token_hex(10)
     rec = {"brand": _rid(brand), "type": "performance", "features": [list(f) for f in features(variant or {})],
            "impressions": imp, "clicks": min(clicks, imp) if imp else clicks, "conversions": conv, "ts": _now()}
@@ -471,7 +475,7 @@ def derive_patterns(rows: list[dict]) -> tuple[list[Pattern], list[Pattern]]:
         kind = kind if kind in kinds else "other"
         lift = None
         if base_ctr and st["imp"] >= 1000:
-            lift = round((st["clk"] / st["imp"]) / base_ctr, 2) if base_ctr > 0 else None
+            lift = min(1_000_000.0, round((st["clk"] / st["imp"]) / base_ctr, 2)) if base_ctr > 0 else None
         p = dict(kind=kind, value=val[:120], approvals=st["a"], rejections=st["r"], lift=lift,
                  source="performance" if lift is not None else "learned")
         if (st["a"] >= 2 and st["a"] >= 2 * st["r"]) or (lift is not None and lift >= 1.2):

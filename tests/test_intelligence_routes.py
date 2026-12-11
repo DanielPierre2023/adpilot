@@ -367,3 +367,25 @@ def _account_of(client) -> str:
 
     assert client.put("/memory/acme", json={"voice": "x"}).status_code == 200
     return next(r["accountId"] for r in get_store().list_all_records(bm.COLL) if r.get("brand") == "acme")
+
+
+def test_memory_rejects_non_finite_pattern_lift(app_env):
+    """NaN/Infinity parse as JSON in Python; stored, they made every later read a 500."""
+    _, a, _, _ = app_env
+    for bad in ("NaN", "Infinity", "-1"):
+        r = a.put("/memory/acme", content='{"winning_patterns": [{"value": "x", "lift": %s}]}' % bad,
+                  headers={"content-type": "application/json"})
+        assert r.status_code == 422, (bad, r.status_code)
+    assert a.get("/memory/acme").status_code == 200
+
+
+def test_performance_learning_survives_extreme_metrics(app_env):
+    _, a, _, _ = app_env
+    v_low = {"ad_copy": {"headline": "Plain words here", "extra": {"angle": "story"}}}
+    v_hi = {"ad_copy": {"headline": "Save 30%?", "extra": {"angle": "offer"}}}
+    r = a.post("/memory/acme/performance", json={"variant": v_low, "metrics": {"impressions": 10 ** 30, "clicks": 1}})
+    assert r.status_code == 200, r.text
+    r = a.post("/memory/acme/performance", json={"variant": v_hi, "metrics": {"impressions": 1000, "clicks": 900}})
+    assert r.status_code == 200, r.text
+    assert any(p["value"] == "offer" for p in r.json()["winning_patterns"])
+    assert a.get("/memory/acme").status_code == 200
