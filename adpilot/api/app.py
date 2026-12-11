@@ -94,7 +94,7 @@ def _required_role(method: str, path: str) -> str:
         return "viewer" if method == "GET" else "perm:members.manage"   # view team / manage it
     if (path.startswith("/account/keys") or path.startswith("/account/providers")) \
             and method in ("POST", "DELETE"):
-        return "perm:members.manage"                 # owner-only settings: API keys / engines
+        return "perm:keys.manage"                    # BYO API keys / engines (owner unless granted)
     if path == "/account/topup" and method == "POST":
         return "perm:tokens.add"                      # buy / top up credits
     if path == "/account/plan" and method == "POST":
@@ -1851,7 +1851,13 @@ def account_add_member(payload: dict, request: Request):
         raise HTTPException(400, "set an initial password of at least 8 characters")
     if get_user(email):
         raise HTTPException(400, "a user with that email already exists")
-    perms = [p for p in ((payload or {}).get("permissions") or []) if p in auth.PERMISSIONS]
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:   # a grantor only grants what it holds; members.manage is owner-only (SEC1-09)
+        perms = _team.check_grant(actor, None, (payload or {}).get("permissions") or [])
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
     rec = {
         "id": uuid.uuid4().hex[:16], "email": email,
         "name": ((payload or {}).get("name") or email.split("@")[0]).strip(),
@@ -1859,7 +1865,9 @@ def account_add_member(payload: dict, request: Request):
         "password": auth.hash_password(password),
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
-    return _pub(save_user(rec))
+    saved = _pub(save_user(rec))
+    _team.audit(aid, actor, "member.add", target=rec["id"], after=perms, detail=email)
+    return saved
 
 
 @app.put("/account/members/{uid}/permissions")
@@ -1874,10 +1882,19 @@ def account_set_member_permissions(uid: str, payload: dict, request: Request):
         raise HTTPException(404, "member not found in this account")
     if rec.get("role") == "owner":
         raise HTTPException(400, "the account owner already has every permission")
-    perms = [p for p in ((payload or {}).get("permissions") or []) if p in auth.PERMISSIONS]
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:   # no self-edits, no grants beyond the caller's own permissions (SEC1-09)
+        perms = _team.check_grant(actor, rec, (payload or {}).get("permissions") or [])
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
+    before = list(rec.get("permissions") or [])
     rec = dict(rec)
     rec["permissions"] = perms
-    return _pub(save_user(rec))
+    saved = _pub(save_user(rec))
+    _team.audit(aid, actor, "member.permissions", target=uid, before=before, after=perms)
+    return saved
 
 
 @app.delete("/account/members/{uid}")
@@ -1892,7 +1909,15 @@ def account_remove_member(uid: str, request: Request):
         raise HTTPException(404, "member not found in this account")
     if rec.get("role") == "owner":
         raise HTTPException(400, "can't remove the account owner")
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:
+        _team.check_remove(actor, rec)
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
     delete_user(rec.get("email"))
+    _team.audit(aid, actor, "member.remove", target=uid, before=list(rec.get("permissions") or []))
     return {"removed": uid}
 
 
