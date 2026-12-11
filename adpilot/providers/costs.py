@@ -35,6 +35,11 @@ _LLM_PRICES: dict[str, tuple[float, float]] = {
     "claude-haiku-4-5": (1.0, 5.0),
 }
 _DEFAULT_PRICE = (3.0, 15.0)
+# cache-read USD per 1M tokens where the published table lists one; other
+# models use _CACHE_READ_MULT x the input price
+_CACHE_READ_PRICES: dict[str, float] = {
+    "claude-fable-5-2": 0.20, "claude-opus-5-5": 0.20, "claude-sonnet-5-5": 0.10,
+}
 _CACHE_READ_MULT = 0.1
 _CACHE_WRITE_MULT = 1.25
 
@@ -71,8 +76,10 @@ def llm_price(model: str) -> tuple[float, float, bool]:
 def llm_cost(model: str, tokens_in: int = 0, tokens_out: int = 0,
              cache_read: int = 0, cache_write: int = 0) -> tuple[float, bool]:
     pin, pout, est = llm_price(model)
+    m = re.sub(r"-\d{8}$", "", (model or "").strip().lower())
+    cread = _CACHE_READ_PRICES.get(m, pin * _CACHE_READ_MULT)
     usd = (max(0, tokens_in) * pin + max(0, tokens_out) * pout
-           + max(0, cache_read) * pin * _CACHE_READ_MULT
+           + max(0, cache_read) * cread
            + max(0, cache_write) * pin * _CACHE_WRITE_MULT) / 1_000_000
     return round(usd, 6), est
 

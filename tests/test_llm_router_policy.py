@@ -208,3 +208,12 @@ def test_http_errors_are_typed(monkeypatch):
     monkeypatch.setattr(httpx, "post", boom)
     with pytest.raises(ProviderTimeout):
         base._http_post("https://api.x.test/v1", {}, {})
+
+
+def test_cache_read_prices_follow_the_published_table():
+    # Anthropic list prices: Opus 5.5 cache reads $0.20/MTok, Sonnet 5.5 $0.10, Fable 5.2 $0.20
+    assert llm_cost("claude-opus-5-5", 0, 0, cache_read=1_000_000)[0] == 0.20
+    assert llm_cost("claude-sonnet-5-5", 0, 0, cache_read=1_000_000)[0] == 0.10
+    assert llm_cost("claude-fable-5-2", 0, 0, cache_read=1_000_000)[0] == 0.20
+    # unlisted cache price: 10% of the input price
+    assert llm_cost("claude-sonnet-4-6", 0, 0, cache_read=1_000_000)[0] == 0.30
