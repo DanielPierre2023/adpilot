@@ -311,7 +311,9 @@ class MetaConnector(NetworkConnector):
             if e.code == 100 and e.subcode in (33, 1705):   # already gone
                 return True
             raise
-        return bool(res.get("success", True))
+        if res.get("success") is False:
+            raise ConnectorError("Facebook did not confirm the deletion")
+        return True
 
 
 class InstagramConnector(NetworkConnector):
@@ -407,9 +409,9 @@ class InstagramConnector(NetworkConnector):
         budget = float(ex.get("poll_budget_s") or DEFAULT_POLL_BUDGET_S)
         fmt = (payload.format or "post").lower()
         items = _items(payload)
+        creation = ex.get("ig_container")
+        children = list(ex.get("ig_children") or [])
         try:
-            creation = ex.get("ig_container")
-            children = list(ex.get("ig_children") or [])
             if not creation:
                 if not items:
                     return _fail("Instagram posts need an image or video")
@@ -455,7 +457,15 @@ class InstagramConnector(NetworkConnector):
             if not mid:
                 return _fail("Instagram did not return a media id", "transient", ig_container=creation)
         except graph.GraphError as e:
-            return _graph_fail(e)
+            # keep any container already made: a retry polls it (PUBLISHED = it went out)
+            # instead of creating a second one, so a lost media_publish reply never
+            # turns into a duplicate post
+            keep: dict = {}
+            if creation:
+                keep["ig_container"] = creation
+            elif children:
+                keep["ig_children"] = children
+            return _graph_fail(e, **keep)
         permalink = None
         try:
             permalink = graph.get(graph.check_path(str(mid)), token, fields="permalink").get("permalink")

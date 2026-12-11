@@ -457,12 +457,16 @@ def process_post(rec: dict, publisher: Optional[Callable[[dict], dict]] = None, 
         return _finish(cur, **base, status="processing", error_kind=kind,
                        ig_container=res.get("ig_container"), ig_children=res.get("ig_children"),
                        next_attempt_at=now.timestamp() + PROCESSING_POLL_S)
+    # An Instagram container created before the failure is kept so the next attempt
+    # checks it (and finds it PUBLISHED if Meta did publish) instead of creating a
+    # duplicate; a container the network reported as expired or errored is dropped.
+    ig = {"ig_container": res.get("ig_container"), "ig_children": res.get("ig_children")}
     if kind in ("auth", "permission"):
-        return _finish(cur, **base, status="needs_reconnect", error_kind=kind)
+        return _finish(cur, **base, **ig, status="needs_reconnect", error_kind=kind)
     if kind in ("transient", "rate") and attempt < int(cur.get("max_attempts") or MAX_ATTEMPTS):
-        return _finish(cur, **base, status="retrying", error_kind=kind,
+        return _finish(cur, **base, **ig, status="retrying", error_kind=kind,
                        next_attempt_at=now.timestamp() + _backoff(attempt, res.get("retry_after") or 0))
-    return _finish(cur, **base, status="failed", error_kind=kind,
+    return _finish(cur, **base, **ig, status="failed", error_kind=kind,
                    dead_letter=kind in ("transient", "rate"))
 
 

@@ -761,3 +761,60 @@ def test_privacy_and_terms_pages_are_public(env):
         assert r.status_code == 200 and "ADD Individual Solutions Ltd" in r.text
         assert "LEGAL REVIEW" in r.text
     assert "/meta/data-deletion" in anon.get("/privacy").text
+
+
+# --------------------------------------------------------------------------- #
+# Review regressions
+# --------------------------------------------------------------------------- #
+def test_instagram_lost_publish_reply_never_creates_a_second_container(env):
+    """media_publish answered 5xx (Meta may still have published): the retry checks
+    the same container and finds it PUBLISHED instead of posting again."""
+    from adpilot.publish import publishers, scheduler
+
+    c, fake = env
+    _connect()
+    _ig_happy(fake)
+    fake.on("POST", "1784/media_publish", graph_error(2, "service unavailable", status=503))
+    post = c.post("/publish", json={"brand": "demo", "caption": "once", "destinations": ["instagram:1784"],
+                                    "media": [{"url": _image()}]}).json()["posts"][0]
+    assert post["status"] == "retrying" and post["ig_container"] == "C1"
+    fake.on("GET", "C1", {"status_code": "PUBLISHED"})
+    later = datetime.now(timezone.utc) + timedelta(hours=2)
+    out = scheduler.process_due(now=later, publisher=publishers.publish_post)
+    assert out["posted"] == 1
+    assert len(fake.sent("POST", "1784/media")) == 1
+    assert len(fake.sent("POST", "1784/media_publish")) == 1
+    assert scheduler.get_post(post["id"])["status"] == "posted"
+
+
+def test_instagram_expired_or_errored_container_is_not_reused(env):
+    from adpilot.publish import publishers, scheduler
+
+    c, fake = env
+    _connect()
+    _ig_happy(fake)
+    fake.on("GET", "C1", {"status_code": "IN_PROGRESS"})
+    post = c.post("/publish", json={"brand": "demo", "caption": "x", "destinations": ["instagram:1784"],
+                                    "media": [{"url": _image()}]}).json()["posts"][0]
+    assert post["status"] == "processing" and post["ig_container"] == "C1"
+    fake.on("GET", "C1", {"status_code": "EXPIRED"})
+    later = datetime.now(timezone.utc) + timedelta(minutes=2)
+    scheduler.process_due(now=later, publisher=publishers.publish_post)
+    rec = scheduler.get_post(post["id"])
+    assert rec["status"] == "retrying" and rec["ig_container"] is None
+    fake.on("POST", "1784/media", {"id": "C2"})
+    fake.on("GET", "C2", {"status_code": "FINISHED"})
+    out = scheduler.process_due(now=later + timedelta(hours=2), publisher=publishers.publish_post)
+    assert out["posted"] == 1 and fake.sent("POST", "1784/media_publish")[-1]["creation_id"] == "C2"
+
+
+def test_facebook_delete_not_confirmed_is_not_reported_as_deleted(env):
+    c, fake = env
+    _connect()
+    fake.on("POST", "111/feed", {"id": "111_4"})
+    fake.on("GET", "111_4", {"permalink_url": "https://www.facebook.com/111/posts/4"})
+    pid = c.post("/publish", json={"brand": "demo", "caption": "x", "destinations": ["meta:111"]}
+                 ).json()["posts"][0]["id"]
+    fake.on("DELETE", "111_4", {"success": False})
+    assert c.delete(f"/publish/posts/{pid}").status_code == 502
+    assert c.get(f"/publish/posts/{pid}").status_code == 200
