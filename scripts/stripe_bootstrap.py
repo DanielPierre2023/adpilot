@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Create AdPilot's Products, Prices, Customer Portal configuration and (optionally)
+the webhook endpoint in a Stripe TEST-mode account, then print the env lines.
+
+Run by the owner of ADD Individual Solutions Ltd's Stripe account, with a TEST key
+in the environment (never on the command line, so it stays out of shell history):
+
+    STRIPE_SECRET_KEY=sk_test_... python scripts/stripe_bootstrap.py \
+        [--webhook-url https://<your-host>/billing/webhook] \
+        [--terms-url https://.../terms --privacy-url https://.../privacy] [--dry-run]
+
+What it does (idempotent — safe to run again):
+
+* one Product per plan / add-on with a fixed id (``adpilot_plan_creator`` ...) and
+  the product tax code for AI-as-a-service, business use (``txcd_10105002``);
+* one EUR Price per catalog item, ``tax_behavior=exclusive`` (Stripe Tax adds VAT),
+  with the lookup key AdPilot resolves (``adpilot_plan_creator_monthly`` ...). An
+  existing Price with that lookup key and the same amount / interval is reused; a
+  changed amount creates a new Price and moves the lookup key to it;
+* a Customer Portal configuration: switch plan (prorated, downgrades at period end),
+  cancel at period end with a reason, update payment method / billing details /
+  tax ID, invoice history;
+* with ``--webhook-url``: a webhook endpoint for exactly the events AdPilot handles,
+  pinned to the API version the app uses. Its signing secret is printed ONCE —
+  store it in your secret manager (``wrangler secret put STRIPE_WEBHOOK_SECRET``).
+
+Live keys are refused. Amounts come from ``adpilot/entitlements.py`` (the approved
+catalog), so the app and Stripe agree.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from adpilot.payments import stripe_billing as sb  # noqa: E402
+
+TAX_CODE = "txcd_10105002"   # Artificial Intelligence as a Service - cloud based - business use
+
+
+def _client():
+    from stripe import StripeClient
+
+    return StripeClient(os.environ["STRIPE_SECRET_KEY"].strip(), stripe_version=sb.STRIPE_API_VERSION)
+
+
+def _plain(o):
+    return o.to_dict() if hasattr(o, "to_dict") else o
+
+
+def product_id(spec: dict) -> str:
+    return f"adpilot_plan_{spec['plan']}" if spec["kind"] == "plan" else f"adpilot_addon_{spec['addon']}"
+
+
+def check_key(key: str) -> None:
+    if not key:
+        raise SystemExit("STRIPE_SECRET_KEY is not set (use a TEST key: sk_test_... or rk_test_...)")
+    if not (key.startswith("sk_test_") or key.startswith("rk_test_")):
+        raise SystemExit("refusing to run with a non-test key: this script only sets up TEST mode")
+
+
+def ensure_product(client, pid: str, name: str, dry: bool) -> str:
+    import stripe
+
+    try:
+        _plain(client.v1.products.retrieve(pid))
+        return pid
+    except stripe.InvalidRequestError as e:
+        if getattr(e, "code", None) != "resource_missing":
+            raise
+    if dry:
+        print(f"# would create product {pid} ({name})")
+        return pid
+    client.v1.products.create(params={"id": pid, "name": name, "tax_code": TAX_CODE,
+                                      "metadata": {"adpilot_product": pid}})
+    return pid
+
+
+def ensure_price(client, item: str, spec: dict, pid: str, dry: bool) -> str:
+    found = _plain(client.v1.prices.list(params={"lookup_keys": [spec["lookup_key"]], "limit": 1})) or {}
+    for p in found.get("data") or []:
+        rec = p.get("recurring") or {}
+        same = (p.get("unit_amount") == spec["amount"] and p.get("currency") == sb.CURRENCY
+                and (rec.get("interval") if spec["recurring"] else None) == spec.get("interval")
+                and p.get("tax_behavior") == "exclusive" and p.get("active", True))
+        if same:
+            return p["id"]
+    params = {"product": pid, "currency": sb.CURRENCY, "unit_amount": spec["amount"],
+              "tax_behavior": "exclusive", "lookup_key": spec["lookup_key"], "transfer_lookup_key": True,
+              "nickname": spec["name"] + (f" ({spec['interval']}ly)" if spec["recurring"] else ""),
+              "metadata": {"adpilot_item": item}}
+    if spec["recurring"]:
+        params["recurring"] = {"interval": spec["interval"]}
+    if dry:
+        print(f"# would create price {spec['lookup_key']}: {spec['amount']} {sb.CURRENCY}")
+        return f"price_DRYRUN_{spec['lookup_key']}"
+    return _plain(client.v1.prices.create(params=params))["id"]
+
+
+def portal_config(client, plan_prices: dict, args, dry: bool) -> str | None:
+    products = [{"product": prod, "prices": prices} for prod, prices in plan_prices.items()]
+    params = {
+        "name": "AdPilot",
+        "features": {
+            "customer_update": {"enabled": True, "allowed_updates": ["email", "address", "name", "tax_id"]},
+            "invoice_history": {"enabled": True},
+            "payment_method_update": {"enabled": True},
+            "subscription_cancel": {"enabled": True, "mode": "at_period_end",
+                                    "cancellation_reason": {"enabled": True, "options": [
+                                        "too_expensive", "missing_features", "switched_service", "unused",
+                                        "other"]}},
+            "subscription_update": {"enabled": True, "default_allowed_updates": ["price"],
+                                    "proration_behavior": "always_invoice", "products": products,
+                                    "schedule_at_period_end": {"conditions": [
+                                        {"type": "decreasing_item_amount"}, {"type": "shortening_interval"}]}},
+        },
+        "metadata": {"adpilot": "portal"},
+    }
+    bp = {}
+    if args.terms_url:
+        bp["terms_of_service_url"] = args.terms_url
+    if args.privacy_url:
+        bp["privacy_policy_url"] = args.privacy_url
+    if bp:
+        params["business_profile"] = bp
+    if dry:
+        print("# would create a customer portal configuration")
+        return None
+    return _plain(client.v1.billing_portal.configurations.create(params=params))["id"]
+
+
+def webhook(client, url: str, dry: bool) -> tuple[str | None, str | None]:
+    if not url.startswith("https://") or not url.rstrip("/").endswith("/billing/webhook"):
+        raise SystemExit("--webhook-url must be https://<host>/billing/webhook")
+    if dry:
+        print(f"# would create webhook endpoint {url}")
+        return None, None
+    ep = _plain(client.v1.webhook_endpoints.create(params={
+        "url": url, "enabled_events": list(sb.WEBHOOK_EVENTS), "api_version": sb.STRIPE_API_VERSION,
+        "description": "AdPilot billing", "metadata": {"adpilot": "billing"}}))
+    return ep.get("id"), ep.get("secret")
+
+
+def run(argv=None, client=None) -> dict:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--webhook-url")
+    ap.add_argument("--terms-url")
+    ap.add_argument("--privacy-url")
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(argv)
+    check_key((os.environ.get("STRIPE_SECRET_KEY") or "").strip())
+    client = client or _client()
+    env: dict[str, str] = {}
+    plan_prices: dict[str, list] = {}
+    for item, spec in sb.catalog_items().items():
+        pid = ensure_product(client, product_id(spec), spec["name"], args.dry_run)
+        price = ensure_price(client, item, spec, pid, args.dry_run)
+        env[spec["env"]] = price
+        if spec["kind"] == "plan":
+            plan_prices.setdefault(pid, []).append(price)
+    conf = portal_config(client, plan_prices, args, args.dry_run)
+    if conf:
+        env["STRIPE_PORTAL_CONFIGURATION"] = conf
+    secret = None
+    if args.webhook_url:
+        _wid, secret = webhook(client, args.webhook_url, args.dry_run)
+    print("# --- AdPilot Stripe env (TEST mode) — set these on the backend ---")
+    for k in sorted(env):
+        print(f"{k}={env[k]}")
+    if secret:
+        print("# webhook signing secret — shown once; put it in your secret manager, not in git:")
+        print(f"STRIPE_WEBHOOK_SECRET={secret}")
+    print("# Also: Settings > Tax: enable Stripe Tax with ADD's origin address and OSS registration;")
+    print("# Settings > Billing > Subscriptions: Smart Retries + failed-payment emails.")
+    return env
+
+
+if __name__ == "__main__":
+    run()
