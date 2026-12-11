@@ -171,7 +171,8 @@ def test_editor_takes_keyboard_focus_when_it_opens(page, base_url):
 
 def test_publish_sheet_holds_keyboard_focus_and_returns_it(page, base_url):
     _signed_in_with_creatives(page, base_url)
-    page.focus("#pubAllBtn")
+    # Publish all publishes in one click; the full sheet opens from "More options"
+    page.focus("#pubMoreBtn")
     page.keyboard.press("Enter")
     page.wait_for_selector(".appub-sheet")
     page.wait_for_timeout(400)
@@ -184,7 +185,7 @@ def test_publish_sheet_holds_keyboard_focus_and_returns_it(page, base_url):
         assert _focus_in(page, ".appub-ov"), "Shift+Tab left the publish sheet"
     page.keyboard.press("Escape")
     page.wait_for_selector(".appub-ov", state="detached")
-    assert page.evaluate("document.activeElement && document.activeElement.id") == "pubAllBtn", \
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "pubMoreBtn", \
         "focus did not return to the button that opened the sheet"
     assert not page.errors, page.errors
 
