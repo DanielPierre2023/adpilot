@@ -2,11 +2,16 @@
 
 Providers (APIs checked against the vendors' current docs, Dec 2026):
 
-* ``veo``      — Google Veo 3.1 through the Gemini API
+* ``veo``      — Google Veo through the Gemini API long-running predict interface
   (``POST /v1beta/models/{model}:predictLongRunning``, poll the operation, download
   ``generateVideoResponse.generatedSamples[0].video.uri`` with the API key).
-  Lite / Fast / Standard map to draft / standard / premium+4K. Clips are 4, 6 or 8 s;
-  1080p and 4K are 8 s only; aspect 16:9 or 9:16.
+  Clips are 4, 6 or 8 s; 1080p and 4K are 8 s only; aspect 16:9 or 9:16.
+  **Off unless configured:** Google shut down the Veo 3.1 preview models
+  (``veo-3.1-[lite-|fast-]generate-preview``) in the Gemini API on 2026-10-22 and
+  points to ``gemini-omni-1.2-flash`` (a different, Interactions API). Veo is only
+  offered for a quality whose model id is set in ``ADPILOT_VEO_MODEL_<QUALITY>``
+  (a model that still serves ``predictLongRunning``); otherwise it is left out of
+  every chain, so no render spends a provider try on a model that no longer exists.
 * ``kling``    — Kling 3.0 on fal.ai's queue (``fal-ai/kling-video/v3/{standard|pro|4k}/
   {text|image}-to-video``), 3-15 s clips.
 * ``seedance`` — Seedance 2.0 on fal.ai (``bytedance/seedance-2.0[/fast]/
@@ -187,15 +192,23 @@ class VeoProvider(VideoProvider):
     _NAME_RE = re.compile(r"^models/[A-Za-z0-9._-]+/operations/[A-Za-z0-9._-]+$")
 
     def model(self, quality: str) -> str:
-        defaults = {"draft": "veo-3.1-lite-generate-preview", "standard": "veo-3.1-fast-generate-preview",
-                    "premium": "veo-3.1-generate-preview", "4k": "veo-3.1-generate-preview"}
-        return _env(f"ADPILOT_VEO_MODEL_{quality.upper()}", defaults[quality])
+        """The configured model id for ``quality`` ("" when Veo is not configured for it).
+        There is no built-in default: the Veo 3.1 preview ids were shut down on 2026-10-22."""
+        if quality not in QUALITIES:
+            return ""
+        m = _env(f"ADPILOT_VEO_MODEL_{quality.upper()}", "")
+        return m if re.fullmatch(r"[A-Za-z0-9._-]{1,80}", m) else ""
+
+    def supports(self, quality: str) -> bool:
+        return quality in self.qualities and bool(self.model(quality))
 
     def clip_seconds(self, needed: float, quality: str) -> int:
         return 8 if quality in ("premium", "4k") else _pick([4, 6, 8], needed)
 
     def submit(self, spec: ShotSpec, key: str) -> Submitted:
         model = self.model(spec.quality)
+        if not model:
+            raise ProviderRejected(f"veo: no model configured for {spec.quality} (ADPILOT_VEO_MODEL_*)")
         secs = self.clip_seconds(spec.duration_s, spec.quality)
         inst: dict = {"prompt": f"{spec.prompt}\nAvoid: {spec.negative}."[:4000]}
         if spec.image:
@@ -339,7 +352,7 @@ class SeedanceProvider(_FalProvider):
     def body(self, spec: ShotSpec, secs: int) -> dict:
         b = {"prompt": f"{spec.prompt} Avoid: {spec.negative}."[:2500], "duration": str(secs),
              "resolution": "480p" if spec.quality == "draft" else "720p",
-             "aspect_ratio": {"16:9": "16:9", "1:1": "1:1", "4:5": "1:1"}.get(spec.aspect, "9:16"),
+             "aspect_ratio": {"16:9": "16:9", "1:1": "1:1", "4:5": "3:4"}.get(spec.aspect, "9:16"),
              "generate_audio": False}
         if spec.image:
             b["image_url"] = _data_uri(spec.image, spec.image_mime)

@@ -396,8 +396,11 @@ clip in the gallery -> assemble every output aspect with ffmpeg (`video/assemble
 trims, transitions, text overlays, logo/wordmark, burned captions, end card, music
 with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.
 
-**Providers** (`video_router.py`, all HTTP through one `_http` seam): Google Veo 3.1
-(Gemini API long-running operations; model ids per quality via `ADPILOT_VEO_MODEL_<Q>`),
+**Providers** (`video_router.py`, all HTTP through one `_http` seam): Google Veo
+(Gemini API long-running operations; OFF unless a model id is set per quality in
+`ADPILOT_VEO_MODEL_<Q>` — the Veo 3.1 preview ids were shut down in the Gemini API on
+2026-10-22 and Google's replacement, `gemini-omni-1.2-flash`, uses the Interactions API,
+which has no adapter yet),
 Kling 3.0 and Seedance 2.0 on the fal.ai queue (`FAL_KEY`), Runway Gen-4.5
 (`RUNWAYML_API_SECRET`). Text-to-video, or image-to-video when scene 1 has an owned
 gallery image. The browser only sees opaque engine ids `v1..v4`.

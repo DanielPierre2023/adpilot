@@ -27,6 +27,8 @@ def vr(monkeypatch):
 # adapters
 # --------------------------------------------------------------------------- #
 def test_veo_text_and_image_to_video(vr, monkeypatch):
+    monkeypatch.setenv("ADPILOT_VEO_MODEL_STANDARD", "veo-3.1-fast-generate-preview")
+    monkeypatch.setenv("ADPILOT_VEO_MODEL_PREMIUM", "veo-3.1-generate-preview")
     op = "models/veo-3.1-fast-generate-preview/operations/abc123"
     rec = Rec((200, {"name": op}), (200, {"done": False}),
               (200, {"done": True, "response": {"generateVideoResponse": {"generatedSamples": [
@@ -60,6 +62,26 @@ def test_veo_text_and_image_to_video(vr, monkeypatch):
 def test_veo_model_ids_are_configurable(vr, monkeypatch):
     monkeypatch.setenv("ADPILOT_VEO_MODEL_DRAFT", "veo-3.1-lite-generate-001")
     assert vr.get_provider("veo").model("draft") == "veo-3.1-lite-generate-001"
+
+
+def test_veo_is_off_without_a_configured_model(vr, monkeypatch):
+    """The Veo 3.1 preview ids were shut down in the Gemini API (2026-10-22): with no
+    model configured Veo is in no chain, so a render never burns a try on it, and a
+    Gemini-only BYO key does not route the render onto a dead provider."""
+    for q in ("DRAFT", "STANDARD", "PREMIUM", "4K"):
+        monkeypatch.delenv(f"ADPILOT_VEO_MODEL_{q}", raising=False)
+    monkeypatch.setattr("adpilot.secrets.get_secret", lambda *names: "x")
+    p = vr.get_provider("veo")
+    assert not any(p.supports(q) for q in vr.QUALITIES)
+    assert all("veo" not in [x.name for x in vr.provider_chain(q)] for q in vr.QUALITIES)
+    monkeypatch.setattr("adpilot.accounts.key_for", lambda acct, name: "gk" if name == "gemini" else None)
+    assert not vr.byo_available("premium", {"id": "a"})
+    with pytest.raises(vr.ProviderRejected):
+        p.submit(vr.ShotSpec(prompt="x", duration_s=4, quality="draft"), "gk")
+    monkeypatch.setenv("ADPILOT_VEO_MODEL_PREMIUM", "some-model; rm -rf")     # junk id is ignored
+    assert not p.supports("premium")
+    monkeypatch.setenv("ADPILOT_VEO_MODEL_PREMIUM", "veo-ga-model-001")
+    assert p.supports("premium") and vr.provider_chain("premium")[0].name == "veo"
 
 
 def test_kling_on_fal_queue(vr, monkeypatch):
@@ -98,6 +120,13 @@ def test_fal_key_never_goes_to_a_foreign_status_url(vr, monkeypatch):
     assert all(c["url"].startswith("https://queue.fal.run/") for c in rec.calls)
     assert rec.calls[1]["url"] == "https://queue.fal.run/bytedance/seedance-2.0/requests/req-12345678/status"
     assert rec.calls[0]["body"]["resolution"] == "720p"
+
+
+def test_seedance_maps_4x5_to_its_closest_portrait_ratio(vr, monkeypatch):
+    rec = Rec((200, {"request_id": "req-12345678"}))
+    monkeypatch.setattr(vr, "_http", rec)
+    vr.get_provider("seedance").submit(vr.ShotSpec(prompt="x", duration_s=5, aspect="4:5"), "fk")
+    assert rec.calls[0]["body"]["aspect_ratio"] == "3:4"      # 4:5 is cropped from 3:4, not 1:1
 
 
 def test_runway_gen45(vr, monkeypatch):
