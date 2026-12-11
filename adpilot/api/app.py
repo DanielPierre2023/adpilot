@@ -67,6 +67,12 @@ _PUBLIC_PATHS = {"/", "/app", "/admin", "/docs", "/help", "/health", "/readyz", 
 _AUTH_PUBLIC = {"/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/auth/logout"}
 
 
+from .deps import register_public_path as _register_public_path  # noqa: E402
+
+# The scheduler runner (a cron) has no session cookie; it authenticates with a shared
+# secret checked inside the endpoint.
+_register_public_path("/publish/run-due")
+
 _PLATFORM_ADMIN_PATHS = {"/providers", "/settings", "/costs", "/connections/facebook/config"}
 _PLATFORM_ADMIN_PREFIXES = ("/diag", "/admin/api", "/auth/users", "/usage")
 
@@ -179,9 +185,25 @@ async def _auth_guard(request: Request, call_next):
                 return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
     if method == "OPTIONS" or path in _PUBLIC_PATHS or path in _AUTH_PUBLIC:
         return await call_next(request)
-    # The scheduler runner (a cron) has no session cookie; it authenticates with a
-    # shared secret checked inside the endpoint, so let it past the cookie guard.
-    if path == "/publish/run-due":
+    # Paths registered public by a router (deps.register_public_path): cron runners,
+    # webhooks, OAuth callbacks, static assets. No session is required, but a valid
+    # one is attached (optional auth) so the endpoint can bind work to the caller.
+    from .deps import is_public_path as _is_public_path
+
+    if _is_public_path(path):
+        from ..auth import COOKIE_NAME as _CK, authenticate_token as _auth_tok
+
+        tok = request.cookies.get(_CK)
+        if tok:
+            try:
+                u = await run_in_threadpool(_auth_tok, tok)
+            except Exception:
+                u = None
+            if u:
+                from .. import accounts as _acc
+
+                request.state.user = u
+                request_ctx.set_account(_acc.current_account_id(u))
         return await call_next(request)
     from ..users import bootstrap_state
 
@@ -2177,3 +2199,13 @@ def docs_page():
 def help_page():
     """Knowledge base / help center."""
     return _page(_HELP_HTML)
+
+
+# --------------------------------------------------------------------------- #
+# Feature routers. Each lives in adpilot/api/routes_<name>.py and is listed ONCE in
+# adpilot/api/routers.py :: ROUTERS (see ARCHITECTURE.md > Extension contracts).
+# --------------------------------------------------------------------------- #
+from .routers import ROUTERS as _ROUTERS  # noqa: E402
+
+for _r in _ROUTERS:
+    app.include_router(_r)
