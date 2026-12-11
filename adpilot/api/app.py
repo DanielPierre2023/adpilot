@@ -2421,6 +2421,13 @@ _DOCS_HTML = _Path(__file__).parent / "docs.html"
 _HELP_HTML = _Path(__file__).parent / "help.html"
 
 
+def _csp_page(path: "_Path"):
+    """Serve a page with per-response script nonces (adpilot/csp.py)."""
+    from .. import csp as _csp
+
+    return _csp.page_response(_page(path), path.name)
+
+
 def _page(path: "_Path") -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -2431,32 +2438,32 @@ def _page(path: "_Path") -> str:
 @app.get("/", response_class=_HTMLResponse)
 def landing_page():
     """Public marketing landing page."""
-    return _page(_LANDING_HTML)
+    return _csp_page(_LANDING_HTML)
 
 
 @app.get("/app", response_class=_HTMLResponse)
 def studio_page():
     """The product — the multi-brand studio (gates content client-side via /auth/me)."""
-    return _page(_STUDIO_HTML)
+    return _csp_page(_STUDIO_HTML)
 
 
 @app.get("/admin", response_class=_HTMLResponse)
 def admin_page():
     """The platform admin console. Public HTML that checks the owner role client-side;
     every /admin/api/* endpoint is owner-gated server-side."""
-    return _page(_ADMIN_HTML)
+    return _csp_page(_ADMIN_HTML)
 
 
 @app.get("/docs", response_class=_HTMLResponse)
 def docs_page():
     """Product documentation."""
-    return _page(_DOCS_HTML)
+    return _csp_page(_DOCS_HTML)
 
 
 @app.get("/help", response_class=_HTMLResponse)
 def help_page():
     """Knowledge base / help center."""
-    return _page(_HELP_HTML)
+    return _csp_page(_HELP_HTML)
 
 
 # --------------------------------------------------------------------------- #
