@@ -1,0 +1,698 @@
+// Video editor: list spots, direct a new one (quality tiers incl. the 2-credit motion
+// graphic), and edit a spot on a timeline — drag to reorder scenes, trim, per-scene
+// text / voice-over / shot prompt, captions, music, voice, end card, output formats —
+// then re-render (only changed shots are generated and billed). Job progress is polled
+// from GET /jobs/{id}. Also adds render progress + "Open in editor" to the studio's
+// Video spot modal. DOM is built with textContent / properties only (no innerHTML with
+// data, no inline handlers); URLs pass AdPilot.safeUrl.
+(function (AP) {
+  if (!AP || typeof AP.registerView !== 'function' || typeof document === 'undefined') return;
+
+  var STR = {
+    en: {
+      'vx.nav': 'Videos', 'vx.title': 'Video spots', 'vx.new': 'New video', 'vx.create': 'Direct & render',
+      'vx.brand': 'Brand', 'vx.focus': 'Section (optional)', 'vx.platform': 'Platform', 'vx.length': 'Length (s)',
+      'vx.aspect': 'Format', 'vx.quality': 'Quality', 'vx.engine': 'Engine', 'vx.engineAuto': 'Account default',
+      'vx.voice': 'Voice-over', 'vx.music': 'Music', 'vx.musicAuto': 'Match the brief', 'vx.outputs': 'Also render',
+      'vx.brief': 'Your brief (optional) — offer, must-say line, mood', 'vx.back': 'All videos',
+      'vx.empty': 'No videos yet — direct your first spot.', 'vx.save': 'Save', 'vx.saveRender': 'Save & render',
+      'vx.render': 'Render', 'vx.saved': 'Saved', 'vx.st.rendering': 'Rendering', 'vx.st.ready': 'Ready',
+      'vx.st.failed': 'Failed', 'vx.st.queued': 'Queued', 'vx.timeline': 'Timeline', 'vx.scene': 'Scene',
+      'vx.endCard': 'End card', 'vx.text': 'On-screen text', 'vx.vo': 'Voice-over line', 'vx.prompt': 'Shot prompt',
+      'vx.dur': 'Length (s)', 'vx.trim': 'Trim start (s)', 'vx.source': 'Picture', 'vx.src.generated': 'AI footage',
+      'vx.src.image': 'Still image', 'vx.src.color': 'Brand colour', 'vx.color': 'Colour', 'vx.transition': 'Transition',
+      'vx.regen': 'Re-generate this shot on the next render', 'vx.left': 'Move left', 'vx.right': 'Move right',
+      'vx.del': 'Remove scene', 'vx.add': 'Add scene', 'vx.captions': 'Captions', 'vx.capAdd': 'Add caption',
+      'vx.capVo': 'From voice-over', 'vx.capOn': 'Burn in captions', 'vx.capPos': 'Position', 'vx.pos.top': 'Top',
+      'vx.pos.center': 'Centre', 'vx.pos.bottom': 'Bottom', 'vx.sound': 'Sound & format', 'vx.volume': 'Music volume',
+      'vx.headline': 'Headline', 'vx.cta': 'Button text', 'vx.url': 'Link shown', 'vx.cost': 'Re-render: {n} credits ({s} s of new footage)',
+      'vx.costFree': 'Re-render: free — no new footage', 'vx.unsaved': 'Unsaved changes',
+      'vx.conflict': 'This video changed elsewhere — reloaded the latest version.', 'vx.download': 'Download',
+      'vx.motion': 'Motion graphic: brand stills and text, no AI footage — 2 credits per 15 s.',
+      'vx.perBlock': '{n} credits / 15 s', 'vx.degraded': '{n} scene(s) used brand colour instead of AI footage (not billed).',
+      'vx.vskip': 'Voice-over skipped: no voice engine is configured.', 'vx.drag': 'Drag scenes to reorder; tap to edit.',
+      'vx.name': 'Title', 'vx.open': 'Open in video editor', 'vx.queuedMsg': 'Queued — rendering starts shortly.',
+      'vx.noPreview': 'The preview appears here after the first render.', 'vx.unavailable': 'not configured',
+      'vx.clip': 'footage', 'vx.newShot': 'new shot'
+    },
+    ro: {
+      'vx.nav': 'Videoclipuri', 'vx.title': 'Spoturi video', 'vx.new': 'Video nou', 'vx.create': 'Regizează și randează',
+      'vx.brand': 'Brand', 'vx.focus': 'Secțiune (opțional)', 'vx.platform': 'Platformă', 'vx.length': 'Durată (s)',
+      'vx.aspect': 'Format', 'vx.quality': 'Calitate', 'vx.engine': 'Motor', 'vx.engineAuto': 'Implicit cont',
+      'vx.voice': 'Voce', 'vx.music': 'Muzică', 'vx.musicAuto': 'Potrivit cu brief-ul', 'vx.outputs': 'Randează și',
+      'vx.brief': 'Brief-ul tău (opțional) — ofertă, mesaj obligatoriu, atmosferă', 'vx.back': 'Toate videoclipurile',
+      'vx.empty': 'Niciun video încă — regizează primul spot.', 'vx.save': 'Salvează', 'vx.saveRender': 'Salvează și randează',
+      'vx.render': 'Randează', 'vx.saved': 'Salvat', 'vx.st.rendering': 'Se randează', 'vx.st.ready': 'Gata',
+      'vx.st.failed': 'Eșuat', 'vx.st.queued': 'În coadă', 'vx.timeline': 'Cronologie', 'vx.scene': 'Scenă',
+      'vx.endCard': 'Card final', 'vx.text': 'Text pe ecran', 'vx.vo': 'Replică voce', 'vx.prompt': 'Prompt cadru',
+      'vx.dur': 'Durată (s)', 'vx.trim': 'Taie începutul (s)', 'vx.source': 'Imagine', 'vx.src.generated': 'Filmare AI',
+      'vx.src.image': 'Imagine statică', 'vx.src.color': 'Culoare brand', 'vx.color': 'Culoare', 'vx.transition': 'Tranziție',
+      'vx.regen': 'Regenerează cadrul la următoarea randare', 'vx.left': 'Mută la stânga', 'vx.right': 'Mută la dreapta',
+      'vx.del': 'Șterge scena', 'vx.add': 'Adaugă scenă', 'vx.captions': 'Subtitrări', 'vx.capAdd': 'Adaugă subtitrare',
+      'vx.capVo': 'Din voce', 'vx.capOn': 'Arde subtitrările', 'vx.capPos': 'Poziție', 'vx.pos.top': 'Sus',
+      'vx.pos.center': 'Centru', 'vx.pos.bottom': 'Jos', 'vx.sound': 'Sunet și format', 'vx.volume': 'Volum muzică',
+      'vx.headline': 'Titlu', 'vx.cta': 'Text buton', 'vx.url': 'Link afișat', 'vx.cost': 'Re-randare: {n} credite ({s} s filmare nouă)',
+      'vx.costFree': 'Re-randare: gratuită — fără filmare nouă', 'vx.unsaved': 'Modificări nesalvate',
+      'vx.conflict': 'Videoclipul a fost modificat în altă parte — am reîncărcat ultima versiune.', 'vx.download': 'Descarcă',
+      'vx.motion': 'Grafică animată: imagini și text de brand, fără filmare AI — 2 credite / 15 s.',
+      'vx.perBlock': '{n} credite / 15 s', 'vx.degraded': '{n} scenă(e) au folosit culoarea brandului în loc de filmare AI (nefacturat).',
+      'vx.vskip': 'Vocea a fost omisă: niciun motor de voce configurat.', 'vx.drag': 'Trage scenele pentru reordonare; atinge pentru editare.',
+      'vx.name': 'Titlu', 'vx.open': 'Deschide în editorul video', 'vx.queuedMsg': 'În coadă — randarea începe în curând.',
+      'vx.noPreview': 'Previzualizarea apare aici după prima randare.', 'vx.unavailable': 'neconfigurat',
+      'vx.clip': 'filmare', 'vx.newShot': 'cadru nou'
+    },
+    el: {
+      'vx.nav': 'Βίντεο', 'vx.title': 'Διαφημιστικά βίντεο', 'vx.new': 'Νέο βίντεο', 'vx.create': 'Σκηνοθεσία & απόδοση',
+      'vx.brand': 'Brand', 'vx.focus': 'Ενότητα (προαιρετικό)', 'vx.platform': 'Πλατφόρμα', 'vx.length': 'Διάρκεια (s)',
+      'vx.aspect': 'Μορφή', 'vx.quality': 'Ποιότητα', 'vx.engine': 'Μηχανή', 'vx.engineAuto': 'Προεπιλογή λογαριασμού',
+      'vx.voice': 'Αφήγηση', 'vx.music': 'Μουσική', 'vx.musicAuto': 'Σύμφωνα με το brief', 'vx.outputs': 'Απόδοση και σε',
+      'vx.brief': 'Το brief σας (προαιρετικό) — προσφορά, απαραίτητη φράση, ατμόσφαιρα', 'vx.back': 'Όλα τα βίντεο',
+      'vx.empty': 'Κανένα βίντεο ακόμη — σκηνοθετήστε το πρώτο σας.', 'vx.save': 'Αποθήκευση', 'vx.saveRender': 'Αποθήκευση & απόδοση',
+      'vx.render': 'Απόδοση', 'vx.saved': 'Αποθηκεύτηκε', 'vx.st.rendering': 'Σε απόδοση', 'vx.st.ready': 'Έτοιμο',
+      'vx.st.failed': 'Απέτυχε', 'vx.st.queued': 'Σε αναμονή', 'vx.timeline': 'Χρονολόγιο', 'vx.scene': 'Σκηνή',
+      'vx.endCard': 'Τελική κάρτα', 'vx.text': 'Κείμενο οθόνης', 'vx.vo': 'Φράση αφήγησης', 'vx.prompt': 'Περιγραφή λήψης',
+      'vx.dur': 'Διάρκεια (s)', 'vx.trim': 'Περικοπή αρχής (s)', 'vx.source': 'Εικόνα', 'vx.src.generated': 'Λήψη AI',
+      'vx.src.image': 'Στατική εικόνα', 'vx.src.color': 'Χρώμα brand', 'vx.color': 'Χρώμα', 'vx.transition': 'Μετάβαση',
+      'vx.regen': 'Νέα λήψη στην επόμενη απόδοση', 'vx.left': 'Μετακίνηση αριστερά', 'vx.right': 'Μετακίνηση δεξιά',
+      'vx.del': 'Αφαίρεση σκηνής', 'vx.add': 'Προσθήκη σκηνής', 'vx.captions': 'Υπότιτλοι', 'vx.capAdd': 'Προσθήκη υπότιτλου',
+      'vx.capVo': 'Από την αφήγηση', 'vx.capOn': 'Ενσωμάτωση υποτίτλων', 'vx.capPos': 'Θέση', 'vx.pos.top': 'Πάνω',
+      'vx.pos.center': 'Κέντρο', 'vx.pos.bottom': 'Κάτω', 'vx.sound': 'Ήχος & μορφή', 'vx.volume': 'Ένταση μουσικής',
+      'vx.headline': 'Τίτλος', 'vx.cta': 'Κείμενο κουμπιού', 'vx.url': 'Σύνδεσμος', 'vx.cost': 'Νέα απόδοση: {n} μονάδες ({s} s νέας λήψης)',
+      'vx.costFree': 'Νέα απόδοση: δωρεάν — χωρίς νέα λήψη', 'vx.unsaved': 'Μη αποθηκευμένες αλλαγές',
+      'vx.conflict': 'Το βίντεο άλλαξε αλλού — φορτώθηκε η τελευταία έκδοση.', 'vx.download': 'Λήψη αρχείου',
+      'vx.motion': 'Κινούμενα γραφικά: εικόνες και κείμενο του brand, χωρίς λήψη AI — 2 μονάδες / 15 s.',
+      'vx.perBlock': '{n} μονάδες / 15 s', 'vx.degraded': '{n} σκηνή(ές) χρησιμοποίησαν χρώμα brand αντί για λήψη AI (χωρίς χρέωση).',
+      'vx.vskip': 'Η αφήγηση παραλείφθηκε: δεν έχει ρυθμιστεί μηχανή φωνής.', 'vx.drag': 'Σύρετε τις σκηνές για αναδιάταξη· πατήστε για επεξεργασία.',
+      'vx.name': 'Τίτλος', 'vx.open': 'Άνοιγμα στον επεξεργαστή', 'vx.queuedMsg': 'Σε αναμονή — η απόδοση ξεκινά σύντομα.',
+      'vx.noPreview': 'Η προεπισκόπηση εμφανίζεται μετά την πρώτη απόδοση.', 'vx.unavailable': 'μη ρυθμισμένο',
+      'vx.clip': 'λήψη', 'vx.newShot': 'νέα λήψη'
+    },
+    fr: {
+      'vx.nav': 'Vidéos', 'vx.title': 'Spots vidéo', 'vx.new': 'Nouvelle vidéo', 'vx.create': 'Réaliser et rendre',
+      'vx.brand': 'Marque', 'vx.focus': 'Section (facultatif)', 'vx.platform': 'Plateforme', 'vx.length': 'Durée (s)',
+      'vx.aspect': 'Format', 'vx.quality': 'Qualité', 'vx.engine': 'Moteur', 'vx.engineAuto': 'Par défaut du compte',
+      'vx.voice': 'Voix off', 'vx.music': 'Musique', 'vx.musicAuto': 'Selon le brief', 'vx.outputs': 'Rendre aussi en',
+      'vx.brief': 'Votre brief (facultatif) — offre, phrase obligatoire, ambiance', 'vx.back': 'Toutes les vidéos',
+      'vx.empty': 'Aucune vidéo — réalisez votre premier spot.', 'vx.save': 'Enregistrer', 'vx.saveRender': 'Enregistrer et rendre',
+      'vx.render': 'Rendre', 'vx.saved': 'Enregistré', 'vx.st.rendering': 'Rendu en cours', 'vx.st.ready': 'Prêt',
+      'vx.st.failed': 'Échec', 'vx.st.queued': 'En file', 'vx.timeline': 'Timeline', 'vx.scene': 'Scène',
+      'vx.endCard': 'Carton final', 'vx.text': 'Texte à l’écran', 'vx.vo': 'Réplique voix off', 'vx.prompt': 'Prompt du plan',
+      'vx.dur': 'Durée (s)', 'vx.trim': 'Couper le début (s)', 'vx.source': 'Image', 'vx.src.generated': 'Plan IA',
+      'vx.src.image': 'Image fixe', 'vx.src.color': 'Couleur de marque', 'vx.color': 'Couleur', 'vx.transition': 'Transition',
+      'vx.regen': 'Régénérer ce plan au prochain rendu', 'vx.left': 'Vers la gauche', 'vx.right': 'Vers la droite',
+      'vx.del': 'Supprimer la scène', 'vx.add': 'Ajouter une scène', 'vx.captions': 'Sous-titres', 'vx.capAdd': 'Ajouter un sous-titre',
+      'vx.capVo': 'Depuis la voix off', 'vx.capOn': 'Incruster les sous-titres', 'vx.capPos': 'Position', 'vx.pos.top': 'Haut',
+      'vx.pos.center': 'Centre', 'vx.pos.bottom': 'Bas', 'vx.sound': 'Son et format', 'vx.volume': 'Volume musique',
+      'vx.headline': 'Titre', 'vx.cta': 'Texte du bouton', 'vx.url': 'Lien affiché', 'vx.cost': 'Nouveau rendu : {n} crédits ({s} s de nouveaux plans)',
+      'vx.costFree': 'Nouveau rendu : gratuit — aucun nouveau plan', 'vx.unsaved': 'Modifications non enregistrées',
+      'vx.conflict': 'Cette vidéo a changé ailleurs — dernière version rechargée.', 'vx.download': 'Télécharger',
+      'vx.motion': 'Motion design : images et texte de marque, sans plans IA — 2 crédits / 15 s.',
+      'vx.perBlock': '{n} crédits / 15 s', 'vx.degraded': '{n} scène(s) en couleur de marque au lieu d’un plan IA (non facturé).',
+      'vx.vskip': 'Voix off ignorée : aucun moteur de voix configuré.', 'vx.drag': 'Glissez les scènes pour les réordonner ; touchez pour modifier.',
+      'vx.name': 'Titre', 'vx.open': 'Ouvrir dans l’éditeur vidéo', 'vx.queuedMsg': 'En file — le rendu commence bientôt.',
+      'vx.noPreview': 'L’aperçu apparaît ici après le premier rendu.', 'vx.unavailable': 'non configuré',
+      'vx.clip': 'plan', 'vx.newShot': 'nouveau plan'
+    },
+    de: {
+      'vx.nav': 'Videos', 'vx.title': 'Videospots', 'vx.new': 'Neues Video', 'vx.create': 'Inszenieren & rendern',
+      'vx.brand': 'Marke', 'vx.focus': 'Bereich (optional)', 'vx.platform': 'Plattform', 'vx.length': 'Länge (s)',
+      'vx.aspect': 'Format', 'vx.quality': 'Qualität', 'vx.engine': 'Engine', 'vx.engineAuto': 'Kontostandard',
+      'vx.voice': 'Sprecher', 'vx.music': 'Musik', 'vx.musicAuto': 'Passend zum Briefing', 'vx.outputs': 'Auch rendern als',
+      'vx.brief': 'Ihr Briefing (optional) — Angebot, Pflichtsatz, Stimmung', 'vx.back': 'Alle Videos',
+      'vx.empty': 'Noch keine Videos — inszenieren Sie Ihren ersten Spot.', 'vx.save': 'Speichern', 'vx.saveRender': 'Speichern & rendern',
+      'vx.render': 'Rendern', 'vx.saved': 'Gespeichert', 'vx.st.rendering': 'Wird gerendert', 'vx.st.ready': 'Fertig',
+      'vx.st.failed': 'Fehlgeschlagen', 'vx.st.queued': 'In der Warteschlange', 'vx.timeline': 'Zeitleiste', 'vx.scene': 'Szene',
+      'vx.endCard': 'Endkarte', 'vx.text': 'Bildschirmtext', 'vx.vo': 'Sprechertext', 'vx.prompt': 'Shot-Prompt',
+      'vx.dur': 'Länge (s)', 'vx.trim': 'Anfang kürzen (s)', 'vx.source': 'Bild', 'vx.src.generated': 'KI-Footage',
+      'vx.src.image': 'Standbild', 'vx.src.color': 'Markenfarbe', 'vx.color': 'Farbe', 'vx.transition': 'Übergang',
+      'vx.regen': 'Diesen Shot beim nächsten Rendern neu erzeugen', 'vx.left': 'Nach links', 'vx.right': 'Nach rechts',
+      'vx.del': 'Szene entfernen', 'vx.add': 'Szene hinzufügen', 'vx.captions': 'Untertitel', 'vx.capAdd': 'Untertitel hinzufügen',
+      'vx.capVo': 'Aus dem Sprechertext', 'vx.capOn': 'Untertitel einbrennen', 'vx.capPos': 'Position', 'vx.pos.top': 'Oben',
+      'vx.pos.center': 'Mitte', 'vx.pos.bottom': 'Unten', 'vx.sound': 'Ton & Format', 'vx.volume': 'Musiklautstärke',
+      'vx.headline': 'Überschrift', 'vx.cta': 'Button-Text', 'vx.url': 'Angezeigter Link', 'vx.cost': 'Neu rendern: {n} Credits ({s} s neues Footage)',
+      'vx.costFree': 'Neu rendern: kostenlos — kein neues Footage', 'vx.unsaved': 'Ungespeicherte Änderungen',
+      'vx.conflict': 'Dieses Video wurde anderswo geändert — neueste Version geladen.', 'vx.download': 'Herunterladen',
+      'vx.motion': 'Motion Graphic: Markenbilder und Text, kein KI-Footage — 2 Credits / 15 s.',
+      'vx.perBlock': '{n} Credits / 15 s', 'vx.degraded': '{n} Szene(n) mit Markenfarbe statt KI-Footage (nicht berechnet).',
+      'vx.vskip': 'Sprecher übersprungen: keine Sprach-Engine konfiguriert.', 'vx.drag': 'Szenen zum Umordnen ziehen; antippen zum Bearbeiten.',
+      'vx.name': 'Titel', 'vx.open': 'Im Video-Editor öffnen', 'vx.queuedMsg': 'In der Warteschlange — das Rendern beginnt gleich.',
+      'vx.noPreview': 'Die Vorschau erscheint hier nach dem ersten Rendern.', 'vx.unavailable': 'nicht konfiguriert',
+      'vx.clip': 'Footage', 'vx.newShot': 'neuer Shot'
+    }
+  };
+  Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
+
+  function T(k, vars) {
+    var s = AP.t(k);
+    Object.keys(vars || {}).forEach(function (v) { s = s.split('{' + v + '}').join(String(vars[v])); });
+    return s;
+  }
+
+  if (!document.getElementById('vx-css')) {
+    var css = document.createElement('link');
+    css.id = 'vx-css'; css.rel = 'stylesheet'; css.href = '/static/video-editor.css';
+    document.head.appendChild(css);
+  }
+
+  // ---- tiny DOM helpers (textContent / properties only) ----
+  function h(tag, props, kids) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) {
+      var v = props[k];
+      if (v == null || v === false) return;
+      if (k === 'text') e.textContent = v;
+      else if (k === 'cls') e.className = v;
+      else if (k.slice(0, 2) === 'on' && typeof v === 'function') e.addEventListener(k.slice(2), v);
+      else if (k === 'value') e.value = v;
+      else if (k === 'checked') e.checked = !!v;
+      else e.setAttribute(k, v === true ? '' : String(v));
+    });
+    (kids || []).forEach(function (c) {
+      if (c == null || c === false) return;
+      e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return e;
+  }
+  function lbl(key, input) { return h('div', {}, [h('label', { cls: 'vx-lbl', text: T(key) }), input]); }
+  function select(opts, value, onchange) {
+    var s = h('select', { cls: 'inp', onchange: onchange });
+    opts.forEach(function (o) {
+      var op = h('option', { value: o.id, text: o.label });
+      if (o.disabled) op.disabled = true;
+      s.appendChild(op);
+    });
+    s.value = value == null ? '' : value;
+    return s;
+  }
+  function clear(el) { while (el && el.firstChild) el.removeChild(el.firstChild); }
+  function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; }
+  function round2(n) { return Math.round(n * 100) / 100; }
+  function hex(c) { return /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? c : '#0f172a'; }
+  function statusTag(st) {
+    var m = { rendering: 'run', ready: 'ok', failed: 'bad', queued: 'run' };
+    return h('span', { cls: 'vx-tag ' + (m[st] || ''), text: T('vx.st.' + (m[st] ? st : 'queued')) });
+  }
+  function progressBox() {
+    var bar = h('i', {}); bar.style.width = '4%';
+    var msg = h('div', { cls: 'vx-sub', text: T('vx.queuedMsg') });
+    return { el: h('div', {}, [h('div', { cls: 'vx-bar' }, [bar]), msg]), bar: bar, msg: msg };
+  }
+
+  // ---- state ----
+  var S = { root: null, mode: 'list', cat: null, doc: null, meta: null, render: null, est: null,
+            sel: 0, dirty: false, poll: null, out: null, ui: {} };
+
+  async function catalog() {
+    if (!S.cat) S.cat = await AP.api('/video/catalog', { quiet: true });
+    return S.cat;
+  }
+  function stopPoll() { if (S.poll) { clearInterval(S.poll); S.poll = null; } }
+
+  function pollJob(jobId, box, onDone) {
+    var busy = false;
+    var timer = setInterval(async function () {
+      if (busy) return;
+      if (!document.body.contains(box.el)) { clearInterval(timer); return; }
+      busy = true;
+      try {
+        var j = await AP.api('/jobs/' + encodeURIComponent(jobId), { quiet: true });
+        var p = j.progress || {};
+        box.bar.style.width = Math.max(4, Math.min(100, num(p.pct, 4))) + '%';
+        if (p.message) box.msg.textContent = p.message;
+        else if (j.status === 'queued') box.msg.textContent = T('vx.queuedMsg');
+        if (j.status === 'succeeded' || j.status === 'failed') {
+          clearInterval(timer);
+          if (j.status === 'failed') { box.msg.textContent = T('vx.st.failed') + ': ' + (j.error || ''); AP.toast(T('vx.st.failed'), true); }
+          if (onDone) onDone(j);
+        }
+      } catch (e) { /* transient: try again next tick */ }
+      busy = false;
+    }, 3000);
+    return timer;
+  }
+
+  // ---- list + new video ----
+  async function drawList() {
+    stopPoll();
+    var root = S.root; clear(root);
+    var wrap = h('div', { cls: 'vx' }); root.appendChild(wrap);
+    var head = h('div', { cls: 'vx-head' }, [
+      h('h1', { text: T('vx.title') }),
+      h('button', { cls: 'btn pri', type: 'button', text: T('vx.new'),
+        onclick: function () { S.mode = S.mode === 'new' ? 'list' : 'new'; drawList(); } })]);
+    wrap.appendChild(head);
+    if (S.mode === 'new') wrap.appendChild(await newForm());
+    var list = h('div', { cls: 'vx-list' }); wrap.appendChild(list);
+    var data;
+    try { data = await AP.api('/videos', { quiet: true }); } catch (e) { data = { videos: [] }; }
+    var vids = data.videos || [];
+    if (!vids.length) { list.appendChild(h('div', { cls: 'vx-empty', text: T('vx.empty') })); return; }
+    vids.forEach(function (v) {
+      var thumb = h('div', { cls: 'vx-thumb' });
+      var poster = AP.safeUrl(v.posterUrl, 'img');
+      if (poster) { var im = h('img', { alt: '' }); im.src = poster; thumb.appendChild(im); }
+      list.appendChild(h('button', { cls: 'vx-item', type: 'button',
+        onclick: function () { openDoc(v.docId); } }, [
+        thumb,
+        h('div', { cls: 'vx-meta' }, [
+          h('b', { text: v.title || v.docId }),
+          h('div', { cls: 'vx-row' }, [statusTag(v.status),
+            h('span', { cls: 'vx-tag', text: (v.quality === 'motion' ? 'motion' : (v.quality || '')) }),
+            h('span', { cls: 'vx-tag', text: v.aspect || '' })])])]));
+    });
+  }
+
+  function qualityOpts(cat) {
+    return (cat.qualities || []).map(function (q) {
+      var name = q.id === 'motion' ? 'Motion graphic' : (q.id === '4k' ? '4K' : q.id.charAt(0).toUpperCase() + q.id.slice(1));
+      return { id: q.id, label: name + ' · ' + T('vx.perBlock', { n: q.credits_per_15s }) +
+        (q.available ? '' : ' (' + T('vx.unavailable') + ')'), disabled: !q.available };
+    });
+  }
+  function engineOpts(cat, quality) {
+    var q = (cat.qualities || []).filter(function (x) { return x.id === quality; })[0] || {};
+    var seen = {}, out = [{ id: '', label: T('vx.engineAuto') }];
+    (q.engines || []).concat(q.byo_engines || []).forEach(function (e) {
+      if (seen[e]) return; seen[e] = 1;
+      out.push({ id: e, label: { v1: 'Engine 1', v2: 'Engine 2', v3: 'Engine 3 (cinematic)', v4: 'Engine 4' }[e] || e });
+    });
+    return out;
+  }
+
+  async function newForm() {
+    var cat, brands;
+    try { cat = await catalog(); brands = await AP.api('/brands', { quiet: true }); }
+    catch (e) { return h('div', { cls: 'vx-card', text: e.message }); }
+    var f = {};
+    f.brand = select((brands || []).map(function (b) { return { id: b.slug, label: b.name || b.slug }; }), (brands[0] || {}).slug);
+    f.focus = h('input', { cls: 'inp', maxlength: 120 });
+    f.platform = select([{ id: 'meta', label: 'Instagram / Facebook' }, { id: 'tiktok', label: 'TikTok' },
+      { id: 'linkedin', label: 'LinkedIn' }, { id: 'google', label: 'Google / YouTube' }], 'meta');
+    f.duration = select([6, 10, 15, 20, 30].map(function (n) { return { id: String(n), label: n + ' s' }; }), '15');
+    f.aspect = select([{ id: '9:16', label: '9:16' }, { id: '1:1', label: '1:1' }, { id: '4:5', label: '4:5' },
+      { id: '16:9', label: '16:9' }], '9:16');
+    var firstQ = (cat.qualities || []).filter(function (q) { return q.available && q.id !== 'motion'; })[0];
+    var note = h('div', { cls: 'vx-note' });
+    f.engine = select(engineOpts(cat, firstQ ? firstQ.id : 'motion'), '');
+    f.quality = select(qualityOpts(cat), firstQ ? firstQ.id : 'motion', function () {
+      var e = select(engineOpts(cat, f.quality.value), ''); f.engine.replaceWith(e); f.engine = e;
+      note.textContent = f.quality.value === 'motion' ? T('vx.motion') : '';
+    });
+    note.textContent = f.quality.value === 'motion' ? T('vx.motion') : '';
+    f.voice = select((cat.voices || []).map(function (v) { return { id: v.id, label: v.label }; }),
+      cat.voiceover_available ? 'warm' : '');
+    f.music = select([{ id: '*', label: T('vx.musicAuto') }].concat(cat.music || []), '*');
+    var outs = h('div', {});
+    ['9:16', '1:1', '4:5', '16:9'].forEach(function (a) {
+      outs.appendChild(h('label', { cls: 'vx-chk' }, [h('input', { type: 'checkbox', value: a, 'data-out': a }), a]));
+    });
+    f.brief = h('textarea', { cls: 'inp', maxlength: 2000 });
+    var go = h('button', { cls: 'btn pri', type: 'button', text: T('vx.create') });
+    go.addEventListener('click', async function () {
+      var outputs = [f.aspect.value];
+      outs.querySelectorAll('input:checked').forEach(function (c) { if (outputs.indexOf(c.value) < 0) outputs.push(c.value); });
+      var body = { brand: f.brand.value, focus: f.focus.value.trim() || null, platform: f.platform.value,
+        duration: parseInt(f.duration.value, 10), aspect: f.aspect.value, quality: f.quality.value,
+        engine: f.engine.value || null, voice: f.voice.value, outputs: outputs.slice(0, 4),
+        user_brief: f.brief.value.trim() ? { message: f.brief.value.trim() } : null };
+      if (f.music.value !== '*') body.music = f.music.value;
+      go.disabled = true;
+      try {
+        var r = await AP.api('/video', { method: 'POST', body: body });
+        S.mode = 'edit';
+        await openDoc(r.video_doc_id, r.job_id);
+      } catch (e) { /* toasted */ } finally { go.disabled = false; }
+    });
+    return h('div', { cls: 'vx-card' }, [
+      h('h2', { text: T('vx.new') }),
+      h('div', { cls: 'vx-grid' }, [lbl('vx.brand', f.brand), lbl('vx.focus', f.focus), lbl('vx.platform', f.platform),
+        lbl('vx.length', f.duration), lbl('vx.aspect', f.aspect), lbl('vx.quality', f.quality), lbl('vx.engine', f.engine),
+        lbl('vx.voice', f.voice), lbl('vx.music', f.music)]),
+      note, lbl('vx.outputs', outs), lbl('vx.brief', f.brief),
+      h('div', { cls: 'vx-row', style: 'margin-top:12px' }, [go])]);
+  }
+
+  // ---- editor ----
+  async function openDoc(id, jobId) {
+    var d = await AP.api('/videos/' + encodeURIComponent(id));
+    S.mode = 'edit'; S.doc = d.doc; S.meta = d.meta || {}; S.render = d.render; S.est = d.estimate;
+    S.dirty = false; S.sel = Math.min(S.sel, Math.max(0, (S.doc.scenes || []).length - 1));
+    var outs = S.meta.outputs || {};
+    if (!S.out || !outs[S.out]) S.out = Object.keys(outs)[0] || null;
+    drawEditor();
+    var j = jobId || (S.meta.status === 'rendering' ? S.meta.jobId : null);
+    if (j) watch(j);
+  }
+
+  function watch(jobId) {
+    stopPoll();
+    var host = S.ui.progress; if (!host) return;
+    clear(host);
+    var box = progressBox(); host.appendChild(box.el);
+    S.poll = pollJob(jobId, box, function (j) {
+      S.poll = null;
+      if (j.status === 'succeeded') AP.toast(T('vx.st.ready'));
+      if (S.mode === 'edit' && S.doc && !S.dirty) openDoc(S.doc.id);
+      else clear(host);
+    });
+  }
+
+  function changed(redrawStrip) {
+    S.dirty = true;
+    if (redrawStrip) drawStrip();
+    footer();
+  }
+
+  function footer() {
+    var f = S.ui.cost; if (!f) return;
+    if (S.dirty) f.textContent = T('vx.unsaved');
+    else if (S.est && S.est.credits) f.textContent = T('vx.cost', { n: S.est.credits, s: S.est.generate_seconds });
+    else f.textContent = T('vx.costFree');
+  }
+
+  function drawEditor() {
+    var root = S.root; clear(root); S.ui = {};
+    var doc = S.doc;
+    var wrap = h('div', { cls: 'vx' }); root.appendChild(wrap);
+    var title = h('input', { cls: 'inp', value: doc.title || '', maxlength: 120, 'aria-label': T('vx.name') });
+    title.addEventListener('input', function () { doc.title = title.value; changed(false); });
+    wrap.appendChild(h('div', { cls: 'vx-head' }, [
+      h('button', { cls: 'btn ghost sm', type: 'button', text: '← ' + T('vx.back'),
+        onclick: function () { S.mode = 'list'; S.doc = null; drawList(); } }),
+      h('div', { style: 'flex:1;min-width:180px' }, [title]),
+      statusTag(S.meta.status || 'queued'),
+      h('span', { cls: 'vx-mode', text: doc.quality === 'motion' ? 'motion graphic' : 'ai video · ' + doc.quality })]));
+
+    var left = h('div', {}), right = h('div', {});
+    wrap.appendChild(h('div', { cls: 'vx-ed' }, [left, right]));
+
+    // preview
+    var prev = h('div', { cls: 'vx-card vx-prev' });
+    var outs = S.meta.outputs || {};
+    var keys = Object.keys(outs);
+    if (keys.length) {
+      if (keys.length > 1) {
+        var tabs = h('div', { cls: 'vx-tabs' });
+        keys.forEach(function (k) {
+          tabs.appendChild(h('button', { type: 'button', cls: k === S.out ? 'on' : '', text: k,
+            onclick: function () { S.out = k; drawEditor(); } }));
+        });
+        prev.appendChild(tabs);
+      }
+      var o = outs[S.out] || outs[keys[0]];
+      var src = AP.safeUrl(o.url);
+      if (src) {
+        var v = h('video', { controls: true, playsinline: true, preload: 'metadata' });
+        v.src = src;
+        var pu = AP.safeUrl(o.poster_url, 'img'); if (pu) v.poster = pu;
+        prev.appendChild(v);
+        var dl = h('a', { cls: 'btn ghost sm', download: (doc.title || 'video') + '.mp4', text: T('vx.download') });
+        dl.href = src;
+        prev.appendChild(h('div', { cls: 'vx-row', style: 'margin-top:8px' }, [dl,
+          h('span', { cls: 'vx-sub', text: (o.width || '') + '×' + (o.height || '') + ' · ' + round2(num(o.duration, 0)) + ' s' })]));
+      }
+    } else {
+      prev.appendChild(h('div', { cls: 'vx-empty', text: T('vx.noPreview') }));
+    }
+    var res = S.render && S.render.result;
+    if (res && (res.degraded_scenes || []).length) prev.appendChild(h('div', { cls: 'vx-note', text: T('vx.degraded', { n: res.degraded_scenes.length }) }));
+    if (res && res.voiceover === 'skipped') prev.appendChild(h('div', { cls: 'vx-note', text: T('vx.vskip') }));
+    if (S.render && S.render.status === 'failed' && S.render.error) prev.appendChild(h('div', { cls: 'vx-note', text: T('vx.st.failed') + ': ' + S.render.error }));
+    S.ui.progress = h('div', {}); prev.appendChild(S.ui.progress);
+    left.appendChild(prev);
+
+    // timeline
+    var tl = h('div', { cls: 'vx-card' }, [h('h2', { text: T('vx.timeline') }), h('div', { cls: 'vx-sub', text: T('vx.drag') })]);
+    S.ui.strip = h('div', { cls: 'vx-strip', role: 'list' }); tl.appendChild(S.ui.strip);
+    S.ui.panel = h('div', {}); tl.appendChild(S.ui.panel);
+    left.appendChild(tl);
+    drawStrip(); drawPanel();
+
+    // captions
+    S.ui.caps = h('div', {});
+    left.appendChild(h('div', { cls: 'vx-card' }, [h('h2', { text: T('vx.captions') }), captionStyle(), S.ui.caps]));
+    drawCaptions();
+
+    // right column: sound & format, end card
+    right.appendChild(settingsCard());
+    right.appendChild(endCardCard());
+
+    // footer
+    S.ui.cost = h('span', { cls: 'vx-sub grow' });
+    var save = h('button', { cls: 'btn ghost', type: 'button', text: T('vx.save'), onclick: function () { saveDoc(false); } });
+    var rnd = h('button', { cls: 'btn pri', type: 'button', text: T('vx.saveRender'), onclick: function () { saveDoc(true); } });
+    wrap.appendChild(h('div', { cls: 'vx-foot' }, [S.ui.cost, save, rnd]));
+    footer();
+  }
+
+  function drawStrip() {
+    var strip = S.ui.strip; if (!strip) return; clear(strip);
+    var scenes = S.doc.scenes || [];
+    var total = scenes.reduce(function (a, s) { return a + num(s.duration, 3); }, 0) || 1;
+    scenes.forEach(function (sc, i) {
+      var tile = h('div', { cls: 'vx-scene' + (i === S.sel ? ' on' : ''), draggable: 'true', tabindex: '0',
+        role: 'listitem', 'aria-label': T('vx.scene') + ' ' + (i + 1) });
+      tile.style.width = Math.max(96, Math.round(560 * num(sc.duration, 3) / total)) + 'px';
+      var sw = h('div', { cls: 'sw' }); sw.style.background = hex(sc.color); tile.appendChild(sw);
+      tile.appendChild(h('div', { cls: 'n', text: 'S' + (i + 1) + ' · ' + round2(num(sc.duration, 3)) + ' s' }));
+      tile.appendChild(h('div', { cls: 'tx', text: sc.text || sc.voiceover || '—' }));
+      var gen = (sc.source || 'generated') === 'generated' && S.doc.quality !== 'motion';
+      if (gen) tile.appendChild(h('span', { cls: 'vx-tag ' + (sc.clip_id && !sc.regenerate ? 'ok' : 'run'),
+        text: sc.clip_id && !sc.regenerate ? T('vx.clip') : T('vx.newShot') }));
+      tile.addEventListener('click', function () { S.sel = i; drawStrip(); drawPanel(); });
+      tile.addEventListener('keydown', function (ev) {          // keyboard: Enter selects, Alt+arrows move
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); S.sel = i; drawStrip(); drawPanel(); }
+        else if (ev.altKey && ev.key === 'ArrowLeft' && i > 0) { ev.preventDefault(); move(i, i - 1); }
+        else if (ev.altKey && ev.key === 'ArrowRight' && i < scenes.length - 1) { ev.preventDefault(); move(i, i + 1); }
+      });
+      tile.addEventListener('dragstart', function (ev) { ev.dataTransfer.setData('text/plain', String(i)); ev.dataTransfer.effectAllowed = 'move'; tile.classList.add('drag'); });
+      tile.addEventListener('dragend', function () { tile.classList.remove('drag'); });
+      tile.addEventListener('dragover', function (ev) { ev.preventDefault(); tile.classList.add('over'); });
+      tile.addEventListener('dragleave', function () { tile.classList.remove('over'); });
+      tile.addEventListener('drop', function (ev) {
+        ev.preventDefault(); tile.classList.remove('over');
+        var from = parseInt(ev.dataTransfer.getData('text/plain'), 10);
+        if (isFinite(from) && from !== i) move(from, i);
+      });
+      strip.appendChild(tile);
+    });
+    var ec = S.doc.end_card;
+    if (ec) strip.appendChild(h('div', { cls: 'vx-scene end' }, [h('div', { cls: 'n', text: T('vx.endCard') + ' · ' + round2(num(ec.duration, 2)) + ' s' }),
+      h('div', { cls: 'tx', text: ec.cta || ec.headline || '' })]));
+    if (scenes.length < 60) strip.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: '+ ' + T('vx.add'), onclick: addScene }));
+  }
+
+  function move(from, to) {
+    var sc = S.doc.scenes;
+    var x = sc.splice(from, 1)[0];
+    sc.splice(to, 0, x);
+    S.sel = to; changed(true); drawPanel();
+  }
+  function addScene() {
+    var sc = S.doc.scenes = S.doc.scenes || [];
+    var last = sc[sc.length - 1] || {};
+    sc.push({ duration: 3, text: '', voiceover: '', prompt: last.prompt || '', source: S.doc.quality === 'motion' ? 'color' : 'generated',
+      color: hex(last.color), transition: 'fade', trim_start: 0 });
+    S.sel = sc.length - 1; changed(true); drawPanel();
+  }
+
+  function drawPanel() {
+    var p = S.ui.panel; if (!p) return; clear(p);
+    var sc = (S.doc.scenes || [])[S.sel]; if (!sc) return;
+    var i = S.sel;
+    function bind(el, field, cast, redraw) {
+      el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'color' ? 'change' : 'input', function () {
+        sc[field] = el.type === 'checkbox' ? el.checked : (cast ? cast(el.value) : el.value);
+        changed(redraw);
+      });
+      return el;
+    }
+    var text = bind(h('input', { cls: 'inp', value: sc.text || '', maxlength: 300 }), 'text', null, true);
+    var vo = bind(h('textarea', { cls: 'inp', maxlength: 600 }), 'voiceover', null, true); vo.value = sc.voiceover || '';
+    var prompt = bind(h('textarea', { cls: 'inp', maxlength: 4000 }), 'prompt', null, true); prompt.value = sc.prompt || '';
+    var srcOpts = ['generated', 'image', 'color'].map(function (s) { return { id: s, label: T('vx.src.' + s) }; });
+    var src = select(srcOpts, sc.source || 'generated', function () { sc.source = src.value; changed(true); drawPanel(); });
+    var col = bind(h('input', { cls: 'inp', type: 'color', value: hex(sc.color) }), 'color', null, true);
+    var tr = bind(select(['cut', 'fade', 'slide', 'zoom'].map(function (x) { return { id: x, label: x }; }), sc.transition || 'cut'), 'transition');
+
+    // trim handles: length + start offset into the source clip (range + exact number)
+    var clipLen = num(sc.clip_duration, 0);
+    function pair(field, min, max, step) {
+      var n = h('input', { cls: 'inp', type: 'number', min: min, max: max, step: step, value: round2(num(sc[field], min)) });
+      var r = h('input', { type: 'range', min: min, max: max, step: step, value: num(sc[field], min) });
+      function set(v) {
+        v = Math.max(min, Math.min(max, num(v, min)));
+        sc[field] = round2(v); n.value = sc[field]; r.value = sc[field]; changed(true);
+      }
+      n.addEventListener('change', function () { set(n.value); });
+      r.addEventListener('input', function () { set(r.value); });
+      return h('div', {}, [r, n]);
+    }
+    var maxDur = clipLen ? Math.max(1, clipLen) : 15;
+    var trims = h('div', { cls: 'vx-trim' }, [lbl('vx.dur', pair('duration', 0.5, maxDur, 0.1))]);
+    if (clipLen > 1 && (sc.source || 'generated') === 'generated') trims.appendChild(lbl('vx.trim', pair('trim_start', 0, Math.max(0, clipLen - 0.5), 0.1)));
+
+    var kids = [h('h2', { text: T('vx.scene') + ' ' + (i + 1) }), lbl('vx.text', text), lbl('vx.vo', vo),
+      h('div', { cls: 'vx-grid' }, [lbl('vx.source', src), lbl('vx.color', col), lbl('vx.transition', tr)])];
+    if ((sc.source || 'generated') === 'generated' && S.doc.quality !== 'motion') kids.push(lbl('vx.prompt', prompt));
+    kids.push(trims);
+    if (sc.clip_id) {
+      kids.push(h('label', { cls: 'vx-chk' }, [bind(h('input', { type: 'checkbox', checked: !!sc.regenerate }), 'regenerate', null, true), T('vx.regen')]));
+    }
+    kids.push(h('div', { cls: 'vx-row', style: 'margin-top:10px' }, [
+      h('button', { cls: 'btn ghost sm', type: 'button', text: '← ' + T('vx.left'), disabled: i === 0, onclick: function () { move(i, i - 1); } }),
+      h('button', { cls: 'btn ghost sm', type: 'button', text: T('vx.right') + ' →', disabled: i >= S.doc.scenes.length - 1, onclick: function () { move(i, i + 1); } }),
+      h('button', { cls: 'btn ghost sm', type: 'button', text: T('vx.del'), disabled: S.doc.scenes.length <= 1,
+        onclick: function () { S.doc.scenes.splice(i, 1); S.sel = Math.max(0, i - 1); changed(true); drawPanel(); } })]));
+    kids.forEach(function (k) { p.appendChild(k); });
+  }
+
+  function captionStyle() {
+    var cs = S.doc.caption_style = S.doc.caption_style || { enabled: true, position: 'bottom' };
+    var on = h('input', { type: 'checkbox', checked: cs.enabled !== false });
+    on.addEventListener('change', function () { cs.enabled = on.checked; changed(false); });
+    var pos = select(['top', 'center', 'bottom'].map(function (x) { return { id: x, label: T('vx.pos.' + x) }; }), cs.position || 'bottom',
+      function () { cs.position = pos.value; changed(false); });
+    return h('div', { cls: 'vx-row' }, [h('label', { cls: 'vx-chk' }, [on, T('vx.capOn')]), h('div', { style: 'min-width:140px' }, [lbl('vx.capPos', pos)])]);
+  }
+
+  function drawCaptions() {
+    var host = S.ui.caps; if (!host) return; clear(host);
+    var caps = S.doc.captions = S.doc.captions || [];
+    caps.forEach(function (c, i) {
+      var st = h('input', { cls: 'inp', type: 'number', min: 0, step: 0.1, value: c.start, 'aria-label': 'start' });
+      var en = h('input', { cls: 'inp', type: 'number', min: 0, step: 0.1, value: c.end, 'aria-label': 'end' });
+      var tx = h('input', { cls: 'inp', value: c.text || '', maxlength: 300 });
+      st.addEventListener('change', function () { c.start = round2(Math.max(0, num(st.value, 0))); changed(false); });
+      en.addEventListener('change', function () { c.end = round2(Math.max(c.start + 0.1, num(en.value, c.start + 1))); en.value = c.end; changed(false); });
+      tx.addEventListener('input', function () { c.text = tx.value; changed(false); });
+      host.appendChild(h('div', { cls: 'vx-cap' }, [st, en, tx,
+        h('button', { cls: 'vx-x', type: 'button', text: '×', 'aria-label': 'remove', onclick: function () { caps.splice(i, 1); changed(false); drawCaptions(); } })]));
+    });
+    host.appendChild(h('div', { cls: 'vx-row' }, [
+      h('button', { cls: 'btn ghost sm', type: 'button', text: '+ ' + T('vx.capAdd'), onclick: function () {
+        var s = caps.length ? num(caps[caps.length - 1].end, 0) : 0;
+        caps.push({ start: round2(s), end: round2(s + 2), text: '' }); changed(false); drawCaptions();
+      } }),
+      h('button', { cls: 'btn ghost sm', type: 'button', text: T('vx.capVo'), onclick: function () {
+        var t = 0, out = [];
+        (S.doc.scenes || []).forEach(function (sc) {
+          var d = num(sc.duration, 3);
+          if (sc.voiceover) out.push({ start: round2(t + 0.15), end: round2(t + d - 0.1), text: sc.voiceover.slice(0, 300) });
+          t += d;
+        });
+        S.doc.captions = out; changed(false); drawCaptions();
+      } })]));
+  }
+
+  function settingsCard() {
+    var doc = S.doc, cat = S.cat || {};
+    var au = doc.audio = doc.audio || {};
+    var q = select(qualityOpts(cat), doc.quality, function () { doc.quality = q.value; changed(true); drawPanel(); });
+    var eng = select(engineOpts(cat, doc.quality), doc.engine || '', function () { doc.engine = eng.value; changed(false); });
+    var mus = select(cat.music || [{ id: '', label: '—' }], au.music_track || '', function () { au.music_track = mus.value; changed(false); });
+    var vol = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: au.music_volume == null ? 0.22 : au.music_volume });
+    vol.addEventListener('input', function () { au.music_volume = num(vol.value, 0.22); changed(false); });
+    var voice = select(cat.voices || [{ id: '', label: '—' }], au.voice || '', function () { au.voice = voice.value; changed(false); });
+    var outs = h('div', {});
+    doc.outputs = doc.outputs && doc.outputs.length ? doc.outputs : [doc.aspect];
+    ['9:16', '1:1', '4:5', '16:9'].forEach(function (a) {
+      var c = h('input', { type: 'checkbox', checked: doc.outputs.indexOf(a) >= 0 });
+      c.addEventListener('change', function () {
+        var o = doc.outputs.filter(function (x) { return x !== a; });
+        if (c.checked) o.push(a);
+        if (!o.length) { o = [a]; c.checked = true; }
+        doc.outputs = o.slice(0, 4); changed(false);
+      });
+      outs.appendChild(h('label', { cls: 'vx-chk' }, [c, a]));
+    });
+    var note = h('div', { cls: 'vx-note', text: doc.quality === 'motion' ? T('vx.motion') : '' });
+    return h('div', { cls: 'vx-card' }, [h('h2', { text: T('vx.sound') }), lbl('vx.quality', q), note,
+      lbl('vx.engine', eng), lbl('vx.music', mus), lbl('vx.volume', vol), lbl('vx.voice', voice), lbl('vx.outputs', outs)]);
+  }
+
+  function endCardCard() {
+    var ec = S.doc.end_card = S.doc.end_card || { headline: '', cta: '', duration: 2 };
+    function f(key, field, attrs) {
+      var el = h('input', Object.assign({ cls: 'inp', value: ec[field] == null ? '' : ec[field] }, attrs || {}));
+      el.addEventListener(attrs && attrs.type === 'number' ? 'change' : 'input', function () {
+        ec[field] = attrs && attrs.type === 'number' ? Math.max(0, Math.min(10, num(el.value, 2))) : (el.value || (field === 'url' ? null : ''));
+        changed(true);
+      });
+      return lbl(key, el);
+    }
+    return h('div', { cls: 'vx-card' }, [h('h2', { text: T('vx.endCard') }),
+      f('vx.headline', 'headline', { maxlength: 200 }), f('vx.cta', 'cta', { maxlength: 80 }),
+      f('vx.url', 'url', { type: 'url', maxlength: 2000, placeholder: 'https://' }),
+      f('vx.dur', 'duration', { type: 'number', min: 0, max: 10, step: 0.5 })]);
+  }
+
+  async function saveDoc(thenRender) {
+    var doc = S.doc;
+    try {
+      if (S.dirty) {
+        var r = await AP.api('/videos/' + encodeURIComponent(doc.id) + '?expected_version=' + encodeURIComponent(doc.version),
+          { method: 'PUT', body: doc, quiet: true });
+        S.doc = r.doc; S.est = r.estimate; S.dirty = false;
+        AP.toast(T('vx.saved'));
+      }
+      if (thenRender) {
+        var j = await AP.api('/videos/' + encodeURIComponent(S.doc.id) + '/render', { method: 'POST', quiet: true });
+        S.meta.status = 'rendering'; S.meta.jobId = j.job_id;
+        drawEditor(); watch(j.job_id);
+      } else {
+        drawEditor();
+      }
+    } catch (e) {
+      if (e.status === 409 && e.data && e.data.detail && e.data.detail.current_version != null) {
+        AP.toast(T('vx.conflict'), true); await openDoc(doc.id);
+      } else {
+        AP.toast(e.message, true);
+      }
+    }
+  }
+
+  function render(el) {
+    S.root = el;
+    catalog().catch(function () {}).then(function () {
+      if (S.mode === 'edit' && S.doc) openDoc(S.doc.id); else drawList();
+    });
+  }
+
+  AP.registerView({ id: 'video', label: 'vx.nav', icon: 'video', order: 30, render: render });
+
+  // ---- the studio's "Video spot" modal: progress + open in editor ----
+  function hookModal() {
+    var out = document.getElementById('vidOut');
+    if (!out || out.__vx) return;
+    out.__vx = true;
+    new MutationObserver(async function () {
+      if (out.querySelector('[data-vx]') || !out.querySelector('h3')) return;
+      var slot = h('div', { cls: 'vx-modal-note', 'data-vx': '1' });
+      out.insertBefore(slot, out.firstChild);
+      var list;
+      try { list = await AP.api('/videos?limit=5', { quiet: true }); } catch (e) { return; }
+      var v = (list.videos || []).filter(function (x) { return x.status === 'rendering'; })[0];
+      if (!v) { slot.remove(); return; }
+      var box = progressBox();
+      var open = h('button', { cls: 'btn ghost sm', type: 'button', text: T('vx.open'), onclick: function () {
+        var m = document.getElementById('videoModal'); if (m) m.classList.remove('open');
+        S.mode = 'edit'; S.doc = { id: v.docId };
+        var nav = document.querySelector('.nav a[data-view="ext-video"]'); if (nav) nav.click();
+      } });
+      slot.appendChild(h('div', { cls: 'vx-row' }, [h('b', { text: v.title || T('vx.title') }), statusTag('rendering'), open]));
+      slot.appendChild(box.el);
+      if (v.jobId) pollJob(v.jobId, box, function (j) {
+        var r = j.result || {};
+        var src = AP.safeUrl(r.video_url);
+        if (j.status === 'succeeded' && src) {
+          var vid = h('video', { controls: true, playsinline: true, preload: 'metadata' });
+          vid.src = src; vid.style.width = '100%'; vid.style.maxHeight = '440px'; vid.style.borderRadius = '12px'; vid.style.background = '#000';
+          var pu = AP.safeUrl(r.poster_url, 'img'); if (pu) vid.poster = pu;
+          box.el.replaceWith(vid);
+        }
+      });
+    }).observe(out, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hookModal); else hookModal();
+})(window.AdPilot);

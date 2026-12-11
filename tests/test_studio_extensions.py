@@ -130,3 +130,49 @@ setTimeout(()=>{process.stdout.write(JSON.stringify({langs:Object.keys(rec.i18n)
     assert res["langs"] == ["de", "el", "en", "fr", "ro"]            # i18n kept in sync for all 5
     assert res["id"] == "copy-caption" and res["label"] == "ext.copyCaption"
     assert res["copied"] == "H\n\nP\n\nhttps://x.test\n\n#a #b" and res["toasts"] == ["Caption copied"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_video_editor_extension_registers_with_all_languages(tmp_path):
+    src = (STUDIO.parent / "static" / "ext" / "30-video.js").read_text(encoding="utf-8")
+    assert ".innerHTML" not in src and "eval(" not in src and "new Function" not in src
+    stub = r"""
+const rec={i18n:{},views:[],links:[]};
+global.console={error:(...a)=>{rec.err=a.map(String).join(' ');}};
+function el(tag){return {tag,children:[],style:{},attrs:{},classList:{add(){},remove(){}},
+  setAttribute(k,v){this.attrs[k]=v;},appendChild(c){this.children.push(c);return c;},
+  addEventListener(){},querySelector(){return null;}};}
+global.document={readyState:'complete',head:el('head'),getElementById:()=>null,
+  createElement:el,createTextNode:(t)=>({text:t}),addEventListener(){},querySelector:()=>null};
+document.head.appendChild=(c)=>{rec.links.push(c.rel+' '+c.href);return c;};
+global.window={AdPilot:{
+  i18n:{add:(l,d)=>{rec.i18n[l]=Object.assign(rec.i18n[l]||{},d);}},
+  t:(k)=>(rec.i18n.en||{})[k]||k, toast(){}, safeUrl:(u)=>u, api:async()=>({}),
+  registerView:(v)=>{rec.views.push({id:v.id,label:v.label,icon:v.icon});return true;},
+}};
+"""
+    f = tmp_path / "run.js"
+    f.write_text(stub + src + "\nprocess.stdout.write(JSON.stringify(rec));")
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    rec = json.loads(out.stdout)
+    assert rec.get("err") is None
+    assert rec["views"] == [{"id": "video", "label": "vx.nav", "icon": "video"}]
+    assert rec["links"] == ["stylesheet /static/video-editor.css"]
+    langs = rec["i18n"]
+    assert sorted(langs) == ["de", "el", "en", "fr", "ro"]
+    keys = set(langs["en"])
+    for lang, d in langs.items():
+        assert set(d) == keys, (lang, keys ^ set(d))          # i18n table in sync
+    # every vx.* key the script uses is defined
+    used = {k for k in re.findall(r"T\('(vx\.[a-zA-Z.]+)'", src) if not k.endswith('.')} | {"vx.nav"}
+    used |= {f"vx.st.{s}" for s in ("rendering", "ready", "failed", "queued")}
+    used |= {f"vx.src.{s}" for s in ("generated", "image", "color")}
+    used |= {f"vx.pos.{s}" for s in ("top", "center", "bottom")}
+    assert used <= keys, used - keys
+
+
+def test_video_editor_stylesheet_is_served(client):
+    r = client.get("/static/video-editor.css")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/css")
+    assert "--accent" in r.text and "@media" in r.text
