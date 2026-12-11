@@ -28,8 +28,9 @@ def _canon(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def requirements(path: Path = REQ) -> dict[str, str]:
+def requirements(path: Path | None = None) -> dict[str, str]:
     """name -> specifier ('' when unpinned), following ``-r`` includes."""
+    path = path or REQ
     out: dict[str, str] = {}
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.split("#", 1)[0].strip()
@@ -46,7 +47,8 @@ def requirements(path: Path = REQ) -> dict[str, str]:
     return out
 
 
-def locked(path: Path = LOCK) -> dict[str, str]:
+def locked(path: Path | None = None) -> dict[str, str]:
+    path = path or LOCK
     out: dict[str, str] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s\\;]+)", line)
