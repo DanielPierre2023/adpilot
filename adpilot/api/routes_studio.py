@@ -193,40 +193,34 @@ def studio_background(req: BackgroundRequest, request: Request, _r=Depends(requi
     acct = accounts.get_or_create(aid)
     engine = accounts.provider_for(acct, "image")
     byo = ent.uses_byo(acct, engine)
-    try:
-        providers = [p for p in get_image_providers(engine=engine) if p.name != "none"]
-    except Exception:
-        providers = []
-    if not providers:
-        raise HTTPException(503, "no image engine is configured — upload your own background instead")
-    if not byo and min(budget_images(1), ent.house_budget_units(aid, 1, NOMINAL_IMAGE_COST)) < 1:
-        raise ent.QuotaExceeded("The monthly image spend cap is reached — upload your own background "
-                                "or try again next period.")
-    # entitlement errors propagate to the app's handler: {detail, code} + X-AdPilot-Code
-    res = ent.reserve(aid, "image", 1, byo=byo, meta={"route": "studio/background", "brand": b.slug})
-    scene = (req.prompt or "").strip() or (
-        f"An evocative scene for {b.name}" + (f": {b.description}" if b.description else ""))
-    prompt = (f"Professional, photorealistic advertising photograph. {scene}. High-end commercial "
-              "photography, natural lighting, clean composition with generous negative space for "
-              "a headline. Absolutely no text, words, letters, logos or watermarks in the image.")
-    pw, ph = _provider_size(req.width, req.height)
+    # The account's own keys must be in place BEFORE the engines are built: a provider
+    # reads its key when it is constructed, so building first would run a BYO account's
+    # work on the house key while billing it to the BYO allowance.
     token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if ent.plan(acct.get("plan"))["byo"] else {})
-    raw, used, errors = None, None, []
+    res = None
     try:
-        for prov in providers:
-            try:
-                raw = prov.generate(prompt, pw, ph)
-                if raw:
-                    used = prov.name
-                    break
-            except Exception as e:
-                errors.append(type(e).__name__)
+        try:
+            providers = [p for p in get_image_providers(engine=engine) if p.name != "none"]
+        except Exception:
+            providers = []
+        if not providers:
+            raise HTTPException(503, "no image engine is configured — upload your own background instead")
+        if not byo and min(budget_images(1), ent.house_budget_units(aid, 1, NOMINAL_IMAGE_COST)) < 1:
+            raise ent.QuotaExceeded("The monthly image spend cap is reached — upload your own background "
+                                    "or try again next period.")
+        # entitlement errors propagate to the app's handler: {detail, code} + X-AdPilot-Code
+        res = ent.reserve(aid, "image", 1, byo=byo, meta={"route": "studio/background", "brand": b.slug})
+        raw, used, errors = _generate_background(providers, b, req)
     except BaseException:
         ent.release(res, note="background failed")
         raise
     finally:
         _secrets.reset_key_overrides(token)
-    saved = gallery.save(raw, account_id=aid) if raw else None
+    try:
+        saved = gallery.save(raw, account_id=aid) if raw else None
+    except BaseException:
+        ent.release(res, note="background could not be stored")
+        raise
     if not saved:
         ent.release(res, note="background failed")
         _log.warning("studio background failed for %s: %s", aid, ",".join(errors) or "no image")
@@ -240,7 +234,30 @@ def studio_background(req: BackgroundRequest, request: Request, _r=Depends(requi
             pass
         ent.record_house_spend(aid, cost)
     return {"asset_id": saved[0], "url": saved[1], "credits_used": 0 if byo else int(round(res.per_unit)),
-            "byo": byo, "prompt": scene}
+            "byo": byo, "prompt": _scene(b, req)}
+
+
+def _scene(b, req: BackgroundRequest) -> str:
+    return (req.prompt or "").strip() or (
+        f"An evocative scene for {b.name}" + (f": {b.description}" if b.description else ""))
+
+
+def _generate_background(providers, b, req: BackgroundRequest):
+    """Try each engine in order; (raw bytes or None, engine used, error class names)."""
+    prompt = (f"Professional, photorealistic advertising photograph. {_scene(b, req)}. High-end commercial "
+              "photography, natural lighting, clean composition with generous negative space for "
+              "a headline. Absolutely no text, words, letters, logos or watermarks in the image.")
+    pw, ph = _provider_size(req.width, req.height)
+    raw, used, errors = None, None, []
+    for prov in providers:
+        try:
+            raw = prov.generate(prompt, pw, ph)
+            if raw:
+                used = prov.name
+                break
+        except Exception as e:
+            errors.append(type(e).__name__)
+    return raw, used, errors
 
 
 _FIELDS = ("headline", "primary_text", "description", "cta", "hashtags", "image_url", "doc_id")

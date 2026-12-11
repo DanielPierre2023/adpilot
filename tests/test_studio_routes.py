@@ -194,3 +194,33 @@ def test_editor_fonts_are_the_renderer_files_and_whitelisted(two):
         assert acme.get(f"/studio/fonts/{bad}").status_code == 404, bad
     anon = TestClient(app)
     assert anon.get("/studio/fonts/Inter-Regular.otf").status_code == 401
+
+
+def test_background_on_byo_keys_builds_the_engine_with_the_accounts_key(two, monkeypatch):
+    """A BYO account's background must run on its OWN key (billed to the BYO allowance),
+    never on the house key: the image engine is built after the account's keys are in place."""
+    _, acme, _, me = two
+    import adpilot.providers.images as images
+    from adpilot import accounts, entitlements
+    from adpilot import secrets as _secrets
+
+    aid = me["accountId"]
+    entitlements.change_plan(aid, "creator")
+    accounts.set_key(aid, "openai", "sk-own-key-123")
+    accounts.invalidate()
+    seen = []
+
+    def providers(*a, **k):
+        seen.append(_secrets.get_secret("OPENAI_API_KEY"))
+        return [_Prov(_png())]
+
+    monkeypatch.setattr(images, "get_image_providers", providers)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-house-key")
+    credits = _credits(acme)
+    byo_left = entitlements.available(aid, byo=True)
+    r = acme.post("/studio/background", json={"brand": "acme-shop", "prompt": "a cafe"})
+    assert r.status_code == 200, r.text
+    assert r.json()["byo"] is True and r.json()["credits_used"] == 0
+    assert seen == ["sk-own-key-123"]
+    assert _credits(acme) == credits
+    assert entitlements.available(aid, byo=True) == byo_left - 1
