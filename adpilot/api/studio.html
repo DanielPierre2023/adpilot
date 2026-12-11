@@ -3504,8 +3504,8 @@ async function loadAccount(){
   const c=_acct.credits||{};
   const used=Number(c.used)||0, total=(Number(c.included)||0)+(Number(c.purchased)||0);
   $('acctUsage').innerHTML=c.unlimited
-    ? esc(t('set.usageUnlimited',{plan:_acct.plan||'—',used:fmtNum(used)}))
-    : esc(t('set.usage',{plan:_acct.plan||'—',used:fmtNum(used),total:fmtNum(total),left:fmtNum(Number(c.remaining)||0)}));
+    ? esc(t('set.usageUnlimited',{plan:_acct.plan_name||_acct.plan||'—',used:fmtNum(used)}))
+    : esc(t('set.usage',{plan:_acct.plan_name||_acct.plan||'—',used:fmtNum(used),total:fmtNum(total),left:fmtNum(Number(c.remaining)||0)}));
   ['image','video'].forEach(m=>{ const sel=$(m==='image'?'imgEngine':'vidEngine'); if(!sel) return;
     sel.innerHTML=ENGINES[m].map(e=>`<option value="${e}">${esc(t('eng.'+e))}</option>`).join('');
     sel.value=(_acct.providers&&_acct.providers[m])||ENGINES[m][0]; });

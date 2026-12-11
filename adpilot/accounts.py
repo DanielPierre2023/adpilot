@@ -524,9 +524,12 @@ def public(rec: Optional[dict]) -> Optional[dict]:
     providers have one."""
     if not rec:
         return None
+    from . import entitlements
+
     u = usage(rec["id"])
     return {
         "id": rec["id"], "name": tenant_name(rec["id"]), "plan": rec.get("plan"),
+        "plan_name": entitlements.plan(rec.get("plan"))["name"] if rec.get("plan") else None,
         "status": rec.get("status"),
         "on_hold": bool(rec.get("adminHold")),
         "video_allowed": u["video_allowed"],

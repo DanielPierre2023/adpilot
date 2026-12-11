@@ -48,6 +48,16 @@ def test_account_default_owner_unlimited(monkeypatch, tmp_path):
     assert a["video_allowed"] is True
     assert a["providers"] == {"image": "i1", "video": "v1"}   # engine ids are aliased for the browser
     assert a["keys_set"] == []
+    assert a["plan_name"] == "Owner"                           # the plan's display name, not its id
+
+
+def test_account_shows_the_plan_display_name(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    c.post("/auth/signup", json={"email": "admin@x.com", "password": "password1"})
+    cust = TestClient(c.app)
+    cust.post("/auth/signup", json={"email": "c@x.com", "password": "password1"})
+    a = cust.get("/account").json()
+    assert a["plan"] == "free" and a["plan_name"] == "Free"
 
 
 def test_set_provider(monkeypatch, tmp_path):
