@@ -540,3 +540,24 @@ def test_record_id_routes_apply_client_access(agency):
     assert owner.get("/creatives/concepts/cohidden1").status_code == 200
     assert owner.get(f"/jobs/{job['id']}").status_code == 200
     assert (cd.get_doc("cdhidden1", aid) or {}).get("brand") == "hidden-brand"
+
+
+def test_saved_copy_edits_keep_their_brand_and_apply_client_access(agency):
+    """A saved copy edit remembers the brand it was saved under; a member restricted
+    to other clients neither reads nor overwrites it."""
+    w = agency
+    owner, mem = w["owner"], w["mem"]
+    key = "imghidden01"
+    r = owner.put(f"/studio/copy/{key}", json={"brand": "hidden-brand", "headline": MARK2 + " headline"})
+    assert r.status_code == 200, r.text
+    assert MARK2 in owner.get("/studio/copy", params={"keys": key}).text
+    assert MARK2 not in mem.get("/studio/copy", params={"keys": key}).text
+    # without a brand in the body (the middleware has nothing to check) the record's brand applies
+    assert mem.put(f"/studio/copy/{key}", json={"headline": "changed"}).status_code == 404
+    assert mem.put(f"/studio/copy/{key}", json={"brand": "open-brand", "headline": "changed"}).status_code in (403, 404)
+    assert owner.get("/studio/copy", params={"keys": key}).json()["copy"][key]["headline"] == MARK2 + " headline"
+    # the member's own client still works, and the brand sticks to the record
+    own = "imgopen0001"
+    assert mem.put(f"/studio/copy/{own}", json={"brand": "open-brand", "headline": "mine"}).status_code == 200
+    assert mem.put(f"/studio/copy/{own}", json={"headline": "mine 2"}).status_code == 200
+    assert mem.get("/studio/copy", params={"keys": own}).json()["copy"][own]["headline"] == "mine 2"

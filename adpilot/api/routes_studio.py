@@ -361,7 +361,10 @@ def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=
         raise HTTPException(404, "unknown image")
     s = get_store()
     prev = s.get_record(COPY, key, aid) or {}
+    if prev.get("brand"):
+        check_brand_access(_r, prev["brand"], "creative")
     data = {f: prev.get(f) for f in _FIELDS}
+    data["brand"] = prev.get("brand") or (body.brand or None)
     data.update({f: getattr(body, f) for f in _FIELDS if getattr(body, f) is not None})
     qa = None
     if body.brand and any(getattr(body, f) is not None for f in ("headline", "primary_text", "description", "cta")):
@@ -394,6 +397,7 @@ def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=
 @router.get("/studio/copy")
 def get_copy(keys: str = Query("", max_length=4000), _r=Depends(require_role("viewer")),
              aid=Depends(current_account_id)):
+    from .. import clients
     from ..store import get_store
 
     out = {}
@@ -402,6 +406,6 @@ def get_copy(keys: str = Query("", max_length=4000), _r=Depends(require_role("vi
         if not _KEY.match(k):
             continue
         rec = s.get_record(COPY, k, aid)
-        if rec:
+        if rec and (not rec.get("brand") or clients.brand_allowed(_r, str(rec["brand"]))):
             out[k] = {f: rec.get(f) for f in _FIELDS + ("qa", "updatedAt")}
     return {"copy": out}
