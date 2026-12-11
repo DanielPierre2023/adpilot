@@ -20,7 +20,8 @@ downloads only the subsets a page uses. Pages link it with
 ## Editor preview fonts
 
 The creative editor previews text in the renderer's own font files (Inter Regular /
-SemiBold and Poppins Bold from `adpilot/assets/fonts/`, SIL OFL 1.1), served by
+SemiBold and Poppins Bold from `adpilot/assets/fonts/`, SIL OFL 1.1, `licenses/OFL-Inter.txt`
+and `licenses/OFL-Poppins.txt`), served by
 `GET /studio/fonts/{name}` (whitelisted names only, signed-in users). The studio
 declares them as `AdPilot Inter` / `AdPilot Poppins`, so what the editor shows is
 what the exported PNG draws.
