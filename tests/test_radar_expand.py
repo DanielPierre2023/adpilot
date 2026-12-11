@@ -253,3 +253,15 @@ def test_localise_llm_and_fallback():
     assert "Germany" in tc.brief_for(out)
     same = tc.localise({"headline": "Hi", "primary_text": "There"}, "IE", base_language="en")
     assert same["needs_translation"] is False
+
+
+def test_ad_snapshot_url_token_is_never_kept():
+    from adpilot.radar import ad_library as al
+
+    raw = _ad(7, "t", "b")
+    raw["ad_snapshot_url"] = "https://www.facebook.com/ads/archive/render_ad/?id=1007&access_token=SECRET"
+    assert al._norm(raw)["snapshot_url"] == "https://www.facebook.com/ads/library/?id=1007"
+    assert al.public_ad_url("12ab") == ""
+    assert al.redact_url("https://x/?id=9&access_token=SECRET#f") == "https://x/?id=9#f"
+    assert "SECRET" not in al.redact_url("https://x/?ACCESS_TOKEN=SECRET&token=SECRET")
+

@@ -4,7 +4,9 @@ The token comes from ``ADPILOT_META_AD_LIBRARY_TOKEN`` (a user access token of a
 identity-verified Meta account that accepted the Ad Library API terms) and is sent in
 the ``Authorization`` header, never in the URL. Pagination uses the ``after`` cursor
 (the ``next`` URL Meta returns is not followed, so no token-bearing URL is built or
-logged). Outside political/issue ads, the API returns only ads delivered to the EU/UK,
+logged). Meta's ``ad_snapshot_url`` carries the caller's ``access_token`` in its query
+string, so it is never stored or shown: :func:`public_ad_url` builds the token-free
+public Ad Library link from the ad id instead. Outside political/issue ads, the API returns only ads delivered to the EU/UK,
 so ``ad_reached_countries`` must name EU/UK markets.
 """
 from __future__ import annotations
@@ -26,6 +28,26 @@ _COUNTRY = re.compile(r"^[A-Z]{2}$")
 _PAGE_ID = re.compile(r"^\d{1,25}$")
 _CURSOR = re.compile(r"^[A-Za-z0-9_=-]{1,512}$")
 MAX_ADS = 200
+_AD_ID = re.compile(r"^\d{1,25}$")
+
+
+def public_ad_url(ad_id: str) -> str:
+    """The public Ad Library page of one ad (no token; '' for a non-numeric id)."""
+    ad_id = str(ad_id or "").strip()
+    return f"https://www.facebook.com/ads/library/?id={ad_id}" if _AD_ID.match(ad_id) else ""
+
+
+def redact_url(url: str) -> str:
+    """``url`` with any ``access_token`` / ``token`` query parameter removed."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    try:
+        p = urlsplit(str(url or ""))
+        q = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
+             if k.lower() not in ("access_token", "token")]
+        return urlunsplit((p.scheme, p.netloc, p.path, urlencode(q), p.fragment))
+    except ValueError:
+        return ""
 
 
 class AdLibraryError(RuntimeError):
@@ -116,7 +138,8 @@ def _norm(ad: dict) -> dict:
         "captions": lst("ad_creative_link_captions"),
         "start": str(ad.get("ad_delivery_start_time") or "")[:40],
         "stop": str(ad.get("ad_delivery_stop_time") or "")[:40],
-        "snapshot_url": str(ad.get("ad_snapshot_url") or "")[:500],
+        # never Meta's ad_snapshot_url: it embeds the access token
+        "snapshot_url": public_ad_url(ad.get("id")),
         "platforms": lst("publisher_platforms"),
         "languages": lst("languages"),
         "eu_reach": ad.get("eu_total_reach") if isinstance(ad.get("eu_total_reach"), int) else None,

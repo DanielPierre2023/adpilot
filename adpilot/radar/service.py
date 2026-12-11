@@ -94,7 +94,15 @@ def _compact(ad: dict) -> dict:
 
 
 def last_scan(account_id: Optional[str], brand: str) -> Optional[dict]:
-    return _store().get_record(SCANS, _rid(brand), _acct(account_id))
+    rec = _store().get_record(SCANS, _rid(brand), _acct(account_id))
+    if rec:
+        # scans stored before the snapshot URL was rebuilt from the ad id may still hold
+        # Meta's token-bearing ad_snapshot_url: redact it on the way out
+        for ad in rec.get("ads") or []:
+            if isinstance(ad, dict) and ad.get("snapshot_url"):
+                ad["snapshot_url"] = (ad_library.public_ad_url(ad.get("id"))
+                                      or ad_library.redact_url(ad["snapshot_url"]))
+    return rec
 
 
 def brand_variants(account_id: Optional[str], brand: str, limit: int = 200) -> list[dict]:

@@ -289,3 +289,63 @@ def test_generate_marks_ai_images(app_env, monkeypatch):
     assert v["ai_generated"] is True
     data = gallery.load_image(v["image_id"])
     assert provenance.digital_source_type(data).endswith("compositeSynthetic")
+
+
+# ----------------------------------------------------------------------------- review regressions
+def test_radar_never_exposes_the_ad_library_token(app_env, monkeypatch):
+    """Meta returns ad_snapshot_url with the caller's access_token in the query string;
+    the token must never be stored or sent to the studio."""
+    import httpx
+
+    _, a, _, _ = app_env
+    secret = "EAAB-secret-token-123"
+    monkeypatch.setenv("ADPILOT_META_AD_LIBRARY_TOKEN", secret)
+    seen = {}
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"data": [{"id": "123456", "page_id": "42", "page_name": "Rival",
+                              "ad_creative_link_titles": ["Save 30% today"], "ad_creative_bodies": ["Big sale"],
+                              "ad_snapshot_url": "https://www.facebook.com/ads/archive/render_ad/"
+                                                 f"?id=123456&access_token={secret}"}]}
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        seen.update(url=url, params=params, headers=headers)
+        return R()
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    a.put("/memory/acme", json={"competitors": [{"name": "Rival", "page_id": "42"}]})
+    r = a.post("/radar/acme/scan", json={"countries": ["DE"], "include_sites": False})
+    assert r.status_code == 200, r.text
+    assert secret not in r.text and secret not in str(seen["params"]) and secret in seen["headers"]["Authorization"]
+    got = a.get("/radar/acme")
+    assert secret not in got.text
+    ad = got.json()["scan"]["ads"][0]
+    assert ad["snapshot_url"] == "https://www.facebook.com/ads/library/?id=123456"
+    from adpilot.radar import service
+
+    assert secret not in str(service.last_scan(_account_of(a), "acme"))
+
+
+def test_radar_redacts_tokens_in_previously_stored_scans(app_env):
+    _, a, _, _ = app_env
+    from adpilot.radar import service
+    from adpilot.store import get_store
+
+    aid = _account_of(a)
+    get_store().put_record(service.SCANS, "acme", {"brand": "acme", "clusters": [], "ads": [
+        {"id": "9", "snapshot_url": "https://www.facebook.com/ads/archive/render_ad/?id=9&access_token=OLDTOKEN"}]},
+        aid)
+    got = a.get("/radar/acme")
+    assert got.status_code == 200 and "OLDTOKEN" not in got.text
+
+
+def _account_of(client) -> str:
+    """The account id behind ``client`` (read back from its stored brand memory)."""
+    from adpilot import brand_memory as bm
+    from adpilot.store import get_store
+
+    assert client.put("/memory/acme", json={"voice": "x"}).status_code == 200
+    return next(r["accountId"] for r in get_store().list_all_records(bm.COLL) if r.get("brand") == "acme")
