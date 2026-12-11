@@ -51,3 +51,31 @@ def test_custom_domain_cannot_be_the_apps_own_host(env, monkeypatch):
         r = owner.post("/agency/domains", json={"hostname": "studio.adpilot-prod.io"}, headers=hdrs)
         assert r.status_code == 400, r.text
     assert owner.post("/agency/domains", json={"hostname": "review.agency-one.com"}).status_code == 200
+
+
+def test_restricted_member_cannot_create_an_unrestricted_member(env):
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme-shoes")
+    _brand(owner, "bolt-bikes")
+    acme = owner.post("/agency/clients", json={"name": "Acme", "brands": ["acme-shoes"]}).json()
+    owner.post("/agency/clients", json={"name": "Bolt", "brands": ["bolt-bikes"]})
+    m = owner.post("/account/members", json={"email": "lead@agency.com", "password": "memberpass1",
+                                             "permissions": ["members.manage", "campaigns.view"]}).json()
+    assert owner.put(f"/agency/access/{m['id']}", json={"restricted": True, "clients": [acme["id"]]}).status_code == 200
+    lead = TestClient(app)
+    assert lead.post("/auth/login", json={"email": "lead@agency.com", "password": "memberpass1"}).status_code == 200
+    r = lead.post("/account/members", json={"email": "sock@agency.com", "password": "sockpass11",
+                                            "permissions": ["campaigns.view"]})
+    assert r.status_code == 200, r.text
+    sock = TestClient(app)
+    assert sock.post("/auth/login", json={"email": "sock@agency.com", "password": "sockpass11"}).status_code == 200
+    # the new member inherits the creator's client restriction
+    assert {b["slug"] for b in sock.get("/brands").json()} == {"acme-shoes"}
+    assert sock.get("/brands/bolt-bikes").status_code == 404
+    # an owner-created member stays unrestricted
+    owner.post("/account/members", json={"email": "free@agency.com", "password": "freepass11",
+                                         "permissions": ["campaigns.view"]})
+    free = TestClient(app)
+    free.post("/auth/login", json={"email": "free@agency.com", "password": "freepass11"})
+    assert {"acme-shoes", "bolt-bikes"} <= {b["slug"] for b in free.get("/brands").json()}

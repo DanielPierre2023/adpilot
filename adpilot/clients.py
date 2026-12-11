@@ -254,6 +254,16 @@ def set_access(account_id: Optional[str], uid: str, restricted: bool, client_ids
     return _store().put_record(ACCESS, uid, {"restricted": bool(restricted), "clients": ids}, aid)
 
 
+def inherit_access(account_id: Optional[str], actor: Optional[dict], uid: str) -> dict:
+    """Give member ``uid`` the same client restriction as ``actor`` (a restricted
+    member never creates someone who sees more clients than it does)."""
+    aid = _aid(account_id)
+    mine = get_access(aid, str((actor or {}).get("id") or ""))
+    known = {c["id"] for c in list_clients(aid, include_archived=True)}
+    return _store().put_record(ACCESS, uid, {"restricted": True,
+                                             "clients": [c for c in mine["clients"] if c in known]}, aid)
+
+
 def allowed_brands(user: Optional[dict]) -> Optional[set]:
     """None = every brand of the account; else the set of brand slugs this user may use."""
     from .auth import is_platform_admin
@@ -401,5 +411,5 @@ def public(rec: Optional[dict]) -> Optional[dict]:
 
 __all__ = ["ClientError", "agency_enabled", "require_agency", "list_clients", "get_client", "create_client",
            "update_client", "delete_client", "assign_brand", "unassign_brand", "client_for_brand",
-           "requires_approval", "get_access", "set_access", "allowed_brands", "brand_allowed",
+           "requires_approval", "get_access", "set_access", "inherit_access", "allowed_brands", "brand_allowed",
            "usage_rows", "usage_csv", "public"]

@@ -1895,7 +1895,12 @@ def account_add_member(payload: dict, request: Request):
         "password": auth.hash_password(password),
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
+    from .. import clients as _clients
+
+    limited = _clients.allowed_brands(actor) if not _team.is_owner(actor) else None
     saved = _pub(save_user(rec))
+    if limited is not None:   # agency: a member limited to some clients adds members limited the same way
+        _clients.inherit_access(aid, actor, rec["id"])
     _team.audit(aid, actor, "member.add", target=rec["id"], after=perms, detail=email)
     return saved
 
