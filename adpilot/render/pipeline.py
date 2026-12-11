@@ -162,7 +162,8 @@ def save_concept(account_id: str, concept: Concept, *, creatives: list[dict], co
         "copy": {"headline": copy.headline, "primary_text": copy.primary_text,
                  "description": copy.description or "", "cta": copy.cta,
                  "hashtags": list((copy.extra or {}).get("hashtags") or [])[:30]},
-        "docs": [{"placement": c["placement"], "id": c["creative_doc_id"]} for c in creatives],
+        "docs": [{"placement": c["placement"], "id": c["creative_doc_id"], "version": c.get("version"),
+                  "image_id": c.get("image_id"), "image_url": c.get("image_url")} for c in creatives],
         "background_id": concept.background_asset_id, "logo_id": concept.logo_asset_id,
         "image": dict(image_meta or {}),
     }
@@ -171,3 +172,46 @@ def save_concept(account_id: str, concept: Concept, *, creatives: list[dict], co
 
 def data_uri(png: bytes) -> str:
     return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+
+
+def refresh_variant(variant: dict, account_id: Optional[str]) -> dict:
+    """Bring a stored variant (campaign history) up to date with edits applied through
+    ``POST /creatives/{concept_id}/apply``: post copy, hashtags, overlay lines and the
+    latest render of every linked placement. Variants without a concept, or whose
+    concept belongs to another account, are returned unchanged."""
+    import re
+
+    ac = variant.get("ad_copy") if isinstance(variant, dict) else None
+    x = (ac or {}).get("extra") or {}
+    cid = x.get("concept_id")
+    if not ac or not cid or not re.match(r"^[A-Za-z0-9_-]{1,64}$", str(cid)):
+        return variant
+    try:
+        from ..store import get_store
+
+        rec = get_store().get_record(CONCEPTS, str(cid), account_id or "default")
+    except Exception:
+        rec = None
+    if not rec:
+        return variant
+    cp = rec.get("copy") or {}
+    for k in ("primary_text", "description", "cta"):
+        if cp.get(k):
+            ac[k] = cp[k]
+    if isinstance(cp.get("hashtags"), list):
+        x["hashtags"] = cp["hashtags"]
+    if isinstance(rec.get("overlay"), dict):
+        x["overlay_lines"] = rec["overlay"]
+    docs = {d.get("id"): d for d in rec.get("docs") or [] if isinstance(d, dict)}
+    for c in x.get("creatives") or []:
+        d = docs.get(c.get("creative_doc_id"))
+        if d and d.get("image_url"):
+            c.update(image_id=d.get("image_id"), image_url=d["image_url"], version=d.get("version"))
+    prim = docs.get(x.get("creative_doc_id"))
+    if prim and prim.get("image_url"):
+        x["image_id"], x["image_url"] = prim.get("image_id"), prim["image_url"]
+        x.pop("image", None)
+    if rec.get("qa"):
+        x["qa_edit"] = rec["qa"]
+    ac["extra"] = x
+    return variant

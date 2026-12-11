@@ -203,3 +203,27 @@ def test_apply_is_rate_limited_per_account(client, monkeypatch):
     assert cust.post(f"/creatives/{cid}/apply", json=body).status_code == 200
     assert cust.post(f"/creatives/{cid}/apply", json=body).status_code == 200
     assert cust.post(f"/creatives/{cid}/apply", json=body).status_code == 429
+
+
+def test_reopened_campaign_shows_applied_edits(client):
+    cust, other, _ = client
+    r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 1})
+    ex = r.json()["variants"][0]["ad_copy"]["extra"]
+    cid = ex["concept_id"]
+    out = cust.post(f"/creatives/{cid}/apply", json={
+        "layers": {"headline": {"text": "Fresh hook"}},
+        "copy": {"primary_text": "Edited post text", "hashtags": ["#edited"]}}).json()
+    new_urls = {d["id"]: d["url"] for d in out["docs"]}
+    h = cust.get("/history/creatives", params={"brand": "demo"}).json()
+    v = next(v for v in h["variants"] if v["ad_copy"]["extra"].get("concept_id") == cid)
+    x = v["ad_copy"]["extra"]
+    assert v["ad_copy"]["primary_text"] == "Edited post text" and x["hashtags"] == ["#edited"]
+    assert x["overlay_lines"]["headline"] == "Fresh hook"
+    assert {c["creative_doc_id"]: c["image_url"] for c in x["creatives"]} == new_urls
+    assert x["image_url"] == new_urls[x["creative_doc_id"]] and "image" not in x
+    assert cust.get(x["image_url"]).status_code == 200
+    # a variant dict naming another account's concept is left untouched
+    from adpilot.render.pipeline import refresh_variant
+
+    stale = {"ad_copy": {"primary_text": "old", "extra": {"concept_id": cid}}}
+    assert refresh_variant(stale, "someone-else")["ad_copy"]["primary_text"] == "old"

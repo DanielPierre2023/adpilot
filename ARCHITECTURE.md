@@ -320,7 +320,9 @@ warnings}`).
 | `POST /creatives/{concept_id}/apply` | editor | Apply one edit (`layers` by role, `copy`, `expected_versions`) to every linked placement; re-runs the compliance gate; 409 on a stale version |
 
 The studio extension `ext/40-placements.js` ("Sizes & edit" on each card) uses the
-last three routes.
+last three routes. The concept record keeps the newest render of each placement, and
+`GET /history/creatives` returns reopened variants with applied edits
+(`render.pipeline.refresh_variant`).
 
 ### 8. Social networks — `adpilot/publish/base.py`
 

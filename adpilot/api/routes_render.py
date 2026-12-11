@@ -212,6 +212,17 @@ def concept_apply(concept_id: str, body: dict = Body(...), _r=Depends(require_ro
         copy["cta"] = cta_layer.text if cta_layer else copy.get("cta")
     qa = _gate(rec, overlay, copy, aid)
     upd = {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")}
+    latest = {o["id"]: o for o in out}
+    docs = []
+    for d in rec.get("docs") or []:
+        d = dict(d)
+        o = latest.get(d.get("id"))
+        if o:
+            d["version"] = o["version"]
+            if o.get("url"):                       # the newest render of this placement
+                d["image_id"], d["image_url"] = o.get("image_id"), o["url"]
+        docs.append(d)
+    upd["docs"] = docs
     upd.update(copy=copy, overlay=overlay,
                qa={"verdict": qa["verdict"], "blocks": qa["blocks"], "issues": qa["issues"]} if qa else None)
     get_store().put_record(CONCEPTS, concept_id, upd, aid)

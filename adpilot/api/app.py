@@ -2016,7 +2016,11 @@ def history_creatives(brand: str, at: str | None = None):
         chosen = next((a for a in adsets if _iso(a) == at), None)
     if chosen is None:
         chosen = max(adsets, key=_iso)   # most recent
-    return {"brand": chosen.brand, "variants": [v.model_dump(mode="json") for v in chosen.variants]}
+    from ..render.pipeline import refresh_variant   # edits applied to linked creatives
+    from ..request_ctx import get_account as _ctx_account
+
+    return {"brand": chosen.brand,
+            "variants": [refresh_variant(v.model_dump(mode="json"), _ctx_account()) for v in chosen.variants]}
 
 
 def _media_access(request: Optional[Request], media_id: str) -> bool:
