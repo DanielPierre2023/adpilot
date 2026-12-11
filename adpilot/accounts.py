@@ -309,13 +309,34 @@ def provider_for(account: Optional[dict], media: str) -> str:
 
 
 def _keys(account: Optional[dict]) -> dict:
+    """The account's stored BYO keys as {provider: stored value}. Values are SEALED
+    (adpilot/crypto.py, aad "<account>:byo:<provider>"); use key_for() for plaintext."""
     return ((account or {}).get("providers") or {}).get("keys") or {}
+
+
+def _byo_aad(aid: Optional[str], provider: str) -> str:
+    return f"{_norm(aid)}:byo:{(provider or '').lower()}"
+
+
+def _reveal_key(account: Optional[dict], provider: str, value) -> Optional[str]:
+    """Plaintext of a stored BYO key. Legacy plaintext values pass through (they are
+    re-sealed on the next save); a value that fails to open is treated as absent
+    and logged (never returned as ciphertext)."""
+    from . import crypto
+
+    try:
+        return crypto.reveal(value, _byo_aad((account or {}).get("id"), provider)) or None
+    except crypto.CryptoError:
+        _log.error("BYO key for %s/%s could not be decrypted (key rotated?)",
+                   (account or {}).get("id"), provider)
+        return None
 
 
 def key_for(account: Optional[dict], provider: str) -> Optional[str]:
     if not account:
         return None
-    return _keys(account).get((provider or "").lower()) or None
+    p = (provider or "").lower()
+    return _reveal_key(account, p, _keys(account).get(p))
 
 
 def video_allowed(account: Optional[dict]) -> bool:
@@ -360,7 +381,8 @@ PROVIDER_ENV = {
 
 def env_key_overrides(account: Optional[dict]) -> dict:
     out: dict = {}
-    for provider, value in _keys(account).items():
+    for provider, stored in _keys(account).items():
+        value = _reveal_key(account, provider, stored) if stored else None
         if not value:
             continue
         for env_name in PROVIDER_ENV.get((provider or "").lower(), []):
@@ -376,8 +398,20 @@ def set_provider(aid: str, media: str, engine: str) -> dict:
 
 
 def set_key(aid: str, provider: str, key: str) -> dict:
+    """Store an account's own provider key, sealed with AES-256-GCM (crypto.seal);
+    the plaintext never reaches the subscription record."""
+    from . import crypto
+
+    p = (provider or "").lower()
+    sealed = crypto.seal(key, _byo_aad(aid, p))
+
     def _m(rec: dict) -> None:
-        rec.setdefault("providers", {}).setdefault("keys", {})[(provider or "").lower()] = key
+        keys = rec.setdefault("providers", {}).setdefault("keys", {})
+        keys[p] = sealed
+        # opportunistically migrate any legacy plaintext keys of this account
+        for other, val in list(keys.items()):
+            if other != p and val and not crypto.is_sealed(val):
+                keys[other] = crypto.seal(val, _byo_aad(aid, other))
 
     return _apply(aid, _m)
 
