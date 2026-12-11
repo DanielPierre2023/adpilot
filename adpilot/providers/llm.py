@@ -20,7 +20,9 @@ never written to the store, the generated AdSet, or logs.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Optional
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 
@@ -74,6 +76,62 @@ class LLMConfig(BaseModel):
             key = self.api_key                       # and only the request's own key
         return LLMConfig(provider=p, api_key=key, model=model, base_url=base,
                          label=self.label or p)
+
+
+# --------------------------------------------------------------------------- #
+# Per-request configs (from an API caller) — what they may and may not do
+# --------------------------------------------------------------------------- #
+MAX_REQUEST_LLM_CONFIGS = 4
+_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,119}$")
+
+
+class LLMConfigRejected(ValueError):
+    """A per-request LLM config the server refuses to run."""
+
+
+def house_models(provider: str, settings: Settings) -> set[str]:
+    """Models a request may run on the HOUSE key for ``provider``: the configured
+    defaults, plus any listed in ADPILOT_HOUSE_MODELS ("provider:model,...")."""
+    p = (provider or "").lower().strip()
+    allowed = {_default_model(p, settings)}
+    if p == "anthropic":
+        allowed.add(getattr(settings, "anthropic_fast_model", "") or "")
+    for item in (os.environ.get("ADPILOT_HOUSE_MODELS", "") or "").split(","):
+        prov, _, model = item.strip().partition(":")
+        if prov.strip().lower() == p and model.strip():
+            allowed.add(model.strip())
+    return {m for m in allowed if m}
+
+
+def check_request_configs(configs, settings: Optional[Settings] = None) -> list[LLMConfig]:
+    """Validate an API caller's per-request LLM chain.
+
+    - only the known providers (their official hosts are always used);
+    - a config WITHOUT its own api_key runs on the house key, so its model must be
+      one of :func:`house_models` (a caller can't pick an expensive model on our bill);
+    - a config WITH its own key (BYO) may name any well-formed model;
+    - model names are restricted to a safe charset (they are interpolated into URLs).
+    Raises LLMConfigRejected."""
+    settings = settings or get_settings()
+    out: list[LLMConfig] = []
+    items = list(configs or [])
+    if len(items) > MAX_REQUEST_LLM_CONFIGS:
+        raise LLMConfigRejected(f"at most {MAX_REQUEST_LLM_CONFIGS} llm configs")
+    for c in items:
+        cfg = c if isinstance(c, LLMConfig) else LLMConfig(**c)
+        p = cfg.provider.lower().strip()
+        if p not in _DEFAULT_BASE:
+            raise LLMConfigRejected(f"unknown llm provider {cfg.provider!r}")
+        model = (cfg.model or "").strip()
+        if model and not _MODEL_RE.match(model):
+            raise LLMConfigRejected("invalid model name")
+        if not (cfg.api_key or "").strip():
+            if model and model not in house_models(p, settings):
+                raise LLMConfigRejected(
+                    f"model {model!r} needs your own {p} api_key (house keys run the default models only)")
+        out.append(LLMConfig(provider=p, api_key=(cfg.api_key or "").strip(), model=model,
+                             label=(cfg.label or "")[:40]))
+    return out
 
 
 def _env_key(provider: str) -> str:
@@ -170,7 +228,7 @@ class _GeminiClient:
             "generationConfig": {"temperature": 0.8, "responseMimeType": "application/json",
                                  "maxOutputTokens": max_tokens},
         }
-        url = f"{self.cfg.base_url}/models/{self.cfg.model}:generateContent"
+        url = f"{self.cfg.base_url}/models/{quote(self.cfg.model, safe='-._')}:generateContent"
         data = _http_post(url, headers, payload)
         parts = data["candidates"][0]["content"]["parts"]
         return extract_json("".join(p.get("text", "") for p in parts))

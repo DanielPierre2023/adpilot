@@ -271,6 +271,44 @@ async def _account_store_error(request: Request, exc: Exception):
                          "code": "store_unavailable"}, status_code=503)
 
 
+# --------------------------------------------------------------------------- #
+# Per-request LLM configs and per-account generation rate limits
+# --------------------------------------------------------------------------- #
+def _request_router(llm_list, *, none_if_absent: bool = False):
+    """The LLM router for a request. A caller-supplied chain is validated first
+    (house keys only run the allow-listed default models; BYO keys bring their own)."""
+    from ..providers.llm import LLMConfigRejected, check_request_configs
+
+    if not llm_list:
+        return None if none_if_absent else get_llm()
+    try:
+        cfgs = check_request_configs(llm_list)
+    except LLMConfigRejected as e:
+        raise HTTPException(400, str(e))
+    return get_llm(configs=cfgs)
+
+
+_GEN_RATE = {"generate": ("ADPILOT_RATE_GENERATE_PER_MIN", 10),
+             "video": ("ADPILOT_RATE_VIDEO_PER_MIN", 4),
+             "launch": ("ADPILOT_RATE_LAUNCH_PER_MIN", 4)}
+
+
+def _account_rate_limit(request: Request, kind: str) -> None:
+    """Per-account (tenant) sliding-window limit on the expensive endpoints."""
+    import os as _os
+
+    from .. import accounts, ratelimit
+
+    env, default = _GEN_RATE[kind]
+    try:
+        limit = max(1, int(_os.environ.get(env, "") or default))
+    except ValueError:
+        limit = default
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    if not ratelimit.allow(f"{kind}:{aid}", limit):
+        raise HTTPException(429, "too many requests for this account — try again in a minute")
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "version": __version__}
@@ -732,7 +770,7 @@ def build_map(slug: str, req: MapBuildRequest = MapBuildRequest()):
         raise HTTPException(404, f"unknown brand '{slug}'")
     if not b.url:
         raise HTTPException(400, "this brand has no website to map")
-    router = get_llm(configs=req.llm)
+    router = _request_router(req.llm)
     try:
         b.targets = build_brand_map(
             b, router=router, depth=req.depth, max_targets=req.max_targets,
@@ -781,7 +819,7 @@ def analyze_link_ep(slug: str, req: LinkAnalyzeRequest):
     b = load_brands().get(slug)
     if not b:
         raise HTTPException(404, f"unknown brand '{slug}'")
-    router = get_llm(configs=req.llm)
+    router = _request_router(req.llm)
     try:
         target = analyze_link(b, req.url, router=router)
     except Exception as e:
@@ -916,6 +954,8 @@ def generate(req: GenerateRequest, request: Request):
     from ..generate.compliance import gate, summarize
     from ..generate.director import direct_campaign
     from ..models import AdCopy, AdVariant
+
+    _account_rate_limit(request, "generate")
     from ..providers.images import estimate_image_cost, get_image_providers
 
     b = load_brands().get(req.brand)
@@ -926,7 +966,7 @@ def generate(req: GenerateRequest, request: Request):
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
     img_engine = accounts.provider_for(acct, "image")           # house default: openai (GPT Image 2)
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
-    router = get_llm(configs=req.llm)  # per-request keys, else account/stored/env chain
+    router = _request_router(req.llm)  # per-request keys (validated), else account/stored/env chain
 
     # Prefer the BRAND MAP: a reviewed target already carries its own destination
     # URL, objective, voice, proof and language — so the ad links exactly where it
@@ -1158,6 +1198,7 @@ def video(req: VideoRequest, request: Request):
     from .. import accounts, billing, secrets as _secrets
     from ..generate.video_director import direct_video
 
+    _account_rate_limit(request, "video")
     b = load_brands().get(req.brand)
     if not b:
         raise HTTPException(404, f"unknown brand '{req.brand}'")
@@ -1168,7 +1209,7 @@ def video(req: VideoRequest, request: Request):
         raise HTTPException(402, "Video isn't available on the trial — upgrade to a paid plan to generate video spots.")
     vid_engine = accounts.provider_for(acct, "video")           # house default: kling
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
-    router = get_llm(configs=req.llm)
+    router = _request_router(req.llm)
 
     from ..brand.intelligence import find_target
 
@@ -1784,11 +1825,21 @@ def media_upload(payload: dict):
 
 
 @app.post("/autopilot/launch")
-def launch(req: LaunchRequest):
+def launch(req: LaunchRequest, request: Request):
+    """Plan + create campaigns per channel. Goes through the same account rules as
+    /generate and /video: rate limit, the trial's no-video rule, BYO key overrides and
+    credit metering (template images are free like the branded fallback; each
+    rendered video costs a video's credits)."""
+    from .. import accounts, billing, secrets as _secrets
     from ..autopilot import Autopilot
 
-    router = get_llm(configs=req.llm) if req.llm else None
+    _account_rate_limit(request, "launch")
+    acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    if req.want_video and not accounts.video_allowed(acct):
+        raise HTTPException(402, "Video isn't available on the trial — upgrade to a paid plan to generate video spots.")
+    router = _request_router(req.llm, none_if_absent=True)
     ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token, llm=router)
+    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
     try:
         results = ap.launch(
             req.brand, req.objective, req.daily_budget, platforms=req.platforms,
@@ -1797,9 +1848,17 @@ def launch(req: LaunchRequest):
         )
     except Exception as e:
         raise HTTPException(400, str(e))
+    finally:
+        _secrets.reset_key_overrides(_ov_token)
+    videos = sum(1 for r in results for v in r["adset"].variants
+                 for cr in (v.creatives or []) if getattr(cr, "video_path", None))
+    credits = billing.op_credits("video", n=videos) if videos else 0
+    usage = accounts.meter(acct["id"], credits, note=f"autopilot {req.brand}") if credits else None
     return {
         "brand": req.brand,
         "dry_run": req.dry_run,
+        "credits_used": credits,
+        "account_usage": usage,
         "campaigns": [
             {
                 "platform": r["plan"].platform.value,

@@ -3,10 +3,19 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
-from ..models import AdRequest, CreativeFormat, Objective, Platform
-from ..providers.llm import LLMConfig
+from ..models import (MAX_PLATFORMS, MAX_VARIANTS, AdRequest, CreativeFormat, Objective, Platform,
+                      bounded_list)
+from ..providers.llm import MAX_REQUEST_LLM_CONFIGS, LLMConfig
+
+_LLMList = Optional[list[LLMConfig]]
+
+
+def _llm_bounded(v):
+    if v is not None and len(v) > MAX_REQUEST_LLM_CONFIGS:
+        raise ValueError(f"at most {MAX_REQUEST_LLM_CONFIGS} llm configs")
+    return v
 
 
 class ExtractRequest(BaseModel):
@@ -17,22 +26,27 @@ class ExtractRequest(BaseModel):
 class GenerateRequest(AdRequest):
     # Optional per-request LLM chain so your backend can plug in keys and rotate
     # providers. Tried in order; first success wins. Keys are never persisted.
-    llm: Optional[list[LLMConfig]] = None
+    llm: _LLMList = None
     # Optional category/product focus (e.g. "The Saturday Letter") so a campaign
     # targets one section of the brand rather than the brand as a whole.
-    focus: Optional[str] = None
+    focus: Optional[str] = Field(None, max_length=300)
     # Language to write in. None -> the brand's own primary language (so a Romanian
     # paper gets Romanian ads, not English).
-    language: Optional[str] = None
+    language: Optional[str] = Field(None, max_length=20)
+
+    @field_validator("llm")
+    @classmethod
+    def _llm_ok(cls, v):
+        return _llm_bounded(v)
 
 
 class LaunchRequest(BaseModel):
-    brand: str
+    brand: str = Field(max_length=200)
     objective: Objective = Objective.traffic
-    daily_budget: float = 20.0
+    daily_budget: float = Field(20.0, ge=0, le=1_000_000)
     platforms: Optional[list[Platform]] = None
-    language: Optional[str] = None
-    n_variants: int = 2
+    language: Optional[str] = Field(None, max_length=20)
+    n_variants: int = Field(2, ge=1, le=MAX_VARIANTS)
     formats: Optional[list[CreativeFormat]] = None
     want_images: bool = True
     want_video: bool = False
@@ -40,7 +54,22 @@ class LaunchRequest(BaseModel):
     dry_run: bool = True
     confirm_token: str = ""
     # optional per-request LLM chain (backend-pluggable keys + failover)
-    llm: Optional[list[LLMConfig]] = None
+    llm: _LLMList = None
+
+    @field_validator("platforms")
+    @classmethod
+    def _platforms_bounded(cls, v):
+        return bounded_list(v, MAX_PLATFORMS, "platforms")
+
+    @field_validator("formats")
+    @classmethod
+    def _formats_bounded(cls, v):
+        return bounded_list(v, len(CreativeFormat), "formats")
+
+    @field_validator("llm")
+    @classmethod
+    def _llm_ok(cls, v):
+        return _llm_bounded(v)
 
 
 class OptimizeRequest(BaseModel):
@@ -52,10 +81,15 @@ class OptimizeRequest(BaseModel):
 
 class MapBuildRequest(BaseModel):
     """Build (or rebuild) the brand map for a brand."""
-    depth: str = "balanced"                 # "balanced" (read each section) | "shallow"
-    max_targets: int = 8
+    depth: str = Field("balanced", max_length=20)   # "balanced" (read each section) | "shallow"
+    max_targets: int = Field(8, ge=1, le=20)
     capture_screens: bool = False           # best-effort section screenshots
-    llm: Optional[list[LLMConfig]] = None
+    llm: _LLMList = None
+
+    @field_validator("llm")
+    @classmethod
+    def _llm_ok(cls, v):
+        return _llm_bounded(v)
 
 
 class MapSaveRequest(BaseModel):
@@ -65,9 +99,14 @@ class MapSaveRequest(BaseModel):
 
 class LinkAnalyzeRequest(BaseModel):
     """Add any URL as a target — analysed the same way a mapped section is."""
-    url: str
+    url: str = Field(max_length=2048)
     save: bool = True                       # append to the brand's map and persist
-    llm: Optional[list[LLMConfig]] = None
+    llm: _LLMList = None
+
+    @field_validator("llm")
+    @classmethod
+    def _llm_ok(cls, v):
+        return _llm_bounded(v)
 
 
 class VideoRequest(BaseModel):
@@ -77,12 +116,17 @@ class VideoRequest(BaseModel):
     platform: Platform = Platform.meta
     objective: Optional[Objective] = None
     language: Optional[str] = None
-    duration: int = 15
-    aspect: Optional[str] = None            # "9:16" | "1:1" | "16:9" (default per platform)
+    duration: int = Field(15, ge=1, le=60)
+    aspect: Optional[str] = Field(None, max_length=8)   # "9:16" | "1:1" | "16:9" (default per platform)
     render: bool = False                    # also render a fallback template MP4
     # the user's own wishes for THIS spot (offer, must_say, mood, feature, length…)
     user_brief: Optional[dict] = None
-    llm: Optional[list[LLMConfig]] = None
+    llm: _LLMList = None
+
+    @field_validator("llm")
+    @classmethod
+    def _llm_ok(cls, v):
+        return _llm_bounded(v)
 
 
 class ConnectRequest(BaseModel):

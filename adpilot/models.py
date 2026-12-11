@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def _utcnow() -> datetime:
@@ -198,18 +198,56 @@ class AdVariant(BaseModel):
     creatives: list[Creative] = Field(default_factory=list)
 
 
+# Request bounds: one request can never fan out into an unbounded amount of paid work.
+MAX_VARIANTS = 6
+MAX_PLATFORMS = 6
+
+
+def _dedupe(items):
+    """Order-preserving de-duplication."""
+    if items is None:
+        return None
+    seen, out = set(), []
+    for x in items:
+        if x not in seen:
+            seen.add(x)
+            out.append(x)
+    return out
+
+
+def bounded_list(items, limit: int, what: str):
+    """De-duplicate, then refuse more than ``limit`` distinct entries."""
+    items = _dedupe(items)
+    if items is not None and len(items) > limit:
+        raise ValueError(f"at most {limit} {what}")
+    return items
+
+
 class AdRequest(BaseModel):
     """A request to generate one batch of ads for a brand."""
-    brand: str                       # brand slug
+    brand: str = Field(max_length=200)                       # brand slug
     platforms: list[Platform] = Field(default_factory=lambda: [Platform.meta])
     objective: Objective = Objective.traffic
     formats: list[CreativeFormat] = Field(default_factory=lambda: [CreativeFormat.square])
-    n_variants: int = 2
-    language: str = "en"
-    landing_url: Optional[str] = None
+    n_variants: int = Field(2, ge=1, le=MAX_VARIANTS)
+    language: str = Field("en", max_length=20)
+    landing_url: Optional[str] = Field(None, max_length=2048)
     want_images: bool = True
     want_video: bool = False
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=4000)
+
+    @field_validator("platforms")
+    @classmethod
+    def _platforms_bounded(cls, v):
+        v = bounded_list(v, MAX_PLATFORMS, "platforms")
+        if not v:
+            raise ValueError("at least one platform")
+        return v
+
+    @field_validator("formats")
+    @classmethod
+    def _formats_bounded(cls, v):
+        return bounded_list(v, len(CreativeFormat), "formats")
 
 
 class AdSet(BaseModel):
