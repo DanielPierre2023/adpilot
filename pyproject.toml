@@ -25,5 +25,5 @@ adpilot = "adpilot.cli:app"
 include = ["adpilot*"]
 
 [tool.setuptools.package-data]
-"adpilot.api" = ["admin.html"]
+"adpilot.api" = ["*.html", "static/*.*", "static/ext/*.js"]
 "adpilot.generate" = ["templates/*.j2"]
