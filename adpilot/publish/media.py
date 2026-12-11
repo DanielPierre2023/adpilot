@@ -3,7 +3,8 @@
 A publish request names its media by reference. Accepted forms:
 
 * the account's own media, as the studio shows it: ``/gallery/<id>``,
-  ``/gallery/<id>.png``, ``/video/file/<id>``, or a bare id with ``type``;
+  ``/gallery/<id>.png``, ``/video/file/<id>``, or a bare id with ``type`` (also as an
+  absolute URL on ``ADPILOT_PUBLIC_ORIGIN``, which is ownership-checked the same way);
 * an external ``https://`` URL (the NETWORK downloads it; AdPilot never fetches it,
   so no SSRF surface here, and it cannot be dimension-checked).
 
@@ -61,6 +62,17 @@ class MediaRef:
                                             "duration", "bytes") if d.get(k) is not None})
 
 
+def _is_own_origin(u) -> bool:
+    """Whether a parsed https URL points at this app's public origin."""
+    from .. import media_urls
+
+    origin = media_urls.public_origin()
+    if not origin:
+        return False
+    o = urlparse(origin)
+    return (u.hostname or "").lower() == (o.hostname or "").lower() and (u.port or 443) == (o.port or 443)
+
+
 def parse(ref, type_hint: Optional[str] = None, alt: str = "") -> MediaRef:
     """A :class:`MediaRef` from a string or ``{"type", "url"|"id", "alt"}``."""
     if isinstance(ref, dict):
@@ -82,6 +94,12 @@ def parse(ref, type_hint: Optional[str] = None, alt: str = "") -> MediaRef:
     u = urlparse(s)
     if u.scheme != "https" or not u.hostname or u.username or u.password:
         raise MediaError("media must be your own AdPilot media or an https:// URL")
+    # An absolute URL on this app's own public origin names own media: it is checked
+    # for ownership like the relative form, never accepted as an "external" URL.
+    m = _OWN_RE.match((u.path or "") + (f"?{u.query}" if u.query else "")) if _is_own_origin(u) else None
+    if m:
+        kind = "video" if m.group(1) in ("video/file", "m/video") or u.path.endswith(".mp4") else "image"
+        return MediaRef(type=type_hint if type_hint in TYPES else kind, media_id=m.group(2), alt=alt)
     if type_hint not in TYPES:
         path = u.path.lower()
         type_hint = "video" if path.endswith((".mp4", ".mov")) else "image"

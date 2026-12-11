@@ -1,0 +1,396 @@
+"""Cross-tenant isolation sweep (final security review).
+
+Tenant A (agency plan) owns one of every kind of resource: a brand, an uploaded
+image, a creative document, a queued post, a social connection, an ads account, a
+background job, an approval with a review link, an API key, an agency client, an
+invite, brand memory, a studio copy edit and a team member. Every stored value
+carries a marker string.
+
+Tenant B (also agency plan, its own brand) then calls EVERY mounted route and
+method with A's ids substituted into the path and into a JSON body. The test
+asserts that:
+
+* no response to B ever contains A's marker or A's secret token text, and
+* afterwards every one of A's resources still exists, unchanged.
+
+The REST API and the MCP server are swept the same way with B's own API key.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import itertools
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+MARK = "ZZSECRETA"
+TOKEN = "TOKSECRETA0123456789"
+MCP_H = {"accept": "application/json, text/event-stream", "content-type": "application/json",
+         "mcp-protocol-version": "2025-06-18"}
+
+# routes B must not call in the sweep because they act on B itself (they cannot reach
+# A by construction) or end B's session
+_SKIP = {
+    ("DELETE", "/account"), ("POST", "/auth/logout"), ("POST", "/auth/logout-all"),
+    ("POST", "/auth/password/change"), ("POST", "/auth/mfa/setup"), ("POST", "/auth/mfa/activate"),
+    ("POST", "/auth/mfa/disable"), ("POST", "/auth/signup"), ("POST", "/auth/login"),
+    ("POST", "/auth/password/forgot"), ("POST", "/auth/password/reset"),
+    ("POST", "/auth/invite/accept"), ("POST", "/auth/consent"),
+}
+
+
+def _png(color=(200, 30, 30)) -> bytes:
+    b = io.BytesIO()
+    Image.new("RGB", (16, 16), color).save(b, format="PNG")
+    return b.getvalue()
+
+
+def _data_url(raw: bytes) -> str:
+    return "data:image/png;base64," + base64.b64encode(raw).decode()
+
+
+@pytest.fixture()
+def world(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ADPILOT_GALLERY_DIR", str(tmp_path / "gallery"))
+    monkeypatch.setenv("ADPILOT_PUBLIC_ORIGIN", "https://app.example")
+    monkeypatch.setenv("ADPILOT_SERVE_LEGACY_MEDIA", "0")
+    # no outbound network from any route in this sweep
+    import adpilot.netguard as ng
+
+    def _no_net(*a, **k):
+        raise ng.UnsafeURLError("network disabled in the isolation sweep") \
+            if hasattr(ng, "UnsafeURLError") else RuntimeError("network disabled")
+
+    monkeypatch.setattr(ng, "safe_get", _no_net, raising=False)
+    monkeypatch.setattr(ng, "safe_request", _no_net, raising=False)
+    import requests
+
+    def _no_requests(*a, **k):
+        raise requests.ConnectionError("network disabled in the isolation sweep")
+
+    monkeypatch.setattr(requests.Session, "request", _no_requests)
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from adpilot import accounts, ratelimit, users
+    from adpilot.publish import connections
+
+    users.invalidate()
+    accounts.invalidate()
+    connections.invalidate()
+    ratelimit.reset()
+    from adpilot.api.app import app
+
+    def signup(email):
+        c = TestClient(app, base_url="https://testserver")
+        r = c.post("/auth/signup", json={"email": email, "password": "password1"})
+        assert r.status_code == 200, r.text
+        return c, r.json()
+
+    admin, _ = signup("admin@x.com")
+    a, a_me = signup("owner@tenant-a.com")
+    b, b_me = signup("owner@tenant-b.com")
+    aid, bid = a_me["accountId"], b_me["accountId"]
+    for acct in (aid, bid):
+        assert admin.post(f"/admin/api/accounts/{acct}/plan", json={"plan": "agency"}).status_code == 200
+
+    # ---- tenant A's resources ------------------------------------------------ #
+    slug = "acme-secret"
+    assert a.post("/brands", json={"slug": slug, "name": MARK + " brand",
+                                   "url": "https://acme.example.com", "languages": ["en"]}).status_code == 200
+    assert b.post("/brands", json={"slug": "globex", "name": "Globex",
+                                   "url": "https://globex.example.com", "languages": ["en"]}).status_code == 200
+    up = a.post("/media/upload", json={"image": _data_url(_png())})
+    assert up.status_code == 200, up.text
+    img_url = up.json()["url"]
+    img_id = re.search(r"/gallery/([A-Za-z0-9_-]+)", img_url).group(1)
+
+    doc = {"id": "cdsecret1", "kind": "image", "brand": slug, "placement": "meta_feed", "width": 400,
+           "height": 500, "layers": [{"type": "text", "id": "h", "text": MARK + " headline",
+                                      "x": .1, "y": .1, "w": .8, "h": .2, "font_size": 40}]}
+    r = a.put("/creatives/cdsecret1", json=doc)
+    assert r.status_code == 200, r.text
+
+    from adpilot.publish import scheduler
+
+    conn = connections.save_connection({"platform": "meta", "token": TOKEN, "target": "111",
+                                        "name": MARK + " page"}, aid)
+    post = scheduler.enqueue(slug, "meta", MARK + " caption", account_id=aid,
+                             scheduled_for="2099-01-01T10:00:00Z") \
+        if "account_id" in scheduler.enqueue.__code__.co_varnames else None
+    if post is None:      # pragma: no cover - older signature
+        from adpilot import request_ctx
+
+        request_ctx.set_account(aid)
+        try:
+            post = scheduler.enqueue(slug, "meta", MARK + " caption", scheduled_for="2099-01-01T10:00:00Z")
+        finally:
+            request_ctx.set_account(None)
+
+    from adpilot.ads import accounts as ads_accounts
+
+    ads_accounts.save(aid, "meta", access_token=TOKEN, assets={"adAccounts": [{"id": "act_1", "name": MARK}]})
+
+    from adpilot import jobs
+
+    job = jobs.enqueue("api.campaign_kit", {"note": MARK}, aid)
+
+    ap = a.post("/approvals", json={"brand": slug, "title": MARK + " approval",
+                                    "items": [{"kind": "image", "ref": img_url}]})
+    assert ap.status_code == 200, ap.text
+    apid = ap.json().get("id") or ap.json().get("approval", {}).get("id")
+    link = a.post(f"/approvals/{apid}/links", json={"label": MARK})
+    assert link.status_code == 200, link.text
+    lid = link.json()["id"]
+
+    key = a.post("/account/api-keys", json={"name": MARK, "scopes": ["read", "generate", "approvals", "publish"]})
+    assert key.status_code == 200, key.text
+    a_key = key.json()
+    cl = a.post("/agency/clients", json={"name": MARK + " client"})
+    assert cl.status_code == 200, cl.text
+    client_id = cl.json().get("id") or cl.json().get("client", {}).get("id")
+    inv = a.post("/account/invites", json={"email": "zzsecreta-invitee@tenant-a.com", "role": "member"})
+    assert inv.status_code == 200, inv.text
+    invite_id = inv.json().get("id") or inv.json().get("invite", {}).get("id")
+    mem = a.put(f"/memory/{slug}", json={"voice": MARK + " voice", "banned_words": [MARK]})
+    assert mem.status_code == 200, mem.text
+    a_uid = a_me.get("id") or a.get("/auth/me").json().get("id")
+
+    b_key = b.post("/account/api-keys", json={"name": "b", "scopes": ["read", "generate", "approvals", "publish"]})
+    assert b_key.status_code == 200, b_key.text
+
+    ids = {
+        "slug": slug, "brand": slug, "doc_id": "cdsecret1", "concept_id": "cdsecret1",
+        "pid": post["id"], "post_id": post["id"], "cid": [conn["id"], client_id, "act_1"],
+        "job_id": job["id"], "apid": apid, "lid": lid, "kid": a_key["id"], "uid": a_uid,
+        "invite_id": invite_id, "media_id": img_id, "image_id": img_id, "video_id": img_id,
+        "network": "meta", "platform": "meta", "provider": "openai", "version": "1",
+        "hostname": "review.tenant-a.example", "aid": aid, "bug_id": "x1", "key": "cdsecret1",
+        "kind": "image", "name": "x1", "rel": "x1", "market": "de",
+    }
+    return {"app": app, "admin": admin, "a": a, "b": b, "aid": aid, "bid": bid, "ids": ids,
+            "img_url": img_url, "img_id": img_id, "post": post, "conn": conn, "job": job,
+            "apid": apid, "lid": lid, "a_key": a_key, "b_key": b_key.json(), "client_id": client_id,
+            "invite_id": invite_id, "slug": slug, "a_uid": a_uid}
+
+
+def _routes(app):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_route_authorization import _routes as flat
+
+    return flat(app)
+
+
+def _fill(path: str, ids: dict):
+    names = re.findall(r"\{([^}:]+)(?::[^}]*)?\}", path)
+    pools = []
+    for n in names:
+        v = ids.get(n, "x1")
+        pools.append(v if isinstance(v, list) else [v])
+    for combo in itertools.product(*pools):
+        p = path
+        for n, v in zip(names, combo):
+            p = re.sub(r"\{" + re.escape(n) + r"(?::[^}]*)?\}", str(v), p, count=1)
+        yield p
+
+
+def _body(w) -> dict:
+    ids = w["ids"]
+    return {"brand": w["slug"], "slug": w["slug"], "image": w["img_url"], "image_url": w["img_url"],
+            "image_id": w["img_id"], "media_id": w["img_id"], "doc_id": "cdsecret1", "ref": "cdsecret1",
+            "post_ids": [w["post"]["id"]], "connection_id": w["conn"]["id"], "client_id": w["client_id"],
+            "approval_id": w["apid"], "job_id": w["job"]["id"], "uid": w["a_uid"], "account_id": w["aid"],
+            "accountId": w["aid"], "items": [{"kind": "image", "ref": w["img_url"]},
+                                             {"kind": "creative", "ref": "cdsecret1"},
+                                             {"kind": "post", "ref": w["post"]["id"]}],
+            "caption": "hi", "platform": "meta", "network": "meta", "id": ids["doc_id"]}
+
+
+def _leaks(res) -> bool:
+    try:
+        text = res.text
+    except Exception:
+        return False
+    return MARK in text or TOKEN in text
+
+
+def _snapshot(w) -> dict:
+    """Tenant A's resources as A sees them."""
+    from adpilot import approvals, apikeys, clients, jobs
+    from adpilot.ads import accounts as ads_accounts
+    from adpilot.publish import connections, scheduler
+    from adpilot.store import get_store
+
+    aid = w["aid"]
+    connections.invalidate()
+    post = scheduler.get_post(w["post"]["id"], aid) or {}
+    ap = approvals.get(aid, w["apid"]) or {}
+    link = get_store().get_record(approvals.LINKS, w["lid"], aid) or {}
+    keys = {k["id"]: k["revoked"] for k in apikeys.list_keys(aid)}
+    from adpilot import creative_doc as cd
+
+    doc = cd.get_doc("cdsecret1", aid) or {}
+    return {
+        "brand": w["a"].get(f"/brands/{w['slug']}").json().get("name"),
+        "doc_version": doc.get("version"),
+        "post": (post.get("status"), post.get("caption"), post.get("scheduled_for")),
+        "conn": bool(connections.get_by_id(w["conn"]["id"], aid)),
+        "ads": bool(ads_accounts.get(aid, "meta")),
+        "job": (jobs.get(w["job"]["id"], aid) or {}).get("status"),
+        "approval": (ap.get("status"), ap.get("version"), len(approvals.comments(aid, w["apid"]))),
+        "link_revoked": bool(link.get("revoked")),
+        "key_revoked": keys.get(w["a_key"]["id"]),
+        "client": bool(clients.get_client(aid, w["client_id"])),
+        "invites": len(get_store().list_records("invites", aid)),
+        "members": sorted(u.get("email") for u in w["a"].get("/account/members").json().get("members", [])
+                          if isinstance(u, dict)) if isinstance(w["a"].get("/account/members").json(), dict)
+        else w["a"].get("/account/members").json(),
+        "image": w["a"].get(w["img_url"]).status_code,
+        "a_me": w["a"].get("/auth/me").json().get("accountId"),
+        "memory": w["a"].get(f"/memory/{w['slug']}").json().get("voice"),
+    }
+
+
+def test_tenant_b_cannot_read_or_change_any_tenant_a_resource(world, monkeypatch):
+    w = world
+    from adpilot.publish import scheduler
+
+    monkeypatch.setattr(scheduler, "process_post", lambda rec, *a, **k: rec)
+    before = _snapshot(w)
+    b = w["b"]
+    body = _body(w)
+    leaks, calls = [], 0
+    for r in _routes(w["app"]):
+        for method in sorted(r.methods - {"HEAD", "OPTIONS"}):
+            if (method, r.path) in _SKIP or r.path.startswith(("/admin/api", "/auth/users")):
+                continue
+            for path in _fill(r.path, w["ids"]):
+                kw = {"json": body} if method in ("POST", "PUT", "PATCH") else {}
+                res = b.request(method, path, **kw)
+                calls += 1
+                if _leaks(res):
+                    leaks.append(f"{method} {path} -> {res.status_code}")
+                if method == "GET" and "{" not in r.path:
+                    for q in ("brand", "doc_id", "job_id"):
+                        res = b.get(path, params={q: w["ids"].get(q, w["slug"])})
+                        calls += 1
+                        if _leaks(res):
+                            leaks.append(f"GET {path}?{q} -> {res.status_code}")
+    assert calls > 250
+    assert not leaks, "tenant A data reached tenant B: " + "; ".join(leaks)
+    after = _snapshot(w)
+    assert after == before
+
+
+def test_admin_and_user_routes_refuse_a_tenant_owner(world):
+    w = world
+    b = w["b"]
+    for method, path in (("GET", "/auth/users"), ("POST", f"/auth/users/{w['a_uid']}/role"),
+                         ("DELETE", f"/auth/users/{w['a_uid']}"), ("GET", "/admin/api/accounts"),
+                         ("POST", f"/admin/api/accounts/{w['aid']}/plan"),
+                         ("POST", f"/admin/api/accounts/{w['aid']}/status"),
+                         ("DELETE", f"/admin/api/accounts/{w['aid']}"), ("GET", "/admin/api/users"),
+                         ("GET", "/admin/api/billing"), ("POST", "/settings"), ("GET", "/settings")):
+        res = b.request(method, path, json={"plan": "owner", "role": "viewer", "status": "blocked"})
+        assert res.status_code == 403, (method, path, res.status_code)
+        assert not _leaks(res)
+
+
+def test_tenant_b_api_key_and_mcp_tools_cannot_reach_tenant_a(world):
+    w = world
+    c = TestClient(w["app"], base_url="https://testserver")
+    h = {"authorization": "Bearer " + w["b_key"]["key"]}
+    assert w["slug"] not in c.get("/api/v1/brands", headers=h).text
+    assert c.get(f"/api/v1/jobs/{w['job']['id']}", headers=h).status_code == 404
+    assert c.get("/api/v1/creatives", headers=h, params={"brand": w["slug"]}).status_code == 404
+    r = c.post("/api/v1/approvals", headers=h, json={"brand": "globex", "items": [{"kind": "image", "ref": w["img_url"]}]})
+    assert r.status_code == 404 and not _leaks(r)
+    r = c.post("/api/v1/approvals", headers=h, json={"brand": "globex", "items": [{"kind": "post", "ref": w["post"]["id"]}]})
+    assert r.status_code == 404 and not _leaks(r)
+    r = c.post("/api/v1/approvals", headers=h, json={"brand": "globex", "items": [{"kind": "creative", "ref": "cdsecret1"}]})
+    assert r.status_code == 404 and not _leaks(r)
+    r = c.post("/api/v1/posts", headers=h, json={"brand": w["slug"], "caption": "x"})
+    assert r.status_code == 404
+    # B's post may not carry A's picture
+    r = c.post("/api/v1/posts", headers=h, json={"brand": "globex", "caption": "x", "image": w["img_url"]})
+    assert r.status_code in (400, 404, 409, 422) or w["img_id"] not in r.text, r.text
+
+    def mcp(method, params=None, rid=1):
+        return c.post("/mcp", headers={**MCP_H, **h},
+                      json={"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
+
+    init = mcp("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                              "clientInfo": {"name": "t", "version": "1"}})
+    assert init.status_code == 200, init.text
+    for name, args in (("get_job", {"job_id": w["job"]["id"]}),
+                       ("list_creatives", {"brand": w["slug"]}),
+                       ("list_brands", {}),
+                       ("request_approval", {"brand": w["slug"], "items": [{"kind": "image", "ref": w["img_url"]}]}),
+                       ("request_approval", {"brand": "globex", "items": [{"kind": "image", "ref": w["img_url"]}]}),
+                       ("schedule_post", {"brand": w["slug"], "caption": "x"}),
+                       ("create_campaign_kit", {"brand": w["slug"]})):
+        res = mcp("tools/call", {"name": name, "arguments": args}, rid=2)
+        assert res.status_code == 200
+        assert not _leaks(res) and w["slug"] not in res.text.replace(f"'{w['slug']}'", ""), (name, res.text[:300])
+        if name != "list_brands":
+            assert '"isError":true' in res.text.replace(" ", ""), (name, res.text[:300])
+    # A's key is unaffected and still only sees A
+    ha = {"authorization": "Bearer " + w["a_key"]["key"]}
+    assert w["slug"] in c.get("/api/v1/brands", headers=ha).text
+    assert "globex" not in c.get("/api/v1/brands", headers=ha).text
+
+
+def test_review_link_of_tenant_a_is_bound_to_its_approval(world):
+    """A review token is the only way in without a session; it opens A's approval only,
+    and a token with a changed account or link id is refused."""
+    from adpilot import approvals
+
+    w = world
+    a = w["a"]
+    tok = a.post(f"/approvals/{w['apid']}/links", json={"label": "r"}).json()["url"].split("#", 1)[1]
+    anon = TestClient(w["app"], base_url="https://testserver")
+    ok = anon.get("/review/api/session", headers={"x-review-token": tok})
+    assert ok.status_code == 200 and MARK in ok.text
+    # re-signing is impossible without the server key; a tampered payload fails
+    head, body, sig = tok.split(".")
+    raw = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).replace(w["aid"].encode(), w["bid"].encode())
+    forged = f"{head}.{base64.urlsafe_b64encode(raw).rstrip(b'=').decode()}.{sig}"
+    assert anon.get("/review/api/session", headers={"x-review-token": forged}).status_code == 401
+    # a valid token from B's own approval never shows A's approval
+    assert approvals.get(w["bid"], w["apid"]) is None
+
+
+def test_a_post_cannot_name_another_tenants_media_by_absolute_url(world, monkeypatch):
+    """Own media named by an absolute URL on the app's public origin is ownership-checked
+    like the relative form (it is not an "external" https URL)."""
+    w = world
+    from adpilot.publish import connections, scheduler
+
+    monkeypatch.setattr(scheduler, "process_post", lambda rec, *a, **k: rec)
+    connections.save_connection({"platform": "meta", "token": "BT", "target": "222", "name": "B page"}, w["bid"])
+    b = w["b"]
+    for ref in ("https://app.example" + w["img_url"], "https://APP.example:443" + w["img_url"],
+                f"https://app.example/video/file/{w['img_id']}", f"https://app.example/m/image/{w['img_id']}?exp=1&sig=x"):
+        for body in ({"image": ref}, {"media": [{"url": ref, "type": "image"}]}):
+            r = b.post("/publish", json={"brand": "globex", "platform": "meta", "caption": "x", **body})
+            assert r.status_code == 400 and "bad_media" in r.text, (ref, r.status_code, r.text[:200])
+            r = b.post("/publish/preview", json={"brand": "globex", "platform": "meta", "caption": "x", **body})
+            assert r.status_code == 400, (ref, r.status_code)
+    # the owner may use its own media in that form
+    a = w["a"]
+    connections.save_connection({"platform": "meta", "token": "AT", "target": "333", "name": "A2"}, w["aid"])
+    r = a.post("/publish", json={"brand": w["slug"], "platform": "meta", "caption": "x",
+                                 "image": "https://app.example" + w["img_url"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["posts"][0]["media"][0].get("media_id") == w["img_id"]
+    # an unrelated https URL stays an external URL
+    r = b.post("/publish", json={"brand": "globex", "platform": "meta", "caption": "x",
+                                 "image": "https://cdn.example.org/pic.png"})
+    assert r.status_code == 200, r.text
