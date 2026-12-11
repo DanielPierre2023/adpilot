@@ -28,7 +28,9 @@ Status machine::
   (capped at 1 h, at least any ``retry_after``) up to ``max_attempts`` (5); then the
   post is dead-lettered (``failed``, ``dead_letter``). Auth errors stop at
   ``needs_reconnect``. Instagram containers still processing are polled again a
-  minute later without using an attempt.
+  minute later without using an attempt. A container created before a failed
+  attempt is kept (``ig_container``) so the retry re-checks it instead of posting
+  twice; one reported EXPIRED or ERROR is dropped.
 * **Times.** ``scheduled_for`` must be timezone-aware; it is stored in UTC. A
   time that cannot be parsed is never treated as due — the post fails instead.
 * **Facebook native scheduling.** A Facebook post scheduled 12 minutes to 29 days

@@ -334,7 +334,10 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   Instagram account, and records missing scopes.
 - `InstagramConnector` (`instagram`): image, carousel, Reels and Stories via media
   containers, status polling until `FINISHED`, `media_publish`, permalink, and the
-  `content_publishing_limit` check. Instagram has no delete endpoint.
+  `content_publishing_limit` check. Instagram has no delete endpoint. A container
+  made before a failed attempt is kept on the post and polled on the retry
+  (`PUBLISHED` counts as sent), so a lost `media_publish` reply never becomes a
+  second post. Images reach Instagram as JPEG at most 1440 px wide (`/m/jpeg/`).
 - Graph errors are classified (`auth`, `permission`, `rate`, `transient`,
   `permanent`); auth and permission errors set the connection to `needs_reconnect`.
 - `POST /meta/deauthorize` and `POST /meta/data-deletion` verify Meta's
