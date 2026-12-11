@@ -132,6 +132,14 @@ class BrandProfile(BaseModel):
     targets: list[dict[str, Any]] = Field(default_factory=list)
     # When the brand map was last built, ISO-8601 (None = never mapped).
     mapped_at: Optional[str] = None
+    # The site's homepage IS where people act (single-page sites): conversion ads
+    # may link to it without a compliance warning.
+    homepage_is_action_page: bool = False
+    # Compact site intelligence (platform, currency, featured products with real
+    # prices, offers, USPs, guarantees, testimonials, FAQs, rating, trust signals);
+    # the full catalogue lives in the ``brand_intel`` records collection. See
+    # brand.structured.compact_intel().
+    site_intel: dict[str, Any] = Field(default_factory=dict)
 
     # -- colour helpers (with sensible fallbacks so templates never break) --- #
     def _by_role(self, role: str, fallback: str) -> str:

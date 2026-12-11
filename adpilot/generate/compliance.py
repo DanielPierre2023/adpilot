@@ -28,11 +28,43 @@ _BANNED: list[tuple[str, str]] = [
     (r"\b(lose|burn)\s+(weight|fat)\b", "regulated weight-loss claim"),
     (r"\bclinically\s+proven\b", "'clinically proven' — needs evidence"),
     (r"\b(get\s+rich|double\s+your\s+money|guaranteed\s+returns)\b", "financial-returns claim"),
-    (r"\bfree\b", "'free' — only if it truly is (platform scrutiny)"),
-    (r"\b#?\s*1\b|\bnumber\s+one\b", "unverified '#1' superlative"),
+    (r"\b(?:totally|completely|absolutely|100\s*%)\s+free\b|\bfree\s+(?:money|cash|iphone|gift\s+cards?)\b",
+     "'free' framed as a giveaway — platforms scrutinise this"),
+    (r"(?<![\w#])#\s?1(?!\d)|\bno\.\s?1(?!\d)|\bnr\.?\s?1(?!\d)|\bnumber\s+one\b",
+     "unverified '#1' superlative"),
     (r"\bbest\s+in\s+the\s+world\b|\bworld'?s\s+(best|leading)\b", "unverified superlative"),
     (r"\bcheapest\b|\blowest\s+price\b", "price superlative — hard to substantiate"),
     (r"\binstant(ly)?\s+(results|cash|weight)\b", "'instant results' claim"),
+]
+
+# Meta's personal-attributes policy: ads may not assert or imply a person's
+# health, finances, religion, sexuality, ethnicity, criminal record, etc.
+_PERSONAL_ATTRS = re.compile(
+    r"\b(?:are|r)\s+you\s+(?:still\s+)?(?:struggling|suffering|dealing|living|battling|coping)\s+with\b|"
+    r"\b(?:are|r)\s+you\s+(?:in\s+debt|broke|bankrupt|overweight|obese|depressed|anxious|diabetic|"
+    r"pregnant|divorced|single|gay|lesbian|christian|muslim|jewish|unemployed|disabled|an?\s+addict)\b|"
+    r"\bdo\s+you\s+(?:have|suffer\s+from)\s+(?:diabetes|depression|anxiety|cancer|debt|bad\s+credit|"
+    r"acne|hair\s+loss|erectile|adhd|herpes|hiv)\b|"
+    r"\b(?:your|ur)\s+(?:debts?|diagnosis|disability|religion|sexual\s+orientation|ethnicity|"
+    r"criminal\s+record|bad\s+credit|bankruptcy)\b", re.I)
+
+# Likely special ad categories (must be declared on Meta/Google) and restricted verticals.
+_SPECIAL_CATEGORY: list[tuple[str, str]] = [
+    (r"\b(?:loan|loans|mortgage|credit\s+card|refinanc\w*|line\s+of\s+credit|bnpl|buy\s+now,?\s+pay\s+later)\b",
+     "credit"),
+    (r"\b(?:for\s+rent|apartments?\s+for|homes?\s+for\s+sale|real\s+estate\s+listing|rental\s+listing)\b",
+     "housing"),
+    (r"\b(?:we'?re\s+hiring|job\s+openings?|now\s+hiring|apply\s+for\s+this\s+job|vacanc(?:y|ies))\b",
+     "employment"),
+    (r"\b(?:vote|election|candidate|ballot|referendum)\b", "social issues, elections or politics"),
+]
+_RESTRICTED: list[tuple[str, str]] = [
+    (r"\b(?:beer|wine|vodka|whisk(?:e)?y|gin|rum|liquor|cocktails?|alcohol)\b", "alcohol"),
+    (r"\b(?:casino|betting|bet\s+now|poker|slots|sportsbook|jackpot|gambling)\b", "gambling"),
+    (r"\b(?:crypto|bitcoin|ethereum|nft|token\s+sale|airdrop|defi)\b", "crypto"),
+    (r"\b(?:prescription|rx|pharmacy|weight[\s-]?loss\s+(?:pill|drug|injection)|semaglutide|ozempic)\b",
+     "pharmaceuticals / weight loss"),
+    (r"\bbefore\s+(?:and|&)\s+after\b", "before-and-after imagery or claims"),
 ]
 
 # empty buzzwords the brief explicitly bans — a quality (not legal) flag.
@@ -65,6 +97,15 @@ def check_copy(brand: BrandProfile, copy: AdCopy) -> list[str]:
     for bw in _BUZZWORDS:
         if bw in low:
             warnings.append(f"empty buzzword: '{bw}'")
+
+    if _PERSONAL_ATTRS.search(joined):
+        warnings.append("asserts a personal attribute of the viewer (Meta personal-attributes policy)")
+    for pat, cat in _SPECIAL_CATEGORY:
+        if re.search(pat, low):
+            warnings.append(f"likely special ad category ({cat}): declare it when publishing")
+    for pat, cat in _RESTRICTED:
+        if re.search(pat, low):
+            warnings.append(f"restricted vertical ({cat}): check platform rules and targeting limits")
 
     # character limits per the platform spec
     try:
@@ -145,38 +186,130 @@ _NATIVE_MARKERS: dict[str, set] = {
            "uw", "onze", "dagelijks"},
 }
 
+_NATIVE_MARKERS.update({
+    "pl": {"się", "dla", "jest", "teraz", "darmowy", "nasz", "nasze", "twój", "codziennie", "zamów"},
+    "tr": {"ve", "için", "bir", "ile", "şimdi", "ücretsiz", "daha", "bugün", "abone", "haberler"},
+    "sv": {"och", "för", "med", "gratis", "nu", "vår", "dagligen", "prenumerera"},
+})
+
 _WORD_RE = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+# Writing system per language (BCP-47 base) for the script check.
+_SCRIPT_OF_LANG = {
+    "el": "greek", "ru": "cyrillic", "uk": "cyrillic", "bg": "cyrillic", "mk": "cyrillic",
+    "be": "cyrillic", "kk": "cyrillic", "sr": "cyrillic|latin",
+    "ar": "arabic", "fa": "arabic", "ur": "arabic", "he": "hebrew", "yi": "hebrew",
+    "zh": "han", "ja": "han|kana", "ko": "hangul", "hi": "devanagari", "mr": "devanagari",
+    "ne": "devanagari", "th": "thai", "ka": "georgian", "hy": "armenian",
+}
+_LANG_NAME = {"en": "English", "ro": "Romanian", "de": "German", "fr": "French", "es": "Spanish",
+              "it": "Italian", "pt": "Portuguese", "nl": "Dutch", "pl": "Polish", "tr": "Turkish",
+              "sv": "Swedish", "el": "Greek", "ru": "Russian"}
+
+
+def _script(ch: str) -> str:
+    o = ord(ch)
+    if o < 0x250 or 0x1E00 <= o <= 0x1EFF:
+        return "latin"
+    if 0x370 <= o <= 0x3FF or 0x1F00 <= o <= 0x1FFF:
+        return "greek"
+    if 0x400 <= o <= 0x52F:
+        return "cyrillic"
+    if 0x590 <= o <= 0x5FF:
+        return "hebrew"
+    if 0x600 <= o <= 0x6FF or 0x750 <= o <= 0x77F or 0xFB50 <= o <= 0xFEFF:
+        return "arabic"
+    if 0x900 <= o <= 0x97F:
+        return "devanagari"
+    if 0xE00 <= o <= 0xE7F:
+        return "thai"
+    if 0x10A0 <= o <= 0x10FF:
+        return "georgian"
+    if 0x530 <= o <= 0x58F:
+        return "armenian"
+    if 0x3040 <= o <= 0x30FF:
+        return "kana"
+    if 0xAC00 <= o <= 0xD7AF or 0x1100 <= o <= 0x11FF:
+        return "hangul"
+    if 0x4E00 <= o <= 0x9FFF or 0x3400 <= o <= 0x4DBF:
+        return "han"
+    return "other"
+
+
+def script_shares(text: str) -> dict:
+    counts: dict[str, int] = {}
+    for ch in text or "":
+        if ch.isalpha():
+            sc = _script(ch)
+            counts[sc] = counts.get(sc, 0) + 1
+    total = sum(counts.values()) or 1
+    return {k: v / total for k, v in counts.items()}
 
 
 def _words(text: str) -> list[str]:
     return [w.lower() for w in _WORD_RE.findall(text or "")]
 
 
-def check_language(text: str, lang: Optional[str]) -> Optional[str]:
-    """Return a block message if `text` is clearly NOT in `lang`, else None.
+def _marker_hits(words: list[str]) -> dict[str, int]:
+    hits = {lang: sum(1 for w in words if w in m) for lang, m in _NATIVE_MARKERS.items()}
+    hits["en"] = sum(1 for w in words if w in _EN_MARKERS)
+    return hits
 
-    Conservative: only fires when the target language is non-English and the copy
-    reads as English with no native-language markers at all."""
+
+def check_language(text: str, lang: Optional[str]) -> Optional[str]:
+    """Return a block message if ``text`` is clearly NOT in ``lang``, else None.
+
+    1. Script: Greek, Cyrillic, Arabic, Hebrew, CJK, Hangul, Devanagari, Thai ...
+       targets need at least half their letters in that script; Latin-script
+       targets are blocked when most letters are in another script.
+    2. Latin-script languages (English included): the copy is blocked when it
+       has none of the target's marker words while another language's markers
+       clearly appear (English copy on a Romanian target, French on German,
+       Spanish on English)."""
     base = (lang or "en").split("-")[0].lower()
-    if base == "en" or not text:
+    if not text:
         return None
     words = _words(text)
-    if len(words) < 3:
+    letters = sum(1 for ch in text if ch.isalpha())
+    if letters < 8 or len(words) < 3:
         return None
-    native = _NATIVE_MARKERS.get(base)
-    native_hits = sum(1 for w in words if native and w in native)
-    en_hits = sum(1 for w in words if w in _EN_MARKERS)
-    if native is not None:
-        # we know this language's markers: English if none appear, or if English
-        # markers clearly dominate the few native ones (one stray cognate).
-        if native_hits == 0 and en_hits >= 2:
-            return f"copy appears to be in English, not '{base}'"
-        if en_hits >= 5 and en_hits >= 3 * max(1, native_hits):
-            return f"copy appears to be in English, not '{base}'"
+    shares = script_shares(text)
+    want = _SCRIPT_OF_LANG.get(base)
+    if want:
+        share = sum(shares.get(s, 0.0) for s in want.split("|"))
+        if share < 0.5:
+            main = max(shares, key=shares.get) if shares else "unknown"
+            return f"copy is written in {main} script, not in '{base}'"
         return None
-    # unknown language: weaker heuristic — mostly English function words
-    ratio = en_hits / max(1, len(words))
-    if en_hits >= 4 and ratio >= 0.28:
+    if shares.get("latin", 0.0) < 0.5:
+        main = max(shares, key=shares.get) if shares else "unknown"
+        return f"copy is written in {main} script, not in '{base}'"
+
+    hits = _marker_hits(words)
+    own = hits.get(base, 0)
+    others = {k: v for k, v in hits.items() if k != base}
+    best_other = max(others, key=others.get) if others else None
+    other_hits = others.get(best_other, 0) if best_other else 0
+    other_name = _LANG_NAME.get(best_other, best_other or "another language")
+
+    if base == "en":
+        # never flag on a single cognate: another language must clearly dominate
+        if best_other and other_hits >= 3 and other_hits >= 2 * max(1, own):
+            return f"copy appears to be in {other_name}, not English"
+        return None
+    if base in _NATIVE_MARKERS:
+        en = hits["en"]
+        if own == 0 and en >= 2 and en >= other_hits:
+            return f"copy appears to be in English, not '{base}'"
+        if en >= 5 and en >= 3 * max(1, own) and en >= other_hits:
+            return f"copy appears to be in English, not '{base}'"
+        if own == 0 and best_other and best_other != "en" and other_hits >= 3:
+            return f"copy appears to be in {other_name}, not '{base}'"
+        return None
+    # unknown Latin-script language: weaker heuristic — mostly English function words
+    en = hits["en"]
+    ratio = en / max(1, len(words))
+    if en >= 4 and ratio >= 0.28:
         return f"copy appears to be in English, not '{base}'"
     return None
 
@@ -189,31 +322,72 @@ def _host(url: Optional[str]) -> str:
         return ""
 
 
-def _is_homepage(link: Optional[str], brand_url: Optional[str]) -> bool:
-    """True if `link` is the site root (no real path), i.e. not a section/action page."""
+def _is_homepage(link: Optional[str], brand_url: Optional[str] = None) -> bool:
+    """True if ``link`` is the site root (no real path), i.e. not a section or
+    action page. A fragment or query on the root (``/#contact``,
+    ``/?page=signup``) points at a specific place and is not the homepage."""
     if not link:
         return True
     try:
         p = urlparse(link if "//" in link else "https://" + link)
-        if p.path.strip("/") in ("", "index.html", "home"):
-            return True
     except Exception:
         return True
-    return False
+    if p.fragment.strip() or p.query.strip():
+        return False
+    from ..brand.urls import is_homepage
+
+    return is_homepage(p.geturl())
+
+
+_OBJ_FAMILY = {"subscriptions": "subscriptions", "leads": "leads", "sales": "sales",
+               "donations": "donations", "app_installs": "app_installs"}
+
+
+def better_action_page(brand: Optional[BrandProfile], objective: Optional[str]) -> Optional[str]:
+    """A mapped, non-homepage destination for this objective, if the brand map
+    has one."""
+    if brand is None:
+        return None
+    obj = (objective or "").lower()
+    for t in brand.targets or []:
+        if not isinstance(t, dict):
+            continue
+        dest = t.get("destination_url")
+        if (str(t.get("objective", "")).lower() == obj and dest and not _is_homepage(dest)
+                and "destination_invalid" not in (t.get("risk_flags") or [])):
+            return dest
+    return None
 
 
 def check_destination(objective: Optional[str], link: Optional[str],
-                      brand_url: Optional[str] = None) -> Optional[str]:
-    """Return a block message if a conversion objective points at the homepage
-    (or has no link at all), else None."""
+                      brand_url: Optional[str] = None, *,
+                      brand: Optional[BrandProfile] = None) -> Optional[str]:
+    """Return a BLOCK message for a conversion ad with no link, or one that
+    points at the homepage while the brand map has a real action page for the
+    objective. A homepage link with no better page known is a soft warning
+    (see :func:`destination_warning`), not a block: single-page sites convert
+    on the homepage."""
     obj = (objective or "").lower()
     if obj not in _CONVERSION:
         return None
     if not link:
         return f"a '{obj}' ad has no destination link"
-    if _is_homepage(link, brand_url):
-        return f"a '{obj}' ad points at the homepage, not its action page"
+    if _is_homepage(link, brand_url) and not getattr(brand, "homepage_is_action_page", False):
+        better = better_action_page(brand, obj)
+        if better:
+            return f"a '{obj}' ad points at the homepage; the brand map's action page is {better}"
     return None
+
+
+def destination_warning(objective: Optional[str], link: Optional[str],
+                        brand: Optional[BrandProfile] = None) -> Optional[str]:
+    obj = (objective or "").lower()
+    if obj not in _CONVERSION or not link or not _is_homepage(link):
+        return None
+    if brand is not None and (getattr(brand, "homepage_is_action_page", False) or better_action_page(brand, obj)):
+        return None
+    return (f"a '{obj}' ad points at the homepage — link the page where people act, or mark the "
+            "homepage as the action page in the brand settings")
 
 
 def gate(
@@ -233,7 +407,7 @@ def gate(
     text = " ".join(filter(None, [copy.headline, copy.primary_text, copy.description,
                                    *(str(v) for v in (copy.extra.get("overlay_lines") or {}).values())]))
     blocks: list[str] = []
-    d = check_destination(objective, link, brand.url)
+    d = check_destination(objective, link, brand.url, brand=brand)
     if d:
         blocks.append(d)
     lg = check_language(text, lang)
@@ -241,5 +415,8 @@ def gate(
         blocks.append(lg)
 
     issues = check_copy(brand, copy)
+    dw = destination_warning(objective, link, brand)
+    if dw:
+        issues.append(dw)
     verdict = "block" if blocks else ("revise" if issues else "pass")
     return {"verdict": verdict, "blocks": blocks, "issues": issues}

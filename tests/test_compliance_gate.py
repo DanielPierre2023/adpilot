@@ -34,10 +34,36 @@ def test_passes_native_romanian():
 
 
 def test_blocks_homepage_for_conversion():
-    g = gate(_brand(), _copy("Abonează-te acum", "Știri locale, gratuit, în fiecare zi"),
+    # the brand map has a real action page for this objective -> homepage is a block
+    brand = _brand()
+    brand.targets = [{"objective": "subscriptions",
+                      "destination_url": "https://transilvaniatimes.com/newsletter"}]
+    g = gate(brand, _copy("Abonează-te acum", "Știri locale, gratuit, în fiecare zi"),
              objective="subscriptions", link="https://transilvaniatimes.com", language="ro")
     assert g["verdict"] == "block"
-    assert any("homepage" in b for b in g["blocks"])
+    assert any("homepage" in b and "/newsletter" in b for b in g["blocks"])
+
+
+def test_homepage_without_better_page_is_a_warning():
+    g = gate(_brand(), _copy("Abonează-te acum", "Știri locale, gratuit, în fiecare zi"),
+             objective="subscriptions", link="https://transilvaniatimes.com", language="ro")
+    assert g["verdict"] == "revise"
+    assert not g["blocks"]
+    assert any("homepage" in i for i in g["issues"])
+
+
+def test_homepage_marked_as_action_page_passes():
+    brand = _brand()
+    brand.homepage_is_action_page = True
+    g = gate(brand, _copy("Abonează-te acum", "Știri locale, gratuit, în fiecare zi"),
+             objective="subscriptions", link="https://transilvaniatimes.com", language="ro")
+    assert not any("homepage" in x for x in g["blocks"] + g["issues"])
+
+
+def test_fragment_or_query_on_root_is_an_action_page():
+    assert check_destination("sales", "https://x.com/#order") is None
+    assert check_destination("leads", "https://x.com/?form=contact") is None
+    assert check_destination("sales", None) is not None
 
 
 def test_awareness_homepage_is_fine():

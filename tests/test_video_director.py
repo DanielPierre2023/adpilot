@@ -53,11 +53,22 @@ def test_end_card_carries_destination():
 
 
 def test_qa_blocks_homepage_end_card():
+    # the brand map has a real newsletter page, so a homepage end card is blocked
+    brand = _brand()
+    brand.targets = [dict(_TARGET)]
     bad = dict(_TARGET, destination_url="https://transilvaniatimes.com")
-    spec = direct_video(_brand(), target=bad, platform=Platform.meta,
+    spec = direct_video(brand, target=bad, platform=Platform.meta,
                         language="ro", duration=12, router=None)
     assert spec["qa"]["verdict"] == "block"
     assert any("homepage" in b for b in spec["qa"]["blocks"])
+
+
+def test_qa_warns_on_homepage_end_card_without_better_page():
+    bad = dict(_TARGET, destination_url="https://transilvaniatimes.com")
+    spec = direct_video(_brand(), target=bad, platform=Platform.meta,
+                        language="ro", duration=12, router=None)
+    assert spec["qa"]["verdict"] == "revise"
+    assert any("homepage" in i for i in spec["qa"]["issues"])
 
 
 def test_aspect_defaults_by_platform():
@@ -65,3 +76,13 @@ def test_aspect_defaults_by_platform():
     s_li = direct_video(_brand(), platform=Platform.linkedin, language="en", router=None)
     assert s_meta["aspect"] == "9:16"
     assert s_li["aspect"] == "1:1"
+
+
+def test_qa_uses_requested_conversion_objective():
+    # CTA text that does not look like a conversion must not relax the check
+    brand = _brand()
+    brand.targets = [dict(_TARGET)]
+    bad = dict(_TARGET, destination_url="https://transilvaniatimes.com", cta="Citește")
+    spec = direct_video(brand, target=bad, platform=Platform.meta,
+                        language="ro", duration=12, router=None)
+    assert spec["qa"]["verdict"] == "block"
