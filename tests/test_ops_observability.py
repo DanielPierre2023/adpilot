@@ -209,3 +209,32 @@ def test_provider_failures_and_credit_movements_are_counted(monkeypatch):
     snap = metrics.local_snapshot()
     assert snap.get("provider_failure_llm_openai") == 1
     assert snap.get("credits_consume_credits") == 7
+
+
+def test_site_read_errors_do_not_echo_internal_detail(monkeypatch, tmp_path):
+    import requests
+
+    from adpilot.netguard import UnsafeURLError
+    from adpilot.observability import fetch_error
+
+    e = fetch_error("read the site", UnsafeURLError("host resolves to a non-public address 10.1.2.3"))
+    assert e.status_code == 400 and e.headers["X-AdPilot-Code"] == "blocked_address"
+    assert "10.1.2.3" not in e.detail and "non-public" not in e.detail
+    e = fetch_error("read the site", requests.ConnectionError("HTTPConnectionPool(host='internal.svc', port=80)"))
+    assert e.headers["X-AdPilot-Code"] == "site_unreachable" and "internal.svc" not in e.detail
+    e = fetch_error("read the site", RuntimeError("anthropic 401: invalid x-api-key sk-ant-xyz"))
+    assert e.headers["X-AdPilot-Code"] == "read_failed" and "sk-ant" not in e.detail and "anthropic" not in e.detail
+
+    # end to end through the endpoint
+    app = _fresh(monkeypatch, tmp_path)
+    c = TestClient(app)
+    c.post("/auth/signup", json={"email": "admin@x.com", "password": "password1"})
+    import adpilot.brand.extractor as ex
+
+    def boom(url, **k):
+        raise requests.ConnectionError("Max retries exceeded with url: / (Caused by host='10.0.0.7')")
+
+    monkeypatch.setattr(ex, "extract_brand", boom)
+    r = c.post("/brands/extract", json={"url": "https://example.com"})
+    assert r.status_code == 400 and "10.0.0.7" not in r.text
+    assert r.headers["x-adpilot-code"] == "site_unreachable"

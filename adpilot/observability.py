@@ -431,6 +431,36 @@ def public_error(status: int, code: str, message: str, exc: Optional[BaseExcepti
                          headers={"X-AdPilot-Code": code})
 
 
+def fetch_error(action: str, exc: BaseException):
+    """``public_error`` for a failed read of a user-supplied website: a stable code
+    and a short reason, never the raw exception (which can carry internal hosts,
+    resolver answers or provider bodies)."""
+    name = type(exc).__name__
+    try:
+        from .netguard import UnsafeURLError
+    except Exception:  # pragma: no cover
+        UnsafeURLError = ()  # type: ignore
+    try:
+        import requests as _rq
+
+        timeout_t, conn_t, http_t = _rq.Timeout, _rq.ConnectionError, _rq.HTTPError
+    except Exception:  # pragma: no cover
+        timeout_t = conn_t = http_t = ()  # type: ignore
+    if UnsafeURLError and isinstance(exc, UnsafeURLError):
+        return public_error(400, "blocked_address", f"could not {action}: only public websites can be read", exc)
+    if timeout_t and isinstance(exc, timeout_t):
+        return public_error(400, "site_timeout", f"could not {action}: the site took too long to answer", exc)
+    if conn_t and isinstance(exc, conn_t):
+        return public_error(400, "site_unreachable", f"could not {action}: the site could not be reached", exc)
+    if http_t and isinstance(exc, http_t):
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        return public_error(400, "site_error", f"could not {action}: the site answered with an error"
+                            + (f" (HTTP {int(status)})" if isinstance(status, int) else ""), exc)
+    if name in ("LLMAllFailed", "LLMError"):
+        return public_error(503, "ai_unavailable", f"could not {action}: the AI service is unavailable right now", exc)
+    return public_error(400, "read_failed", f"could not {action}", exc)
+
+
 # --------------------------------------------------------------------------- #
 # The middleware
 # --------------------------------------------------------------------------- #

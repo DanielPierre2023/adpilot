@@ -315,6 +315,7 @@ def _request_is_https(request: Request) -> bool:
 
 
 from ..accounts import AccountStoreError as _AccountStoreError  # noqa: E402
+from ..observability import fetch_error as _fetch_error  # noqa: E402
 
 
 @app.exception_handler(_AccountStoreError)
@@ -798,7 +799,7 @@ def extract(req: ExtractRequest):
     try:
         return extract_brand(req.url, sample_image=req.sample_image)
     except Exception as e:
-        raise HTTPException(400, f"extraction failed: {e}")
+        raise _fetch_error("read the site", e)
 
 
 @app.post("/brands/extract-business")
@@ -812,7 +813,7 @@ def extract_business_ep(req: ExtractRequest):
     try:
         return extract_business(req.url)
     except Exception as e:
-        raise HTTPException(400, f"could not read {req.url}: {e}")
+        raise _fetch_error("read the site", e)
 
 
 @app.post("/brands/{slug}/business", response_model=BrandProfile)
@@ -829,7 +830,7 @@ def refresh_business(slug: str):
     try:
         b.business = extract_business(b.url)
     except Exception as e:
-        raise HTTPException(400, f"could not read {b.url}: {e}")
+        raise _fetch_error("read the site", e)
     get_store().save_brand(b)
     return b
 
@@ -860,7 +861,7 @@ def redetect_languages(slug: str):
         existing = [l for l in (b.languages or []) if l]
         b.languages = existing + [l for l in detected if l not in existing]
     except Exception as e:
-        raise HTTPException(400, f"could not read {b.url}: {e}")
+        raise _fetch_error("read the site", e)
     get_store().save_brand(b)
     return b
 
@@ -889,7 +890,7 @@ def build_map(slug: str, req: MapBuildRequest = MapBuildRequest()):
         )
         b.mapped_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     except Exception as e:
-        raise HTTPException(400, f"could not map {b.url}: {e}")
+        raise _fetch_error("map the site", e)
     get_store().save_brand(b)
     return b
 
@@ -934,7 +935,7 @@ def analyze_link_ep(slug: str, req: LinkAnalyzeRequest):
     try:
         target = analyze_link(b, req.url, router=router)
     except Exception as e:
-        raise HTTPException(400, f"could not analyse {req.url}: {e}")
+        raise _fetch_error("analyse the link", e)
     if req.save:
         keys = {t.get("key") for t in b.targets}
         if target["key"] in keys:
@@ -993,7 +994,7 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
         try:
             base = extract_brand(req.url)
         except Exception as e:
-            raise HTTPException(400, f"could not read {req.url}: {e}")
+            raise _fetch_error("read the site", e)
     name = req.name or (base.name if base else None)
     if not name:
         raise HTTPException(400, "provide a name, or a url with extract=true")
