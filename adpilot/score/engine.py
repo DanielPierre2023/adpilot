@@ -350,8 +350,8 @@ def _store():
 def save_score(doc_id: str, account_id: Optional[str], result: dict) -> None:
     from ..store.records import norm_account
 
-    keep = {k: result.get(k) for k in ("score", "grade", "breakdown", "issues", "doc_id", "version", "judge",
-                                       "market", "scored_at")}
+    keep = {k: result.get(k) for k in ("score", "grade", "breakdown", "issues", "fixes", "doc_id", "version",
+                                       "judge", "market", "scored_at")}
     try:
         _store().put_record(SCORES, doc_id, keep, norm_account(account_id))
     except Exception:
