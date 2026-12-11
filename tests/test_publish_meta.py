@@ -808,6 +808,46 @@ def test_instagram_expired_or_errored_container_is_not_reused(env):
     assert out["posted"] == 1 and fake.sent("POST", "1784/media_publish")[-1]["creation_id"] == "C2"
 
 
+def test_moving_a_failed_post_to_a_new_time_requeues_it(env):
+    from adpilot.publish import publishers, scheduler
+
+    c, fake = env
+    _connect()
+    fake.on("POST", "111/feed", graph_error(100, "bad parameter"))
+    post = c.post("/publish", json={"brand": "demo", "caption": "x", "destinations": ["meta:111"]}
+                  ).json()["posts"][0]
+    assert post["status"] == "failed"
+    when = (datetime.now(timezone.utc) + timedelta(minutes=5)).replace(microsecond=0)
+    r = c.patch(f"/publish/posts/{post['id']}", json={"scheduled_for": when.isoformat()})
+    assert r.status_code == 200, r.text
+    moved = r.json()
+    assert moved["status"] == "scheduled" and moved["attempts"] == 0 and moved["error"] is None
+    fake.on("POST", "111/feed", {"id": "111_8"})
+    fake.on("GET", "111_8", {"permalink_url": "https://www.facebook.com/111/posts/8"})
+    out = scheduler.process_due(now=when + timedelta(seconds=1), publisher=publishers.publish_post)
+    assert out["posted"] == 1 and scheduler.get_post(post["id"])["status"] == "posted"
+
+
+def test_editing_a_processing_instagram_post_drops_its_container(env):
+    from adpilot.publish import publishers, scheduler
+
+    c, fake = env
+    _connect()
+    _ig_happy(fake)
+    fake.on("GET", "C1", {"status_code": "IN_PROGRESS"})
+    post = c.post("/publish", json={"brand": "demo", "caption": "old", "destinations": ["instagram:1784"],
+                                    "media": [{"url": _image()}]}).json()["posts"][0]
+    assert post["status"] == "processing"
+    r = c.patch(f"/publish/posts/{post['id']}", json={"caption": "new"})
+    assert r.status_code == 200 and r.json()["status"] == "pending" and r.json().get("ig_container") is None
+    fake.on("POST", "1784/media", {"id": "C2"})
+    fake.on("GET", "C2", {"status_code": "FINISHED"})
+    out = scheduler.process_due(publisher=publishers.publish_post)
+    assert out["posted"] == 1
+    assert fake.sent("POST", "1784/media")[-1]["caption"] == "new"
+    assert fake.sent("POST", "1784/media_publish")[-1]["creation_id"] == "C2"
+
+
 def test_facebook_delete_not_confirmed_is_not_reported_as_deleted(env):
     c, fake = env
     _connect()

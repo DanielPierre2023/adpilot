@@ -130,7 +130,7 @@ def _check_link(link: Optional[str]) -> Optional[str]:
 def _brands(aid: str) -> dict:
     from ..config import load_brands
 
-    return load_brands()
+    return load_brands(account_id=aid)
 
 
 def _pref_rid(brand: str) -> str:
@@ -404,10 +404,19 @@ def publish_patch(pid: str, body: PostPatch, _p=Depends(require_perm("campaigns.
         if sf is None:
             raise _bad(400, "pick a time in the future (or use retry to post now)", "bad_schedule")
         changes.update(scheduled_for=sf, native_failed=False, next_attempt_at=0)
-        if p.get("status") in ("pending", "scheduled", "retrying"):
+        if p.get("status") in ("pending", "scheduled", "retrying", "processing"):
             changes["status"] = "scheduled"
+        elif p.get("status") in ("failed", "needs_reconnect"):
+            # moving a failed post to a new time puts it back in the queue
+            changes.update(status="scheduled", attempts=0, error=None, error_kind=None,
+                           dead_letter=None, interrupted=None)
     if not changes:
         return _post_view(p)
+    if p.get("ig_container") or p.get("ig_children"):
+        # an Instagram container holds the old caption and time: make a new one
+        changes.update(ig_container=None, ig_children=None, next_attempt_at=0)
+        if p.get("status") == "processing" and "status" not in changes:
+            changes["status"] = "pending"
     if p.get("status") == "scheduled_remote":        # Facebook holds it: take it back first
         _cancel_remote(p, aid)
         changes.update(status="scheduled", remote_id=None, permalink=None, native=False,
