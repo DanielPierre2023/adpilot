@@ -128,6 +128,7 @@ Collections in use:
   - `media_urls.sign(media_id, kind, ttl)` returns `/m/{kind}/{id}?exp=&sig=`, valid
     for at most 7 days.
   - `media_urls.absolute(path)` prefixes `ADPILOT_PUBLIC_ORIGIN`.
+  - Kind `jpeg` serves an image re-encoded as JPEG (Instagram accepts JPEG only).
 
 ### 5. Entitlements — `adpilot/entitlements.py`
 
@@ -320,12 +321,43 @@ base.register(MyConnector()); base.get("meta"); base.all_connectors()
 - When `uses_pkce` is set, it carries a PKCE S256 challenge; the verifier is
   sealed at rest.
 
-**Connections** (`publish/connections.py`) store tokens sealed.
+**Connections** (`publish/connections.py`) store tokens sealed. An account can hold
+many per network: record id `<platform>:<target>`, a `brands` mapping (empty = every
+brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
+`needs_reconnect`, `pending`) with `expires_at` and `missing_scopes`.
 
-**Meta** (`publish/meta.py`, `MetaConnector`, name `meta`) covers Facebook Pages.
-The legacy `/connections/facebook/*` routes and the scheduler's publisher delegate
-to it. Instagram publishing is a separate track; for now the linked IG account is
-only stored.
+**Meta** (`publish/meta.py`, Graph client `publish/graph.py`):
+
+- `MetaConnector` (`meta`): Facebook Pages. Photo, multi-photo (`attached_media`),
+  video (`file_url`) and link posts; native scheduling only 10 minutes to 30 days
+  ahead; permalink; remote delete. Connect stores every granted Page and its linked
+  Instagram account, and records missing scopes.
+- `InstagramConnector` (`instagram`): image, carousel, Reels and Stories via media
+  containers, status polling until `FINISHED`, `media_publish`, permalink, and the
+  `content_publishing_limit` check. Instagram has no delete endpoint.
+- Graph errors are classified (`auth`, `permission`, `rate`, `transient`,
+  `permanent`); auth and permission errors set the connection to `needs_reconnect`.
+- `POST /meta/deauthorize` and `POST /meta/data-deletion` verify Meta's
+  `signed_request` with the app secret. `/privacy` and `/terms` are public.
+
+**Publishing** (`adpilot/api/routes_publish.py`, `publish/scheduler.py`,
+`publish/specs.py`, `publish/media.py`):
+
+- `POST /publish` validates every destination against `specs.validate` (caption
+  length, hashtags, formats, media size/aspect/duration), creates one post per
+  destination under a shared `group_id`, sends "now" posts inline (the cron is the
+  fallback), and remembers the destinations as the brand's default.
+- `scheduled_for` must carry a UTC offset and be in the future.
+- `idempotency_key` makes a repeated request return the same posts.
+- The scheduler claims each post atomically per run, retries with backoff up to
+  5 attempts, then dead-letters it. A post interrupted while sending is marked
+  failed, never re-sent.
+- Every publish is checked and recorded against the post's account entitlements.
+- Collections: `posts`, `post_claims` (counters), `publish_prefs`, `meta_deletions`.
+- Calendar: `GET /publish/posts?start=&end=`, `PATCH` (reschedule), `DELETE`
+  (removes a Facebook-scheduled post remotely first), `POST .../retry`.
+- Studio UI: `static/ext/40-publish.js` (Publish sheet, Calendar view, Publishing
+  connections panel). `window.AdPilotPublish.open(ctx)` opens the sheet.
 
 **Rules:**
 
@@ -386,6 +418,8 @@ only stored.
 | `ADPILOT_ENCRYPTION_KEY` | Encryption at rest |
 | `ADPILOT_CRON_SECRET` | `/publish/run-due` and `/jobs/run` |
 | `ADPILOT_PUBLIC_ORIGIN` | Signed media URLs and OAuth redirect URIs |
+| `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` (optional) | Meta login, Graph app token, signed_request checks |
+| `ADPILOT_FB_NATIVE_SCHEDULE` | `0` keeps Facebook posts in AdPilot's queue instead of Facebook's scheduler |
 | `ADPILOT_MONTHLY_CAP` | Platform-wide house-key spend ceiling |
 | `ADPILOT_ACCOUNT_SPEND_CAP_USD`, `ADPILOT_USD_PER_CREDIT_CEILING` | Per-account house-key spend cap |
 | `ADPILOT_SERVE_LEGACY_MEDIA` | Whether unowned legacy media stays readable |
