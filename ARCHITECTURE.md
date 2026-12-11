@@ -450,9 +450,12 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   schedules what it covers (`summary.limited_by_quota`). `idempotency_key` makes a
   repeat return the same batch.
 - `DELETE /publish/groups/{group_id}` is the batch Undo: it cancels every post of the
-  batch not yet live (remote-cancels Facebook-scheduled ones, withdraws a held
-  approval) and so releases their reserved publishes. Posts already live are kept and
-  counted in `kept`.
+  batch not yet live (queued, held, failed; withdraws a held approval) and so releases
+  their reserved publishes. A queued post is first claimed with the runner's own claim
+  (`scheduler.take_for_cancel`), so a runner sending it at that moment keeps it rather
+  than publishing a deleted post. A Facebook-scheduled post is cancelled only when
+  Facebook deleted it. Posts live, being sent, or kept by the network are listed in
+  `kept` (`[{id, status}]`), with any network message in `notes`.
 - Smart default times (`publish/slots.py`): the first slot is at least 15 minutes ahead
   (time to Undo), rounded to the quarter hour. Every destination gets at most one post
   per `SPACING_S` (2 h) — including posts already scheduled on it — inside the posting
