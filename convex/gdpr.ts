@@ -22,7 +22,9 @@ export const purgeAccount = mutation({
           auth: v.optional(v.string()) },
   handler: async (ctx, { accountId, table, limit, auth }) => {
     assertBackend(auth);
-    if (!ACCT_RE.test(accountId) || accountId === "default") throw new Error("invalid account id");
+    if (!ACCT_RE.test(accountId) || accountId === "default" || accountId === "__platform__") {
+      throw new Error("invalid account id");
+    }
     if (!(TABLES as readonly string[]).includes(table)) throw new Error("table not purgeable");
     const n = Math.max(1, Math.min(500, Math.floor(limit ?? 200)));
     let rows: any[];
