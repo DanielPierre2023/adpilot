@@ -87,6 +87,33 @@ def _estimate(doc: dict, aid: str) -> dict:
             "credits": ent.credits_for("video", units, quality=q) if units else 0}
 
 
+def _precheck_balance(aid: str, acct: dict, quality: str, byo_plan: bool) -> None:
+    """Refuse (402) before any LLM direction when the account cannot pay for even one
+    15 s block of the meter this render would draw from. The reservation made after
+    direction stays the authority; this only avoids directing spots nobody can render.
+    Skipped when no house provider is configured (shots would fall back, unbilled) and
+    when the billing store cannot be read (the reservation then answers 503)."""
+    from .. import entitlements as ent
+    from ..providers import video_router as vr
+
+    try:
+        if quality == "motion":
+            byo = False
+        else:
+            byo = byo_plan and vr.byo_available(quality, acct)
+            if not byo and not vr.provider_chain(quality, account=acct):
+                return
+        left = ent.available(aid, byo=byo)
+    except Exception:
+        return
+    need = ent.credits_for("video", 1, quality=quality)
+    if left is not None and left < need:
+        what = "BYO generation allowance" if byo else "credits"
+        raise ent.http_error(ent.QuotaExceeded(
+            f"Not enough {what}: a {quality} video needs at least {need}, {left} left. "
+            "Top up or upgrade your plan to continue."))
+
+
 # --------------------------------------------------------------------------- #
 # Create
 # --------------------------------------------------------------------------- #
@@ -121,6 +148,7 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
         engine = vr.alias_of(req.engine)
         if not engine:
             raise HTTPException(400, "unknown video engine")
+    _precheck_balance(aid, acct, req.quality, bool(plan_spec["byo"]))   # 402 before the LLM runs
     llm_router = _request_router(req.llm)
     tok = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
     try:
