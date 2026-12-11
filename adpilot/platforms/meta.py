@@ -14,13 +14,13 @@ Credentials (from env, see .env.example):
     META_PAGE_ID          - the Facebook Page the ads run from
     META_INSTAGRAM_ID     - (optional) linked IG account id
 
-API version pinned via META_API_VERSION (default v21.0).
+API version: adpilot.meta_graph.graph_version() (META_GRAPH_VERSION, default v27.0).
 """
 from __future__ import annotations
 
-import os
 from typing import Any
 
+from ..meta_graph import graph_base, graph_version
 from ..models import AdVariant, Campaign, Metrics, Objective, Platform
 from .base import AdPublisher, PublishResult
 
@@ -60,8 +60,8 @@ class MetaPublisher(AdPublisher):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.version = os.environ.get("META_API_VERSION", "v21.0")
-        self.base = f"https://graph.facebook.com/{self.version}"
+        self.version = graph_version()
+        self.base = graph_base(self.version)
 
     # -- payload (pure) ----------------------------------------------------- #
     def _build_campaign_payload(self, campaign: Campaign, variants: list[AdVariant]) -> dict:
@@ -106,7 +106,7 @@ class MetaPublisher(AdPublisher):
             }
             spec = {"page_id": page_id}
             if ig_id:
-                spec["instagram_actor_id"] = ig_id
+                spec["instagram_user_id"] = ig_id  # replaced instagram_actor_id from v22.0
             creatives.append({
                 "name": f"[AdPilot] creative {v.id}",
                 "object_story_spec": {**spec, **story},

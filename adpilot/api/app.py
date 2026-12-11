@@ -53,6 +53,13 @@ import logging as _logging
 
 _log = _logging.getLogger("adpilot")
 
+try:  # warn at startup when the pinned Meta API version is near (or past) retirement
+    from ..meta_graph import log_version_warning as _meta_version_warning
+
+    _meta_version_warning()
+except Exception:  # pragma: no cover - a warning must never stop the app
+    pass
+
 _PUBLIC_PATHS = {"/", "/app", "/admin", "/docs", "/help", "/health", "/readyz", "/favicon.ico"}
 # ONLY these auth endpoints are public. /auth/users* are admin (owner-only) and must
 # NOT be exempted — otherwise anyone could list users, change roles or delete them.
@@ -591,6 +598,11 @@ def diag():
         "store_backend": s.store_backend,
         "convex_url_present": bool(s.convex_url or _os.environ.get("CONVEX_URL")),
     }
+    from ..meta_graph import graph_version, graph_version_warning, sunset
+
+    _sun = sunset()
+    out["meta_graph"] = {"version": graph_version(), "sunset": _sun.isoformat() if _sun else None,
+                         "warning": graph_version_warning()}
     try:
         store = get_store()
         out["store_init"] = "ok"

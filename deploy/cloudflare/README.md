@@ -56,7 +56,7 @@ the app marks the session cookie `Secure` and sends HSTS. `ADPILOT_ENV` defaults
    ```
 6. **Plain configuration** (dashboard → Worker → Settings → Variables, or `vars` in
    `wrangler.jsonc`): `ADPILOT_PUBLIC_ORIGIN=https://<your host>`,
-   `ADPILOT_OPEN_SIGNUP=true|false`, optionally `ADPILOT_LLM_CHAIN`, `META_GRAPH_VERSION`.
+   `ADPILOT_OPEN_SIGNUP=true|false`, optionally `ADPILOT_LLM_CHAIN`, `META_GRAPH_VERSION` (default v27.0, see `adpilot/meta_graph.py`).
    `CONVEX_URL` / `CONVEX_SITE_URL` may also be set here instead of the Dockerfile.
 7. Deploy: `npx wrangler deploy` (builds the Dockerfile at the repo root context).
 8. Verify:

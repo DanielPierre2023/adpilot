@@ -18,10 +18,8 @@ import time
 from typing import Optional
 from urllib.parse import urlencode
 
-from .publishers import GRAPH_VERSION
+from ..meta_graph import dialog_base, graph_base
 
-FB_DIALOG = f"https://www.facebook.com/{GRAPH_VERSION}/dialog/oauth"
-GRAPH = f"https://graph.facebook.com/{GRAPH_VERSION}"
 # Pages + publishing + Instagram content publishing. The user grants these on the dialog.
 SCOPES = ("pages_show_list,pages_manage_posts,pages_read_engagement,business_management,"
           "instagram_basic,instagram_content_publish")
@@ -107,7 +105,7 @@ def auth_url(redirect_uri: str) -> str:
         "scope": SCOPES,
         "response_type": "code",
     })
-    return f"{FB_DIALOG}?{q}"
+    return f"{dialog_base()}/dialog/oauth?{q}"
 
 
 # -- code -> token -> connection ------------------------------------------- #
@@ -135,7 +133,7 @@ def exchange_and_connect(code: str, redirect_uri: str) -> dict:
         raise RuntimeError("missing authorization code")
 
     # 1) code -> short-lived user token
-    tok = _get_json(f"{GRAPH}/oauth/access_token", {
+    tok = _get_json(f"{graph_base()}/oauth/access_token", {
         "client_id": cfg["app_id"], "client_secret": cfg["app_secret"],
         "redirect_uri": redirect_uri, "code": code,
     })
@@ -145,7 +143,7 @@ def exchange_and_connect(code: str, redirect_uri: str) -> dict:
 
     # 2) short-lived -> long-lived user token (best effort)
     try:
-        ll = _get_json(f"{GRAPH}/oauth/access_token", {
+        ll = _get_json(f"{graph_base()}/oauth/access_token", {
             "grant_type": "fb_exchange_token", "client_id": cfg["app_id"],
             "client_secret": cfg["app_secret"], "fb_exchange_token": user_token,
         })
@@ -154,7 +152,7 @@ def exchange_and_connect(code: str, redirect_uri: str) -> dict:
         pass
 
     # 3) the user's Pages -> Page access token + id (first page) + linked IG account
-    pages = _get_json(f"{GRAPH}/me/accounts", {
+    pages = _get_json(f"{graph_base()}/me/accounts", {
         "access_token": user_token,
         "fields": "id,name,access_token,instagram_business_account",
     })

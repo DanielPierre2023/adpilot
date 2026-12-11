@@ -15,10 +15,8 @@ from __future__ import annotations
 
 from typing import Optional
 
+from ..meta_graph import graph_base
 from . import connections
-
-GRAPH_VERSION = "v21.0"
-GRAPH = f"https://graph.facebook.com/{GRAPH_VERSION}"
 
 
 def _http_post_form(url: str, data: dict, timeout: int = 30) -> dict:
@@ -76,12 +74,12 @@ def _publish_meta(conn: dict, rec: dict) -> dict:
         data["scheduled_publish_time"] = when
 
     if image and str(image).startswith("http"):
-        url = f"{GRAPH}/{page_id}/photos"
+        url = f"{graph_base()}/{page_id}/photos"
         data["url"] = image
         if caption:
             data["caption"] = caption
     else:
-        url = f"{GRAPH}/{page_id}/feed"
+        url = f"{graph_base()}/{page_id}/feed"
         if caption:
             data["message"] = caption
         if link:
