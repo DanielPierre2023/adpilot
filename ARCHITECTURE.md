@@ -327,6 +327,26 @@ The legacy `/connections/facebook/*` routes and the scheduler's publisher delega
 to it. Instagram publishing is a separate track; for now the linked IG account is
 only stored.
 
+**Other networks** (`publish/networks/`): `linkedin`, `tiktok`, `x`, `pinterest`,
+`youtube`, `threads` and `google_business` subclass `_common.OAuth2Connector`.
+
+- `_common.Http` is pinned to each network's API hosts.
+- `NetworkError.kind` is one of auth, permission, rate, transient, permanent or
+  pending.
+- `describe()` adds UI metadata: `glyph`, `brand_color`, `target_label`,
+  `caption_max`, `formats`.
+- `_media.load` reads own media only through a verified signed URL and fetches
+  external media through netguard.
+- `tokens.ensure_fresh` refreshes tokens near expiry, under a per-connection lock.
+- `GET /networks`, `GET|POST /networks/{network}/target(s)` and
+  `DELETE /networks/{network}/connections` (`routes_networks.py`) report status,
+  choose the target and disconnect.
+- A post record may carry `video`, `media`, `format` and `options`, validated by
+  `publishers.clean_extra`. Own media is signed only for the post's own account.
+- Results with `retry` are re-scheduled by `scheduler.process_due`, up to
+  `MAX_ATTEMPTS`.
+- Owner app setup and reviews: `deploy/cloudflare/README.md`.
+
 **Rules:**
 
 - Connectors talk only to the network's fixed API hosts.
