@@ -99,6 +99,20 @@ def _concept(concept_id: str, aid: str) -> dict:
     return rec
 
 
+def _rate_limit(aid: str) -> None:
+    """Each apply re-renders every linked placement: bound it per account."""
+    import os
+
+    from .. import ratelimit
+
+    try:
+        limit = max(1, int(os.environ.get("ADPILOT_RATE_APPLY_PER_MIN", "") or 20))
+    except ValueError:
+        limit = 20
+    if not ratelimit.allow(f"apply:{aid}", limit):
+        raise HTTPException(429, "too many edits for this account — try again in a minute")
+
+
 @router.get("/render/placements")
 def render_placements(_r=Depends(require_role("viewer"))):
     from ..render import engine, placements
@@ -147,6 +161,7 @@ def concept_apply(concept_id: str, body: dict = Body(...), _r=Depends(require_ro
     from ..render.pipeline import CONCEPTS
     from ..store import get_store
 
+    _rate_limit(aid)
     try:
         req = ApplyBody.model_validate(body or {})
     except ValidationError as e:

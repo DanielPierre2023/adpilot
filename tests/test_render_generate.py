@@ -191,3 +191,15 @@ def test_diag_reports_renderer_capabilities(monkeypatch, tmp_path):
     caps = r.json()["renderer"]
     assert caps["engine"] == "pillow" and "Noto Sans" in caps["families"]
     assert {"complex_text_layout", "svg_logos", "html_templates"} <= set(caps)
+
+
+def test_apply_is_rate_limited_per_account(client, monkeypatch):
+    cust, _, _ = client
+    monkeypatch.setenv("ADPILOT_RATE_APPLY_PER_MIN", "2")
+    r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 1,
+                                     "placements": ["square"]})
+    cid = r.json()["variants"][0]["ad_copy"]["extra"]["concept_id"]
+    body = {"layers": {"headline": {"text": "One"}}, "render": False}
+    assert cust.post(f"/creatives/{cid}/apply", json=body).status_code == 200
+    assert cust.post(f"/creatives/{cid}/apply", json=body).status_code == 200
+    assert cust.post(f"/creatives/{cid}/apply", json=body).status_code == 429
