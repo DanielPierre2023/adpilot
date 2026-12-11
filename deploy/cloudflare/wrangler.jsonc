@@ -1,6 +1,6 @@
 {
-  // Cloudflare Worker + Container. The Worker routes /api/adpilot/* to the
-  // container running the FastAPI app (which also renders image/video).
+  // Cloudflare Worker + Container. The Worker forwards every request to the
+  // container running the FastAPI app and passes it its secrets as envVars.
   "name": "adpilot",
   "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
@@ -15,6 +15,10 @@
   "durable_objects": {
     "bindings": [{ "class_name": "AdPilotContainer", "name": "ADPILOT_CONTAINER" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AdPilotContainer"] }]
-  // Set secrets with: wrangler secret put ANTHROPIC_API_KEY  (etc.)
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AdPilotContainer"] }],
+  // Scheduler: every minute the Worker's scheduled() handler POSTs the container's
+  // /publish/run-due and /jobs/run with the X-Cron-Secret header (ADPILOT_CRON_SECRET).
+  "triggers": { "crons": ["* * * * *"] }
+  // Secrets: `npx wrangler secret put <NAME>` (see README.md). The Worker passes the
+  // allow-listed names in worker/index.ts::CONTAINER_ENV_KEYS into the container.
 }

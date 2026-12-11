@@ -1,0 +1,114 @@
+// The Cloudflare Worker (deploy/cloudflare/worker/index.ts): secrets reach the container,
+// the forwarded request carries the public scheme, and the cron drives the scheduler.
+import { describe, expect, test, vi } from "vitest";
+
+vi.mock("@cloudflare/containers", () => {
+  class Container {
+    envVars: Record<string, string> = {};
+    ctx: unknown; env: unknown;
+    constructor(ctx: unknown, env: unknown) { this.ctx = ctx; this.env = env; }
+  }
+  return { Container, getContainer: vi.fn() };
+});
+
+import worker, { AdPilotContainer, containerEnv, runScheduled, toContainerRequest, CONTAINER_ENV_KEYS } from "./index";
+import { getContainer } from "@cloudflare/containers";
+
+describe("containerEnv", () => {
+  test("copies allow-listed secrets, skips empty/unknown/bindings, defaults ADPILOT_ENV", () => {
+    const env = {
+      ADPILOT_BACKEND_KEY: "bk", ADPILOT_AUTH_SECRET: "as", STRIPE_SECRET_KEY: "sk",
+      META_APP_SECRET: "ms", OPENAI_API_KEY: "", NOT_ALLOWED: "x",
+      ADPILOT_CONTAINER: { binding: true },
+    };
+    const out = containerEnv(env);
+    expect(out).toEqual({
+      ADPILOT_BACKEND_KEY: "bk", ADPILOT_AUTH_SECRET: "as", STRIPE_SECRET_KEY: "sk",
+      META_APP_SECRET: "ms", ADPILOT_ENV: "production",
+    });
+  });
+
+  test("an explicit ADPILOT_ENV is kept", () => {
+    expect(containerEnv({ ADPILOT_ENV: "staging" }).ADPILOT_ENV).toBe("staging");
+  });
+
+  test("the allow-list covers every security-critical secret", () => {
+    for (const k of ["ADPILOT_BACKEND_KEY", "ADPILOT_AUTH_SECRET", "ADPILOT_CRON_SECRET",
+      "ADPILOT_SETUP_TOKEN", "ADPILOT_ENCRYPTION_KEY", "ADPILOT_OPEN_SIGNUP", "STRIPE_SECRET_KEY",
+      "STRIPE_WEBHOOK_SECRET", "META_APP_ID", "META_APP_SECRET", "ANTHROPIC_API_KEY",
+      "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "REPLICATE_API_TOKEN"]) {
+      expect(CONTAINER_ENV_KEYS).toContain(k);
+    }
+  });
+
+  test("the container class receives the env as envVars", () => {
+    const c = new AdPilotContainer({}, { ADPILOT_BACKEND_KEY: "bk", ADPILOT_CRON_SECRET: "cs" });
+    expect(c.envVars).toEqual({ ADPILOT_BACKEND_KEY: "bk", ADPILOT_CRON_SECRET: "cs", ADPILOT_ENV: "production" });
+    expect(c.defaultPort).toBe(8080);
+  });
+});
+
+describe("request forwarding", () => {
+  test("sets X-Forwarded-Proto/Host from the public URL, overriding client values", () => {
+    const r = toContainerRequest(new Request("https://app.example.com/app", {
+      headers: { "X-Forwarded-Proto": "http", "X-Forwarded-Host": "evil.example" },
+    }));
+    expect(r.headers.get("X-Forwarded-Proto")).toBe("https");
+    expect(r.headers.get("X-Forwarded-Host")).toBe("app.example.com");
+    expect(new URL(r.url).pathname).toBe("/app");
+  });
+
+  test("strips the legacy /api/adpilot prefix and keeps method + body", async () => {
+    const r = toContainerRequest(new Request("https://app.example.com/api/adpilot/generate?x=1", {
+      method: "POST", body: JSON.stringify({ a: 1 }), headers: { "content-type": "application/json" },
+    }));
+    expect(new URL(r.url).pathname).toBe("/generate");
+    expect(new URL(r.url).search).toBe("?x=1");
+    expect(r.method).toBe("POST");
+    expect(await r.json()).toEqual({ a: 1 });
+  });
+
+  test("fetch() hands the forwarded request to the container", async () => {
+    const seen: Request[] = [];
+    (getContainer as any).mockReturnValue({ fetch: async (req: Request) => { seen.push(req); return new Response("ok"); } });
+    const res = await worker.fetch(new Request("https://app.example.com/health"), { ADPILOT_CONTAINER: {} });
+    expect(await res.text()).toBe("ok");
+    expect(seen[0].headers.get("X-Forwarded-Proto")).toBe("https");
+  });
+});
+
+describe("cron", () => {
+  test("POSTs both scheduler endpoints with the cron secret; tolerates 404 on /jobs/run", async () => {
+    const calls: Request[] = [];
+    const fetcher = { fetch: async (req: Request) => {
+      calls.push(req);
+      return new Response("{}", { status: new URL(req.url).pathname === "/jobs/run" ? 404 : 200 });
+    } };
+    const out = await runScheduled({ ADPILOT_CRON_SECRET: "cs" }, fetcher);
+    expect(out).toEqual({ "/publish/run-due": 200, "/jobs/run": 404 });
+    expect(calls.map((c) => [c.method, new URL(c.url).pathname, c.headers.get("X-Cron-Secret")])).toEqual([
+      ["POST", "/publish/run-due", "cs"], ["POST", "/jobs/run", "cs"],
+    ]);
+  });
+
+  test("does nothing without a cron secret", async () => {
+    const fetcher = { fetch: vi.fn() };
+    expect(await runScheduled({}, fetcher as any)).toEqual({});
+    expect(fetcher.fetch).not.toHaveBeenCalled();
+  });
+
+  test("a failing endpoint does not stop the next one", async () => {
+    let n = 0;
+    const fetcher = { fetch: async () => { n++; if (n === 1) throw new Error("boom"); return new Response("", { status: 200 }); } };
+    expect(await runScheduled({ ADPILOT_CRON_SECRET: "cs" }, fetcher)).toEqual({ "/publish/run-due": 0, "/jobs/run": 200 });
+  });
+
+  test("scheduled() runs through waitUntil", async () => {
+    const calls: string[] = [];
+    (getContainer as any).mockReturnValue({ fetch: async (req: Request) => { calls.push(new URL(req.url).pathname); return new Response(""); } });
+    const pending: Promise<unknown>[] = [];
+    await worker.scheduled({}, { ADPILOT_CONTAINER: {}, ADPILOT_CRON_SECRET: "cs" }, { waitUntil: (p) => pending.push(p) });
+    await Promise.all(pending);
+    expect(calls).toEqual(["/publish/run-due", "/jobs/run"]);
+  });
+});
