@@ -433,6 +433,27 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   (removes a Facebook-scheduled post remotely first), `POST .../retry`.
 - Studio UI: `static/ext/40-publish.js` (Publish sheet, Calendar view, Publishing
   connections panel). `window.AdPilotPublish.open(ctx)` opens the sheet.
+- `POST /publish/all` (R3, one click) takes the generated variants
+  (`{platform, caption, media, link, format}`) and schedules each one to every usable
+  destination of its own network (`meta` -> Facebook Page + Instagram, `facebook` ->
+  Page, `google` -> Google Business; other platforms by name). Variants whose network
+  is not connected are returned in `summary.skipped`; nothing usable at all is 409
+  `no_destination_connected` (the studio then opens the connect flow), nothing valid
+  is 422 `nothing_to_publish`. The batch shares one `group_id`; approvals hold it like
+  `POST /publish`; the quota is reserved for the whole batch and a plan with less room
+  schedules what it covers (`summary.limited_by_quota`). `idempotency_key` makes a
+  repeat return the same batch.
+- `DELETE /publish/groups/{group_id}` is the batch Undo: it cancels every post of the
+  batch not yet live (remote-cancels Facebook-scheduled ones, withdraws a held
+  approval) and so releases their reserved publishes. Posts already live are kept and
+  counted in `kept`.
+- Smart default times (`publish/slots.py`): the first slot is at least 15 minutes ahead
+  (time to Undo), rounded to the quarter hour. Every destination gets at most one post
+  per `SPACING_S` (2 h) — including posts already scheduled on it — inside the posting
+  window 09:00–21:00 in the brand's timezone (request `timezone`, else the last one
+  used, else UTC). Destinations are staggered by 15 minutes so a batch does not land
+  on every network in the same minute. Outside the window a post moves to the next
+  window opening (DST-safe: times are computed in local wall-clock time).
 
 **Other networks** (`publish/networks/`): `linkedin`, `tiktok`, `x`, `pinterest`,
 `youtube`, `threads` and `google_business` subclass `_common.OAuth2Connector`.

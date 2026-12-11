@@ -47,6 +47,7 @@ def _codes_raised() -> set:
         src = (ROOT / "adpilot" / "api" / f).read_text(encoding="utf-8")
         codes |= set(re.findall(r'_bad\(\s*\d+,(?:[^()]|\([^()]*\))*?,\s*"([a-z_]+)"', src, re.S))
         codes |= set(re.findall(r'"X-AdPilot-Code":\s*"([a-z_]+)"', src))
+        codes |= set(re.findall(r'"code":\s*"([a-z_]+)"', src))
     from adpilot import entitlements
 
     for cls in (entitlements.NotEntitled, entitlements.QuotaExceeded, entitlements.AccountNotActive,
@@ -69,7 +70,7 @@ def _i18n() -> dict:
 def test_every_user_facing_code_has_a_translation_in_all_five_languages():
     codes = _codes_raised()
     assert {"quota_exceeded", "unknown_brand", "invalid_post",
-            "payments_not_configured"} <= codes
+            "payments_not_configured", "no_destination_connected", "nothing_to_publish", "unknown_group"} <= codes
     i18n = _i18n()
     for lang in ("en", "ro", "el", "fr", "de"):
         missing = sorted(c for c in codes if f"err.code.{c}" not in i18n[lang])

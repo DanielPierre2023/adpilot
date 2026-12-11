@@ -1,0 +1,177 @@
+"""One-click "Publish all" (R3), smart spacing, Undo, and the publish quota reserved
+at scheduling time (R5). Nothing reaches a network: the queue's sender is stubbed
+and no post is due during these tests (the first slot is >= 15 minutes ahead)."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from tests.test_agency_portal import _brand, _plan, env  # noqa: F401  (fixture)
+
+_SOON = lambda d=2: (datetime.now(timezone.utc) + timedelta(days=d)).replace(microsecond=0).isoformat()  # noqa: E731
+_URL = "https://cdn.example.com/a.jpg"
+
+
+def _connect_more(aid):
+    from adpilot.publish import connections
+
+    connections.save_connection({"platform": "instagram", "token": "PT", "target": "1784", "name": "@demo",
+                                 "kind": "ig_business", "parent": "meta:111"}, aid)
+    connections.save_connection({"platform": "linkedin", "token": "LT", "target": "urn:li:organization:9",
+                                 "name": "Acme LinkedIn"}, aid)
+    connections.invalidate()
+
+
+def _variants():
+    return [
+        {"platform": "meta", "caption": "Meta A", "media": [_URL]},
+        {"platform": "meta", "caption": "Meta B", "media": [_URL]},
+        {"platform": "linkedin", "caption": "LinkedIn A", "media": [_URL]},
+        {"platform": "tiktok", "caption": "No TikTok connected", "media": [_URL]},
+    ]
+
+
+def _when(p):
+    return datetime.fromisoformat(p["scheduled_for"])
+
+
+# --------------------------------------------------------------------------- #
+# The slot planner (pure)
+# --------------------------------------------------------------------------- #
+def test_slots_stay_in_the_posting_window_and_are_spaced_per_destination():
+    from adpilot.publish import slots
+
+    tz = "Europe/Bucharest"
+    now = datetime(2027, 3, 10, 18, 50, tzinfo=ZoneInfo(tz))          # 18:50 local
+    out = slots.plan([("fb", 3), ("li", 2)], {}, tz, now=now)
+    fb, li = out["fb"], out["li"]
+    assert [t.astimezone(ZoneInfo(tz)).strftime("%d %H:%M") for t in fb] == ["10 19:15", "11 09:00", "11 11:00"]
+    assert [t.astimezone(ZoneInfo(tz)).strftime("%d %H:%M") for t in li] == ["10 19:30", "11 09:15"]
+    for seq in (fb, li):
+        assert all((b - a).total_seconds() >= slots.SPACING_S for a, b in zip(seq, seq[1:]))
+        for t in seq:
+            assert slots.WINDOW_START <= t.astimezone(ZoneInfo(tz)).hour < slots.WINDOW_END
+    # a time already taken on that destination is never within the spacing
+    busy = {"fb": [datetime(2027, 3, 10, 17, 30, tzinfo=timezone.utc)]}           # 19:30 local
+    t = slots.plan([("fb", 1)], busy, tz, now=now)["fb"][0]
+    assert abs((t - busy["fb"][0]).total_seconds()) >= slots.SPACING_S
+
+
+def test_first_slot_leaves_time_to_undo_and_window_handles_dst():
+    from adpilot.publish import slots
+
+    now = datetime(2027, 3, 28, 0, 1, tzinfo=timezone.utc)
+    first = slots.first_slot(now)
+    assert first - now >= timedelta(minutes=15) and first.minute % 15 == 0
+    # the night the clocks change in Europe the window still opens at 09:00 local
+    t = slots.in_window(datetime(2027, 3, 28, 2, 0, tzinfo=timezone.utc), "Europe/Berlin")
+    assert t.astimezone(ZoneInfo("Europe/Berlin")).strftime("%H:%M") == "09:00"
+
+
+# --------------------------------------------------------------------------- #
+# POST /publish/all
+# --------------------------------------------------------------------------- #
+def test_publish_all_schedules_each_variant_to_its_own_network_spaced(env):
+    from adpilot.publish import scheduler, slots
+
+    app, admin, owner, aid = env
+    _plan(admin, aid, "business")
+    _brand(owner, "acme")
+    _connect_more(aid)
+    r = owner.post("/publish/all", json={"brand": "acme", "variants": _variants(), "timezone": "Europe/Athens"})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    posts = out["posts"]
+    by_dest: dict = {}
+    for p in posts:
+        by_dest.setdefault(p["connection_id"], []).append(p)
+    # meta variants -> the Page and Instagram; the LinkedIn one -> LinkedIn only; TikTok has nowhere to go
+    assert sorted((p["connection_id"], p["caption"]) for p in posts) == sorted([
+        ("meta:111", "Meta A"), ("meta:111", "Meta B"), ("instagram:1784", "Meta A"),
+        ("instagram:1784", "Meta B"), ("linkedin:urn:li:organization:9", "LinkedIn A")])
+    assert out["summary"]["skipped"] == [{"variant": 3, "network": "tiktok", "reason": "no_destination"}]
+    assert out["summary"]["count"] == 5 and out["summary"]["timezone"] == "Europe/Athens"
+    assert {p["status"] for p in posts} == {"scheduled"} and len({p["group_id"] for p in posts}) == 1
+    now = datetime.now(timezone.utc)
+    for seq in by_dest.values():
+        ts = sorted(_when(p) for p in seq)
+        assert ts[0] - now >= timedelta(minutes=14)
+        assert all((b - a).total_seconds() >= slots.SPACING_S for a, b in zip(ts, ts[1:]))
+        for t in ts:
+            assert 9 <= t.astimezone(ZoneInfo("Europe/Athens")).hour < 21
+    # the destinations don't all fire on the same minute
+    assert len({min(_when(p) for p in seq) for seq in by_dest.values()}) == len(by_dest)
+    # nothing goes out early (only Facebook posts are handed to Facebook's own scheduler)
+    due = {p["id"] for p in scheduler.due_posts()}
+    assert not due & {p["id"] for p in posts if p["platform"] != "meta"}
+    # a second batch never lands within the spacing of the first on the same destination
+    r2 = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:1], "timezone": "Europe/Athens"})
+    taken = [_when(p) for p in posts if p["connection_id"] == "meta:111"]
+    for p in r2.json()["posts"]:
+        if p["connection_id"] == "meta:111":
+            assert all(abs((_when(p) - t).total_seconds()) >= slots.SPACING_S for t in taken)
+
+
+def test_publish_all_undo_cancels_the_batch_and_frees_the_publishes(env):
+    from adpilot.publish import scheduler
+
+    app, admin, owner, aid = env
+    _brand(owner, "acme")                                 # free plan: 3 publishes
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:2]}).json()
+    assert len(out["posts"]) == 2 and scheduler.committed_publishes(aid) == 2
+    r = owner.delete(f"/publish/groups/{out['group_id']}")
+    assert r.status_code == 200 and r.json()["canceled"] == 2
+    assert scheduler.committed_publishes(aid) == 0
+    assert owner.get("/publish/posts").json()["posts"] == []
+    assert owner.delete(f"/publish/groups/{out['group_id']}").status_code == 404
+    assert owner.delete("/publish/groups/../x").status_code == 404
+
+
+def test_publish_all_without_a_connected_account_asks_to_connect(env):
+    from adpilot.publish import connections
+
+    app, admin, owner, aid = env
+    _brand(owner, "acme")
+    connections.delete_by_id("meta:111", aid)
+    connections.invalidate()
+    r = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:1]})
+    assert r.status_code == 409 and r.json()["code"] == "no_destination_connected"
+    assert owner.post("/publish/all", json={"brand": "nope", "variants": _variants()[:1]}).status_code == 404
+
+
+def test_publish_all_respects_client_approval(env):
+    from adpilot import approvals
+
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme")
+    owner.post("/agency/clients", json={"name": "Acme", "brands": ["acme"], "requireApproval": True})
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:2]}).json()
+    assert out["held_for_approval"] is True and {p["status"] for p in out["posts"]} == {"awaiting_approval"}
+    assert approvals.get(aid, out["approval_id"])["status"] == "pending"
+    assert owner.delete(f"/publish/groups/{out['group_id']}").json()["canceled"] == 2
+    assert approvals.get(aid, out["approval_id"])["status"] == "canceled"
+
+
+def test_publish_all_on_a_small_plan_schedules_what_it_covers(env):
+    app, admin, owner, aid = env
+    _brand(owner, "acme")                                 # free plan: 3 publishes
+    _connect_more(aid)
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()}).json()
+    assert out["summary"]["count"] == 3 and out["summary"]["limited_by_quota"] == 2
+    # every destination got its first post before any got a second
+    assert len({p["connection_id"] for p in out["posts"]}) == 3
+    r = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:1]})
+    assert r.status_code == 402 and r.headers["X-AdPilot-Code"] == "quota_exceeded"
+
+
+def test_publish_all_is_idempotent_with_a_key(env):
+    app, admin, owner, aid = env
+    _brand(owner, "acme")
+    body = {"brand": "acme", "variants": _variants()[:2], "idempotency_key": "batch-1"}
+    one, two = owner.post("/publish/all", json=body).json(), owner.post("/publish/all", json=body).json()
+    assert [p["id"] for p in one["posts"]] == [p["id"] for p in two["posts"]]
+    assert one["group_id"] == two["group_id"] and len(owner.get("/publish/posts").json()["posts"]) == 2
+
