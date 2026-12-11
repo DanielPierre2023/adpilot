@@ -11,8 +11,9 @@
 * ``POST /intel/product-lock``            — one image that keeps the real product
   (cut-out + AI scene, or a reference edit checked for product drift). Charged as
   image credits only for the AI images actually made (editor).
-* ``GET  /intel/router``                  — image routing table, which providers have
-  a key (never the keys) and per-task estimates (viewer+).
+* ``GET  /intel/router``                  — image routing table per task (viewer+): neutral
+  engine ids for tenants; providers, key status (never the keys) and prices for a
+  platform admin.
 * ``GET  /intel/llm-usage``               — this account's booked LLM tokens/cost for a
   month (viewer+).
 
@@ -302,8 +303,13 @@ def product_lock(req: ProductLockRequest, _r=Depends(require_role("editor")),
 # --------------------------------------------------------------------------- #
 @router.get("/intel/router")
 def router_info(_r=Depends(require_role("viewer"))):
+    """Image routing per task. A platform admin sees the house providers, which have a
+    key and their prices; everyone else sees neutral engine ids (i1..i5) only."""
+    from ..auth import is_platform_admin
     from ..providers import router as R
 
+    if not is_platform_admin(_r):
+        return R.describe_public()
     d = R.describe()
     d["estimates"] = {t: {q: R.estimate(t, q) for q in ("low", "medium", "high")} for t in R.TASKS}
     return d

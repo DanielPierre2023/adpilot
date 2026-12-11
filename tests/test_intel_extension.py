@@ -78,6 +78,23 @@ rec.panels[0].render(host).then(()=>{
     assert "<b>Drafts</b>" in res["html"]          # a task's label, not its internal id
 
 
+def test_settings_panel_shows_engine_names_without_key_status_to_tenants(tmp_path):
+    """The tenant view of /intel/router has engine ids and no key status: the panel
+    names the engines and shows no key pills."""
+    res = _run(tmp_path, r"""
+window.AdPilot.api=async(path)=>{ if(path==='/intel/router') return {routes:{typography:['i4','i1'],draft:['i9<b>']}};
+  throw new Error('nope'); };
+const host=document.createElement('div');
+rec.panels[0].render(host).then(()=>{
+  const tbl=host.children[0]; const html=tbl.children.map(r=>r.innerHTML).join('');
+  process.stdout.write(JSON.stringify({html}));
+});
+""")
+    assert "Lettering picture engine" in res["html"]
+    assert "intel.keyOn" not in res["html"] and "key set" not in res["html"] and "no key" not in res["html"]
+    assert "i9&lt;b&gt;" in res["html"] and "<b>i9" not in res["html"]
+
+
 def test_every_routing_task_has_a_label(tmp_path):
     from adpilot.providers.router import TASKS
 

@@ -189,12 +189,30 @@ def test_product_lock_rejects_private_urls(tenants):
     assert acme.post("/intel/product-lock", json={"scene": "a table"}).status_code == 400
 
 
-def test_router_info_and_usage(tenants):
+def test_router_info_and_usage(tenants, monkeypatch):
+    import json as _json
+
+    from adpilot.api.app import app
+
     acme, _ = tenants
+    monkeypatch.setenv("FAL_KEY", "house-fal-key")
     d = acme.get("/intel/router").json()
     assert set(d["routes"]) >= {"draft", "photoreal", "typography", "vector", "edit"}
-    assert all(v is False for v in d["configured"].values())
-    assert "medium" in d["estimates"]["photoreal"]
+    # a tenant sees neutral engine ids only: no house provider names, key status or prices
+    assert d["routes"]["photoreal"] == ["i1", "i2", "i3"]
+    assert "configured" not in d and "costs" not in d
+    assert d["estimates"]["photoreal"]["medium"] == {"task": "photoreal", "quality": "medium",
+                                                     "credit_tier": "standard", "engine": "i3"}
+    raw = _json.dumps(d).lower()
+    for name in ("openai", "gemini", "fal", "ideogram", "recraft", "usd", "house-fal-key"):
+        assert name not in raw, name
+    # the operator sees the providers and which have a key (never the key itself)
+    admin = TestClient(app, base_url="https://testserver")
+    assert admin.post("/auth/login", json={"email": "admin@x.com", "password": "password1"}).status_code == 200
+    a = admin.get("/intel/router").json()
+    assert a["configured"]["fal"] is True and a["configured"]["openai"] is False
+    assert a["routes"]["photoreal"] == ["openai", "gemini", "fal"] and "usd" in a["estimates"]["draft"]["low"]
+    assert "house-fal-key" not in _json.dumps(a)
     u = acme.get("/intel/llm-usage?month=2026-12").json()
     assert u["month"] == "2026-12" and u["calls"] == 0
     assert acme.get("/intel/llm-usage?month=../x").status_code == 400

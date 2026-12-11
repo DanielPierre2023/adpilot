@@ -562,6 +562,9 @@ which has no adapter yet),
 Kling 3.0 and Seedance 2.0 on the fal.ai queue (`FAL_KEY`), Runway Gen-4.5
 (`RUNWAYML_API_SECRET`). Text-to-video, or image-to-video when scene 1 has an owned
 gallery image. The browser only sees opaque engine ids `v1..v4`.
+Image engines are `i1..i5` the same way: `GET /intel/router` gives tenants the routing
+table with those ids only (`providers.router.describe_public`); provider names, key
+status and prices are for platform admins.
 
 **Billing.** Generated footage is reserved per started 15 s block of the seconds that
 need generating, at the document's quality (`draft 25 / standard 55 / premium 130 /

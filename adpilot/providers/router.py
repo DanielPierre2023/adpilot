@@ -367,6 +367,28 @@ def run(task: str, prompt: str, width: int = 1024, height: int = 1024, *, qualit
 
 
 def describe() -> dict:
-    """Routing table with which providers have a key (never the keys)."""
+    """Routing table with which providers have a key (never the keys). Operator view:
+    tenants get :func:`describe_public`."""
     return {"routes": routes(), "configured": {p: bool(_key(p)) for p in ADAPTERS},
             "costs": COSTS}
+
+
+# Opaque engine ids shown to tenants, consistent with the studio's image engines
+# (i1 = openai, i2 = google/gemini, i3 = flux via fal); the house providers, their keys
+# and their prices stay server-side.
+ALIASES: dict[str, str] = {"openai": "i1", "gemini": "i2", "fal": "i3", "ideogram": "i4", "recraft": "i5"}
+
+
+def alias_of(provider: Optional[str]) -> str:
+    return ALIASES.get((provider or "").strip().lower(), "")
+
+
+def describe_public() -> dict:
+    """The routing table for tenants: engine aliases per task and the credit tier of
+    each quality. No provider names, key status or provider prices."""
+    out_routes = {t: [a for a in (alias_of(p) for p in order) if a] for t, order in routes().items()}
+    est = {t: {q: {"task": t, "quality": e["quality"], "credit_tier": e["credit_tier"],
+                   "engine": alias_of(e.get("provider"))}
+               for q, e in ((q, estimate(t, q)) for q in ("low", "medium", "high"))}
+           for t in TASKS}
+    return {"routes": out_routes, "estimates": est}
