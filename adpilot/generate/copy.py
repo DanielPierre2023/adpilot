@@ -65,6 +65,49 @@ def _find(vps: list[str], *needles: str) -> Optional[str]:
 # --------------------------------------------------------------------------- #
 # Offline template writer
 # --------------------------------------------------------------------------- #
+def _norm(s: str) -> str:
+    return re.sub(r"\W+", " ", (s or "").lower()).strip()
+
+
+def _covers(big: str, small: str) -> bool:
+    """True when the normalised clause ``small`` is already said by ``big``."""
+    return bool(small) and f" {small} " in f" {big} "
+
+
+def _unique_clauses(text: str) -> str:
+    """Keep each clause once: "X. X" / "X X" -> "X" (clauses split on . ! ? and on a
+    repeat of an earlier clause glued on without punctuation)."""
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", text or "").strip()) if p.strip()]
+    out: list[str] = []
+    said = ""
+    for part in parts:
+        # a clause repeated without a full stop ("X X"): split it at the repeat
+        words = part.split()
+        half = len(words) // 2
+        if len(words) % 2 == 0 and half and _norm(" ".join(words[:half])) == _norm(" ".join(words[half:])):
+            part = " ".join(words[:half])
+        k = _norm(part)
+        if not k or _covers(said, k):
+            continue
+        out.append(part if part[-1] in ".!?" else part + ".")
+        said += " " + k
+    return " ".join(out).strip()
+
+
+def _drop_lead(headline: str, text: str) -> str:
+    """``text`` without a leading repeat of ``headline``; "" when nothing else is left."""
+    words = re.findall(r"\w+", headline or "")
+    if not words:
+        return text
+    m = re.match(r"^\W*" + r"\W+".join(re.escape(w) for w in words) + r"(?:\W+|$)", text or "", re.I)
+    if not m:
+        return text
+    rest = text[m.end():].strip()
+    if len(re.findall(r"\w+", rest)) < 2:
+        return ""
+    return rest[0].upper() + rest[1:]
+
+
 def _offline_variants(brand: BrandProfile, n: int) -> list[dict]:
     vps = [v for v in (brand.value_props or []) if v] or [
         brand.tagline or brand.description or brand.name
@@ -118,14 +161,26 @@ def _offline_variants(brand: BrandProfile, n: int) -> list[dict]:
         "direct": (hook(tagline or name), f"{name} — {lead}. {support}.", lead),
     }
 
+    # A brand with one value prop (or a tagline equal to it) made every clause the same:
+    # "Acidity below 0.2% Acidity below 0.2%." Each primary text keeps a clause once and
+    # never opens with its own headline (the caption is headline + primary text).
+    extras = [support, brand.description or "", *vps, tagline]
     out: list[dict] = []
     for i in range(n):
         angle = _ANGLES[i % len(_ANGLES)]
         h, p, d = builders[angle]
+        head = clean(h)
+        body = _unique_clauses(p)
+        rest = _drop_lead(head, body)
+        if not rest or _covers(_norm(head), _norm(rest)):
+            alt = next((c for c in (clean(x) for x in extras)
+                        if c and not _covers(_norm(head), _norm(c))), "")
+            rest = alt or (f"{name} — {body}" if body and not _covers(_norm(head), _norm(f"{name} {body}"))
+                           else name)
         out.append({
             "angle": angle,
-            "headline": clean(h),
-            "primary_text": clean(p),
+            "headline": head,
+            "primary_text": clean(rest),
             "description": clean(d),
         })
     return out

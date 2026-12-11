@@ -53,3 +53,33 @@ def test_google_rsa_extra_fields():
     assert extra.get("headlines") and extra.get("descriptions")
     assert all(len(h) <= 30 for h in extra["headlines"])
     assert all(len(d) <= 90 for d in extra["descriptions"])
+
+
+def test_offline_copy_never_repeats_a_clause_or_opens_with_its_headline():
+    """Regression: a brand whose tagline equals its only value prop produced
+    'Acidity below 0.2% Acidity below 0.2%.' and captions that repeated the headline."""
+    import re
+
+    from adpilot.generate.copy import _drop_lead, _offline_variants, _unique_clauses
+    from adpilot.models import BrandProfile
+
+    assert _unique_clauses("Acidity below 0.2% Acidity below 0.2%.") == "Acidity below 0.2%."
+    assert _unique_clauses("A b. A b. C d") == "A b. C d."
+    assert _drop_lead("Acidity below 0.2%", "Acidity below 0.2%. Single-estate, traceable") == "Single-estate, traceable"
+    assert _drop_lead("Acidity below 0.2", "Acidity below 0.25 bar today") == "Acidity below 0.25 bar today"
+    assert _drop_lead("Fresh", "Fresh") == ""
+
+    def clauses(t):
+        return [re.sub(r"\W+", " ", c.lower()).strip() for c in re.split(r"(?<=[.!?])\s+|\s+—\s+", t) if c.strip()]
+
+    for vps, tag in [(["Acidity below 0.2%"], "Acidity below 0.2%"), (["Acidity below 0.2%"], ""),
+                     (["Acidity below 0.2%", "Single-estate, traceable to the tree"], "Acidity below 0.2%"),
+                     (["Acidity below 0.2%", "Cold-pressed within 4 hours"], "Single-estate olive oil")]:
+        b = BrandProfile(slug="verdana", name="Verdana", url="https://verdana.example", value_props=vps, tagline=tag)
+        for r in _offline_variants(b, 6):
+            p = r["primary_text"]
+            assert "Acidity below 0.2% Acidity" not in p and "0.2%. Acidity below 0.2%" not in p, p
+            cs = clauses(p)
+            assert len(cs) == len(set(cs)), p                          # no clause twice
+            h = re.sub(r"\W+", " ", r["headline"].lower()).strip()
+            assert not (re.sub(r"\W+", " ", p.lower()).strip() + " ").startswith(h + " "), (r["headline"], p)
