@@ -213,16 +213,21 @@ def health():
 @app.get("/readyz")
 def readyz():
     """Readiness probe (PUBLIC, no secrets): is the data store actually reachable and
-    usable? Lets an operator diagnose a store outage WITHOUT signing in — which itself
-    needs the store. ``status`` ∈ ok | unreachable | unauthorized | misconfigured |
-    function_missing | error. Returns 200 when ready, 503 otherwise."""
+    usable? ``status`` ∈ ok | unreachable | unauthorized | misconfigured |
+    function_missing | error. Returns 200 when ready, 503 otherwise. The public view is
+    deliberately minimal (no raw error text); the full detail is on the platform-admin
+    ``/diag`` endpoint and in the logs."""
     from ..store import get_store
 
     try:
         h = get_store().health()
     except Exception as e:  # e.g. CONVEX_URL unset
         h = {"backend": "unknown", "ready": False, "status": "error", "detail": type(e).__name__}
-    return JSONResponse(h, status_code=200 if h.get("ready") else 503)
+    if not h.get("ready"):
+        _log.warning("readyz: store not ready: %s", {k: v for k, v in h.items() if k != "ready"})
+    public = {"ready": bool(h.get("ready")), "status": h.get("status") or ("ok" if h.get("ready") else "error"),
+              "backend": h.get("backend")}
+    return JSONResponse(public, status_code=200 if public["ready"] else 503)
 
 
 # --------------------------------------------------------------------------- #

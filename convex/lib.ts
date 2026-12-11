@@ -1,42 +1,53 @@
 // Backend authentication for AdPilot's Convex functions.
 //
-// These functions are reachable over Convex's public HTTP API, so without a check
-// anyone who learns the deployment URL could read the whole store (API keys, user
-// password hashes, social tokens, the JWT secret). Every function now requires the
-// backend key, verified against the ADPILOT_BACKEND_KEY Convex environment
-// variable. The Python backend sends the same value as the `auth` arg.
+// These functions are reachable over Convex's public HTTP API, so every call must
+// prove it comes from the AdPilot backend: it presents the shared backend key as the
+// `auth` arg (functions) or the `x-adpilot-key` header (HTTP actions), verified here
+// against the ADPILOT_BACKEND_KEY Convex environment variable.
 //
-// Rollout (see CONVEX_SECURITY.md): until ADPILOT_BACKEND_KEY is set, calls are
-// allowed so a deploy never breaks — but the deployment is INSECURE until you set
-// it (on the Convex side AND the backend). Once set, every call must present it.
+// FAIL CLOSED. With no ADPILOT_BACKEND_KEY configured every call is rejected
+// ("server misconfigured"). The only way to run without a key is the explicit
+// developer opt-in ADPILOT_ALLOW_OPEN_STORE=1, which must never be set on a
+// production deployment. (NODE_ENV is deliberately not consulted: Convex injects
+// NODE_ENV=production everywhere, so it says nothing about operator intent.)
 //
-// Enforcement is OPT-IN through a single, dedicated, operator-controlled switch.
-// We deliberately do NOT key enforcement off NODE_ENV or a general ADPILOT_ENV
-// marker: Convex injects NODE_ENV=production into every production deployment, so
-// using it as a trigger silently fails EVERY call closed the moment you deploy —
-// even when you have intentionally not set a key yet. That is a footgun, not a
-// security control. Turning the store's auth on must be a deliberate choice, made
-// by either (a) setting ADPILOT_BACKEND_KEY, or (b) setting
-// ADPILOT_ENFORCE_BACKEND_KEY=1 to lock the door before any key is issued.
-export function assertBackend(auth: string | undefined): void {
-  const expected = process.env.ADPILOT_BACKEND_KEY;
-  if (expected) {
-    // A key is configured → enforce it. Every call must present the matching key.
-    if (!auth || auth !== expected) {
-      throw new Error("unauthorized: missing or bad backend key");
-    }
-    return;
+// Rollout: set the SAME random value on Convex (`npx convex env set
+// ADPILOT_BACKEND_KEY <value>`) and on the container (`wrangler secret put
+// ADPILOT_BACKEND_KEY`). See CONVEX_SECURITY.md and deploy/cloudflare/README.md.
+
+/** Constant-time string comparison (no early exit on the first differing byte). */
+export function constantTimeEqual(a: string, b: string): boolean {
+  const ea = new TextEncoder().encode(a);
+  const eb = new TextEncoder().encode(b);
+  const n = Math.max(ea.length, eb.length);
+  let diff = ea.length ^ eb.length;
+  for (let i = 0; i < n; i++) {
+    diff |= (ea[i] ?? 0) ^ (eb[i] ?? 0);
   }
-  // No key configured.
-  if (process.env.ADPILOT_ENFORCE_BACKEND_KEY === "1") {
-    // The operator explicitly demanded enforcement but set no key → fail closed
-    // loudly so the misconfiguration is obvious, rather than running open.
+  return diff === 0;
+}
+
+export type BackendAuthResult = "ok" | "unauthorized" | "misconfigured";
+
+/** Classify a presented backend key without throwing (used by HTTP actions). */
+export function checkBackendKey(auth: string | null | undefined): BackendAuthResult {
+  const expected = process.env.ADPILOT_BACKEND_KEY;
+  if (!expected) {
+    // No key configured: closed unless a developer explicitly opted into an open store.
+    return process.env.ADPILOT_ALLOW_OPEN_STORE === "1" ? "ok" : "misconfigured";
+  }
+  if (!auth || !constantTimeEqual(auth, expected)) return "unauthorized";
+  return "ok";
+}
+
+export function assertBackend(auth: string | undefined): void {
+  const r = checkBackendKey(auth);
+  if (r === "misconfigured") {
     throw new Error("server misconfigured: ADPILOT_BACKEND_KEY is not set");
   }
-  // No key, no explicit enforcement → allow (fail open). The store is readable to
-  // anyone who knows the deployment URL until you set ADPILOT_BACKEND_KEY on BOTH
-  // Convex and the backend. See CONVEX_SECURITY.md.
-  return;
+  if (r === "unauthorized") {
+    throw new Error("unauthorized: missing or bad backend key");
+  }
 }
 
 // Keep at most this many ad-set history rows per brand (prevents unbounded growth,

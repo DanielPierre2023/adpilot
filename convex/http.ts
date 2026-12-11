@@ -1,5 +1,6 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
+import { checkBackendKey } from "./lib";
 
 // Durable storage for generated ad images, backed by Convex file storage.
 //
@@ -13,21 +14,24 @@ import { httpAction } from "./_generated/server";
 // to the browser through its own /gallery/<id> path, fetching the bytes from /getImage.
 // The browser never sees this backend, so the storage layer stays hidden.
 //
-// Auth mirrors lib.ts::assertBackend: open until ADPILOT_BACKEND_KEY is set, enforced
-// (x-adpilot-key header must match) once it is.
+// Auth mirrors lib.ts::assertBackend and FAILS CLOSED: the x-adpilot-key header must
+// match ADPILOT_BACKEND_KEY (constant-time). With no key configured every request is
+// refused (503) unless ADPILOT_ALLOW_OPEN_STORE=1 is set for local development.
 const http = httpRouter();
 
-function authorized(request: Request): boolean {
-  const key = process.env.ADPILOT_BACKEND_KEY;
-  if (!key) return true; // fail open until a key is configured (see CONVEX_SECURITY.md)
-  return request.headers.get("x-adpilot-key") === key;
+function denied(request: Request): Response | null {
+  const r = checkBackendKey(request.headers.get("x-adpilot-key"));
+  if (r === "ok") return null;
+  if (r === "misconfigured") return new Response("server misconfigured", { status: 503 });
+  return new Response("unauthorized", { status: 401 });
 }
 
 http.route({
   path: "/storeImage",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
-    if (!authorized(request)) return new Response("unauthorized", { status: 401 });
+    const no = denied(request);
+    if (no) return no;
     const blob = await request.blob();
     if (!blob || blob.size === 0) return new Response("empty body", { status: 400 });
     const id = await ctx.storage.store(blob);
@@ -42,7 +46,8 @@ http.route({
   path: "/getImage",
   method: "GET",
   handler: httpAction(async (ctx, request) => {
-    if (!authorized(request)) return new Response("unauthorized", { status: 401 });
+    const no = denied(request);
+    if (no) return no;
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return new Response("missing id", { status: 400 });
     let blob: Blob | null = null;

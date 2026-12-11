@@ -55,7 +55,8 @@ class ConvexStore(Store):
         # verify it against their ADPILOT_BACKEND_KEY env var (see CONVEX_SECURITY.md).
         # Env-only on purpose: reading it from the store would be circular.
         self.backend_key = os.environ.get("ADPILOT_BACKEND_KEY", "")
-        self._client = httpx.Client(timeout=30.0)
+        # Bounded timeouts: a slow Convex must not pin a worker thread for long.
+        self._client = httpx.Client(timeout=httpx.Timeout(10.0, connect=5.0))
         # Fail-fast signal: a Convex deployment URL is "<name>.convex.cloud" (one label
         # before convex.cloud). An extra label (e.g. a region segment) will not resolve
         # and every call will fail — log it loudly at construction so it's obvious in the
@@ -114,6 +115,12 @@ class ConvexStore(Store):
         out = {"backend": "convex", "ready": False,
                "url_configured": bool(self.url),
                "backend_key_configured": bool(self.backend_key)}
+        if not self.backend_key:
+            # The Convex functions fail closed without the shared key, and running
+            # against an open store would be worse: never report ready without it.
+            out.update(status="misconfigured",
+                       message="ADPILOT_BACKEND_KEY is not set on the backend")
+            return out
         try:
             self._query("settings:getSetting", {"key": "__healthcheck__"})
             out.update(ready=True, status="ok")
@@ -150,7 +157,8 @@ class ConvexStore(Store):
         if self.backend_key:
             headers["x-adpilot-key"] = self.backend_key
         try:
-            r = self._client.post(f"{site}/storeImage", content=data, headers=headers, timeout=30.0)
+            r = self._client.post(f"{site}/storeImage", content=data, headers=headers,
+                                  timeout=httpx.Timeout(30.0, connect=5.0))
             if r.status_code != 200:
                 return None
             if not r.headers.get("content-type", "").startswith("application/json"):
@@ -169,7 +177,8 @@ class ConvexStore(Store):
         if self.backend_key:
             headers["x-adpilot-key"] = self.backend_key
         try:
-            r = self._client.get(f"{site}/getImage", params={"id": image_id}, headers=headers, timeout=30.0)
+            r = self._client.get(f"{site}/getImage", params={"id": image_id}, headers=headers,
+                                 timeout=httpx.Timeout(30.0, connect=5.0))
             if r.status_code != 200:
                 return None
             return r.content or None

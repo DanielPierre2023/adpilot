@@ -17,14 +17,14 @@ runs the functions. No Convex deployment, login, or network beyond npm is requir
 
 ## What `backend_auth.test.ts` guards
 
-The backend-key guard (`convex/lib.ts :: assertBackend`). Convex injects
-`NODE_ENV=production` into every production deployment; an earlier version treated that
-as an enforcement trigger, so with no `ADPILOT_BACKEND_KEY` set **every** public gateway
-threw `server misconfigured` and signup/login/admin 500'd platform-wide. The suite proves:
+The backend-key guard (`convex/lib.ts :: assertBackend`, and `checkBackendKey` used by
+the HTTP actions in `convex/http.ts`). The store **fails closed**:
 
-- production env + no key + no explicit enforce flag → **fails open** (signup path works);
-- a configured key → enforced (matching auth ok; wrong/missing auth rejected);
-- `ADPILOT_ENFORCE_BACKEND_KEY=1` with no key → fails closed loudly (deliberate lockdown).
+- no `ADPILOT_BACKEND_KEY` → every gateway refuses (`server misconfigured`), whatever
+  `NODE_ENV` says; the HTTP actions answer 503;
+- a configured key → enforced in constant time (matching auth ok; wrong, prefix-only or
+  missing auth rejected);
+- `ADPILOT_ALLOW_OPEN_STORE=1` with no key → open store, for local development only.
 
 > `convex deploy` ignores `*.test.ts` and the harness lives under `tests/`, so none of
 > this is bundled or shipped to Convex.

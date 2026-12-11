@@ -16,11 +16,11 @@ sends that key as the `auth` arg on every call. Verified against the
 The ad-set history is also bounded (`ADSET_HISTORY_PER_BRAND = 50`) to stop the
 unbounded row growth that `saveAdset` caused.
 
-## Zero-downtime rollout
+## Rollout (the store FAILS CLOSED)
 
-`assertBackend` **allows calls while `ADPILOT_BACKEND_KEY` is unset**, so deploying
-the new functions never breaks the running app. The deployment is **INSECURE until
-you set the key on both sides.** Do this immediately after deploy:
+`assertBackend` and the HTTP actions in `convex/http.ts` **refuse every call while
+`ADPILOT_BACKEND_KEY` is unset on Convex** (`server misconfigured`, HTTP 503 on the
+HTTP actions). Set the key on both sides as part of the deploy:
 
 1. **Generate a key** (any long random string):
    ```
@@ -30,38 +30,35 @@ you set the key on both sides.** Do this immediately after deploy:
    ```
    npx convex env set ADPILOT_BACKEND_KEY <the-key>
    ```
-3. **Set the same value on the backend** (Cloudflare Worker/container env, and
-   `.env` for local): `ADPILOT_BACKEND_KEY=<the-key>`. Redeploy the backend.
+3. **Set the same value on the container** (Cloudflare Worker secret, passed into the
+   container by `deploy/cloudflare/worker/index.ts`), and in `.env` for local runs:
+   ```
+   cd deploy/cloudflare && npx wrangler secret put ADPILOT_BACKEND_KEY
+   ```
+   Redeploy (`npx wrangler deploy`). `GET /readyz` reports `ready:false`
+   (`status: misconfigured`, HTTP 503) until the backend has the key.
 4. **Verify it's enforced** — from a machine that is NOT your backend:
    ```
    curl -s -X POST "$CONVEX_URL/api/query" \
      -H 'content-type: application/json' \
      -d '{"path":"settings:listSettings","args":{},"format":"json"}'
    ```
-   Before step 2–3 this returns your settings (bad). After, it returns
-   `{"status":"error", ... "unauthorized: missing or bad backend key"}` (good).
+   This must return an error (`unauthorized` or `server misconfigured`), never data.
 
-Keep `ADPILOT_BACKEND_KEY` secret and rotate it the same way (set the new value on
+Keys are compared in constant time. Rotate the key the same way (set the new value on
 Convex and the backend together).
 
-## Enforcement is opt-in (and why)
-
-`assertBackend` turns auth on **only** when you deliberately ask for it:
+## States
 
 | State | Behaviour |
 |-------|-----------|
 | `ADPILOT_BACKEND_KEY` set | Enforced — every call must present the matching key. |
-| No key, `ADPILOT_ENFORCE_BACKEND_KEY=1` | Fail closed loudly (`server misconfigured`) — "lock the door before a key is issued". |
-| No key, no enforce flag | Fail open (allow). Insecure until you set the key. |
+| No key | **Fail closed** — every call is refused (`server misconfigured`). |
+| No key, `ADPILOT_ALLOW_OPEN_STORE=1` | Open store. Local development only; never set this on a deployment. |
 
-It does **not** key enforcement off `NODE_ENV` or a general `ADPILOT_ENV=production`
-marker. Convex injects `NODE_ENV=production` into every production deployment
-automatically, so an earlier version that treated it as an enforcement trigger
-silently failed **every** function call closed the moment the app was deployed to
-production with no key set — surfacing as `server misconfigured: ADPILOT_BACKEND_KEY
-is not set` on signup, login and admin. Platform-injected variables are not a
-security decision; enforcement is driven only by the operator-controlled switches
-above.
+Enforcement is not keyed off `NODE_ENV`: Convex injects `NODE_ENV=production` into every
+deployment, so it carries no operator intent. The former `ADPILOT_ENFORCE_BACKEND_KEY`
+switch is no longer needed (closed is the default) and is ignored.
 
 ## Why not Convex's own auth / an HTTP action?
 
