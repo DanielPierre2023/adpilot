@@ -64,6 +64,7 @@ class LinkedInConnector(OAuth2Connector):
     api_hosts = ("api.linkedin.com", "www.linkedin.com")
     upload_domains = ("linkedin.com", "licdn.com")
     refresh_margin_s = 3 * 24 * 3600
+    short_label = "LI"
     glyph = "in"
     brand_color = "#0A66C2"
     target_label = "Company page"

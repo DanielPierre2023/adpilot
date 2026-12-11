@@ -375,3 +375,37 @@ def test_publish_all_presets_all_and_routes_each_variant_to_its_network(tmp_path
     assert res["jobs"] == [["FB", ["meta:1"]], ["LI", ["linkedin:9"]], ["FB2", ["meta:1"]]]
     assert any("publishing limit" in e for e in res["sheetError"])
     assert res["singleHasAllBox"] is False
+
+
+@needs_node
+def test_destination_badges_come_from_the_connector_registry(tmp_path):
+    """Regression: chips used `platform === 'instagram' ? 'IG' : 'FB'`, so a LinkedIn or
+    TikTok destination was labelled FB. Every network now gets its registry badge."""
+    from adpilot.publish.base import network_labels
+
+    labels = network_labels()
+    res = _node(tmp_path, f"""
+global.window={{AdPilot:{{i18n:{{add:()=>{{}}}}, t:k=>k}}}};
+require({json.dumps(str(EXT))});
+const u=window.AdPilotPublish.util, L={json.dumps(labels)};
+process.stdout.write(JSON.stringify({{
+  all:Object.fromEntries(Object.keys(L).map(p=>[p,u.netInfo(p,L)])),
+  fromDest:u.netInfo('mastodon',{{}},{{network_short:'MA',network_label:'Mastodon',brand_color:'#563ACC'}}),
+  unknown:u.netInfo('newnet',{{}}),
+  badColor:u.netInfo('x',{{x:{{short:'X',label:'X',brand_color:'red;background:url(x)'}}}},{{brand_color:'#000000'}}),
+  proto:u.netInfo('__proto__',L),
+}}));
+""")
+    assert set(labels) >= {"meta", "instagram", "linkedin", "tiktok", "x", "youtube", "pinterest",
+                           "threads", "google_business"}
+    for p, info in res["all"].items():
+        assert info["short"] == labels[p]["short"] and info["label"] == labels[p]["label"], p
+    shorts = [i["short"] for i in res["all"].values()]
+    assert len(set(shorts)) == len(shorts)                         # every network distinguishable
+    assert res["all"]["linkedin"]["short"] == "LI" and res["all"]["tiktok"]["short"] == "TT"
+    assert res["all"]["meta"]["short"] == "FB" and res["all"]["instagram"]["short"] == "IG"
+    assert res["fromDest"] == {"short": "MA", "label": "Mastodon", "color": "#563ACC"}
+    assert res["unknown"]["short"] == "NE"
+    assert res["badColor"]["color"] == "#000000"                    # only #rrggbb reaches a style
+    assert res["proto"]["short"] == "__"
+

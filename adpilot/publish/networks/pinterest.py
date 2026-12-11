@@ -48,6 +48,7 @@ class PinterestConnector(OAuth2Connector):
     upload_domains = ("pinterest-media-upload.s3-accelerate.amazonaws.com",)
     refresh_margin_s = 2 * 24 * 3600
     max_targets = 50
+    short_label = "PIN"
     glyph = "P"
     brand_color = "#E60023"
     target_label = "Board"

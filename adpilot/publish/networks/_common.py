@@ -222,8 +222,6 @@ class OAuth2Connector(NetworkConnector):
     refresh_margin_s: int = 600           # refresh when the token has less than this left
 
     # UI metadata (served by describe(); the publish sheet and connect list use it)
-    glyph: str = ""                       # 1-2 characters for a badge
-    brand_color: str = "#334155"
     target_label: str = "Account"
     docs_url: str = ""
 
@@ -243,7 +241,7 @@ class OAuth2Connector(NetworkConnector):
     def describe(self) -> dict:
         d = super().describe()
         req = self.media_requirements() or {}
-        d.update({"glyph": self.glyph, "brand_color": self.brand_color, "target_label": self.target_label,
+        d.update({"target_label": self.target_label,
                   "docs_url": self.docs_url, "caption_max": req.get("caption_max"),
                   "formats": list(req.get("formats") or []),
                   "media_required": bool(req.get("media_required")),

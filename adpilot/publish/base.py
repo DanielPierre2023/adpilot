@@ -119,6 +119,10 @@ class NetworkConnector(ABC):
     scopes: tuple = ()
     supports: dict = {}
     uses_pkce: bool = False
+    # UI metadata (served by describe() and GET /publish/specs; chips and badges use it)
+    short_label: str = ""                 # 2-3 letter badge, e.g. "FB", "IG", "LI"
+    glyph: str = ""                       # 1-2 characters for an icon badge
+    brand_color: str = "#334155"
 
     # -- configuration --------------------------------------------------- #
     def is_configured(self) -> bool:
@@ -171,7 +175,21 @@ class NetworkConnector(ABC):
         """Public description for the UI (no secrets)."""
         sup = {k: bool((self.supports or {}).get(k)) for k in SUPPORT_KEYS}
         return {"name": self.name, "display": self.display or self.name, "supports": sup,
-                "configured": bool(self.is_configured()), "pkce": bool(self.uses_pkce)}
+                "configured": bool(self.is_configured()), "pkce": bool(self.uses_pkce),
+                **ui_meta(self)}
+
+
+def ui_meta(c: "NetworkConnector") -> dict:
+    """Label, short label, glyph and colour of a network, for chips and badges."""
+    label = c.display or c.name
+    short = (c.short_label or "").strip() or label[:2].upper()
+    return {"label": label, "short": short[:4], "glyph": (c.glyph or short[:1])[:2],
+            "brand_color": c.brand_color or "#334155"}
+
+
+def network_labels() -> dict:
+    """``{network: {label, short, glyph, brand_color}}`` for every registered connector."""
+    return {c.name: ui_meta(c) for c in all_connectors()}
 
 
 # --------------------------------------------------------------------------- #

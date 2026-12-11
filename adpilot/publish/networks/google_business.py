@@ -42,6 +42,7 @@ class GoogleBusinessConnector(GoogleConnector):
     api_hosts = ("mybusinessaccountmanagement.googleapis.com", "mybusinessbusinessinformation.googleapis.com",
                  "mybusiness.googleapis.com", "oauth2.googleapis.com")
     max_targets = 50
+    short_label = "GBP"
     glyph = "G"
     brand_color = "#1A73E8"
     target_label = "Business location"

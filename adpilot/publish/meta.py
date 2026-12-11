@@ -86,6 +86,9 @@ def _items(payload: PostPayload) -> list[dict]:
 class MetaConnector(NetworkConnector):
     name = "meta"
     display = "Facebook"
+    short_label = "FB"
+    glyph = "f"
+    brand_color = "#1877F2"
     scopes = REQUIRED_SCOPES
     supports = {"organic_image": True, "organic_video": True, "carousel": True, "story": False,
                 "reel": False, "paid": True}
@@ -320,6 +323,9 @@ class InstagramConnector(NetworkConnector):
     """Instagram professional accounts through the Page token (Facebook Login)."""
     name = "instagram"
     display = "Instagram"
+    short_label = "IG"
+    glyph = "◎"
+    brand_color = "#C13584"
     scopes = REQUIRED_SCOPES
     supports = {"organic_image": True, "organic_video": True, "carousel": True, "story": True,
                 "reel": True, "paid": False}

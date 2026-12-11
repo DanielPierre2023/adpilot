@@ -461,8 +461,11 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 - `_common.Http` is pinned to each network's API hosts.
 - `NetworkError.kind` is one of auth, permission, rate, transient, permanent or
   pending.
-- `describe()` adds UI metadata: `glyph`, `brand_color`, `target_label`,
-  `caption_max`, `formats`.
+- `describe()` adds UI metadata: `label`, `short` (badge text, e.g. `LI`), `glyph`,
+  `brand_color` (every connector, from `base.ui_meta`), and for these networks
+  `target_label`, `caption_max`, `formats`. `base.network_labels()` is served as
+  `labels` by `GET /publish/specs`, and each destination carries `network_short` /
+  `brand_color`; the studio's destination chips use them, never a hard-coded guess.
 - `_media.load` reads own media only through a verified signed URL and fetches
   external media through netguard.
 - `tokens.ensure_fresh` refreshes tokens near expiry, under a per-connection lock.

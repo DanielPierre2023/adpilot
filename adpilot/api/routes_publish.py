@@ -757,6 +757,10 @@ def _dest_view(c: dict) -> dict:
     pub = _conn.public(c) or {}
     conn = base.get(c.get("platform") or "")
     pub["network_label"] = _specs.spec(c.get("platform") or "").get("label")
+    meta = base.ui_meta(conn) if conn else {}
+    pub["network_short"] = meta.get("short") or (c.get("platform") or "")[:2].upper()
+    pub["network_glyph"] = meta.get("glyph") or ""
+    pub["brand_color"] = meta.get("brand_color") or ""
     pub["supports"] = conn.describe()["supports"] if conn else {}
     pub["usable"] = bool(c.get("token")) and c.get("status") != "needs_reconnect"
     return pub
@@ -776,7 +780,10 @@ def publish_destinations(brand: Optional[str] = None, _r=Depends(require_role("v
 
 @router.get("/publish/specs")
 def publish_specs(_r=Depends(require_role("viewer"))):
-    return {"networks": _specs.public_specs(), "formats": list(_specs.FORMATS)}
+    from ..publish import base
+
+    return {"networks": _specs.public_specs(), "formats": list(_specs.FORMATS),
+            "labels": base.network_labels()}
 
 
 @router.get("/publish/status")

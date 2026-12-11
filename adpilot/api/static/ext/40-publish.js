@@ -262,8 +262,19 @@
     return 'ui-' + Array.prototype.map.call(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
   }
 
+  // A network's badge from the connector registry (GET /publish/specs -> labels, or a
+  // destination's network_short/network_label): never a hard-coded FB/IG guess.
+  function netInfo(platform, labels, d) {
+    var p = String(platform || '').toLowerCase();
+    var m = (labels && Object.prototype.hasOwnProperty.call(labels, p) && labels[p]) || {};
+    var short = m.short || (d && d.network_short) || (p === 'facebook' ? 'FB' : p.slice(0, 2).toUpperCase()) || '?';
+    var label = m.label || (d && d.network_label) || platform || '';
+    var color = [m.brand_color, d && d.brand_color].filter(function (c) { return /^#[0-9A-Fa-f]{6}$/.test(c || ''); })[0] || '';
+    return { short: String(short).slice(0, 4), label: String(label), color: color };
+  }
+
   var util = { zonedToUtc: zonedToUtc, utcToZoned: utcToZoned, mediaPath: mediaPath,
-    fromVariant: fromVariant, countHashtags: countHashtags, keys: function () { return L; } };
+    fromVariant: fromVariant, countHashtags: countHashtags, netInfo: netInfo, keys: function () { return L; } };
 
   if (typeof document === 'undefined' || !document.createElement) {
     W.AdPilotPublish = Object.freeze({ util: util });
@@ -297,12 +308,19 @@
     if (state.brand) return state.brand;
     try { /* global current */ return typeof current !== 'undefined' ? current : null; } catch (_) { return null; }
   }
-  var state = { brand: null, specs: null };
+  var state = { brand: null, specs: null, labels: {} };
   if (AP.on) AP.on('brand:changed', function (b) { state.brand = b || null; });
   function specs() {
     if (state.specs) return Promise.resolve(state.specs);
-    return api('/publish/specs', { quiet: true }).then(function (r) { state.specs = (r && r.networks) || {}; return state.specs; },
-      function () { return {}; });
+    return api('/publish/specs', { quiet: true }).then(function (r) {
+      state.specs = (r && r.networks) || {}; state.labels = (r && r.labels) || {}; return state.specs;
+    }, function () { return {}; });
+  }
+  function netBadge(platform, d) {
+    var n = netInfo(platform, state.labels, d);
+    var b = h('span', { cls: 'appub-net', text: n.short, title: n.label, 'aria-label': n.label });
+    if (n.color && b.style && b.style.setProperty) b.style.setProperty('box-shadow', 'inset 3px 0 0 ' + n.color);
+    return b;
   }
 
   var css = '' +
@@ -485,7 +503,7 @@
         cb.checked = !!st.picked[d.id];
         cb.addEventListener('change', function () { st.picked[d.id] = cb.checked; renderLeft(); renderRight(); schedulePreview(); });
         var row = h('label', { cls: 'appub-dest' + (d.usable ? '' : ' off') }, [cb,
-          h('span', { cls: 'appub-net', text: d.platform === 'instagram' ? 'IG' : 'FB' }),
+          netBadge(d.platform, d),
           h('span', { cls: 'nm', text: d.name || d.username || d.target || d.id })]);
         if (!d.usable) {
           row.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.reconnect'), onclick: function (e) { e.preventDefault(); startConnect(); } }));
@@ -791,7 +809,8 @@
     var q = '/publish/posts?start=' + encodeURIComponent(r[0].toISOString()) + '&end=' + encodeURIComponent(r[1].toISOString());
     if (calendar.scope === 'brand' && b && b.slug) q += '&brand=' + encodeURIComponent(b.slug);
     if (calendar.status) q += '&status=' + encodeURIComponent(calendar.status);
-    api(q, { quiet: true }).then(function (res) {
+    Promise.all([api(q, { quiet: true }), specs()]).then(function (all) {
+      var res = all[0];
       var posts = ((res && res.posts) || []).slice().sort(function (a, c) { return String(postTime(a)).localeCompare(String(postTime(c))); });
       var any = false;
       posts.forEach(function (p) {
@@ -813,7 +832,7 @@
     var c = h('div', { role: 'button', tabindex: '0', cls: 'appub-chip ' + (p.status || ''), draggable: movable ? 'true' : null,
       title: t('pub.status.' + p.status) + ' · ' + (p.target_name || p.platform || '') },
       [h('span', { cls: 'tm', text: when.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }),
-        h('span', { cls: 'appub-net', text: p.platform === 'instagram' ? 'IG' : 'FB' }),
+        netBadge(p.platform),
         h('span', { cls: 'tx', text: p.caption || p.target_name || '' })]);
     c.addEventListener('click', function () { openPost(p); });
     c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPost(p); } });
@@ -916,6 +935,9 @@
     Promise.all([api('/publish/connections', { quiet: true }), api('/brands', { quiet: true }).catch(function () { return []; })])
       .then(function (res) {
         var conns = (res[0] && res[0].connections) || [];
+        ((res[0] && res[0].networks) || []).forEach(function (n) {
+          if (n && n.name) { state.labels = state.labels || {}; state.labels[n.name] = state.labels[n.name] || n; }
+        });
         var brands = Array.isArray(res[1]) ? res[1] : [];
         if (!conns.length) list.appendChild(h('div', { cls: 'appub-note', text: t('pub.noConn') }));
         conns.forEach(function (c) { list.appendChild(connRow(c, brands, host)); });
@@ -923,7 +945,7 @@
   }
   function connRow(c, brands, host) {
     var stName = c.connected ? (c.status || 'connected') : 'needs_reconnect';
-    var top = h('div', { cls: 'top' }, [h('span', { cls: 'appub-net', text: c.platform === 'instagram' ? 'IG' : 'FB' }),
+    var top = h('div', { cls: 'top' }, [netBadge(c.platform, c),
       h('span', { cls: 'nm', text: (c.name || c.username || c.target || c.id) + (c.username && c.name && c.username !== c.name ? ' · @' + c.username : '') }),
       statusPill(stName, 'pub.conn.')]);
     if (c.primary) top.appendChild(h('span', { cls: 'pillx', text: t('pub.default') }));

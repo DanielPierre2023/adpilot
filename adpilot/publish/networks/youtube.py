@@ -48,6 +48,7 @@ class YouTubeConnector(GoogleConnector):
                 "reel": True, "paid": False}
     api_hosts = ("www.googleapis.com", "oauth2.googleapis.com", "youtube.googleapis.com")
     upload_domains = ("googleapis.com",)
+    short_label = "YT"
     glyph = "▶"
     brand_color = "#FF0000"
     target_label = "Channel"

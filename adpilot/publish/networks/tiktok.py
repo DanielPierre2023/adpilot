@@ -92,6 +92,7 @@ class TikTokConnector(OAuth2Connector):
     api_hosts = ("open.tiktokapis.com",)
     upload_domains = ("tiktokapis.com",)
     refresh_margin_s = 30 * 60
+    short_label = "TT"
     glyph = "♪"
     brand_color = "#000000"
     target_label = "Creator account"

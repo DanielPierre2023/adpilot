@@ -175,3 +175,14 @@ def test_publish_all_is_idempotent_with_a_key(env):
     assert [p["id"] for p in one["posts"]] == [p["id"] for p in two["posts"]]
     assert one["group_id"] == two["group_id"] and len(owner.get("/publish/posts").json()["posts"]) == 2
 
+
+def test_specs_and_destinations_carry_registry_badges(env):
+    """The studio's destination chips read these instead of guessing FB/IG."""
+    app, admin, owner, aid = env
+    _connect_more(aid)
+    labels = owner.get("/publish/specs").json()["labels"]
+    assert labels["linkedin"]["short"] == "LI" and labels["google_business"]["short"] == "GBP"
+    assert all(v["brand_color"].startswith("#") and len(v["brand_color"]) == 7 for v in labels.values())
+    dests = {d["platform"]: d for d in owner.get("/publish/destinations").json()["destinations"]}
+    assert dests["linkedin"]["network_short"] == "LI" and dests["meta"]["network_short"] == "FB"
+    assert dests["instagram"]["network_short"] == "IG"

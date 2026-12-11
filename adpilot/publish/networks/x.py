@@ -92,6 +92,7 @@ class XConnector(OAuth2Connector):
     token_auth = "basic"
     api_hosts = ("api.x.com",)
     refresh_margin_s = 10 * 60
+    short_label = "X"
     glyph = "X"
     brand_color = "#0F1419"
     target_label = "Profile"

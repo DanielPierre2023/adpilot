@@ -55,6 +55,7 @@ class ThreadsConnector(OAuth2Connector):
     scope_sep = ","
     api_hosts = ("graph.threads.com",)
     refresh_margin_s = 7 * 24 * 3600
+    short_label = "TH"
     glyph = "@"
     brand_color = "#101010"
     target_label = "Profile"
