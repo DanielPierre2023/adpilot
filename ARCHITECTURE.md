@@ -417,7 +417,7 @@ credits on a client request: every grant comes from a verified webhook event.
 | `POST /billing/portal` | `billing.plan` | Customer Portal session URL. |
 | `POST /billing/webhook` | public, `Stripe-Signature` | Verifies the signature over the raw body (`STRIPE_WEBHOOK_SECRET`, 300 s tolerance), processes each `event.id` once. |
 | `GET /billing/summary` | viewer | Plan, status, period end, meters, invoices (Stripe-hosted links). |
-| `POST /account/email/verify/start` / `confirm` | owner (`/account/*` middleware) | Email verification code (required before Free-plan generation in production). |
+| `POST /account/email/verify/start` / `confirm` | owner (`/account/*` middleware) | Email verification code (required before Free-plan generation in production when an email provider is configured). |
 | `GET /admin/api/billing` | platform admin | MRR from stored Stripe subscriptions. |
 
 `/account/plan` and `/account/topup` return the same checkout URL (or 402 with
@@ -428,6 +428,21 @@ credits on a client request: every grant comes from a verified webhook event.
 `entitlements.start_period`), `invoice.payment_failed` (past due, 7-day grace, then
 read-only), `charge.refunded` and `charge.dispute.created` (proportional claw-back of
 pack credits; a dispute also sets an admin hold).
+
+**Periods.** `invoice.paid` starts an allowance period once per (subscription,
+period start); `allowancePeriodStart` in `billing/stripe` is written only there, so
+the order Stripe delivers subscription and invoice events in doesn't matter. Annual
+plans pay for twelve monthly allowances: the first window is one month and
+`entitlements._roll_if_due` starts the next window on the first read after it ends,
+until `paidThrough` (the paid term). A subscription that ends downgrades the account
+to Free only if it is the current plan subscription, and then cancels the account's
+recurring add-on subscriptions in Stripe. Opening a plan Checkout expires the
+account's previous open plan Checkout. Billing-record updates are serialised per
+account in-process (the deployment runs one container instance).
+
+**Email verification.** Required before Free-plan generation when
+`ADPILOT_REQUIRE_EMAIL_VERIFICATION=1`, and by default in production only when an
+email provider (`RESEND_API_KEY` or `SMTP_HOST`) is configured.
 
 **Records.** Account-scoped: `billing/stripe` (customer, subscription, status),
 `stripe_subscriptions`, `stripe_payments`, `email_verification`. Platform-scoped:
