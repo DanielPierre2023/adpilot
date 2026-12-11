@@ -226,9 +226,11 @@ def domains_list(_u=Depends(require_role("owner")), aid=Depends(current_account_
 
 
 @router.post("/agency/domains")
-def domains_add(body: dict = Body(...), _u=Depends(require_role("owner")), aid=Depends(current_account_id)):
+def domains_add(request: Request, body: dict = Body(...), _u=Depends(require_role("owner")),
+                aid=Depends(current_account_id)):
+    own = {wl.request_host(request), (request.headers.get("host") or "").split(":")[0].lower()}
     try:
-        return _host_view(wl.add_host(aid, str((body or {}).get("hostname") or "")))
+        return _host_view(wl.add_host(aid, str((body or {}).get("hostname") or ""), reserved=own))
     except wl.WhiteLabelError as e:
         raise _http(e) from None
 

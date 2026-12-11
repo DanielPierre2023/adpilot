@@ -38,3 +38,16 @@ def test_restricted_member_cannot_pull_other_clients_brands(env):
     # inside its own client it can still work
     assert mem.put(f"/agency/clients/{acme['id']}", json={"notes": "ok"}).status_code == 200
 
+
+
+def test_custom_domain_cannot_be_the_apps_own_host(env, monkeypatch):
+    monkeypatch.delenv("ADPILOT_PUBLIC_ORIGIN", raising=False)
+    monkeypatch.delenv("ADPILOT_ALLOWED_ORIGINS", raising=False)
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    # claiming the host the studio itself is served on would bind every review link
+    # opened there to this agency
+    for hdrs in ({"host": "studio.adpilot-prod.io"}, {"x-forwarded-host": "studio.adpilot-prod.io"}):
+        r = owner.post("/agency/domains", json={"hostname": "studio.adpilot-prod.io"}, headers=hdrs)
+        assert r.status_code == 400, r.text
+    assert owner.post("/agency/domains", json={"hostname": "review.agency-one.com"}).status_code == 200

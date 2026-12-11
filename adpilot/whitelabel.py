@@ -211,10 +211,14 @@ def list_hosts(account_id: Optional[str]) -> list:
         return []
 
 
-def add_host(account_id: Optional[str], hostname: str) -> dict:
+def add_host(account_id: Optional[str], hostname: str, reserved=()) -> dict:
+    """``reserved``: hosts the app itself answers on (the request's own host), which
+    can never become an agency's custom domain."""
     aid = _aid(account_id)
     _require_agency(aid)
     host = clean_hostname(hostname)
+    if host in {str(r or "").strip().lower().split(":")[0] for r in reserved or ()}:
+        raise WhiteLabelError("that hostname can't be used as a custom domain")
     if len(list_hosts(aid)) >= HOST_LIMITS.get(_plan(aid), 0):
         raise WhiteLabelError("your plan's custom domain limit is reached", 402)
     s = _store()
