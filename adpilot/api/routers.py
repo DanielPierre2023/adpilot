@@ -13,6 +13,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_connect,
     routes_creatives,
     routes_intel,
+    routes_intelligence,
     routes_jobs,
     routes_media,
     routes_networks,
@@ -38,4 +39,5 @@ ROUTERS: list = [
     routes_render.router,         # /render/placements, /creatives/concepts/{id}, /creatives/{concept}/apply
     routes_studio.router,         # /studio/defaults|background|copy, /creatives/{id}/versions/{n}
     routes_ops.router,            # auth lifecycle, invites, GDPR export/erase, ops metrics, maintenance
+    routes_intelligence.router,   # /score/*, /memory/*, /shield/*, /radar/*, /expand/* (intelligence)
 ]

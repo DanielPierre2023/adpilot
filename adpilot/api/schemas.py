@@ -54,6 +54,10 @@ class GenerateRequest(AdRequest):
     # portrait, story, reel, landscape, wide, pin). None -> `formats` if given, else
     # each platform's preferred formats. One AI background is shared by all of them.
     placements: Optional[list[str]] = None
+    # a saved campaign brief (competitor counter-concept, market variant) to follow
+    brief_id: Optional[str] = Field(None, pattern=r"^br_[0-9a-f]{16}$")
+    # target market (ISO country) — scopes the brand memory's market disclaimers
+    market: Optional[str] = Field(None, pattern=r"^[A-Za-z]{2}$")
 
     @field_validator("llm")
     @classmethod

@@ -19,6 +19,8 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import __version__
 from .. import auth
+from .. import brand_memory as _brand_memory
+from ..shield import provenance as _provenance
 from ..config import get_settings, load_brands
 from ..generate import generate_adset
 from ..generate.copy import generate_copy
@@ -1129,6 +1131,8 @@ def generate(req: GenerateRequest, request: Request):
     byo = _ent.uses_byo(acct, img_engine)
     plan_spec = _ent.plan(acct.get("plan"))
     router = _request_router(req.llm)  # per-request keys (validated), else account/stored/env chain
+    # Brand Memory (+ optional campaign brief) leads every system prompt of this run
+    router = _brand_memory.wrap_router(router, b.slug, acct.get("id"), brief_id=req.brief_id, market=req.market or "")
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
 
     # Prefer the BRAND MAP: a reviewed target already carries its own destination
@@ -1303,6 +1307,9 @@ def generate(req: GenerateRequest, request: Request):
                             mw, mh = _pl.best_master_aspect([p.aspect for p in cplist], candidate_sizes(prov))
                             raw = generate_with(prov, prompt, mw, mh, quality=img_quality)
                             if raw:
+                                # EU AI Act Art. 50: the rendered placements carry a machine-readable
+                                # AI marking (creative_doc.render marks docs with an AI background)
+                                c.extra["ai_generated"] = True
                                 c.extra["image_source"] = prov.name
                                 c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, img_quality), 3)
                                 img_meta = {"provider": prov.name, "quality": img_quality,
@@ -1351,6 +1358,8 @@ def generate(req: GenerateRequest, request: Request):
                     c.extra["render_error"] = f"{type(e).__name__}"[:80]
                     try:
                         c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
+                        if raw:      # EU AI Act Art. 50: machine-readable AI marking (IPTC XMP, C2PA if set up)
+                            c.extra["image"] = _provenance.mark_media(c.extra["image"], source="compositeSynthetic")
                     except Exception as e2:
                         c.extra["image_error"] = str(e2)[:150]
                 # persist the composed image so the campaign keeps its picture in history
@@ -2088,6 +2097,8 @@ def launch(req: LaunchRequest, request: Request):
     ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token, llm=router)
     plan_spec = _ent.plan(acct.get("plan"))
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
+    # Brand Memory leads every copy prompt of the launch too (as in /generate and /video)
+    ap.llm = _brand_memory.wrap_router(router if router is not None else get_llm(), req.brand, acct.get("id"))
     try:
         results = ap.launch(
             req.brand, req.objective, req.daily_budget, platforms=req.platforms,

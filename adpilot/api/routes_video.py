@@ -149,7 +149,10 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
         if not engine:
             raise HTTPException(400, "unknown video engine")
     _precheck_balance(aid, acct, req.quality, bool(plan_spec["byo"]))   # 402 before the LLM runs
-    llm_router = _request_router(req.llm)
+    from .. import brand_memory as _brand_memory
+
+    # Brand Memory leads every system prompt of the spot's direction (as in /generate)
+    llm_router = _brand_memory.wrap_router(_request_router(req.llm), b.slug, aid)
     tok = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
     try:
         spec = direct_video(b, target=find_target(b, req.focus), platform=req.platform,

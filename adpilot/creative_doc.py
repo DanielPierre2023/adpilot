@@ -406,7 +406,18 @@ def render(doc: CreativeDoc, account_id: Optional[str] = None, *, watermark: Opt
 
     aid = _acct(account_id or doc.accountId)
     wm = watermark_for(aid) if watermark is None else watermark
-    return _render(doc, aid, watermark=wm)
+    res = _render(doc, aid, watermark=wm)
+    bg = getattr(doc, "background", None)
+    if bg is not None and (bg.asset_id or bg.url) and (bg.provider or "").lower() not in ("", "upload", "user"):
+        # EU AI Act Art. 50: a creative composed on an AI-generated background carries a
+        # machine-readable AI marking (IPTC XMP digital source type; C2PA when set up)
+        from .shield.provenance import mark_media
+
+        try:
+            res.png = mark_media(res.png, source="compositeSynthetic")
+        except Exception as e:
+            _log.warning("AI provenance marking failed: %s", type(e).__name__)
+    return res
 
 
 def render_png(doc: CreativeDoc, account_id: Optional[str] = None, *, watermark: Optional[bool] = None) -> bytes:
