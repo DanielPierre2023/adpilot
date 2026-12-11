@@ -35,7 +35,7 @@ router = new_router(tags=["intel"])
 INTEL_COLLECTION = "brand_intel"
 MAX_RECORD_BYTES = 700_000           # stay well inside a Convex document
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,199}$")    # slugify() output; no length cap there
 
 
 # --------------------------------------------------------------------------- #

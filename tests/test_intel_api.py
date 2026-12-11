@@ -277,3 +277,39 @@ def test_product_lock_free_path_never_calls_paid_cutout(tenants, monkeypatch):
                                               "width": 512, "height": 640})
     assert r.status_code == 200, r.text
     assert used == [] and r.json()["credits_units"] == 0
+
+
+def test_readding_a_brand_keeps_its_site_intel_and_homepage_option(tenants, monkeypatch):
+    acme, _ = tenants
+    import adpilot.brand.structured as S
+
+    monkeypatch.setattr(S, "extract_site_intel", lambda url, **kw: dict(_INTEL))
+    assert acme.post("/brands/shop/intel", json={}).status_code == 200
+    assert acme.put("/brands/shop/intel/settings", json={"homepage_is_action_page": True}).status_code == 200
+    r = acme.post("/brands", json={"name": "Shop", "slug": "shop", "url": "https://shop.example"})
+    assert r.status_code == 200, r.text
+    b = acme.get("/brands/shop").json()
+    assert b["site_intel"]["platform"] == "shopify" and b["homepage_is_action_page"] is True
+
+
+def test_brand_create_with_extract_is_rate_limited(tenants, monkeypatch):
+    acme, _ = tenants
+    import adpilot.brand.extractor as X
+    from adpilot.models import BrandProfile
+
+    monkeypatch.setenv("ADPILOT_RATE_SCRAPE_PER_MIN", "1")
+    monkeypatch.setattr(X, "extract_brand", lambda url, **kw: BrandProfile(slug="shop", name="Shop", url=url))
+    codes = [acme.post("/brands", json={"url": "https://shop.example", "extract": True, "slug": "shop"}).status_code
+             for _ in range(2)]
+    assert codes == [200, 429]
+
+
+def test_intel_works_for_long_brand_slugs(tenants):
+    acme, _ = tenants
+    name = "The Very Long Named Artisan Coffee Roastery And Bakery Of Old Town Limassol"
+    assert acme.delete("/brands/shop").status_code == 200     # the free plan holds one brand
+    r = acme.post("/brands", json={"name": name, "url": "https://shop.example"})
+    assert r.status_code == 200, r.text
+    slug = r.json()["slug"]
+    assert len(slug) > 64
+    assert acme.put(f"/brands/{slug}/intel/settings", json={"homepage_is_action_page": True}).status_code == 200

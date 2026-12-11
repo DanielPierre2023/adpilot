@@ -949,6 +949,9 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
     if req.url and req.extract:
         from ..brand.extractor import extract_brand
 
+        if request is not None:
+            _account_rate_limit(request, "scrape")      # a site read, like /brands/extract
+
         try:
             base = extract_brand(req.url)
         except Exception as e:
@@ -976,6 +979,9 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
             base.mapped_at = existing.mapped_at
         if not base.business:
             base.business = existing.business
+        if not base.site_intel:
+            base.site_intel = existing.site_intel
+        base.homepage_is_action_page = base.homepage_is_action_page or existing.homepage_is_action_page
     brand = _apply_upsert(base, req)
     get_store().save_brand(brand)
     return brand
