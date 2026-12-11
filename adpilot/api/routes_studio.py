@@ -91,6 +91,10 @@ def _connected_platforms(aid: str) -> list[str]:
     for r in rows:
         if not isinstance(r, dict) or r.get("connected") is False:
             continue
+        # a connection that was started but never finished (no token yet), or that needs
+        # to be reconnected, cannot publish, so it does not steer the one-click platforms
+        if str(r.get("status") or "connected").lower() not in ("connected", "active"):
+            continue
         net = str(r.get("platform") or r.get("network") or "").lower()
         p = _NET_TO_PLATFORM.get(net)
         if p:

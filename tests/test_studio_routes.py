@@ -54,6 +54,20 @@ def test_defaults_use_connected_networks(two, monkeypatch):
     assert d["platforms"] == ["meta", "linkedin"]
 
 
+def test_defaults_ignore_connections_that_cannot_publish(two, monkeypatch):
+    """A connection still pending (started, no token) or needing a reconnect does not
+    count as connected for the one-click platforms."""
+    _, acme, _, _ = two
+    from adpilot.publish import connections
+
+    monkeypatch.setattr(connections, "list_connections",
+                        lambda aid=None: [{"platform": "linkedin", "status": "pending"},
+                                          {"platform": "tiktok", "status": "needs_reconnect"},
+                                          {"platform": "x", "status": "connected"}])
+    d = acme.get("/studio/defaults", params={"brand": "acme-shop"}).json()
+    assert d["connected"] == ["x"] and d["platforms"] == ["x"]
+
+
 def test_version_content_for_restore_is_tenant_scoped(two):
     _, acme, globex, _ = two
     doc = {"id": "doc1", "brand": "acme-shop", "width": 1080, "height": 1350,
