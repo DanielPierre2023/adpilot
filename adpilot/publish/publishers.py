@@ -104,13 +104,13 @@ _PUBLISHERS = {
 }
 
 
-def _resolve_connection(platform: str) -> Optional[dict]:
-    """The connection that authorises this platform. Instagram rides on the Meta
-    connection (Graph API links an IG Business account to a Facebook Page)."""
+def _resolve_connection(platform: str, account_id: Optional[str] = None) -> Optional[dict]:
+    """The connection that authorises this platform for this account. Instagram
+    rides on the Meta connection (Graph API links an IG Business account to a Page)."""
     platform = (platform or "").lower()
-    conn = connections.get_connection(platform)
+    conn = connections.get_connection(platform, account_id)
     if not conn and platform in ("instagram", "facebook"):
-        conn = connections.get_connection("meta")
+        conn = connections.get_connection("meta", account_id)
     return conn
 
 
@@ -119,7 +119,9 @@ def publish_post(rec: dict) -> dict:
     ``needs_connect`` (no network) when the platform isn't connected yet. This is
     the callable the API wires into ``scheduler.process_due``."""
     platform = (rec.get("platform") or "").lower()
-    conn = _resolve_connection(platform)
+    # the post's own account (the runner has no request context); posts from before
+    # tenant scoping belong to the default workspace
+    conn = _resolve_connection(platform, (rec.get("accountId") or "default"))
     if not conn or not conn.get("token"):
         return {"ok": False, "needs_connect": True, "platform": platform,
                 "error": f"{platform or 'platform'} not connected"}

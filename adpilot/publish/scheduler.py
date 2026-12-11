@@ -1,8 +1,11 @@
 """Scheduled & published posts.
 
-A post is one settings entry ``__post__<id>`` with {id, brand, platform, caption,
-link, image, scheduled_for, status, created_at, posted_at, result}. Status moves
-scheduled|pending -> posted|failed.
+A post is one settings entry ``__post__<id>`` with {id, accountId, brand, platform,
+caption, link, image, scheduled_for, status, created_at, posted_at, result}. Status
+moves scheduled|pending -> posted|failed. Reads are scoped to the request's account
+(a post without ``accountId`` belongs to the default workspace); only the scheduler
+runner (``due_posts``) sees every account, and it publishes each post with its own
+account's connection.
 
 Facebook can schedule natively; Instagram, LinkedIn, TikTok and X cannot, so
 AdPilot runs its own scheduler: a background runner (a cron hitting
@@ -46,7 +49,19 @@ def _parse(sf: str) -> Optional[datetime]:
         return None
 
 
-def list_posts(brand: Optional[str] = None, status: Optional[str] = None) -> list[dict]:
+def _scope(account_id: Optional[str] = None) -> str:
+    from .connections import scope
+
+    return scope(account_id)
+
+
+def _owner(rec: dict) -> str:
+    return (rec.get("accountId") or "").strip().lower() or "default"
+
+
+def list_posts(brand: Optional[str] = None, status: Optional[str] = None, *,
+               account_id: Optional[str] = None, all_accounts: bool = False) -> list[dict]:
+    sc = None if all_accounts else _scope(account_id)
     out: list[dict] = []
     try:
         for k, v in (_store().list_settings() or {}).items():
@@ -54,6 +69,8 @@ def list_posts(brand: Optional[str] = None, status: Optional[str] = None) -> lis
                 try:
                     rec = json.loads(v) if isinstance(v, str) else v
                     if not isinstance(rec, dict):
+                        continue
+                    if sc is not None and _owner(rec) != sc:
                         continue
                     if brand and rec.get("brand") != brand:
                         continue
@@ -67,27 +84,36 @@ def list_posts(brand: Optional[str] = None, status: Optional[str] = None) -> lis
     return sorted(out, key=lambda r: r.get("scheduled_for") or r.get("created_at") or "", reverse=True)
 
 
-def get_post(pid: str) -> Optional[dict]:
+def get_post(pid: str, account_id: Optional[str] = None) -> Optional[dict]:
+    """The post, if it belongs to the caller's account (else None)."""
     try:
         v = _store().get_setting(_key(pid))
-        return json.loads(v) if isinstance(v, str) else v
+        rec = json.loads(v) if isinstance(v, str) else v
     except Exception:
         return None
+    if not isinstance(rec, dict) or _owner(rec) != _scope(account_id):
+        return None
+    return rec
 
 
 def save_post(rec: dict) -> dict:
     rec = dict(rec)
     rec.setdefault("id", secrets.token_hex(8))
     rec.setdefault("created_at", _iso())
+    if not rec.get("accountId"):
+        rec["accountId"] = _scope()
     _store().set_setting(_key(rec["id"]), json.dumps(rec))
     return rec
 
 
-def delete_post(pid: str) -> None:
+def delete_post(pid: str, account_id: Optional[str] = None) -> bool:
+    if get_post(pid, account_id) is None:
+        return False
     try:
         _store().delete_setting(_key(pid))
     except Exception:
-        pass
+        return False
+    return True
 
 
 def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = None,
@@ -103,7 +129,7 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
 def due_posts(now: Optional[datetime] = None) -> list[dict]:
     now = now or _now()
     out = []
-    for r in list_posts():
+    for r in list_posts(all_accounts=True):
         if r.get("status") not in ("scheduled", "pending"):
             continue
         sf = r.get("scheduled_for")

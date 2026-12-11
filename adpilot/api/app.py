@@ -1418,10 +1418,15 @@ def fb_oauth_callback(request: Request, code: str = "", state: str = "", error: 
 
     if error:
         return RedirectResponse(url="/app?fb=denied", status_code=303)
-    if not oauth.check_state(state):
+    from ..publish.connections import scope as _conn_scope
+
+    acct = oauth.consume_state(state)
+    # the state is bound to the account that started the flow; a different signed-in
+    # account can't complete it (and the connection is stored for the state's account)
+    if acct is None or acct != _conn_scope():
         return RedirectResponse(url="/app?fb=badstate", status_code=303)
     try:
-        oauth.exchange_and_connect(code, _fb_redirect_uri(request))
+        oauth.exchange_and_connect(code, _fb_redirect_uri(request), account_id=acct)
     except Exception as e:
         _log.error("facebook oauth failed: %s", e, exc_info=True)
         return RedirectResponse(url="/app?fb=error", status_code=303)
@@ -1460,9 +1465,8 @@ def publish_delete(pid: str):
     """Cancel/remove a queued or scheduled post."""
     from ..publish.scheduler import delete_post, get_post
 
-    if not get_post(pid):
+    if not get_post(pid) or not delete_post(pid):
         raise HTTPException(404, "unknown post")
-    delete_post(pid)
     return {"ok": True, "id": pid}
 
 

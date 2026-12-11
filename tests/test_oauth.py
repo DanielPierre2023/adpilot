@@ -96,7 +96,7 @@ def test_callback_success_redirects_connected(monkeypatch, tmp_path):
     from adpilot.publish import oauth
 
     st = oauth.new_state()
-    monkeypatch.setattr(oauth, "exchange_and_connect", lambda code, redir: {"facebook": {"page_id": "P"}})
+    monkeypatch.setattr(oauth, "exchange_and_connect", lambda code, redir, account_id=None: {"facebook": {"page_id": "P"}})
     r = c.get(f"/connections/facebook/callback?code=CODE&state={st}", follow_redirects=False)
     assert r.status_code == 303 and "fb=connected" in r.headers["location"]
 

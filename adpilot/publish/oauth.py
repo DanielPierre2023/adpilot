@@ -69,15 +69,24 @@ def public_config() -> dict:
 
 
 # -- CSRF state ------------------------------------------------------------- #
-def new_state() -> str:
+def new_state(account_id: Optional[str] = None) -> str:
+    """A one-time CSRF state bound to the account that started the connect flow."""
+    from .connections import scope
+
     st = secrets.token_urlsafe(24)
-    _store().set_setting(_STATE_PREFIX + st, json.dumps({"ts": time.time()}))
+    _store().set_setting(_STATE_PREFIX + st,
+                         json.dumps({"ts": time.time(), "account": scope(account_id)}))
     return st
 
 
 def check_state(state: str) -> bool:
+    return consume_state(state) is not None
+
+
+def consume_state(state: str) -> Optional[str]:
+    """Validate and consume ``state``; the account it was issued for, else None."""
     if not state:
-        return False
+        return None
     key = _STATE_PREFIX + state
     val = _store().get_setting(key)
     try:
@@ -85,12 +94,14 @@ def check_state(state: str) -> bool:
     except Exception:
         pass
     if not val:
-        return False
+        return None
     try:
         rec = json.loads(val) if isinstance(val, str) else val
-        return (time.time() - float(rec.get("ts", 0))) < _STATE_TTL
+        if (time.time() - float(rec.get("ts", 0))) >= _STATE_TTL:
+            return None
+        return (rec.get("account") or "").strip().lower() or "default"
     except Exception:
-        return False
+        return None
 
 
 # -- OAuth URL -------------------------------------------------------------- #
@@ -123,7 +134,7 @@ def _get_json(url: str, params: dict) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def exchange_and_connect(code: str, redirect_uri: str) -> dict:
+def exchange_and_connect(code: str, redirect_uri: str, account_id: Optional[str] = None) -> dict:
     """Exchange the OAuth ``code`` for a long-lived Page token + id and store the
     connection(s). Returns a short summary. Raises RuntimeError on any failure."""
     cfg = get_config()
@@ -167,12 +178,12 @@ def exchange_and_connect(code: str, redirect_uri: str) -> dict:
     from . import connections as _conn
 
     _conn.save_connection({"platform": "meta", "token": page_token,
-                           "target": page_id, "name": page.get("name")})
+                           "target": page_id, "name": page.get("name")}, account_id)
     out: dict = {"facebook": {"page_id": page_id, "name": page.get("name")}, "pages": len(data)}
 
     iga = (page.get("instagram_business_account") or {}).get("id")
     if iga:
         _conn.save_connection({"platform": "instagram", "token": page_token,
-                               "target": iga, "name": page.get("name")})
+                               "target": iga, "name": page.get("name")}, account_id)
         out["instagram"] = {"ig_id": iga}
     return out

@@ -6,10 +6,12 @@ id, Instagram Business id, LinkedIn org, ...) so it can post and schedule on
 their behalf. The user never gives AdPilot their password — that's the whole
 point of OAuth, and it's why the tool never types one.
 
-Connections live in the same settings store as your API keys and users, keyed
-``__conn__<platform>``. The access token is server-side only and never returned
-to the browser (see ``public``). Multi-tenancy will scope the key by account;
-today there is one workspace, so the platform alone is the key.
+Connections live in the settings store keyed ``__conn__<account>::<platform>``:
+each account (tenant) has its own connections, resolved from the request's
+account (``request_ctx``) unless one is passed explicitly. Legacy keys
+``__conn__<platform>`` (from before tenant scoping) belong to the default
+workspace. The access token is server-side only and never returned to the
+browser (see ``public``).
 """
 from __future__ import annotations
 
@@ -22,7 +24,8 @@ CONN_PREFIX = "__conn__"
 # platforms we can connect; "instagram" posts through the linked Meta connection
 PLATFORMS = ("meta", "instagram", "linkedin", "tiktok", "x")
 _TTL = 10.0
-_cache: dict = {"at": 0.0, "by_platform": {}}
+_SEP = "::"
+_cache: dict = {}   # scope -> {"at": float, "by_platform": dict}
 
 
 def _store():
@@ -39,57 +42,89 @@ def _norm(platform: str) -> str:
     return (platform or "").strip().lower()
 
 
-def _key(platform: str) -> str:
-    return CONN_PREFIX + _norm(platform)
+def scope(account_id: Optional[str] = None) -> str:
+    """The account a call acts for: the explicit one, else the request's account,
+    else the default workspace (same rule as the content store)."""
+    if account_id is None:
+        from ..request_ctx import get_account
+
+        account_id = get_account()
+    return (account_id or "").strip().lower() or "default"
 
 
-def _load() -> dict:
+def _key(platform: str, account_id: Optional[str] = None) -> str:
+    return f"{CONN_PREFIX}{scope(account_id)}{_SEP}{_norm(platform)}"
+
+
+def _split(key: str) -> tuple[str, str]:
+    rest = key[len(CONN_PREFIX):]
+    if _SEP in rest:
+        sc, plat = rest.rsplit(_SEP, 1)
+        return sc, plat
+    return "default", rest          # legacy, pre-tenant key
+
+
+def _load(account_id: Optional[str] = None) -> dict:
+    sc = scope(account_id)
     now = time.time()
-    if now - _cache["at"] < _TTL and _cache["by_platform"]:
-        return _cache["by_platform"]
+    hit = _cache.get(sc)
+    if hit and now - hit["at"] < _TTL:
+        return hit["by_platform"]
     out: dict = {}
+    legacy: dict = {}
     try:
         for k, v in (_store().list_settings() or {}).items():
-            if isinstance(k, str) and k.startswith(CONN_PREFIX):
-                try:
-                    rec = json.loads(v) if isinstance(v, str) else v
-                    if isinstance(rec, dict) and rec.get("platform"):
-                        out[_norm(rec["platform"])] = rec
-                except Exception:
-                    pass
+            if not (isinstance(k, str) and k.startswith(CONN_PREFIX)):
+                continue
+            key_scope, _plat = _split(k)
+            if key_scope != sc:
+                continue
+            try:
+                rec = json.loads(v) if isinstance(v, str) else v
+                if isinstance(rec, dict) and rec.get("platform"):
+                    (out if _SEP in k[len(CONN_PREFIX):] else legacy)[_norm(rec["platform"])] = rec
+            except Exception:
+                pass
     except Exception:
-        out = {}
-    _cache.update(at=now, by_platform=out)
-    return out
+        out, legacy = {}, {}
+    merged = {**legacy, **out}      # a scoped record wins over a legacy one
+    _cache[sc] = {"at": now, "by_platform": merged}
+    return merged
 
 
 def invalidate() -> None:
-    _cache.update(at=0.0, by_platform={})
+    _cache.clear()
 
 
-def list_connections() -> list[dict]:
-    return list(_load().values())
+def list_connections(account_id: Optional[str] = None) -> list[dict]:
+    return list(_load(account_id).values())
 
 
-def get_connection(platform: str) -> Optional[dict]:
-    return _load().get(_norm(platform))
+def get_connection(platform: str, account_id: Optional[str] = None) -> Optional[dict]:
+    return _load(account_id).get(_norm(platform))
 
 
-def save_connection(rec: dict) -> dict:
+def save_connection(rec: dict, account_id: Optional[str] = None) -> dict:
     rec = dict(rec)
     rec["platform"] = _norm(rec.get("platform"))
+    rec["accountId"] = scope(account_id)
     rec.setdefault("connected_at", _now_iso())
     rec.setdefault("status", "connected" if rec.get("token") else "pending")
-    _store().set_setting(_key(rec["platform"]), json.dumps(rec))
+    _store().set_setting(_key(rec["platform"], rec["accountId"]), json.dumps(rec))
     invalidate()
     return rec
 
 
-def delete_connection(platform: str) -> None:
-    try:
-        _store().delete_setting(_key(platform))
-    except Exception:
-        pass
+def delete_connection(platform: str, account_id: Optional[str] = None) -> None:
+    sc = scope(account_id)
+    keys = [_key(platform, sc)]
+    if sc == "default":
+        keys.append(CONN_PREFIX + _norm(platform))   # legacy key of the default workspace
+    for k in keys:
+        try:
+            _store().delete_setting(k)
+        except Exception:
+            pass
     invalidate()
 
 
