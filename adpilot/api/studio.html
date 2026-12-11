@@ -255,6 +255,7 @@
   /* ===== dialogs (shared): role=dialog, Esc, focus trap, full-screen sheet on phones ===== */
   .modal{position:fixed;inset:0;background:rgba(16,20,35,.5);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
   .modal.open{display:flex}
+  #confirmModal{z-index:110}   /* above the editor (80): its confirms open from inside it */
   .sheet{background:#fff;border-radius:16px;width:560px;max-width:100%;max-height:90vh;overflow:auto;padding:22px 24px;box-shadow:0 20px 60px rgba(16,20,35,.3)}
   .sheet.wide{width:680px}
   .sheet-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:4px}
@@ -2831,7 +2832,7 @@ function edUid(p){ return p+Math.random().toString(36).slice(2,8); }
 function edDocId(key,size){ return ('ed-'+String(key||'x').replace(/[^A-Za-z0-9_-]/g,'').slice(0,48)+'-'+size).slice(0,64); }
 function edSnap(){ const d=edDoc(); return JSON.stringify({background:d.background,layers:d.layers}); }
 function edPush(snap){ const p=edCur(); p.undo=p.undo||[]; p.undo.push(snap||edSnap()); if(p.undo.length>60) p.undo.shift(); p.redo=[]; p.dirty=true; edButtons(); }
-function edButtons(){ const p=edCur(); if(!p) return; $('edUndoBtn').disabled=!(p.undo&&p.undo.length); $('edRedoBtn').disabled=!(p.redo&&p.redo.length);
+function edButtons(){ const p=edCur(); if(!p) return; $('edUndoBtn').disabled=!(ED.pend||(p.undo&&p.undo.length)); $('edRedoBtn').disabled=!(!ED.pend&&p.redo&&p.redo.length);
   $('edStatus').textContent=ED.busy?t('ed.saving'):(ED.places.some(x=>x.dirty)?t('ed.unsavedShort'):(p.ver?t('ed.savedV',{v:p.ver}):'')); }
 function edClean(d){
   const o={}; ['id','kind','brand','placement','width','height','background','layers','safe_zone','parent_id'].forEach(k=>{ if(d[k]!==undefined&&d[k]!==null) o[k]=d[k]; });
@@ -2898,8 +2899,8 @@ function edRenderPlaces(){
   $('edPlaces').innerHTML=ED.places.map((p,i)=>`<button type="button" role="tab" aria-selected="${i===ED.pi}" data-act="edPlace" data-i="${i}">${esc(p.label||p.k)}${p.w?` <span class="sub" style="font-size:11px">${esc(p.w+'×'+p.h)}</span>`:''}${p.dirty?' •':''}</button>`).join('')
     +(ED.places.length>1?`<span style="flex:1"></span><button type="button" data-act="edApplyAll" title="${esc(t('ed.applyAllTip'))}">${esc(t('ed.applyAll'))}</button>`:'');
 }
-ACT.edPlace=async(el)=>{ const i=+el.dataset.i; if(i===ED.pi) return; edCommitInline(); await edLoadPlace(i); edRenderAll(); };
-ACT.edApplyAll=async()=>{
+ACT.edPlace=async(el)=>{ const i=+el.dataset.i; if(i===ED.pi) return; edCommitInline(); edFlushPend(); await edLoadPlace(i); edRenderAll(); };
+ACT.edApplyAll=async()=>{ edFlushPend();
   const src=edDoc(); if(!src) return;
   const ok=await confirmDlg(t('ed.applyAllConfirm'),t('ed.applyAll'),false); if(!ok) return;
   ED.places.forEach(p=>{ if(p===edCur()) return; const snap=p.doc?JSON.stringify({background:p.doc.background,layers:p.doc.layers}):null;
@@ -3080,8 +3081,10 @@ function edCommitInline(cancel){
 // ---- undo / redo ----
 ACT.edUndo=()=>edUndo(); ACT.edRedo=()=>edRedo();
 function edRestore(snap){ const d=edDoc(), o=JSON.parse(snap); d.background=o.background; d.layers=o.layers; if(ED.sel&&!edLayer(ED.sel)) ED.sel=null; }
-function edUndo(){ const p=edCur(); if(!p||!p.undo.length) return; edCommitInline(); p.redo.push(edSnap()); edRestore(p.undo.pop()); p.dirty=true; edRenderAll(); announce(t('ed.undone')); }
-function edRedo(){ const p=edCur(); if(!p||!p.redo.length) return; p.undo.push(edSnap()); edRestore(p.redo.pop()); p.dirty=true; edRenderAll(); announce(t('ed.redone')); }
+// a typed edit is pending until its field fires change: commit it so Undo/Redo see it
+function edFlushPend(){ if(ED.pend){ const s=ED.pend; ED.pend=null; edPush(s); } }
+function edUndo(){ edFlushPend(); const p=edCur(); if(!p||!p.undo.length) return; edCommitInline(); p.redo.push(edSnap()); edRestore(p.undo.pop()); p.dirty=true; edRenderAll(); announce(t('ed.undone')); }
+function edRedo(){ edFlushPend(); const p=edCur(); if(!p||!p.redo.length) return; p.undo.push(edSnap()); edRestore(p.redo.pop()); p.dirty=true; edRenderAll(); announce(t('ed.redone')); }
 // ---- adding / removing layers ----
 function edAdd(l){ const d=edDoc(); if(!d) return; if((d.layers||[]).length>=100){ toast(t('ed.tooMany'),true); return; }
   edPush(); l.z=Math.max(0,...(d.layers||[]).map(x=>+x.z||0))+1; d.layers.push(l); ED.sel=l.id; edRenderAll();
@@ -3191,7 +3194,7 @@ function edApply(l,prop,raw){
     if(prop==='x') l.x=clamp(v,0,1-l.w); if(prop==='y') l.y=clamp(v,0,1-l.h);
     if(prop==='w') l.w=clamp(v,.03,1-l.x); if(prop==='h') l.h=clamp(v,.03,1-l.y); }
 }
-INP.edProp=(el)=>{ const l=edLayer(ED.sel); if(!l) return; if(!ED.pend) ED.pend=edSnap(); edApply(l,el.dataset.prop,el.value); edRefreshLayer(l); edCur().dirty=true; };
+INP.edProp=(el)=>{ const l=edLayer(ED.sel); if(!l) return; const first=!ED.pend; if(first) ED.pend=edSnap(); edApply(l,el.dataset.prop,el.value); edRefreshLayer(l); edCur().dirty=true; if(first) edButtons(); };
 CHG.edProp=(el)=>{ const l=edLayer(ED.sel); if(!l) return; const snap=ED.pend||edSnap(); ED.pend=null; edApply(l,el.dataset.prop,el.value); edPush(snap); edRefreshLayer(l); edRenderLayersList(); edRenderPlaces();
   if(el.type==='color'||el.dataset.prop==='font_family'||'xywh'.indexOf(el.dataset.prop)>=0) edRenderDesign(); };
 ACT.edSet=(el)=>{ const l=edLayer(ED.sel); if(!l) return; edPush(); edApply(l,el.dataset.prop,el.dataset.v); edRefreshLayer(l); edRenderDesign(); edRenderPlaces(); };
