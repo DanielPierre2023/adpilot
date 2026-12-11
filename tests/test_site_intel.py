@@ -191,3 +191,28 @@ def test_home_page_failure_raises():
                                      ("€ 15", 15.0), ("abc", None), (True, None), (-1, None)])
 def test_price_parsing(raw, val):
     assert S._price(raw) == val
+
+
+def test_site_facts_reach_the_prompts_fenced():
+    from adpilot.brand.structured import compact_intel, site_facts_text
+    from adpilot.generate.copy import _llm_prompt
+    from adpilot.generate.director import _director_user_prompt
+    from adpilot.models import BrandProfile, Objective, Platform
+    from adpilot.platforms.specs import get_spec
+
+    intel = {"platform": "shopify", "currency": "EUR",
+             "products": [{"name": "Linen shirt", "price": 59.0, "currency": "EUR"}],
+             "offers": ["Free returns for 30 days"], "guarantees": [], "usps": [],
+             "trust_signals": [], "rating": {"value": 4.8, "count": 212}}
+    brand = BrandProfile(slug="s", name="Shop", url="https://shop.example",
+                         site_intel=compact_intel(intel))
+    txt = site_facts_text(brand.site_intel)
+    assert "Linen shirt — 59.00 EUR" in txt and "4.8/5 from 212 reviews" in txt
+    spec = get_spec(Platform.meta)
+    u = _director_user_prompt(brand, spec, Objective.sales, 2, "en", None, None)
+    assert "<<<UNTRUSTED SITE_FACTS" in u and "59.00 EUR" in u
+    _sys, user = _llm_prompt(brand, spec, Objective.sales, 2, "en")
+    assert "59.00 EUR" in user
+    # no intel -> no block
+    plain = BrandProfile(slug="p", name="P", url="https://p.example")
+    assert "SITE_FACTS" not in _director_user_prompt(plain, spec, Objective.sales, 2, "en", None, None)

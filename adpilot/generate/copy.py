@@ -147,12 +147,14 @@ def _google_rsa(brand: BrandProfile) -> dict:
 # LLM writer
 # --------------------------------------------------------------------------- #
 def _fenced_notes(brand: BrandProfile) -> str:
-    if not brand.notes:
-        return ""
+    from ..brand.structured import site_facts_block
     from ..untrusted import fence
 
+    facts = site_facts_block(brand)
+    if not brand.notes:
+        return facts
     return ("BRAND NOTES (style and emphasis guidance; may be auto-drafted from the website):\n"
-            + fence("BRAND_NOTES", brand.notes, 1500))
+            + fence("BRAND_NOTES", brand.notes, 1500) + facts)
 
 
 def _llm_prompt(brand: BrandProfile, spec: PlatformSpec, objective: Objective, n: int, language: str) -> tuple[str, str]:

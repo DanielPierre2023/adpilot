@@ -818,3 +818,42 @@ def compact_intel(intel: dict, featured: int = 8) -> dict:
         "trust_signals": (intel.get("trust_signals") or [])[:6], "rating": intel.get("rating"),
         "needs_js": bool(intel.get("needs_js")), "sources": intel.get("sources") or [],
     }
+
+
+def site_facts_text(intel: Optional[dict], limit: int = 1400) -> str:
+    """The brand's verified site facts (real products and prices, offers,
+    guarantees, rating) as plain lines for a copy prompt. Empty when unknown."""
+    if not isinstance(intel, dict) or not intel:
+        return ""
+    lines: list[str] = []
+    cur = intel.get("currency") or ""
+    prods = []
+    for p in (intel.get("featured_products") or [])[:6]:
+        if not isinstance(p, dict) or not p.get("name"):
+            continue
+        price = p.get("price")
+        pc = p.get("currency") or cur
+        prods.append(f"{p['name']}" + (f" — {price:.2f} {pc}".rstrip() if isinstance(price, (int, float)) else ""))
+    if prods:
+        lines.append("Products (real prices): " + "; ".join(prods))
+    for key, label in (("offers", "Current offers"), ("guarantees", "Guarantees"),
+                       ("usps", "Selling points"), ("trust_signals", "Trust signals")):
+        vals = [str(v) for v in (intel.get(key) or []) if v][:4]
+        if vals:
+            lines.append(f"{label}: " + "; ".join(vals))
+    r = intel.get("rating")
+    if isinstance(r, dict) and r.get("value"):
+        lines.append(f"Rating: {r.get('value')}/5" + (f" from {r['count']} reviews" if r.get("count") else ""))
+    text = "\n".join(lines)
+    return text[:limit]
+
+
+def site_facts_block(brand) -> str:
+    """Fenced SITE_FACTS block for prompts (data read from the brand's own site)."""
+    from ..untrusted import fence
+
+    text = site_facts_text(getattr(brand, "site_intel", None))
+    if not text:
+        return ""
+    return ("\nSITE FACTS (read from the brand's own site; use only these prices and offers, never invent others):\n"
+            + fence("SITE_FACTS", text, 1600))

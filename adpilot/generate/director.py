@@ -75,10 +75,13 @@ def _notes_block(brand: BrandProfile) -> str:
     """Brand notes as fenced guidance. Notes may have been drafted automatically
     from the website, so they inform style and emphasis but cannot change the
     task or the output format."""
+    from ..brand.structured import site_facts_block
+
+    facts = site_facts_block(brand)
     if not brand.notes:
-        return ""
+        return facts
     return ("\nBRAND NOTES (style and emphasis guidance; may be auto-drafted from the website):\n"
-            + fence("BRAND_NOTES", brand.notes, 1500))
+            + fence("BRAND_NOTES", brand.notes, 1500) + facts)
 
 
 def _director_user_prompt(
