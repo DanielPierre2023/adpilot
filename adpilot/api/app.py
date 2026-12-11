@@ -249,6 +249,16 @@ async def _auth_guard(request: Request, call_next):
     request.state.user = user
     from .. import accounts as _accounts
     request_ctx.set_account(_accounts.current_account_id(user))   # scope content to this tenant
+    if user.get("role") != "owner" and not is_platform_admin(user):
+        # agency: a member limited to some clients only reaches those clients' brands
+        _m = _re.match(r"^/brands/([^/]+)", path)
+        _slug = _m.group(1) if _m and _m.group(1) not in ("extract", "extract-business") \
+            else request.query_params.get("brand")
+        if _slug:
+            from .. import clients as _clients
+
+            if not await run_in_threadpool(_clients.brand_allowed, user, _slug):
+                return JSONResponse({"detail": f"unknown brand '{_slug[:60]}'"}, status_code=404)
     if _is_paid_route(method, path) and not is_platform_admin(user):
         refusal = await _check_account_active(user)
         if refusal is not None:
@@ -730,8 +740,12 @@ def platforms():
 
 
 @app.get("/brands")
-def brands():
-    return [{"slug": b.slug, "name": b.name, "url": b.url} for b in load_brands().values()]
+def brands(request: Request):
+    from .. import clients as _clients
+
+    allowed = _clients.allowed_brands(getattr(request.state, "user", None))   # agency client access
+    return [{"slug": b.slug, "name": b.name, "url": b.url} for b in load_brands().values()
+            if allowed is None or b.slug in allowed]
 
 
 @app.get("/brands/{slug}", response_model=BrandProfile)
@@ -1044,7 +1058,9 @@ def generate(req: GenerateRequest, request: Request):
     from ..providers.images import estimate_image_cost, get_image_providers
 
     b = load_brands().get(req.brand)
-    if not b:
+    from .. import clients as _clients
+
+    if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
 
     # Per-account: which image engine, whose keys (BYO), and the credit meter.
@@ -1326,7 +1342,9 @@ def video(req: VideoRequest, request: Request):
 
     _account_rate_limit(request, "video")
     b = load_brands().get(req.brand)
-    if not b:
+    from .. import clients as _clients
+
+    if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
 
     from .. import entitlements as _ent
@@ -1564,11 +1582,14 @@ def fb_oauth_callback(request: Request, code: str = "", state: str = "", error: 
 
 
 @app.post("/publish")
-def publish(req: PublishRequest):
+def publish(req: PublishRequest, request: Request):
     """Queue a post: publish now (no ``scheduled_for``) or schedule for later.
     Returns the queued record; it posts on the next scheduler run (or, for Meta,
     Facebook holds a scheduled post natively)."""
-    if req.brand not in load_brands():
+    from .. import clients as _clients
+
+    if req.brand not in load_brands() or \
+            not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
     from ..publish import connections as _conn
     from ..publish.scheduler import enqueue
@@ -1582,6 +1603,15 @@ def publish(req: PublishRequest):
         _ent.check_publish(_ctx_account())
     except _ent.EntitlementError as e:
         raise _ent.http_error(e) from None
+    from .. import approvals as _approvals
+
+    # agency: a client that requires sign-off gets the post held + an approval request
+    held = _approvals.hold_post_for_approval(
+        _ctx_account(), brand=req.brand, platform=req.platform, caption=req.caption, link=req.link,
+        image=req.image, scheduled_for=req.scheduled_for,
+        actor=_approvals.actor_user(getattr(request.state, "user", None)))
+    if held is not None:
+        return held
     rec = enqueue(
         req.brand, req.platform, req.caption,
         link=req.link, image=req.image, scheduled_for=req.scheduled_for,
