@@ -8,13 +8,23 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
 
 from ..config import get_settings
 from ..models import AdSet, BrandProfile, Campaign, slugify
+from . import records as _rec
 from .base import Store
+
+try:  # POSIX advisory file lock: makes counter read-modify-write atomic across processes
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover - Windows dev boxes: the process lock still applies
+    _fcntl = None
+
+_RLOCK = threading.RLock()
 
 
 class JSONStore(Store):
@@ -161,6 +171,125 @@ class JSONStore(Store):
         if key in data:
             data.pop(key, None)
             self._write_settings(data)
+
+    # -- generic tenant-scoped records + atomic counters ------------------- #
+    # Layout: <root>/records/<account>/<collection>/<rid>.json and
+    #         <root>/counters/<account>/<collection>/<rid>.json ({field: number}).
+    # Names are validated by records.py (no slashes / dots-only), and _child()
+    # re-checks every path stays inside its folder.
+    @contextmanager
+    def _locked(self):
+        """Process lock + exclusive fcntl lock on <root>/.records.lock, so a counter
+        read-modify-write is atomic across threads AND processes sharing the dir."""
+        with _RLOCK:
+            if _fcntl is None:
+                yield
+                return
+            self.root.mkdir(parents=True, exist_ok=True)
+            with open(self.root / ".records.lock", "a+") as fh:
+                _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    _fcntl.flock(fh.fileno(), _fcntl.LOCK_UN)
+
+    def _rec_dir(self, kind: str, account: str, collection: str, create: bool = True) -> Path:
+        base = self.root / kind
+        d = self._child(base, account) / collection
+        if create:
+            d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    @staticmethod
+    def _write_json_atomic(path: Path, data) -> None:
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".rec-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    @staticmethod
+    def _read_json(path: Path):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return None
+
+    def put_record(self, collection, rid, data, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        rec = _rec.stamp(data, r, a)
+        path = self._child(self._rec_dir("records", a, c), f"{r}.json")
+        with self._locked():
+            self._write_json_atomic(path, rec)
+        return rec
+
+    def get_record(self, collection, rid, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        d = self.root / "records" / a / c
+        if not d.is_dir():
+            return None
+        path = self._child(d, f"{r}.json")
+        rec = self._read_json(path) if path.is_file() else None
+        return rec if isinstance(rec, dict) else None
+
+    def _scan(self, collection: str, accounts: list[str]) -> list[dict]:
+        out = []
+        for a in accounts:
+            d = self.root / "records" / a / collection
+            if not d.is_dir():
+                continue
+            for p in d.glob("*.json"):
+                rec = self._read_json(p)
+                if isinstance(rec, dict):
+                    out.append(rec)
+        return out
+
+    def list_records(self, collection, account_id, where=None, limit=_rec.DEFAULT_LIMIT):
+        a, c = _rec.norm_account(account_id), _rec.check_collection(collection)
+        rows = [r for r in self._scan(c, [a]) if _rec.matches(r, where)]
+        return _rec.newest_first(rows)[: _rec.clamp_limit(limit)]
+
+    def list_all_records(self, collection, where=None, limit=_rec.DEFAULT_LIMIT):
+        c = _rec.check_collection(collection)
+        base = self.root / "records"
+        accts = [p.name for p in base.iterdir() if p.is_dir()] if base.is_dir() else []
+        rows = [r for r in self._scan(c, accts) if _rec.matches(r, where)]
+        return _rec.newest_first(rows)[: _rec.clamp_limit(limit)]
+
+    def delete_record(self, collection, rid, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        d = self.root / "records" / a / c
+        if not d.is_dir():
+            return False
+        path = self._child(d, f"{r}.json")
+        with self._locked():
+            if not path.is_file():
+                return False
+            path.unlink()
+        return True
+
+    def _ctr_path(self, collection, rid, account_id) -> Path:
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        return self._child(self._rec_dir("counters", a, c), f"{r}.json")
+
+    def _ctr_rw(self, collection, rid, account_id, fn):
+        path = self._ctr_path(collection, rid, account_id)
+        with self._locked():
+            cur = (self._read_json(path) if path.is_file() else None) or {}
+            out = fn(cur)               # raises InsufficientBalance before any write
+            self._write_json_atomic(path, cur)
+            return out
+
+    def get_counters(self, collection, rid, account_id):
+        path = self._ctr_path(collection, rid, account_id)
+        cur = self._read_json(path) if path.is_file() else None
+        return cur if isinstance(cur, dict) else {}
 
 
 def get_store() -> Store:

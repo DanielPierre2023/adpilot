@@ -22,6 +22,7 @@ import httpx
 
 from ..config import get_settings
 from ..models import AdSet, BrandProfile, Campaign
+from . import records as _rec
 from .base import Store
 
 
@@ -393,3 +394,81 @@ class ConvexStore(Store):
 
     def delete_subscription(self, account_id: str) -> None:
         self._mutation("subscriptions:deleteSubscription", {"accountId": account_id})
+
+    # -- generic tenant-scoped records + atomic counters (convex/records.ts) -- #
+    # Names are validated here (records.py) AND in the Convex functions. Counter
+    # changes are single Convex mutations (serializable transactions).
+    @staticmethod
+    def _insufficient(e: "ConvexError") -> bool:
+        return "insufficient balance" in str(e).lower()
+
+    def put_record(self, collection, rid, data, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        rec = _rec.stamp(data, r, a)
+        self._mutation("records:putRecord", {"accountId": a, "collection": c, "rid": r,
+                                              "data": rec, "updatedAt": rec["updatedAt"]})
+        return rec
+
+    def get_record(self, collection, rid, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        row = self._query("records:getRecord", {"accountId": a, "collection": c, "rid": r})
+        return row if isinstance(row, dict) else None
+
+    def list_records(self, collection, account_id, where=None, limit=_rec.DEFAULT_LIMIT):
+        a, c = _rec.norm_account(account_id), _rec.check_collection(collection)
+        args: dict = {"accountId": a, "collection": c, "limit": _rec.clamp_limit(limit)}
+        if where:
+            args["where"] = where
+        return [r for r in (self._query("records:listRecords", args) or []) if isinstance(r, dict)]
+
+    def list_all_records(self, collection, where=None, limit=_rec.DEFAULT_LIMIT):
+        c = _rec.check_collection(collection)
+        args: dict = {"collection": c, "limit": _rec.clamp_limit(limit)}
+        if where:
+            args["where"] = where
+        return [r for r in (self._query("records:listAllRecords", args) or []) if isinstance(r, dict)]
+
+    def delete_record(self, collection, rid, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        return bool(self._mutation("records:deleteRecord", {"accountId": a, "collection": c, "rid": r}))
+
+    def _ckey(self, collection, rid, account_id) -> dict:
+        return {"accountId": _rec.norm_account(account_id), "collection": _rec.check_collection(collection),
+                "rid": _rec.check_rid(rid)}
+
+    def get_counters(self, collection, rid, account_id):
+        v = self._query("records:getCounters", self._ckey(collection, rid, account_id))
+        return v if isinstance(v, dict) else {}
+
+    def add_counter(self, collection, rid, field, delta, account_id, floor=None):
+        import time as _t
+
+        args = {**self._ckey(collection, rid, account_id), "field": _rec.check_field(field),
+                "delta": delta, "now": _t.time()}
+        if floor is not None:
+            args["floor"] = floor
+        try:
+            return self._mutation("records:addCounter", args)
+        except ConvexError as e:
+            if self._insufficient(e):
+                raise _rec.InsufficientBalance(str(e)) from None
+            raise
+
+    def set_counter(self, collection, rid, field, value, account_id, only_if_absent=False):
+        import time as _t
+
+        return self._mutation("records:setCounter", {
+            **self._ckey(collection, rid, account_id), "field": _rec.check_field(field),
+            "value": value, "onlyIfAbsent": bool(only_if_absent), "now": _t.time()})
+
+    def draw_down(self, collection, rid, fields, amount, account_id):
+        import time as _t
+
+        args = {**self._ckey(collection, rid, account_id),
+                "fields": [_rec.check_field(f) for f in fields], "amount": amount, "now": _t.time()}
+        try:
+            return self._mutation("records:drawDown", args) or {}
+        except ConvexError as e:
+            if self._insufficient(e):
+                raise _rec.InsufficientBalance(str(e)) from None
+            raise

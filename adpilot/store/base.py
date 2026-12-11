@@ -16,6 +16,7 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 from ..models import AdSet, BrandProfile, Campaign, Metrics
+from .records import PLATFORM, InsufficientBalance, KVRecordsMixin, RecordError  # noqa: F401
 
 # Key prefixes for the KV-backed default implementations of the identity tables.
 # ConvexStore overrides these to use real `users` / `accounts` / `subscriptions`
@@ -25,7 +26,11 @@ _ACCT_PREFIX = "__acct__"
 _SUB_PREFIX = "__sub__"
 
 
-class Store(ABC):
+class Store(KVRecordsMixin, ABC):
+    # Generic tenant-scoped records + atomic counters (put_record, get_record,
+    # list_records, delete_record, list_all_records, add_counter, set_counter,
+    # get_counters, draw_down): see adpilot/store/records.py for the contract. The
+    # mixin's default is built on the settings KV; JSONStore/ConvexStore override it.
     # Tenant isolation: every content method takes an ``account_id``. Content is
     # stored and read within one account, so one subscriber can never see another's
     # brands, campaigns or ad sets. ``account_id=None`` means the default workspace

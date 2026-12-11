@@ -85,4 +85,29 @@ export default defineSchema({
   })
     .index("by_brand", ["brand"])
     .index("by_account", ["accountId"]),
+
+  // Generic tenant-scoped records (see convex/records.ts and adpilot/store/records.py).
+  // One row per (accountId, collection, rid). accountId is always set: a tenant id,
+  // "default" (the house workspace) or "__platform__" (platform-global collections).
+  records: defineTable({
+    accountId: v.string(),
+    collection: v.string(),
+    rid: v.string(),
+    data: v.any(),
+    updatedAt: v.number(),                  // epoch seconds (as sent by the backend)
+  })
+    .index("by_account_collection", ["accountId", "collection", "updatedAt"])
+    .index("by_collection_rid", ["collection", "rid", "accountId"])
+    .index("by_collection_updated", ["collection", "updatedAt"]),
+
+  // Atomic numeric counters, one row per (accountId, collection, rid); `values` holds
+  // { field: number }. Every change runs inside one mutation (a serializable
+  // transaction), so a balance check and its debit can never interleave.
+  counters: defineTable({
+    accountId: v.string(),
+    collection: v.string(),
+    rid: v.string(),
+    values: v.any(),
+    updatedAt: v.number(),
+  }).index("by_key", ["accountId", "collection", "rid"]),
 });
