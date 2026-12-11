@@ -50,8 +50,8 @@ the app marks the session cookie `Secure` and sends HSTS. `ADPILOT_ENV` defaults
    npx wrangler secret put OPENAI_API_KEY
    npx wrangler secret put GEMINI_API_KEY
    npx wrangler secret put OPENROUTER_API_KEY
-   npx wrangler secret put REPLICATE_API_TOKEN
-   # optional engines: FLUX_API_KEY, KLING_API_KEY, SEEDANCE_API_KEY, RUNWAY_API_KEY
+   npx wrangler secret put FAL_KEY               # video: Kling 3.0 + Seedance 2.0
+   # optional engines: FLUX_API_KEY, RUNWAYML_API_SECRET (Runway Gen-4.5), ELEVENLABS_API_KEY (voice-over)
    # ad-platform credentials as needed: META_ACCESS_TOKEN, GOOGLE_ADS_*, TIKTOK_*, LINKEDIN_*
    ```
 6. **Plain configuration** (dashboard → Worker → Settings → Variables, or `vars` in

@@ -1379,119 +1379,8 @@ def generate(req: GenerateRequest, request: Request):
     return adset
 
 
-@app.post("/video")
-def video(req: VideoRequest, request: Request):
-    """Produce a high-end video spot for a brand (optionally one of its targets):
-    the four-prompt chain — brief (brand/voice/section + your own input) ->
-    storyboard -> master generation prompt -> QA. Returns the full spec; set
-    render=true to also render a fallback template MP4 from the storyboard."""
-    from .. import accounts, billing, secrets as _secrets
-    from ..generate.video_director import direct_video
-
-    _account_rate_limit(request, "video")
-    b = load_brands().get(req.brand)
-    if not b:
-        raise HTTPException(404, f"unknown brand '{req.brand}'")
-
-    from .. import entitlements as _ent
-
-    acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
-    vid_engine = accounts.provider_for(acct, "video")           # house default: kling
-    router = _request_router(req.llm)
-    # Reserve the spot's credits BEFORE any work. The rendered MP4 is the template
-    # render (Pillow + ffmpeg, no paid video model), priced at the "draft" weight per
-    # 15s block. Plans without video (Free) get 402 here; an empty balance 402; a
-    # billing-store failure 503 — nothing is spent in any of those cases.
-    dur = int(req.duration or _ent.VIDEO_BLOCK_SECONDS)
-    try:
-        res = _ent.reserve(acct["id"], "video", 1, quality="draft", duration_s=dur,
-                           meta={"route": "video", "brand": b.slug})
-    except _ent.EntitlementError as e:
-        raise _ent.http_error(e) from None
-    plan_spec = _ent.plan(acct.get("plan"))
-    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
-
-    from ..brand.intelligence import find_target
-
-    target = find_target(b, req.focus)
-    try:
-        spec = direct_video(
-            b, target=target, platform=req.platform, objective=req.objective,
-            language=req.language, user_brief=req.user_brief,
-            duration=req.duration, aspect=req.aspect, router=router,
-        )
-    except Exception as e:
-        _secrets.reset_key_overrides(_ov_token)
-        _ent.release(res, note="video direction failed")
-        raise HTTPException(400, f"video direction failed: {e}")
-    except BaseException:
-        _secrets.reset_key_overrides(_ov_token)
-        _ent.release(res, note="video direction failed")
-        raise
-    _secrets.reset_key_overrides(_ov_token)
-    spec["engine"] = vid_engine
-
-    # Render a REAL MP4 spot — Pillow scenes + bundled ffmpeg (no browser), fast and
-    # synchronous — store it durably, and hand back a same-origin URL the studio plays.
-    try:
-        import os as _os
-        import tempfile as _tmp
-
-        from .. import gallery
-        from ..generate.video_render import render_brand_video
-
-        fd, tmp_path = _tmp.mkstemp(suffix=".mp4")
-        _os.close(fd)
-        made = render_brand_video(b, spec, aspect=(req.aspect or "9:16"),
-                                  duration=(req.duration or 15), out_path=tmp_path)
-        if made and _os.path.exists(tmp_path) and _os.path.getsize(tmp_path) > 0:
-            with open(tmp_path, "rb") as vf:
-                saved = gallery.save_video(vf.read())
-            if saved:
-                spec["video_id"], spec["video_url"] = saved
-            else:
-                spec["render_error"] = "could not store the rendered video"
-        else:
-            spec["render_error"] = "video rendering is unavailable in this environment"
-        try:
-            _os.unlink(tmp_path)
-        except Exception:
-            pass
-    except Exception as e:
-        _log.warning("video render failed: %s", e, exc_info=True)
-        spec["render_error"] = str(e)[:200]
-    # Bill only a stored MP4; a failed render is refunded in full.
-    if spec.get("video_id"):
-        _ent.commit(res, ref=f"video:{spec['video_id']}")
-        vcr = res.credits
-    else:
-        _ent.release(res, note="video render failed")
-        vcr = 0
-    spec["credits_used"] = vcr
-    spec["credits_eur"] = billing.credits_to_eur(vcr, billed=True)
-    try:
-        spec["account_usage"] = accounts.usage(acct["id"])
-    except Exception:
-        pass
-    return spec
-
-
-@app.get("/video/file/{video_id}")
-def video_file(video_id: str, request: Request = None):  # type: ignore[assignment]
-    """Serve a rendered MP4 spot by id to its owner account (or the platform admin)
-    only (durable Convex storage, else local disk). The browser only ever sees this
-    same-origin path, never the storage backend."""
-    from fastapi.responses import Response
-
-    from .. import gallery
-
-    if not _media_access(request, video_id):
-        raise HTTPException(404, "video not found")
-    data = gallery.load_video(video_id)
-    if data is None:
-        raise HTTPException(404, "video not found")
-    return Response(content=data, media_type="video/mp4",
-                    headers={"Cache-Control": _PRIVATE_MEDIA_CACHE})
+# POST /video and GET /video/file/{id} live in routes_video.py (async render jobs,
+# editable video documents, HTTP Range streaming).
 
 
 # --------------------------------------------------------------------------- #
@@ -2121,14 +2010,14 @@ def launch(req: LaunchRequest, request: Request):
     _account_rate_limit(request, "launch")
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
     router = _request_router(req.llm, none_if_absent=True)
-    # At most one template video per channel is rendered: reserve that many "draft"
-    # spots up front (402 without video in the plan / not enough credits, 503 if the
+    # At most one template video per channel is rendered: reserve that many "motion"
+    # (motion graphic: template slideshow, no AI footage) spots up front (402 without video in the plan / not enough credits, 503 if the
     # billing store is down), commit the number actually rendered, release on failure.
     res = None
     if req.want_video:
         n_channels = len(req.platforms) if req.platforms else len(list(Platform))
         try:
-            res = _ent.reserve(acct["id"], "video", n_channels, quality="draft",
+            res = _ent.reserve(acct["id"], "video", n_channels, quality="motion",
                                meta={"route": "autopilot/launch", "brand": req.brand})
         except _ent.EntitlementError as e:
             raise _ent.http_error(e) from None

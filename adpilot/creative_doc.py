@@ -226,6 +226,19 @@ class Scene(_M):
     overlays: list[Layer] = Field(default_factory=list, max_length=20)
     transition: Literal["cut", "fade", "slide", "zoom"] = "cut"
     prompt: str = Field("", max_length=4000)
+    # --- video editing (adpilot/video): all optional, older documents stay valid ---
+    sid: Optional[str] = Field(None, pattern=_ID)              # stable scene id (reorder-safe)
+    text: str = Field("", max_length=300)                     # on-screen text, native language
+    voiceover: str = Field("", max_length=600)                # this scene's voice-over line
+    source: Literal["generated", "image", "color"] = "generated"   # AI shot | still (asset_id) | brand colour
+    trim_start: float = Field(0.0, ge=0.0, le=60.0)           # seconds into the source clip
+    color: Optional[str] = Field(None, pattern=_COLOR)
+    regenerate: bool = False                                   # editor asks for a fresh shot
+    # server-owned (set by the renderer; ignored from the editor)
+    clip_id: Optional[str] = Field(None, pattern=_ASSET)
+    clip_hash: Optional[str] = Field(None, max_length=64)
+    clip_duration: Optional[float] = Field(None, ge=0.0, le=120.0)
+    clip_engine: str = Field("", max_length=32)
 
 
 class Caption(_M):
@@ -244,6 +257,8 @@ class Audio(_M):
     music_url: SafeUrl = None
     voiceover_text: str = Field("", max_length=4000)
     voice: str = Field("", max_length=64)
+    music_track: str = Field("", pattern=r"^[a-z0-9_-]{0,32}$")   # bundled track id; "" = none
+    music_volume: float = Field(0.22, ge=0.0, le=1.0)
 
 
 class EndCard(_M):
@@ -251,6 +266,17 @@ class EndCard(_M):
     cta: str = Field("", max_length=80)
     logo_asset_id: Optional[str] = Field(None, pattern=_ASSET)
     duration: float = Field(2.0, ge=0.0, le=10.0)
+    url: SafeUrl = None                                        # shown on the card (display only)
+    background: Optional[str] = Field(None, pattern=_COLOR)
+
+
+class CaptionStyle(_M):
+    enabled: bool = True
+    position: Literal["top", "center", "bottom"] = "bottom"
+    font_family: str = Field("Inter", pattern=_FONT)
+    color: str = Field("#ffffff", pattern=_COLOR)
+    background: str = Field("#000000b3", pattern=_COLOR)
+    size: float = Field(1.0, ge=0.5, le=2.0)                  # relative to the default size
 
 
 class VideoDoc(_DocBase):
@@ -261,6 +287,13 @@ class VideoDoc(_DocBase):
     captions: list[Caption] = Field(default_factory=list, max_length=MAX_CAPTIONS)
     audio: Audio = Field(default_factory=Audio)
     end_card: Optional[EndCard] = None
+    # --- video editing (adpilot/video) ---
+    language: str = Field("en", pattern=r"^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$")
+    quality: Literal["motion", "draft", "standard", "premium", "4k"] = "standard"
+    engine: str = Field("", pattern=r"^[a-z0-9_-]{0,32}$")    # preferred provider ("" = account default)
+    outputs: list[Literal["9:16", "1:1", "4:5", "16:9"]] = Field(default_factory=list, max_length=4)
+    caption_style: CaptionStyle = Field(default_factory=CaptionStyle)
+    title: str = Field("", max_length=120)
 
     @model_validator(mode="after")
     def _fits(self):

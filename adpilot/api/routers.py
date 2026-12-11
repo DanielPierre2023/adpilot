@@ -19,6 +19,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_publish,
     routes_render,
     routes_static,
+    routes_video,
 )
 
 ROUTERS: list = [
@@ -28,6 +29,7 @@ ROUTERS: list = [
     routes_connect.router,        # /connect/{network}/start|callback, /connect/networks
     routes_publish.router,        # /publish*, calendar, destinations, run-due, Meta callbacks, /privacy, /terms
     routes_intel.router,          # /brands/{slug}/intel, /intel/product-lock|router|llm-usage
+    routes_video.router,          # POST /video (async), /videos/{id} editor + render, /video/file (Range)
     routes_static.router,         # /static/*, /app/extensions.js (studio extension bundle)
     routes_billing.router,        # /billing/checkout|portal|webhook|summary, email verification
     routes_networks.router,       # /networks status, target choice, disconnect (LinkedIn, TikTok, X ...)

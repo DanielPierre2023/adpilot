@@ -113,7 +113,7 @@ def test_video_blocked_on_trial(monkeypatch, tmp_path):
     assert r.headers["X-AdPilot-Code"] == "not_in_plan"
     # back on a paid plan, video works
     accounts.set_plan("default", "starter")
-    assert c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15}).status_code == 200
+    assert c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15}).status_code == 202
 
 
 # --------------------------------------------------------------------------- #

@@ -375,25 +375,24 @@ def test_creator_byo_key_uses_the_byo_cap(monkeypatch, tmp_path):
     assert snap["credits"]["remaining"] == 150 and snap["byo"]["used"] == 2
 
 
-def test_video_commits_on_success_and_refunds_a_failed_render(monkeypatch, tmp_path):
+def test_video_reserves_up_front_and_refunds_what_was_not_generated(monkeypatch, tmp_path):
+    for k in ("FAL_KEY", "RUNWAYML_API_SECRET", "RUNWAY_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
     accounts, e, _, cust, aid = _customer(monkeypatch, tmp_path, plan="creator")
-    import adpilot.generate.video_render as vr
+    r = cust.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15, "quality": "draft"})
+    assert r.status_code == 202, r.text
+    assert r.json()["credits_reserved"] == 25 and e.available(aid) == 125     # reserved before work
+    from adpilot import jobs
 
-    monkeypatch.setattr(vr, "render_brand_video", lambda *a, **k: False)   # render unavailable
-    r = cust.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15})
-    assert r.status_code == 200 and r.json()["credits_used"] == 0
-    assert e.available(aid) == 150
-
-    def fake_render(b, spec, aspect, duration, out_path):
-        with open(out_path, "wb") as f:
-            f.write(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64)
-        return True
-
-    monkeypatch.setattr(vr, "render_brand_video", fake_render)
-    r = cust.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15})
-    assert r.status_code == 200, r.text
-    assert r.json()["credits_used"] == 25 and r.json().get("video_id")
-    assert e.available(aid) == 125
+    jobs.run_pending()                                  # no provider key: no footage generated
+    job = cust.get(f"/jobs/{r.json()['job_id']}").json()
+    assert job["status"] == "succeeded" and job["result"]["credits_used"] == 0
+    assert e.available(aid) == 150                      # all of it refunded
+    r = cust.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15, "quality": "motion"})
+    assert r.status_code == 202 and r.json()["credits_reserved"] == 2
+    jobs.run_pending()
+    assert cust.get(f"/jobs/{r.json()['job_id']}").json()["result"]["credits_used"] == 2
+    assert e.available(aid) == 148                      # motion graphic: 2 credits
 
 
 def test_video_on_free_is_402_not_in_plan(monkeypatch, tmp_path):
