@@ -73,6 +73,50 @@ Worker's `scheduled()` handler POSTs `/publish/run-due` and `/jobs/run` on the c
 with the `X-Cron-Secret: $ADPILOT_CRON_SECRET` header. Without the secret the cron does
 nothing; `/jobs/run` answering 404 is tolerated until that endpoint exists.
 
+## Social networks (organic publishing)
+
+AdPilot publishes to LinkedIn, TikTok, X, Pinterest, YouTube, Threads and Google
+Business Profile through **one platform app per network, owned by ADD Individual
+Solutions Ltd**. Customers never create apps: they press **Connect** in Settings →
+Social networks and sign in on the network's own site. The code is in
+`adpilot/publish/networks/` (one module per network; each module's docstring names the
+API version and endpoints it uses).
+
+For every network:
+
+- Register the redirect URI exactly as
+  `https://<ADPILOT_PUBLIC_ORIGIN>/connect/<network>/callback`, where `<network>` is
+  `linkedin`, `tiktok`, `x`, `pinterest`, `youtube`, `threads` or `google_business`.
+- Store the app credentials with `npx wrangler secret put NAME`, then
+  `npx wrangler deploy`. The names are already on the Worker allow-list
+  (`CONTAINER_ENV_KEYS`). A network whose credentials are missing shows as
+  "Not available yet" and cannot be connected.
+- `ADPILOT_PUBLIC_ORIGIN` must be set. Networks that download media themselves
+  (Pinterest images, Threads, Google Business Profile, TikTok pull mode) fetch it from
+  signed, expiring `/m/...` URLs on that origin.
+- Access tokens are encrypted at rest (`ADPILOT_ENCRYPTION_KEY`) and refreshed just
+  before each post.
+
+| Network | Where to create the app | Secrets | Scopes AdPilot requests | Review before customers can use it |
+| --- | --- | --- | --- | --- |
+| LinkedIn (company pages) | linkedin.com/developers → Create app, linked to the ADD Individual Solutions Ltd page (a page admin verifies it). Add the **Community Management API** product. LinkedIn wants that product alone in its own app. | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`; optional `LINKEDIN_API_VERSION` (YYYYMM, default 202611) | `w_organization_social`, `r_organization_admin` | Community Management API access review (company verification and use-case form). The Development tier is limited; apply for the Standard tier before launch. Refresh tokens are issued only to apps LinkedIn approves for programmatic refresh; otherwise users reconnect every 60 days. Keep the `LinkedIn-Version` within LinkedIn's supported window (about one year). |
+| TikTok | developers.tiktok.com → Manage apps → add **Login Kit** and **Content Posting API**, and enable **Direct Post**. | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`; optional `TIKTOK_PULL_FROM_URL=1` (only after verifying the URL prefix `https://<origin>/m/` in the portal), `TIKTOK_DEFAULT_PRIVACY` | `user.info.basic`, `video.publish` | App review, then the **Direct Post audit**. Until TikTok audits the app, every post is private (`SELF_ONLY`) and only a few accounts can post; set `TIKTOK_DEFAULT_PRIVACY=SELF_ONLY` until then. The audit checks TikTok's content-sharing UX rules, which the publish sheet must follow: show the creator's nickname, let the user pick the privacy level with no preset value (sent as the post option `privacy_level`), show the comment, duet and stitch switches, show the commercial-content disclosure, and show the Music Usage Confirmation text. AdPilot always sends the AI-generated label (`is_aigc`) for its media. |
+| X | developer.x.com → Projects & Apps → app → User authentication settings: OAuth 2.0, type **Web App (confidential client)**, permissions **Read and write**. | `X_CLIENT_ID`, `X_CLIENT_SECRET` (the OAuth 2.0 pair, not the API key) | `tweet.read`, `tweet.write`, `users.read`, `media`, `offline.access` | No review. Posting and media upload need a paid API access level (pay-per-use credits or a plan); when X refuses for lack of credits the post fails with a clear message. |
+| Pinterest | developers.pinterest.com → My apps → Connect app. | `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` | `boards:read`, `pins:read`, `pins:write`, `user_accounts:read` | Trial access first: Pins are visible only to the app owner. Apply for **Standard access** (with a demo video of the connect and publish flow) before launch. |
+| YouTube | console.cloud.google.com → APIs: enable **YouTube Data API v3** → OAuth consent screen → OAuth client ID (Web application). The same client serves Google Business Profile. | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | `youtube.upload`, `youtube.readonly` | Google OAuth app verification (sensitive scopes; until verified, at most 100 test users see an "unverified app" screen). YouTube API **compliance audit**: until passed, uploads are locked to private. Default quota is 10,000 units a day and an upload costs 1,600, so about six uploads a day for the whole platform. Request a quota increase with the audit. AdPilot sets `containsSyntheticMedia` for its media. |
+| Google Business Profile | Same Google Cloud project and OAuth client as YouTube. Enable the **My Business Account Management**, **My Business Business Information** and **Google My Business** (v4, local posts) APIs. | the same `GOOGLE_OAUTH_*` pair | `business.manage` | Submit the **Business Profile API access** request form. Until Google approves it, every call fails (quota 0). `business.manage` is a sensitive scope and needs OAuth verification. |
+| Threads | developers.facebook.com → Create app → use case **Access the Threads API**. Add the redirect URI under the Threads settings. | `THREADS_APP_ID`, `THREADS_APP_SECRET` (the Threads app id and secret, not the Facebook ones) | `threads_basic`, `threads_content_publish` | Meta App Review for both permissions, and business verification of ADD Individual Solutions Ltd. Until then only users with a role on the app (testers) can connect. |
+
+Video bigger than `ADPILOT_PUBLISH_MAX_VIDEO_MB` (default 300) is refused before
+upload, because the container holds it in memory while uploading.
+
+TikTok's per-minute limits (6 post inits and 20 creator-info queries per user) are
+enforced in-process before calling TikTok. Other limits (X's rate-limit headers, the
+Threads cap of 250 posts per profile per day, YouTube quota) are read from the
+network's answer and reported as rate-limit errors. Rate-limit errors and network
+outages are retried by the scheduler with backoff (2, 8 and 32 minutes); a refused post
+is not retried, and its publish is given back to the plan.
+
 ## Tests
 
 `bash tests/worker/run.sh` runs the Worker's unit tests offline (vitest, with

@@ -240,3 +240,22 @@ def test_connector_failures_carry_the_retry_hint(fake):
     fake.on("POST", "https://api.x.com/2/tweets", status=401, json={"title": "Unauthorized"})
     res = publishers.publish_post({"accountId": "acme", "platform": "x", "caption": "Hi"})
     assert res["retry"] is False and res["needs_connect"] is True
+
+
+def test_worker_hands_every_network_credential_to_the_container():
+    """The Cloudflare Worker copies only allow-listed env names into the container; a
+    network whose credentials are missing from that list could never be configured."""
+    import re
+    from pathlib import Path
+
+    from adpilot.publish import base
+
+    src = (Path(__file__).resolve().parent.parent / "deploy" / "cloudflare" / "worker" / "index.ts").read_text()
+    block = src[src.index("CONTAINER_ENV_KEYS"):src.index("];", src.index("CONTAINER_ENV_KEYS"))]
+    allowed = set(re.findall(r'"([A-Z0-9_]+)"', block))
+    for name in NETWORKS:
+        c = base.get(name)
+        assert c.client_id_env in allowed and c.client_secret_env in allowed, name
+    for extra in ("LINKEDIN_API_VERSION", "TIKTOK_PULL_FROM_URL", "TIKTOK_DEFAULT_PRIVACY",
+                  "ADPILOT_PUBLISH_MAX_VIDEO_MB"):
+        assert extra in allowed
