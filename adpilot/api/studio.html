@@ -3642,8 +3642,9 @@ function renderAuth(){
   $('authSub').textContent=t(setup?'auth.setupSub':(signup?'auth.signupSub':'auth.loginSub'));
   $('authNameRow').style.display=signup?'block':'none';
   $('authSetupRow').style.display=setup?'block':'none';
-  $('authConsent').style.display=signup?'flex':'none';
-  $('authConsentTxt').innerHTML=esc(t('auth.consent'))+' <a href="/help" target="_blank" rel="noopener">'+esc(t('auth.consentLink'))+'</a>';
+  // the ops extension replaces this box with its server-recorded terms/privacy consent
+  $('authConsent').style.display=(signup&&!$('authConsent').dataset.replaced)?'flex':'none';
+  $('authConsentTxt').innerHTML=esc(t('auth.consent'))+' <a href="/privacy" target="_blank" rel="noopener">'+esc(t('auth.consentLink'))+'</a>';
   $('authBtn').textContent=t(setup?'auth.setupBtn':(signup?'auth.signupBtn':'auth.loginBtn'));
   $('auth_pw').setAttribute('autocomplete',signup?'new-password':'current-password');
   const alt=$('authAlt');
@@ -3662,7 +3663,7 @@ async function submitAuth(){
   if(!email||!pw){ err.textContent=t('auth.need'); return; }
   const signup=authMode==='signup'||authMode==='setup';
   if(signup&&pw.length<8){ err.textContent=t('auth.pwShort'); $('auth_pw').focus(); return; }
-  if(signup&&!$('auth_terms').checked){ err.textContent=t('auth.needConsent'); $('auth_terms').focus(); return; }
+  if(signup&&!$('authConsent').dataset.replaced&&!$('auth_terms').checked){ err.textContent=t('auth.needConsent'); $('auth_terms').focus(); return; }
   const btn=$('authBtn'), o=btn.textContent; btn.disabled=true; btn.textContent=t('common.working');
   try{
     const st=($('auth_setup')||{}).value||'';
@@ -3670,7 +3671,7 @@ async function submitAuth(){
     currentUser=await api(signup?'/auth/signup':'/auth/login','POST',body);
     $('auth_pw').value='';
     await onAuthed();
-  }catch(e){ err.textContent=(e.status===401?t('auth.bad'):errText(e)); }
+  }catch(e){ err.textContent=(e.status===401&&!/^mfa_/.test(e.code||'')?t('auth.bad'):errText(e)); }   // 2FA prompts pass through
   finally{ btn.disabled=false; btn.textContent=o; }
 }
 ACT.logout=()=>logout();

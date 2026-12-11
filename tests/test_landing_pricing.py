@@ -38,7 +38,8 @@ def test_landing_pricing_rows_match_the_catalog(client):
     assert '<td class="pn">Enterprise</td>' in html and "Owner" not in re.findall(r'class="pn">([^<]+)<', html)
     assert "100 for €15" in html and "2,000 for €299" in html
     assert "exclude VAT" in html
-    assert '<script src="/static/landing-pricing.js" defer></script>' in html
+    # the ops track stamps a per-response CSP nonce on every script tag
+    assert re.search(r'<script (?:nonce="[^"]+" )?src="/static/landing-pricing.js" defer></script>', html)
     # stale claims are gone
     assert "One credit is one campaign" not in html and "3 campaigns" not in html
 

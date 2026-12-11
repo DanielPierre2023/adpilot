@@ -377,19 +377,62 @@ def _account_lock(aid: str) -> threading.Lock:
         return lk
 
 
+BILLING_LOCKS = "billing_locks"
+STORE_LOCK_BUCKET_S = 30          # a holder that died frees the lock within this window
+STORE_LOCK_WAIT_S = 5.0           # then 503: Stripe retries the webhook later
+
+
+def _store_lock(aid: str) -> Optional[str]:
+    """Take the account's billing lock in the STORE, so uvicorn workers and container
+    instances serialise too (the thread lock covers only this process). A counter
+    ``held`` under a time-bucketed id is the mutex: the caller that raises it to 1
+    holds it. Returns the id to release, or None when the store has no counters."""
+    end = time.monotonic() + STORE_LOCK_WAIT_S
+    while True:
+        rid = f"save:{int(time.time() // STORE_LOCK_BUCKET_S)}"
+        try:
+            n = _store().add_counter(BILLING_LOCKS, rid, "held", 1, aid)
+        except Exception as e:
+            _log.warning("billing store lock unavailable (%s); process lock only", type(e).__name__)
+            return None
+        if int(n) == 1:
+            return rid
+        try:
+            _store().add_counter(BILLING_LOCKS, rid, "held", -1, aid)
+        except Exception:
+            pass
+        if time.monotonic() >= end:
+            raise BillingError("billing is busy for this account — try again shortly", status_code=503,
+                               code="billing_busy")
+        time.sleep(0.05)
+
+
+def _store_unlock(aid: str, rid: Optional[str]) -> None:
+    if rid is None:
+        return
+    try:
+        _store().add_counter(BILLING_LOCKS, rid, "held", -1, aid)
+    except Exception as e:
+        _log.warning("billing store lock release failed (%s)", type(e).__name__)
+
+
 def _save_billing(account_id: str, **changes) -> dict:
     """Merge ``changes`` into the account's billing record. The read-modify-write is
-    serialised per account in this process, so webhook events Stripe delivers at the
-    same time (checkout.session.completed + customer.subscription.created +
-    invoice.paid) don't overwrite each other's fields. The deployment runs a single
-    container instance; several instances would need a store-level lock."""
+    serialised per account (a thread lock in this process plus a store-level lock
+    across processes and instances), so webhook events Stripe delivers at the same
+    time (checkout.session.completed + customer.subscription.created + invoice.paid)
+    don't overwrite each other's fields."""
     aid = _norm(account_id)
     with _account_lock(aid):
-        cur = billing_record(aid)
-        cur.update(changes)
-        for k in ("id", "accountId", "updatedAt"):
-            cur.pop(k, None)
-        return _store().put_record(BILLING, BILLING_RID, cur, aid)
+        held = _store_lock(aid)
+        try:
+            cur = billing_record(aid)
+            cur.update(changes)
+            for k in ("id", "accountId", "updatedAt"):
+                cur.pop(k, None)
+            return _store().put_record(BILLING, BILLING_RID, cur, aid)
+        finally:
+            _store_unlock(aid, held)
 
 
 def account_for_customer(customer_id: Optional[str]) -> Optional[str]:

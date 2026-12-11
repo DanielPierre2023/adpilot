@@ -472,3 +472,27 @@ class ConvexStore(Store):
             if self._insufficient(e):
                 raise _rec.InsufficientBalance(str(e)) from None
             raise
+
+
+    # -- GDPR erasure (convex/gdpr.ts) ---------------------------------------- #
+    def purge_account(self, account_id: str) -> dict:
+        a = _rec.norm_account(account_id)
+        if a in (_rec.HOUSE, _rec.PLATFORM):
+            raise ValueError("refusing to purge the house workspace or platform data")
+        out = {}
+        for table in ("brands", "adCampaigns", "adSets", "records", "counters"):
+            total = 0
+            for _ in range(10000):          # 200 rows per mutation; stops at 0
+                n = int(self._mutation("gdpr:purgeAccount", {"accountId": a, "table": table, "limit": 200}) or 0)
+                total += n
+                if n == 0:
+                    break
+            out[table] = total
+        return out
+
+    def delete_media(self, media_ids: list) -> int:
+        ids = [str(i) for i in (media_ids or []) if i]
+        done = 0
+        for i in range(0, len(ids), 200):
+            done += int(self._mutation("gdpr:deleteMedia", {"ids": ids[i:i + 200]}) or 0)
+        return done

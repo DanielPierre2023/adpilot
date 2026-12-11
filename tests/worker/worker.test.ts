@@ -11,7 +11,8 @@ vi.mock("@cloudflare/containers", () => {
   return { Container, getContainer: vi.fn() };
 });
 
-import worker, { AdPilotContainer, containerEnv, runScheduled, toContainerRequest, CONTAINER_ENV_KEYS } from "./index";
+import worker, { AdPilotContainer, containerEnv, runScheduled, toContainerRequest, CONTAINER_ENV_KEYS,
+  apiInstanceName, edgeLimit, isRenderRequest, pathsForCron, MAINTENANCE_CRON } from "./index";
 import { getContainer } from "@cloudflare/containers";
 
 describe("containerEnv", () => {
@@ -110,5 +111,72 @@ describe("cron", () => {
     await worker.scheduled({}, { ADPILOT_CONTAINER: {}, ADPILOT_CRON_SECRET: "cs" }, { waitUntil: (p) => pending.push(p) });
     await Promise.all(pending);
     expect(calls).toEqual(["/publish/run-due", "/jobs/run"]);
+  });
+});
+
+describe("ops: edge rate limit, routing, maintenance cron", () => {
+  test("credential POSTs are limited per ip + path; others pass", async () => {
+    const keys: string[] = [];
+    const env = { AUTH_LIMITER: { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: false }; } } };
+    const blocked = await edgeLimit(new Request("https://a.example/auth/login", {
+      method: "POST", headers: { "cf-connecting-ip": "203.0.113.9" } }), env);
+    expect(blocked?.status).toBe(429);
+    expect(blocked?.headers.get("retry-after")).toBe("60");
+    expect(keys).toEqual(["203.0.113.9:/auth/login"]);
+    expect(await edgeLimit(new Request("https://a.example/auth/login"), env)).toBeNull();          // GET
+    expect(await edgeLimit(new Request("https://a.example/generate", { method: "POST" }), env)).toBeNull();
+    expect(await edgeLimit(new Request("https://a.example/auth/login", { method: "POST" }), {})).toBeNull();
+  });
+
+  test("a limiter error fails open", async () => {
+    const env = { AUTH_LIMITER: { limit: async () => { throw new Error("x"); } } };
+    expect(await edgeLimit(new Request("https://a.example/auth/signup", { method: "POST" }), env)).toBeNull();
+  });
+
+  test("fetch() answers 429 without touching the container", async () => {
+    const fetchSpy = vi.fn();
+    (getContainer as any).mockReturnValue({ fetch: fetchSpy });
+    const res = await worker.fetch(new Request("https://a.example/auth/password/forgot", { method: "POST" }),
+      { ADPILOT_CONTAINER: {}, AUTH_LIMITER: { limit: async () => ({ success: false }) } } as any);
+    expect(res.status).toBe(429);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  test("instances: 1 keeps the singleton; N spreads over named instances", () => {
+    expect(apiInstanceName({})).toBeUndefined();
+    expect(apiInstanceName({ ADPILOT_API_INSTANCES: "3" }, () => 0)).toBeUndefined();
+    expect(apiInstanceName({ ADPILOT_API_INSTANCES: "3" }, () => 0.99)).toBe("api-2");
+    expect(apiInstanceName({ ADPILOT_API_INSTANCES: "junk" }, () => 0.99)).toBeUndefined();
+  });
+
+  test("render calls go to the render container only when it is bound", async () => {
+    expect(isRenderRequest(new Request("https://a.example/creatives/abc/render", { method: "POST" }))).toBe(true);
+    expect(isRenderRequest(new Request("https://a.example/video", { method: "POST" }))).toBe(true);
+    expect(isRenderRequest(new Request("https://a.example/video/file/x"))).toBe(false);
+    const used: unknown[] = [];
+    (getContainer as any).mockImplementation((binding: unknown) => { used.push(binding); return { fetch: async () => new Response("ok") }; });
+    const render = { r: 1 }, api = { a: 1 };
+    await worker.fetch(new Request("https://a.example/video", { method: "POST" }), { ADPILOT_CONTAINER: api, ADPILOT_RENDER_CONTAINER: render } as any);
+    await worker.fetch(new Request("https://a.example/video", { method: "POST" }), { ADPILOT_CONTAINER: api } as any);
+    expect(used).toEqual([render, api]);
+    (getContainer as any).mockReset();
+  });
+
+  test("the daily cron runs maintenance; the minute cron the scheduler", async () => {
+    expect(pathsForCron(MAINTENANCE_CRON)).toEqual(["/ops/maintenance/run"]);
+    expect(pathsForCron("* * * * *")).toEqual(["/publish/run-due", "/jobs/run"]);
+    const calls: string[] = [];
+    (getContainer as any).mockReturnValue({ fetch: async (req: Request) => { calls.push(new URL(req.url).pathname); return new Response(""); } });
+    const pending: Promise<unknown>[] = [];
+    await worker.scheduled({ cron: MAINTENANCE_CRON }, { ADPILOT_CONTAINER: {}, ADPILOT_CRON_SECRET: "cs" } as any,
+      { waitUntil: (p) => pending.push(p) });
+    await Promise.all(pending);
+    expect(calls).toEqual(["/ops/maintenance/run"]);
+  });
+
+  test("ops settings reach the container", () => {
+    for (const k of ["SENTRY_DSN", "RESEND_API_KEY", "ADPILOT_REQUIRE_ADMIN_MFA", "ADPILOT_MEDIA_RETENTION_DAYS"]) {
+      expect(CONTAINER_ENV_KEYS).toContain(k);
+    }
   });
 });

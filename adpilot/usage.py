@@ -42,31 +42,69 @@ def _store():
     return get_store()
 
 
+USAGE_COUNTERS = "platform_usage"     # counters under the platform account, rid = month
+
+
+def _counters(month: str) -> Optional[dict]:
+    """The atomic month counters, or None when the store has no counters API."""
+    s = _store()
+    if not hasattr(s, "add_counter"):
+        return None
+    from .store.records import PLATFORM
+
+    return s.get_counters(USAGE_COUNTERS, month, PLATFORM) or {}
+
+
 def get_usage(month: Optional[str] = None) -> dict:
-    """Month-to-date spend + image count (zero if nothing recorded / store down)."""
+    """Month-to-date spend + image count (zero if nothing recorded / store down).
+    The sum of the atomic counters and any legacy settings value written before
+    the counters existed."""
     month = month or month_key()
+    spend, images = 0.0, 0
     try:
         raw = _store().get_setting(_usage_key(month))
         if raw:
             d = json.loads(raw)
-            return {"month": month, "spend": round(float(d.get("spend", 0)), 4),
-                    "images": int(d.get("images", 0))}
+            spend, images = float(d.get("spend", 0)), int(d.get("images", 0))
     except Exception:
         pass
-    return {"month": month, "spend": 0.0, "images": 0}
+    try:
+        c = _counters(month)
+        if c:
+            spend += float(c.get("spend") or 0)
+            images += int(c.get("images") or 0)
+    except Exception:
+        pass
+    return {"month": month, "spend": round(spend, 4), "images": images}
 
 
 def add_usage(cost: float, images: int, month: Optional[str] = None) -> dict:
-    """Add a generation's spend to the running monthly total. Best-effort."""
+    """Add a generation's spend to the running monthly total. Atomic on stores with
+    counters (concurrent generations on several instances never lose an update);
+    a read-modify-write of the settings value otherwise. Never raises, but a
+    failed write is logged — unrecorded spend must be visible."""
+    import logging
+
     month = month or month_key()
-    cur = get_usage(month)
-    cur["spend"] = round(cur["spend"] + float(cost or 0), 4)
-    cur["images"] = int(cur["images"]) + int(images or 0)
+    s = _store()
     try:
-        _store().set_setting(_usage_key(month), json.dumps({"spend": cur["spend"], "images": cur["images"]}))
-    except Exception:
-        pass
-    return cur
+        if hasattr(s, "add_counter"):
+            from .store.records import PLATFORM
+
+            if cost:
+                s.add_counter(USAGE_COUNTERS, month, "spend", float(cost), PLATFORM)
+            if images:
+                s.add_counter(USAGE_COUNTERS, month, "images", int(images), PLATFORM)
+            return get_usage(month)
+        cur = get_usage(month)
+        cur["spend"] = round(cur["spend"] + float(cost or 0), 4)
+        cur["images"] = int(cur["images"]) + int(images or 0)
+        s.set_setting(_usage_key(month), json.dumps({"spend": cur["spend"], "images": cur["images"]}))
+        return cur
+    except Exception as e:
+        logging.getLogger("adpilot.usage").error("usage not recorded (%s USD, %s images): %s",
+                                                 cost, images, type(e).__name__)
+        return get_usage(month)
 
 
 def get_cap() -> float:

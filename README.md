@@ -204,6 +204,9 @@ Cloudflare Worker  ──►  Cloudflare Container (FastAPI + Pillow renderer)
   libfribidi, SVG logos via resvg), so no browser is needed. Chromium-only features
   (HTML templates, section screenshots) are off in this image; `GET /diag` reports
   them under `renderer` (`html_templates: false`).
+- **Operations** — sizing, rate limits, staging, observability, backups and the
+  restore drill are in `deploy/cloudflare/README.md`; the env switches are in
+  `.env.example` ("Operations") and `ARCHITECTURE.md` ("Operational notes").
 
 **Database seam.** AdPilot persists through the `Store` interface
 (`adpilot/store/base.py`). Default is a JSON file store; `ConvexStore`
@@ -252,8 +255,17 @@ Until then the standalone package runs end-to-end on its own.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # specs, copy limits, strategy, optimiser, dry-run safety
+python -m pytest -q                 # the whole Python suite (unit, API, security, ops)
+python scripts/check_js.py          # node --check on the studio + extension JS
+python scripts/check_lock.py        # requirements.lock is in step with requirements.txt
+bash tests/worker/run.sh            # the Cloudflare Worker (vitest, offline)
+bash scripts/convex_typecheck.sh    # offline tsc over convex/
+bash tests/convex/run.sh            # Convex functions against convex-test (offline after npm install)
+python -m pytest -q tests/e2e       # Playwright at 390px (needs `playwright install chromium`)
 ```
+
+CI (`.github/workflows/ci.yml`) runs all of these; `deploy.yml` deploys only after
+the suite is green on `main` and then polls `/ops/readyz` until the new build answers.
 
 ## Limitations (honest)
 

@@ -841,3 +841,30 @@ def test_resend_request_shape(monkeypatch):
     assert seen["headers"]["Authorization"] == "Bearer re_k" and seen["headers"]["Idempotency-Key"] == "k1"
     assert seen["json"]["to"] == ["a@b.co Bcc: x@y.z"] and seen["json"]["subject"] == "Hi there"
     assert seen["json"]["from"] == "AdPilot <billing@add.example>"
+
+
+# --------------------------------------------------------------------------- #
+# cross-process billing lock (uvicorn runs several workers)
+# --------------------------------------------------------------------------- #
+def test_billing_writes_take_a_store_level_lock(monkeypatch, tmp_path):
+    """The per-account thread lock only covers one process; the container runs
+    several uvicorn workers, so the read-modify-write also holds a store lock."""
+    _fake, _admin, _cust, aid = _customer(monkeypatch, tmp_path)
+    import time as _t
+
+    from adpilot.payments import stripe_billing as sb
+    from adpilot.store import get_store
+
+    sb._save_billing(aid, note="first")
+    rid = f"save:{int(_t.time() // sb.STORE_LOCK_BUCKET_S)}"
+    assert get_store().get_counters(sb.BILLING_LOCKS, rid, aid).get("held", 0) == 0     # released
+    # another worker holds the lock: this one waits, then answers 503 (Stripe retries)
+    monkeypatch.setattr(sb, "STORE_LOCK_WAIT_S", 0.2)
+    monkeypatch.setattr(sb, "STORE_LOCK_BUCKET_S", 3600)
+    rid = f"save:{int(_t.time() // 3600)}"
+    get_store().add_counter(sb.BILLING_LOCKS, rid, "held", 1, aid)
+    with pytest.raises(sb.BillingError) as ei:
+        sb._save_billing(aid, note="second")
+    assert ei.value.status_code == 503 and sb.billing_record(aid).get("note") == "first"
+    get_store().add_counter(sb.BILLING_LOCKS, rid, "held", -1, aid)               # the other worker is done
+    assert sb._save_billing(aid, note="third")["note"] == "third"

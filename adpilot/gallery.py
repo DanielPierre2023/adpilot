@@ -235,3 +235,22 @@ def load_image(image_id: str) -> Optional[bytes]:
         return p.read_bytes() if p else None
     except Exception:
         return None
+
+
+def delete_local(media_id: str) -> bool:
+    """Delete a locally stored image/video file for ``media_id`` (GDPR erasure,
+    retention). False when there is no local file (e.g. the media is durable)."""
+    mid = clean_id(media_id)
+    if not mid:
+        return False
+    d = _dir()
+    removed = False
+    for ext in (".png", ".mp4"):
+        p = d / f"{mid}{ext}"
+        try:
+            if p.resolve().parent == d.resolve() and p.is_file():
+                p.unlink()
+                removed = True
+        except Exception:
+            pass
+    return removed

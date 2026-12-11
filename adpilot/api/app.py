@@ -89,7 +89,7 @@ def _required_role(method: str, path: str) -> str:
     if path in _PLATFORM_ADMIN_PATHS or path.startswith(_PLATFORM_ADMIN_PREFIXES):
         return "platform_admin"
     # --- account-owner actions that can be delegated to a member (capability gates) --- #
-    if path.startswith("/account/members"):
+    if path.startswith("/account/members") or path.startswith("/account/invites"):
         return "viewer" if method == "GET" else "perm:members.manage"   # view team / manage it
     if (path.startswith("/account/keys") or path.startswith("/account/providers")) \
             and method in ("POST", "DELETE"):
@@ -187,6 +187,12 @@ async def _auth_guard(request: Request, call_next):
                     allowed.add(_urlparse(a if "//" in a else "//" + a).netloc.lower() or a)
             if o and o not in allowed:
                 return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
+            if not o:   # "Origin: null" (sandboxed frame, opaque redirect) is never same-origin
+                return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
+        # Fetch metadata: a browser marks a cross-site request; refuse it even when no
+        # Origin header was sent. Non-browser callers send no Sec-Fetch-Site.
+        if (request.headers.get("sec-fetch-site") or "").lower() == "cross-site":
+            return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
     if method == "OPTIONS" or path in _PUBLIC_PATHS or path in _AUTH_PUBLIC:
         return await call_next(request)
     # Paths registered public by a router (deps.register_public_path): cron runners,
@@ -237,6 +243,12 @@ async def _auth_guard(request: Request, call_next):
     if need == "platform_admin":
         if not is_platform_admin(user):
             return JSONResponse({"detail": "platform admin only"}, status_code=403)
+        from ..mfa import enforced_for_admins as _mfa_enforced
+
+        if not user.get("mfa") and _mfa_enforced():
+            return JSONResponse({"detail": "sign in with two-factor authentication to use the admin console "
+                                           "(set it up under Settings > Security)", "code": "mfa_required"},
+                                status_code=403, headers={"X-AdPilot-Code": "mfa_required"})
     elif need.startswith("perm:"):
         cap = need[5:]
         # owner has every capability; a member needs it granted; platform admin oversees all
@@ -302,6 +314,7 @@ def _request_is_https(request: Request) -> bool:
 
 
 from ..accounts import AccountStoreError as _AccountStoreError  # noqa: E402
+from ..observability import action_error as _action_error, fetch_error as _fetch_error  # noqa: E402
 
 
 @app.exception_handler(_AccountStoreError)
@@ -402,11 +415,11 @@ def _client_ip(request: Request) -> str:
             or (request.client.host if request.client else "") or "unknown")
 
 
-def _set_session(request: Request, response: Response, user: dict) -> None:
+def _set_session(request: Request, response: Response, user: dict, *, mfa: bool = False) -> None:
     from ..auth import COOKIE_NAME, _TOKEN_TTL, make_token
 
     response.set_cookie(
-        COOKIE_NAME, make_token(user), max_age=_TOKEN_TTL, httponly=True,
+        COOKIE_NAME, make_token(user, mfa=mfa), max_age=_TOKEN_TTL, httponly=True,
         samesite="lax", secure=_request_is_https(request), path="/",
     )
 
@@ -455,15 +468,27 @@ def auth_signup(payload: dict, request: Request, response: Response):
     if not ratelimit.allow(f"signup:{_client_ip(request)}", 5):
         raise HTTPException(429, "too many sign-up attempts — try again in a minute")
     _require_sessions_available()
+    from .. import consent as _consent
+    from ..users import bootstrap_state as _bs
+
+    given = _consent.from_signup(payload, request.cookies.get(_consent.COOKIE))
+    try:
+        first_run = _bs() == "open"
+    except Exception:
+        first_run = False
+    if not given and _consent.required() and not first_run:
+        raise HTTPException(400, "accept the terms of service and privacy policy to create an account",
+                            headers={"X-AdPilot-Code": "consent_required"})
     try:
         rec = signup(payload.get("email", ""), payload.get("password", ""), payload.get("name"),
-                     setup_token=payload.get("setup_token", ""))
+                     setup_token=payload.get("setup_token", ""), consent=given)
     except AuthError as e:
         raise HTTPException(400, str(e))
     except Exception as e:  # store down — clear 503; the real cause goes to the logs + /readyz
         _log.error("signup failed (data store error): %s", e, exc_info=True)
         raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
     _set_session(request, response, rec)
+    response.delete_cookie(_consent.COOKIE, path="/auth/")
     return public(rec)
 
 
@@ -474,19 +499,44 @@ def auth_login(payload: dict, request: Request, response: Response):
     from ..users import public
 
     ip, email = _client_ip(request), (payload.get("email", "") or "").strip().lower()
-    # brute-force guard: cap attempts per IP and per targeted account
-    if not ratelimit.allow(f"login-ip:{ip}", 10) or not ratelimit.allow(f"login-acct:{email}", 5):
+    # Brute-force guard (adpilot/ratelimit.py): a request cap per IP, and progressive
+    # delays per (email, IP) pair and per IP after failures. Never a hard per-email
+    # lock, so nobody can keep a known user locked out from elsewhere.
+    if not ratelimit.allow(f"login-ip:{ip}", 10):
         raise HTTPException(429, "too many attempts — try again in a minute")
+    wait = ratelimit.login_wait(email, ip)
+    if wait:
+        raise HTTPException(429, f"too many failed attempts — try again in {wait} seconds",
+                            headers={"Retry-After": str(wait)})
     _require_sessions_available()
     try:
         rec = login(email, payload.get("password", ""))
     except AuthError as e:
+        ratelimit.login_failed(email, ip)
         raise HTTPException(401, str(e))
     except Exception as e:  # store down — clear 503; the real cause goes to the logs + /readyz
         _log.error("login failed (data store error): %s", e, exc_info=True)
         raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
-    _set_session(request, response, rec)
+    from .. import mfa as _mfa
+
+    try:
+        has_mfa = _mfa.is_enabled(rec["id"])
+    except Exception as e:
+        _log.error("login failed (MFA store error): %s", e)
+        raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
+    if has_mfa:
+        code = str(payload.get("totp") or payload.get("code") or "").strip()
+        if not code:
+            raise HTTPException(401, MFA_PROMPT, headers={"X-AdPilot-Code": "mfa_required"})
+        if not _mfa.verify(rec["id"], code):
+            ratelimit.login_failed(email, ip)
+            raise HTTPException(401, "that authenticator code isn't right", headers={"X-AdPilot-Code": "mfa_invalid"})
+    ratelimit.login_succeeded(email, ip)
+    _set_session(request, response, rec, mfa=has_mfa)
     return public(rec)
+
+
+MFA_PROMPT = "Enter the 6-digit code from your authenticator app."
 
 
 @app.post("/auth/logout")
@@ -751,7 +801,7 @@ def extract(req: ExtractRequest, request: Request):
     try:
         return extract_brand(req.url, sample_image=req.sample_image)
     except Exception as e:
-        raise HTTPException(400, f"extraction failed: {e}")
+        raise _fetch_error("read the site", e)
 
 
 @app.post("/brands/extract-business")
@@ -766,7 +816,7 @@ def extract_business_ep(req: ExtractRequest, request: Request):
     try:
         return extract_business(req.url)
     except Exception as e:
-        raise HTTPException(400, f"could not read {req.url}: {e}")
+        raise _fetch_error("read the site", e)
 
 
 @app.post("/brands/{slug}/business", response_model=BrandProfile)
@@ -784,7 +834,7 @@ def refresh_business(slug: str, request: Request):
     try:
         b.business = extract_business(b.url)
     except Exception as e:
-        raise HTTPException(400, f"could not read {b.url}: {e}")
+        raise _fetch_error("read the site", e)
     get_store().save_brand(b)
     return b
 
@@ -816,7 +866,7 @@ def redetect_languages(slug: str, request: Request):
         existing = [l for l in (b.languages or []) if l]
         b.languages = existing + [l for l in detected if l not in existing]
     except Exception as e:
-        raise HTTPException(400, f"could not read {b.url}: {e}")
+        raise _fetch_error("read the site", e)
     get_store().save_brand(b)
     return b
 
@@ -846,7 +896,7 @@ def build_map(request: Request, slug: str, req: MapBuildRequest = MapBuildReques
         )
         b.mapped_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     except Exception as e:
-        raise HTTPException(400, f"could not map {b.url}: {e}")
+        raise _fetch_error("map the site", e)
     get_store().save_brand(b)
     return b
 
@@ -892,7 +942,7 @@ def analyze_link_ep(slug: str, req: LinkAnalyzeRequest, request: Request):
     try:
         target = analyze_link(b, req.url, router=router)
     except Exception as e:
-        raise HTTPException(400, f"could not analyse {req.url}: {e}")
+        raise _fetch_error("analyse the link", e)
     if req.save:
         keys = {t.get("key") for t in b.targets}
         if target["key"] in keys:
@@ -954,7 +1004,7 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
         try:
             base = extract_brand(req.url)
         except Exception as e:
-            raise HTTPException(400, f"could not read {req.url}: {e}")
+            raise _fetch_error("read the site", e)
     name = req.name or (base.name if base else None)
     if not name:
         raise HTTPException(400, "provide a name, or a url with extract=true")
@@ -2046,7 +2096,7 @@ def launch(req: LaunchRequest, request: Request):
         )
     except Exception as e:
         _ent.release(res, note="autopilot launch failed")
-        raise HTTPException(400, str(e))
+        raise _action_error("launch", e, "launch_failed")
     except BaseException:
         _ent.release(res, note="autopilot launch failed")
         raise
@@ -2303,27 +2353,18 @@ def admin_set_account_plan(aid: str, payload: dict, request: Request):
 
 @app.delete("/admin/api/accounts/{aid}")
 def admin_delete_account(aid: str, request: Request):
-    """Delete an account: its subscription, tenant record and all of its users."""
+    """Delete an account and everything in it (adpilot/gdpr.py erase_account)."""
     from .. import accounts as _acc
-    from ..store import get_store
-    from ..users import delete_user, list_users
 
     if not _acc.get_tenant(aid):
         raise HTTPException(404, "account not found")
-    from ..payments import stripe_billing as _sb
+    from .. import gdpr as _gdpr
 
-    try:   # never leave a live Stripe subscription billing a deleted account
-        _sb.cancel_for_deleted_account(aid)
-    except _sb.BillingError as e:
-        raise HTTPException(e.status_code, f"could not cancel the Stripe subscription: {e.detail}")
-    for u in list_users(account_id=aid):
-        delete_user(u.get("email"))
-    try:
-        get_store().delete_subscription(aid)
-        get_store().delete_account(aid)
-    except Exception:
-        pass
-    return {"deleted": aid}
+    try:   # full erasure: Stripe hook, connections, media, every tenant table, users, workspace
+        report = _gdpr.erase_account(aid, actor=(getattr(request.state, "user", None) or {}).get("id") or "admin")
+    except _gdpr.GdprError as e:
+        raise HTTPException(e.status_code, e.detail)
+    return {"deleted": aid, "report": report}
 
 
 from fastapi.responses import HTMLResponse as _HTMLResponse
@@ -2335,6 +2376,13 @@ _DOCS_HTML = _Path(__file__).parent / "docs.html"
 _HELP_HTML = _Path(__file__).parent / "help.html"
 
 
+def _csp_page(path: "_Path"):
+    """Serve a page with per-response script nonces (adpilot/csp.py)."""
+    from .. import csp as _csp
+
+    return _csp.page_response(_page(path), path.name)
+
+
 def _page(path: "_Path") -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -2344,35 +2392,37 @@ def _page(path: "_Path") -> str:
 
 @app.get("/", response_class=_HTMLResponse)
 def landing_page():
-    """Public marketing landing page (pricing rows filled from the plan catalog)."""
+    """Public marketing landing page (pricing rows filled from the plan catalog),
+    served with per-response script nonces."""
+    from .. import csp as _csp
     from ..payments.pricing_html import render as _pricing
 
-    return _pricing(_page(_LANDING_HTML))
+    return _csp.page_response(_pricing(_page(_LANDING_HTML)), _LANDING_HTML.name)
 
 
 @app.get("/app", response_class=_HTMLResponse)
 def studio_page():
     """The product — the multi-brand studio (gates content client-side via /auth/me)."""
-    return _page(_STUDIO_HTML)
+    return _csp_page(_STUDIO_HTML)
 
 
 @app.get("/admin", response_class=_HTMLResponse)
 def admin_page():
     """The platform admin console. Public HTML that checks the owner role client-side;
     every /admin/api/* endpoint is owner-gated server-side."""
-    return _page(_ADMIN_HTML)
+    return _csp_page(_ADMIN_HTML)
 
 
 @app.get("/docs", response_class=_HTMLResponse)
 def docs_page():
     """Product documentation."""
-    return _page(_DOCS_HTML)
+    return _csp_page(_DOCS_HTML)
 
 
 @app.get("/help", response_class=_HTMLResponse)
 def help_page():
     """Knowledge base / help center."""
-    return _page(_HELP_HTML)
+    return _csp_page(_HELP_HTML)
 
 
 # --------------------------------------------------------------------------- #
@@ -2383,3 +2433,10 @@ from .routers import ROUTERS as _ROUTERS  # noqa: E402
 
 for _r in _ROUTERS:
     app.include_router(_r)
+
+
+# Observability (adpilot/observability.py): request ids, JSON logs with secret
+# redaction, metrics and sanitised 500s. Installed last so it wraps everything.
+from ..observability import install as _install_observability  # noqa: E402
+
+_install_observability(app)

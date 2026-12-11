@@ -393,6 +393,16 @@ class LLMAllFailed(RuntimeError):
     pass
 
 
+def _provider_failed(provider: str) -> None:
+    """Count a failed provider call (ops metrics, platform admin dashboard). Never raises."""
+    try:
+        from ..observability import metrics
+
+        metrics.incr(f"provider_failure_llm_{provider}")
+    except Exception:
+        pass
+
+
 # Keys that just failed authentication rest for a while instead of being
 # retried on every call (key fingerprint -> monotonic time it may be used again).
 _COOLDOWN: dict[str, float] = {}
@@ -525,6 +535,7 @@ class LLMRouter:
                 except Exception as e:
                     kind = classify_error(e)
                     errors.append(f"{cfg.label}({used}): {type(e).__name__}: {str(e)[:160]}")
+                    _provider_failed(cfg.provider)
                     if kind == "auth":
                         _rest(cfg, _env_float("ADPILOT_LLM_AUTH_REST_S", 600.0))
                     if kind == "transient" and attempt < retries:

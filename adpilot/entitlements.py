@@ -247,10 +247,21 @@ def unlimited(aid: str) -> bool:
     return plan(plan_of(aid))["credits"] < 0
 
 
+def _count_credits(kind: str, meter: str, delta: float) -> None:
+    """Platform-wide credit movement per day (ops metrics). Never raises."""
+    try:
+        from .observability import metrics
+
+        metrics.incr(f"credits_{kind}_{meter}", abs(float(delta or 0)))
+    except Exception:
+        pass
+
+
 def _ledger(aid: str, kind: str, meter: str, delta: float, *, ref: str = "", actor: str = "",
             note: str = "", reservation: str = "", rid: Optional[str] = None) -> dict:
     rec = {"ts": _now_iso(), "kind": kind, "meter": meter, "delta": delta, "ref": ref,
            "actor": actor, "note": (note or "")[:300], "reservationId": reservation}
+    _count_credits(kind, meter, delta)
     try:
         return _store().put_record(LEDGER, rid or secrets.token_hex(12), rec, _norm(aid))
     except Exception as e:   # the balance change already happened; never lose it silently

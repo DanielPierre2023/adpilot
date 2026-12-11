@@ -156,7 +156,9 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
                             objective=req.objective, language=req.language, user_brief=req.user_brief,
                             duration=req.duration, aspect=req.aspect, router=llm_router)
     except Exception as e:
-        raise HTTPException(400, f"video direction failed: {e}")
+        from ..observability import action_error
+
+        raise action_error("video direction", e, "video_direction_failed") from None
     finally:
         _secrets.reset_key_overrides(tok)
 

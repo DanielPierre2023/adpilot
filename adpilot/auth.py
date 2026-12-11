@@ -36,8 +36,9 @@ _RANK = {"viewer": 0, "member": 1, "editor": 1, "owner": 2}
 
 # Capability permissions an account owner can grant a member.
 PERMISSIONS = ("campaigns.manage", "campaigns.view", "tokens.add", "billing.plan", "members.manage")
-_PBKDF2_ITERS = 210_000
-_TOKEN_TTL = 7 * 24 * 3600  # 7 days
+_PBKDF2_ITERS = 600_000          # OWASP 2023 for PBKDF2-HMAC-SHA256; older hashes are upgraded on login
+_MAX_PASSWORD_LEN = 256
+_TOKEN_TTL = 7 * 24 * 3600  # 7 days (revocable: see session_version)
 COOKIE_NAME = "adpilot_session"
 _SECRET_KEY = "ADPILOT_AUTH_SECRET"
 
@@ -60,6 +61,80 @@ def verify_password(password: str, stored: str) -> bool:
         return hmac.compare_digest(dk.hex(), hash_hex)
     except Exception:
         return False
+
+
+def needs_rehash(stored: str) -> bool:
+    """True when a stored hash uses fewer iterations than today's setting."""
+    try:
+        algo, iters, _s, _h = (stored or "").split("$")
+        return algo != "pbkdf2_sha256" or int(iters) < _PBKDF2_ITERS
+    except Exception:
+        return True
+
+
+# A fixed hash verified for unknown emails, so a sign-in takes the same time
+# whether or not the account exists (no user-enumeration timing oracle).
+_DUMMY_HASH = "pbkdf2_sha256$%d$%s$%s" % (_PBKDF2_ITERS, "00" * 16, "00" * 32)
+
+
+def check_password_policy(password: str) -> None:
+    if not password or len(password) < 8:
+        raise AuthError("password must be at least 8 characters")
+    if len(password) > _MAX_PASSWORD_LEN:
+        raise AuthError(f"password must be at most {_MAX_PASSWORD_LEN} characters")
+
+
+# --------------------------------------------------------------------------- #
+# Session revocation: a per-user session version. Every token carries the version
+# current when it was issued ("sv"); bumping the version (sign out everywhere,
+# password change or reset, role change) invalidates every older token at once.
+# The version is an atomic store counter (collection ``user_sessions`` under the
+# platform account), cached in-process for SESSION_CACHE_S seconds, so another
+# container instance honours a revocation within that time.
+# --------------------------------------------------------------------------- #
+SESSIONS_COLLECTION = "user_sessions"
+_SV_CACHE: dict[str, tuple[int, float]] = {}
+
+
+def _sv_cache_s() -> float:
+    try:
+        return max(0.0, float(os.environ.get("ADPILOT_SESSION_CACHE_S", "5") or 5))
+    except ValueError:
+        return 5.0
+
+
+def session_version(uid: str, *, fresh: bool = False) -> int:
+    """The user's current session version (0 until first revoked). Store errors raise."""
+    uid = str(uid or "")
+    hit = _SV_CACHE.get(uid)
+    if hit and not fresh and time.time() - hit[1] < _sv_cache_s():
+        return hit[0]
+    from .store import get_store
+    from .store.records import PLATFORM
+
+    v = int((get_store().get_counters(SESSIONS_COLLECTION, _sv_rid(uid), PLATFORM) or {}).get("v", 0) or 0)
+    _SV_CACHE[uid] = (v, time.time())
+    return v
+
+
+def _sv_rid(uid: str) -> str:
+    import re as _re
+
+    return "u_" + (_re.sub(r"[^A-Za-z0-9_-]", "", uid)[:100] or "none")
+
+
+def revoke_sessions(uid: str) -> int:
+    """Invalidate every session token issued to ``uid`` so far. Returns the new version."""
+    from .store import get_store
+    from .store.records import PLATFORM
+
+    v = int(get_store().add_counter(SESSIONS_COLLECTION, _sv_rid(uid), "v", 1, PLATFORM))
+    _SV_CACHE[str(uid)] = (v, time.time())
+    return v
+
+
+def _reset_session_cache() -> None:
+    _SV_CACHE.clear()
 
 
 # --------------------------------------------------------------------------- #
@@ -154,13 +229,20 @@ def _b64u_dec(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
-def make_token(user: dict) -> str:
+def make_token(user: dict, *, mfa: bool = False) -> str:
+    """A signed session token. ``mfa`` records that this sign-in passed a second
+    factor (TOTP); platform-admin routes require it when MFA is enforced."""
     now = int(time.time())
     header = {"alg": "HS256", "typ": "JWT"}
+    try:
+        sv = session_version(user["id"], fresh=True)
+    except Exception:            # store down: an sv of 0 only ever makes the token weaker-than-current
+        sv = 0
     payload = {"iss": _ISSUER, "aud": _AUDIENCE,
                "sub": user["id"], "email": user["email"], "role": user.get("role"),
                "name": user.get("name"), "platformAdmin": bool(user.get("platformAdmin")),
-               "accountId": user.get("accountId"), "iat": now, "exp": now + _TOKEN_TTL}
+               "accountId": user.get("accountId"), "iat": now, "exp": now + _TOKEN_TTL,
+               "sv": sv, "mfa": bool(mfa)}
     signing_input = _b64u(json.dumps(header, separators=(",", ":")).encode()) + "." + \
         _b64u(json.dumps(payload, separators=(",", ":")).encode())
     sig = hmac.new(_secret(), signing_input.encode("ascii"), hashlib.sha256).digest()
@@ -225,12 +307,15 @@ def signup_open() -> bool:
     return os.environ.get("ADPILOT_OPEN_SIGNUP", "true").strip().lower() not in ("0", "false", "no", "off")
 
 
-def signup(email: str, password: str, name: Optional[str] = None, *, setup_token: str = "") -> dict:
+def signup(email: str, password: str, name: Optional[str] = None, *, setup_token: str = "",
+           consent: Optional[dict] = None) -> dict:
+    """Create a user. ``consent`` is the terms/privacy acceptance captured at signup
+    ({"terms": version, "privacy": version, "at": iso}); it is stored on the user
+    record when given (see adpilot/consent.py for when it is required)."""
     email = (email or "").strip().lower()
-    if "@" not in email or len(email) < 5:
+    if "@" not in email or len(email) < 5 or len(email) > 254:
         raise AuthError("enter a valid email")
-    if not password or len(password) < 8:
-        raise AuthError("password must be at least 8 characters")
+    check_password_policy(password)
     if users.get_user(email):
         raise AuthError("an account with that email already exists")
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -259,7 +344,7 @@ def signup(email: str, password: str, name: Optional[str] = None, *, setup_token
             "password": hash_password(password),
             "created_at": now,
         }
-        return users.save_user(rec)
+        return _with_consent(users.save_user(rec), consent)
 
     # Every later public signup is a NEW CUSTOMER: an account owner with their own
     # tenant + a trial subscription. (Teammates are invited from inside an account,
@@ -283,13 +368,38 @@ def signup(email: str, password: str, name: Optional[str] = None, *, setup_token
         "password": hash_password(password),
         "created_at": now,
     }
-    return users.save_user(rec)
+    return _with_consent(users.save_user(rec), consent)
+
+
+def _with_consent(rec: dict, consent: Optional[dict]) -> dict:
+    if consent:
+        try:
+            from . import consent as _consent
+
+            _consent.record(rec["id"], consent)
+        except Exception as e:   # the account exists; never fail signup on the audit write
+            import logging
+
+            logging.getLogger("adpilot.auth").error("consent record failed for a new user: %s", type(e).__name__)
+    return rec
 
 
 def login(email: str, password: str) -> dict:
-    rec = users.get_user(email)
-    if not rec or not verify_password(password, rec.get("password", "")):
+    """Check a password. Unknown emails cost the same as known ones (a dummy hash is
+    verified), and hashes made with fewer iterations are upgraded on success."""
+    if len(password or "") > _MAX_PASSWORD_LEN:
         raise AuthError("wrong email or password")
+    rec = users.get_user(email)
+    if not rec:
+        verify_password(password or "", _DUMMY_HASH)
+        raise AuthError("wrong email or password")
+    if not verify_password(password or "", rec.get("password", "")):
+        raise AuthError("wrong email or password")
+    if needs_rehash(rec.get("password", "")):
+        try:
+            rec = users.save_user({**rec, "password": hash_password(password)})
+        except Exception:        # keep the sign-in; the upgrade is retried next time
+            pass
     return rec
 
 
@@ -302,4 +412,8 @@ def authenticate_token(token: Optional[str]) -> Optional[dict]:
     rec = users.get_user_by_id(claims.get("sub"))
     if not rec:
         return None  # user was deleted -> token no longer valid
-    return users.public(rec)
+    if int(claims.get("sv", 0) or 0) != session_version(rec["id"]):
+        return None  # signed out everywhere / password changed since this token was issued
+    out = users.public(rec)
+    out["mfa"] = bool(claims.get("mfa"))
+    return out

@@ -16,6 +16,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_jobs,
     routes_media,
     routes_networks,
+    routes_ops,
     routes_publish,
     routes_render,
     routes_static,
@@ -36,4 +37,5 @@ ROUTERS: list = [
     routes_networks.router,       # /networks status, target choice, disconnect (LinkedIn, TikTok, X ...)
     routes_render.router,         # /render/placements, /creatives/concepts/{id}, /creatives/{concept}/apply
     routes_studio.router,         # /studio/defaults|background|copy, /creatives/{id}/versions/{n}
+    routes_ops.router,            # auth lifecycle, invites, GDPR export/erase, ops metrics, maintenance
 ]
