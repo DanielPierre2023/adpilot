@@ -1070,6 +1070,12 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
     for projects without a website. Persists to the store. A new brand counts
     against the plan's brand limit (checked before the site is fetched)."""
     _check_brand_limit(request, slugify(req.slug) if req.slug else None)
+    if req.slug and request is not None and slugify(req.slug) in load_brands():
+        # re-adding merges onto the saved brand: only for members who may reach it
+        # (checked again below once an extract has picked the slug)
+        from .deps import check_brand_access
+
+        check_brand_access(getattr(request.state, "user", None), slugify(req.slug), "brand")
     base = None
     if req.url and req.extract:
         from ..brand.extractor import extract_brand

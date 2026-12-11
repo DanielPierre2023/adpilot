@@ -696,3 +696,13 @@ def test_brandless_copy_edits_are_out_of_reach_for_restricted_members(agency):
     r = owner.put(f"/studio/copy/{key}", json={"headline": "owner edit"})
     assert r.status_code == 200, r.text
     assert owner.get("/studio/copy", params={"keys": key}).json()["copy"][key]["headline"] == "owner edit"
+
+
+def test_re_adding_another_clients_brand_is_refused_before_its_site_is_read(agency, monkeypatch):
+    import adpilot.brand.extractor as ex
+
+    calls = []
+    monkeypatch.setattr(ex, "extract_brand", lambda *a, **k: calls.append(a) or (_ for _ in ()).throw(AssertionError))
+    r = agency["mem"].post("/brands", json={"slug": "hidden-brand", "url": "https://hidden-brand.example.com",
+                                            "extract": True})
+    assert r.status_code == 404 and calls == []
