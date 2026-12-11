@@ -70,8 +70,9 @@ security tests in `tests/`). Run the suite and the studio JS check
 1. Upload `adpilot/` + `tests/` + `convex/` to GitHub → Cloudflare builds the container.
 2. `npx convex deploy` for the Convex function changes.
 3. Set env (see `.env.example`, `CONVEX_SECURITY.md`): **`ADPILOT_BACKEND_KEY`** on Convex
-   AND the backend (required — the store is open until set), optionally
-   `ADPILOT_BILLING_SECRET` (before public signups), `ADPILOT_CRON_SECRET` (scheduler),
+   AND the backend (required — the store is open until set), `STRIPE_SECRET_KEY` +
+   `STRIPE_WEBHOOK_SECRET` (before public signups; run `scripts/stripe_bootstrap.py`
+   with a test key for the price env lines), optionally `ADPILOT_CRON_SECRET` (scheduler),
    `ADPILOT_SETUP_TOKEN`, `ADPILOT_OPEN_SIGNUP`.
 4. Verify live: `/health`, `/diag` (owner), a generation, a publish dry-run.
 
