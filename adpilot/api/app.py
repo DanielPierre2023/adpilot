@@ -19,6 +19,8 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import __version__
 from .. import auth
+from .. import brand_memory as _brand_memory
+from ..shield import provenance as _provenance
 from ..config import get_settings, load_brands
 from ..generate import generate_adset
 from ..generate.copy import generate_copy
@@ -1057,6 +1059,8 @@ def generate(req: GenerateRequest, request: Request):
     byo = _ent.uses_byo(acct, img_engine)
     plan_spec = _ent.plan(acct.get("plan"))
     router = _request_router(req.llm)  # per-request keys (validated), else account/stored/env chain
+    # Brand Memory (+ optional campaign brief) leads every system prompt of this run
+    router = _brand_memory.wrap_router(router, b.slug, acct.get("id"), brief_id=req.brief_id, market=req.market or "")
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
 
     # Prefer the BRAND MAP: a reviewed target already carries its own destination
@@ -1217,6 +1221,9 @@ def generate(req: GenerateRequest, request: Request):
                             if raw:
                                 # compose the branded layer (headline/logo/CTA/link) ONTO the photo
                                 c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
+                                # EU AI Act Art. 50: machine-readable AI marking (IPTC XMP, C2PA if set up)
+                                c.extra["image"] = _provenance.mark_media(c.extra["image"], source="compositeSynthetic")
+                                c.extra["ai_generated"] = True
                                 c.extra["image_source"] = prov.name
                                 c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, "medium"), 3)
                                 made_ai = True
@@ -1333,7 +1340,7 @@ def video(req: VideoRequest, request: Request):
 
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
     vid_engine = accounts.provider_for(acct, "video")           # house default: kling
-    router = _request_router(req.llm)
+    router = _brand_memory.wrap_router(_request_router(req.llm), b.slug, acct.get("id"))
     # Reserve the spot's credits BEFORE any work. The rendered MP4 is the template
     # render (Pillow + ffmpeg, no paid video model), priced at the "draft" weight per
     # 15s block. Plans without video (Free) get 402 here; an empty balance 402; a

@@ -33,6 +33,10 @@ class GenerateRequest(AdRequest):
     # Language to write in. None -> the brand's own primary language (so a Romanian
     # paper gets Romanian ads, not English).
     language: Optional[str] = Field(None, max_length=20)
+    # a saved campaign brief (competitor counter-concept, market variant) to follow
+    brief_id: Optional[str] = Field(None, pattern=r"^br_[0-9a-f]{16}$")
+    # target market (ISO country) — scopes the brand memory's market disclaimers
+    market: Optional[str] = Field(None, pattern=r"^[A-Za-z]{2}$")
 
     @field_validator("llm")
     @classmethod
