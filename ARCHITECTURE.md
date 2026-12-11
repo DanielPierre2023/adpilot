@@ -376,6 +376,87 @@ only stored.
 
 ---
 
+### 10. Agency features — `adpilot/{team,clients,approvals,whitelabel,apikeys}.py`, `adpilot/ads/`
+
+All agency routes are mounted through one entry in `routers.ROUTERS`
+(`routes_agency.router`, which includes `routes_clients`, `routes_approvals`,
+`routes_ads` and `routes_api`). The studio UI is `static/ext/40-agency.js`.
+
+**Team permissions** (`team.py`). A member can grant only permissions it holds;
+`members.manage` is owner-only; nobody edits their own grants. Every member change is
+written to the `audit_log` collection (`GET /agency/audit`, owner). New permissions:
+`keys.manage` (BYO keys, API keys), `ads.spend` (paid launches), `clients.manage`.
+
+**Client workspaces** (`clients.py`, Agency plans). Records `clients/<c_id>` group
+brands; `client_access/<user id>` restricts a member to some clients (the auth guard
+then 404s other brands). `GET /agency/usage.csv?month=YYYY-MM` exports per-client
+credits, publishes and ad spend (cells are guarded against spreadsheet formulas).
+
+**Approvals** (`approvals.py`). `approvals/<ap_id>` snapshots the items (creatives are
+rendered to an image, posts/variants copied) with a version; `approval_events` is the
+audit trail; `approval_comments` carry pins (`x`,`y` in 0..1, `layer_id`, video `t`).
+Review links are HMAC-signed tokens (`rv1.`) with an expiry (1 h – 30 days) and a
+revocable `review_links` record; the public page is `/review#<token>` (the token stays
+in the fragment and is sent as `X-Review-Token`). A client with `requireApproval` holds
+`POST /publish` posts as `awaiting_approval` until the request is approved.
+
+**White-label** (`whitelabel.py`). `whitelabel/brand` (name, logo, colours, hide
+"Powered by") is shown on review pages. Custom review domains: platform record
+`custom_hosts/<host>` maps a hostname to its account; links from another account are
+refused on that host. With `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ZONE_ID` the hostname is
+created as a Cloudflare for SaaS custom hostname (HTTP DV); otherwise it is "manual".
+
+**Paid ads per tenant** (`adpilot/ads/`).
+- `accounts.py`: `ad_connections/<network>` per account; the token is sealed
+  (`crypto.seal`, aad `<account>:ads:<network>`) and never returned. Meta connects via
+  `/connect/meta_ads/start` (scopes `ads_management`, `ads_read`,
+  `business_management`, `pages_show_list`, `pages_read_engagement`), then the owner
+  picks the ad account, Page and pixel (`PUT /ads/accounts/meta`). TikTok, Google Ads
+  and LinkedIn have the record structure but no OAuth yet.
+- `safety.py`: `ad_settings/caps` — per-launch, daily-total and monthly caps in the ad
+  account's currency, required before any live launch (fail closed); loop mode
+  `off|ask|auto` (`auto`: Agency plans, password consent).
+- `launch.py`: `POST /ads/launch/preview` (plan `paid_networks`, connection, caps,
+  payload problems; nothing is sent) stores a 10-minute single-use intent; `POST
+  /ads/launch/confirm` needs the typed phrase (`LAUNCH 20.00 EUR/DAY`) and the user's
+  password, then creates the campaign, ad set, creatives and ads **PAUSED** with the
+  account's own token (`ad_campaigns/<ac_id>`). `POST /ads/campaigns/{id}/activate`
+  needs the password again and checks the daily-total and monthly caps. The operator's
+  env ad credentials and `ADPILOT_LIVE_CONFIRM` are used only by the CLI / house
+  workspace; `/autopilot/launch` and `/autopilot/optimize` are dry-run only.
+- `insights.py`: job `ads.insights.sync` (every 6 h per account) stores daily ad rows
+  in `ad_insights`, computes creative metrics and fatigue (frequency, CTR decay, CPA
+  rise) and pauses active campaigns when the monthly cap is reached. `GET /ads/report`
+  feeds the analytics view.
+- `loop.py`: fatigued ads get fresh copy from the brand (through entitlements) with the
+  winner's image: queued as an approval (`ask`) or added to the ad set with the
+  fatigued ad paused (`auto`, or when the approval is approved).
+
+**Public API and MCP** (`apikeys.py`, `api/agency_api.py`, `api/routes_api.py`).
+Keys `adp_<id>_<secret>` (Business plans and up) are stored as an HMAC only, shown
+once, scoped (`read`, `generate`, `approvals`, `publish`) and revocable
+(`/account/api-keys`). A key acts as its creator: scopes are narrowed to the creator's
+current permissions and client access on every call, and the key stops when the
+creator leaves. Bearer header only; 120 calls/min per key. REST lives under
+`/api/v1` (brands, campaign-kits → job, jobs, creatives, approvals, posts). The MCP
+server is `POST /mcp` (official Python SDK `mcp>=2.3`, Streamable HTTP, stateless JSON)
+with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
+`request_approval`, `schedule_post`.
+
+**Owner setup for the agency features:**
+1. Meta app: add the redirect URI `<ADPILOT_PUBLIC_ORIGIN>/connect/meta_ads/callback`,
+   add the Marketing API product, and submit `ads_management`, `ads_read` and
+   `business_management` for App Review (Advanced Access) before tenants connect.
+2. Each account sets its spend caps (Settings → Ad accounts & spend caps) before a live
+   launch; nothing spends until a campaign is activated with the password.
+3. Custom review domains: in the Cloudflare zone that serves the app enable Cloudflare
+   for SaaS, set the Fallback Origin to the app hostname, route custom hostnames to the
+   Worker, and set `CLOUDFLARE_API_TOKEN` (SSL and Certificates: Edit on that zone) and
+   `CLOUDFLARE_ZONE_ID` on the Worker. Agencies point a CNAME at the app host and add the
+   TXT record shown in Settings.
+4. The job runner (`/jobs/run` with `ADPILOT_CRON_SECRET`) must be scheduled for
+   insights syncs and API campaign kits to run.
+
 ## Operational notes
 
 **Environment:**
@@ -390,6 +471,7 @@ only stored.
 | `ADPILOT_ACCOUNT_SPEND_CAP_USD`, `ADPILOT_USD_PER_CREDIT_CEILING` | Per-account house-key spend cap |
 | `ADPILOT_SERVE_LEGACY_MEDIA` | Whether unowned legacy media stays readable |
 | `ADPILOT_JOBS_INPROCESS` | In-process job runner (dev only) |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` | Custom review domains via Cloudflare for SaaS (optional) |
 
 **After changing `convex/`,** run `npx convex deploy`. The `records` and `counters`
 tables and `convex/records.ts` are required by the records layer.

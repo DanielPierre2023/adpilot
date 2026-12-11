@@ -43,6 +43,8 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_CUSTOMER_ID",
   "TIKTOK_ACCESS_TOKEN", "TIKTOK_ADVERTISER_ID",
   "LINKEDIN_ACCESS_TOKEN", "LINKEDIN_AD_ACCOUNT_ID", "LINKEDIN_ORG_URN",
+  // agency custom review domains (Cloudflare for SaaS custom hostnames)
+  "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID",
 ];
 
 type Env = Record<string, unknown> & { ADPILOT_CONTAINER: unknown };
