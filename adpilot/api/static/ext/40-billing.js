@@ -18,6 +18,7 @@
       'bill.pastDue': 'Your last payment failed. Update your payment method to keep generating — after 7 days the account becomes read-only.',
       'bill.hold': 'This account is on hold. Contact support.',
       'bill.manage': 'Manage billing', 'bill.manageHint': 'Payment method, invoices, tax ID, cancel or change plan.',
+      'bill.scheduledN.one': '{n} scheduled', 'bill.scheduledN.few': '{n} scheduled', 'bill.scheduledN.other': '{n} scheduled',
       'bill.usage': 'Usage this period', 'bill.credits': 'Credits', 'bill.publishes': 'Publishes',
       'bill.byo': 'Generations with your own keys', 'bill.brands': 'Brands', 'bill.seats': 'Seats',
       'bill.unlimited': 'Unlimited', 'bill.of': 'of', 'bill.left': 'left', 'bill.purchased': 'purchased',
@@ -53,6 +54,7 @@
       'bill.pastDue': 'Ultima plată a eșuat. Actualizează metoda de plată pentru a genera în continuare — după 7 zile contul devine doar-citire.',
       'bill.hold': 'Contul este suspendat. Contactează suportul.',
       'bill.manage': 'Gestionează facturarea', 'bill.manageHint': 'Metodă de plată, facturi, cod fiscal, anulare sau schimbare plan.',
+      'bill.scheduledN.one': '{n} programată', 'bill.scheduledN.few': '{n} programate', 'bill.scheduledN.other': '{n} programate',
       'bill.usage': 'Consum în această perioadă', 'bill.credits': 'Credite', 'bill.publishes': 'Publicări',
       'bill.byo': 'Generări cu cheile tale', 'bill.brands': 'Branduri', 'bill.seats': 'Locuri',
       'bill.unlimited': 'Nelimitat', 'bill.of': 'din', 'bill.left': 'rămase', 'bill.purchased': 'cumpărate',
@@ -88,6 +90,7 @@
       'bill.pastDue': 'Η τελευταία πληρωμή απέτυχε. Ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε — μετά από 7 ημέρες ο λογαριασμός γίνεται μόνο για ανάγνωση.',
       'bill.hold': 'Ο λογαριασμός είναι σε αναστολή. Επικοινωνήστε με την υποστήριξη.',
       'bill.manage': 'Διαχείριση χρέωσης', 'bill.manageHint': 'Τρόπος πληρωμής, τιμολόγια, ΑΦΜ, ακύρωση ή αλλαγή προγράμματος.',
+      'bill.scheduledN.one': '{n} προγραμματισμένη', 'bill.scheduledN.few': '{n} προγραμματισμένες', 'bill.scheduledN.other': '{n} προγραμματισμένες',
       'bill.usage': 'Χρήση αυτής της περιόδου', 'bill.credits': 'Μονάδες', 'bill.publishes': 'Δημοσιεύσεις',
       'bill.byo': 'Δημιουργίες με δικά σας κλειδιά', 'bill.brands': 'Μάρκες', 'bill.seats': 'Θέσεις',
       'bill.unlimited': 'Απεριόριστο', 'bill.of': 'από', 'bill.left': 'απομένουν', 'bill.purchased': 'αγορασμένες',
@@ -123,6 +126,7 @@
       'bill.pastDue': 'Votre dernier paiement a échoué. Mettez à jour votre moyen de paiement pour continuer — après 7 jours le compte passe en lecture seule.',
       'bill.hold': 'Ce compte est suspendu. Contactez le support.',
       'bill.manage': 'Gérer la facturation', 'bill.manageHint': 'Moyen de paiement, factures, n° de TVA, résiliation ou changement d\'offre.',
+      'bill.scheduledN.one': '{n} programmée', 'bill.scheduledN.few': '{n} programmées', 'bill.scheduledN.other': '{n} programmées',
       'bill.usage': 'Utilisation sur la période', 'bill.credits': 'Crédits', 'bill.publishes': 'Publications',
       'bill.byo': 'Générations avec vos clés', 'bill.brands': 'Marques', 'bill.seats': 'Utilisateurs',
       'bill.unlimited': 'Illimité', 'bill.of': 'sur', 'bill.left': 'restants', 'bill.purchased': 'achetés',
@@ -158,6 +162,7 @@
       'bill.pastDue': 'Ihre letzte Zahlung ist fehlgeschlagen. Aktualisieren Sie die Zahlungsmethode — nach 7 Tagen ist das Konto nur noch lesbar.',
       'bill.hold': 'Dieses Konto ist gesperrt. Bitte wenden Sie sich an den Support.',
       'bill.manage': 'Abrechnung verwalten', 'bill.manageHint': 'Zahlungsmethode, Rechnungen, USt-IdNr., Kündigung oder Tarifwechsel.',
+      'bill.scheduledN.one': '{n} geplant', 'bill.scheduledN.few': '{n} geplant', 'bill.scheduledN.other': '{n} geplant',
       'bill.usage': 'Nutzung in diesem Zeitraum', 'bill.credits': 'Credits', 'bill.publishes': 'Veröffentlichungen',
       'bill.byo': 'Generierungen mit eigenen Schlüsseln', 'bill.brands': 'Marken', 'bill.seats': 'Plätze',
       'bill.unlimited': 'Unbegrenzt', 'bill.of': 'von', 'bill.left': 'übrig', 'bill.purchased': 'gekauft',
@@ -406,9 +411,12 @@
     var pb = mt.publishes || {};
     if (pb.unlimited) g.appendChild(meter(t('bill.publishes'), pb.used, null));
     else {
-      var pal = Math.max(0, pb.allowance || 0), pin = pb.includedRemaining || 0;
-      g.appendChild(meter(t('bill.publishes'), Math.max(0, pal - pin), pal,
-        num(pb.remaining || 0) + ' ' + t('bill.left')));
+      // scheduled posts hold a publish each until they go live: count them as taken
+      var pal = Math.max(0, pb.allowance || 0) + Math.max(0, pb.purchasedRemaining || 0);
+      var sch = Math.max(0, Number(pb.scheduled) || 0);
+      var left = Math.max(0, pb.available != null ? pb.available : (pb.remaining || 0));
+      g.appendChild(meter(t('bill.publishes'), Math.max(0, pal - left), pal,
+        (sch ? tn('bill.scheduledN', sch) + ' · ' : '') + num(left) + ' ' + t('bill.left')));
     }
     var byo = mt.byo || {};
     if (byo.allowed) g.appendChild(meter(t('bill.byo'), byo.used, byo.cap));

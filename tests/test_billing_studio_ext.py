@@ -105,7 +105,7 @@ def catalog(monkeypatch, tmp_path):
     return TestClient(app).get("/plans").json()
 
 
-def _run(tmp_path, catalog):
+def _run(tmp_path, catalog, publishes=None):
     summary = {
         "plan": "free", "plan_name": "Free", "status": "trial", "periodEnd": None,
         "subscription": None, "has_customer": True, "payments_configured": True,
@@ -120,6 +120,8 @@ def _run(tmp_path, catalog):
              "invoice_pdf": "javascript:alert(1)"},
         ],
     }
+    if publishes is not None:
+        summary["meters"]["publishes"] = publishes
     fixtures = {"/plans": catalog, "/billing/summary": summary,
                 "/auth/me": {"role": "owner", "permissions": []},
                 "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_1"}
@@ -241,3 +243,13 @@ def test_billing_counts_use_plural_rules_and_the_prompt_follows_the_language(tmp
     # the upgrade prompt is rebuilt in the new language, still exactly one
     assert len(res["ro"]) == 1 and "Vezi planurile" in res["ro"][0]
     assert len(res["en"]) == 1 and "See plans" in res["en"][0] and res["en"][0] != res["ro"][0]
+
+
+def test_publishes_meter_counts_scheduled_posts(tmp_path, catalog):
+    """Regression (e2e): 3 posts scheduled on the free plan read "0 of 3 · 3 left" although a
+    4th post was refused; scheduled posts hold their publish until they go live."""
+    res = _run(tmp_path, catalog, {"allowance": 3, "includedRemaining": 3, "remaining": 3,
+                                   "scheduled": 3, "available": 0})
+    assert "3 of 3 · 3 scheduled · 0 left" in res["texts"], [x for x in res["texts"] if " of " in x]
+    res = _run(tmp_path, catalog, {"allowance": 3, "includedRemaining": 3, "remaining": 3})
+    assert "0 of 3 · 3 left" in res["texts"]                # an older server: unchanged

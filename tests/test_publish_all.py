@@ -279,3 +279,19 @@ def test_retrying_a_post_that_already_holds_its_reservation_needs_no_extra_room(
     scheduler.save_post({**q, "status": "failed"})
     assert scheduler.committed_publishes(aid) == 2
     assert owner.post(f"/publish/posts/{q['id']}/retry").status_code == 200    # 3rd slot is free again
+
+
+def test_billing_meter_counts_scheduled_posts_against_the_publishes_left(env):
+    """Regression (e2e): with 3 posts scheduled on the free plan the Billing view still read
+    "Publishes 0 of 3 · 3 left" while a 4th post was refused for the plan's limit."""
+    app, admin, owner, aid = env
+    _brand(owner, "acme")                                 # free plan: 3 publishes
+    _connect_more(aid)
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()}).json()
+    assert out["summary"]["count"] == 3
+    pubs = owner.get("/billing/summary").json()["meters"]["publishes"]
+    assert pubs["remaining"] == 3                         # nothing has gone live yet
+    assert pubs["scheduled"] == 3 and pubs["available"] == 0
+    owner.delete(f"/publish/groups/{out['group_id']}")
+    pubs = owner.get("/billing/summary").json()["meters"]["publishes"]
+    assert pubs["scheduled"] == 0 and pubs["available"] == 3

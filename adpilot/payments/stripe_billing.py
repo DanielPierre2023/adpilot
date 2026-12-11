@@ -709,6 +709,24 @@ def _https(u: Any) -> Optional[str]:
     return u if host == "stripe.com" or host.endswith(".stripe.com") else None
 
 
+def _publishes_meter(aid: str, pubs: dict) -> dict:
+    """The publishes meter plus the posts already scheduled (queued or held): they hold a
+    publish each until they go live (``entitlements.check_publish(committed=)``), so
+    ``available`` is what a new post can still use."""
+    out = dict(pubs or {})
+    try:
+        from ..publish import scheduler
+
+        n = scheduler.committed_publishes(aid)
+    except Exception as e:                      # store hiccup: show the meter without it
+        _log.warning("billing summary: scheduled count unavailable (%s)", type(e).__name__)
+        n = 0
+    out["scheduled"] = n
+    rem = out.get("remaining")
+    out["available"] = None if rem is None else max(0, int(rem) - n)
+    return out
+
+
 def summary(account_id: str, *, include_invoices: bool = True) -> dict:
     from .. import accounts
 
@@ -760,7 +778,7 @@ def summary(account_id: str, *, include_invoices: bool = True) -> dict:
             "trialEnd": sub.get("trialEnd"),
         },
         "meters": {
-            "credits": snap["credits"], "publishes": snap["publishes"], "byo": snap["byo"],
+            "credits": snap["credits"], "publishes": _publishes_meter(aid, snap["publishes"]), "byo": snap["byo"],
             "brands": {"used": brands_used, "limit": snap["limits"]["brands"]},
             "seats": {"used": seats_used, "limit": snap["limits"]["seats"]},
         },

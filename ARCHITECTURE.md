@@ -910,7 +910,7 @@ credits on a client request: every grant comes from a verified webhook event.
 | `POST /billing/checkout` | `billing.plan` (packs: `tokens.add`) | Checkout Session for a plan (`plan`, `interval` month/year), a credit pack (`pack`) or an add-on (`addon`, `quantity`). A plan change on an existing subscription returns a Customer Portal confirm link instead. |
 | `POST /billing/portal` | `billing.plan` | Customer Portal session URL. |
 | `POST /billing/webhook` | public, `Stripe-Signature` | Verifies the signature over the raw body (`STRIPE_WEBHOOK_SECRET`, 300 s tolerance), processes each `event.id` once. |
-| `GET /billing/summary` | viewer | Plan, status, period end, meters, invoices (Stripe-hosted links). |
+| `GET /billing/summary` | viewer | Plan, status, period end, meters, invoices (Stripe-hosted links). The publishes meter adds `scheduled` (posts queued or held, each holding a publish) and `available` (what a new post can use). |
 | `POST /account/email/verify/start` / `confirm` | owner (`/account/*` middleware) | Email verification code (required before Free-plan generation in production when an email provider is configured). |
 | `GET /admin/api/billing` | platform admin | MRR from stored Stripe subscriptions. |
 
