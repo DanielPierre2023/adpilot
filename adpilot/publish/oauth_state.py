@@ -93,7 +93,8 @@ def consume(state: str, network: str, account_id: Optional[str], user_id: Option
     rec = s.get_record(COLLECTION, rid, acct)
     if not rec:
         return None
-    s.delete_record(COLLECTION, rid, acct)
+    if not s.delete_record(COLLECTION, rid, acct):     # a concurrent callback used it first
+        return None
     if time.time() - float(rec.get("ts") or 0) >= TTL or rec.get("network") != net:
         return None
     if rec.get("codeVerifier"):

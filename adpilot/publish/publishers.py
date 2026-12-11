@@ -15,7 +15,6 @@ from __future__ import annotations
 
 from typing import Optional
 
-from ..meta_graph import graph_base
 from . import connections
 
 
@@ -53,42 +52,33 @@ def _scheduled_unix(rec: dict) -> Optional[int]:
     return int(dt.timestamp()) if dt else None
 
 
+def _payload(rec: dict):
+    from .base import PostPayload
+
+    return PostPayload(caption=rec.get("caption") or "", link=rec.get("link"), image_url=rec.get("image"),
+                       scheduled_unix=_scheduled_unix(rec))
+
+
+def _via_connector(name: str):
+    """A publisher for the scheduler built on a registered NetworkConnector."""
+    def _pub(conn: dict, rec: dict) -> dict:
+        from .base import Target, get
+
+        token, target = conn.get("token"), conn.get("target")
+        if not token or not target:
+            return {"ok": False, "needs_connect": True, "error": "no token/target"}
+        res = get(name).publish(Target(id=str(target), name=conn.get("name") or ""), token, _payload(rec))
+        out = res.to_dict(platform=name)
+        out.update(remote_id=res.remote_id)
+        return out
+
+    return _pub
+
+
 def _publish_meta(conn: dict, rec: dict) -> dict:
-    """Post to a Facebook Page feed. With a link it's a link post; with an image
-    URL it's a photo post. Facebook schedules natively, so when the post is
-    future-dated we hand Graph ``published=false`` + ``scheduled_publish_time``
-    and let Facebook hold it — no local scheduler needed for Meta."""
-    token = conn.get("token")
-    page_id = conn.get("target")
-    if not token or not page_id:
-        return {"ok": False, "needs_connect": True, "error": "no token/page"}
-
-    caption = rec.get("caption") or ""
-    link = rec.get("link")
-    image = rec.get("image")
-    when = _scheduled_unix(rec)
-
-    data: dict = {"access_token": token}
-    if when:
-        data["published"] = "false"
-        data["scheduled_publish_time"] = when
-
-    if image and str(image).startswith("http"):
-        url = f"{graph_base()}/{page_id}/photos"
-        data["url"] = image
-        if caption:
-            data["caption"] = caption
-    else:
-        url = f"{graph_base()}/{page_id}/feed"
-        if caption:
-            data["message"] = caption
-        if link:
-            data["link"] = link
-
-    res = _http_post_form(url, data)
-    post_id = res.get("id") or res.get("post_id")
-    return {"ok": bool(post_id), "platform": "meta", "remote_id": post_id,
-            "scheduled": bool(when), "raw": res}
+    """Post to a Facebook Page (publish.meta.MetaConnector). Facebook schedules
+    natively: a future-dated post is handed over with ``scheduled_publish_time``."""
+    return _via_connector("meta")(conn, rec)
 
 
 def _publish_unsupported(conn: dict, rec: dict) -> dict:
