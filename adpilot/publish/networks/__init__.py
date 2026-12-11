@@ -22,6 +22,6 @@ true once its platform app credentials are set in the environment.
 """
 from __future__ import annotations
 
-from . import linkedin, tiktok  # noqa: F401  (register)
+from . import linkedin, tiktok, x  # noqa: F401  (register)
 
-NETWORKS = ("linkedin", "tiktok")
+NETWORKS = ("linkedin", "tiktok", "x")
