@@ -176,3 +176,22 @@ def test_rendered_creative_uses_the_brand_font(web, tmp_path, monkeypatch):
     res = cd.render(cd.parse_doc(doc.model_dump(mode="json")), "acme-acct")
     assert (res.width, res.height) == (1080, 1080)
     assert not [w for w in res.warnings if w.get("code") in ("missing_glyphs", "text_truncated")]
+
+
+def test_rendering_never_downloads_a_font(web):
+    """A font name typed into the editor is rendered with the fallback chain; only
+    concept building (brand-declared fonts) may download. Rendering stays offline."""
+    webfonts, fonts, calls = web
+    from adpilot import creative_doc as cd
+
+    doc = cd.CreativeDoc(id="kfont2-square", width=400, height=400, layers=[
+        cd.TextLayer(id="h", text="Hello Κύπρος", x=.1, y=.1, w=.8, h=.3, font_family="Brandface Display")])
+    res = cd.render(doc, "acme-acct", watermark=False)
+    assert (res.width, res.height) == (400, 400) and calls == []
+    # once downloaded (by concept building), the cached family is picked up from disk
+    webfonts.ensure_family("Brandface Display")
+    n = len(calls)
+    fonts._RUNTIME.clear()
+    fonts.reset_cache()
+    cd.render(doc, "acme-acct", watermark=False)
+    assert len(calls) == n and fonts.family_file("Brandface Display", False)

@@ -283,7 +283,8 @@ the account may access and never fetches a URL.
   fallback chain checked against each font's cmap (Latin, Greek, Cyrillic, Arabic,
   Hebrew, Devanagari, Thai, CJK, Hangul). `webfonts.py` downloads a brand's
   Google Fonts family once (fixed hosts, validated, cached in `ADPILOT_FONT_CACHE`;
-  `ADPILOT_WEBFONTS=0` turns it off).
+  `ADPILOT_WEBFONTS=0` turns it off). Downloads happen only when a concept is built
+  from the brand's declared fonts; rendering itself never touches the network.
 - `text.py`: bidi runs shaped with libraqm when present, auto-fit that shrinks to
   the layer's minimum size and reports any ellipsis as a `text_truncated` warning
   (text is never cut silently).

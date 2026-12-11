@@ -9,7 +9,8 @@ and Japanese never come out as ``.notdef`` boxes.
 Chain for a character = requested family (if it covers the character) -> the Noto
 font for the character's script -> Noto Sans -> Inter. Fallbacks are bundled fonts
 only (never OS fonts), so a creative renders identically on every machine. A brand's
-own Google Fonts family is downloaded once and registered (``webfonts.py``). The
+own Google Fonts family is downloaded once, when a concept is built, and registered
+(``webfonts.py``); rendering only reads the font cache, never the network. The
 coverage test reads the font's own ``cmap`` table (format 4 / 12), parsed here in pure
 Python once per file and cached, so no extra dependency is needed.
 
@@ -244,13 +245,16 @@ def register_family(name: str, regular: str, bold: str) -> None:
 
 
 def _web_family(family: str) -> None:
-    """Fetch a brand's Google Fonts family the first time a layer names it."""
+    """Register a brand web font already downloaded to the font cache (e.g. before a
+    restart). Never downloads: rendering makes no network request, so a font name
+    typed into an editor cannot trigger outbound fetches or use up the shared download
+    budget. Brand fonts are downloaded when a concept is built (pipeline.build_concept)."""
     if not family or family.strip().lower() in _families() or is_generic(family):
         return
     try:
         from . import webfonts
 
-        webfonts.ensure_family(family)
+        webfonts.cached(family)
     except Exception:
         pass
 
