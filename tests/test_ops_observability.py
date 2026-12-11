@@ -48,6 +48,24 @@ def test_redact_masks_common_secrets():
     assert redact("plain message, nothing to hide") == "plain message, nothing to hide"
 
 
+def test_redact_masks_provider_keys_used_by_this_app():
+    """Resend, Replicate, fal.ai and Google OAuth credentials are masked too."""
+    from adpilot.observability import redact
+
+    samples = {
+        "resend re_AbC123de_FGhijkLMnopQRstuVWxy rejected": "re_AbC123de_FGhijkLMnopQRstuVWxy",
+        "replicate r8_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789": "r8_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
+        "fal 1234abcd-12ab-12ab-12ab-123456abcdef:0123456789abcdef0123456789abcdef": "0123456789abcdef0123456789abcdef",
+        "google ya29.a0AfH6SMBxxxxxxxxxxxxxxxxx": "a0AfH6SMBxxxxxxxxxxxxxxxxx",
+        "refresh 1//0gAbCdEfGhIjKlMnOpQrStUvWxYz": "0gAbCdEfGhIjKlMnOpQrStUvWxYz",
+    }
+    for text, secret in samples.items():
+        assert secret not in redact(text), text
+    # ordinary text is left alone
+    for plain in ("re_render failed for brand acme", "ratio 1/16 at 2026-12-11", "uuid 1234abcd-12ab-12ab-12ab-123456abcdef"):
+        assert redact(plain) == plain
+
+
 def test_log_records_are_redacted_before_any_handler(caplog):
     from adpilot import observability
 

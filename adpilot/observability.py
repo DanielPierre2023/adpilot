@@ -85,6 +85,12 @@ _REDACTIONS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\bAIza[0-9A-Za-z_-]{20,}"), "[REDACTED_KEY]"),
     (re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|xox[abpr]-[A-Za-z0-9-]{10,})"), "[REDACTED_KEY]"),
     (re.compile(r"\bEAA[A-Za-z0-9]{20,}"), "[REDACTED_TOKEN]"),          # Meta access tokens
+    (re.compile(r"\bre_[A-Za-z0-9]{6,}_[A-Za-z0-9]{12,}"), "[REDACTED_KEY]"),   # Resend
+    (re.compile(r"\br8_[A-Za-z0-9]{20,}"), "[REDACTED_KEY]"),                    # Replicate
+    (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{20,}"),
+     "[REDACTED_KEY]"),                                                          # fal.ai key_id:secret
+    (re.compile(r"\bya29\.[0-9A-Za-z_-]{10,}"), "[REDACTED_TOKEN]"),            # Google OAuth access
+    (re.compile(r"(?<![0-9A-Za-z])1//[0-9A-Za-z_-]{20,}"), "[REDACTED_TOKEN]"),  # Google OAuth refresh
     (re.compile(r"\bv1:[A-Za-z0-9_-]{1,32}:[A-Za-z0-9_-]{16,}"), "[SEALED]"),  # crypto.seal output
     # key=value / "key": "value" pairs whose name says secret
     (re.compile(r"(?i)([\"']?(?:password|passwd|secret|api[_-]?key|token|auth[_-]?token|access[_-]?token|refresh[_-]?token|"
