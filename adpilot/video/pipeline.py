@@ -431,15 +431,14 @@ def _brand_kit(doc: dict, acct: dict, aid: str):
     return kit
 
 
-def _tts_file(text: str, doc: dict, acct: dict, workdir: str, name: str) -> Optional[str]:
-    from .. import entitlements as ent
+def _tts_file(text: str, doc: dict, acct: dict, workdir: str, name: str, *, byo_ok: bool) -> Optional[str]:
     from . import tts
 
     voice = (doc.get("audio") or {}).get("voice") or ""
     if not text or not voice:
         return None
     audio = None
-    if ent.plan(ent.plan_of(aid))["byo"]:
+    if byo_ok:
         audio = tts.synth(text, voice, doc.get("language") or "en", source="byo", account=acct)
     if audio is None:
         audio = tts.synth(text, voice, doc.get("language") or "en", source="house")
@@ -459,6 +458,7 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
 
     doc = rec["doc"]
     by_sid = {s["sid"]: s for s in rec.get("shots") or []}
+    byo_ok = bool(ent.plan(ent.plan_of(aid))["byo"])
     work = tempfile.mkdtemp(prefix="adpilot-video-")
     try:
         scenes_in = []
@@ -493,12 +493,12 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
                         f.write(data)
                     si.kind, si.path = "image", p
             if sc.get("voiceover"):
-                si.voiceover_path = _tts_file(sc["voiceover"], doc, acct, work, f"vo{i}")
+                si.voiceover_path = _tts_file(sc["voiceover"], doc, acct, work, f"vo{i}", byo_ok=byo_ok)
                 vo_any = vo_any or bool(si.voiceover_path)
             scenes_in.append(si)
         whole_vo = None
         if not vo_any and (doc.get("audio") or {}).get("voiceover_text"):
-            whole_vo = _tts_file(doc["audio"]["voiceover_text"], doc, acct, work, "vo")
+            whole_vo = _tts_file(doc["audio"]["voiceover_text"], doc, acct, work, "vo", byo_ok=byo_ok)
         total = sum(s.duration for s in scenes_in) + float((doc.get("end_card") or {}).get("duration") or 0)
         audio = doc.get("audio") or {}
         music_path = _music.track_path(audio.get("music_track") or "", total, work)

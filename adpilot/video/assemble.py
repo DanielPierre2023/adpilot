@@ -20,7 +20,6 @@ numbers), so user text cannot inject filter options.
 """
 from __future__ import annotations
 
-import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path

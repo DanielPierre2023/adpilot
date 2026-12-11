@@ -372,3 +372,71 @@ def test_rerender_is_rate_limited(env, monkeypatch):
     assert env["cust"].post(f"/videos/{did}/render").status_code == 202
     assert env["cust"].post(f"/videos/{did}/render").status_code == 409      # still rendering
     assert env["cust"].post(f"/videos/{did}/render").status_code == 429
+
+
+def test_byo_key_renders_on_the_accounts_key_and_draws_the_byo_cap(env, monkeypatch):
+    from adpilot import accounts
+
+    monkeypatch.delenv("FAL_KEY")                                  # no house key at all
+    e, aid, fal = env["e"], env["aid"], env["fal"]
+    accounts.set_key(aid, "fal", "byo-fal-key")
+    accounts.invalidate()
+    seen = []
+    inner = fal.__call__
+
+    def spy(method, url, *, headers, json_body=None, timeout=60):
+        seen.append(headers.get("Authorization"))
+        return inner(method, url, headers={"Authorization": "Key test-fal-key"}, json_body=json_body, timeout=timeout)
+
+    monkeypatch.setattr(env["vr"], "_http", spy)
+    credits0, byo0 = e.available(aid), e.available(aid, byo=True)
+    out = _create(env)
+    assert out["byo"] is True and out["credits_reserved"] == 25
+    assert e.available(aid) == credits0 and e.available(aid, byo=True) == byo0 - 25
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded" and job["result"]["byo"] is True and job["result"]["credits_used"] == 25
+    assert seen and set(seen) == {"Key byo-fal-key"}               # only the account's own key was used
+    assert e.available(aid) == credits0                             # house credits untouched
+
+
+def _mp3() -> bytes:
+    from adpilot.video.assemble import ffmpeg_exe
+
+    out = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"adpilot-test-vo-{os.getpid()}.mp3")
+    subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5",
+                    "-c:a", "libmp3lame", out], check=True, timeout=60)
+    with open(out, "rb") as f:
+        data = f.read()
+    os.unlink(out)
+    return data
+
+
+def test_voiceover_is_synthesised_per_scene_in_the_spot_language(env, monkeypatch):
+    """Regression: the TTS step ran with an undefined name; a scene voice-over line now
+    reaches the TTS provider (mocked) with the document's language and lands in the mix."""
+    from adpilot.video import tts
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "el-house-key")
+    calls = []
+    mp3 = _mp3()
+
+    def fake_post(url, headers, body, timeout=60):
+        calls.append((url, headers.get("xi-api-key"), body))
+        return mp3
+
+    monkeypatch.setattr(tts, "_post", fake_post)
+    out = _create(env, quality="motion", voice="warm")
+    _drain(env)
+    did = out["video_doc_id"]
+    doc = env["cust"].get(f"/videos/{did}").json()["doc"]
+    doc["language"] = "el"
+    doc["scenes"][0]["voiceover"] = "Ζήστε την Κύπρο"
+    assert env["cust"].put(f"/videos/{did}", json=doc).status_code == 200
+    r = env["cust"].post(f"/videos/{did}/render")
+    _drain(env)
+    job = _job(env, r.json()["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["voiceover"] == "on"
+    assert calls and calls[-1][1] == "el-house-key" and calls[-1][2]["text"] == "Ζήστε την Κύπρο"
+    assert calls[-1][2]["language_code"] == "el" and calls[-1][0].startswith("https://api.elevenlabs.io/")
