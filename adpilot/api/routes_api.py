@@ -40,8 +40,9 @@ FAIL_RATE = 20          # failed key attempts per IP per minute
 
 
 def _ip(headers, client) -> str:
-    return (headers.get("cf-connecting-ip") or (headers.get("x-forwarded-for", "").split(",")[0].strip())
-            or (client[0] if client else "") or "unknown")
+    from ..request_ctx import client_ip
+
+    return client_ip(headers, client[0] if client else None)
 
 
 def _authenticate(authorization: str, ip: str) -> dict:

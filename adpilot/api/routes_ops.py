@@ -57,8 +57,9 @@ def _err(e: lc.LifecycleError) -> HTTPException:
 
 
 def _ip(request: Request) -> str:
-    h = request.headers
-    return h.get("cf-connecting-ip") or (request.client.host if request.client else "") or "unknown"
+    from ..request_ctx import client_ip
+
+    return client_ip(request.headers, request.client.host if request.client else None)
 
 
 def _dev_base(request: Request) -> str:

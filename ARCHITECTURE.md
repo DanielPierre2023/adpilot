@@ -821,6 +821,7 @@ with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 | `ADPILOT_VEO_MODEL_<Q>`, `ADPILOT_KLING_ENDPOINT_<Q>`, `ADPILOT_SEEDANCE_ENDPOINT_<Q>`, `ADPILOT_RUNWAY_MODEL` | Provider model overrides |
 | `ADPILOT_MUSIC_DIR`, `ADPILOT_VIDEO_CACHE_MB` | Licensed music overrides; local cache for ranged video reads |
 | `ADPILOT_RATELIMIT_BACKEND` | `store` (shared, default in production) or `memory` |
+| `ADPILOT_TRUST_XFF` | `1` only behind your own proxy that appends the caller to `X-Forwarded-For` (its last entry is used). Default: `CF-Connecting-IP`, else the socket peer |
 | `ADPILOT_REQUIRE_ADMIN_MFA`, `ADPILOT_REQUIRE_CONSENT` | 2FA for platform admins and terms consent; on by default in production |
 | `ADPILOT_TERMS_VERSION`, `ADPILOT_PRIVACY_VERSION` | Consent versions in force |
 | `RESEND_API_KEY` / `SMTP_*`, `ADPILOT_EMAIL_FROM` | Reset, invite, verification and billing email |

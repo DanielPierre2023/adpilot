@@ -490,8 +490,9 @@ _access = logging.getLogger("adpilot.access")
 
 
 def _client_ip(request) -> str:
-    h = request.headers
-    return h.get("cf-connecting-ip") or (request.client.host if request.client else "") or ""
+    from .request_ctx import client_ip
+
+    return client_ip(request.headers, request.client.host if request.client else None)
 
 
 def install(app) -> None:

@@ -152,3 +152,47 @@ def test_image_provider_asset_download_is_ssrf_guarded(monkeypatch):
     # internal / metadata asset URLs are blocked before any fetch -> None
     assert p._extract({"data": [{"url": "http://169.254.169.254/latest/meta-data/"}]}) is None
     assert p._extract({"data": [{"url": "http://127.0.0.1:8000/x.png"}]}) is None
+
+
+# --------------------------------------------------------------------------- #
+# Client IP: a spoofed X-Forwarded-For must not pick the rate-limit bucket
+# --------------------------------------------------------------------------- #
+def test_client_ip_ignores_x_forwarded_for_unless_trusted(monkeypatch):
+    from adpilot.request_ctx import client_ip
+
+    monkeypatch.delenv("ADPILOT_TRUST_XFF", raising=False)
+    assert client_ip({"x-forwarded-for": "1.2.3.4"}, "10.0.0.9") == "10.0.0.9"
+    assert client_ip({"cf-connecting-ip": "5.6.7.8", "x-forwarded-for": "1.2.3.4"}, "10.0.0.9") == "5.6.7.8"
+    assert client_ip({}, None) == "unknown"
+    monkeypatch.setenv("ADPILOT_TRUST_XFF", "1")
+    # the trusted proxy appends the real caller; what the client wrote before it is ignored
+    assert client_ip({"x-forwarded-for": "1.2.3.4, 9.9.9.9"}, "10.0.0.9") == "9.9.9.9"
+    assert client_ip({"cf-connecting-ip": "5.6.7.8", "x-forwarded-for": "9.9.9.9"}, "10.0.0.9") == "5.6.7.8"
+    assert client_ip({"x-forwarded-for": " , "}, "10.0.0.9") == "10.0.0.9"
+
+
+def test_signup_rate_limit_is_not_bypassed_by_rotating_x_forwarded_for(monkeypatch, tmp_path):
+    monkeypatch.delenv("ADPILOT_TRUST_XFF", raising=False)
+    c = _client(monkeypatch, tmp_path)
+    codes = [c.post("/auth/signup", json={"email": f"u{i}@x.com", "password": "password1"},
+                    headers={"X-Forwarded-For": f"203.0.113.{i}"}).status_code for i in range(7)]
+    assert 429 in codes
+
+
+def test_api_key_failures_are_counted_per_real_ip(monkeypatch):
+    from adpilot.api import routes_api
+
+    monkeypatch.delenv("ADPILOT_TRUST_XFF", raising=False)
+    assert routes_api._ip({"x-forwarded-for": "1.2.3.4"}, ("10.0.0.9", 5000)) == "10.0.0.9"
+    assert routes_api._ip({"cf-connecting-ip": "5.6.7.8"}, ("10.0.0.9", 5000)) == "5.6.7.8"
+
+
+def test_trust_xff_is_documented_and_reaches_the_container():
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    assert re.search(r"^ADPILOT_TRUST_XFF=", (root / ".env.example").read_text(), re.M)
+    src = (root / "deploy" / "cloudflare" / "worker" / "index.ts").read_text()
+    block = src[src.index("CONTAINER_ENV_KEYS"):src.index("];", src.index("CONTAINER_ENV_KEYS"))]
+    assert '"ADPILOT_TRUST_XFF"' in block

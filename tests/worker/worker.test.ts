@@ -175,7 +175,8 @@ describe("ops: edge rate limit, routing, maintenance cron", () => {
   });
 
   test("ops settings reach the container", () => {
-    for (const k of ["SENTRY_DSN", "RESEND_API_KEY", "ADPILOT_REQUIRE_ADMIN_MFA", "ADPILOT_MEDIA_RETENTION_DAYS"]) {
+    for (const k of ["SENTRY_DSN", "RESEND_API_KEY", "ADPILOT_REQUIRE_ADMIN_MFA", "ADPILOT_MEDIA_RETENTION_DAYS",
+      "ADPILOT_TRUST_XFF"]) {
       expect(CONTAINER_ENV_KEYS).toContain(k);
     }
   });

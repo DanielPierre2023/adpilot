@@ -480,10 +480,11 @@ def readyz():
 # Auth endpoints (login / signup / session / team management)
 # --------------------------------------------------------------------------- #
 def _client_ip(request: Request) -> str:
-    """Caller IP, honouring the edge proxy headers (Cloudflare / X-Forwarded-For)."""
-    h = request.headers
-    return (h.get("cf-connecting-ip") or (h.get("x-forwarded-for", "").split(",")[0].strip())
-            or (request.client.host if request.client else "") or "unknown")
+    """Caller IP: CF-Connecting-IP, X-Forwarded-For only with ADPILOT_TRUST_XFF=1, else
+    the socket peer (``request_ctx.client_ip``)."""
+    from ..request_ctx import client_ip
+
+    return client_ip(request.headers, request.client.host if request.client else None)
 
 
 def _set_session(request: Request, response: Response, user: dict, *, mfa: bool = False) -> None:
