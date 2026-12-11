@@ -112,9 +112,11 @@ def _dominant_from_image(url: str, timeout: int = 10) -> Optional[str]:
     try:
         from PIL import Image
 
-        resp = safe_get(url, headers=_browser_headers(), timeout=timeout)
+        from ..netguard import open_image_bytes
+
+        resp = safe_get(url, headers=_browser_headers(), timeout=timeout, max_bytes=8_000_000)
         resp.raise_for_status()
-        img = Image.open(io.BytesIO(resp.content)).convert("RGB")
+        img = open_image_bytes(resp.content, mode="RGB")
         img = img.resize((80, 80))
         # quantize to a small palette and take the most common non-extreme colour
         q = img.quantize(colors=8, method=Image.Quantize.FASTOCTREE).convert("RGB")
