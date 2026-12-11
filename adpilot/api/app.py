@@ -995,6 +995,15 @@ def delete_brand(slug: str):
     return {"deleted": slug, "note": "seed brand remains in brands.yaml" if still_seeded else "removed"}
 
 
+def _rp_logo_asset(url, account_id):
+    from ..render.logo import logo_asset
+
+    try:
+        return logo_asset(url, account_id)
+    except Exception:
+        return None
+
+
 def _image_prompt(brand: BrandProfile, copy, focus: Optional[str] = None) -> str:
     """A photorealistic ad-image brief built from the brand + this variant's angle.
     Deliberately asks for NO text/logos in the image — the headline, CTA and logo
@@ -1096,11 +1105,20 @@ def generate(req: GenerateRequest, request: Request):
     if not lang:
         lang = b.languages[0] if b.languages else "en"
 
-    # Finished creative: the AI photo with the branded layer (headline, logo, CTA,
-    # link) composed ON TOP — "AI scene + designed type" — at the platform size.
+    # Finished creatives: ONE AI background per concept (no text in it), laid out as an
+    # editable CreativeDoc for every requested placement (feed, story/reel, landscape,
+    # Pinterest...) and rendered — see adpilot/render/. The legacy flat composer stays as
+    # a last-resort fallback if the layout engine fails.
     from ..generate.compose import render_creative
+    from ..providers.images import QUALITY_FOR_TIER, candidate_sizes, generate_with
+    from ..render import pipeline as _rp
+    from ..render import placements as _pl
 
     CREATIVE_SIZE = (1080, 1350)
+    img_quality = QUALITY_FOR_TIER["standard"]          # what the reserved credit buys
+    max_pl = max(1, min(7, int(_os.environ.get("ADPILOT_MAX_PLACEMENTS", "4") or 4)))
+    _explicit_formats = req.formats if "formats" in req.model_fields_set else None
+    _logo = {}                                           # brand logo asset, fetched once
 
     # Real AI photos — multi-provider failover (GPT Image 2 -> Google Nano Banana),
     # one bespoke scene per variant. Images-first: a real photo per variant up to a
@@ -1158,6 +1176,8 @@ def generate(req: GenerateRequest, request: Request):
         tgt_obj = target.get("objective") if target else objective.value
         ai_made, ai_cost = 0, 0.0
         for platform in req.platforms:
+            plist = _pl.for_request(platform, placements=req.placements, formats=_explicit_formats,
+                                    limit=max_pl)
             concepts = direct_campaign(
                 b, platform, objective, req.n_variants, lang,
                 category=cat, category_brief=cat_brief, target=target, router=router,
@@ -1207,18 +1227,22 @@ def generate(req: GenerateRequest, request: Request):
                 v = AdVariant(id=f"{b.slug}-{platform.value}-{concept['variant']}",
                               platform=platform, objective=objective, ad_copy=c)
                 made_ai = False
+                raw, prompt, img_meta = None, "", {}
                 # don't spend an AI image on a blocked creative — show it, flagged.
                 if providers and ai_budget > 0 and not blocked:
-                    prompt = concept["image_prompt"]      # the director's bespoke scene
+                    # the director's bespoke scene; text is never baked into the photo
+                    prompt = _rp.no_text_prompt(concept["image_prompt"])
                     errs = []
                     for prov in providers:                # try each engine; first success wins
                         try:
-                            raw = prov.generate(prompt, 1024, 1536)      # portrait 4:5 scene
+                            mw, mh = _pl.best_master_aspect([p.aspect for p in plist], candidate_sizes(prov))
+                            raw = generate_with(prov, prompt, mw, mh, quality=img_quality)
                             if raw:
-                                # compose the branded layer (headline/logo/CTA/link) ONTO the photo
-                                c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
                                 c.extra["image_source"] = prov.name
-                                c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, "medium"), 3)
+                                c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, img_quality), 3)
+                                img_meta = {"provider": prov.name, "quality": img_quality,
+                                            **{k: v for k, v in (getattr(prov, "last", None) or {}).items()
+                                               if k in ("model", "size", "aspect", "quality")}}
                                 made_ai = True
                                 ai_made += 1
                                 ai_cost += c.extra["image_cost_usd"]
@@ -1229,18 +1253,43 @@ def generate(req: GenerateRequest, request: Request):
                     if not made_ai and errs:
                         c.extra["image_error"] = " | ".join(errs)
                 if not made_ai:
+                    c.extra.setdefault("image_source", "branded")
+                    c.extra.setdefault("image_cost_usd", 0.0)
+                    if quota_limited and providers:
+                        c.extra["image_note"] = "out of credits — branded graphic used"
+                    elif cap_limited and providers:
+                        c.extra["image_note"] = "spend cap reached — branded graphic used"
+                try:
+                    if "id" not in _logo:
+                        _logo["id"] = _rp_logo_asset(b.logo_url, acct["id"])
+                    cid = _rp.new_concept_id()
+                    bg_id = _rp.store_background(raw, acct["id"]) if raw else None
+                    concept_obj = _rp.build_concept(
+                        b, c, concept_id=cid, language=lang, link=link, background_id=bg_id,
+                        logo_id=_logo["id"], prompt=prompt if bg_id else "",
+                        provider=img_meta.get("provider", "") if bg_id else "")
+                    rendered = _rp.render_placements(concept_obj, plist, acct["id"])
+                    primary = rendered[0]
+                    c.extra["image"] = _rp.data_uri(primary["png"])
+                    c.extra["image_id"], c.extra["image_url"] = primary["image_id"], primary["image_url"]
+                    c.extra.update(concept_id=cid, creative_doc_id=primary["creative_doc_id"],
+                                   placement=primary["placement"])
+                    if bg_id:
+                        c.extra["background_id"] = bg_id
+                    c.extra["creatives"] = [{k: r[k] for k in r if k != "png"} for r in rendered]
+                    _rp.save_concept(acct["id"], concept_obj, creatives=rendered, copy=c,
+                                     platform=platform.value, variant_id=v.id,
+                                     objective=str(getattr(tgt_obj, "value", tgt_obj) or ""),
+                                     link=link, image_meta=img_meta)
+                except Exception as e:
+                    _log.warning("layout render failed, using the flat composer: %s", e, exc_info=True)
+                    c.extra["render_error"] = f"{type(e).__name__}"[:80]
                     try:
-                        c.extra["image"] = render_creative(b, c, photo_bytes=None, size=CREATIVE_SIZE, link=link)
-                        c.extra.setdefault("image_source", "branded")
-                        c.extra.setdefault("image_cost_usd", 0.0)
-                        if quota_limited and providers:
-                            c.extra["image_note"] = "out of credits — branded graphic used"
-                        elif cap_limited and providers:
-                            c.extra["image_note"] = "spend cap reached — branded graphic used"
-                    except Exception as e:
-                        c.extra["image_error"] = str(e)[:150]
+                        c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
+                    except Exception as e2:
+                        c.extra["image_error"] = str(e2)[:150]
                 # persist the composed image so the campaign keeps its picture in history
-                if c.extra.get("image"):
+                if c.extra.get("image") and not c.extra.get("image_id"):
                     _saved = gallery.save(c.extra["image"])
                     if _saved:
                         c.extra["image_id"], c.extra["image_url"] = _saved
