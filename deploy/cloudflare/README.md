@@ -43,7 +43,12 @@ the app marks the session cookie `Secure` and sends HSTS. `ADPILOT_ENV` defaults
    npx wrangler secret put STRIPE_WEBHOOK_SECRET
    npx wrangler secret put META_APP_ID              # Meta app used for "Connect with Facebook"
    npx wrangler secret put META_APP_SECRET
+   npx wrangler secret put RESEND_API_KEY           # or SMTP_HOST / SMTP_USER / SMTP_PASSWORD
    ```
+   `ADPILOT_ENCRYPTION_KEY` is base64 of 32 random bytes
+   (`python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"`).
+   Keep it: stored tokens and BYO keys cannot be decrypted without it. To rotate, set
+   the new key and move the old one to `ADPILOT_ENCRYPTION_KEY_PREVIOUS`.
 5. **House AI provider keys** (set the ones you use):
    ```bash
    npx wrangler secret put ANTHROPIC_API_KEY
@@ -72,6 +77,74 @@ the app marks the session cookie `Secure` and sends HSTS. `ADPILOT_ENV` defaults
      `encryption_key_configured`, `public_origin_configured`, `email_provider`,
      `sentry`, `ratelimit_backend` (no values, only whether each is set).
 
+## Owner runbook (merged release)
+
+Do these once, in this order, before opening sign-ups. Each step names where it is done.
+
+1. **Secrets and config** — steps 3-6 above. `ADPILOT_PUBLIC_ORIGIN` is required: email
+   links, OAuth redirect URIs, signed `/m/` media URLs and review links are built on it.
+2. **Convex** — from the repo root `npx convex deploy` (functions, the `records` and
+   `counters` tables), and enable scheduled backups (see below).
+3. **Deploy** — `npx wrangler deploy --env=""`, then check `/readyz` and `/ops/readyz`
+   (step 8). Every later change to a secret needs another deploy (containers keep the
+   env they started with).
+4. **First account** — open `/app`, sign up with `ADPILOT_SETUP_TOKEN`: that account is
+   the platform admin. Enrol it in Settings → Security (two-factor) at once; with
+   `ADPILOT_REQUIRE_ADMIN_MFA` on (the production default) admin routes need it.
+5. **Email** — set `RESEND_API_KEY` (verify the sending domain in Resend) or SMTP, and
+   `ADPILOT_EMAIL_FROM`. Without a provider no verification, reset or invite mail goes
+   out in production.
+6. **Stripe** (before selling paid plans), on ADD Individual Solutions Ltd's own account:
+   - Run `STRIPE_SECRET_KEY=sk_test_... python scripts/stripe_bootstrap.py
+     --webhook-url https://<host>/billing/webhook --terms-url https://<host>/terms
+     --privacy-url https://<host>/privacy` against **test mode** first. It creates the
+     products, prices (lookup keys `adpilot_plan_*` / `adpilot_addon_*`), the portal
+     configuration and the webhook, and prints the `STRIPE_*` lines to set.
+   - Turn on **Stripe Tax** (Settings → Tax: origin address, registrations): Checkout
+     sends `automatic_tax` and collects VAT IDs, and fails if Tax is not set up.
+   - Set `STRIPE_SECRET_KEY` (a restricted key is fine) and `STRIPE_WEBHOOK_SECRET`,
+     redeploy, buy a plan with a test card and check the credits appear (the webhook
+     is the only thing that grants them). Then repeat with live keys.
+   - Several container processes write billing state: `_save_billing` takes a lock in
+     the store (`billing_locks`), so `WEB_CONCURRENCY=2` and more API instances are
+     safe; a write that cannot get the lock within 5 s answers 503 `billing_busy`.
+7. **Meta (Facebook / Instagram publishing)** — in the Meta app (developers.facebook.com):
+   - Facebook Login for Business: valid OAuth redirect
+     `https://<host>/connect/meta/callback` (set `META_OAUTH_REDIRECT` to it); optional
+     `META_LOGIN_CONFIG_ID` when you use a Login configuration instead of scopes.
+   - Settings → Basic: privacy policy URL `https://<host>/privacy`, terms
+     `https://<host>/terms`, **Deauthorize callback** `https://<host>/meta/deauthorize`,
+     **Data deletion request** callback `https://<host>/meta/data-deletion`.
+   - App Review (Advanced Access) for `pages_manage_posts`, `pages_read_engagement`,
+     `pages_show_list`, `instagram_basic`, `instagram_content_publish` and
+     `business_management`, plus business verification. Until approved only app-role
+     users can connect.
+   - Paid ads (agency): add the redirect `https://<host>/connect/meta_ads/callback`, the
+     Marketing API product, and request `ads_management`, `ads_read`. Each account sets
+     its spend caps before a live launch.
+   - Competitor radar (optional): `ADPILOT_META_AD_LIBRARY_TOKEN`, a token with Ad
+     Library API access (identity confirmation at facebook.com/ID).
+8. **Other networks** — one app each, see "Social networks" below.
+9. **Cron** — the Worker's own cron triggers call `/publish/run-due` and `/jobs/run`
+   every minute and `/ops/maintenance/run` daily with `ADPILOT_CRON_SECRET`; check
+   `npx wrangler tail`. Video renders, campaign kits from the API and ad-insight syncs
+   all run through `/jobs/run`.
+10. **Legal pages** — `/privacy` and `/terms` are drafts: fill every
+    `[LEGAL REVIEW: …]` placeholder (company number, registered office, contacts,
+    retention, sub-processors) with counsel, then bump `ADPILOT_TERMS_VERSION` /
+    `ADPILOT_PRIVACY_VERSION` so users re-consent.
+11. **Agency custom review domains** (optional) — in the zone that serves the app,
+    enable Cloudflare for SaaS, set the Fallback Origin to the app host, route custom
+    hostnames to this Worker, and set `CLOUDFLARE_API_TOKEN` (Zone → SSL and
+    Certificates → Edit, that zone only) and `CLOUDFLARE_ZONE_ID`. Without them a
+    custom domain is recorded as "manual" and added by hand in the dashboard.
+12. **C2PA signing** (optional) — AI media is always marked in IPTC/XMP. For signed C2PA
+    manifests add `c2pa-python` to the image and mount a certificate and key, then
+    set `ADPILOT_C2PA_CERT_FILE` / `ADPILOT_C2PA_KEY_FILE` (and `ADPILOT_C2PA_ALG`,
+    `ADPILOT_C2PA_TSA_URL` if needed).
+13. **Verify live** — `/health`, `/readyz`, `/diag` (admin), one generation, one
+    publish dry-run (`POST /publish` with `"dry_run": true`), and a test purchase.
+
 ## Scheduler (cron)
 
 `wrangler.jsonc` declares `"triggers": {"crons": ["* * * * *", "17 3 * * *"]}`. Every
@@ -97,6 +170,11 @@ Set as Worker secrets / variables (all on the `CONTAINER_ENV_KEYS` allow-list):
 | `ADPILOT_LOG_LEVEL` / `ADPILOT_LOG_FORMAT` | `INFO` / `json` in production (JSON lines with `request_id`). |
 | `ADPILOT_RATELIMIT_BACKEND` | `store` (default in production: shared across instances) or `memory`. |
 | `ADPILOT_API_INSTANCES` (var) | Spread stateless API calls over N container instances (default 1). |
+| `ADPILOT_SESSION_CACHE_S` / `ADPILOT_METRICS_FLUSH` / `ADPILOT_CHROMIUM_NO_SANDBOX` | Session cache seconds (5), metrics flush to the store (1), screenshot Chromium sandbox switch (0). |
+
+Intelligence and tuning variables (`ADPILOT_META_AD_LIBRARY_TOKEN`, `ADPILOT_C2PA_*`,
+`ADPILOT_RATE_*_PER_MIN`, image routing, LLM deadlines, spend guards) are documented
+in `.env.example` and are on the allow-list too.
 
 Worker logs and traces: `"observability": {"enabled": true}` in `wrangler.jsonc`
 (dashboard → Workers → adpilot → Observability). Every response carries
@@ -105,8 +183,9 @@ Worker logs and traces: `"observability": {"enabled": true}` in `wrangler.jsonc`
 ## Sizing, rate limits, render container
 
 - `instance_type: "standard-1"` (1/2 vCPU, 4 GiB) with `max_instances: 4`; uvicorn runs
-  2 workers (`WEB_CONCURRENCY`). Rate limits, sessions, metering and the job queue live
-  in the store, so raising `ADPILOT_API_INSTANCES` to 2-3 is safe.
+  2 workers (`WEB_CONCURRENCY`). Rate limits, sessions, metering, the job queue, post
+  claims and billing writes (a store-level lock) live in the store, so raising
+  `ADPILOT_API_INSTANCES` to 2-3 is safe.
 - Edge rate limit: the `AUTH_LIMITER` binding (20 POSTs / 60 s per IP and path, per
   Cloudflare location) on `/auth/login`, `/auth/signup`, password reset, invite
   acceptance and two-factor activation. The app adds its own limits and progressive
@@ -209,8 +288,10 @@ TikTok's per-minute limits (6 post inits and 20 creator-info queries per user) a
 enforced in-process before calling TikTok. Other limits (X's rate-limit headers, the
 Threads cap of 250 posts per profile per day, YouTube quota) are read from the
 network's answer and reported as rate-limit errors. Rate-limit errors and network
-outages are retried by the scheduler with backoff (2, 8 and 32 minutes); a refused post
-is not retried, and its publish is given back to the plan.
+outages are retried by the scheduler with backoff (1, 2, 4 and 8 minutes, at most 5
+attempts, or the network's Retry-After when longer), then the post is marked failed
+(dead letter) and can be retried from the calendar; a refused post is not retried, and
+its publish is given back to the plan.
 
 ## Tests
 

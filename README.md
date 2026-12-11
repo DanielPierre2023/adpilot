@@ -21,6 +21,43 @@ properties from one engine:
 
 ---
 
+## Features
+
+The studio (`/app`) is a multi-tenant SaaS: accounts, members and plans, every record
+scoped to its account. What a signed-in team can do:
+
+- **Brands** — add a brand by URL; the site is mapped, each product/section understood,
+  and a brand profile (colours, fonts, voice) built. **Brand memory** keeps the voice,
+  rules and feedback, versioned, and leads every copy prompt.
+- **Creatives** — agency-grade copy, AI or composed images in every placement
+  (`/render/placements`), editable creative documents with versions, and a
+  pre-flight **creative score** with fixes.
+- **Video** — async render jobs: storyboard, AI footage (Kling / Seedance via fal.ai,
+  Veo, Runway) or still scenes, voice-over, an editable timeline and Range streaming.
+- **Publishing** — one composer for Facebook, Instagram, LinkedIn, TikTok, X,
+  Pinterest, YouTube, Threads and Google Business: several destinations per post,
+  per-network previews and spec checks, a calendar, retries with back-off and a
+  dead-letter state, and Facebook-native scheduling.
+- **Compliance and provenance** — the shield checks claims per market; AI media is
+  marked (IPTC/XMP digital source type, optional C2PA signing) for EU AI Act Art. 50.
+- **Competitor radar and market expansion** — Meta Ad Library scans, beats, and
+  localised plans per market and holiday calendar.
+- **Billing** — Stripe Checkout and Customer Portal, plans, credit packs and add-ons,
+  granted only by the signed webhook; credits are reserved before work and refunded
+  on failure.
+- **Agency** — client workspaces with per-member client access, approval requests
+  with signed review links and pinned comments (posts wait for sign-off when a client
+  requires it), white-label review pages and custom domains, paid-ad launches with
+  spend caps and typed confirmation, a usage CSV per client, and a public REST API
+  (`/api/v1`) plus an MCP server (`/mcp`) on scoped API keys.
+- **Operations** — password reset, invites, admin 2FA, consent, GDPR export and erase,
+  nonce CSP, structured logs, metrics, store-backed rate limits and a maintenance cron.
+
+Engineering contracts (authorization, tenant records, encryption, entitlements, jobs,
+connectors, studio extensions) are documented in `ARCHITECTURE.md`.
+
+---
+
 ## What this replaces (and the honest cost picture)
 
 Playad bundles five jobs. Decomposed, they are very different in difficulty:
@@ -73,6 +110,31 @@ adpilot serve                        # run the HTTP API on :8000
 ```
 
 (If you didn't `pip install -e .`, use `python -m adpilot.cli ...`.)
+
+### Run the studio locally
+
+```bash
+pip install -r requirements.txt
+ADPILOT_STORE=json ADPILOT_AUTH_SECRET=$(python -c "import secrets;print(secrets.token_urlsafe(48))") \
+  uvicorn adpilot.api.app:app --port 8000
+# open http://127.0.0.1:8000/app — the first account created is the owner
+```
+
+### Production setup (summary)
+
+Copy `.env.example` to `.env` (or set the same names as Worker secrets) and see
+`deploy/cloudflare/README.md` for the full owner runbook. The minimum for a public
+deployment:
+
+- `ADPILOT_BACKEND_KEY` on Convex **and** the backend, `ADPILOT_AUTH_SECRET`,
+  `ADPILOT_ENCRYPTION_KEY`, `ADPILOT_PUBLIC_ORIGIN`, `ADPILOT_SETUP_TOKEN` for the
+  first (owner) account;
+- `ADPILOT_CRON_SECRET` plus cron calls to `/publish/run-due`, `/jobs/run` and
+  `/ops/maintenance/run`;
+- an email provider (`RESEND_API_KEY` or SMTP) for verification, reset and invites;
+- Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; `scripts/stripe_bootstrap.py`
+  creates the products) before paid plans are sold;
+- the Meta app and the other network apps you want to publish to.
 
 ---
 
@@ -175,6 +237,13 @@ POST /autopilot/optimize
 GET  /campaigns
 ```
 
+The feature routers (`adpilot/api/routers.py`) add, among others: `/creatives/*`,
+`/render/*`, `/studio/*`, `/video`, `/videos/*`, `/publish*`, `/networks*`,
+`/connect/{network}/*`, `/jobs/*`, `/billing/*`, `/score/*`, `/memory/*`, `/shield/*`,
+`/radar/*`, `/expand/*`, `/agency/*`, `/approvals/*`, `/ads/*`, `/api/v1/*` and `/mcp`.
+Every route needs a session and a role unless it is on the reviewed public list
+(`tests/test_route_authorization.py`).
+
 Run locally: `adpilot serve` → http://127.0.0.1:8000/docs (interactive Swagger).
 
 ---
@@ -217,7 +286,11 @@ Cloudflare Worker  ──►  Cloudflare Container (FastAPI + Pillow renderer)
 
 ## Going live (real campaigns)
 
-Live publishing is **off by default and gated three ways**:
+Tenants launch paid ads from the studio through `/ads/launch/preview` and
+`/ads/launch/confirm`: their own connected ad account, spend caps set first, a typed
+confirmation and the password, campaigns created **PAUSED**. `/autopilot/launch` and
+`/autopilot/optimize` are dry-run only over HTTP. For the CLI / house workspace with
+operator credentials, live publishing is **off by default and gated three ways**:
 
 1. `dry_run=false` **and** a `confirm_token` matching `ADPILOT_LIVE_CONFIRM`.
 2. Daily budget must be within `ADPILOT_MAX_DAILY_BUDGET` (the spend guard rejects the call otherwise).
@@ -271,8 +344,9 @@ the suite is green on `main` and then polls `/ops/readyz` until the new build an
 
 - Offline copy is good, not great — plug in an LLM key for production quality and non-English languages.
 - Google & LinkedIn live-publish are payload-complete but need their auth clients wired (see table).
-- Template video is design-motion (Ken Burns + crossfade), not generative footage — use `replicate` for AI video.
-- No creative *performance prediction* yet; the optimiser acts on real metrics once campaigns run.
+- Without a video provider key, spots are still scenes (Ken Burns + crossfade), not generative footage.
+- The creative score is a pre-flight heuristic + LLM review, not a trained performance model; the optimiser acts on real metrics once campaigns run.
+- Paid-ad connections exist for Meta; TikTok, Google Ads and LinkedIn have the record structure but no OAuth yet.
 
 ## License
 

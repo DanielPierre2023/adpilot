@@ -32,7 +32,7 @@ tests decide.
 | `optional_user` | The user, or `None`. Marks a route as deliberately open. |
 | `current_account_id` | The caller's account id (`"default"` = house workspace). |
 | `require_role("viewer" \| "editor" \| "owner")` | Role ladder viewer < editor (= member) < owner. A platform admin always passes. |
-| `require_perm(name)` | A delegable capability: `campaigns.manage`, `campaigns.view`, `tokens.add`, `billing.plan`, `members.manage`. The owner always has it. |
+| `require_perm(name)` | A delegable capability: `campaigns.manage`, `campaigns.view`, `tokens.add`, `billing.plan`, `members.manage`, `keys.manage`, `ads.spend`, `clients.manage`. The owner always has it. |
 | `require_platform_admin` | Operator only. |
 | `require_active_account` | 402/403 when the subscription is canceled, past due beyond grace, or on admin hold. |
 
@@ -49,8 +49,21 @@ authenticate the request itself, for example with a signature or a cron secret.
 
 Registered public paths: `/publish/run-due`, `/m/`, `/jobs/run`, `/static/`,
 `/app/extensions.js`, `/billing/webhook` (Stripe signature), `/plans` (public catalog),
-and for the agency track `/review`, `/review/api/` (review-link token), `/api/v1/` and
-`/mcp` (API key).
+`/meta/deauthorize`, `/meta/data-deletion`, `/meta/data-deletion/status` (Meta
+signed_request), `/privacy`, `/terms`, the ops account steps `/auth/consent`,
+`/auth/invite/accept|preview`, `/auth/password/forgot|reset`, `/ops/maintenance/run`
+and `/ops/readyz` (cron secret), and for the agency track `/review`, `/review/api/`
+(review-link token), `/api/v1/` and `/mcp` (API key).
+
+**Mounted routers** (`ROUTERS`, in order): media, jobs, creatives, connect, publish,
+intel, video, static, billing, networks, render, studio, ops, intelligence (which also
+mounts `routes_score`), agency (which mounts clients, approvals, ads and the API).
+
+**Route inventory test.** `tests/test_route_authorization.py` walks every mounted
+route (lazily included routers too): each router route must declare a guard, the set
+of public paths must equal the reviewed list in the test, and an anonymous request
+to every other route must get 401 once an account exists. Adding a public path means
+updating that list on purpose.
 
 ### 2. Tenant-scoped records — `adpilot/store/records.py` and `Store`
 
@@ -456,6 +469,10 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   - The studio loads it **after** the core script.
 - To add an extension, drop a file such as `adpilot/api/static/ext/30-my-feature.js`.
   The sample is `ext/10-copy-caption.js`.
+- Shipped extensions: `10-copy-caption.js`, `30-networks.js`, `30-video.js`,
+  `40-agency.js`, `40-billing.js`, `40-intel.js`, `40-placements.js`, `40-publish.js`,
+  `60-intelligence.js` (+ `.css`), `90-ops.js`. The review page has its own
+  `static/review/review.js` and `.css`.
 
 **`window.AdPilot` (version 1, frozen):**
 
@@ -787,6 +804,8 @@ which runs media retention and flushes metrics.
 | `ADPILOT_C2PA_CERT_FILE`, `ADPILOT_C2PA_KEY_FILE`, `ADPILOT_C2PA_ALG`, `ADPILOT_C2PA_TSA_URL` | Optional C2PA signing of generated media (needs `c2pa-python`) |
 | `ADPILOT_RATE_SCORE_PER_MIN`, `ADPILOT_RATE_RADAR_PER_MIN`, `ADPILOT_RATE_EXPAND_PER_MIN`, `ADPILOT_RATE_MEMORY_PER_MIN` | Per-account rate limits for the intelligence routes (defaults 30 / 4 / 6 / 60) |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` | Custom review domains via Cloudflare for SaaS (optional) |
+| `WEB_CONCURRENCY` | uvicorn workers per container (Dockerfile: 2); billing writes take a store-level lock (`billing_locks`), so several processes are safe |
+| Tuning (`ADPILOT_RATE_*_PER_MIN`, image routing, LLM deadlines, `ADPILOT_MONTHLY_CAP`, ...) | Optional; each one is documented in `.env.example` ("Advanced tuning") and forwarded by the Worker |
 
 **After changing `convex/`,** run `npx convex deploy`. The `records` and `counters`
 tables and `convex/records.ts` are required by the records layer.
