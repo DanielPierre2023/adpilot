@@ -134,7 +134,10 @@ def _check_item(net: str, sp: dict, f: str, m: MediaRef) -> list[dict]:
     out: list[dict] = []
     if m.type == "image":
         mx = sp.get("image_max_bytes")
-        if mx and m.bytes and m.bytes > mx:
+        # own images go to Instagram re-encoded as JPEG at most 1440 px wide (/m/jpeg),
+        # so the stored PNG's size says nothing about what Instagram receives
+        transcoded = net == "instagram" and m.media_id is not None
+        if mx and m.bytes and m.bytes > mx and not transcoded:
             out.append(_err("image_size", f"{sp['label']} images must be under {mx // MB} MB"))
         rng = sp.get("feed_aspect")
         if rng and f in ("post", "carousel") and m.aspect is not None:

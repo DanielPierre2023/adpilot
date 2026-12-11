@@ -38,8 +38,13 @@ def signed_media(kind: str, media_id: str, exp: str = "", sig: str = "",
                              "X-Robots-Tag": "noindex"})
 
 
+JPEG_MAX_WIDTH = 1440               # Instagram's maximum image width
+
+
 def _to_jpeg(data: bytes):
-    """Re-encode an image as baseline sRGB JPEG (quality 92), or None if unreadable."""
+    """Re-encode an image as sRGB JPEG (quality 92), at most ``JPEG_MAX_WIDTH`` px wide
+    (Instagram scales wider images down anyway, and this keeps 4K renders well under
+    its 8 MB limit), or None if unreadable."""
     import io
 
     try:
@@ -53,6 +58,9 @@ def _to_jpeg(data: bytes):
                 im = bg
             elif im.mode != "RGB":
                 im = im.convert("RGB")
+            if im.width > JPEG_MAX_WIDTH:
+                im = im.resize((JPEG_MAX_WIDTH, max(1, round(im.height * JPEG_MAX_WIDTH / im.width))),
+                               Image.LANCZOS)
             out = io.BytesIO()
             im.save(out, format="JPEG", quality=92, optimize=True)
             return out.getvalue()

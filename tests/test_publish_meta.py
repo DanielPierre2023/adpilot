@@ -848,6 +848,30 @@ def test_editing_a_processing_instagram_post_drops_its_container(env):
     assert fake.sent("POST", "1784/media_publish")[-1]["creation_id"] == "C2"
 
 
+def test_instagram_jpeg_is_capped_at_1440px_and_png_size_does_not_block(env):
+    from PIL import Image
+
+    from adpilot.publish import specs
+    from adpilot.publish.media import MediaRef
+
+    c, fake = env
+    _connect()
+    _ig_happy(fake)
+    post = c.post("/publish", json={"brand": "demo", "caption": "4k", "destinations": ["instagram:1784"],
+                                    "media": [{"url": _image(w=2880, h=3600)}]}).json()["posts"][0]
+    assert post["status"] == "posted"
+    url = fake.sent("POST", "1784/media")[0]["image_url"]
+    jpg = TestClient(c.app).get(url[len(ORIGIN):])
+    with Image.open(io.BytesIO(jpg.content)) as im:
+        assert im.format == "JPEG" and im.size == (1440, 1800)
+    big_own = MediaRef(type="image", media_id="abcdefgh12", width=4000, height=5000, bytes=30 * 1024 * 1024)
+    big_url = MediaRef(type="image", url="https://cdn.example/x.jpg", width=4000, height=5000,
+                       bytes=30 * 1024 * 1024)
+    assert not specs.errors(specs.validate("instagram", "post", "x", [big_own]))
+    assert [i["code"] for i in specs.errors(specs.validate("instagram", "post", "x", [big_url]))] == ["image_size"]
+    assert [i["code"] for i in specs.errors(specs.validate("meta", "post", "x", [big_own]))] == ["image_size"]
+
+
 def test_facebook_delete_not_confirmed_is_not_reported_as_deleted(env):
     c, fake = env
     _connect()
