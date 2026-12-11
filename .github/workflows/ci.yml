@@ -1,13 +1,52 @@
 name: tests
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install ruff==0.16.9 packaging
+      # pyflakes-class errors (undefined names, syntax errors, bad comparisons); unused
+      # imports/variables are left to editors so legacy files don't block merges
+      - run: ruff check --select F,E9 --ignore F401,F841 adpilot tests scripts
+      - name: requirements.lock matches requirements.txt
+        run: python scripts/check_lock.py
+
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install -r requirements.txt pytest
-      # Use `python -m pytest` so the repo root is on sys.path and `import adpilot` works
-      # (bare `pytest` does not add the cwd, which made every test error with ModuleNotFoundError).
+      # the same pinned, hashed dependencies the container installs
+      - run: pip install --require-hashes -r requirements.lock && pip install -r requirements.txt pytest
+      # `python -m pytest` puts the repo root on sys.path so `import adpilot` works
       - run: python -m pytest -q
+
+  js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: node --check (inline page scripts + static extensions)
+        run: python scripts/check_js.py
+      - name: Cloudflare Worker tests (vitest, offline)
+        run: bash tests/worker/run.sh
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install --require-hashes -r requirements.lock && pip install pytest "playwright>=1.48"
+      - run: python -m playwright install --with-deps chromium
+      # studio smoke test at 390 px + the headless-browser egress guard in a real Chromium
+      - run: python -m pytest -q tests/e2e tests/test_ops_browser_guard_live.py
