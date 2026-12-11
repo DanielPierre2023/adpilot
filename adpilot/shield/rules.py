@@ -69,7 +69,7 @@ _DETECT = {
               r"probiotic\w*|collagen|medic\w*|therap\w*|clinic\w*|pharma\w*|nutrition\w*|"
               r"nahrungserg\w*|complément\w* alimentaire\w*|integrator\w*|supliment\w*)\b",
     "finance": r"\b(loan\w*|credit\w*|mortgage\w*|apr|interest rate\w*|borrow\w*|invest\w*|"
-               r"savings|insurance|kredit\w*|darlehen|prêt\w*|crédit\w*|credit\w* rapid|"
+               r"savings|insurance|\w*kredit\w*|\w*darlehen|prêt\w*|crédit\w*|credit\w* rapid|"
                r"împrumut\w*|prestito|préstamo\w*|δάνει\w*)\b",
     "real_estate": r"\b(apartment\w*|flat for (sale|rent)|house for (sale|rent)|property|properties|"
                    r"real estate|realtor|condo\w*|villa\w*|wohnung\w*|immobili\w*|appartement\w*|"
@@ -136,7 +136,8 @@ RULES: tuple[Rule, ...] = (
     Rule("finance.warning", "finance", "disclaimer",
          "Consumer-credit ads must carry the 'borrowing money costs money' warning (national wording may differ).",
          "Dir. (EU) 2023/2225 Art. 8", severity="medium",
-         when=r"\b(loan\w*|credit\w*|borrow\w*|kredit\w*|prêt\w*|crédit\w*|împrumut\w*|prestito|préstamo\w*)\b",
+         when=r"\b(loan\w*|credit\w*|borrow\w*|\w*kredit\w*|\w*darlehen|prêt\w*|crédit\w*|împrumut\w*|"
+              r"prestito|préstamo\w*)\b",
          text={"en": "Attention! Borrowing money costs money.",
                "fr": "Attention, emprunter de l'argent coûte aussi de l'argent.",
                "de": "Achtung! Geldleihen kostet Geld.",

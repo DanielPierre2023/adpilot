@@ -138,3 +138,11 @@ def test_post_payload_ai_flag_default_false():
     out = flags.apply(p2, "tiktok")
     assert out == {"post_info": {"is_aigc": True}}
     assert p2.extra.get("ai_disclosure")
+
+
+def test_german_compound_credit_words_detected():
+    # regression: "Privatkredit" / "Ratenkredit" did not match \bkredit
+    for word in ("Privatkredit", "Ratenkredit", "Autodarlehen"):
+        assert "finance" in rules.detect_categories(f"Ihr {word} zu 7,9 %")
+        r = rules.check(f"Ihr {word} heute", categories=["finance"], market="DE", language="de")
+        assert any(d["id"] == "finance.warning" for d in r["disclaimers"])
