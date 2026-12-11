@@ -55,21 +55,34 @@ def _gradient(w: int, h: int, c1: tuple, c2: tuple):
 
 
 def _scenes(brand, spec: Optional[dict]) -> list:
+    """Scenes from the director's spec: ``storyboard`` is ``{"beats": [...]}`` (or a bare
+    list), each beat's ``on_screen_text`` in the spot's language; the last beat is the
+    end card, whose CTA comes from ``brief.end_card.cta_label``."""
+    spec = spec or {}
     out: list = []
-    sb = (spec or {}).get("storyboard") or (spec or {}).get("beats") or []
-    if isinstance(sb, list):
-        for b in sb:
-            if isinstance(b, dict):
-                cap = b.get("caption") or b.get("text") or b.get("on_screen") or b.get("line") or b.get("vo")
-                if cap:
-                    out.append({"text": str(cap)[:90], "cta": False})
-            elif isinstance(b, str):
-                out.append({"text": b[:90], "cta": False})
+    sb = spec.get("storyboard") or spec.get("beats") or []
+    if isinstance(sb, dict):
+        sb = sb.get("beats") or []
+    beats = list(sb) if isinstance(sb, list) else []
+    end_text = None
+    if len(beats) > 1 and isinstance(spec.get("storyboard"), dict):
+        last = beats.pop()                   # the director's contract: last beat = end card
+        if isinstance(last, dict):
+            end_text = last.get("on_screen_text")
+    for b in beats:
+        if isinstance(b, dict):
+            cap = (b.get("on_screen_text") or b.get("caption") or b.get("text") or b.get("on_screen")
+                   or b.get("line") or b.get("vo"))
+            if cap:
+                out.append({"text": str(cap)[:90], "cta": False})
+        elif isinstance(b, str):
+            out.append({"text": b[:90], "cta": False})
     if not out:
         vps = list(getattr(brand, "value_props", None) or [])[:2]
         out = [{"text": (brand.tagline or brand.name or "")[:90], "cta": False}]
         out += [{"text": str(v)[:90], "cta": False} for v in vps]
-    cta = ((spec or {}).get("end_card") or {}).get("cta_label") or getattr(brand, "default_cta", None) or "Learn more"
+    ec = (spec.get("brief") or {}).get("end_card") or spec.get("end_card") or {}
+    cta = ec.get("cta_label") or end_text or getattr(brand, "default_cta", None) or "Learn more"
     out = out[:4]
     out.append({"text": str(cta)[:40], "cta": True})
     return out

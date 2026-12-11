@@ -5,8 +5,8 @@ cost: render 3 branded "scenes" as PNGs (hook -> value -> CTA), give each a slow
 Ken-Burns zoom, and crossfade them together with ffmpeg into an MP4 (H.264,
 yuv420p, silent audio track for platform compatibility).
 
-For AI-generated motion instead, set ``ADPILOT_VIDEO_PROVIDER=replicate`` and use
-``providers.video`` — this module is the batteries-included default.
+AI-generated video spots go through ``adpilot/video`` (async render jobs over
+``providers/video_router.py``); this module is the batteries-included template.
 """
 from __future__ import annotations
 
