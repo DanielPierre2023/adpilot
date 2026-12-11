@@ -634,8 +634,14 @@ def house_budget_units(account_id: Optional[str], desired: int, per_unit_usd: fl
 # --------------------------------------------------------------------------- #
 # Publishing meter (hard cap for everyone, BYO included)
 # --------------------------------------------------------------------------- #
-def check_publish(account_id: Optional[str], n: int = 1) -> None:
-    """Raise QuotaExceeded if ``n`` more publishes would exceed the plan (no change)."""
+def check_publish(account_id: Optional[str], n: int = 1, *, committed: int = 0) -> None:
+    """Raise QuotaExceeded if ``n`` more publishes would exceed the plan (no change).
+
+    ``committed`` is the number of posts already queued (scheduled, pending,
+    retrying, held for approval) that have not consumed a publish yet: they will
+    draw from the same allowance when they go live, so they count as reserved.
+    The meter itself is only drawn when a post goes live (``record_publish``); a
+    cancelled or failed post simply stops counting as committed."""
     aid = _norm(account_id)
     p = plan(plan_of(aid))
     if p["publishes"] < 0:
@@ -643,9 +649,27 @@ def check_publish(account_id: Optional[str], n: int = 1) -> None:
     _ensure(aid)
     c = _counters(aid)
     left = int(c.get("publishesIncludedRemaining", 0)) + int(c.get("publishesPurchasedRemaining", 0))
-    if left < n:
+    free = max(0, left - max(0, int(committed or 0)))
+    if free < n:
+        if committed:
+            raise QuotaExceeded(f"Your plan's publishing limit is reached ({left} left, {int(committed)} "
+                                f"already scheduled; this needs {n}). Add publishes, upgrade, or cancel "
+                                "scheduled posts.")
         raise QuotaExceeded(f"Your plan's publishing limit is reached ({left} left). "
                             "Add publishes or upgrade to post more.")
+
+
+def publish_room(account_id: Optional[str], *, committed: int = 0) -> Optional[int]:
+    """How many more posts may be queued now: remaining publishes minus the
+    ``committed`` (queued, not yet published) ones. None = unlimited."""
+    aid = _norm(account_id)
+    p = plan(plan_of(aid))
+    if p["publishes"] < 0:
+        return None
+    _ensure(aid)
+    c = _counters(aid)
+    left = int(c.get("publishesIncludedRemaining", 0)) + int(c.get("publishesPurchasedRemaining", 0))
+    return max(0, left - max(0, int(committed or 0)))
 
 
 def record_publish(account_id: Optional[str], n: int = 1, *, ref: str = "") -> dict:

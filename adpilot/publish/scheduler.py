@@ -246,6 +246,26 @@ def delete_post(pid: str, account_id: Optional[str] = None) -> bool:
         return False
 
 
+# Posts that will draw a publish when they go live and have not drawn one yet. A
+# post in ``publishing`` has already drawn its publish (record_publish runs before
+# the network call) and a ``scheduled_remote`` one keeps it, so neither counts here.
+COMMITTED = QUEUED + (HELD,)
+
+
+def committed_publishes(account_id: Optional[str] = None) -> int:
+    """How many of the account's posts are queued or held but not yet published:
+    the publishes they will consume are reserved against the plan's allowance
+    (``entitlements.check_publish(..., committed=)``)."""
+    n = 0
+    for st in COMMITTED:
+        try:
+            rows = _store().list_records(COLLECTION, _scope(account_id), where={"status": st}, limit=1000)
+        except Exception:
+            rows = []
+        n += len(rows)
+    return n
+
+
 def post_id_for(account_id: str, idempotency_key: str, destination: str) -> str:
     """A deterministic id: the same request key + destination yields the same post."""
     h = hashlib.sha256(f"{account_id}|{idempotency_key}|{destination}".encode()).hexdigest()

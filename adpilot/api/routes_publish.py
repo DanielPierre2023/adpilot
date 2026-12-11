@@ -291,6 +291,28 @@ def _hold_for_approval(aid: str, brand: str, posts: list[dict], user: Optional[d
     return _approvals.hold_posts(aid, brand, posts, actor=_approvals.actor_user(user))
 
 
+def _reserve_check(aid: str, connection_ids: list[str], idempotency_key: Optional[str] = None,
+                   n: Optional[int] = None) -> None:
+    """402 unless the plan's remaining publishes cover these new posts on top of the
+    posts already queued or held (which will draw from the same allowance when they
+    go live). Every post counts, scheduled or not: a free plan with 3 publishes can
+    never queue a 4th. Posts an idempotent retry would return unchanged are not new."""
+    from .. import entitlements as _ent
+
+    if n is None:
+        n = 0
+        for cid in connection_ids:
+            if idempotency_key and _sched.get_post(_sched.post_id_for(aid, idempotency_key, cid), aid):
+                continue
+            n += 1
+    if n <= 0:
+        return
+    try:
+        _ent.check_publish(aid, n, committed=_sched.committed_publishes(aid))
+    except _ent.EntitlementError as e:
+        raise _ent.http_error(e) from None
+
+
 def _connector_for(post: dict):
     from ..publish import base
 
@@ -311,8 +333,6 @@ def publish_preview(req: PublishIn, _p=Depends(require_perm("campaigns.manage"))
 @router.post("/publish")
 def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
             user=Depends(current_user), aid=Depends(current_account_id)):
-    from .. import entitlements as _ent
-
     if req.idempotency_key and not _KEY_RE.match(req.idempotency_key):
         raise _bad(400, "idempotency_key may use letters, digits and _.:- only", "bad_key")
     plan, media, sf, link = _plan(req, aid, user)
@@ -325,10 +345,7 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
                                                       + _specs.errors(d["issues"])[0]["message"]
                                                       for d in blocking),
                                   "code": "invalid_post", "destinations": plan})
-    try:                               # early 402 when the plan's publishes are used up
-        _ent.check_publish(aid, 1 if sf else len(plan))
-    except _ent.EntitlementError as e:
-        raise _ent.http_error(e) from None
+    _reserve_check(aid, [d["connection"]["id"] for d in plan], req.idempotency_key)
     group = "g" + secrets.token_hex(8)
     posts = []
     for d in plan:
@@ -466,7 +483,9 @@ def publish_patch(pid: str, body: PostPatch, _p=Depends(require_perm("campaigns.
         if p.get("status") in ("pending", "scheduled", "retrying", "processing"):
             changes["status"] = "scheduled"
         elif p.get("status") in ("failed", "needs_reconnect"):
-            # moving a failed post to a new time puts it back in the queue
+            # moving a failed post to a new time puts it back in the queue (and its
+            # publish is reserved again)
+            _reserve_check(aid, [], n=1)
             changes.update(status="scheduled", attempts=0, error=None, error_kind=None,
                            dead_letter=None, interrupted=None)
     if not changes:
@@ -497,6 +516,7 @@ def publish_retry(pid: str, _p=Depends(require_perm("campaigns.manage")), user=D
         raise HTTPException(404, "unknown post")
     if p.get("status") not in ("failed", "needs_reconnect", "retrying"):
         raise _bad(409, f"a {p.get('status')} post can't be retried", "not_retryable")
+    _reserve_check(aid, [], n=1)        # it re-enters the queue: one more committed publish
     p = _sched.reset_for_retry(p)
     if _sched.is_due(p):
         try:

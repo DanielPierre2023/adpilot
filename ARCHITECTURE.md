@@ -214,7 +214,7 @@ an `HTTPException`.
 **Other functions:**
 
 - `require_active`, `snapshot`, `available`, `uses_byo(account, provider)`
-- `check_publish` / `record_publish` / `refund_publish`
+- `check_publish(account, n, committed=)` / `publish_room` / `record_publish` / `refund_publish`
 - `brand_limit` / `seat_limit` / `check_brand_limit` / `check_seat_limit`
   (limits include add-ons)
 - `start_period(account_id, plan, period_end, period_start=None, ref=)`: the Stripe
@@ -237,7 +237,11 @@ BYO spend counts against neither.
 **Wired today:**
 
 - `/generate`, `/video` and `/autopilot/launch` use reserve, commit and release.
-- `POST /publish` calls `check_publish`.
+- `POST /publish` (and a retry or re-queue of a failed post) reserves at scheduling
+  time: the remaining publishes minus the posts already queued or held for approval
+  (`scheduler.committed_publishes`) must cover every new post, scheduled or not. The
+  meter is drawn when a post goes live; cancelling, failing or deleting a queued post
+  releases its reservation.
 - The scheduler records each publish against the post's own account and refunds
   rejected posts.
 - `POST /brands` enforces the brand limit.
