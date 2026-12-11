@@ -49,3 +49,47 @@ def test_month_spend_is_not_truncated_by_the_insights_row_limit(env, fake):
     rec = launch.get_campaign(aid, camp["id"])
     launch.save_campaign(aid, dict(rec, spendDays={f"{month}-01": 1200.0}))
     assert safety.month_spend(aid)["EUR"] == 1200.0
+
+
+def test_loop_swap_counts_as_a_publish_and_stops_at_the_plan_cap(env, fake, monkeypatch):
+    from adpilot import entitlements as ent
+    from adpilot.ads import loop
+
+    app, admin, owner, aid = env
+    camp = _launch_live(owner, aid, fake)
+    ad_a = camp["ads"][0]["adId"]
+    used = ent.snapshot(aid)["publishes"]["used"]
+    variant = {"headline": "Fresh", "primary_text": "New angle.", "cta": "Shop now", "image_id": ""}
+    loop.swap(aid, camp["id"], ad_a, variant)
+    assert ent.snapshot(aid)["publishes"]["used"] == used + 1      # a new ad going live is a publish
+    # with no publishes left, nothing is sent to Meta
+    def no_room(*a, **k):
+        raise ent.QuotaExceeded("limit reached")
+
+    monkeypatch.setattr(ent, "record_publish", no_room)
+    fake.posts.clear()
+    import pytest
+
+    with pytest.raises(ent.QuotaExceeded):
+        loop.swap(aid, camp["id"], camp["ads"][1]["adId"], variant)
+    assert not fake.posts
+
+
+def test_failed_swap_refunds_the_publish(env, fake, monkeypatch):
+    from adpilot import entitlements as ent
+    from adpilot.ads import loop
+    from adpilot.platforms.meta import MetaPublisher
+
+    app, admin, owner, aid = env
+    camp = _launch_live(owner, aid, fake)
+    used = ent.snapshot(aid)["publishes"]["used"]
+
+    def boom(self, *a, **k):
+        raise RuntimeError("Meta API 400: bad creative")
+
+    monkeypatch.setattr(MetaPublisher, "create_ad", boom)
+    import pytest
+
+    with pytest.raises(RuntimeError):
+        loop.swap(aid, camp["id"], camp["ads"][0]["adId"], {"headline": "H", "primary_text": "T"})
+    assert ent.snapshot(aid)["publishes"]["used"] == used

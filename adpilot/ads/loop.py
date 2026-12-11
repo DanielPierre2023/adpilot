@@ -63,7 +63,9 @@ def fresh_variants(account_id: Optional[str], rec: dict, base: dict, n: int = N_
 
 
 def swap(account_id: Optional[str], cid: str, fatigued_ad_id: str, variant: dict) -> dict:
-    """Add ``variant`` to the campaign's ad set and pause the fatigued ad (live)."""
+    """Add ``variant`` to the campaign's ad set and pause the fatigued ad (live).
+    The new ad consumes one publish (QuotaExceeded when the plan has none left)."""
+    from .. import entitlements as ent
     from . import launch
 
     aid = _aid(account_id)
@@ -74,9 +76,16 @@ def swap(account_id: Optional[str], cid: str, fatigued_ad_id: str, variant: dict
         raise launch.LaunchError("this campaign has no ad set", 409)
     pub = launch.live_publisher(aid, rec)
     status = "ACTIVE" if rec.get("status") == "active" else "PAUSED"
-    new_id = pub.create_ad(rec["adsetIds"][0], f"loop {cid} {int(time.time())}", variant["primary_text"],
-                           variant["headline"], rec.get("landingUrl") or "", variant.get("cta") or "Learn more",
-                           variant.get("image_id") or None, status=status)
+    # a new ad going live is a publish: hard-capped by the plan (R5), refunded on failure
+    ref = f"adswap:{cid}:{fatigued_ad_id}"
+    taken = ent.record_publish(aid, 1, ref=ref)
+    try:
+        new_id = pub.create_ad(rec["adsetIds"][0], f"loop {cid} {int(time.time())}", variant["primary_text"],
+                               variant["headline"], rec.get("landingUrl") or "", variant.get("cta") or "Learn more",
+                               variant.get("image_id") or None, status=status)
+    except Exception:
+        ent.refund_publish(aid, taken, ref=ref)
+        raise
     pub.set_status(fatigued_ad_id, "PAUSED")
     rec = dict(rec)
     ads = []
