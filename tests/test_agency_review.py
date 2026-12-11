@@ -103,3 +103,28 @@ def test_restricted_member_cannot_manage_members_with_wider_client_access(env):
     assert c.put(f"/account/members/{mine['id']}/permissions",
                  json={"permissions": ["campaigns.view", "campaigns.manage"]}).status_code == 200
     assert c.delete(f"/account/members/{mine['id']}").status_code == 200
+
+
+def test_restricted_member_lists_only_its_clients_posts_and_history(env, monkeypatch):
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme-shoes")
+    _brand(owner, "bolt-bikes")
+    acme = owner.post("/agency/clients", json={"name": "Acme", "brands": ["acme-shoes"]}).json()
+    owner.post("/agency/clients", json={"name": "Bolt", "brands": ["bolt-bikes"]})
+    for b in ("acme-shoes", "bolt-bikes"):
+        assert owner.post("/publish", json={"brand": b, "platform": "meta", "caption": f"hi {b}",
+                                            "scheduled_for": "2030-01-01T10:00:00Z"}).status_code == 200
+    from adpilot.models import AdSet, Objective
+    from adpilot.store import get_store
+    for b in ("acme-shoes", "bolt-bikes"):
+        get_store().save_adset(AdSet(brand=b, objective=Objective.traffic, variants=[]), account_id=aid)
+    _, mem = _restricted_member(app, owner, ["campaigns.manage", "campaigns.view"], [acme["id"]])
+    posts = mem.get("/publish/posts").json()["posts"]
+    assert {p["brand"] for p in posts} == {"acme-shoes"}
+    bolt_post = next(p for p in owner.get("/publish/posts").json()["posts"] if p["brand"] == "bolt-bikes")
+    assert mem.delete(f"/publish/posts/{bolt_post['id']}").status_code == 404
+    assert any(p["id"] == bolt_post["id"] for p in owner.get("/publish/posts").json()["posts"])
+    hist = mem.get("/history").json()["campaigns"]
+    assert hist and {h["brand"] for h in hist} == {"acme-shoes"}
+    assert {h["brand"] for h in owner.get("/history").json()["campaigns"]} >= {"acme-shoes", "bolt-bikes"}

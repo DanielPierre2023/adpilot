@@ -160,8 +160,7 @@ def list_creatives(p: dict, brand: Optional[str] = None, limit: int = 12) -> lis
     need(p, "read")
     if brand:
         _brand(p, brand)
-    _request(p, "/history")
-    out = _wrap(studio.history, brand=brand, limit=max(1, min(50, int(limit or 12))))
+    out = _wrap(studio.history, _request(p, "/history"), brand=brand, limit=max(1, min(50, int(limit or 12))))
     rows = out.get("campaigns", []) if isinstance(out, dict) else list(out or [])
     allowed = clients.allowed_brands(p["user"])
     return [r for r in rows if allowed is None or r.get("brand") in allowed]

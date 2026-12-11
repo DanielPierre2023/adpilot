@@ -1620,19 +1620,26 @@ def publish(req: PublishRequest, request: Request):
 
 
 @app.get("/publish/posts")
-def publish_posts(brand: str | None = None, status: str | None = None):
+def publish_posts(request: Request, brand: str | None = None, status: str | None = None):
     """Queued/scheduled/published posts, newest first — the content calendar."""
+    from .. import clients as _clients
     from ..publish.scheduler import list_posts
 
-    return {"posts": list_posts(brand=brand, status=status)}
+    allowed = _clients.allowed_brands(getattr(request.state, "user", None))   # agency client access
+    return {"posts": [p for p in list_posts(brand=brand, status=status)
+                      if allowed is None or p.get("brand") in allowed]}
 
 
 @app.delete("/publish/posts/{pid}")
-def publish_delete(pid: str):
+def publish_delete(pid: str, request: Request):
     """Cancel/remove a queued or scheduled post."""
+    from .. import clients as _clients
     from ..publish.scheduler import delete_post, get_post
 
-    if not get_post(pid) or not delete_post(pid):
+    post = get_post(pid)
+    if post and not _clients.brand_allowed(getattr(request.state, "user", None), post.get("brand") or ""):
+        post = None
+    if not post or not delete_post(pid):
         raise HTTPException(404, "unknown post")
     return {"ok": True, "id": pid}
 
@@ -1965,12 +1972,15 @@ def account_remove_member(uid: str, request: Request):
 
 
 @app.get("/history")
-def history(brand: str | None = None, limit: int = 12):
+def history(request: Request, brand: str | None = None, limit: int = 12):
     """Recent generated campaigns, newest first. Images are persisted (see
     gallery.py), so each row carries its picture URLs and the credits it used.
     Powers the dashboard's recent-campaigns list."""
+    from .. import clients as _clients
+
+    allowed = _clients.allowed_brands(getattr(request.state, "user", None))   # agency client access
     try:
-        adsets = get_store().list_adsets(brand)
+        adsets = [a for a in get_store().list_adsets(brand) if allowed is None or a.brand in allowed]
     except Exception:
         adsets = []
     rows = []
