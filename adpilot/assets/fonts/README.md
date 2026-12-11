@@ -20,3 +20,9 @@ The Noto files and the CJK/Hangul subsets are produced by `scripts/build_fonts.p
 (re-run it to update them; it needs `pip install fonttools` and network access).
 Operators can add licensed brand fonts at runtime via `ADPILOT_FONTS_DIR`
 (`<Family>-Regular.ttf` / `<Family>-Bold.ttf`).
+
+A brand's own Google Fonts family (as declared on its site) is downloaded at runtime
+by `adpilot/render/webfonts.py` and cached in `ADPILOT_FONT_CACHE` (default
+`<data dir>/fonts`). Google Fonts families are published under the OFL, Apache 2.0 or
+Ubuntu Font Licence, all of which allow use in rendered images. Set
+`ADPILOT_WEBFONTS=0` to turn downloads off.

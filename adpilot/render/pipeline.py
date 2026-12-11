@@ -109,7 +109,14 @@ def build_concept(brand, copy, *, concept_id: str, language: str, link: Optional
                   background_id: Optional[str], logo_id: Optional[str], prompt: str = "",
                   provider: str = "") -> Concept:
     kicker, headline, subhead = overlay_texts(brand, copy)
-    head_f, body_f = fonts.brand_families(getattr(brand, "fonts", None))
+    declared = getattr(brand, "fonts", None)
+    try:                                      # the brand's own Google Fonts, cached once
+        from . import webfonts
+
+        webfonts.ensure_families(declared, limit=2)
+    except Exception:
+        pass
+    head_f, body_f = fonts.brand_families(declared)
     pal = palette_from_brand(brand)
     return Concept(
         concept_id=concept_id, brand=brand.slug, language=language or "",

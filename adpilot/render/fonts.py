@@ -7,8 +7,9 @@ actually contains it, so Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Chin
 and Japanese never come out as ``.notdef`` boxes.
 
 Chain for a character = requested family (if it covers the character) -> the Noto
-font for the character's script -> Noto Sans -> Inter. Only bundled fonts are used, so
-a creative renders identically on every machine. The
+font for the character's script -> Noto Sans -> Inter. Fallbacks are bundled fonts
+only (never OS fonts), so a creative renders identically on every machine. A brand's
+own Google Fonts family is downloaded once and registered (``webfonts.py``). The
 coverage test reads the font's own ``cmap`` table (format 4 / 12), parsed here in pure
 Python once per file and cached, so no extra dependency is needed.
 
@@ -216,12 +217,42 @@ def _extra_families() -> dict[str, tuple[str, str]]:
     return out
 
 
+# families registered at runtime (brand web fonts, see webfonts.py)
+_RUNTIME: dict[str, tuple[str, str]] = {}
+_RUNTIME_NAMES: dict[str, str] = {}
+
+
 @lru_cache(maxsize=1)
 def _families() -> dict[str, tuple[str, str]]:
     fams = {k: (str(FONT_DIR / r), str(FONT_DIR / b)) for k, (r, b) in BUNDLED.items()}
     for k, v in _extra_families().items():
         fams.setdefault(k, v)
+    for k, v in list(_RUNTIME.items()):
+        fams.setdefault(k, v)
     return fams
+
+
+def register_family(name: str, regular: str, bold: str) -> None:
+    """Make a downloaded family available under ``name`` (bundled names win)."""
+    key = (name or "").strip().lower()
+    if not key or key in BUNDLED:
+        return
+    _RUNTIME_NAMES[key] = name.strip()
+    if _RUNTIME.get(key) != (regular, bold):
+        _RUNTIME[key] = (regular, bold)
+        _families.cache_clear()
+
+
+def _web_family(family: str) -> None:
+    """Fetch a brand's Google Fonts family the first time a layer names it."""
+    if not family or family.strip().lower() in _families() or is_generic(family):
+        return
+    try:
+        from . import webfonts
+
+        webfonts.ensure_family(family)
+    except Exception:
+        pass
 
 
 def reset_cache() -> None:
@@ -230,7 +261,7 @@ def reset_cache() -> None:
 
 
 def available_families() -> list[str]:
-    extra = [k.title() for k in _families() if k not in BUNDLED]
+    extra = [_RUNTIME_NAMES.get(k) or k.title() for k in _families() if k not in BUNDLED]
     return FAMILIES + sorted(extra)
 
 
@@ -245,6 +276,7 @@ def family_file(family: str, bold: bool) -> Optional[str]:
 def chain(family: str, bold: bool, script: str) -> list[str]:
     """Font files to try, in order, for a character of ``script``."""
     out: list[str] = []
+    _web_family(family)
     for fam in ((family or "").strip().lower(), SCRIPT_FAMILY.get(script, ""), "noto sans",
                 "inter", "noto sans cjk", "noto sans arabic"):
         if not fam:
@@ -368,6 +400,11 @@ _DISPLAY = re.compile(r"poppins|montserrat|futura|raleway|nunito|quicksand|josef
                       r"oswald|bebas|anton|barlow", re.I)
 
 
+def is_generic(name: str) -> bool:
+    n = (name or "").strip().strip("'\"").lower()
+    return not n or n in _GENERIC or n.startswith("var(")
+
+
 def brand_families(fonts: Optional[list[str]]) -> tuple[str, str]:
     """(headline family, body family) for a brand's declared web fonts.
 
@@ -379,7 +416,7 @@ def brand_families(fonts: Optional[list[str]]) -> tuple[str, str]:
     names = [n for n in names if n.lower() not in _GENERIC and not n.lower().startswith("var(")]
     exact = [n for n in names if n.lower() in fams and not n.lower().startswith("noto sans ")]
     if exact:
-        head = exact[0].title() if exact[0].lower() not in ("noto sans", "noto serif") else exact[0]
+        head = exact[0].title() if exact[0].lower() in BUNDLED else exact[0]
         body = exact[1] if len(exact) > 1 else head
         if body.lower() == "poppins":
             body = "Inter"
