@@ -538,6 +538,48 @@ Records: `video_renders/<renderId>` (doc snapshot, shot plan, reservation, resul
 `video_meta/<docId>` (latest render pointer and outputs). Studio UI:
 `static/ext/30-video.js` + `static/video-editor.css`.
 
+### 11. Studio core — `adpilot/api/studio.html`, `adpilot/api/routes_studio.py`
+
+**Flow.** Create → paste a URL → *Create campaign*: extract the brand, save it, map
+the site in the background, then generate with `GET /studio/defaults` (objective
+from the site's intent, connected platforms, site language, a variant count the
+balance covers). The page calls `/generate` once per platform, two at a time, and
+fills one slot per expected ad; *Stop* aborts outstanding calls and each failed or
+stopped slot has its own retry (`n_variants=1`). *Publish all / Schedule* calls
+`window.AdPilotPublish.open(...)` when the publish extension is loaded.
+
+**Globals other extensions rely on** (keep them):
+
+| Global | Meaning |
+| --- | --- |
+| `current` | The selected brand object. |
+| `window.__variants` | Ready variants, in the same order as `#results .card` elements (pending / failed slots use `.slot`, never `.card`). |
+| `pub()` | Publish the clicked card (overridden by the publish extension). |
+| `#vidOut`, `#videoModal` | Video spec output and dialog. |
+| `#authWrap.on` | Sign-in screen is showing. |
+
+**Studio routes** (`routes_studio.py`, all account-scoped):
+
+| Route | Role | Purpose |
+| --- | --- | --- |
+| `GET /studio/defaults?brand=` | viewer | One-click campaign defaults and estimated credits. |
+| `GET /creatives/{id}/versions/{n}` | viewer | One saved version, for restore. |
+| `POST /studio/background` | editor, active | A text-free AI background; metered as one standard image (BYO counts against the BYO allowance). |
+| `PUT /studio/copy/{key}`, `GET /studio/copy?keys=` | editor / viewer | Edited ad copy and the edited picture for a generated creative, merged; re-checked by the compliance gate. |
+| `GET /studio/fonts/{name}` | viewer | The renderer's Inter / Poppins files, so the editor preview matches the PNG export. |
+
+**Editor.** Each placement (feed 1080×1350, square, story, landscape) is its own
+CreativeDoc (`ed-<image_id>-<size>` unless the variant carries `creative_doc_id` /
+`creatives`). The stage mirrors the renderer: background crop then cover-fit,
+text clipped to its box (overflow is outlined), CTA radius `radius·min(w,h)`,
+line height 1.2. Save writes changed placements with `expected_version` (409 →
+confirm overwrite), renders the first one and stores its URL with the copy edits.
+
+**UI rules.** Delegated handlers only (`data-act`, `data-change`, `data-input`,
+`data-enter`); dialogs go through `openDialog` / `closeDialog` (focus trap, Esc,
+focus return); every string goes through `t()` / `tn()` and exists in all five
+tables (`tests/test_studio_ui.py` enforces key and placeholder parity).
+
 ---
 
 ## Operational notes
@@ -568,7 +610,8 @@ tables and `convex/records.ts` are required by the records layer.
 
 - `python -m pytest -q`
 - `bash tests/convex/run.sh` for the Convex functions (needs npm).
-- Studio JS checks are in `tests/test_studio_extensions.py` (`node --check`) and
+- Studio JS checks are in `tests/test_studio_extensions.py` (`node --check`),
+  `tests/test_studio_ui.py` (i18n parity, no inline handlers, dialogs) and
   `tests/test_p0_xss.py`.
 
 ---

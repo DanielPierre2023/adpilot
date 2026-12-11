@@ -106,15 +106,24 @@ def _brand_from_dict(slug: str, raw: dict) -> BrandProfile:
 
 def load_brands(path: Optional[Path] = None, include_store: bool = True,
                 account_id: Optional[str] = None) -> dict[str, BrandProfile]:
-    """All brands for one account: the ``brands.yaml`` seed (shared, read-only
-    templates) overlaid with the brands this account added at runtime. Store brands are
-    tenant-scoped by ``account_id`` so one subscriber never sees another's. Stored brands
-    win on slug conflict. Store access is best-effort: if the DB is unavailable, the yaml
-    seed is still returned."""
+    """All brands for one account: the ``brands.yaml`` seed overlaid with the brands
+    this account added at runtime. The seed belongs to the house workspace (``default``,
+    also what the CLI and tests without a request see); a customer tenant starts with
+    no brands, so its studio opens on the onboarding flow and never on the operator's
+    own brands. Store brands are tenant-scoped by ``account_id`` so one subscriber never
+    sees another's. Stored brands win on slug conflict. Store access is best-effort: if
+    the DB is unavailable, the yaml seed is still returned (house workspace only)."""
     settings = get_settings()
     path = path or settings.brands_file
     out: dict[str, BrandProfile] = {}
-    if path.exists():
+    if account_id is None:
+        from .request_ctx import get_account
+
+        effective = get_account()
+    else:
+        effective = account_id
+    house = (effective or "default").strip().lower() == "default"
+    if house and path.exists():
         with open(path, "r", encoding="utf-8") as f:
             raw = yaml.safe_load(f) or {}
         brands = raw.get("brands", raw)

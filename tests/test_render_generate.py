@@ -56,7 +56,8 @@ def test_generate_builds_every_preferred_placement(client):
     assert [(c["placement"], c["width"], c["height"]) for c in meta["creatives"]] == [
         ("square", 1080, 1080), ("portrait", 1080, 1350), ("story", 1080, 1920)]
     # backwards compatible: one primary image + its ids, plus the new per-creative fields
-    assert meta["image"].startswith("data:image/png;base64,") and meta["image_url"]
+    # (the studio track drops the inline base64 from responses once the stored copy exists)
+    assert meta["image_url"] and meta.get("image", "data:image/png;base64,").startswith("data:image/png;base64,")
     assert meta["placement"] == "square" and meta["creative_doc_id"] == meta["creatives"][0]["creative_doc_id"]
     assert [c["placement"] for c in by["x"]["creatives"]] == ["wide"]
     for c in meta["creatives"]:

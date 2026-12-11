@@ -19,6 +19,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_publish,
     routes_render,
     routes_static,
+    routes_studio,
     routes_video,
 )
 
@@ -34,4 +35,5 @@ ROUTERS: list = [
     routes_billing.router,        # /billing/checkout|portal|webhook|summary, email verification
     routes_networks.router,       # /networks status, target choice, disconnect (LinkedIn, TikTok, X ...)
     routes_render.router,         # /render/placements, /creatives/concepts/{id}, /creatives/{concept}/apply
+    routes_studio.router,         # /studio/defaults|background|copy, /creatives/{id}/versions/{n}
 ]

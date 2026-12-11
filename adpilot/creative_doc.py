@@ -383,6 +383,19 @@ def get_version(doc_id: str, version: int, account_id: Optional[str]) -> Optiona
 # --------------------------------------------------------------------------- #
 # Rendering — adpilot/render/engine.py (multi-script text, auto-fit, gradients, logos)
 # --------------------------------------------------------------------------- #
+def _editor_font_files() -> dict:
+    """``(family, bold) -> file`` for the faces the studio editor previews (Inter,
+    Poppins; ``ED_FONTS`` in studio.html). The files are the renderer's own
+    (``render.fonts.BUNDLED``), so the preview matches the export; ``GET
+    /studio/fonts/{name}`` serves exactly these names."""
+    from .render.fonts import BUNDLED
+
+    return {(fam, bold): BUNDLED[fam][1 if bold else 0] for fam in ("inter", "poppins") for bold in (False, True)}
+
+
+_FONT_FILES = _editor_font_files()
+
+
 def render(doc: CreativeDoc, account_id: Optional[str] = None, *, watermark: Optional[bool] = None):
     """Render with diagnostics: a ``RenderResult`` (png, warnings, layer boxes, ms).
 
