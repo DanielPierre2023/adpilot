@@ -554,7 +554,23 @@ def create_checkout(account_id: str, user: Optional[dict], origin: str, *, plan:
     who = ((user or {}).get("id") or "anon")[:32]
     idem = f"adpilot-checkout-{aid}-{who}-{mode_key}-{int(time.time() // 60)}"
     sess = _call(_client().v1.checkout.sessions.create, params=params, options={"idempotency_key": idem})
+    if plan:
+        _expire_other_plan_checkout(aid, sess.get("id"))
     return {"url": sess.get("url"), "id": sess.get("id"), "mode": params["mode"]}
+
+
+def _expire_other_plan_checkout(aid: str, new_id: Optional[str]) -> None:
+    """Only one open plan Checkout per account: an older open session (another tab,
+    an earlier click) is expired so the customer can't end up paying for two plan
+    subscriptions. Best-effort: an already completed / expired session is fine."""
+    old = billing_record(aid).get("openPlanCheckout")
+    if old and old != new_id and _ID_RE.match(str(old)):
+        try:
+            _call(_client().v1.checkout.sessions.expire, old)
+        except Exception as e:          # completed / already expired: nothing to do
+            _log.info("previous checkout %s not expired: %s", old, type(e).__name__)
+    if new_id and _ID_RE.match(str(new_id)) and old != new_id:
+        _save_billing(aid, openPlanCheckout=new_id)
 
 
 def _portal_switch(aid: str, current: dict, price: str, plan: str, interval: str, origin: str) -> dict:
@@ -732,7 +748,7 @@ def mrr_summary() -> dict:
             "arr_eur": round(total * 12 / 100, 2),
             "by_plan_eur": {k: round(v / 100, 2) for k, v in by_plan.items()},
             "addons_eur": round(addons_cents / 100, 2), "subscriptions": counts,
-            "non_eur_items": other_currency}
+            "non_eur_items": other_currency, "truncated": len(rows) >= 1000}
 
 
 # --------------------------------------------------------------------------- #
@@ -836,6 +852,8 @@ def _on_checkout_completed(event: dict, sess: dict):
     meta = sess.get("metadata") or {}
     if sess.get("mode") == "subscription":
         changes = {"hadSubscription": True}
+        if billing_record(aid).get("openPlanCheckout") == sess.get("id"):
+            changes["openPlanCheckout"] = None
         if meta.get("kind") == "plan" and meta.get("plan") in TRIAL_PLANS:
             changes["trialUsed"] = True          # a trial can be started once per account
         _save_billing(aid, **changes)
@@ -948,7 +966,11 @@ def _on_subscription(event: dict, sub: dict):
             if other.get("status") in LIVE_STATUSES:
                 _log.warning("account %s has two live plan subscriptions (%s, %s)", aid, current_sid, sid)
         old_plan = ent.plan_of(aid)
-        same_period = brec.get("currentPeriodStart") == rec["currentPeriodStart"] and current_sid == sid
+        # a plan change inside the period whose allowance invoice.paid already granted
+        # (allowancePeriodStart is written by invoice.paid only, so the order in which
+        # Stripe delivers subscription and invoice events doesn't matter)
+        same_period = (current_sid == sid and bool(rec["currentPeriodStart"])
+                       and brec.get("allowancePeriodStart") == rec["currentPeriodStart"])
         _save_billing(aid, planSubscriptionId=sid, planItemId=rec["planItemId"], plan=rec["plan"],
                       interval=rec["interval"], subscriptionStatus=status, hadSubscription=True,
                       currentPeriodStart=rec["currentPeriodStart"], currentPeriodEnd=rec["currentPeriodEnd"],
@@ -968,15 +990,62 @@ def _on_subscription(event: dict, sub: dict):
         accounts.set_billing_status(aid, "past_due")
         return "done", "unpaid", aid
     if status in ENDED_STATUSES:
-        if current_sid and current_sid != sid:
-            return "done", "an older plan subscription ended", aid
+        if current_sid != sid:
+            # never the account's current plan subscription: an older one, or one that
+            # never started (incomplete_expired). The plan (maybe set by an admin) stays.
+            return "done", f"a plan subscription that isn't the current one ended ({status})", aid
+        other = _other_live_plan_subscription(aid, sid)
+        if other:
+            # a second live plan subscription takes over instead of dropping to Free
+            _save_billing(aid, planSubscriptionId=other["id"], planItemId=other.get("planItemId"),
+                          plan=other.get("plan"), interval=other.get("interval"),
+                          subscriptionStatus=other.get("status"),
+                          currentPeriodStart=other.get("currentPeriodStart"),
+                          currentPeriodEnd=other.get("currentPeriodEnd"))
+            return "done", f"subscription {status}; {other['id']} is the plan subscription now", aid
         ent.change_plan(aid, "free", actor="stripe")
         accounts.set_billing_status(aid, "trial")
         _save_billing(aid, planSubscriptionId=None, planItemId=None, plan="free", subscriptionStatus=status,
                       cancelAtPeriodEnd=False)
+        cancelled = _cancel_addon_subscriptions(aid)
         _notify(aid, "subscription_ended")
-        return "done", f"subscription {status}: moved to Free", aid
+        return "done", f"subscription {status}: moved to Free" + (f"; {cancelled} add-on subscription(s) cancelled"
+                                                                  if cancelled else ""), aid
     return "done", f"subscription {status} recorded", aid
+
+
+def _other_live_plan_subscription(aid: str, sid: str) -> Optional[dict]:
+    try:
+        for r in _store().list_records(SUBS, aid, limit=50):
+            if r.get("id") != sid and r.get("kind") == "plan" and r.get("status") in LIVE_STATUSES:
+                return r
+    except Exception as e:
+        _log.warning("plan subscription lookup failed: %s", type(e).__name__)
+    return None
+
+
+def _cancel_addon_subscriptions(aid: str) -> int:
+    """The plan ended: cancel the account's live recurring add-on subscriptions
+    (extra brand / seat need a paid plan), so they stop billing. Their
+    customer.subscription.deleted events then remove the extra brands / seats.
+    Best-effort: a failure is logged and the operator sees it in Stripe."""
+    try:
+        live = [r for r in _store().list_records(SUBS, aid, limit=50)
+                if r.get("kind") == "addon" and r.get("status") in LIVE_STATUSES and _ID_RE.match(str(r.get("id")))]
+    except Exception as e:
+        _log.error("add-on subscription lookup failed for %s: %s", aid, type(e).__name__)
+        return 0
+    if not live or not configured():
+        return 0
+    n = 0
+    for r in live:
+        try:
+            _call(_client().v1.subscriptions.cancel, r["id"], params={"prorate": False},
+                  options={"idempotency_key": f"adpilot-addon-cancel-{r['id']}"})
+            n += 1
+        except BillingError as e:
+            _log.error("could not cancel add-on subscription %s of %s: %s", r["id"], aid, e.detail)
+    return n
 
 
 def _invoice_subscription(inv: dict) -> Optional[str]:
@@ -1014,16 +1083,24 @@ def _on_invoice_paid(event: dict, inv: dict):
         item = item_for_price(_line_price(line), account_id=aid)
         if not item or not item.startswith("plan:"):
             continue
-        plan = item.split(":")[1]
+        _, plan, interval = item.split(":")
         per = line.get("period") or {}
         start, end = per.get("start"), per.get("end")
-        new_period = bool(start) and brec.get("currentPeriodStart") != _now_iso(start)
+        new_period = bool(start) and brec.get("allowancePeriodStart") != _now_iso(start)
         if reason not in ("subscription_create", "subscription_cycle") and not new_period:
             continue
-        # one reset per (subscription, period): a replayed or reordered event is a no-op
-        ent.start_period(aid, plan, end, period_start=start, ref=f"period:{sid}:{start}", actor="stripe")
+        # one reset per (subscription, period): a replayed or reordered event is a no-op.
+        # Annual plans: the allowance is monthly; the first month starts now and
+        # entitlements rolls the next ones until the paid term ends.
+        window_end, paid_through = end, None
+        if interval == "year" and start and end:
+            first = ent.add_months(datetime.fromtimestamp(start, timezone.utc), 1)
+            window_end, paid_through = min(first.timestamp(), end), end
+        ent.start_period(aid, plan, window_end, period_start=start, ref=f"period:{sid}:{start}",
+                         actor="stripe", paid_through=paid_through)
         _save_billing(aid, currentPeriodStart=_now_iso(start) if start else None,
-                      currentPeriodEnd=_now_iso(end) if end else None, lastInvoice=inv.get("id"))
+                      currentPeriodEnd=_now_iso(end) if end else None,
+                      allowancePeriodStart=_now_iso(start) if start else None, lastInvoice=inv.get("id"))
         return "done", f"period started on {plan}", aid
     return "done", f"invoice paid ({reason}); no period change", aid
 

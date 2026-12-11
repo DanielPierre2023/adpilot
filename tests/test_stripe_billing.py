@@ -67,7 +67,9 @@ class FakeStripe:
 
         self.v1 = SimpleNamespace(
             customers=SimpleNamespace(create=rec("customers.create", _cus)),
-            checkout=SimpleNamespace(sessions=SimpleNamespace(create=rec("checkout.create", _cs))),
+            checkout=SimpleNamespace(sessions=SimpleNamespace(
+                create=rec("checkout.create", _cs),
+                expire=rec("checkout.expire", lambda sid, p: {"id": sid, "status": "expired"}))),
             billing_portal=SimpleNamespace(sessions=SimpleNamespace(create=rec("portal.create", _bps))),
             prices=SimpleNamespace(list=rec("prices.list", _prices),
                                    retrieve=rec("prices.retrieve", lambda pid, p: {"id": pid, "lookup_key": None})),

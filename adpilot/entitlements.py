@@ -261,8 +261,9 @@ def _idem_rid(prefix: str, ref: str) -> str:
     return prefix + hashlib.sha256(ref.encode("utf-8")).hexdigest()[:32]
 
 
-def _ensure(aid: str) -> dict:
-    """Initialise the account's counters once (race-safe: set only if absent)."""
+def _ensure(aid: str, *, roll: bool = True) -> dict:
+    """Initialise the account's counters once (race-safe: set only if absent).
+    ``roll``: also start the next monthly allowance window of an annual plan."""
     aid = _norm(aid)
     s = _store()
     try:
@@ -270,7 +271,7 @@ def _ensure(aid: str) -> dict:
     except Exception as e:
         raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
     if per:
-        return per
+        return _roll_if_due(aid, per) if roll else per
     sub = _subscription(aid)
     p = plan(sub.get("plan"))
     c = sub.get("credits") or {}
@@ -701,13 +702,16 @@ def check_seat_limit(account_id: Optional[str], current_count: int) -> None:
 # Grants: billing periods (Stripe webhook), purchases, goodwill
 # --------------------------------------------------------------------------- #
 def start_period(account_id: Optional[str], plan_name: str, period_end, *, period_start=None,
-                 ref: str = "", actor: str = "stripe") -> dict:
+                 ref: str = "", actor: str = "stripe", paid_through=None) -> dict:
     """Begin a billing period on ``plan_name`` (the Stripe ``invoice.paid`` /
     ``customer.subscription.updated`` handler calls this). Resets included credits,
     included publishes and the BYO cap to the plan's allowance (unused included
     credits expire; purchased credits carry over), sets the subscription's plan and
     records periodStart/periodEnd. Idempotent per ``ref`` (e.g. the invoice id).
-    ``period_end``/``period_start``: datetime, ISO string or unix seconds."""
+    ``period_end``/``period_start``: datetime, ISO string or unix seconds.
+    ``paid_through`` (annual billing): the end of the paid term. The allowance is
+    monthly, so the period ends after one month and :func:`_roll_if_due` starts the
+    next monthly allowance window, until ``paid_through``."""
     from . import accounts
 
     aid = _norm(account_id)
@@ -721,7 +725,7 @@ def start_period(account_id: Optional[str], plan_name: str, period_end, *, perio
             return s.get_record(BAL, PERIOD_RID, aid) or {}
     p = PLANS[pkey]
     accounts.set_plan(aid, pkey, _from_entitlements=True)
-    _ensure(aid)
+    _ensure(aid, roll=False)
 
     def _ts(v, default):
         if v is None:
@@ -743,8 +747,12 @@ def start_period(account_id: Optional[str], plan_name: str, period_end, *, perio
     s.set_counter(BAL, BAL_RID, "byoRemaining", max(0, p["byo_gen_cap"]), aid)
     s.set_counter(BAL, BAL_RID, "byoUsed", 0, aid)
     s.set_counter(BAL, BAL_RID, "houseSpendUsd", 0, aid)
-    per = s.put_record(BAL, PERIOD_RID, {"plan": pkey, "periodStart": _now_iso(start),
-                                          "periodEnd": _now_iso(end)}, aid)
+    rec = {"plan": pkey, "periodStart": _now_iso(start), "periodEnd": _now_iso(end)}
+    if paid_through is not None:
+        pt = _ts(paid_through, end)
+        if pt > end:
+            rec["paidThrough"] = _now_iso(pt)
+    per = s.put_record(BAL, PERIOD_RID, rec, aid)
     _ledger(aid, "grant_plan", "credits", max(0, p["credits"]), ref=ref, actor=actor,
             note=f"period on {pkey}", rid=_idem_rid("g", ref) if ref else None)
     return per
@@ -759,7 +767,7 @@ def change_plan(account_id: Optional[str], plan_name: str, *, actor: str = "admi
         from . import accounts
 
         accounts.set_plan(aid, pkey, _from_entitlements=True)
-        _ensure(aid)
+        _ensure(aid, roll=False)
         c = _counters(aid)
         cap = PLANS[pkey]["credits"]
         s = _store()
@@ -870,8 +878,58 @@ def switch_plan(account_id: Optional[str], plan_name: str, *, ref: str = "", act
             s.set_counter(BAL, BAL_RID, fld, max(0, int(c.get(fld, 0) or 0) + d), aid)
             deltas[fld] = d
     per = s.get_record(BAL, PERIOD_RID, aid) or {}
+    keep = {k: per[k] for k in ("paidThrough",) if per.get(k)}
     per = s.put_record(BAL, PERIOD_RID, {"plan": new_key, "periodStart": per.get("periodStart"),
-                                          "periodEnd": per.get("periodEnd")}, aid)
+                                          "periodEnd": per.get("periodEnd"), **keep}, aid)
     _ledger(aid, "plan_switch", "credits", deltas.get("includedRemaining", 0), ref=ref, actor=actor,
             note=f"{old_key} -> {new_key} mid-period", rid=rid)
     return per
+
+
+# --------------------------------------------------------------------------- #
+# Annual billing: the allowance is monthly (billing track)
+# --------------------------------------------------------------------------- #
+def add_months(dt: datetime, n: int) -> datetime:
+    """``dt`` plus ``n`` calendar months, the day clamped to the month's length
+    (Jan 31 + 1 month = Feb 28/29), as Stripe does for billing anchors."""
+    import calendar
+
+    m = dt.month - 1 + n
+    y, m = dt.year + m // 12, m % 12 + 1
+    return dt.replace(year=y, month=m, day=min(dt.day, calendar.monthrange(y, m)[1]))
+
+
+def _parse_iso(v) -> Optional[datetime]:
+    if not v or not isinstance(v, str):
+        return None
+    try:
+        d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _roll_if_due(aid: str, per: dict) -> dict:
+    """An annual plan pays for 12 monthly allowances. When the current monthly window
+    has ended and the paid term (``paidThrough``) hasn't, start the window that
+    contains now: included credits, publishes and the BYO cap reset to the plan's
+    monthly allowance (purchased balances carry over). Idempotent per window."""
+    paid = _parse_iso(per.get("paidThrough"))
+    end = _parse_iso(per.get("periodEnd"))
+    start = _parse_iso(per.get("periodStart"))
+    now = datetime.now(timezone.utc)
+    if not paid or not end or not start or now < end or now >= paid:
+        return per
+    if canonical_plan(per.get("plan")) != plan_of(aid):
+        return per                         # the plan changed outside this period record
+    anchor, k = start, 1
+    while add_months(anchor, k) <= now and k < 36:
+        k += 1
+    w_start, w_end = add_months(anchor, k - 1), min(add_months(anchor, k), paid)
+    try:
+        return start_period(aid, per.get("plan") or "free", w_end, period_start=w_start,
+                            ref=f"roll:{aid}:{_now_iso(w_start)}", actor="annual", paid_through=paid)
+    except StoreUnavailable:
+        raise
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
