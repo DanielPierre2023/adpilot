@@ -203,6 +203,17 @@ def _offline_concepts(
     return concepts
 
 
+_ANGLE_ALIASES = {"how-to": "how", "howto": "how", "how_to": "how", "urgency": "fomo"}
+
+
+def _norm_angle(value, i: int) -> str:
+    """Clamp a model-supplied angle to the known set (it is shown in the UI and used
+    as a lookup key); anything else becomes the rotation's angle for this slot."""
+    a = str(value or "").strip().lower()
+    a = _ANGLE_ALIASES.get(a, a)
+    return a if a in FUNNEL_ROLE else _DIRECTOR_ANGLES[i % len(_DIRECTOR_ANGLES)]
+
+
 def _norm_role(value: str, angle: str) -> str:
     """Normalise a funnel role to one of hook | consider | convert."""
     v = (value or "").strip().lower()
@@ -285,7 +296,7 @@ def direct_campaign(
     tone = ", ".join(brand.tone[:4]) if brand.tone else "premium, trustworthy, modern"
     out: list[dict] = []
     for i, c in enumerate(concepts):
-        angle = (c.get("angle") or _DIRECTOR_ANGLES[i % len(_DIRECTOR_ANGLES)]).strip().lower()
+        angle = _norm_angle(c.get("angle"), i)
         headline = fit(c.get("headline", ""), spec.copy.headline or 60) or brand.name
         primary = fit(c.get("primary_text", ""), spec.copy.primary_text or 200) or (brand.tagline or brand.name)
         desc = fit(c.get("description", ""), spec.copy.description or 90) or None

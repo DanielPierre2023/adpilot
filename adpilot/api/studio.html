@@ -576,6 +576,15 @@ async function api(path,method='GET',body){
 }
 function initials(n){return (n||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();}
 function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// Only http(s) / same-origin URLs reach a src or href; image data: URLs only where an
+// image is expected. Anything else (javascript:, vbscript:, data:text/html…) becomes ''.
+function safeUrl(u,kind){
+  const s=String(u==null?'':u).trim();
+  if(!s) return '';
+  if(/^data:/i.test(s)) return (kind==='img'&&/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=\s]+$/i.test(s))?s:'';
+  try{ const p=new URL(s, location.origin); if(p.protocol==='http:'||p.protocol==='https:') return p.href; }catch(_){}
+  return '';
+}
 function cpy(btn){const el=btn.previousElementSibling;const v=el?el.textContent:'';if(navigator.clipboard)navigator.clipboard.writeText(v);toast('Copied');}
 
 // ---- views ----
@@ -616,7 +625,7 @@ function renderBrand(){
   document.getElementById('bMono').textContent=initials(b.name);
   document.getElementById('bTag').textContent=(b.tagline||'')+(b.languages&&b.languages.length>1?' · '+b.languages.length+' languages':'');
   const byRole={}; (b.colors||[]).forEach(c=>byRole[c.role]=c.hex);
-  document.getElementById('bPal').innerHTML=['primary','accent','bg','fg'].map(r=>byRole[r]?`<span style="background:${esc(byRole[r])}"></span>`:'').join('');
+  document.getElementById('bPal').innerHTML=['primary','accent','bg','fg'].map(r=>/^#[0-9a-f]{3,8}$/i.test(byRole[r]||'')?`<span style="background:${esc(byRole[r])}"></span>`:'').join('');
   const tgts=(b.targets||[]).filter(t=>t&&t.key!=='brand');
   window.__targets={}; tgts.forEach(t=>{window.__targets[t.label]=t;});
   const cats=['Brand'].concat(tgts.length?tgts.map(t=>t.label):(b.products||[]).slice(0,5));
@@ -678,7 +687,7 @@ function renderResults(vs){
   document.getElementById('rSub').textContent=vs.length+' variants · ready to download or publish';
   document.getElementById('results').innerHTML=vs.map((v,i)=>{
     const c=v.ad_copy,x=c.extra||{};
-    const img=x.image||x.image_url||'';
+    const img=safeUrl(x.image||x.image_url||'','img');
     const isAI=x.image_source==='i1'||x.image_source==='i2';
     const eng={i1:'Default engine',i2:'Alternate engine'}[x.image_source];
     const imgpill=isAI?`<span class="pillx ai">AI photo · ${eng}</span>`:(x.image_source?`<span class="pillx">branded graphic</span>`:'');
@@ -692,7 +701,7 @@ function renderResults(vs){
     const role=x.funnel_role?` · <span class="role">${esc(x.funnel_role)}</span>`:'';
     window.__imgs=window.__imgs||{}; window.__imgs[i]={img,text:`${c.headline}\n\n${c.primary_text}\n\nCTA: ${c.cta}${x.link?'\nLink: '+x.link:''}${tags.length?'\n\n'+tags.join(' '):''}`,name:current.slug+'-'+v.platform+'-'+c.variant};
     return `<div class="card">
-      <div class="imgwrap">${x.angle?`<span class="angle">${ANG[x.angle]||x.angle}</span>`:''}${img?`<img src="${img}">`:'<span style="color:#888;font-size:13px">no image</span>'}</div>
+      <div class="imgwrap">${x.angle?`<span class="angle">${esc(ANG[x.angle]||x.angle)}</span>`:''}${img?`<img src="${esc(img)}" alt="">`:'<span style="color:#888;font-size:13px">no image</span>'}</div>
       <div class="body">
         <div class="plat">${esc(v.platform)} · variant ${esc(c.variant)}${role}</div>
         <div class="hl">${esc(c.headline)}</div>
@@ -710,7 +719,7 @@ function renderResults(vs){
 }
 function dl(i){
   const d=window.__imgs[i]; if(!d)return;
-  if(d.img){const a=document.createElement('a');a.href=d.img;a.download=d.name+'.png';a.click();}
+  if(d.img&&safeUrl(d.img,'img')){const a=document.createElement('a');a.href=safeUrl(d.img,'img');a.download=d.name+'.png';a.click();}
   const b=document.createElement('a');b.href='data:text/plain;charset=utf-8,'+encodeURIComponent(d.text);b.download=d.name+'.txt';b.click();
   toast('Downloaded image + copy');
 }
@@ -806,9 +815,10 @@ function renderVideoSpec(r){
   const shots=(mp.shots||[]).map((s,i)=>`<div class="beat"><b>Shot ${i+1} · ${esc(s.duration_s)}s</b> ${esc(s.prompt||'')}</div>`).join('');
   const qv=qa.verdict==='block'?`<span class="pillx bad">BLOCKED — ${esc((qa.blocks||[]).join('; '))}</span>`:`<span class="pillx ok2">✓ QA pass</span>`;
   const ec=b.end_card||{};
-  const vid = r.video_url
-    ? `<div style="margin-bottom:14px"><video src="${esc(r.video_url)}" controls playsinline style="width:100%;max-height:440px;border-radius:12px;background:#000"></video>
-         <div style="margin-top:8px;display:flex;gap:8px"><a class="btn pri" href="${esc(r.video_url)}" download>Download video</a>
+  const vurl=safeUrl(r.video_url);
+  const vid = vurl
+    ? `<div style="margin-bottom:14px"><video src="${esc(vurl)}" controls playsinline style="width:100%;max-height:440px;border-radius:12px;background:#000"></video>
+         <div style="margin-top:8px;display:flex;gap:8px"><a class="btn pri" href="${esc(vurl)}" download>Download video</a>
          <button class="btn ghost" onclick="pub()">Publish</button></div></div>`
     : (r.render_error ? `<div class="pillx bad" style="margin-bottom:10px">Video couldn't render: ${esc(r.render_error)}</div>` : '');
   return `${vid}<div class="meta">${qv} <span class="pillx">${esc(r.aspect)} · ${esc(r.duration_s)}s</span> <span class="pillx">${esc(String(r.language).toUpperCase())}</span> <span class="pillx ${r.source==='llm'?'ai':''}">${r.source==='llm'?'AI-directed':'template'}</span></div>
@@ -856,13 +866,13 @@ async function loadCosts(){
 async function loadDashboard(){
   let acct=null; try{acct=await api('/account');}catch(e){}
   const keysSet=(acct&&acct.keys_set||[]).length;
-  const cr=(acct&&acct.credits)||{}; const used=cr.used||0;
-  const total=(cr.included||0)+(cr.purchased||0);
+  const cr=(acct&&acct.credits)||{}; const used=Number(cr.used)||0;
+  const total=(Number(cr.included)||0)+(Number(cr.purchased)||0);
   const unlimited=!!cr.unlimited;
   const pct=unlimited?0:Math.min(100,total?Math.round(used/total*100):0);
   const credStat = unlimited
     ? `<div class="stat"><div class="stat-k">Credits used</div><div class="stat-v">${used.toLocaleString()}</div><div class="stat-s">unlimited plan</div></div>`
-    : `<div class="stat"><div class="stat-k">Credits left</div><div class="stat-v">${(cr.remaining||0).toLocaleString()} <span class="stat-of">/ ${total.toLocaleString()}</span></div>
+    : `<div class="stat"><div class="stat-k">Credits left</div><div class="stat-v">${(Number(cr.remaining)||0).toLocaleString()} <span class="stat-of">/ ${total.toLocaleString()}</span></div>
         <div class="bar"><span style="width:${pct}%;background:${pct>=100?'var(--bad)':'var(--accent)'}"></span></div>
         <div class="stat-s">${used.toLocaleString()} used${acct&&acct.plan?(' · '+esc(acct.plan)+' plan'):''}</div></div>`;
   document.getElementById('dashStats').innerHTML=`
@@ -879,15 +889,23 @@ async function loadDashboard(){
       const when=r.created_at?new Date(r.created_at).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
       const ang=(r.angles||[]).slice(0,5).join(', ');
       const label=(name[r.brand]||r.brand)+(r.category?(' · '+r.category):(r.objective?(' · '+r.objective):''));
-      const thumb=(r.images&&r.images.length)?`<img class="rc-thumb" src="${esc(r.images[0])}" alt="" loading="lazy">`:`<div class="rc-thumb rc-thumb-ph"></div>`;
-      const cr=(r.credits!=null&&r.credits>0)?(r.credits+' credit'+(r.credits===1?'':'s')):'';
-      return `<div class="rc" onclick="openCampaign('${esc(r.brand)}','${esc(r.created_at||'')}')">
+      const th=(r.images&&r.images.length)?safeUrl(r.images[0],'img'):'';
+      const thumb=th?`<img class="rc-thumb" src="${esc(th)}" alt="" loading="lazy">`:`<div class="rc-thumb rc-thumb-ph"></div>`;
+      const crN=Number(r.credits)||0;
+      const cr=crN>0?(crN+' credit'+(crN===1?'':'s')):'';
+      return `<div class="rc" role="button" tabindex="0" data-brand="${esc(r.brand)}" data-at="${esc(r.created_at||'')}">
         ${thumb}
-        <div class="rc-main"><div class="rc-t">${esc(label)}</div><div class="rc-s">${r.variants} variant${r.variants===1?'':'s'}${ang?(' · '+esc(ang)):''}</div></div>
+        <div class="rc-main"><div class="rc-t">${esc(label)}</div><div class="rc-s">${esc(r.variants)} variant${r.variants===1?'':'s'}${ang?(' · '+esc(ang)):''}</div></div>
         <div class="rc-meta"><div class="rc-cost">${cr}</div><div class="rc-when">${esc(when)}</div></div></div>`;
     }).join('');
   }catch(e){rc.innerHTML='<div class="empty">Could not load recent campaigns.</div>';}
 }
+// one delegated listener: campaign rows carry their brand / timestamp as data, never as inline JS
+(function(){ const rc=document.getElementById('dashRecent'); if(!rc) return;
+  const go=e=>{ const row=e.target.closest('.rc[data-brand]'); if(row) openCampaign(row.dataset.brand, row.dataset.at||''); };
+  rc.addEventListener('click',go);
+  rc.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(e); } });
+})();
 function openBrand(slug){const i=brands.findIndex(b=>b.slug===slug);if(i>=0){pickBrand(i);switchView('studio');}else{toast('That brand no longer exists — it was removed. Add it again to open its campaigns.');}}
 // Reopen a saved campaign from the dashboard: open its brand in the Studio AND re-render
 // its saved creatives (images + copy) so you can view, download, edit or publish them again.
@@ -916,11 +934,12 @@ let _acct=null;
 async function loadAccount(){
   try{ _acct=await api('/account'); }catch(e){ document.getElementById('acctUsage').textContent='—'; return; }
   const t=_acct.credits||{};
-  const used=t.used||0;
-  const over=(t.over_allowance||0)>0?` · <span style="color:#C2905A">${t.over_allowance.toLocaleString()} over (€${(_acct.overage_eur||0).toFixed(2)} in top-ups)</span>`:'';
+  const used=Number(t.used)||0;
+  const overN=Number(t.over_allowance)||0;
+  const over=overN>0?` · <span style="color:#C2905A">${overN.toLocaleString()} over (€${(Number(_acct.overage_eur)||0).toFixed(2)} in top-ups)</span>`:'';
   const line = t.unlimited
     ? `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> credits used · unlimited`
-    : `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> / ${((t.included||0)+(t.purchased||0)).toLocaleString()} credits · ${(t.remaining||0).toLocaleString()} left`+over;
+    : `Plan <b>${esc(_acct.plan||'—')}</b> · <b>${used.toLocaleString()}</b> / ${((Number(t.included)||0)+(Number(t.purchased)||0)).toLocaleString()} credits · ${(Number(t.remaining)||0).toLocaleString()} left`+over;
   document.getElementById('acctUsage').innerHTML=line;
   const ie=document.getElementById('imgEngine'); if(ie&&_acct.providers) ie.value=_acct.providers.image||'i1';
   const ve=document.getElementById('vidEngine'); if(ve&&_acct.providers) ve.value=_acct.providers.video||'v1';
@@ -965,7 +984,9 @@ async function pullBusiness(){
   finally{ btn.disabled=false; btn.textContent='Pull from website'; }
 }
 function bizRow(label,val){ if(!val) return ''; return `<div class="bizrow"><span class="bl">${esc(label)}</span><span class="bv">${esc(val)}</span><button class="cpy" onclick="cpy(this)">copy</button></div>`; }
-function bizLink(label,url){ if(!url) return ''; const u=esc(url); return `<div class="bizrow"><span class="bl">${esc(label)}</span><a class="bv" href="${u}" target="_blank" rel="noopener" style="color:var(--accent)">${u}</a><button class="cpy" onclick="cpy(this)">copy</button></div>`; }
+function bizLink(label,url){ if(!url) return ''; const href=safeUrl(url);
+  if(!href) return bizRow(label,url);                       // not http(s): show as text, never as a link
+  return `<div class="bizrow"><span class="bl">${esc(label)}</span><a class="bv" href="${esc(href)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">${esc(url)}</a><button class="cpy" onclick="cpy(this)">copy</button></div>`; }
 function renderBusiness(biz){
   const out=document.getElementById('bizOut');
   if(!biz||!Object.keys(biz).length){out.textContent=current?('No details yet for '+current.name+' — click “Pull from website”.'):'Select a brand in Studio, then pull its details.';return;}
@@ -1085,7 +1106,7 @@ async function loadMembers(){
       return;
     }
     const seatTxt=MEM.seats===-1?(MEM.seats_used+' seats used'):(MEM.seats_used+' of '+MEM.seats+' seats used');
-    let h='<div style="margin-bottom:12px;color:var(--muted);font-size:12.5px">'+seatTxt+'</div>';
+    let h='<div style="margin-bottom:12px;color:var(--muted);font-size:12.5px">'+esc(seatTxt)+'</div>';
     h+='<table class="memtab"><thead><tr><th>Member</th>'+perms.map(p=>'<th>'+esc(PERM_LABELS[p]||p)+'</th>').join('')+'<th></th></tr></thead><tbody>';
     (MEM.members||[]).forEach(m=>{
       const isOwner=m.role==='owner';
@@ -1094,12 +1115,12 @@ async function loadMembers(){
         if(isOwner){ h+='<td style="text-align:center;color:var(--accent)">✓</td>'; }
         else{ const on=(m.permissions||[]).includes(p); h+='<td style="text-align:center"><input type="checkbox" '+(on?'checked':'')+' data-mid="'+esc(m.id)+'" data-perm="'+esc(p)+'" onchange="saveMemberPerms(\''+esc(m.id)+'\')"></td>'; }
       });
-      h+='<td style="text-align:right">'+(isOwner?'':'<button class="cpy" onclick="removeMember(\''+esc(m.id)+'\',\''+esc((m.name||m.email).replace(/\x27/g,String.fromCharCode(8217)))+'\')">remove</button>')+'</td></tr>';
+      h+='<td style="text-align:right">'+(isOwner?'':'<button class="cpy" onclick="removeMember(\''+esc(m.id)+'\',\''+esc((m.name||m.email).replace(/\x27/g,String.fromCharCode(8217)).replace(/\\/g,''))+'\')">remove</button>')+'</td></tr>';
     });
     h+='</tbody></table>';
     const full = MEM.seats!==-1 && MEM.seats_used>=MEM.seats;
     h+='<div style="margin-top:18px;border-top:1px solid var(--line);padding-top:16px"><h3 style="font-size:14px;margin-bottom:10px">Invite a teammate</h3>';
-    if(full){ h+='<div style="color:var(--muted);font-size:13px">All '+MEM.seats+' seats are in use. Upgrade your plan to add more.</div>'; }
+    if(full){ h+='<div style="color:var(--muted);font-size:13px">All '+esc(MEM.seats)+' seats are in use. Upgrade your plan to add more.</div>'; }
     else{
       h+='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="inp" id="inv_name" placeholder="Name" style="max-width:150px"><input class="inp" id="inv_email" type="email" placeholder="email@company.com" style="max-width:220px"><input class="inp" id="inv_pw" type="password" placeholder="Initial password (8+ chars)" style="max-width:200px"></div>';
       h+='<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0">'+perms.map(p=>'<label style="font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" class="inv-perm" value="'+esc(p)+'"> '+esc(PERM_LABELS[p]||p)+'</label>').join('')+'</div>';
@@ -1174,7 +1195,7 @@ async function loadConnections(){
   el.innerHTML=html;
 }
 async function fbConnect(){
-  try{ const r=await api('/connections/facebook/oauth/start'); if(r&&r.url){ location.href=r.url; } }
+  try{ const r=await api('/connections/facebook/oauth/start'); if(r&&r.url&&/^https:\/\/www\.facebook\.com\//.test(r.url)){ location.href=r.url; } }
   catch(e){ toast(e.message||'Could not start Facebook login',true); }
 }
 async function saveConnection(platform){
@@ -1198,13 +1219,13 @@ const ED_FONTS=['Inter, system-ui, sans-serif','Georgia, serif','"Courier New", 
 const ED_COLORS=['#ffffff','#111111','#0e7490','#e11d48','#f59e0b','#10b981','#6d28d9'];
 function openEditor(src){
   if(src===undefined||src===null) src='';
-  ED={base:src,layers:[],sel:null,nid:1};
+  ED={base:safeUrl(src,'img'),layers:[],sel:null,nid:1};
   document.getElementById('editorModal').classList.add('open');
   edSetBase(src); edRenderLayers(); edRenderControls();
 }
 function closeEditor(){ document.getElementById('editorModal').classList.remove('open'); }
 function edSetBase(src){
-  ED.base=src||'';
+  ED.base=safeUrl(src||'','img');
   const img=document.getElementById('edBaseImg'), drop=document.getElementById('edDrop');
   if(ED.base){ img.src=ED.base; img.style.display='block'; drop.style.display='none'; img.onload=()=>edRenderLayers(); }
   else { img.removeAttribute('src'); img.style.display='none'; drop.style.display='flex'; }
@@ -1225,7 +1246,7 @@ function edRenderLayers(){
     const d=document.createElement('div'); d.className='edlayer'+(ED.sel===l.id?' sel':''); d.dataset.id=l.id;
     d.style.left=l.x+'%'; d.style.top=l.y+'%';
     if(l.type==='text'){ d.style.color=l.color; d.style.fontFamily=l.font; d.style.fontWeight=l.weight; d.style.textAlign='center'; d.style.fontSize=(l.size/100*ss.h)+'px'; d.textContent=l.text; }
-    else { d.style.width=l.w+'%'; const im=document.createElement('img'); im.src=l.src; d.appendChild(im); }
+    else { d.style.width=l.w+'%'; const im=document.createElement('img'); im.src=safeUrl(l.src,'img'); d.appendChild(im); }
     d.addEventListener('pointerdown',e=>edDragStart(e,l.id));
     stage.appendChild(d);
   });
@@ -1245,11 +1266,11 @@ function edRenderControls(){
   if(l.type==='text'){
     el.innerHTML=`<div class="grp"><label class="k">Text</label><textarea class="inp" rows="2" oninput="edUpd('text',this.value)">${esc(l.text)}</textarea></div>
       <div class="grp"><label class="k">Font</label><select class="inp" onchange="edUpd('font',this.value)">${ED_FONTS.map(f=>`<option value='${esc(f)}' ${f===l.font?'selected':''}>${esc(f.split(',')[0].replace(/"/g,''))}</option>`).join('')}</select></div>
-      <div class="grp"><label class="k">Size</label><input type="range" min="3" max="22" value="${l.size}" oninput="edUpd('size',+this.value)"></div>
-      <div class="grp"><label class="k">Color</label><div class="ed-swatches">${ED_COLORS.map(c=>`<span class="ed-sw" style="background:${c}" onclick="edUpd('color','${c}')"></span>`).join('')}<input type="color" value="${l.color}" oninput="edUpd('color',this.value)" style="width:26px;height:26px;border:none;background:none;cursor:pointer"></div></div>
+      <div class="grp"><label class="k">Size</label><input type="range" min="3" max="22" value="${esc(l.size)}" oninput="edUpd('size',+this.value)"></div>
+      <div class="grp"><label class="k">Color</label><div class="ed-swatches">${ED_COLORS.map(c=>`<span class="ed-sw" style="background:${esc(c)}" onclick="edUpd('color','${esc(c)}')"></span>`).join('')}<input type="color" value="${esc(l.color)}" oninput="edUpd('color',this.value)" style="width:26px;height:26px;border:none;background:none;cursor:pointer"></div></div>
       <button class="btn ghost" onclick="edDelSel()">Delete layer</button>`;
   } else {
-    el.innerHTML=`<div class="grp"><label class="k">Logo size</label><input type="range" min="6" max="60" value="${l.w}" oninput="edUpd('w',+this.value)"></div>
+    el.innerHTML=`<div class="grp"><label class="k">Logo size</label><input type="range" min="6" max="60" value="${esc(l.w)}" oninput="edUpd('w',+this.value)"></div>
       <div style="font-size:12px;color:var(--muted)">Drag the logo on the image to position it.</div>
       <button class="btn ghost" onclick="edDelSel()">Delete layer</button>`;
   }
@@ -1267,7 +1288,7 @@ function edComposite(cb){
         lines.forEach((ln,i)=>ctx.fillText(ln, l.x/100*W, l.y/100*H+(i-(lines.length-1)/2)*lh));
       }); try{ cb(cv.toDataURL('image/png')); }catch(e){ cb(null); } };
     if(!pending){ drawText(); return; }
-    logos.forEach(l=>{ const im=new Image(); im.onload=()=>{ const w=l.w/100*W, h=w*((im.naturalHeight/im.naturalWidth)||1); ctx.drawImage(im, l.x/100*W-w/2, l.y/100*H-h/2, w, h); if(--pending===0) drawText(); }; im.onerror=()=>{ if(--pending===0) drawText(); }; im.src=l.src; });
+    logos.forEach(l=>{ const im=new Image(); im.onload=()=>{ const w=l.w/100*W, h=w*((im.naturalHeight/im.naturalWidth)||1); ctx.drawImage(im, l.x/100*W-w/2, l.y/100*H-h/2, w, h); if(--pending===0) drawText(); }; im.onerror=()=>{ if(--pending===0) drawText(); }; im.src=safeUrl(l.src,'img'); });
   };
   base.onerror=()=>cb(null); base.src=ED.base;
 }
@@ -1277,7 +1298,9 @@ async function edSave(){
     try{ const r=await api('/media/upload','POST',{image:d}); toast('Saved to your creatives ✓');
       const g=document.getElementById('results');
       if(g){ const card=document.createElement('div'); card.className='card';
-        card.innerHTML=`<div class="imgwrap"><img src="${esc(r.url)}"></div><div class="body"><div class="plat">Edited creative</div><div class="acts"><div class="a" onclick="openEditor('${esc(r.url)}')"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Edit again</div><a class="a" href="${esc(r.url)}" download><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</a></div></div>`;
+        const su=safeUrl(r&&r.url,'img');
+        card.innerHTML=`<div class="imgwrap"><img src="${esc(su)}" alt=""></div><div class="body"><div class="plat">Edited creative</div><div class="acts"><div class="a ed-again"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Edit again</div><a class="a" href="${esc(su)}" download><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</a></div></div>`;
+        const again=card.querySelector('.ed-again'); if(again) again.addEventListener('click',()=>openEditor(su));
         g.prepend(card); }
       closeEditor();
     }catch(e){ toast(e.message||'Could not save',true); } });

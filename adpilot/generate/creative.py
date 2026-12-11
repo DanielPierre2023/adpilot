@@ -19,7 +19,10 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+import re
+
+from jinja2 import Environment, FileSystemLoader
+from markupsafe import Markup
 
 from ..config import get_settings
 from ..models import BrandProfile, CreativeFormat
@@ -27,10 +30,20 @@ from ..platforms.specs import get_spec
 from ..providers.images import get_image_provider
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
+# autoescape is ON for every template (select_autoescape matched only *.html, so the
+# "ad.html.j2" template was rendered unescaped). Values that go into the <style> block
+# are validated below and passed as Markup, because entities aren't decoded in CSS.
 _env = Environment(
     loader=FileSystemLoader(str(_TEMPLATE_DIR)),
-    autoescape=select_autoescape(["html", "xml"]),
+    autoescape=True,
 )
+_HEX_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+_FONT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 \-]{0,59}$")
+
+
+def _safe_hex(value: str, default: str) -> str:
+    v = (value or "").strip()
+    return v.lower() if _HEX_RE.match(v) else default
 
 
 # --------------------------------------------------------------------------- #
@@ -91,8 +104,8 @@ def _sizes(fmt: CreativeFormat, w: int, h: int) -> dict:
 
 def _font_bits(brand: BrandProfile) -> tuple[str, str]:
     editorial = any(t in ("editorial", "sophisticated", "understated") for t in brand.tone)
-    if brand.fonts:
-        fam = brand.fonts[0]
+    fam = (brand.fonts[0] if brand.fonts else "").strip()
+    if fam and _FONT_RE.match(fam):
         link = "https://fonts.googleapis.com/css2?family=" + fam.replace(" ", "+") + ":wght@400;600;700;800&display=swap"
         stack = f"'{fam}', " + ("Georgia, serif" if editorial else "'Helvetica Neue', Arial, sans-serif")
         return stack, link
@@ -114,8 +127,9 @@ def build_context(
     kicker: Optional[str] = None,
     hero_uri: Optional[str] = None,
 ) -> dict:
-    bg, fg = brand.bg_color, brand.fg_color
-    primary, accent = brand.primary_color, brand.accent_color
+    bg, fg = _safe_hex(brand.bg_color, "#0b1120"), _safe_hex(brand.fg_color, "#ffffff")
+    primary = _safe_hex(brand.primary_color, "#0f172a")
+    accent = _safe_hex(brand.accent_color, primary)
     light = _lum(bg) > 175 and not hero_uri
     font_family, font_link = _font_bits(brand)
 
@@ -146,7 +160,8 @@ def build_context(
         "surface": surface, "text": text, "muted": muted,
         "accent": accent_col, "primary": primary, "glow": glow,
         "cta_bg": cta_bg, "cta_text": _contrast(cta_bg),
-        "font_family": font_family, "font_link": font_link,
+        # font_family is a validated family name + constant fallbacks (see _font_bits)
+        "font_family": Markup(font_family), "font_link": font_link,
         "brand_name": brand.name, "logo_uri": None,
         "kicker": kicker, "headline": headline, "subhead": subhead,
         "cta": cta, "domain": domain, "hero_uri": hero_uri,
