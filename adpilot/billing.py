@@ -64,6 +64,38 @@ def op_credits(kind: str, n: int = 1) -> int:
     return 0
 
 
+# --- the media tool layer (skills/) ------------------------------------- #
+# What one call of each media tool consumes, in credits. Video is priced per
+# started 15 seconds of clip (a 15s spot = VIDEO_CREDITS, like /video). Small
+# paid reads (vision analysis, page extraction, ad-library pulls, speech) are
+# metered at a flat token each so research runs stay visible on the meter;
+# local post-production (stitch / captions / overlays) is free.
+VIDEO_SECONDS_PER_UNIT = 15
+MEDIA_CREDITS: dict[str, int] = {
+    "image_generate": 1,          # per image produced
+    "audio_generate": 2,          # per clip
+    "image_analysis": 1,          # per image read
+    "video_analysis": 2,          # per video watched
+    "url_extraction": 1,          # per page
+    "social_research": 1,         # per pull
+    "transcribe": 1,              # per file
+    "video_stitch": 0, "caption_video": 0, "video_overlay": 0,
+    "list_image_models": 0, "list_video_models": 0, "list_audio_models": 0,
+    "list_voices": 0, "list_research_sources": 0, "setup_status": 0, "job_status": 0,
+}
+
+
+def media_credits(tool: str, n: int = 1, *, seconds: float | None = None) -> int:
+    """Credits ``n`` results of a media tool consume. ``video_generate`` is priced by
+    clip length: every started 15 seconds costs ``VIDEO_CREDITS``."""
+    n = max(0, int(n))
+    if tool == "video_generate":
+        secs = float(seconds or VIDEO_SECONDS_PER_UNIT)
+        units = max(1, -(-int(round(secs)) // VIDEO_SECONDS_PER_UNIT))   # ceil
+        return VIDEO_CREDITS * units * n
+    return MEDIA_CREDITS.get(tool, 0) * n
+
+
 # --- credits <-> EUR ---------------------------------------------------- #
 def credits_to_eur(credits: int, *, billed: bool = True) -> float:
     """EUR value of credits. billed=True = retail (our cost + top-up margin), which
