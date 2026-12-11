@@ -412,6 +412,38 @@ def test_svg_declared_size_cannot_force_a_huge_canvas():
     assert max(im.size) <= logo.TARGET_LONG + 1 and time.perf_counter() - t0 < 2
 
 
+@pytest.mark.parametrize("text", ["x" * 1000, "长" * 1000, "word " * 199, "ا ب " * 250],
+                         ids=["one-long-word", "cjk", "many-words", "arabic"])
+def test_fitting_long_user_text_stays_cheap(text):
+    """Edits accept up to 1000 characters per layer. Fitting them (binary search over
+    sizes, forced word breaks, ellipsis) must stay cheap: font-chain lookups are
+    memoised instead of touching the file system for every character measured."""
+    from adpilot.render import text as T
+
+    T.fit("warm up", family="Poppins", bold=True, box_w=900, box_h=300, size=96)
+    t0 = time.perf_counter()
+    f = T.fit(text, family="Poppins", bold=True, box_w=900, box_h=300, size=96, min_size=28, max_lines=3)
+    assert f.truncated and time.perf_counter() - t0 < 0.6
+
+
+def test_font_chain_memo_follows_registry_changes(tmp_path):
+    from adpilot.render import fonts
+
+    before = fonts.chain("Brandface Memo", True, "latin")
+    from adpilot.render.fonts import FONT_DIR as FONTS_DIR
+
+    reg = str(FONTS_DIR / "NotoSerif-Regular.ttf")
+    bold = str(FONTS_DIR / "NotoSerif-Bold.ttf")
+    try:
+        fonts.register_family("Brandface Memo", reg, bold)
+        after = fonts.chain("Brandface Memo", True, "latin")
+        assert after[0] == bold and after != before
+    finally:
+        fonts._RUNTIME.pop("brandface memo", None)
+        fonts.reset_cache()
+    assert fonts.chain("Brandface Memo", True, "latin") == before
+
+
 @pytest.mark.parametrize("svg", [
     # a decoy root in a comment used to fool the size reader into a huge zoom
     '<!-- <svg width="1" height="1"> --><svg xmlns="http://www.w3.org/2000/svg" '

@@ -242,6 +242,7 @@ def register_family(name: str, regular: str, bold: str) -> None:
     if _RUNTIME.get(key) != (regular, bold):
         _RUNTIME[key] = (regular, bold)
         _families.cache_clear()
+        _CHAINS.clear()
 
 
 def _web_family(family: str) -> None:
@@ -262,6 +263,7 @@ def _web_family(family: str) -> None:
 def reset_cache() -> None:
     """Re-scan ADPILOT_FONTS_DIR (tests / after an operator adds fonts)."""
     _families.cache_clear()
+    _CHAINS.clear()
 
 
 def available_families() -> list[str]:
@@ -277,8 +279,23 @@ def family_file(family: str, bold: bool) -> Optional[str]:
     return path if Path(path).is_file() else None
 
 
+_CHAINS: dict[tuple[str, bool, str], tuple[str, ...]] = {}
+
+
 def chain(family: str, bold: bool, script: str) -> list[str]:
-    """Font files to try, in order, for a character of ``script``."""
+    """Font files to try, in order, for a character of ``script``. Memoised: it is
+    called for every character measured, and resolving it touches the file system.
+    The memo is dropped whenever the family registry changes."""
+    key = ((family or "").strip().lower(), bool(bold), script)
+    hit = _CHAINS.get(key)
+    if hit is None:
+        if len(_CHAINS) > 4096:
+            _CHAINS.clear()
+        hit = _CHAINS[key] = tuple(_chain(family, bold, script))
+    return list(hit)
+
+
+def _chain(family: str, bold: bool, script: str) -> list[str]:
     out: list[str] = []
     _web_family(family)
     for fam in ((family or "").strip().lower(), SCRIPT_FAMILY.get(script, ""), "noto sans",
