@@ -543,7 +543,7 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
     if rec["quality"] == "motion":
         used = res.units if res else 0
     else:
-        gen_secs = sum(s["seconds"] for s in rec.get("shots") or [] if s["status"] == "done")
+        gen_secs = sum(_billable_seconds(s) for s in rec.get("shots") or [] if s["status"] == "done")
         used = min(res.units if res else 0, blocks(gen_secs))
     if res:
         ent.commit(res, used_units=used, ref=f"video:{rec['docId']}:{rec['id']}")
@@ -563,6 +563,17 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
     _put_meta(aid, doc, status="ready", outputs=results, videoId=first["video_id"],
               posterUrl=first["poster_url"], error=None, renderedAt=time.time())
     return result
+
+
+def _billable_seconds(shot: dict) -> float:
+    """Seconds of a finished shot that are billed: what the scene asked for, but never
+    more than the footage the provider actually delivered (a provider caps a clip at
+    8-15 s; the rest of a longer scene is a held frame, which is not generated footage)."""
+    asked = float(shot.get("seconds") or 0)
+    got = shot.get("clipSeconds")
+    if got is None:
+        return asked
+    return min(asked, float(got) + 0.25)        # container durations run a frame or two short
 
 
 def _alias(name: str) -> str:
