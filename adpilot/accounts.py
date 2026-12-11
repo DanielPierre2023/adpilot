@@ -436,7 +436,6 @@ def usage(aid: str) -> dict:
         "over_allowance": over,
         "video_allowed": video_allowed(rec),
         "used_eur": billing.credits_to_eur(used, billed=True),          # retail value consumed
-        "used_cost_eur": billing.credits_to_eur(used, billed=False),    # our raw cost
         "overage_eur": billing.topup_price_eur(over),                   # owed for overage at top-up rate
         "providers": {"image": provider_for(rec, "image"), "video": provider_for(rec, "video")},
         "keys_set": sorted(_keys(rec).keys()),

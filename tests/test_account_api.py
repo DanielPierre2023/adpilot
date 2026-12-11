@@ -33,7 +33,8 @@ def test_plans_endpoint(monkeypatch, tmp_path):
     plans = {p["plan"]: p for p in js["plans"]}
     assert plans["trial"]["price_gross_eur"] == 0.0 and plans["trial"]["video"] is False
     assert plans["starter"]["images"] == 100 and plans["pro"]["videos"] == 20
-    assert js["margins"]["plan_min"] == 0.5 and js["margins"]["credits"] == 0.7
+    assert "margins" not in js and "credit_cost_eur" not in js     # internal: admin only
+    assert all("margin_at_full_use" not in p for p in js["plans"])
     assert js["video_credits"] == 50
 
 

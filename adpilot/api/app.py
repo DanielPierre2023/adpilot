@@ -1544,17 +1544,25 @@ def set_usage_cap(payload: dict):
 # Consumption isn't capped — users top up and spend freely; we meter and price it.
 # --------------------------------------------------------------------------- #
 @app.get("/plans")
-def plans():
-    """Subscription plans (credits = ad images; a 15s video = 50 credits), their
-    EUR prices (net + gross) and the margin each holds at full use. Plus the top-up
-    credit price (70% margin)."""
+def plans(request: Request):
+    """Subscription plans (credits = ad images; a 15s video = 50 credits), their EUR
+    prices (net + gross) and the top-up credit price. Our cost per credit and the
+    margins are internal: only the platform admin sees them."""
     from .. import billing
+    from ..auth import is_platform_admin
 
-    return {"plans": billing.plans(),
-            "credit_cost_eur": billing.COST_PER_CREDIT_EUR,
-            "video_credits": billing.VIDEO_CREDITS,
-            "topup_eur_per_credit": round(billing.topup_price_eur(1), 4),
-            "margins": {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS, "vat": billing.VAT}}
+    out = {"plans": billing.plans(),
+           "video_credits": billing.VIDEO_CREDITS,
+           "topup_eur_per_credit": round(billing.topup_price_eur(1), 4),
+           "vat": billing.VAT}
+    if is_platform_admin(getattr(request.state, "user", None)):
+        out["credit_cost_eur"] = billing.COST_PER_CREDIT_EUR
+        out["margins"] = {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS,
+                          "vat": billing.VAT}
+    else:
+        for p in out["plans"]:
+            p.pop("margin_at_full_use", None)
+    return out
 
 
 # --- engine aliasing: the browser only ever sees opaque ids (i1/i2/i3, v1..v4). The real

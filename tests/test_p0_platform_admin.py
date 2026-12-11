@@ -105,3 +105,15 @@ def test_studio_has_no_house_key_or_meta_app_form():
     assert "saveSettings(" not in html and "testKeys(" not in html
     assert "fbSaveApp(" not in html and "fb_app_secret" not in html
     assert "api('/settings'" not in html and "api('/usage')" not in html
+
+
+def test_cost_and_margin_internals_are_admin_only(monkeypatch, tmp_path):
+    app = _fresh(monkeypatch, tmp_path)
+    admin, acme, _ = _three(app)
+    cust = acme.get("/plans").json()
+    assert "margins" not in cust and "credit_cost_eur" not in cust
+    assert all("margin_at_full_use" not in p for p in cust["plans"])
+    assert "used_cost_eur" not in acme.get("/account/usage").json()
+    own = admin.get("/plans").json()
+    assert own["margins"]["plan_min"] == 0.5 and own["margins"]["credits"] == 0.7
+    assert "credit_cost_eur" in own
