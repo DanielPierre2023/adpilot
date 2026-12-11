@@ -480,22 +480,25 @@ _ANALYZE_SYSTEM = (
 
 
 def _llm_analyze(site_text: str, name: str, url: str, router,
-                 candidate_hexes: Optional[list] = None) -> Optional[dict]:
+                 candidate_hexes: Optional[list] = None, chrome: str = "") -> Optional[dict]:
+    from ..untrusted import fence, sanitize_untrusted, with_rule
+
     if not site_text.strip():
         return None
     cands = ", ".join(candidate_hexes or []) or "(none detected)"
     user = f"""Analyze this company from its website and return a brand brief for ad generation.
 
-COMPANY: {name}
+COMPANY: {sanitize_untrusted(name, 120)}
 URL: {url}
 
 CANDIDATE BRAND COLOURS found on the site (hex, most prominent first):
 {cands}
 
-WEBSITE CONTENT:
-\"\"\"
-{site_text}
-\"\"\"
+WEBSITE CONTENT (main copy):
+{fence("WEBSITE_CONTENT", site_text, 6000)}
+
+HEADER AND FOOTER LINES (trust badges, guarantees, shipping/returns):
+{fence("SITE_CHROME", chrome or "(none)", 1500)}
 
 Return ONLY JSON with exactly these keys:
 {{
@@ -511,7 +514,7 @@ Return ONLY JSON with exactly these keys:
 }}
 For "colors": choose the brand's REAL primary and accent from the candidate list (ignore plain grey/black/white that are just UI chrome); "background" should be the brand's dark shade (or its real page background) and "text" a high-contrast colour. Always valid #rrggbb hex."""
     try:
-        data = chat_fast(router, _ANALYZE_SYSTEM, user, max_tokens=1500)
+        data = chat_fast(router, with_rule(_ANALYZE_SYSTEM), user, max_tokens=1500)
         return data if isinstance(data, dict) else None
     except Exception:
         return None
@@ -685,15 +688,27 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
         except Exception:
             router = None
         if router is not None:
-            data = _llm_analyze(_visible_text(soup), name, final_url, router, _color_candidates) or {}
+            data = _llm_analyze(_visible_text(soup), name, final_url, router, _color_candidates,
+                                chrome=chrome_text(soup)) or {}
+            from ..untrusted import clean_text, output_flags
+
+            _caps = {"description": 400, "tagline": 90, "audience": 300, "notes": 1200}
+            _blocking = {"offsite_link", "crypto_address", "instruction_text"}
+
+            def _ok(text: str) -> bool:
+                return not (set(output_flags(text, [final_url])) & _blocking)
 
             def _s(key, fb):
-                v = data.get(key)
-                return v.strip() if isinstance(v, str) and v.strip() else fb
+                v = clean_text(data.get(key), _caps.get(key, 300)) if isinstance(data.get(key), str) else ""
+                return v if v and _ok(v) else fb
 
             def _l(key, fb):
                 v = data.get(key)
-                return [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) and v else fb
+                if not isinstance(v, list) or not v:
+                    return fb
+                out = [clean_text(x, 140) for x in v[:12] if isinstance(x, (str, int, float))]
+                out = [x for x in out if x and _ok(x)]
+                return out or fb
 
             description = _s("description", description)
             tagline = _s("tagline", tagline)

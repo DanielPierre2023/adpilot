@@ -335,8 +335,10 @@ def direct_video(
         try:
             # ONE model call for all three stages, so /video can't exceed the
             # worker/edge time limit (the three-call chain could run past it).
+            from ..untrusted import with_rule
+
             data = router.chat_json(
-                ONESHOT_SYSTEM,
+                with_rule(ONESHOT_SYSTEM),
                 oneshot_prompt(brand, target, pval, objective, lang, user_brief, aspect, duration),
                 max_tokens=2600,
             )

@@ -28,6 +28,7 @@ from bs4 import BeautifulSoup
 
 from ..models import BrandProfile, slugify
 from ..providers.llm import chat_fast
+from ..untrusted import clean_text, output_flags, with_rule
 from ..providers.base import extract_json  # noqa: F401  (kept for callers/tests)
 from .extractor import _get, _visible_text
 from .urls import http_url, is_homepage as _url_is_homepage, same_site
@@ -303,6 +304,8 @@ TARGET_INTEL_SYSTEM = (
     "donation or purchase: the destination must be the real action page."
 )
 
+_BLOCKING_FLAGS = {"offsite_link", "crypto_address", "instruction_text"}
+
 _VALID_OBJECTIVES = {
     "subscriptions", "leads", "sales", "traffic", "awareness", "donations", "app_installs",
 }
@@ -310,23 +313,23 @@ _VALID_OBJECTIVES = {
 
 def _target_intel_prompt(brand: BrandProfile, label: str, url: str, page_text: str,
                          action_links: list[str]) -> str:
-    links = "\n".join(f"- {u}" for u in action_links[:8]) or "(none found)"
+    from ..untrusted import fence, sanitize_untrusted
+
+    links = "\n".join(f"- {sanitize_untrusted(u, 300)}" for u in action_links[:8]) or "(none found)"
     langs = ", ".join(brand.languages) or "en"
     return f"""Analyse ONE section of this brand's site and return it as an advertising target.
 
 BRAND: {brand.name}
 BRAND VOICE: {', '.join(brand.tone) or 'infer from the brand'}
 BRAND LANGUAGES (BCP-47): {langs}
-SECTION LABEL (from the nav): {label}
+SECTION LABEL (from the nav): {sanitize_untrusted(label, 120)}
 SECTION URL: {url}
 
 ACTION LINKS found on the section page (pick the real destination from these if one fits):
 {links}
 
 SECTION PAGE CONTENT:
-\"\"\"
-{(page_text or '')[:2600]}
-\"\"\"
+{fence("SECTION_PAGE", page_text or "", 2600)}
 
 Return ONLY JSON:
 {{
@@ -379,22 +382,36 @@ def _coerce_llm_target(brand: BrandProfile, label: str, url: str, data: dict,
     dest = str(data.get("destination_url", "")).strip()
     if dest and _same_site(urljoin(url, dest), brand.url or url):
         base["destination_url"] = urljoin(url, dest).rstrip("/")
-    for k in ("purpose", "cta", "audience"):
-        v = data.get(k)
-        if isinstance(v, str) and v.strip():
-            base[k] = v.strip()
+    allowed = [brand.url or url, url]
+    dropped = False
+
+    def _txt(v, cap):
+        nonlocal dropped
+        t = clean_text(v, cap) if isinstance(v, (str, int, float)) else ""
+        if t and set(output_flags(t, allowed)) & _BLOCKING_FLAGS:
+            dropped = True
+            return ""
+        return t
+
+    for k, cap in (("purpose", 300), ("cta", 40), ("audience", 300)):
+        t = _txt(data.get(k), cap)
+        if t:
+            base[k] = t
     v = data.get("voice")
     if isinstance(v, dict):
-        adj = [str(x).strip() for x in (v.get("adjectives") or []) if str(x).strip()][:3]
+        adj = [a for a in (_txt(x, 30) for x in (v.get("adjectives") or [])[:6]) if a][:3]
         base["voice"] = {
             "adjectives": adj or base["voice"]["adjectives"],
-            "do": str(v.get("do", "")).strip(),
-            "dont": str(v.get("dont", "")).strip(),
+            "do": _txt(v.get("do", ""), 200),
+            "dont": _txt(v.get("dont", ""), 200),
         }
     for k in ("proof_points", "languages", "risk_flags"):
         v = data.get(k)
         if isinstance(v, list):
-            base[k] = [str(x).strip() for x in v if str(x).strip()][:6]
+            cap = 12 if k == "languages" else 160
+            base[k] = [t for t in (_txt(x, cap) for x in v[:10]) if t][:6]
+    if dropped and "content_removed" not in base["risk_flags"]:
+        base["risk_flags"].append("content_removed")
     if not base["languages"]:
         base["languages"] = list(brand.languages) or ["en"]
     # sanity net: a conversion target still pointing at the homepage is the bug —
@@ -540,7 +557,7 @@ def build_brand_map(
                 links = [action_url] if action_url else []
                 data = chat_fast(
                     router,
-                    TARGET_INTEL_SYSTEM,
+                    with_rule(TARGET_INTEL_SYSTEM),
                     _target_intel_prompt(brand, label, sec_url, page_text, links),
                     max_tokens=700,
                 )
@@ -598,7 +615,7 @@ def analyze_link(brand: BrandProfile, link: str, *, router=None, timeout: int = 
             links = [action_url] if action_url else []
             data = chat_fast(
                 router,
-                TARGET_INTEL_SYSTEM,
+                with_rule(TARGET_INTEL_SYSTEM),
                 _target_intel_prompt(brand, label, link, page_text, links),
                 max_tokens=700,
             )

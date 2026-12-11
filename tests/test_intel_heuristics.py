@@ -140,13 +140,13 @@ def test_sitemap_respects_deadline():
 # ---------------------------------------------------------------- analyze link
 def test_analyze_link_refuses_non_http():
     with pytest.raises(ValueError):
-        I.analyze_link(BrandProfile(name="A", url="https://a.test"), "javascript:alert(1)")
+        I.analyze_link(BrandProfile(slug="a", name="A", url="https://a.test"), "javascript:alert(1)")
 
 
 def test_analyze_link_refuses_unreadable_page(monkeypatch):
     monkeypatch.setattr(I, "_get", lambda url, timeout=12: FakeResp("", url, ok=False, status=404))
     with pytest.raises(ValueError):
-        I.analyze_link(BrandProfile(name="A", url="https://a.test"), "https://a.test/x")
+        I.analyze_link(BrandProfile(slug="a", name="A", url="https://a.test"), "https://a.test/x")
 
 
 # --------------------------------------------------------- colours and trust
