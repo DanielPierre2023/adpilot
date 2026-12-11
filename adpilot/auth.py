@@ -64,40 +64,86 @@ def verify_password(password: str, stored: str) -> bool:
 
 # --------------------------------------------------------------------------- #
 # Session tokens (stateless, HMAC-signed — an HS256 JWT)
+#
+# The signing key comes ONLY from the ADPILOT_AUTH_SECRET environment variable. It is
+# never read from or written to the data store (a store reader must not be able to mint
+# sessions). In production (ADPILOT_ENV=production, or the Convex store) no session is
+# issued without it. Local dev / tests get a generated key persisted to a 0600 file in
+# the data dir (stable across restarts), or a per-process key if that file can't be
+# written.
 # --------------------------------------------------------------------------- #
-_SECRET_CACHE: Optional[bytes] = None
+_ISSUER = "adpilot"
+_AUDIENCE = "adpilot-session"
+_MIN_SECRET_LEN = 32
+_DEV_SECRET_CACHE: Optional[bytes] = None
+
+
+class AuthConfigError(RuntimeError):
+    """The server can't sign/verify sessions (no signing secret in production)."""
 
 
 def _reset_secret_cache() -> None:
-    global _SECRET_CACHE
-    _SECRET_CACHE = None
+    global _DEV_SECRET_CACHE
+    _DEV_SECRET_CACHE = None
+
+
+def is_production() -> bool:
+    """Production = ADPILOT_ENV=production, or the Convex store unless ADPILOT_ENV
+    explicitly names a non-production environment."""
+    env = os.environ.get("ADPILOT_ENV", "").strip().lower()
+    if env in ("production", "prod"):
+        return True
+    if env in ("development", "dev", "test", "testing", "local"):
+        return False
+    try:
+        from .config import get_settings
+
+        return (get_settings().store_backend or "").strip().lower() == "convex"
+    except Exception:
+        return False
+
+
+def _dev_secret() -> bytes:
+    global _DEV_SECRET_CACHE
+    if _DEV_SECRET_CACHE is not None:
+        return _DEV_SECRET_CACHE
+    val: Optional[str] = None
+    try:
+        from .config import get_settings
+
+        path = get_settings().data_dir / ".auth_secret"
+        if path.exists():
+            val = path.read_text(encoding="utf-8").strip() or None
+        if not val:
+            val = secrets.token_hex(32)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(val)
+    except Exception:
+        val = val or secrets.token_hex(32)       # per-process fallback
+    _DEV_SECRET_CACHE = val.encode("utf-8")
+    return _DEV_SECRET_CACHE
 
 
 def _secret() -> bytes:
-    """Stable server signing secret. Read from the store/env, generated + stored
-    once if absent (so tokens survive restarts without a manual env var). Cached
-    in-process so token verify doesn't hit the store on every request."""
-    global _SECRET_CACHE
-    if _SECRET_CACHE is not None:
-        return _SECRET_CACHE
-    ev = os.environ.get(_SECRET_KEY)
+    ev = (os.environ.get(_SECRET_KEY) or "").strip()
     if ev:
-        _SECRET_CACHE = ev.encode("utf-8")
-        return _SECRET_CACHE
+        if len(ev) < _MIN_SECRET_LEN and is_production():
+            raise AuthConfigError(f"{_SECRET_KEY} must be at least {_MIN_SECRET_LEN} characters")
+        return ev.encode("utf-8")
+    if is_production():
+        raise AuthConfigError(f"{_SECRET_KEY} is not set; sessions are disabled in production")
+    return _dev_secret()
+
+
+def sessions_available() -> bool:
+    """Whether the server can issue sessions right now (signing key present)."""
     try:
-        v = users._store().get_setting(_SECRET_KEY)
-        if v:
-            _SECRET_CACHE = v.encode("utf-8")
-            return _SECRET_CACHE
-    except Exception:
-        pass
-    new = secrets.token_hex(32)
-    try:
-        users._store().set_setting(_SECRET_KEY, new)
-    except Exception:
-        pass
-    _SECRET_CACHE = new.encode("utf-8")
-    return _SECRET_CACHE
+        _secret()
+        return True
+    except AuthConfigError:
+        return False
 
 
 def _b64u(raw: bytes) -> str:
@@ -111,7 +157,8 @@ def _b64u_dec(s: str) -> bytes:
 def make_token(user: dict) -> str:
     now = int(time.time())
     header = {"alg": "HS256", "typ": "JWT"}
-    payload = {"sub": user["id"], "email": user["email"], "role": user.get("role"),
+    payload = {"iss": _ISSUER, "aud": _AUDIENCE,
+               "sub": user["id"], "email": user["email"], "role": user.get("role"),
                "name": user.get("name"), "platformAdmin": bool(user.get("platformAdmin")),
                "accountId": user.get("accountId"), "iat": now, "exp": now + _TOKEN_TTL}
     signing_input = _b64u(json.dumps(header, separators=(",", ":")).encode()) + "." + \
@@ -121,14 +168,23 @@ def make_token(user: dict) -> str:
 
 
 def parse_token(token: Optional[str]) -> Optional[dict]:
-    if not token or token.count(".") != 2:
+    """Verify a session token. Checks, in order: shape, header alg == HS256 (no
+    'none'/other algs), HMAC signature (constant time), issuer, audience, expiry."""
+    if not token or not isinstance(token, str) or token.count(".") != 2 or len(token) > 4096:
         return None
     try:
-        signing_input, sig_b64 = token.rsplit(".", 1)
-        expected = hmac.new(_secret(), signing_input.encode("ascii"), hashlib.sha256).digest()
+        header_b64, payload_b64, sig_b64 = token.split(".")
+        header = json.loads(_b64u_dec(header_b64))
+        if not isinstance(header, dict) or header.get("alg") != "HS256" or header.get("typ", "JWT") != "JWT":
+            return None
+        expected = hmac.new(_secret(), f"{header_b64}.{payload_b64}".encode("ascii"), hashlib.sha256).digest()
         if not hmac.compare_digest(_b64u_dec(sig_b64), expected):
             return None
-        payload = json.loads(_b64u_dec(signing_input.split(".", 1)[1]))
+        payload = json.loads(_b64u_dec(payload_b64))
+        if not isinstance(payload, dict):
+            return None
+        if payload.get("iss") != _ISSUER or payload.get("aud") != _AUDIENCE:
+            return None
         if int(payload.get("exp", 0)) < int(time.time()):
             return None
         return payload

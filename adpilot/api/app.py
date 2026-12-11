@@ -200,9 +200,23 @@ async def _security_headers(request: Request, call_next):
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), browsing-topics=()")
     h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-    if request.url.scheme == "https":
+    if _request_is_https(request):
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+
+def _request_is_https(request: Request) -> bool:
+    """Whether the browser reached us over https: the request scheme itself, the edge's
+    X-Forwarded-Proto (the Cloudflare Worker sets it from the public URL), or an https
+    ADPILOT_PUBLIC_ORIGIN. Used for the Secure cookie flag and HSTS."""
+    import os as _os
+
+    if request.url.scheme == "https":
+        return True
+    xfp = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    if xfp == "https":
+        return True
+    return (_os.environ.get("ADPILOT_PUBLIC_ORIGIN", "") or "").strip().lower().startswith("https://")
 
 
 @app.get("/health")
@@ -261,8 +275,18 @@ def _set_session(request: Request, response: Response, user: dict) -> None:
 
     response.set_cookie(
         COOKIE_NAME, make_token(user), max_age=_TOKEN_TTL, httponly=True,
-        samesite="lax", secure=(request.url.scheme == "https"), path="/",
+        samesite="lax", secure=_request_is_https(request), path="/",
     )
+
+
+def _require_sessions_available() -> None:
+    """Refuse sign-up / sign-in up front (before any account is created) when the server
+    can't sign sessions — production without ADPILOT_AUTH_SECRET."""
+    from ..auth import sessions_available
+
+    if not sessions_available():
+        _log.error("sessions disabled: ADPILOT_AUTH_SECRET is not configured for production")
+        raise HTTPException(503, "sign-in is temporarily unavailable (server not fully configured)")
 
 
 @app.get("/auth/config")
@@ -298,6 +322,7 @@ def auth_signup(payload: dict, request: Request, response: Response):
 
     if not ratelimit.allow(f"signup:{_client_ip(request)}", 5):
         raise HTTPException(429, "too many sign-up attempts — try again in a minute")
+    _require_sessions_available()
     try:
         rec = signup(payload.get("email", ""), payload.get("password", ""), payload.get("name"),
                      setup_token=payload.get("setup_token", ""))
@@ -320,6 +345,7 @@ def auth_login(payload: dict, request: Request, response: Response):
     # brute-force guard: cap attempts per IP and per targeted account
     if not ratelimit.allow(f"login-ip:{ip}", 10) or not ratelimit.allow(f"login-acct:{email}", 5):
         raise HTTPException(429, "too many attempts — try again in a minute")
+    _require_sessions_available()
     try:
         rec = login(email, payload.get("password", ""))
     except AuthError as e:
@@ -1205,9 +1231,13 @@ def disconnect_platform(platform: str):
 # --- one-click Facebook / Instagram connect (Meta OAuth) ------------------- #
 def _public_origin(request: Request) -> str:
     """The public https origin the browser uses — for building OAuth redirect URIs.
-    Prefers the first ADPILOT_ALLOWED_ORIGINS entry, else the request base URL."""
+    Prefers ADPILOT_PUBLIC_ORIGIN, then the first ADPILOT_ALLOWED_ORIGINS entry, else the
+    request base URL."""
     import os as _os
 
+    po = (_os.environ.get("ADPILOT_PUBLIC_ORIGIN", "") or "").strip()
+    if po:
+        return (po if "://" in po else "https://" + po).rstrip("/")
     for a in (_os.environ.get("ADPILOT_ALLOWED_ORIGINS", "") or "").split(","):
         a = a.strip()
         if a:
