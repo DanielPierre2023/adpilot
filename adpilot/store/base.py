@@ -124,6 +124,9 @@ class Store(ABC):
                 return r
         return None
 
+    def has_any_user(self) -> bool:
+        return bool(self._kv_list(_USER_PREFIX))
+
     def list_users(self, account_id: Optional[str] = None) -> list[dict]:
         us = self._kv_list(_USER_PREFIX)
         if account_id is not None:

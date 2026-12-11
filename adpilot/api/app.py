@@ -15,6 +15,7 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from .. import __version__
 from .. import auth
@@ -182,22 +183,29 @@ async def _auth_guard(request: Request, call_next):
     # shared secret checked inside the endpoint, so let it past the cookie guard.
     if path == "/publish/run-due":
         return await call_next(request)
-    from ..users import count_users
+    from ..users import bootstrap_state
 
     try:
-        _n_users = count_users()
+        # store calls are blocking: run them off the event loop. After the first user
+        # exists the state is cached in-process, so this is no longer a store read.
+        _state = await run_in_threadpool(bootstrap_state)
     except Exception as e:  # the data store is down — fail CLEARLY, not with an opaque 500
         _log.error("auth guard: data store unreachable: %s", e, exc_info=True)
         return JSONResponse({"detail": "the service is temporarily unavailable (data store unreachable)",
                              "code": "store_unavailable"}, status_code=503)
     need = _required_role(method, path)
-    if _n_users == 0 and need != "platform_admin":
+    if _state == "open" and need != "platform_admin":
         # bootstrap-open until the first owner signs up — but never for the platform
         # configuration (house keys, Meta app, diagnostics): those need a real admin.
         return await call_next(request)
     from ..auth import COOKIE_NAME, authenticate_token, role_at_least, is_platform_admin, has_permission
 
-    user = authenticate_token(request.cookies.get(COOKIE_NAME))
+    try:
+        user = await run_in_threadpool(authenticate_token, request.cookies.get(COOKIE_NAME))
+    except Exception as e:
+        _log.error("auth guard: user lookup failed: %s", e, exc_info=True)
+        return JSONResponse({"detail": "the service is temporarily unavailable (data store unreachable)",
+                             "code": "store_unavailable"}, status_code=503)
     if not user:
         return JSONResponse({"detail": "sign in required"}, status_code=401)
     if need == "platform_admin":
@@ -380,15 +388,15 @@ def _require_sessions_available() -> None:
 def auth_config():
     """Public: whether the app needs first-run owner setup, and if signup is open."""
     from ..auth import signup_open
-    from ..users import count_users
+    from ..users import bootstrap_state
 
     try:
-        n = count_users()
+        state = bootstrap_state()
     except Exception as e:  # store down — report it instead of guessing "no setup needed"
         _log.error("auth/config: data store unreachable: %s", e, exc_info=True)
         return JSONResponse({"store_unavailable": True, "needs_setup": False, "open_signup": signup_open()},
                             status_code=503)
-    return {"needs_setup": n == 0, "open_signup": signup_open()}
+    return {"needs_setup": state == "open", "open_signup": signup_open()}
 
 
 @app.get("/auth/me")

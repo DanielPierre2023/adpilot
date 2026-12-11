@@ -51,6 +51,11 @@ export const _list = internalQuery({
       : await ctx.db.query("users").collect(),
 });
 
+export const _hasAny = internalQuery({
+  args: {},
+  handler: async (ctx) => (await ctx.db.query("users").first()) !== null,
+});
+
 export const _delete = internalMutation({
   args: { email: v.string() },
   handler: async (ctx, { email }) => {
@@ -92,6 +97,14 @@ export const listUsers = query({
   handler: async (ctx, { accountId, auth }) => {
     assertBackend(auth);
     return await ctx.runQuery(internal.users._list, { accountId });
+  },
+});
+
+export const hasAnyUser = query({
+  args: { auth: v.optional(v.string()) },
+  handler: async (ctx, { auth }) => {
+    assertBackend(auth);
+    return await ctx.runQuery(internal.users._hasAny, {});
   },
 });
 

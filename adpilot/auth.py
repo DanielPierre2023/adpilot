@@ -235,14 +235,18 @@ def signup(email: str, password: str, name: Optional[str] = None, *, setup_token
         raise AuthError("an account with that email already exists")
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     display = (name or email.split("@")[0]).strip()
-    first = users.count_users() == 0
+    state = users.bootstrap_state()
+    want = os.environ.get("ADPILOT_SETUP_TOKEN", "").strip()
+    token_ok = bool(want) and hmac.compare_digest((setup_token or "").strip().encode(), want.encode())
+    # "sealed" = setup completed once but the users table is now empty: only the
+    # operator's setup token can re-create the platform admin (never a random signup).
+    first = state == "open" or (state == "sealed" and token_ok)
     if first:
         # The very first account is the PLATFORM ADMIN (the operator, e.g. ADD). It
         # oversees every account and never carries a subscription. The optional setup
         # token guards this bootstrap window so a random visitor can't claim the
         # platform: set ADPILOT_SETUP_TOKEN and the first signup must present it.
-        want = os.environ.get("ADPILOT_SETUP_TOKEN", "").strip()
-        if want and (setup_token or "").strip() != want:
+        if want and not token_ok:
             raise AuthError("a setup token is required to create the platform admin account")
         rec = {
             "id": uuid.uuid4().hex[:16],

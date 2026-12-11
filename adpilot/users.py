@@ -28,6 +28,64 @@ def count_users() -> int:
     return len(_store().list_users())
 
 
+# --- bootstrap state ----------------------------------------------------------
+# The app is "bootstrap-open" (first signup becomes the platform admin) only while
+# no user has ever existed. Once a user exists the state is cached for the life of
+# the process (per store), and a marker is written to the store so that an emptied
+# users table later does not re-open the API.
+_BOOTSTRAP_MARKER = "__bootstrap_complete__"
+_BOOTSTRAPPED: set = set()
+
+
+def _store_key(store) -> Optional[tuple]:
+    """Identity of the backing data (not the Python object — a store is built per
+    call). None when the store has no stable identity: then nothing is cached."""
+    key = getattr(store, "cache_key", None)
+    if callable(key):
+        return key()
+    where = getattr(store, "root", None) or getattr(store, "url", None)
+    return (type(store).__name__, str(where)) if where else None
+
+
+def _reset_bootstrap_cache() -> None:
+    _BOOTSTRAPPED.clear()
+
+
+def _store_has_any_user(store) -> bool:
+    fn = getattr(store, "has_any_user", None)
+    return bool(fn()) if callable(fn) else bool(store.list_users())
+
+
+def bootstrap_state() -> str:
+    """'open'   — no user has ever been created (first-run setup);
+    'active'  — users exist (the normal state; cached after the first check);
+    'sealed'  — setup was completed once but the users table is now empty.
+    Store errors propagate (callers answer 503)."""
+    store = _store()
+    key = _store_key(store)
+    if key is not None and key in _BOOTSTRAPPED:
+        return "active"
+    if _store_has_any_user(store):
+        if key is not None:
+            _BOOTSTRAPPED.add(key)
+        _mark_bootstrap_complete(store)
+        return "active"
+    return "sealed" if store.get_setting(_BOOTSTRAP_MARKER) else "open"
+
+
+def has_any_user() -> bool:
+    """True once setup has completed (see :func:`bootstrap_state`)."""
+    return bootstrap_state() != "open"
+
+
+def _mark_bootstrap_complete(store) -> None:
+    try:
+        if not store.get_setting(_BOOTSTRAP_MARKER):
+            store.set_setting(_BOOTSTRAP_MARKER, "1")
+    except Exception:  # the cache still holds; the marker is retried on the next cold start
+        pass
+
+
 def get_user(email: str) -> Optional[dict]:
     return _store().get_user_by_email(_norm(email))
 
@@ -43,7 +101,13 @@ def list_users(account_id: Optional[str] = None) -> list[dict]:
 def save_user(rec: dict) -> dict:
     rec = dict(rec)
     rec["email"] = _norm(rec.get("email"))
-    return _store().save_user(rec)
+    store = _store()
+    out = store.save_user(rec)
+    key = _store_key(store)
+    if key is not None:
+        _BOOTSTRAPPED.add(key)
+    _mark_bootstrap_complete(store)
+    return out
 
 
 def set_role(email: str, role: str) -> Optional[dict]:
@@ -69,8 +133,8 @@ def delete_user(email: str) -> None:
 
 
 def invalidate() -> None:
-    # No local cache any more — the store is the single source of truth.
-    return None
+    # Records are read from the store each time; only the bootstrap flag is cached.
+    _reset_bootstrap_cache()
 
 
 def public(rec: Optional[dict]) -> Optional[dict]:

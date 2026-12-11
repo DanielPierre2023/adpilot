@@ -294,6 +294,19 @@ class ConvexStore(Store):
     def get_user_by_id(self, uid: str) -> Optional[dict]:
         return self._user_from_row(self._query("users:getUserById", {"userId": uid}))
 
+    def cache_key(self) -> tuple:
+        return ("convex", self.url)
+
+    def has_any_user(self) -> bool:
+        """One indexed read (users:hasAnyUser) instead of listing every user; falls
+        back to listUsers while the Convex functions are older than this backend."""
+        try:
+            return bool(self._query("users:hasAnyUser", {}))
+        except ConvexError as e:
+            if getattr(e, "kind", "") != "function_missing":
+                raise
+        return bool(self.list_users())
+
     def list_users(self, account_id: Optional[str] = None) -> list[dict]:
         args = {} if account_id is None else {"accountId": account_id}
         rows = self._query("users:listUsers", args) or []
