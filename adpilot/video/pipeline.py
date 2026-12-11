@@ -428,7 +428,28 @@ def _brand_kit(doc: dict, acct: dict, aid: str):
     logo_id = (doc.get("end_card") or {}).get("logo_asset_id")
     if logo_id and _owned(logo_id, aid):
         kit.logo_png = gallery.load_image(logo_id)
+    if not kit.logo_png and b is not None and getattr(b, "logo_url", None):
+        kit.logo_png = _brand_logo_png(b.logo_url)
     return kit
+
+
+def _brand_logo_png(url: str) -> Optional[bytes]:
+    """The brand's own logo (its ``logo_url``) as PNG bytes, fetched through netguard
+    by the image composer's loader (SSRF-guarded, cached, size-bounded); None on any
+    failure, so the spot falls back to the brand-name wordmark."""
+    import io
+
+    try:
+        from ..generate.compose import _load_logo
+
+        im = _load_logo(url, 600)
+        if im is None:
+            return None
+        buf = io.BytesIO()
+        im.save(buf, format="PNG")
+        return buf.getvalue()
+    except Exception:
+        return None
 
 
 def _tts_file(text: str, doc: dict, acct: dict, workdir: str, name: str, *, byo_ok: bool,

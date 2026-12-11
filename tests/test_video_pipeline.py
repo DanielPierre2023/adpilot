@@ -608,3 +608,28 @@ def test_video_list_settles_a_render_whose_job_died(env):
     assert e.available(aid) == before                              # reservation released
     cust.get("/videos")                                             # settling twice refunds once
     assert e.available(aid) == before
+
+
+def test_brand_logo_url_is_used_on_the_spot_through_netguard(monkeypatch, tmp_path):
+    """The spot shows the brand's own logo (its logo_url, fetched by the composer's
+    netguard-guarded loader), not just the wordmark; a failed fetch falls back."""
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    import adpilot.config as cfg
+    from adpilot.generate import compose
+    from adpilot.video import pipeline as pl
+
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path))
+    brand = SimpleNamespace(name="Demo", primary_color="#112233", accent_color="#445566",
+                            logo_url="https://cdn.example/logo.png")
+    monkeypatch.setattr(cfg, "load_brands", lambda **kw: {"demo": brand})
+    asked = []
+    monkeypatch.setattr(compose, "_load_logo",
+                        lambda url, px: asked.append(url) or Image.new("RGBA", (40, 20), (255, 0, 0, 255)))
+    kit = pl._brand_kit({"brand": "demo"}, {}, "house")
+    assert asked == ["https://cdn.example/logo.png"]
+    assert kit.logo_image() is not None and kit.logo_image().size == (40, 20)
+    monkeypatch.setattr(compose, "_load_logo", lambda url, px: None)
+    assert pl._brand_kit({"brand": "demo"}, {}, "house").logo_png is None
