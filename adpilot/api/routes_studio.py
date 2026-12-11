@@ -325,6 +325,20 @@ class CopyEdit(BaseModel):
         return v
 
 
+_BANNED = re.compile(r"^Banned words:\s*(.*)$", re.I | re.M)   # the brand kit's line in notes
+
+
+def _banned_hits(b, data: dict) -> list[str]:
+    """The brand kit's banned words (kept as one 'Banned words: a, b' line of the
+    brand notes) that appear in the edited copy, matched as whole words."""
+    m = _BANNED.search(b.notes or "")
+    words = [w.strip() for w in (m.group(1).split(",") if m else []) if w.strip()][:100]
+    text = " ".join(str(data.get(f) or "") for f in ("headline", "primary_text", "description", "cta"))
+    text += " " + " ".join(str(t) for t in (data.get("hashtags") or []))
+    return [w for w in words
+            if re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", text, re.I | re.U)]
+
+
 def _key(key: str) -> str:
     if not _KEY.match(key or ""):
         raise HTTPException(400, "invalid creative key")
@@ -360,6 +374,12 @@ def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=
             qa = gate(b, c, link=body.link or None, language=body.language or None)
         except Exception as e:                       # the check is advisory here
             _log.info("copy gate skipped: %s", type(e).__name__)
+        hits = _banned_hits(b, data)
+        if hits:
+            qa = dict(qa or {"verdict": "pass", "blocks": [], "issues": []})
+            qa["issues"] = list(qa.get("issues") or []) + [f"Uses a banned word: {w}" for w in hits]
+            if qa.get("verdict") == "pass":
+                qa["verdict"] = "revise"
     data["qa"] = qa if qa is not None else prev.get("qa")
     rec = s.put_record(COPY, key, data, aid)
     return {"key": key, "copy": {f: rec.get(f) for f in _FIELDS}, "qa": data["qa"], "updatedAt": rec.get("updatedAt")}

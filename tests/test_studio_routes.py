@@ -241,3 +241,19 @@ def test_defaults_for_a_byo_account_count_the_byo_allowance_not_credits(two):
     assert d["credits_left"] == 0
     assert d["byo"] is True and d["byo_left"] == entitlements.available(aid, byo=True) > 0
     assert d["n_variants"] == 3 and d["estimated_credits"] == 0
+
+
+def test_copy_edits_flag_the_brand_kits_banned_words(two):
+    """Words the brand kit bans are flagged when someone types them into an ad."""
+    _, acme, _, _ = two
+    r = acme.put("/brands/acme-shop", json={"notes": "Ships from Cluj.\nBanned words: cheap, best ever"})
+    assert r.status_code == 200, r.text
+    r = acme.put("/studio/copy/abc12345xyz", json={"brand": "acme-shop", "headline": "Cheap mugs",
+                                                   "primary_text": "The best ever mug. Not cheaply made.",
+                                                   "language": "en"})
+    qa = r.json()["qa"]
+    assert qa["verdict"] in ("revise", "block")
+    assert "Uses a banned word: cheap" in qa["issues"] and "Uses a banned word: best ever" in qa["issues"]
+    r = acme.put("/studio/copy/abc12345xyz", json={"brand": "acme-shop", "headline": "Handmade mugs",
+                                                   "primary_text": "Made slowly, in Cluj.", "language": "en"})
+    assert not [i for i in r.json()["qa"]["issues"] if "banned word" in i]
