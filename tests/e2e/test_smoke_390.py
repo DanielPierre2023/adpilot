@@ -164,3 +164,27 @@ def test_two_factor_sign_in_at_390(page, base_url):
         for pid in ("security", "data"):
             page.locator(f"#ext-set-ops-{pid}").screenshot(path=__import__("os").environ["ADPILOT_E2E_SHOTS"] + f"/ops-{pid}-390.png")
     assert not page.errors, page.errors
+
+
+def test_upgrade_prompt_uses_the_phone_width(page, base_url):
+    """Regression: the prompt is centred with left:50%, which left a shrink-to-fit box only
+    half the viewport wide (a ~200 px column of text and stacked buttons over the sheet)."""
+    import re
+
+    page.goto(base_url + "/app")
+    page.wait_for_selector("#authWrap.on")
+    page.fill("#auth_name", "Owner")
+    page.fill("#auth_email", "owner@example.com")
+    page.fill("#auth_pw", "password123")
+    page.click("#authBtn")
+    page.wait_for_selector("#authWrap.on", state="hidden")
+    page.route(re.compile(r".*/quota-probe$"), lambda r: r.fulfill(
+        status=402, body='{"detail":"limit"}', headers={"X-AdPilot-Code": "quota_exceeded",
+                                                         "content-type": "application/json"}))
+    page.evaluate("() => fetch('/quota-probe')")
+    page.wait_for_selector(".bl-up")
+    box = page.evaluate("""() => { const r = document.querySelector('.bl-up').getBoundingClientRect();
+        return {left: r.left, right: r.right, width: r.width}; }""")
+    assert box["width"] >= W - 24 - 1, f"upgrade prompt squeezed to {box['width']:.0f}px at {W}px"
+    assert box["left"] >= 0 and box["right"] <= W, box
+    assert not page.errors, page.errors

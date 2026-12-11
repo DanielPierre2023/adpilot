@@ -227,7 +227,9 @@
     '.bl-inv td,.bl-inv th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}',
     '.bl-inv th{font-family:var(--fm);font-size:11px;font-weight:400;color:var(--muted);text-transform:uppercase}',
     '.bl-inv a{color:var(--accent)}',
-    '.bl-up{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:130;max-width:min(560px,calc(100vw - 24px));',
+    '.bl-up{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:130;box-sizing:border-box;',
+    /* left:50% leaves a shrink-to-fit box only half the viewport: size it to its content */
+    'width:max-content;max-width:min(560px,calc(100vw - 24px));',
     'background:var(--side);color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 30px rgba(20,24,42,.25)}',
     '.bl-up span{flex:1 1 200px;font-size:13.5px}',
     '.bl-up .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}',
