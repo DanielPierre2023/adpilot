@@ -1099,22 +1099,51 @@ def video(req: VideoRequest, request: Request):
         pass
     _secrets.reset_key_overrides(_ov_token)
 
-    if req.render:
+    # Render a REAL MP4 spot — Pillow scenes + bundled ffmpeg (no browser), fast and
+    # synchronous — store it durably, and hand back a same-origin URL the studio plays.
+    try:
         import os as _os
-        from pathlib import Path as _Path
+        import tempfile as _tmp
 
-        from ..config import get_settings
-        from ..generate.video import render_template_video
+        from .. import gallery
+        from ..generate.video_render import render_brand_video
 
+        fd, tmp_path = _tmp.mkstemp(suffix=".mp4")
+        _os.close(fd)
+        made = render_brand_video(b, spec, aspect=(req.aspect or "9:16"),
+                                  duration=(req.duration or 15), out_path=tmp_path)
+        if made and _os.path.exists(tmp_path) and _os.path.getsize(tmp_path) > 0:
+            with open(tmp_path, "rb") as vf:
+                saved = gallery.save_video(vf.read())
+            if saved:
+                spec["video_id"], spec["video_url"] = saved
+            else:
+                spec["render_error"] = "could not store the rendered video"
+        else:
+            spec["render_error"] = "video rendering is unavailable in this environment"
         try:
-            out_dir = _Path(get_settings().out_dir) / b.slug
-            out_dir.mkdir(parents=True, exist_ok=True)
-            out_path = out_dir / f"{req.platform.value}_spot_{int(__import__('time').time())}.mp4"
-            render_template_video(b, spec["scenes"], str(out_path))
-            spec["video_path"] = str(out_path)
-        except Exception as e:
-            spec["render_error"] = str(e)[:200]
+            _os.unlink(tmp_path)
+        except Exception:
+            pass
+    except Exception as e:
+        _log.warning("video render failed: %s", e, exc_info=True)
+        spec["render_error"] = str(e)[:200]
     return spec
+
+
+@app.get("/video/file/{video_id}")
+def video_file(video_id: str):
+    """Serve a rendered MP4 spot by id (durable Convex storage, else local disk). The
+    browser only ever sees this same-origin path, never the storage backend."""
+    from fastapi.responses import Response
+
+    from .. import gallery
+
+    data = gallery.load_video(video_id)
+    if data is None:
+        raise HTTPException(404, "video not found")
+    return Response(content=data, media_type="video/mp4",
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 # --------------------------------------------------------------------------- #

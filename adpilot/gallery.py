@@ -96,6 +96,39 @@ def load_durable(image_id: str) -> Optional[bytes]:
         return None
 
 
+def save_video(data: bytes) -> Optional[Tuple[str, str]]:
+    """Persist MP4 bytes durably (Convex file storage) and return ``(id, url)`` where url
+    is the same-origin ``/video/file/<id>``. Falls back to local disk. Never raises."""
+    if not data:
+        return None
+    sid = _save_durable(data)
+    if sid:
+        return sid, f"/video/file/{sid}"
+    vid = _secrets.token_hex(16)
+    try:
+        (_dir() / f"{vid}.mp4").write_bytes(data)
+    except Exception:
+        return None
+    return vid, f"/video/file/{vid}"
+
+
+def load_video(video_id: str) -> Optional[bytes]:
+    """MP4 bytes for a video id — durable store first, then local disk. Never raises."""
+    vid = (video_id or "")
+    if vid.endswith(".mp4"):
+        vid = vid[:-4]
+    if not vid:
+        return None
+    d = load_durable(vid)
+    if d is not None:
+        return d
+    try:
+        p = _dir() / f"{vid}.mp4"
+        return p.read_bytes() if p.is_file() else None
+    except Exception:
+        return None
+
+
 def path_for(image_id: str) -> Optional[Path]:
     """Resolve an image id to its file, rejecting anything that isn't a clean 32-hex
     id (no path traversal, no extension tricks). Returns None if missing/invalid."""

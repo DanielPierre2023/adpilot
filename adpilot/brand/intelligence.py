@@ -131,6 +131,86 @@ def discover_sections(soup: BeautifulSoup, base_url: str, *, limit: int = 10) ->
     return list(found.values())
 
 
+_LABEL_SEP = re.compile(r"[-_]+")
+
+
+def _label_from_path(url: str) -> str:
+    """A readable section label from a URL path (e.g. /ai-engineering -> 'Ai engineering'),
+    used when a page is discovered from the sitemap and has no nav link text."""
+    path = urlparse(url).path.strip("/")
+    if not path:
+        return ""
+    seg = path.split("/")[-1] or path.split("/")[0]
+    seg = re.sub(r"\.\w{1,5}$", "", seg)                 # drop .html / .php etc.
+    words = _LABEL_SEP.sub(" ", seg).strip()
+    if not words:
+        return ""
+    return " ".join(w if w.isupper() else w.capitalize() for w in words.split())[:40]
+
+
+def sitemap_sections(base_url: str, *, fetch=_get, limit: int = 40, timeout: int = 8) -> list[dict]:
+    """Discover sections from the site's sitemap(s). This finds EVERY page even when the
+    navigation is JavaScript-rendered and has no static <a> links (the common reason a
+    crawl of a modern site returns nothing). Reads robots.txt's Sitemap: directives, then
+    /sitemap.xml and /sitemap_index.xml, follows one level of sitemap-index, and returns
+    deduped internal {label, url}. Never raises."""
+    pu = urlparse(base_url if "://" in base_url else "https://" + base_url)
+    origin = f"{pu.scheme}://{pu.netloc}"
+    candidates: list[str] = []
+    try:
+        r = fetch(origin + "/robots.txt", timeout=timeout)
+        if getattr(r, "ok", False):
+            for line in (r.text or "").splitlines():
+                if line.lower().startswith("sitemap:"):
+                    candidates.append(line.split(":", 1)[1].strip())
+    except Exception:
+        pass
+    candidates += [origin + "/sitemap.xml", origin + "/sitemap_index.xml"]
+
+    locs: list[str] = []
+    seen_sm: set[str] = set()
+
+    def _collect(sm_url: str, depth: int = 0) -> None:
+        if not sm_url or sm_url in seen_sm or depth > 1 or len(locs) > 500:
+            return
+        seen_sm.add(sm_url)
+        try:
+            r = fetch(sm_url, timeout=timeout)
+            if not getattr(r, "ok", False):
+                return
+            for u in re.findall(r"<loc>\s*(.*?)\s*</loc>", r.text or "", re.I):
+                u = u.strip()
+                if u.lower().endswith(".xml") and depth < 1:
+                    _collect(u, depth + 1)          # sitemap index -> child sitemaps
+                elif u:
+                    locs.append(u)
+        except Exception:
+            return
+
+    for sm in candidates:
+        _collect(sm)
+        if len(locs) >= 60:
+            break
+
+    out: dict[str, dict] = {}
+    for u in locs:
+        if not _same_site(u, base_url):
+            continue
+        path = urlparse(u).path.strip("/")
+        if not path or _SKIP.search(u):
+            continue
+        key = path.lower()
+        if key in out:
+            continue
+        label = _label_from_path(u)
+        if not label or _SKIP.search(label):
+            continue
+        out[key] = {"label": label, "url": u.rstrip("/")}
+        if len(out) >= limit:
+            break
+    return list(out.values())
+
+
 def _action_link(soup: BeautifulSoup, base_url: str) -> Optional[str]:
     """The best on-page action link (the signup form, the donate/buy button) so a
     target points at where the user should ACT, not just the section page."""
@@ -306,7 +386,7 @@ def build_brand_map(
     *,
     router=None,
     depth: str = "balanced",
-    max_targets: int = 8,
+    max_targets: int = 12,
     timeout: int = 12,
     budget_s: float = 16.0,
     capture_screens: bool = False,
@@ -336,6 +416,21 @@ def build_brand_map(
         return targets
 
     sections = discover_sections(home, base, limit=max_targets)
+    # Supplement from the sitemap so JS-rendered sites (whose nav has no static <a> links)
+    # still map every page — the fix for "Map site found nothing". Skipped once the time
+    # budget is spent, so a tight/serverless request never adds the extra sitemap fetches.
+    if len(sections) < max_targets and (time.monotonic() - start) <= budget_s:
+        have = {urlparse(s["url"]).path.strip("/").lower() for s in sections}
+        try:
+            for s in sitemap_sections(base, limit=max_targets * 3, fetch=_get):
+                k = urlparse(s["url"]).path.strip("/").lower()
+                if k and k not in have:
+                    sections.append(s)
+                    have.add(k)
+                    if len(sections) >= max_targets:
+                        break
+        except Exception:
+            pass
     sec_timeout = min(timeout, 6)
     seen_keys = {"brand"}
     for sec in sections:
