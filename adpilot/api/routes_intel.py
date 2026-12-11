@@ -158,6 +158,25 @@ def intel_settings(slug: str, req: IntelSettings, _r=Depends(require_role("edito
 # --------------------------------------------------------------------------- #
 # Product Lock
 # --------------------------------------------------------------------------- #
+NOMINAL_IMAGE_COST = 0.07
+
+
+def budget_images(desired: int, per_image: float) -> int:
+    """How many of ``desired`` images fit under the platform's monthly ceiling."""
+    from ..usage import budget_images as _b
+
+    return _b(desired, per_image)
+
+
+def _add_platform_usage(usd: float, images: int) -> None:
+    from ..usage import add_usage
+
+    try:
+        add_usage(usd, images)
+    except Exception:
+        pass
+
+
 class ProductLockRequest(BaseModel):
     product_url: Optional[str] = Field(None, max_length=2048)
     image_id: Optional[str] = Field(None, max_length=128)    # an image in this account's gallery
@@ -220,6 +239,18 @@ def product_lock(req: ProductLockRequest, _r=Depends(require_role("editor")),
     if units and not R.available(task, need_reference=(task == "edit")) and not R.available("photoreal"):
         units = 0                        # no provider: studio background, free
     acct = accounts.get_or_create(aid)
+    flags: list = []
+    if units:
+        # house-key money: the platform ceiling AND this account's spend cap
+        per_image = max(R.estimate(task, req.quality)["usd"], R.estimate("photoreal", req.quality)["usd"])
+        per_image = per_image or NOMINAL_IMAGE_COST
+        try:
+            fit = min(budget_images(units, per_image), ent.house_budget_units(acct["id"], units, per_image))
+        except Exception:
+            raise HTTPException(503, "the billing store is unavailable — try again shortly")
+        if fit < units:
+            units = 0                    # never start a run the ceilings cannot pay for
+            flags.append("spend_cap_reached")
     res = None
     if units:
         try:
@@ -229,9 +260,15 @@ def product_lock(req: ProductLockRequest, _r=Depends(require_role("editor")),
         except ent.EntitlementError as e:
             raise ent.http_error(e)
     try:
-        out = lock(product, req.scene, width=req.width, height=req.height, mode=req.mode,
-                   quality=req.quality, brand_colors=_brand_colors(b) if b else ("#e8eef2", "#ffffff"),
-                   use_ai_scene=req.use_ai_scene)
+        if units:
+            out = lock(product, req.scene, width=req.width, height=req.height, mode=req.mode,
+                       quality=req.quality, brand_colors=_brand_colors(b) if b else ("#e8eef2", "#ffffff"),
+                       use_ai_scene=req.use_ai_scene)
+        else:
+            # nothing reserved: no paid provider runs (scene, edit or background removal)
+            out = lock(product, req.scene, width=req.width, height=req.height, mode="composite",
+                       quality=req.quality, brand_colors=_brand_colors(b) if b else ("#e8eef2", "#ffffff"),
+                       use_ai_scene=False, provider_cutout=False)
     except UnsafeURLError:
         ent.release(res, note="product lock failed")
         raise HTTPException(400, "that product image address is not allowed")
@@ -247,6 +284,10 @@ def product_lock(req: ProductLockRequest, _r=Depends(require_role("editor")),
             ent.commit(res, used_units=min(used, res.units), ref="product-lock")
         else:
             ent.release(res, note="no AI image made")
+    if used and out.usd:
+        _add_platform_usage(out.usd, used)
+        ent.record_house_spend(acct["id"], out.usd)
+    out.flags = flags + list(out.flags)
     saved = gallery.save(out.png, account_id=aid)
     if not saved:
         raise HTTPException(500, "could not store the image")

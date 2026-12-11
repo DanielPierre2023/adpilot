@@ -206,3 +206,74 @@ def test_intel_routes_need_sign_in(tenants):
     anon = TestClient(app, base_url="https://testserver")
     assert anon.get("/intel/router").status_code == 401
     assert anon.post("/intel/product-lock", json={"scene": "abc"}).status_code == 401
+
+
+# --------------------------------------------------------------------------- #
+# review regressions: Product Lock respects the house spend ceilings and books spend
+# --------------------------------------------------------------------------- #
+def _fake_ai(monkeypatch, calls):
+    from adpilot.providers import router as R
+
+    scene = io.BytesIO()
+    Image.new("RGB", (512, 640), (230, 230, 220)).save(scene, format="PNG")
+    monkeypatch.setattr(R, "available", lambda task, need_reference=False: ["fal"])
+
+    def run(task, prompt, w, h, **kw):
+        calls.append(task)
+        return R.RouteResult(image=scene.getvalue(), provider="fal", usd=0.03,
+                             attempts=[{"provider": "fal", "ok": True}])
+
+    monkeypatch.setattr(R, "run", run)
+
+
+@pytest.mark.parametrize("env", ["ADPILOT_ACCOUNT_SPEND_CAP_USD", "ADPILOT_MONTHLY_CAP"])
+def test_product_lock_respects_spend_ceilings(tenants, monkeypatch, env):
+    acme, _ = tenants
+    calls: list = []
+    _fake_ai(monkeypatch, calls)
+    monkeypatch.setenv(env, "0")
+    iid = _upload(acme)
+    r = acme.post("/intel/product-lock", json={"image_id": iid, "scene": "kitchen",
+                                              "width": 512, "height": 640})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert calls == [] and body["credits_units"] == 0
+    assert "studio_background" in body["flags"] and "spend_cap_reached" in body["flags"]
+
+
+def test_product_lock_books_house_spend(tenants, monkeypatch):
+    acme, _ = tenants
+    from adpilot import entitlements as ent
+    from adpilot.api import routes_intel
+
+    calls: list = []
+    _fake_ai(monkeypatch, calls)
+    booked = {"house": [], "platform": []}
+    monkeypatch.setattr(ent, "record_house_spend", lambda aid, usd: booked["house"].append(usd))
+    monkeypatch.setattr(routes_intel, "_add_platform_usage", lambda usd, n: booked["platform"].append((usd, n)))
+    iid = _upload(acme)
+    r = acme.post("/intel/product-lock", json={"image_id": iid, "scene": "kitchen",
+                                              "width": 512, "height": 640})
+    assert r.status_code == 200, r.text
+    assert calls == ["photoreal"] and r.json()["credits_units"] == 1
+    assert booked["house"] == [0.03] and booked["platform"] == [(0.03, 1)]
+
+
+def test_product_lock_free_path_never_calls_paid_cutout(tenants, monkeypatch):
+    """No AI image reserved (no image provider): the paid background-removal
+    provider must not run on the house key either."""
+    acme, _ = tenants
+    from adpilot.generate import product_lock as PL
+
+    used = []
+    monkeypatch.setattr(PL, "default_remover", lambda: (lambda b: used.append(1) or b))
+    opaque = io.BytesIO()
+    Image.open(io.BytesIO(_png())).convert("RGB").save(opaque, format="PNG")   # no alpha: needs a cut-out
+    r = acme.post("/media/upload", json={"image": "data:image/png;base64,"
+                                         + base64.b64encode(opaque.getvalue()).decode()})
+    assert r.status_code == 200, r.text
+    iid = r.json().get("id") or r.json().get("image_id")
+    r = acme.post("/intel/product-lock", json={"image_id": iid, "scene": "kitchen",
+                                              "width": 512, "height": 640})
+    assert r.status_code == 200, r.text
+    assert used == [] and r.json()["credits_units"] == 0
