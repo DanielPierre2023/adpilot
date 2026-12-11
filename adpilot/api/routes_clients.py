@@ -38,6 +38,20 @@ def _visible(user: dict, rows: list) -> list:
     return [r for r in rows if r.get("id") in acc["clients"]]
 
 
+def _scope_client(user: dict, aid: str, cid: str) -> None:
+    """A member limited to some clients only manages those clients (404 otherwise,
+    the same answer as an unknown client)."""
+    if cl.allowed_brands(user) is None:
+        return
+    if cid not in cl.get_access(aid, str(user.get("id") or ""))["clients"]:
+        raise HTTPException(404, "unknown client")
+
+
+def _unrestricted(user: dict) -> None:
+    if cl.allowed_brands(user) is not None:
+        raise HTTPException(403, "a member limited to some clients can't create clients")
+
+
 @router.get("/agency/clients")
 def clients_list(include_archived: bool = False, user=Depends(require_role("viewer")),
                  aid=Depends(current_account_id)):
@@ -51,6 +65,7 @@ def clients_list(include_archived: bool = False, user=Depends(require_role("view
 @router.post("/agency/clients")
 def clients_create(body: dict = Body(...), user=Depends(require_perm("clients.manage")),
                    aid=Depends(current_account_id)):
+    _unrestricted(user)
     try:
         return cl.public(cl.create_client(aid, body or {}, user))
     except cl.ClientError as e:
@@ -60,6 +75,7 @@ def clients_create(body: dict = Body(...), user=Depends(require_perm("clients.ma
 @router.put("/agency/clients/{cid}")
 def clients_update(cid: str, body: dict = Body(...), _u=Depends(require_perm("clients.manage")),
                    aid=Depends(current_account_id)):
+    _scope_client(_u, aid, cid)
     try:
         cl.check_cid(cid)
         return cl.public(cl.update_client(aid, cid, body or {}))
@@ -69,6 +85,7 @@ def clients_update(cid: str, body: dict = Body(...), _u=Depends(require_perm("cl
 
 @router.delete("/agency/clients/{cid}")
 def clients_delete(cid: str, _u=Depends(require_perm("clients.manage")), aid=Depends(current_account_id)):
+    _scope_client(_u, aid, cid)
     if not cl.delete_client(aid, cid):
         raise HTTPException(404, "unknown client")
     return {"deleted": cid}
@@ -77,6 +94,10 @@ def clients_delete(cid: str, _u=Depends(require_perm("clients.manage")), aid=Dep
 @router.post("/agency/clients/{cid}/brands")
 def clients_add_brand(cid: str, body: dict = Body(...), _u=Depends(require_perm("clients.manage")),
                       aid=Depends(current_account_id)):
+    _scope_client(_u, aid, cid)
+    slug = str((body or {}).get("brand") or "")
+    if not cl.brand_allowed(_u, slug):     # never pull another client's brand into reach
+        raise HTTPException(404, f"unknown brand '{slug[:60]}'")
     try:
         return cl.public(cl.assign_brand(aid, cl.check_cid(cid), str((body or {}).get("brand") or "")))
     except cl.ClientError as e:
@@ -86,6 +107,7 @@ def clients_add_brand(cid: str, body: dict = Body(...), _u=Depends(require_perm(
 @router.delete("/agency/clients/{cid}/brands/{slug}")
 def clients_remove_brand(cid: str, slug: str, _u=Depends(require_perm("clients.manage")),
                          aid=Depends(current_account_id)):
+    _scope_client(_u, aid, cid)
     try:
         return cl.public(cl.unassign_brand(aid, cl.check_cid(cid), slug))
     except cl.ClientError as e:

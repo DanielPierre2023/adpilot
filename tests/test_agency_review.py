@@ -1,0 +1,39 @@
+"""Regression tests from the independent review of the agency track."""
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.test_agency_portal import _brand, _plan, env  # noqa: F401  (fixture)
+
+
+def _restricted_member(app, owner, perms, clients_):
+    m = owner.post("/account/members", json={"email": "m@agency.com", "password": "memberpass1",
+                                             "permissions": perms}).json()
+    assert owner.put(f"/agency/access/{m['id']}",
+                     json={"restricted": True, "clients": clients_}).status_code == 200
+    mem = TestClient(app)
+    assert mem.post("/auth/login", json={"email": "m@agency.com", "password": "memberpass1"}).status_code == 200
+    return m, mem
+
+
+def test_restricted_member_cannot_pull_other_clients_brands(env):
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme-shoes")
+    _brand(owner, "bolt-bikes")
+    acme = owner.post("/agency/clients", json={"name": "Acme", "brands": ["acme-shoes"]}).json()
+    bolt = owner.post("/agency/clients", json={"name": "Bolt", "brands": ["bolt-bikes"]}).json()
+    _, mem = _restricted_member(app, owner, ["campaigns.manage", "campaigns.view", "clients.manage"], [acme["id"]])
+    # moving another client's brand into its own client would widen its access
+    assert mem.post(f"/agency/clients/{acme['id']}/brands", json={"brand": "bolt-bikes"}).status_code == 404
+    assert mem.get("/brands/bolt-bikes").status_code == 404
+    # nor may it touch clients outside its access
+    assert mem.put(f"/agency/clients/{bolt['id']}", json={"requireApproval": False}).status_code == 404
+    assert mem.delete(f"/agency/clients/{bolt['id']}").status_code == 404
+    assert mem.delete(f"/agency/clients/{bolt['id']}/brands/bolt-bikes").status_code == 404
+    assert mem.post("/agency/clients", json={"name": "Mine"}).status_code == 403
+    rows = {c["name"]: c for c in owner.get("/agency/clients").json()["clients"]}
+    assert rows["Bolt"]["brands"] == ["bolt-bikes"] and rows["Acme"]["brands"] == ["acme-shoes"]
+    # inside its own client it can still work
+    assert mem.put(f"/agency/clients/{acme['id']}", json={"notes": "ok"}).status_code == 200
