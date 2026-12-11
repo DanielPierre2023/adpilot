@@ -48,7 +48,8 @@ attaches the user and account when a valid cookie is present. The endpoint must
 authenticate the request itself, for example with a signature or a cron secret.
 
 Registered public paths: `/publish/run-due`, `/m/`, `/jobs/run`, `/static/`,
-`/app/extensions.js`.
+`/app/extensions.js`, and for the agency track `/review`, `/review/api/` (review-link
+token), `/api/v1/` and `/mcp` (API key).
 
 ### 2. Tenant-scoped records — `adpilot/store/records.py` and `Store`
 
@@ -389,7 +390,10 @@ written to the `audit_log` collection (`GET /agency/audit`, owner). New permissi
 
 **Client workspaces** (`clients.py`, Agency plans). Records `clients/<c_id>` group
 brands; `client_access/<user id>` restricts a member to some clients (the auth guard
-then 404s other brands). `GET /agency/usage.csv?month=YYYY-MM` exports per-client
+then 404s other brands, and filters `/brands`, `/history`, `/publish/posts`). A restricted
+member manages only its own clients, can't assign a brand it can't reach, and manages
+only members restricted to (a subset of) its clients; members it adds inherit its
+restriction. `GET /agency/usage.csv?month=YYYY-MM` exports per-client
 credits, publishes and ad spend (cells are guarded against spreadsheet formulas).
 
 **Approvals** (`approvals.py`). `approvals/<ap_id>` snapshots the items (creatives are
@@ -424,13 +428,16 @@ created as a Cloudflare for SaaS custom hostname (HTTP DV); otherwise it is "man
   needs the password again and checks the daily-total and monthly caps. The operator's
   env ad credentials and `ADPILOT_LIVE_CONFIRM` are used only by the CLI / house
   workspace; `/autopilot/launch` and `/autopilot/optimize` are dry-run only.
-- `insights.py`: job `ads.insights.sync` (every 6 h per account) stores daily ad rows
-  in `ad_insights`, computes creative metrics and fatigue (frequency, CTR decay, CPA
-  rise) and pauses active campaigns when the monthly cap is reached. `GET /ads/report`
-  feeds the analytics view.
+- `insights.py`: job `ads.insights.sync` (hourly while a campaign is active, else every
+  6 h) stores daily ad rows in `ad_insights`, computes creative metrics and fatigue
+  (frequency, CTR decay, CPA rise) and pauses active campaigns when the monthly cap is
+  reached. The monthly spend per campaign is the larger of Meta's month-to-date spend
+  (`date_preset=this_month`, includes today) and the campaign's stored daily totals
+  (`spendDays`). `GET /ads/report` feeds the analytics view.
 - `loop.py`: fatigued ads get fresh copy from the brand (through entitlements) with the
   winner's image: queued as an approval (`ask`) or added to the ad set with the
-  fatigued ad paused (`auto`, or when the approval is approved).
+  fatigued ad paused (`auto`, or when the approval is approved). Each swapped-in ad
+  consumes one publish (refunded if Meta refuses it); a launch consumes one per network.
 
 **Public API and MCP** (`apikeys.py`, `api/agency_api.py`, `api/routes_api.py`).
 Keys `adp_<id>_<secret>` (Business plans and up) are stored as an HMAC only, shown
