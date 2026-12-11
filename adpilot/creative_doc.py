@@ -50,7 +50,8 @@ _FONT = r"^[A-Za-z0-9 _-]{1,64}$"
 MAX_LAYERS = 100
 MAX_SCENES = 60
 MAX_CAPTIONS = 500
-MAX_SIDE = 8192
+MAX_SIDE = 4096
+MAX_PIXELS = 4096 * 4096        # render memory bound (RGBA ~ 64 MB)
 
 
 class VersionConflict(Exception):
@@ -181,6 +182,8 @@ class CreativeDoc(_DocBase):
 
     @model_validator(mode="after")
     def _unique_layer_ids(self):
+        if self.width * self.height > MAX_PIXELS:
+            raise ValueError("canvas too large")
         ids = [layer.id for layer in self.layers]
         if len(ids) != len(set(ids)):
             raise ValueError("layer ids must be unique")
@@ -427,9 +430,11 @@ def render_png(doc: CreativeDoc, account_id: Optional[str] = None) -> bytes:
             tile = tile.rotate(-layer.rotation, expand=True, resample=Image.BICUBIC)
             x -= (tile.width - w) // 2
             y -= (tile.height - h) // 2
-        sheet = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        sheet.paste(tile, (x, y))            # paste clips anything outside the canvas
-        canvas = Image.alpha_composite(canvas, sheet)
+        # composite only the part of the layer that lies on the canvas
+        left, top = max(0, -x), max(0, -y)
+        right, bottom = min(tile.width, W - x), min(tile.height, H - y)
+        if right > left and bottom > top:
+            canvas.alpha_composite(tile.crop((left, top, right, bottom)), (x + left, y + top))
     out = io.BytesIO()
     canvas.convert("RGB").save(out, "PNG", optimize=True)
     return out.getvalue()

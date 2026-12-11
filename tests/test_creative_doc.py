@@ -121,3 +121,19 @@ def test_creatives_routes(env, monkeypatch):
     img = a.get(r.json()["url"])
     assert img.status_code == 200 and img.content[:8] == b"\x89PNG\r\n\x1a\n"
     assert b.get(r.json()["url"]).status_code == 404               # media stays with its account
+
+
+def test_canvas_size_is_bounded_and_offcanvas_layers_clip(env):
+    cd = env
+    with pytest.raises(ValidationError):
+        _doc(cd, width=4096, height=4096 + 1)
+    with pytest.raises(ValidationError):
+        _doc(cd, width=8192, height=100)
+    from PIL import Image
+
+    doc = _doc(cd, background={"color": "#ffffff"},
+               layers=[cd.ShapeLayer(id="s", x=.9, y=.9, w=1, h=1, fill="#ff0000"),
+                       cd.ShapeLayer(id="r", x=0, y=0, w=.05, h=.05, fill="#00ff00", rotation=30)])
+    png = Image.open(io.BytesIO(cd.render_png(doc, "acme"))).convert("RGB")
+    assert png.size == (400, 500) and png.getpixel((399, 499)) == (255, 0, 0)
+    assert png.getpixel((200, 200)) == (255, 255, 255)        # rotated layer clipped at the edge
