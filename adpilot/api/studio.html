@@ -3050,11 +3050,81 @@ function edStyle(l,d,s){
   const op=(l.opacity==null?1:clamp(+l.opacity,0,1));
   return `left:${(l.x*d.width*s).toFixed(1)}px;top:${(l.y*d.height*s).toFixed(1)}px;width:${(l.w*d.width*s).toFixed(1)}px;height:${(l.h*d.height*s).toFixed(1)}px;opacity:${op};transform:rotate(${+l.rotation||0}deg);`;
 }
+// ---- text fit, mirroring the export (adpilot/render/text.py fit + engine._paint_cta) ----
+// Greedy wrap at spaces (a word wider than the line is split by characters, "forced");
+// auto-fit shrinks from font_size to min_font_size until the lines fit the box height
+// (lines x size x line_height) and max_lines; below that the text is truncated. CTAs are
+// one line inside the renderer's padding (42% / 16% of the button height). measure(text,
+// px) returns a width in document pixels. The editor flags a layer only when the export
+// would really cut it (truncated, or overflowing with auto-fit off).
+function edFit(text,o,measure){
+  const clean=String(text==null?'':text).replace(/\r/g,'').split('\n').map(p=>p.split(/\s+/).filter(Boolean).join(' ')).join('\n').trim();
+  const hi=Math.max(4,Math.round(+o.size||48)), lo=Math.max(4,Math.min(hi,Math.floor(+o.min||10)));
+  const W=Math.max(1,+o.w||0), H=Math.max(1,+o.h||0), lh=+o.lh||1.15, ml=Math.max(0,o.maxLines|0);
+  const wrap=sz=>{
+    const lines=[]; let forced=false;
+    clean.split('\n').forEach(para=>{
+      let line='';
+      const words=para.split(' ').filter(Boolean);
+      words.forEach((w,i)=>{
+        const tok=i<words.length-1?w+' ':w, cand=line+tok;
+        if(measure(cand.trimEnd(),sz)<=W){ line=cand; return; }
+        if(line.trim()){ lines.push(line.trimEnd()); line=''; }
+        if(measure(tok.trimEnd(),sz)<=W){ line=tok; return; }
+        forced=true;
+        for(const ch of tok){ if(line&&measure((line+ch).trimEnd(),sz)>W){ lines.push(line.trimEnd()); line=''; } line+=ch; }
+      });
+      if(line.trim()||!lines.length) lines.push(line.trimEnd());
+    });
+    return {lines:lines.filter(x=>x||lines.length===1),forced};
+  };
+  const attempt=sz=>{ const r=wrap(sz); return {size:sz,lines:r.lines,forced:r.forced,
+    ok:!r.forced&&(!ml||r.lines.length<=ml)&&r.lines.length*sz*lh<=H+0.5}; };
+  const done=(f,extra)=>Object.assign({size:f.size,lines:f.lines,lineHeight:lh,truncated:false,overflow:false},extra||{});
+  if(!clean) return done({size:hi,lines:[]});
+  if(o.autoFit===false){
+    const f=attempt(hi);
+    const fitsSplit=f.forced&&f.lines.length*hi*lh<=H+0.5&&(!ml||f.lines.length<=ml);
+    return done(f,{overflow:!f.ok&&!fitsSplit});
+  }
+  let f=attempt(hi); if(f.ok) return done(f);
+  let best=null, a=lo, b=hi-1;
+  while(a<=b){ const mid=(a+b)>>1, g=attempt(mid); if(g.ok){ best=g; a=mid+1; } else b=mid-1; }
+  if(best) return done(best);
+  f=attempt(lo);
+  const room=Math.max(1,Math.floor((H+0.5)/(lo*lh))), allowed=ml?Math.min(room,ml):room;
+  return done({size:lo,lines:f.lines.slice(0,allowed)},{truncated:f.lines.length>allowed});
+}
+// The box, padding and options the renderer uses for a text / CTA layer (document px).
+function edFitBox(l,d){
+  const W=(+l.w||0)*d.width, H=(+l.h||0)*d.height, size=+l.font_size||48;
+  const o={size,min:Math.min(+l.min_font_size||10,size),lh:+l.line_height||1.15,maxLines:+l.max_lines||0,autoFit:l.auto_fit!==false,w:W,h:H,padX:0,padY:0};
+  if(l.type==='cta'){ o.padX=Math.max(4,Math.floor(H*0.42)); o.padY=Math.max(2,Math.floor(H*0.16)); o.w=W-2*o.padX; o.h=H-2*o.padY; o.maxLines=1; }
+  return o;
+}
+function edCaseText(l){ return l.letter_case==='upper'?String(l.text||'').toLocaleUpperCase():String(l.text||''); }
+let _edCtx;
+function edMeasurer(l){
+  if(_edCtx===undefined){ try{ const c=document.createElement('canvas'); _edCtx=c&&c.getContext?c.getContext('2d'):null; }catch(_){ _edCtx=null; } }
+  if(!_edCtx||typeof _edCtx.measureText!=='function') return null;
+  const w=+l.font_weight>=600?700:400, fam=edFont(l.font_family);
+  return (txt,px)=>{ _edCtx.font=w+' '+px+'px '+fam; return _edCtx.measureText(txt).width; };
+}
+function edLayerFit(l,d){
+  if(l.type!=='text'&&l.type!=='cta') return null;
+  const m=edMeasurer(l); if(!m) return null;
+  const o=edFitBox(l,d), f=edFit(edCaseText(l),o,m);
+  f.padX=o.padX; f.padY=o.padY; return f;
+}
 function edLayerInner(l,d,s){
   const mn=Math.min(l.w*d.width,l.h*d.height)*s;
-  const txt=`font-family:${edFont(l.font_family)};font-size:${((+l.font_size||48)*s).toFixed(2)}px;font-weight:${+l.font_weight>=600?700:400};color:${validHex(l.color)?l.color:'#111111'};`;
+  const fit=edLayerFit(l,d);
+  ED.fits=ED.fits||{}; ED.fits[l.id]=fit;
+  const size=fit?fit.size:(+l.font_size||48);
+  const txt=`font-family:${edFont(l.font_family)};font-size:${(size*s).toFixed(2)}px;font-weight:${+l.font_weight>=600?700:400};color:${validHex(l.color)?l.color:'#111111'};line-height:${+l.line_height||1.15};letter-spacing:normal;${l.letter_case==='upper'?'text-transform:uppercase;':''}`;
   if(l.type==='text') return {style:txt+`text-align:${['left','center','right'].indexOf(l.align)>=0?l.align:'left'};`,html:`<div class="ed-txt">${esc(l.text)}</div>`};
-  if(l.type==='cta') return {style:`background:${validHex(l.background)?l.background:'#0f766e'};border-radius:${((+l.radius||0)*mn).toFixed(1)}px;`,html:`<div class="cta-in" style="${txt}">${esc(l.text)}</div>`};
+  if(l.type==='cta'){ const pad=fit?`padding:${(fit.padY*s).toFixed(1)}px ${(fit.padX*s).toFixed(1)}px;white-space:nowrap;`:'';
+    return {style:`background:${validHex(l.background)?l.background:'#0f766e'};border-radius:${((+l.radius||0)*mn).toFixed(1)}px;`,html:`<div class="cta-in" style="${txt}${pad}">${esc(l.text)}</div>`}; }
   if(l.type==='shape') return {style:`background:${validHex(l.fill)?l.fill:'#000000'};border-radius:${l.shape==='ellipse'?'50%':(((+l.radius||0)*mn/2).toFixed(1)+'px')};`,html:''};
   const src=validAsset(l.asset_id)?'/gallery/'+l.asset_id:(l.url?safeUrl(l.url,'img'):'');
   return {style:'',html:src?`<img src="${esc(src)}" alt="" style="object-fit:${l.type==='image'&&l.fit==='cover'?'cover':'contain'}">`:`<div class="cta-in" style="border:2px dashed rgba(255,255,255,.7);color:#fff;font-size:12px">${esc(t('ed.layer.'+l.type))}</div>`};
@@ -3078,8 +3148,19 @@ function edRenderStage(){
   h+=edSorted(d).map((l,zi)=>edLayerHtml(l,d,s,zi)).join('');
   if(ED.safe){ const z=d.safe_zone||{}; h+=`<div class="ed-safe" style="left:${(+z.left||0)*100}%;top:${(+z.top||0)*100}%;right:${(+z.right||0)*100}%;bottom:${(+z.bottom||0)*100}%"><span>${esc(t('ed.safeLabel'))}</span></div>`; }
   st.innerHTML=h;
-  // The export clips text to its box, so flag any layer whose words do not fit.
-  st.querySelectorAll('.ed-txt,.cta-in').forEach(el=>{ if(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1){ const lel=el.closest('.ed-layer'); lel.classList.add('ovf'); lel.title=t('ed.overflow'); } });
+  // Flag a layer only when the export would cut its words: the same fit the renderer
+  // runs (edFit). Without canvas text metrics, fall back to the DOM's own overflow.
+  st.querySelectorAll('.ed-txt,.cta-in').forEach(el=>{
+    const lel=el.closest('.ed-layer'); if(!lel) return;
+    const fit=(ED.fits||{})[lel.dataset.lid];
+    const bad=fit?(fit.truncated||fit.overflow):(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1);
+    if(bad){ lel.classList.add('ovf'); lel.title=t('ed.overflow'); }
+  });
+  // measured before the renderer's fonts arrived: measure again once they have
+  if(document.fonts&&document.fonts.status!=='loaded'&&!ED.fontWait){
+    ED.fontWait=true;
+    document.fonts.ready.then(()=>{ ED.fontWait=false; if(ED.open) edRenderStage(); });
+  }
   const im=$('edBg');
   if(im){ if(im.complete&&im.naturalWidth) edPlaceBg(); else im.addEventListener('load',edPlaceBg,{once:true}); }
 }

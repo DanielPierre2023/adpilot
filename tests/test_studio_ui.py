@@ -294,3 +294,57 @@ console.log(JSON.stringify(out));
     assert len(d["tabs"]) == 7 and d["moreHidden"] is True and d["listHidden"] is True
     f = out["five"]                         # five views fit: no More tab at all
     assert f["tabs"] == ["dashboard", "studio", "brandkit", "ext-calendar", "ext-billing"] and f["moreHidden"] is True
+
+
+_FIT_CASES = [
+    # text, w, h, size, min, lh, max_lines, auto_fit
+    ("Acidity below 0.2% in every bottle", 600, 2 * 48 * 1.05 + 1, 48, 24, 1.05, 3, True),   # the 2-line headline
+    ("Single-estate olive oil, traceable to the tree and pressed within four hours", 600, 160, 64, 20, 1.15, 3, True),
+    ("Cold pressed", 300, 120, 48, 10, 1.15, 0, True),
+    ("A very long headline that cannot possibly fit into this tiny little box at all", 200, 60, 48, 30, 1.2, 0, True),
+    ("Supercalifragilisticexpialidocious offer", 260, 200, 40, 30, 1.15, 0, True),
+    ("Too long for the box without auto fit", 200, 50, 40, 10, 1.15, 0, False),
+    ("Two\nparagraphs  of   text", 400, 300, 40, 10, 1.15, 0, True),
+    ("", 100, 100, 40, 10, 1.15, 0, True),
+]
+
+
+@needs_node
+def test_editor_text_fit_matches_the_renderer_and_does_not_flag_a_fitting_headline(monkeypatch):
+    """Regression: a 2-line headline was outlined as overflowing because the editor
+    measured it with CSS line-height 1.2 and no auto-fit, while the export (line_height
+    1.05, auto-fit) fits it. edFit runs the renderer's algorithm; with the same metrics
+    it gives the renderer's size, lines and truncation."""
+    from adpilot.render import text as T
+
+    monkeypatch.setattr(T.Shaper, "measure", lambda self, s: len(s) * self.size * 0.55)
+    want = []
+    for text, w, h, size, mn, lh, ml, af in _FIT_CASES:
+        f = T.fit(T.prepare(text, "inter", True).text, family="inter", bold=True, box_w=w, box_h=h, size=size, min_size=mn,
+                  line_height=lh, max_lines=ml, auto_fit=af)
+        want.append({"size": f.size, "lines": f.lines, "truncated": f.truncated, "overflow": f.overflow})
+    js = "\n".join(_pick(n) for n in ("edFit", "edFitBox", "edCaseText")) + f"""
+const measure=(s,px)=>s.length*px*0.55;
+const cases={json.dumps(_FIT_CASES)};
+const got=cases.map(([text,w,h,size,min,lh,maxLines,autoFit])=>{{
+  const f=edFit(text,{{w,h,size,min,lh,maxLines,autoFit}},measure);
+  return {{size:f.size,lines:f.lines,truncated:f.truncated,overflow:f.overflow}};
+}});
+const cta=edFitBox({{type:'cta',w:0.5,h:0.1,font_size:40,min_font_size:20}},{{width:1000,height:1000}});
+const txt=edFitBox({{type:'text',w:0.6,h:0.2,font_size:56}},{{width:1000,height:1000}});
+console.log(JSON.stringify({{got,cta,txt,up:edCaseText({{text:'Shop now',letter_case:'upper'}})}}));
+"""
+    out = json.loads(_run_node(js))
+    for g, w in zip(out["got"], want):
+        if w["truncated"]:                       # the export also ellipsises the last kept line
+            w["lines"][-1] = w["lines"][-1].rstrip("…").rstrip()
+            g["lines"][-1] = g["lines"][-1][:len(w["lines"][-1])]
+    assert out["got"] == want
+    first = out["got"][0]
+    assert first["size"] == 48 and len(first["lines"]) == 2 and not first["truncated"] and not first["overflow"]
+    assert 2 * 48 * 1.2 > _FIT_CASES[0][2]          # what the old CSS check measured: a false overflow
+    assert out["got"][3]["truncated"] is True and out["got"][5]["overflow"] is True
+    assert out["cta"] == {"size": 40, "min": 20, "lh": 1.15, "maxLines": 1, "autoFit": True,
+                          "w": 500 - 2 * 42, "h": 100 - 2 * 16, "padX": 42, "padY": 16}
+    assert out["txt"]["w"] == 600 and out["txt"]["h"] == 200 and out["txt"]["min"] == 10
+    assert out["up"] == "SHOP NOW"

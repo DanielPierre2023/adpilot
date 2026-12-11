@@ -638,8 +638,13 @@ More tab is highlighted while one of those views is open. Tab labels wrap to two
 **Editor.** Each placement (feed 1080×1350, square, story, landscape) is its own
 CreativeDoc (`ed-<image_id>-<size>` unless the variant carries `creative_doc_id` /
 `creatives`). The stage mirrors the renderer: background crop then cover-fit,
-text clipped to its box (overflow is outlined), CTA radius `radius·min(w,h)`,
-line height 1.2. Save writes changed placements with `expected_version` (409 →
+CTA radius `radius·min(w,h)`. Text is laid out with the renderer's metrics:
+`edFit` runs the same algorithm as `render/text.py fit` (greedy wrap, auto-fit from
+`font_size` down to `min_font_size`, `max_lines`, the layer's `line_height`, upper
+case, the CTA's 42% / 16% padding, one CTA line) with canvas text metrics in the
+renderer's own fonts, and shows the fitted size. A layer is outlined as overflowing
+only when the export would cut it (truncated, or overflowing with auto-fit off); it is
+measured again once the fonts have loaded. Save writes changed placements with `expected_version` (409 →
 confirm overwrite), renders the first one and stores its URL with the copy edits.
 
 **UI rules.** Delegated handlers only (`data-act`, `data-change`, `data-input`,
