@@ -23,7 +23,7 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 _FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 FPS = 30
@@ -360,8 +360,18 @@ def _clip_segment(clip: str, overlay_png: str, trim: float, d: float, W: int, H:
           "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out])
 
 
-def assemble(spot: SpotInput, workdir: str, out_path: str) -> dict:
-    """Render ``spot`` to ``out_path`` (MP4). Returns {duration, width, height, poster}."""
+def assemble(spot: SpotInput, workdir: str, out_path: str, *,
+             on_step: Optional[Callable[[], None]] = None) -> dict:
+    """Render ``spot`` to ``out_path`` (MP4). Returns {duration, width, height, poster}.
+    ``on_step`` is called before every ffmpeg pass (the render job uses it to keep its
+    lease alive: a long spot is many passes, each bounded by FFMPEG_TIMEOUT)."""
+    def beat() -> None:
+        if on_step is not None:
+            try:
+                on_step()
+            except Exception:
+                pass
+
     W, H = dims(spot.aspect, spot.quality)
     wd = Path(workdir)
     wd.mkdir(parents=True, exist_ok=True)
@@ -373,6 +383,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str) -> dict:
         ov = wd / f"ov{i}.png"
         scene_overlay(W, H, sc.text, spot.kit).save(ov)
         seg = wd / f"seg{i}.mp4"
+        beat()
         fade = sc.transition in ("fade", "zoom", "slide") and i > 0
         if sc.kind == "clip" and sc.path:
             _clip_segment(sc.path, str(ov), sc.trim_start, d, W, H, str(seg), fade)
@@ -403,6 +414,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str) -> dict:
 
         Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(blank)
         seg = wd / "segend.mp4"
+        beat()
         _still_segment(str(src), str(blank), d, W, H, str(seg), True, zoom=0.03)
         segs.append(str(seg))
         t += d
@@ -413,6 +425,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str) -> dict:
     lst = wd / "concat.txt"
     lst.write_text("".join(f"file '{Path(s).name}'\n" for s in segs))
     body = wd / "body.mp4"
+    beat()
     _run(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(body)])
 
     # ---- final pass: captions + audio ---------------------------------------
@@ -479,6 +492,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str) -> dict:
     vcodec = (["-c:v", "libx264", "-preset", "medium" if spot.quality in ("premium", "4k") else "veryfast",
                "-crf", "19", "-profile:v", "high", "-pix_fmt", "yuv420p"]
               if vlast != "0:v" else ["-c:v", "copy"])
+    beat()
     _run([*args, "-filter_complex", fc, "-map", vmap, "-map", "[aout]", *vcodec,
           "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", f"{total:.3f}",
           "-movflags", "+faststart", out_path])

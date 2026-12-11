@@ -414,7 +414,7 @@ def _brand_kit(doc: dict, acct: dict, aid: str):
 
     b = None
     try:
-        b = load_brands().get(doc.get("brand") or "")
+        b = load_brands(account_id=aid).get(doc.get("brand") or "")
     except Exception:
         b = None
     kit = BrandKit(name=(getattr(b, "name", "") or doc.get("brand") or "")[:40],
@@ -431,7 +431,11 @@ def _brand_kit(doc: dict, acct: dict, aid: str):
     return kit
 
 
-def _tts_file(text: str, doc: dict, acct: dict, workdir: str, name: str, *, byo_ok: bool) -> Optional[str]:
+def _tts_file(text: str, doc: dict, acct: dict, workdir: str, name: str, *, byo_ok: bool,
+              house_ok: bool = True) -> Optional[str]:
+    """Voice-over audio for ``text``. The account's own TTS key is used when the plan
+    allows BYO; the house key only when ``house_ok`` — a render that runs on the
+    account's own keys (BYO cap, no credits) never falls back to house TTS spend."""
     from . import tts
 
     voice = (doc.get("audio") or {}).get("voice") or ""
@@ -440,7 +444,7 @@ def _tts_file(text: str, doc: dict, acct: dict, workdir: str, name: str, *, byo_
     audio = None
     if byo_ok:
         audio = tts.synth(text, voice, doc.get("language") or "en", source="byo", account=acct)
-    if audio is None:
+    if audio is None and house_ok:
         audio = tts.synth(text, voice, doc.get("language") or "en", source="house")
     if not audio:
         return None
@@ -459,6 +463,7 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
     doc = rec["doc"]
     by_sid = {s["sid"]: s for s in rec.get("shots") or []}
     byo_ok = bool(ent.plan(ent.plan_of(aid))["byo"])
+    house_ok = rec.get("source") != "byo"          # a BYO render spends no house money
     work = tempfile.mkdtemp(prefix="adpilot-video-")
     try:
         scenes_in = []
@@ -493,12 +498,14 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
                         f.write(data)
                     si.kind, si.path = "image", p
             if sc.get("voiceover"):
-                si.voiceover_path = _tts_file(sc["voiceover"], doc, acct, work, f"vo{i}", byo_ok=byo_ok)
+                si.voiceover_path = _tts_file(sc["voiceover"], doc, acct, work, f"vo{i}", byo_ok=byo_ok,
+                                               house_ok=house_ok)
                 vo_any = vo_any or bool(si.voiceover_path)
             scenes_in.append(si)
         whole_vo = None
         if not vo_any and (doc.get("audio") or {}).get("voiceover_text"):
-            whole_vo = _tts_file(doc["audio"]["voiceover_text"], doc, acct, work, "vo", byo_ok=byo_ok)
+            whole_vo = _tts_file(doc["audio"]["voiceover_text"], doc, acct, work, "vo", byo_ok=byo_ok,
+                                 house_ok=house_ok)
         total = sum(s.duration for s in scenes_in) + float((doc.get("end_card") or {}).get("duration") or 0)
         audio = doc.get("audio") or {}
         music_path = _music.track_path(audio.get("music_track") or "", total, work)
@@ -506,14 +513,18 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
         outputs = list(dict.fromkeys(doc.get("outputs") or [doc.get("aspect") or "9:16"]))[:4]
         results = {}
         for n, aspect in enumerate(outputs):
-            ctx.progress(72 + int(25 * n / max(1, len(outputs))), f"rendering {aspect}")
+            pct = 72 + int(25 * n / max(1, len(outputs)))
+            ctx.progress(pct, f"rendering {aspect}")
+
+            def _beat(_pct=pct, _aspect=aspect):     # keeps the job lease alive between ffmpeg steps
+                ctx.progress(_pct, f"rendering {_aspect}")
             spot = SpotInput(scenes=scenes_in, kit=_brand_kit(doc, acct, aid), aspect=aspect,
                              quality=doc.get("quality") or "standard",
                              end_card=dict(ec) if ec else None, captions=doc.get("captions") or [],
                              caption_style=doc.get("caption_style") or {}, music_path=music_path,
                              music_volume=float(audio.get("music_volume", 0.22)), voiceover_path=whole_vo)
             out = os.path.join(work, f"out-{n}.mp4")
-            info = assemble(spot, os.path.join(work, f"a{n}"), out)
+            info = assemble(spot, os.path.join(work, f"a{n}"), out, on_step=_beat)
             with open(out, "rb") as f:
                 saved = gallery.save_video(f.read(), account_id=aid)
             if not saved:
