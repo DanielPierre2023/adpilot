@@ -106,10 +106,15 @@ class Autopilot:
             max_per_channel=self.settings.max_daily_budget, platforms=platforms,
         )
 
-        need_render = (want_images or want_video) and renderer_available()
-        if not need_render:
-            want_images = False       # no Chromium: copy only; images come from /generate or the editor
-        renderer = CreativeRenderer().__enter__() if need_render else None
+        renderer = None
+        if (want_images or want_video) and renderer_available():
+            try:
+                renderer = CreativeRenderer().__enter__()
+            except Exception:         # Playwright installed but no browser: copy only
+                renderer = None
+        if renderer is None:
+            # no Chromium: copy only; images come from /generate or the creative editor
+            want_images = want_video = False
         results: list[dict] = []
         try:
             for plan in plans:

@@ -471,3 +471,20 @@ def test_meta_ads_connector_stores_sealed_token_and_preselects(env, fake, monkey
     assert accounts.publisher_credentials("someone-else", "meta") is None
     assert owner.delete("/ads/accounts/meta").json() == {"disconnected": True}
     assert accounts.publisher_credentials(aid, "meta") is None
+
+
+def test_autopilot_launch_when_browser_is_missing(env, monkeypatch):
+    """Playwright installed but Chromium absent: launch still returns the copy plan."""
+    from adpilot.autopilot import orchestrator
+
+    app, admin, owner, aid = env
+    monkeypatch.setattr(orchestrator, "renderer_available", lambda: True)
+
+    class NoBrowser:
+        def __enter__(self):
+            raise RuntimeError("Executable doesn't exist")
+
+    monkeypatch.setattr(orchestrator, "CreativeRenderer", NoBrowser)
+    r = owner.post("/autopilot/launch", json={"brand": "acme", "platforms": ["meta"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["campaigns"][0]["platform"] == "meta"
