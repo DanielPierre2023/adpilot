@@ -389,8 +389,8 @@ The studio side is `static/ext/60-intelligence.js` plus `.css`.
   - `POST /score/creatives/{id}/fix` applies cached fixes only while the
     document version is unchanged.
 - **Brand Memory** (`brand_memory.py`) is a versioned profile per brand.
-  - `wrap_router()` adds it to the system prompt of every `/generate` and `/video`
-    call. On Anthropic that system block carries `cache_control`.
+  - `wrap_router()` adds it to the system prompt of every `/generate`, `/video`
+    and `/autopilot/launch` call. On Anthropic that system block carries `cache_control`.
   - Approvals, rejections and performance feed `winning_patterns` and
     `avoid_patterns`.
   - Briefs (`br_<16 hex>`) carry radar counter-concepts and market variants into
@@ -404,12 +404,17 @@ The studio side is `static/ext/60-intelligence.js` plus `.css`.
     disclaimers.
 - **Radar** (`radar/`):
   - Reads competitor ads from the Meta Ad Library `ads_archive`, sending the token
-    as a header. It reads competitor sites with `extract_brand` behind `netguard`.
+    as a header. Meta's `ad_snapshot_url` embeds that token, so it is never
+    stored: ads keep the public `facebook.com/ads/library/?id=` link instead. It
+    reads competitor sites with `extract_brand` behind `netguard`.
   - Ads are clustered by angle, hook and offer (LLM, with a heuristic fallback)
     into a gap matrix.
   - "Beat this ad" saves a counter-concept brief.
 - **Expand** (`expand/`): EU27 + GB/CH/NO/IS locales, money formatting,
   Western/Orthodox moveable holidays and transcreation.
+  - A price keeps its own currency (`price_currency`, default EUR) in the market's
+    number format. Nothing is converted; a market with another currency gets an
+    `expand.price_currency` issue.
   - Each market yields a brief for `/generate` with `language` and `market`.
 - **Metering:**
   - LLM work reserves `copy` units through entitlements: 1 per score, scan or
