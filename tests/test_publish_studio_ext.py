@@ -416,7 +416,7 @@ const {makeDom, byText} = require(FAKE);
 const document = makeDom(); global.document = document;
 const toasts = document.createElement('div'); toasts.setAttribute('id', 'toasts'); document.body.appendChild(toasts);
 const rec = {calls: [], toasts: [], views: []};
-let dests = [], allReply = null, allError = null;
+let dests = [], allReply = null, allError = null, undoKept = true;
 const T = {'pub.allDone.one': '{n} post, first {first}', 'pub.allDone.other': '{n} posts, first {first}',
            'pub.allLimited.other': '{n} over limit', 'pub.allSkipped.one': '{n} skipped', 'pub.allSkipped.other': '{n} skipped',
            'pub.allHeld.other': '{n} held', 'pub.undoneKept.one': 'cancelled {canceled}, kept {n}'};
@@ -433,7 +433,10 @@ const AP = {
                                                                               linkedin: {short: 'LI', label: 'LinkedIn'}}});
     if (p === '/publish/destinations') return Promise.resolve({destinations: dests});
     if (p === '/publish/all') return allError ? Promise.reject(allError) : Promise.resolve(JSON.parse(JSON.stringify(allReply)));
-    if (method === 'DELETE' && p.indexOf('/publish/groups/') === 0) return Promise.resolve({ok: true, canceled: 2, kept: 1});
+    // the server's shape: `kept` lists the posts it could not cancel (an empty list when all went)
+    if (method === 'DELETE' && p.indexOf('/publish/groups/') === 0)
+      return Promise.resolve(undoKept ? {ok: true, canceled: 2, kept: [{id: 'c', status: 'posted'}]}
+                                      : {ok: true, canceled: 3, kept: []});
     return Promise.reject(new Error('no stub ' + path));
   },
 };
@@ -482,6 +485,11 @@ const vs = [{platform: 'meta', ad_copy: {headline: 'H1', primary_text: 'P1', ext
   out.undo = del.map(c => c.path);
   out.afterUndo = rec.toasts.slice(-1)[0];
   out.toastGoneAfterUndo = toasts.querySelectorAll('.appub-toast').length;
+  // everything cancelled: the server answers kept: [] (an empty list is truthy in JS)
+  undoKept = false;
+  await W.AdPilotPublish.publishAll({brand, variants: vs});
+  byText(toasts.querySelectorAll('.appub-toast')[0], 'pub.undo')[0].click(); await wait(30);
+  out.afterFullUndo = rec.toasts.slice(-1)[0];
   out.keysDiffer = post.length === 1 && rec.calls.filter(c => c.path === '/publish/all')[1].body.idempotency_key !== out.body.idempotency_key;
   // 3. the server says nothing is connected (raced) -> connect flow; other errors -> translated toast
   rec.views.length = 0;
@@ -523,6 +531,8 @@ def test_publish_all_is_one_click_with_undo_and_connects_first_when_needed(tmp_p
     assert res["calendarView"] == "ext-calendar" and res["toastGoneAfterNav"] == 0
     assert res["undo"] == ["/publish/groups/g0123456789abcdef"]
     assert res["afterUndo"] == "cancelled 2, kept 1" and res["toastGoneAfterUndo"] == 0
+    # regression: `kept` is a list; an empty one used to read as "some posts were kept"
+    assert res["afterFullUndo"] == "pub.undone"
     assert res["keysDiffer"] is True                      # every click is its own batch
     assert res["raceViews"] == ["settings"]
     assert res["quotaToast"] == "!Your plan publishing limit is reached"

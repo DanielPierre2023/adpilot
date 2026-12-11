@@ -58,9 +58,9 @@
       'pub.allSkipped.few': '{n} variants have no connected account for their network.',
       'pub.allSkipped.other': '{n} variants have no connected account for their network.',
       'pub.undo': 'Undo', 'pub.undone': 'Cancelled: nothing will be posted.',
-      'pub.undoneKept.one': 'Cancelled {canceled}; {n} post was already live and stays.',
-      'pub.undoneKept.few': 'Cancelled {canceled}; {n} posts were already live and stay.',
-      'pub.undoneKept.other': 'Cancelled {canceled}; {n} posts were already live and stay.',
+      'pub.undoneKept.one': 'Cancelled {canceled}; {n} post was already live or on its way and could not be cancelled.',
+      'pub.undoneKept.few': 'Cancelled {canceled}; {n} posts were already live or on their way and could not be cancelled.',
+      'pub.undoneKept.other': 'Cancelled {canceled}; {n} posts were already live or on their way and could not be cancelled.',
       'pub.viewCalendar': 'View calendar', 'pub.failed': 'Publishing failed. Please try again.'
     },
     ro: {
@@ -112,9 +112,9 @@
       'pub.allSkipped.few': '{n} variante nu au un cont conectat pentru rețeaua lor.',
       'pub.allSkipped.other': '{n} de variante nu au un cont conectat pentru rețeaua lor.',
       'pub.undo': 'Anulează', 'pub.undone': 'Anulat: nu se va posta nimic.',
-      'pub.undoneKept.one': 'Anulate: {canceled}; {n} postare era deja publicată și rămâne.',
-      'pub.undoneKept.few': 'Anulate: {canceled}; {n} postări erau deja publicate și rămân.',
-      'pub.undoneKept.other': 'Anulate: {canceled}; {n} de postări erau deja publicate și rămân.',
+      'pub.undoneKept.one': 'Anulate: {canceled}; {n} postare era deja publicată sau pe drum și nu a putut fi anulată.',
+      'pub.undoneKept.few': 'Anulate: {canceled}; {n} postări erau deja publicate sau pe drum și nu au putut fi anulate.',
+      'pub.undoneKept.other': 'Anulate: {canceled}; {n} de postări erau deja publicate sau pe drum și nu au putut fi anulate.',
       'pub.viewCalendar': 'Vezi calendarul', 'pub.failed': 'Publicarea a eșuat. Încearcă din nou.'
     },
     el: {
@@ -166,9 +166,9 @@
       'pub.allSkipped.few': '{n} παραλλαγές δεν έχουν συνδεδεμένο λογαριασμό για το δίκτυό τους.',
       'pub.allSkipped.other': '{n} παραλλαγές δεν έχουν συνδεδεμένο λογαριασμό για το δίκτυό τους.',
       'pub.undo': 'Αναίρεση', 'pub.undone': 'Ακυρώθηκε: δεν θα δημοσιευτεί τίποτα.',
-      'pub.undoneKept.one': 'Ακυρώθηκαν {canceled}· {n} ανάρτηση είχε ήδη δημοσιευτεί και μένει.',
-      'pub.undoneKept.few': 'Ακυρώθηκαν {canceled}· {n} αναρτήσεις είχαν ήδη δημοσιευτεί και μένουν.',
-      'pub.undoneKept.other': 'Ακυρώθηκαν {canceled}· {n} αναρτήσεις είχαν ήδη δημοσιευτεί και μένουν.',
+      'pub.undoneKept.one': 'Ακυρώθηκαν {canceled}· {n} ανάρτηση είχε ήδη δημοσιευτεί ή ήταν καθ’ οδόν και δεν ακυρώθηκε.',
+      'pub.undoneKept.few': 'Ακυρώθηκαν {canceled}· {n} αναρτήσεις είχαν ήδη δημοσιευτεί ή ήταν καθ’ οδόν και δεν ακυρώθηκαν.',
+      'pub.undoneKept.other': 'Ακυρώθηκαν {canceled}· {n} αναρτήσεις είχαν ήδη δημοσιευτεί ή ήταν καθ’ οδόν και δεν ακυρώθηκαν.',
       'pub.viewCalendar': 'Προβολή ημερολογίου', 'pub.failed': 'Η δημοσίευση απέτυχε. Δοκίμασε ξανά.'
     },
     fr: {
@@ -220,9 +220,9 @@
       'pub.allSkipped.few': '{n} variantes n’ont pas de compte connecté pour leur réseau.',
       'pub.allSkipped.other': '{n} variantes n’ont pas de compte connecté pour leur réseau.',
       'pub.undo': 'Annuler', 'pub.undone': 'Annulé : rien ne sera publié.',
-      'pub.undoneKept.one': '{canceled} annulée(s) ; {n} publication était déjà en ligne et reste.',
-      'pub.undoneKept.few': '{canceled} annulée(s) ; {n} publications étaient déjà en ligne et restent.',
-      'pub.undoneKept.other': '{canceled} annulée(s) ; {n} publications étaient déjà en ligne et restent.',
+      'pub.undoneKept.one': '{canceled} annulée(s) ; {n} publication était déjà en ligne ou en cours d’envoi et n’a pas pu être annulée.',
+      'pub.undoneKept.few': '{canceled} annulée(s) ; {n} publications étaient déjà en ligne ou en cours d’envoi et n’ont pas pu être annulées.',
+      'pub.undoneKept.other': '{canceled} annulée(s) ; {n} publications étaient déjà en ligne ou en cours d’envoi et n’ont pas pu être annulées.',
       'pub.viewCalendar': 'Voir le calendrier', 'pub.failed': 'La publication a échoué. Réessayez.'
     },
     de: {
@@ -274,9 +274,9 @@
       'pub.allSkipped.few': '{n} Varianten haben kein verbundenes Konto für ihr Netzwerk.',
       'pub.allSkipped.other': '{n} Varianten haben kein verbundenes Konto für ihr Netzwerk.',
       'pub.undo': 'Rückgängig', 'pub.undone': 'Abgebrochen: Es wird nichts veröffentlicht.',
-      'pub.undoneKept.one': '{canceled} abgebrochen; {n} Beitrag war schon live und bleibt.',
-      'pub.undoneKept.few': '{canceled} abgebrochen; {n} Beiträge waren schon live und bleiben.',
-      'pub.undoneKept.other': '{canceled} abgebrochen; {n} Beiträge waren schon live und bleiben.',
+      'pub.undoneKept.one': '{canceled} abgebrochen; {n} Beitrag war schon live oder unterwegs und konnte nicht abgebrochen werden.',
+      'pub.undoneKept.few': '{canceled} abgebrochen; {n} Beiträge waren schon live oder unterwegs und konnten nicht abgebrochen werden.',
+      'pub.undoneKept.other': '{canceled} abgebrochen; {n} Beiträge waren schon live oder unterwegs und konnten nicht abgebrochen werden.',
       'pub.viewCalendar': 'Kalender ansehen', 'pub.failed': 'Veröffentlichen fehlgeschlagen. Bitte erneut versuchen.'
     }
   };
@@ -1146,7 +1146,9 @@
       undo.disabled = true;
       api('/publish/groups/' + encodeURIComponent(res.group_id), { method: 'DELETE' }).then(function (r) {
         dismiss();
-        AP.toast(r && r.kept ? plural('pub.undoneKept', r.kept, { canceled: r.canceled || 0 }) : t('pub.undone'));
+        // the server lists the posts it could not cancel (live, being sent, or kept by the network)
+        var kept = r && Array.isArray(r.kept) ? r.kept.length : 0;
+        AP.toast(kept ? plural('pub.undoneKept', kept, { canceled: (r && r.canceled) || 0 }) : t('pub.undone'));
       }, function () { undo.disabled = false; });
     } });
     var acts = h('div', { cls: 'appub-tacts' }, [
