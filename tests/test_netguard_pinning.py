@@ -145,3 +145,18 @@ def test_open_image_bytes_pixel_budget():
     assert len(big.getvalue()) < 200_000
     with pytest.raises(ValueError):
         netguard.open_image_bytes(big.getvalue())
+
+
+@pytest.mark.parametrize("ip", [
+    "64:ff9b::7f00:1",          # NAT64 well-known prefix -> 127.0.0.1
+    "64:ff9b::a9fe:a9fe",       # NAT64 -> 169.254.169.254 (cloud metadata)
+    "64:ff9b::a00:1",           # NAT64 -> 10.0.0.1
+    "::127.0.0.1",              # deprecated IPv4-compatible form
+    "::a9fe:a9fe",
+])
+def test_ipv6_forms_embedding_internal_ipv4_are_not_public(ip):
+    assert netguard._ip_is_public(ip) is False
+
+
+def test_nat64_of_a_public_ipv4_is_allowed():
+    assert netguard._ip_is_public("64:ff9b::808:808") is True       # 8.8.8.8

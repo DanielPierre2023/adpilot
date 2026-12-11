@@ -8,7 +8,8 @@ goes through :func:`safe_get`, which:
 * resolves the host ONCE and requires every address to be globally routable
   (``ip.is_global`` and not multicast) — loopback, RFC 1918, link-local, cloud
   metadata (169.254.169.254), CGNAT 100.64.0.0/10, site-local fec0::/10,
-  IPv4-mapped IPv6 of any of those, and other special ranges are refused;
+  IPv4-mapped, IPv4-compatible and NAT64 (64:ff9b::/96) IPv6 forms of any of
+  those, and other special ranges are refused;
 * connects to the vetted IP itself (TLS SNI and the certificate check still use
   the hostname), so a short-TTL DNS name cannot pass the check and then resolve
   to an internal address at connect time (DNS rebinding);
@@ -81,6 +82,12 @@ def _ip_is_public(ip: str) -> bool:
             return False
         if addr in ipaddress.ip_network("fec0::/10"):        # deprecated site-local
             return False
+        # NAT64 (64:ff9b::/96) and the deprecated IPv4-compatible form (::/96)
+        # carry an IPv4 address in the low 32 bits: judge that address instead.
+        if addr in ipaddress.ip_network("::/96"):
+            return False                                       # never a real destination
+        if addr in ipaddress.ip_network("64:ff9b::/96"):
+            return _ip_is_public(str(ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)))
     if not addr.is_global or addr.is_multicast:
         return False
     # is_global already excludes 100.64.0.0/10 (shared address space), but be
