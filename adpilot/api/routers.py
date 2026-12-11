@@ -8,8 +8,9 @@ order, after its own routes.
 """
 from __future__ import annotations
 
-from . import routes_media
+from . import routes_jobs, routes_media
 
 ROUTERS: list = [
     routes_media.router,          # GET /m/{kind}/{id} signed public media URLs
+    routes_jobs.router,           # POST /jobs/run (cron), GET /jobs/{id}
 ]
