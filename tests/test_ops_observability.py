@@ -256,3 +256,31 @@ def test_site_read_errors_do_not_echo_internal_detail(monkeypatch, tmp_path):
     r = c.post("/brands/extract", json={"url": "https://example.com"})
     assert r.status_code == 400 and "10.0.0.7" not in r.text
     assert r.headers["x-adpilot-code"] == "site_unreachable"
+
+
+def test_launch_errors_keep_user_messages_but_hide_internal_causes(monkeypatch, tmp_path):
+    """/autopilot/launch: our own ValueError text reaches the user; any other
+    exception (a provider body, an internal host) is replaced by a stable code."""
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from fastapi.testclient import TestClient
+
+    import adpilot.autopilot as ap_mod
+    from adpilot.api.app import app
+
+    c = TestClient(app)
+    calls = {"exc": ValueError("brand 'nope' not found")}
+
+    def boom(self, *a, **k):
+        raise calls["exc"]
+
+    monkeypatch.setattr(ap_mod.Autopilot, "launch", boom)
+    r = c.post("/autopilot/launch", json={"brand": "nope", "want_images": False})
+    assert r.status_code == 400 and "not found" in r.json()["detail"]
+    calls["exc"] = RuntimeError("upstream 500 from http://10.0.0.7:9000/internal body={secret-ish}")
+    r = c.post("/autopilot/launch", json={"brand": "nope", "want_images": False})
+    assert r.status_code == 400, r.text
+    assert "10.0.0.7" not in r.text and "secret-ish" not in r.text
+    assert r.headers["x-adpilot-code"] == "launch_failed"

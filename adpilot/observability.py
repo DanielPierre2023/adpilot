@@ -437,6 +437,22 @@ def public_error(status: int, code: str, message: str, exc: Optional[BaseExcepti
                          headers={"X-AdPilot-Code": code})
 
 
+def action_error(action: str, exc: BaseException, code: str = "action_failed"):
+    """For a broad ``except Exception`` around a generation step: a ValueError /
+    LookupError raised by our own code is a message meant for the user and is kept;
+    anything else (provider bodies, network errors, bugs) becomes a stable ``code``
+    plus the request id, and the real cause goes to the log."""
+    from fastapi import HTTPException
+
+    if isinstance(exc, HTTPException):
+        return exc
+    if isinstance(exc, (ValueError, LookupError)) and type(exc).__module__.startswith(("adpilot", "builtins")):
+        return HTTPException(400, f"{action} failed: {exc}"[:500], headers={"X-AdPilot-Code": code})
+    if type(exc).__name__ in ("LLMAllFailed", "LLMError"):
+        return public_error(503, "ai_unavailable", f"{action} failed: the AI service is unavailable right now", exc)
+    return public_error(400, code, f"{action} failed", exc)
+
+
 def fetch_error(action: str, exc: BaseException):
     """``public_error`` for a failed read of a user-supplied website: a stable code
     and a short reason, never the raw exception (which can carry internal hosts,

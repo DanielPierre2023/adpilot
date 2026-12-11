@@ -315,7 +315,7 @@ def _request_is_https(request: Request) -> bool:
 
 
 from ..accounts import AccountStoreError as _AccountStoreError  # noqa: E402
-from ..observability import fetch_error as _fetch_error  # noqa: E402
+from ..observability import action_error as _action_error, fetch_error as _fetch_error  # noqa: E402
 
 
 @app.exception_handler(_AccountStoreError)
@@ -1409,7 +1409,7 @@ def video(req: VideoRequest, request: Request):
     except Exception as e:
         _secrets.reset_key_overrides(_ov_token)
         _ent.release(res, note="video direction failed")
-        raise HTTPException(400, f"video direction failed: {e}")
+        raise _action_error("video direction", e, "video_direction_failed")
     except BaseException:
         _secrets.reset_key_overrides(_ov_token)
         _ent.release(res, note="video direction failed")
@@ -2145,7 +2145,7 @@ def launch(req: LaunchRequest, request: Request):
         )
     except Exception as e:
         _ent.release(res, note="autopilot launch failed")
-        raise HTTPException(400, str(e))
+        raise _action_error("launch", e, "launch_failed")
     except BaseException:
         _ent.release(res, note="autopilot launch failed")
         raise
