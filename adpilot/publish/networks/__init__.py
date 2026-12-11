@@ -22,4 +22,6 @@ true once its platform app credentials are set in the environment.
 """
 from __future__ import annotations
 
-NETWORKS = ()
+from . import linkedin  # noqa: F401  (register)
+
+NETWORKS = ("linkedin",)
