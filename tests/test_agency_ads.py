@@ -435,3 +435,39 @@ def test_auto_mode_swaps_and_monthly_cap_pauses(env, fake):
     assert out["paused_for_cap"] == [camp["id"]]
     assert owner.get(f"/ads/campaigns/{camp['id']}").json()["status"] == "paused"
     assert owner.post(f"/ads/campaigns/{camp['id']}/activate", json={"password": "password1"}).status_code == 409
+
+
+def test_meta_ads_connector_stores_sealed_token_and_preselects(env, fake, monkeypatch):
+    from adpilot.ads import accounts
+    from adpilot.publish.base import TokenSet
+
+    app, admin, owner, aid = env
+    real_get = fake.get
+
+    def get(url, params=None, headers=None, timeout=None):
+        if url.endswith("/me/adaccounts"):
+            return _R({"data": [{"id": "act_77", "name": "Shop", "currency": "RON", "account_status": 1}]})
+        if url.endswith("/me/accounts"):
+            return _R({"data": [{"id": "pg7", "name": "Shop page", "instagram_business_account": {"id": "ig7"}}]})
+        return real_get(url, params=params, headers=headers, timeout=timeout)
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "get", get)
+    out = accounts.META_ADS.connect(aid, TokenSet(access_token=TOKEN, scopes=accounts.META_ADS.scopes))
+    assert out == {"meta_ads": {"ad_accounts": 1, "pages": 1}}
+    rec = accounts.get(aid, "meta")
+    assert TOKEN not in str(rec["token"]) and accounts.token(aid, "meta") == TOKEN
+    creds = accounts.publisher_credentials(aid, "meta")
+    assert creds["ad_account_id"] == "act_77" and creds["page_id"] == "pg7" and creds["currency"] == "RON"
+    assert creds["instagram_id"] == "ig7"
+    view = owner.get("/ads/accounts").json()["networks"][0]
+    assert view["connect"] == "/connect/meta_ads/start" and view["connection"]["pixels"][0]["id"] == "px1"
+    assert TOKEN not in owner.get("/ads/accounts").text
+    # picks are validated against the fetched lists
+    assert owner.put("/ads/accounts/meta", json={"page_id": "not-mine"}).status_code == 400
+    assert owner.put("/ads/accounts/meta", json={"pixel_id": "px1"}).json()["selected"]["pixel_id"] == "px1"
+    # another account has no connection
+    assert accounts.publisher_credentials("someone-else", "meta") is None
+    assert owner.delete("/ads/accounts/meta").json() == {"disconnected": True}
+    assert accounts.publisher_credentials(aid, "meta") is None
