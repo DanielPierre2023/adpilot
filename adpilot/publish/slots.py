@@ -3,8 +3,8 @@
 The rule (also in ARCHITECTURE.md, section 8):
 
 * **Window.** Posts go out between ``WINDOW_START`` (09:00) and ``WINDOW_END``
-  (21:00) in the account's posting time zone (the brand's last-used zone, else the
-  browser's, else UTC). A slot that would fall outside the window moves to 09:00 the
+  (21:00) in the posting time zone: the one the request names (the studio sends the
+  browser's), else the brand's last-used zone, else UTC. A slot that would fall outside the window moves to 09:00 the
   next day. The window is wall-clock time, so daylight-saving changes are handled.
 * **Spacing.** At most one post per destination (a connected Page / account) per
   ``SPACING_S`` (2 hours). Posts already queued, held for approval, handed to
