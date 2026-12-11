@@ -1307,11 +1307,10 @@ def generate(req: GenerateRequest, request: Request):
                       "byo": byo,
                       "credits_eur": billing.credits_to_eur(adset_credits, billed=True),
                       "account_usage": _alias_account(acct_usage)}
-    # keep real engine names out of the response the browser receives
+    # keep real engine names out of the response the browser receives, and send the
+    # stored image's URL rather than a second base64 copy of it (lighter payload)
     for _v in adset.variants:
-        _src = (_v.ad_copy.extra or {}).get("image_source")
-        if _src:
-            _v.ad_copy.extra["image_source"] = _engine_to_alias(_src)
+        _public_extra(_v.ad_copy.extra)
     return adset
 
 
@@ -1722,6 +1721,19 @@ def _engine_to_alias(v):
     return _ENGINE_R2A.get((v or "").strip().lower(), v)
 
 
+def _public_extra(extra):
+    """Make a variant's ``ad_copy.extra`` safe to send to the browser, in place: engine
+    names become their opaque aliases, and the inline base64 image is dropped when the
+    stored copy (``image_url``) exists."""
+    if not isinstance(extra, dict):
+        return extra
+    if extra.get("image_source"):
+        extra["image_source"] = _engine_to_alias(extra["image_source"])
+    if extra.get("image_url") and isinstance(extra.get("image"), str) and extra["image"].startswith("data:"):
+        extra.pop("image", None)
+    return extra
+
+
 def _alias_account(view):
     """Rewrite provider/engine names in an account view to opaque ids before it reaches the browser."""
     if isinstance(view, dict):
@@ -1959,7 +1971,10 @@ def history_creatives(brand: str, at: str | None = None):
         chosen = next((a for a in adsets if _iso(a) == at), None)
     if chosen is None:
         chosen = max(adsets, key=_iso)   # most recent
-    return {"brand": chosen.brand, "variants": [v.model_dump(mode="json") for v in chosen.variants]}
+    variants = [v.model_dump(mode="json") for v in chosen.variants]
+    for v in variants:
+        _public_extra((v.get("ad_copy") or {}).get("extra"))
+    return {"brand": chosen.brand, "variants": variants}
 
 
 def _media_access(request: Optional[Request], media_id: str) -> bool:
