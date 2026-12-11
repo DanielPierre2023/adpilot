@@ -185,6 +185,31 @@ def test_stripe_hook_is_called_when_billing_is_installed(app, monkeypatch):
     assert seen == [aid]
 
 
+def test_erasure_refuses_a_stripe_customer_without_a_cancel_hook(app, monkeypatch):
+    """No billing module installed: a workspace that is a Stripe customer is not
+    erased (its subscription could not be cancelled); one that is not, is."""
+    import sys
+
+    from adpilot import gdpr, users
+    from adpilot.store import get_store
+
+    monkeypatch.setitem(sys.modules, "adpilot.payments", None)      # import fails
+    _tenant(app, "admin@x.com")
+    _a, aid = _tenant(app, "a@a.com")
+    s = get_store()
+    sub = s.get_subscription(aid)
+    assert sub is not None
+    s.save_subscription({**sub, "stripeCustomerId": "cus_test123"})
+    with pytest.raises(gdpr.GdprError) as ei:
+        gdpr.erase_account(aid, actor="test")
+    assert ei.value.status_code == 409
+    assert users.get_user("a@a.com") is not None                   # nothing was deleted
+    s.save_subscription({**s.get_subscription(aid), "stripeCustomerId": None})
+    _b, bid = _tenant(app, "b@b.com")
+    gdpr.erase_account(bid, actor="test")
+    assert users.get_user("b@b.com") is None
+
+
 def test_admin_delete_cascades(app):
     from adpilot import users
     from adpilot.store import get_store

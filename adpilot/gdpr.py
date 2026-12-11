@@ -205,13 +205,25 @@ def export_zip(account_id: str) -> bytes:
 # erasure
 # --------------------------------------------------------------------------- #
 def _stripe_hook(aid: str) -> None:
+    """Cancel the workspace's Stripe subscription before anything is erased. When
+    the workspace is a Stripe customer but no cancel hook is installed, the erasure
+    is refused (it would leave a paying subscription behind a deleted account)."""
+    fn = None
     try:
         from .payments import stripe_billing as _sb
+
+        fn = getattr(_sb, "cancel_for_deleted_account", None)
     except Exception:
-        return                                   # billing module not installed
-    fn = getattr(_sb, "cancel_for_deleted_account", None)
+        fn = None                                # billing module not installed
     if callable(fn):
         fn(aid)
+        return
+    try:
+        sub = _store().get_subscription(aid) or {}
+    except Exception as e:
+        raise RuntimeError(f"subscription lookup failed: {type(e).__name__}") from None
+    if sub.get("stripeCustomerId"):
+        raise RuntimeError("this workspace has a Stripe customer but no subscription cancel hook is installed")
 
 
 def _media_ids(aid: str) -> list[dict]:
