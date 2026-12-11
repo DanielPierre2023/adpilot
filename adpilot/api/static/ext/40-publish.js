@@ -392,7 +392,8 @@
     if (!iso) return '';
     var d = new Date(iso);
     if (isNaN(d.getTime())) return '';
-    try { return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (_) { return d.toISOString(); }
+    // in the UI language, not the browser's: the toast sentence around it is translated
+    try { return d.toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }); } catch (_) { return d.toISOString(); }
   }
   function brandNow() {
     if (state.brand) return state.brand;

@@ -604,3 +604,29 @@ def test_a_refused_publish_is_explained_once_in_the_sheet_not_also_as_a_toast(tm
     assert res["errors"] == ["Ai folosit alocarea acestei perioade."]
     assert res["role"] == ["alert"]
 
+
+@needs_node
+def test_publish_all_toast_formats_the_first_slot_in_the_ui_language(tmp_path):
+    """Regression: the "first at …" time used the browser's locale, so a Romanian toast read
+    "prima la 12 Dec 2026" (English month)."""
+    script = f"""
+const {{makeDom}} = require({json.dumps(str(FAKE))});
+const document = makeDom(); global.document = document;
+const toasts = document.createElement('div'); toasts.setAttribute('id', 'toasts'); document.body.appendChild(toasts);
+const AP = {{
+  esc: s => String(s), t: (k, v) => k === 'pub.allDone.other' ? 'prima la {{first}}' : k, toast: () => {{}}, safeUrl: u => u,
+  i18n: {{add: () => {{}}, locale: () => 'ro'}}, on: () => {{}}, registerView: () => true, registerSettingsPanel: () => true,
+  api: (path) => path.indexOf('/publish/destinations') === 0 ? Promise.resolve({{destinations: [{{id: 'meta:1', platform: 'meta', usable: true}}]}})
+    : path === '/publish/specs' ? Promise.resolve({{networks: {{}}, labels: {{}}}})
+    : Promise.resolve({{group_id: 'g', posts: [{{}}, {{}}], summary: {{count: 2, networks: {{}}, first: '2031-05-04T12:00:00+00:00'}}}}),
+}};
+global.window = {{AdPilot: AP, location: {{origin: 'https://app.test', search: '', pathname: '/app', hash: '', href: ''}},
+  history: {{replaceState: () => {{}}}}, innerWidth: 1200, crypto: require('crypto').webcrypto}};
+require({json.dumps(str(EXT))});
+window.AdPilotPublish.publishAll({{brand: {{slug: 'acme'}}, variants: [{{platform: 'meta', ad_copy: {{headline: 'H'}}}}]}}).then(() => {{
+  process.stdout.write(JSON.stringify({{text: toasts.querySelectorAll('.appub-toast')[0].textContent}}));
+}});
+"""
+    res = _node(tmp_path, script)
+    assert "mai 2031" in res["text"], res["text"]
+    assert "May" not in res["text"]
