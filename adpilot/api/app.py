@@ -1228,6 +1228,8 @@ def generate(req: GenerateRequest, request: Request):
                               platform=platform, objective=objective, ad_copy=c)
                 made_ai = False
                 raw, prompt, img_meta = None, "", {}
+                cplist = _pl.for_concept(plist, platform, concept.get("format"), limit=max_pl,
+                                         explicit=bool(req.placements) or bool(_explicit_formats))
                 # don't spend an AI image on a blocked creative — show it, flagged.
                 if providers and ai_budget > 0 and not blocked:
                     # the director's bespoke scene; text is never baked into the photo
@@ -1235,7 +1237,7 @@ def generate(req: GenerateRequest, request: Request):
                     errs = []
                     for prov in providers:                # try each engine; first success wins
                         try:
-                            mw, mh = _pl.best_master_aspect([p.aspect for p in plist], candidate_sizes(prov))
+                            mw, mh = _pl.best_master_aspect([p.aspect for p in cplist], candidate_sizes(prov))
                             raw = generate_with(prov, prompt, mw, mh, quality=img_quality)
                             if raw:
                                 c.extra["image_source"] = prov.name
@@ -1268,7 +1270,7 @@ def generate(req: GenerateRequest, request: Request):
                         b, c, concept_id=cid, language=lang, link=link, background_id=bg_id,
                         logo_id=_logo["id"], prompt=prompt if bg_id else "",
                         provider=img_meta.get("provider", "") if bg_id else "")
-                    rendered = _rp.render_placements(concept_obj, plist, acct["id"])
+                    rendered = _rp.render_placements(concept_obj, cplist, acct["id"])
                     primary = rendered[0]
                     c.extra["image"] = _rp.data_uri(primary["png"])
                     c.extra["image_id"], c.extra["image_url"] = primary["image_id"], primary["image_url"]

@@ -147,3 +147,27 @@ def test_placements_catalogue(client):
     story = next(p for p in r["placements"] if p["key"] == "story")
     assert story["safe_zone"]["top"] > 0 and story["safe_zone"]["bottom"] > 0
     assert r["capabilities"]["engine"] == "pillow"
+
+
+def test_story_concepts_lead_with_the_vertical_creative(client, monkeypatch):
+    cust, _, _ = client
+    import adpilot.generate.director as director
+
+    real = director.direct_campaign
+
+    def story_first(*a, **k):
+        out = real(*a, **k)
+        for c in out:
+            c["format"] = "story"
+        return out
+
+    monkeypatch.setattr(director, "direct_campaign", story_first)
+    r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 1})
+    assert r.status_code == 200, r.text
+    ex = r.json()["variants"][0]["ad_copy"]["extra"]
+    assert ex["format"] == "story" and ex["placement"] == "story"
+    assert [c["placement"] for c in ex["creatives"]] == ["story", "square", "portrait"]
+    # an explicit choice is honoured as given
+    r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 1,
+                                     "placements": ["square"]})
+    assert [c["placement"] for c in r.json()["variants"][0]["ad_copy"]["extra"]["creatives"]] == ["square"]

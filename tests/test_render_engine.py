@@ -193,6 +193,22 @@ def test_platform_placements_use_spec_sizes():
     assert [p.key for p in P.for_request(Platform.meta, placements=["pin", "story"])] == ["pin", "story"]
 
 
+
+def test_director_story_format_leads_with_the_vertical_placement():
+    from adpilot.models import Platform
+    from adpilot.render import placements as P
+
+    meta = P.for_request(Platform.meta)
+    assert [p.key for p in P.for_concept(meta, Platform.meta, "story")] == ["story", "square", "portrait"]
+    reel = P.for_concept(meta, Platform.meta, "short_video")
+    assert reel[0].key == "reel" and [p.key for p in reel].count("story") == 0
+    assert P.for_concept(meta, Platform.meta, "single_image") == meta
+    # the user's explicit choice wins; networks without a vertical size are unchanged
+    assert P.for_concept(meta, Platform.meta, "story", explicit=True) == meta
+    x = P.for_request(Platform.x)
+    assert P.for_concept(x, Platform.x, "story") == x
+    assert len(P.for_concept(meta, Platform.meta, "story", limit=2)) == 2
+
 def _intersects(a, b) -> bool:
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 

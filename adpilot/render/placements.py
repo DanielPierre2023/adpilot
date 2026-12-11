@@ -122,6 +122,28 @@ def for_request(platform: Platform, *, placements: Optional[Iterable[str]] = Non
     return out or [PLACEMENTS["portrait"]]
 
 
+def for_concept(base: list[Placement], platform: Platform, fmt: Optional[str], *,
+                explicit: bool = False, limit: int = 4) -> list[Placement]:
+    """Honour the director's per-concept format (ENG-05).
+
+    A concept the director chose as ``story`` (or ``short_video``, shown as a still)
+    leads with the platform's vertical 9:16 placement when the network has one, so the
+    primary creative is the vertical one. Explicit placements or formats chosen by the
+    user always win and are returned unchanged."""
+    if explicit or (fmt or "") not in ("story", "short_video"):
+        return list(base)
+    from ..platforms.specs import PLATFORM_SPECS
+
+    spec = PLATFORM_SPECS.get(platform)
+    if not spec or CreativeFormat.story not in spec.sizes:
+        return list(base)
+    vert = for_platform(platform, "reel" if fmt == "short_video" else "story")
+    if vert is None:
+        return list(base)
+    rest = [p for p in base if p.aspect >= 0.75]          # drop the other 9:16 duplicate
+    return ([vert] + rest)[:max(1, limit)]
+
+
 # --------------------------------------------------------------------------- #
 # Master image aspect: one AI background per concept, cropped to every placement
 # --------------------------------------------------------------------------- #
