@@ -232,7 +232,11 @@ class _AnthropicClient:
                    "Content-Type": "application/json"}
         payload: dict = {
             "model": model, "max_tokens": max_tokens,
-            "system": system + "\nRespond with valid JSON only, no prose.",
+            # one explicit cache breakpoint on the system prompt: it is stable per task and
+            # brand (brand memory leads it), so repeat calls read it from the prompt cache.
+            # Below the model's minimum cacheable length this is a silent no-op.
+            "system": [{"type": "text", "text": system + "\nRespond with valid JSON only, no prose.",
+                        "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": "user", "content": user}],
         }
         if _CLAUDE_NO_SAMPLING.match(model or ""):
