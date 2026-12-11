@@ -195,7 +195,7 @@ def refresh_variant(variant: dict, account_id: Optional[str]) -> dict:
     if not rec:
         return variant
     cp = rec.get("copy") or {}
-    for k in ("primary_text", "description", "cta"):
+    for k in ("headline", "primary_text", "description", "cta"):
         if cp.get(k):
             ac[k] = cp[k]
     if isinstance(cp.get("hashtags"), list):
