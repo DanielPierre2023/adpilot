@@ -593,6 +593,51 @@ def _detect_languages(soup: BeautifulSoup, html: str, base_url: str,
 
 
 # --------------------------------------------------------------------------- #
+# Heuristic value props (used when no LLM is reachable)
+# --------------------------------------------------------------------------- #
+# Section labels ("Why Verdana", "About us", "Our story") name a section; they are
+# not benefits and read as nonsense when they become an ad headline.
+_GENERIC_HEADING = re.compile(
+    r"^(why\b|about\b|our (story|team|mission|values|history|people)\b|contact\b|faqs?\b|"
+    r"frequently asked|testimonials?\b|reviews?\b|blog\b|news\b|latest\b|follow us|newsletter|"
+    r"get in touch|welcome\b|home\b|menu\b|shop\b$|products?\b$|services?\b$|features?\b$)", re.I)
+# Navigation entries that are site chrome, not something to advertise.
+_GENERIC_NAV = re.compile(
+    r"^(home|start|about( us)?|contact( us)?|blog|news|faqs?|help|support|log ?in|sign ?in|sign ?up|"
+    r"register|account|my account|cart|basket|checkout|search|menu|privacy.*|terms.*|cookies?.*|"
+    r"imprint|impressum|careers|jobs|our (story|team|mission))$", re.I)
+
+
+def _heuristic_value_props(soup, headings: list[str], tagline: str) -> list[str]:
+    """Benefits for the offline path: statement headings (not section labels, not the
+    tagline again) plus short benefit bullets from the page body."""
+    out: list[str] = []
+    seen = {(tagline or "").strip().lower()}
+
+    def add(t: str) -> None:
+        t = re.sub(r"\s+", " ", t or "").strip(" -•·–—")
+        if t and t.lower() not in seen:
+            seen.add(t.lower())
+            out.append(t)
+
+    for h in headings:
+        if not _GENERIC_HEADING.match(h):
+            add(h)
+    for li in soup.find_all("li"):
+        if li.find_parent(["nav", "footer", "header"]) is not None or li.find(["ul", "ol"]):
+            continue
+        t = li.get_text(" ", strip=True)
+        a = li.find("a")
+        if a is not None and a.get_text(" ", strip=True) == t:
+            continue                                     # a link list, not a benefit
+        if 8 <= len(t) <= 90 and 2 <= len(t.split()) <= 14:
+            add(t)
+        if len(out) >= 6:
+            break
+    return out[:6]
+
+
+# --------------------------------------------------------------------------- #
 # Main entry point
 # --------------------------------------------------------------------------- #
 def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
@@ -623,13 +668,13 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
     # --- headings -> value props / products ------------------------------- #
     headings = [h.get_text(" ", strip=True) for h in soup.find_all(["h1", "h2"])]
     headings = [h for h in headings if 6 <= len(h) <= 90][:12]
-    value_props = headings[:6]
+    value_props = _heuristic_value_props(soup, headings, tagline)
 
     nav_labels = []
     for nav in soup.find_all("nav"):
         for a in nav.find_all("a"):
             t = a.get_text(" ", strip=True)
-            if t and 2 <= len(t) <= 24:
+            if t and 2 <= len(t) <= 24 and not _GENERIC_NAV.match(t):
                 nav_labels.append(t)
     products = list(dict.fromkeys(nav_labels))[:8]
 
