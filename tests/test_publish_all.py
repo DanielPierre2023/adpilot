@@ -186,3 +186,96 @@ def test_specs_and_destinations_carry_registry_badges(env):
     dests = {d["platform"]: d for d in owner.get("/publish/destinations").json()["destinations"]}
     assert dests["linkedin"]["network_short"] == "LI" and dests["meta"]["network_short"] == "FB"
     assert dests["instagram"]["network_short"] == "IG"
+
+
+# --------------------------------------------------------------------------- #
+# Undo races (review regressions)
+# --------------------------------------------------------------------------- #
+def test_undo_never_deletes_a_post_a_runner_has_already_claimed(env):
+    """Regression: Undo read `scheduled`, then deleted the record while a runner that
+    had just claimed it went on to publish it (and re-created the record as posted).
+    Undo now takes the same claim first; a post the runner owns is kept and reported."""
+    from adpilot.publish import scheduler
+
+    app, admin, owner, aid = env
+    _brand(owner, "acme")
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:2]}).json()
+    racing, other = out["posts"]
+    # a runner claimed the first post (its claim counter is taken) but has not saved
+    # `publishing` yet: the record still reads `scheduled`
+    rec = scheduler.get_post(racing["id"], aid)
+    assert scheduler._claim(rec) is not None and scheduler.get_post(racing["id"], aid)["status"] == "scheduled"
+    r = owner.delete(f"/publish/groups/{out['group_id']}").json()
+    assert r["canceled"] == 1 and r["kept"] == [{"id": racing["id"], "status": "scheduled"}]
+    assert scheduler.get_post(racing["id"], aid) is not None        # left to its runner
+    assert scheduler.get_post(other["id"], aid) is None
+    # and a runner that read the post just before Undo can no longer claim it
+    out2 = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:1]}).json()
+    seen = scheduler.get_post(out2["posts"][0]["id"], aid)
+    assert owner.delete(f"/publish/groups/{out2['group_id']}").json()["canceled"] == 1
+    assert scheduler._claim(seen) is None
+
+
+def test_undo_keeps_a_facebook_scheduled_post_that_facebook_would_not_delete(env, monkeypatch):
+    """Regression: a post handed to Facebook's scheduler was dropped locally even when
+    the remote delete failed, so Undo said "cancelled" while Facebook still published
+    it. It is now kept and reported; one Facebook deleted is cancelled."""
+    from adpilot.api import routes_publish
+    from adpilot.publish import scheduler
+
+    app, admin, owner, aid = env
+    _brand(owner, "acme")
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:2]}).json()
+    a, b = (scheduler.get_post(p["id"], aid) for p in out["posts"])
+    for p, rid in ((a, "fb_1"), (b, "fb_2")):
+        scheduler.save_post({**p, "status": "scheduled_remote", "remote_id": rid, "native": True})
+    calls = []
+
+    def fake_cancel(p, aid_, force=False):
+        calls.append((p["remote_id"], force))
+        if p["remote_id"] == "fb_1":
+            return {"remote_deleted": False, "note": "the network refused to delete it"}
+        return {"remote_deleted": True}
+
+    monkeypatch.setattr(routes_publish, "_cancel_remote", fake_cancel)
+    r = owner.delete(f"/publish/groups/{out['group_id']}").json()
+    assert sorted(calls) == [("fb_1", True), ("fb_2", True)]
+    assert r["canceled"] == 1 and r["kept"] == [{"id": a["id"], "status": "scheduled_remote"}]
+    assert r["notes"] == ["the network refused to delete it"]
+    assert scheduler.get_post(a["id"], aid)["status"] == "scheduled_remote"
+    assert scheduler.get_post(b["id"], aid) is None
+
+
+def test_undo_also_cancels_failed_posts_of_the_batch(env):
+    from adpilot.publish import scheduler
+
+    app, admin, owner, aid = env
+    _brand(owner, "acme")
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:2]}).json()
+    p = scheduler.get_post(out["posts"][0]["id"], aid)
+    scheduler.save_post({**p, "status": "failed", "error": "x"})
+    r = owner.delete(f"/publish/groups/{out['group_id']}").json()
+    assert r["canceled"] == 2 and r["kept"] == []
+    assert owner.get("/publish/posts").json()["posts"] == []
+
+
+def test_retrying_a_post_that_already_holds_its_reservation_needs_no_extra_room(env):
+    """Regression: retrying a `retrying` post (already counted as committed) asked the
+    plan for one more publish, so at the cap it was refused with 402."""
+    from adpilot.publish import scheduler
+
+    app, admin, owner, aid = env
+    _brand(owner, "acme")                                 # free plan: 3 publishes
+    _connect_more(aid)
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()}).json()
+    assert out["summary"]["count"] == 3 and scheduler.committed_publishes(aid) == 3
+    p = scheduler.get_post(out["posts"][0]["id"], aid)
+    scheduler.save_post({**p, "status": "retrying", "attempts": 1})
+    r = owner.post(f"/publish/posts/{p['id']}/retry")
+    assert r.status_code == 200, r.text
+    assert scheduler.committed_publishes(aid) == 3
+    # a failed one does need room again: at the cap it is refused
+    q = scheduler.get_post(out["posts"][1]["id"], aid)
+    scheduler.save_post({**q, "status": "failed"})
+    assert scheduler.committed_publishes(aid) == 2
+    assert owner.post(f"/publish/posts/{q['id']}/retry").status_code == 200    # 3rd slot is free again

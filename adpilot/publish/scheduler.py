@@ -407,6 +407,14 @@ def _claim(rec: dict) -> Optional[dict]:
     return cur
 
 
+def take_for_cancel(rec: dict) -> Optional[dict]:
+    """Take a queued post away from the runner before cancelling it: the same claim
+    ``process_post`` makes, so a runner that read the post at the same moment loses it
+    (and one that already owns it wins here: None, the post is on its way). Returns
+    the current record when the caller may delete it."""
+    return _claim(rec)
+
+
 def _finish(rec: dict, **changes) -> dict:
     return save_post({**rec, **changes, "lease_until": None})
 

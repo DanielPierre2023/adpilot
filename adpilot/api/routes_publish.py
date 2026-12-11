@@ -566,8 +566,11 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
 def publish_group_cancel(group_id: str, _p=Depends(require_perm("campaigns.manage")),
                          user=Depends(current_user), aid=Depends(current_account_id)):
     """Undo a batch: cancel every post of the group that has not gone live (queued,
-    held for approval, or handed to Facebook's scheduler). Their reserved publishes
-    are released. Posts already published are kept and reported."""
+    held for approval, failed, or handed to Facebook's scheduler and deleted there).
+    Their reserved publishes are released. A queued post is claimed before it is
+    deleted, so a runner sending it at the same moment can't publish a cancelled post.
+    Posts already live, being sent right now, or that Facebook would not delete are
+    kept and reported in ``kept``."""
     from .. import approvals as _approvals
     from .. import clients as _clients
     from ..store import get_store
@@ -589,17 +592,39 @@ def publish_group_cancel(group_id: str, _p=Depends(require_perm("campaigns.manag
         except Exception as e:                      # already decided: handle the posts one by one
             _log.info("approval %s not cancelled on undo: %s", apid, type(e).__name__)
     for p in rows:
-        cur = _sched.get_post(p["id"], aid) or p
+        cur = _sched.get_post(p["id"], aid)
+        if cur is None:
+            continue
         st = cur.get("status")
-        if st in _sched.COMMITTED or st in ("canceled", "scheduled_remote"):
-            if st == "scheduled_remote":
-                r = _cancel_remote(cur, aid, force=True)
+        if st in _sched.QUEUED:
+            # claim it first: a runner that picked it up at the same moment either
+            # loses it to us, or already owns it and it is on its way (kept)
+            owned = _sched.take_for_cancel(cur)
+            if owned is None:
+                now = _sched.get_post(cur["id"], aid) or cur
+                kept.append({"id": cur["id"], "status": now.get("status")})
+                continue
+            cur = owned
+        elif st == "scheduled_remote":
+            # Facebook holds it: only a post Facebook really deleted is cancelled; one
+            # it kept would still go live, so it is reported, never silently dropped
+            r = _cancel_remote(cur, aid, force=True)
+            if not r.get("remote_deleted"):
                 if r.get("note"):
                     notes.append(r["note"])
-            _sched.delete_post(cur["id"], aid)
-            canceled.append(cur["id"])
-        else:
-            kept.append({"id": cur["id"], "status": st})
+                kept.append({"id": cur["id"], "status": st})
+                continue
+        elif st not in (_sched.HELD, "canceled", "failed", "needs_reconnect"):
+            kept.append({"id": cur["id"], "status": st})       # live, or being sent now
+            continue
+        if not _sched.delete_post(cur["id"], aid):
+            try:                                   # never left claimed and queued
+                _sched.save_post({**cur, "status": "canceled"})
+            except Exception as e:
+                _log.warning("post %s could not be cancelled: %s", cur.get("id"), type(e).__name__)
+                kept.append({"id": cur["id"], "status": st})
+                continue
+        canceled.append(cur["id"])
     return {"ok": True, "group_id": group_id, "canceled": len(canceled), "kept": kept, "notes": notes}
 
 
@@ -738,7 +763,8 @@ def publish_retry(pid: str, _p=Depends(require_perm("campaigns.manage")), user=D
         raise _bad(404, "unknown post", "unknown_post")
     if p.get("status") not in ("failed", "needs_reconnect", "retrying"):
         raise _bad(409, f"a {p.get('status')} post can't be retried", "not_retryable")
-    _reserve_check(aid, [], n=1)        # it re-enters the queue: one more committed publish
+    if p.get("status") not in _sched.COMMITTED:  # a retrying post already holds its reservation
+        _reserve_check(aid, [], n=1)        # it re-enters the queue: one more committed publish
     p = _sched.reset_for_retry(p)
     if _sched.is_due(p):
         try:
