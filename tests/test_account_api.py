@@ -53,11 +53,16 @@ def test_set_provider(monkeypatch, tmp_path):
     assert c.post("/account/providers", json={"media": "audio", "engine": "x"}).status_code == 400
 
 
-def test_set_plan(monkeypatch, tmp_path):
+def test_set_plan_requires_checkout(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    a = c.post("/account/plan", json={"plan": "pro"}).json()
+    for plan in ("pro", "owner", "enterprise"):
+        r = c.post("/account/plan", json={"plan": plan})
+        assert r.status_code == 402 and r.json() == {"detail": "use checkout", "checkout": True}
+    assert c.get("/account").json()["plan"] == "owner"        # unchanged
+    from adpilot import accounts
+
+    a = accounts.public(accounts.set_plan("default", "pro"))   # the server-side lever still works
     assert a["plan"] == "pro" and a["credits"]["remaining"] == 1000
-    assert c.post("/account/plan", json={"plan": "enterprise"}).status_code == 400
 
 
 def test_byo_key_write_only(monkeypatch, tmp_path):
@@ -68,11 +73,14 @@ def test_byo_key_write_only(monkeypatch, tmp_path):
     assert "i1" not in c.delete("/account/keys/i1").json()["keys_set"]
 
 
-def test_topup_credits(monkeypatch, tmp_path):
+def test_topup_requires_checkout(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    u = c.post("/account/topup", json={"credits": 500}).json()
-    assert u["purchased"] == 500
-    assert c.post("/account/topup", json={"credits": 0}).status_code == 400
+    r = c.post("/account/topup", json={"credits": 500})
+    assert r.status_code == 402 and r.json()["checkout"] is True
+    from adpilot import accounts
+
+    assert accounts.usage("default")["purchased"] == 0
+    assert accounts.topup("default", 500)["purchased"] == 500   # server-side lever
 
 
 # --------------------------------------------------------------------------- #
@@ -93,11 +101,13 @@ def test_generate_meters_credits(monkeypatch, tmp_path):
 def test_video_blocked_on_trial(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     _brand(c)
-    c.post("/account/plan", json={"plan": "trial"})           # force the workspace onto trial
+    from adpilot import accounts
+
+    accounts.set_plan("default", "trial")                     # force the workspace onto trial
     r = c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15})
     assert r.status_code == 402 and "trial" in r.json()["detail"].lower()
     # back on a paid plan, video works
-    c.post("/account/plan", json={"plan": "starter"})
+    accounts.set_plan("default", "starter")
     assert c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15}).status_code == 200
 
 

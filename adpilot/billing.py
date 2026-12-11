@@ -51,6 +51,13 @@ PLANS: dict[str, dict] = {
     "owner":   {"name": "Owner",   "price_net_eur": 0.0,   "credits": -1,   "brands": -1, "seats": -1, "video": True},
 }
 DEFAULT_PLAN = "trial"           # a new signup starts on the trial
+# Plans a customer can buy (through checkout). "trial" is the signup default and
+# "owner" is the house workspace: neither is ever accepted from a customer path.
+PURCHASABLE_PLANS: tuple[str, ...] = ("starter", "growth", "pro", "scale")
+
+
+def is_purchasable(plan: str) -> bool:
+    return plan in PURCHASABLE_PLANS
 
 
 # --- credits an operation consumes -------------------------------------- #
@@ -107,5 +114,6 @@ def plans() -> list[dict]:
             "videos": (p["credits"] // VIDEO_CREDITS) if p["credits"] >= 0 else -1,
             "brands": p["brands"], "seats": p["seats"], "video": p["video"],
             "margin_at_full_use": plan_margin(key),
+            "purchasable": is_purchasable(key),
         })
     return out

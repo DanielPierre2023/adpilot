@@ -105,6 +105,38 @@ def _required_role(method: str, path: str) -> str:
     return "viewer"
 
 
+import re as _re
+
+# Paid / mutating work that an inactive subscription (canceled, past-due beyond the
+# grace period, or on admin hold) may not start. Checked for every non-platform-admin.
+_PAID_EXACT = {"/generate", "/video", "/publish", "/brands/extract", "/brands/extract-business",
+               "/media/upload"}
+_PAID_BRAND_SUB = _re.compile(r"^/brands/[^/]+/(map|business|analyze-link|languages)$")
+
+
+def _is_paid_route(method: str, path: str) -> bool:
+    if method != "POST":
+        return False
+    return path in _PAID_EXACT or path.startswith("/autopilot/") or bool(_PAID_BRAND_SUB.match(path))
+
+
+async def _check_account_active(user: dict):
+    """None when the user's account may proceed, else the JSON refusal."""
+    from starlette.concurrency import run_in_threadpool
+    from .. import accounts as _accounts
+
+    try:
+        acct = await run_in_threadpool(_accounts.get_or_create, _accounts.current_account_id(user))
+        _accounts.assert_active(acct)
+    except _accounts.AccountInactive as e:
+        return JSONResponse({"detail": e.detail, "code": "account_inactive"}, status_code=e.status_code)
+    except _accounts.AccountStoreError as e:
+        _log.error("account check failed: %s", e)
+        return JSONResponse({"detail": "the service is temporarily unavailable — please try again shortly",
+                             "code": "store_unavailable"}, status_code=503)
+    return None
+
+
 @app.middleware("http")
 async def _auth_guard(request: Request, call_next):
     path, method = request.url.path, request.method
@@ -175,6 +207,10 @@ async def _auth_guard(request: Request, call_next):
     request.state.user = user
     from .. import accounts as _accounts
     request_ctx.set_account(_accounts.current_account_id(user))   # scope content to this tenant
+    if _is_paid_route(method, path) and not is_platform_admin(user):
+        refusal = await _check_account_active(user)
+        if refusal is not None:
+            return refusal
     return await call_next(request)
 
 
@@ -224,6 +260,17 @@ def _request_is_https(request: Request) -> bool:
     return (_os.environ.get("ADPILOT_PUBLIC_ORIGIN", "") or "").strip().lower().startswith("https://")
 
 
+from ..accounts import AccountStoreError as _AccountStoreError  # noqa: E402
+
+
+@app.exception_handler(_AccountStoreError)
+async def _account_store_error(request: Request, exc: Exception):
+    """A subscription read/write failed: answer 503 — never fall back to a blank record."""
+    _log.error("account store error on %s: %s", request.url.path, exc)
+    return JSONResponse({"detail": "the service is temporarily unavailable — please try again shortly",
+                         "code": "store_unavailable"}, status_code=503)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "version": __version__}
@@ -252,20 +299,10 @@ def readyz():
 # --------------------------------------------------------------------------- #
 # Auth endpoints (login / signup / session / team management)
 # --------------------------------------------------------------------------- #
-def _require_billing_auth(request: Request) -> None:
-    """Granting plan/credits must come from the billing backend (Stripe webhook),
-    not a customer self-serving. When ADPILOT_BILLING_SECRET is set, the caller must
-    present it in X-Billing-Secret; when it is unset (dev / single workspace) the
-    owner role gate is the only control. Set it before opening public signups."""
-    import hmac as _hmac
-    import os as _os
-
-    want = _os.environ.get("ADPILOT_BILLING_SECRET", "").strip()
-    if not want:
-        return
-    got = (request.headers.get("x-billing-secret") or "").strip()
-    if not got or not _hmac.compare_digest(got, want):
-        raise HTTPException(403, "plan/credit changes must come from the billing provider")
+def _checkout_required() -> JSONResponse:
+    """Plans and credits are granted by the billing provider after payment (checkout),
+    never by a customer request. The admin console keeps its own override routes."""
+    return JSONResponse({"detail": "use checkout", "checkout": True}, status_code=402)
 
 
 def _client_ip(request: Request) -> str:
@@ -1540,33 +1577,16 @@ def account_delete_key(provider: str, request: Request):
 
 @app.post("/account/plan")
 def account_set_plan(payload: dict, request: Request):
-    """Move the account to a plan (trial/starter/growth/pro/scale). Resets the
-    included credit allowance and video access to that plan."""
-    from .. import accounts, billing
-
-    _require_billing_auth(request)
-    plan = (payload or {}).get("plan")
-    if plan not in billing.PLANS:
-        raise HTTPException(400, f"unknown plan '{plan}'")
-    aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return _alias_account(accounts.public(accounts.set_plan(aid, plan)))
+    """Customers change plan through checkout only: this always answers 402
+    {"detail": "use checkout", "checkout": true}. Admins use /admin/api/accounts/{id}/plan."""
+    return _checkout_required()
 
 
 @app.post("/account/topup")
 def account_topup(payload: dict, request: Request):
-    """Credit purchased credits to the balance. Payment is handled by the billing
-    provider (Stripe) — this records the credits once paid. Body: {"credits": 1000}."""
-    from .. import accounts
-
-    _require_billing_auth(request)
-    try:
-        credits = int((payload or {}).get("credits", (payload or {}).get("tokens")))
-    except (TypeError, ValueError):
-        raise HTTPException(400, "credits must be an integer")
-    if credits <= 0:
-        raise HTTPException(400, "credits must be positive")
-    aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return _alias_account(accounts.topup(aid, credits))
+    """Customers buy credits through checkout only: this always answers 402.
+    Admins grant credits with /admin/api/accounts/{id}/tokens."""
+    return _checkout_required()
 
 
 # --------------------------------------------------------------------------- #
@@ -1934,7 +1954,10 @@ def admin_accounts(request: Request):
         out.append({
             "id": aid, "name": t.get("name"), "created_at": t.get("created_at"),
             "owner": {"id": owner.get("id"), "email": owner.get("email"), "name": owner.get("name")},
-            "plan": sub.get("plan"), "status": sub.get("status"),
+            "plan": sub.get("plan"),
+            # the console shows an admin hold as "blocked"; billing_status is the real one
+            "status": "blocked" if sub.get("adminHold") else sub.get("status"),
+            "billing_status": sub.get("status"), "on_hold": bool(sub.get("adminHold")),
             "discount_pct": sub.get("discountPct") or 0,
             "members": len(list_users(account_id=aid)),
             "credits": {"included": u["included"], "purchased": u["purchased"], "used": u["used"],
@@ -1979,8 +2002,8 @@ def admin_set_status(aid: str, payload: dict, request: Request):
     from .. import accounts as _acc
 
     status = ((payload or {}).get("status") or "").strip().lower()
-    if status not in ("active", "blocked", "canceled", "trial"):
-        raise HTTPException(400, "status must be active, blocked, canceled or trial")
+    if status not in ("active", "blocked", "canceled", "trial", "past_due"):
+        raise HTTPException(400, "status must be active, blocked, canceled, trial or past_due")
     if not _acc.get_tenant(aid):
         raise HTTPException(404, "account not found")
     return {"ok": True, "account": _acc.public(_acc.set_status(aid, status))}

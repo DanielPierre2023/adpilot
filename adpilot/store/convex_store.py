@@ -347,6 +347,8 @@ class ConvexStore(Store):
             "stripeCustomerId": row.get("stripeCustomerId"),
             "currentPeriodEnd": row.get("currentPeriodEnd"),
             "discountPct": row.get("discountPct"),
+            "adminHold": bool(row.get("adminHold")),
+            "pastDueSince": row.get("pastDueSince"),
             "created_at": row.get("createdAt"),
             "updated_at": row.get("updatedAt"),
         }
@@ -358,10 +360,12 @@ class ConvexStore(Store):
             "plan": rec.get("plan") or "trial",
             "status": rec.get("status") or "trial",
             "credits": rec.get("credits") or {},
+            "adminHold": bool(rec.get("adminHold")),   # always sent: patch must be able to clear it
             "createdAt": rec.get("created_at") or "",
         }
         for k_py, k_cx in (("providers", "providers"), ("stripeCustomerId", "stripeCustomerId"),
                            ("currentPeriodEnd", "currentPeriodEnd"), ("discountPct", "discountPct"),
+                           ("pastDueSince", "pastDueSince"),
                            ("updated_at", "updatedAt")):
             if rec.get(k_py) is not None:
                 args[k_cx] = rec[k_py]

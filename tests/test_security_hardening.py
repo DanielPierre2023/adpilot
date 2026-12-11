@@ -41,21 +41,20 @@ def test_csrf_allows_same_origin_and_no_origin(monkeypatch, tmp_path):
 
 
 # --------------------------------------------------------------------------- #
-# Billing gate — plan/top-up need the billing secret when it's configured
+# Billing gate — customers never grant themselves a plan or credits
 # --------------------------------------------------------------------------- #
-def test_billing_gate_enforced_when_secret_set(monkeypatch, tmp_path):
+def test_customer_plan_and_topup_always_need_checkout(monkeypatch, tmp_path):
     monkeypatch.setenv("ADPILOT_BILLING_SECRET", "whsec")
     c = _client(monkeypatch, tmp_path)
-    assert c.post("/account/plan", json={"plan": "pro"}).status_code == 403
-    assert c.post("/account/topup", json={"credits": 100}).status_code == 403
-    ok = c.post("/account/plan", json={"plan": "pro"}, headers={"x-billing-secret": "whsec"})
-    assert ok.status_code == 200 and ok.json()["plan"] == "pro"
+    for hdrs in ({}, {"x-billing-secret": "whsec"}):
+        assert c.post("/account/plan", json={"plan": "pro"}, headers=hdrs).status_code == 402
+        assert c.post("/account/topup", json={"credits": 100}, headers=hdrs).status_code == 402
 
 
-def test_billing_open_in_dev_when_secret_unset(monkeypatch, tmp_path):
+def test_billing_closed_in_dev_when_secret_unset(monkeypatch, tmp_path):
     monkeypatch.delenv("ADPILOT_BILLING_SECRET", raising=False)
     c = _client(monkeypatch, tmp_path)
-    assert c.post("/account/topup", json={"credits": 100}).status_code == 200
+    assert c.post("/account/topup", json={"credits": 100}).status_code == 402
 
 
 # --------------------------------------------------------------------------- #

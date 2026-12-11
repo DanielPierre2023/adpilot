@@ -46,6 +46,8 @@ export default defineSchema({
     stripeCustomerId: v.optional(v.string()),
     currentPeriodEnd: v.optional(v.string()),
     discountPct: v.optional(v.number()),    // admin-granted discount (0–100)
+    adminHold: v.optional(v.boolean()),     // admin block, independent of the billing status
+    pastDueSince: v.optional(v.string()),   // when status became past_due (grace period)
     createdAt: v.string(),
     updatedAt: v.optional(v.string()),
   }).index("by_account", ["accountId"]),

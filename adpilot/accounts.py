@@ -15,6 +15,7 @@ no subscription — they oversee everyone else's.
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from datetime import datetime, timezone
@@ -22,6 +23,7 @@ from typing import Optional
 
 from . import billing
 
+_log = logging.getLogger("adpilot.accounts")
 DEFAULT_ACCOUNT = "default"
 # Serialises read-modify-write on an account so concurrent requests can't lose an
 # update (two /generate calls both reading used=10 and both writing 11). Process-local.
@@ -105,6 +107,9 @@ def _sub_to_record(sub: Optional[dict]) -> Optional[dict]:
         "providers": sub.get("providers") or {},
         "credits": sub.get("credits") or {"included": 0, "purchased": 0, "used": 0},
         "discountPct": sub.get("discountPct"),
+        "adminHold": bool(sub.get("adminHold")),
+        "pastDueSince": sub.get("pastDueSince"),
+        "currentPeriodEnd": sub.get("currentPeriodEnd"),
         "created_at": sub.get("created_at"),
     }
 
@@ -117,16 +122,38 @@ def _record_to_sub(rec: dict) -> dict:
         "credits": rec.get("credits") or {"included": 0, "purchased": 0, "used": 0},
         "providers": rec.get("providers") or {},
         "discountPct": rec.get("discountPct"),
+        "adminHold": bool(rec.get("adminHold")),
+        "pastDueSince": rec.get("pastDueSince"),
+        "currentPeriodEnd": rec.get("currentPeriodEnd"),
         "created_at": rec.get("created_at") or _now_iso(),
         "updated_at": _now_iso(),
     }
 
 
+class AccountStoreError(RuntimeError):
+    """The subscription store could not be read or written. Never treated as "no
+    account": callers must not create or overwrite a record on this error (the API
+    answers 503)."""
+
+
+class AccountInactive(Exception):
+    """The account may not use paid / mutating features right now."""
+
+    def __init__(self, detail: str, status_code: int = 402):
+        super().__init__(detail)
+        self.detail = detail
+        self.status_code = status_code
+
+
 def _read_account(aid: str) -> Optional[dict]:
+    """The account's subscription record; None ONLY when it doesn't exist. A store
+    failure raises AccountStoreError (it must never look like "not found", or a blank
+    trial record would be written over the real one)."""
     try:
-        return _sub_to_record(_store().get_subscription(_norm(aid)))
-    except Exception:
-        return None
+        sub = _store().get_subscription(_norm(aid))
+    except Exception as e:
+        raise AccountStoreError(f"subscription read failed for {_norm(aid)!r}: {type(e).__name__}") from e
+    return _sub_to_record(sub)
 
 
 def get_account(aid: str) -> Optional[dict]:
@@ -140,7 +167,10 @@ def save_account(rec: dict) -> dict:
     rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
     rec.setdefault("providers", {})
     rec.setdefault("status", "active")
-    _store().save_subscription(_record_to_sub(rec))
+    try:
+        _store().save_subscription(_record_to_sub(rec))
+    except Exception as e:
+        raise AccountStoreError(f"subscription write failed for {rec['id']!r}: {type(e).__name__}") from e
     return rec
 
 
@@ -160,7 +190,9 @@ def _apply(aid: str, mutate) -> dict:
     """Atomic read-modify-write of one subscription. Holds the process lock and reads
     straight from the store so concurrent mutations can't clobber one another."""
     with _LOCK:
-        rec = _read_account(aid) or _blank(aid)
+        rec = _read_account(aid)          # raises AccountStoreError on a store failure
+        if rec is None:
+            rec = _blank(aid)             # genuinely new account
         mutate(rec)
         return save_account(rec)
 
@@ -178,7 +210,10 @@ def set_plan(aid: str, plan: str) -> dict:
 
     def _m(rec: dict) -> None:
         rec["plan"] = plan
-        rec["status"] = "trial" if plan == "trial" else "active"
+        # Only move between the trial and active states. A canceled / past-due status
+        # and the admin hold are separate decisions a plan change never clears.
+        if (rec.get("status") or "active") in ("trial", "trialing", "active"):
+            rec["status"] = "trial" if plan == "trial" else "active"
         rec.setdefault("credits", {"included": 0, "purchased": 0, "used": 0})
         rec["credits"]["included"] = spec["credits"]
 
@@ -186,8 +221,77 @@ def set_plan(aid: str, plan: str) -> dict:
 
 
 def set_status(aid: str, status: str) -> dict:
-    """Admin lever: block / unblock / cancel / renew a subscription."""
-    return _apply(aid, lambda rec: rec.__setitem__("status", status))
+    """Admin lever: block / unblock / cancel / renew a subscription.
+
+    "blocked" sets the admin hold (a separate flag; the billing status is kept), and
+    "active"/"trial" lift it. "past_due" stamps when it started, for the grace period."""
+    status = (status or "").strip().lower()
+
+    def _m(rec: dict) -> None:
+        if status == "blocked":
+            rec["adminHold"] = True
+            return
+        if status in ("active", "trial", "trialing"):
+            rec["adminHold"] = False
+        if status == "past_due":
+            if rec.get("status") != "past_due" or not rec.get("pastDueSince"):
+                rec["pastDueSince"] = _now_iso()
+        else:
+            rec["pastDueSince"] = None
+        rec["status"] = status
+
+    return _apply(aid, _m)
+
+
+def set_admin_hold(aid: str, hold: bool) -> dict:
+    return _apply(aid, lambda rec: rec.__setitem__("adminHold", bool(hold)))
+
+
+ACTIVE_STATUSES = ("active", "trialing", "trial")
+
+
+def _grace_days() -> float:
+    import os
+
+    try:
+        return max(0.0, float(os.environ.get("ADPILOT_PAST_DUE_GRACE_DAYS", "7")))
+    except ValueError:
+        return 7.0
+
+
+def _parse_iso(v) -> Optional[float]:
+    from datetime import datetime, timezone
+
+    if not v:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+
+
+def assert_active(account: Optional[dict]) -> None:
+    """Raise AccountInactive unless the account may use paid / mutating features:
+    status active / trialing (trial), or past_due still inside the grace period
+    (ADPILOT_PAST_DUE_GRACE_DAYS, default 7) — and no admin hold."""
+    import time as _time
+
+    if not account:
+        raise AccountInactive("no subscription for this account", 402)
+    if account.get("adminHold"):
+        raise AccountInactive("this account is on hold — contact support", 403)
+    status = (account.get("status") or "").strip().lower()
+    if status in ACTIVE_STATUSES:
+        return
+    if status == "past_due":
+        since = _parse_iso(account.get("pastDueSince"))
+        if since is not None and _time.time() - since <= _grace_days() * 86400:
+            return
+        raise AccountInactive("payment is past due — update your billing details to continue", 402)
+    raise AccountInactive(f"this subscription is {status or 'inactive'} — renew it to continue", 402)
 
 
 def set_discount(aid: str, pct: int) -> dict:
@@ -218,7 +322,7 @@ def video_allowed(account: Optional[dict]) -> bool:
     """Whether this account may generate video (the trial may not)."""
     if not account:
         return True
-    if (account or {}).get("status") in ("blocked", "canceled"):
+    if (account or {}).get("status") in ("blocked", "canceled") or (account or {}).get("adminHold"):
         return False
     return _video_allowed((account or {}).get("plan"))
 
@@ -295,9 +399,12 @@ def meter(aid: str, credits: int, note: str = "") -> dict:
 
     try:
         _apply(aid, _m)
-    except Exception:
-        pass
-    return usage(aid)
+    except Exception as e:  # keep the generation result, but make the miss visible
+        _log.error("credit metering failed for %s (%s credits, %s): %s", aid, credits, note, e)
+    try:
+        return usage(aid)
+    except AccountStoreError:
+        return {}
 
 
 def topup(aid: str, credits: int) -> dict:
@@ -345,6 +452,7 @@ def public(rec: Optional[dict]) -> Optional[dict]:
     return {
         "id": rec["id"], "name": tenant_name(rec["id"]), "plan": rec.get("plan"),
         "status": rec.get("status"),
+        "on_hold": bool(rec.get("adminHold")),
         "video_allowed": u["video_allowed"],
         "providers": {"image": provider_for(rec, "image"), "video": provider_for(rec, "video")},
         "keys_set": sorted(_keys(rec).keys()),
