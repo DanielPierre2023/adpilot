@@ -246,3 +246,29 @@ def test_maintenance_and_readyz_need_the_cron_secret(app, monkeypatch):
     body = r.json()
     assert "backend_key_configured" in body and "ready" in body
     assert "s3cret" not in r.text
+
+
+def test_retention_reaches_old_media_behind_newer_media_of_other_tenants(app, monkeypatch):
+    """Lists are newest-first and capped: old media of one tenant must not stay
+    forever because other tenants have more recent media than the cap."""
+    import adpilot.store.records as recmod
+    from adpilot import gallery, gdpr
+    from adpilot.store import get_store
+
+    _tenant(app, "admin@x.com")
+    _a, aid_a = _tenant(app, "a@a.com")
+    _b, aid_b = _tenant(app, "b@b.com")
+    s = get_store()
+    real_stamp = recmod.stamp
+    monkeypatch.setattr(recmod, "stamp", lambda d, r, a: {**real_stamp(d, r, a), "updatedAt": time.time() - 40 * 86400})
+    old, _ = gallery.save(PNG, account_id=aid_a)
+    monkeypatch.setattr(recmod, "stamp", real_stamp)
+    for i in range(5):                       # newer than the old one, more than the cap
+        s.put_record("media", f"{i:032x}", {"kind": "image", "bytes": 1}, aid_b)
+    monkeypatch.setattr(recmod, "MAX_LIMIT", 3)
+    monkeypatch.setenv("ADPILOT_MEDIA_RETENTION_DAYS", "30")
+    out = gdpr.run_retention()
+    assert out["media_deleted"] == 1, out
+    assert gallery.load_image(old) is None
+    assert s.get_record("media", old, aid_a) is None
+    assert len(s.list_records("media", aid_b, limit=3)) == 3      # the new ones stay

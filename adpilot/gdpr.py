@@ -31,7 +31,10 @@ the account id, who did it, when and how much was removed — no personal data.
 Retention (:func:`run_retention`)
 ---------------------------------
 Media older than ``ADPILOT_MEDIA_RETENTION_DAYS`` (default 0 = keep forever) is
-deleted, and expired one-time auth tokens and OAuth states are pruned. Run daily
+deleted, and expired one-time auth tokens and OAuth states are pruned. Each
+workspace's media is listed separately (lists are newest-first and capped at
+1000). Known limit: in a workspace that holds more than 1000 media items newer
+than an old one, that old item is not reached. Run daily
 by the scheduler (``POST /ops/maintenance/run``) and also registered as the job
 ``ops.retention``.
 """
@@ -324,6 +327,38 @@ def retention_days() -> int:
         return 0
 
 
+def _retention_candidates(s, cutoff: float) -> list[dict]:
+    """Media records older than ``cutoff``, oldest first. Record lists are
+    newest-first and capped, so one platform-wide list would only ever see the most
+    recent media and never reach the old ones; each workspace is listed on its own
+    as well (known limit in the module docstring)."""
+    rows: dict[tuple, dict] = {}
+
+    def take(batch):
+        for r in batch or []:
+            if isinstance(r, dict) and float(r.get("updatedAt") or 0) < cutoff:
+                rows[(r.get("accountId"), r.get("id"))] = r
+
+    try:
+        take(s.list_all_records("media", limit=1000))
+    except Exception as e:
+        _log.warning("retention: media listing failed: %s", type(e).__name__)
+    try:
+        from . import accounts
+        from .store.records import HOUSE
+
+        aids = {HOUSE} | {str(t.get("id") or "") for t in (accounts.list_tenants() or []) if isinstance(t, dict)}
+    except Exception as e:
+        aids = set()
+        _log.warning("retention: workspace listing failed: %s", type(e).__name__)
+    for aid in sorted(a for a in aids if a):
+        try:
+            take(s.list_records("media", aid, limit=1000))
+        except Exception as e:
+            _log.warning("retention: media listing failed for one workspace: %s", type(e).__name__)
+    return sorted(rows.values(), key=lambda r: float(r.get("updatedAt") or 0))
+
+
 def run_retention(limit: int = 500) -> dict:
     """Delete media past the retention period and prune expired auth tokens /
     OAuth states. Idempotent; bounded per run."""
@@ -335,12 +370,7 @@ def run_retention(limit: int = 500) -> dict:
     days = retention_days()
     if days:
         cutoff = time.time() - days * 86400
-        try:
-            rows = s.list_all_records("media", limit=1000)
-        except Exception as e:
-            rows = []
-            _log.warning("retention: media listing failed: %s", type(e).__name__)
-        old = [r for r in rows if float(r.get("updatedAt") or 0) < cutoff][:limit]
+        old = _retention_candidates(s, cutoff)[:limit]
         durable = []
         for r in old:
             mid = gallery.clean_id(r.get("id"))
