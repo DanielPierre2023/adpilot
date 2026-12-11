@@ -95,7 +95,8 @@ def test_pkce_connect_flow_stores_a_sealed_connection(app):
 
     conn = connections.get_connection("fakenet", me["accountId"])
     assert conn["token"] == "tok_SECRET" and conn["target"] == "acct-1"
-    raw = str(connections._store().get_record("connections", "fakenet", me["accountId"]))
+    raw = str(connections._store().list_records("connections", me["accountId"]))
+    assert "acct-1" in raw
     assert "tok_SECRET" not in raw and "ref_SECRET" not in raw            # sealed at rest
     # the same state can't be replayed
     r = owner.get(f"/connect/fakenet/callback?code=c0de&state={state}", follow_redirects=False)
@@ -137,7 +138,7 @@ def test_connect_needs_the_account_owner(app):
 
 
 def test_meta_connector_publish_and_auth_url(monkeypatch):
-    from adpilot.publish import oauth, publishers
+    from adpilot.publish import oauth
     from adpilot.publish.meta import META
 
     monkeypatch.setenv("META_GRAPH_VERSION", "v26.0")
@@ -146,11 +147,17 @@ def test_meta_connector_publish_and_auth_url(monkeypatch):
     q = parse_qs(urlparse(url).query)
     assert url.startswith("https://www.facebook.com/v26.0/dialog/oauth?")
     assert q["state"] == ["st4te"] and q["client_id"] == ["app1"] and "pages_manage_posts" in q["scope"][0]
-    sent = []
-    monkeypatch.setattr(publishers, "_http_post_form", lambda url, data, timeout=30: sent.append((url, data)) or {"id": "9_8"})
+    import time
+
+    from graph_fake import FakeGraph
+
+    fake = FakeGraph(monkeypatch).on("POST", "123/photos", {"id": "ph1", "post_id": "123_98"})
+    when = int(time.time()) + 3600
     res = META.publish(base.Target(id="123"), "tok", base.PostPayload(caption="hi", image_url="https://cdn.x/a.png",
-                                                                     scheduled_unix=2_000_000_000))
-    assert res.ok and res.remote_id == "9_8" and res.scheduled and res.permalink.endswith("9_8")
-    assert sent[0][0] == "https://graph.facebook.com/v26.0/123/photos"
-    assert sent[0][1]["published"] == "false" and sent[0][1]["url"] == "https://cdn.x/a.png"
+                                                                     scheduled_unix=when))
+    assert res.ok and res.remote_id == "123_98" and res.scheduled and res.permalink.endswith("123_98")
+    (method, path, sent), = fake.calls
+    assert path == "123/photos" and fake.paths() == ["123/photos"]
+    assert sent["published"] == "false" and sent["url"] == "https://cdn.x/a.png"
+    assert sent["scheduled_publish_time"] == str(when) and sent["access_token"] == "tok"
     assert META.publish(base.Target(id="123"), "", base.PostPayload()).ok is False

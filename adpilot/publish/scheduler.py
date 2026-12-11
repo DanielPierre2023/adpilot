@@ -1,39 +1,83 @@
-"""Scheduled & published posts.
+"""The post queue: scheduled and published posts, and the runner that sends them.
 
-A post is a tenant-scoped record (collection ``posts``, rid = post id) stored under
-the account that queued it: {id, accountId, brand, platform, caption, link, image,
-scheduled_for, status, created_at, posted_at, result}. Status moves
-scheduled|pending -> posted|failed. Reads/deletes are scoped to the caller's account
-(explicit ``account_id``, else the request's, else ``"default"``); only the
-scheduler runner (``due_posts``) lists every account, and it publishes each post
-with its OWN account's connection (``publishers.publish_post`` resolves the
-connection by ``post["accountId"]``).
+A post is a tenant-scoped record (collection ``posts``) under the account that
+queued it. One post = one destination (a connection). Fields::
 
-Facebook can schedule natively; Instagram, LinkedIn, TikTok and X cannot, so
-AdPilot runs its own scheduler: a background runner (a cron hitting
-``/publish/run-due``) calls ``process_due`` every minute, which publishes every
-post whose time has come. ``process_due`` takes the publisher as a callable so it
-stays testable without any network.
+    id, accountId, group_id, brand, platform, connection_id, target, target_name,
+    caption, link, media [{type, media_id|url, alt, width, height, duration, bytes}],
+    format (post|carousel|reel|story), scheduled_for (UTC ISO-8601, tz-aware),
+    timezone (IANA, for display), status, attempts, max_attempts, next_attempt_at,
+    claims, lease_until, native, native_failed, remote_id, permalink, error,
+    error_kind, result, created_at, posted_at, idempotency_key, publish_taken
+
+Status machine::
+
+    scheduled ─┬─(due)──────────────► publishing ──► posted
+    pending ───┘                          │  ├────► scheduled_remote (Facebook holds it)
+    retrying ◄── transient / rate ────────┤  ├────► processing (IG container; resumes)
+                                          │  ├────► needs_reconnect (token revoked/expired)
+                                          └──┴────► failed (permanent, or out of retries)
+
+* **Claim.** A runner owns a post only if ``add_counter(post_claims, id, c<n>, 1)``
+  returns 1, where ``n`` = the record's ``claims`` + 1 (one Convex mutation /
+  file-locked write) — two overlapping runs never send the same post. A post stuck
+  in ``publishing`` past its lease (the runner died mid-call) is NOT re-sent (the
+  network may already have it): it becomes ``failed`` with ``interrupted`` so the
+  user checks and retries.
+* **Retries.** Transient and rate-limit errors retry with backoff 60 s x 2^(n-1)
+  (capped at 1 h, at least any ``retry_after``) up to ``max_attempts`` (5); then the
+  post is dead-lettered (``failed``, ``dead_letter``). Auth errors stop at
+  ``needs_reconnect``. Instagram containers still processing are polled again a
+  minute later without using an attempt.
+* **Times.** ``scheduled_for`` must be timezone-aware; it is stored in UTC. A
+  time that cannot be parsed is never treated as due — the post fails instead.
+* **Facebook native scheduling.** A Facebook post scheduled 12 minutes to 29 days
+  ahead is handed to Facebook at once (``published=false`` +
+  ``scheduled_publish_time``) and becomes ``scheduled_remote``. If the handoff is
+  refused the post falls back to publish-at-due. A time in the past is never sent.
+* **Quota.** Every attempt consumes one publish from the post's OWN account
+  (``entitlements.record_publish``, hard cap for every plan, BYO included); a
+  failed attempt gives it back. A natively scheduled post keeps its publish; it is
+  refunded if the post is cancelled before it goes live.
+* **Fairness.** ``process_due`` takes due posts round-robin per account, at most
+  ``per_account`` each per run, and stops starting new posts after ``deadline``.
 
 Posts stored by older versions as settings entries ``__post__<id>`` are moved into
-records (under their ``accountId``, else ``"default"``) once per process, the first
-time the runner or a listing runs.
+records once per process.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import secrets
 import threading
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
 _log = logging.getLogger("adpilot.publish.scheduler")
 
 COLLECTION = "posts"
+CLAIMS = "post_claims"
 POST_PREFIX = "__post__"          # legacy settings-KV prefix (migration only)
-_migrated: set = set()          # store identities already migrated in this process
+QUEUED = ("pending", "scheduled", "retrying", "processing")
+DONE = ("posted", "scheduled_remote")
+STATUSES = QUEUED + ("publishing",) + DONE + ("failed", "needs_reconnect")
+MAX_ATTEMPTS = 5
+BACKOFF_BASE_S = 60.0
+BACKOFF_MAX_S = 3600.0
+PROCESSING_POLL_S = 60.0
+LEASE_S = 10 * 60.0
+PAST_GRACE_S = 120.0              # "now" from a slow client is still now
+NATIVE_MIN_S = 12 * 60            # Facebook needs >= 10 min; keep a margin
+NATIVE_MAX_S = 29 * 24 * 3600     # Facebook allows <= 30 days
+_migrated: set = set()
 _mig_lock = threading.Lock()
+
+
+class ScheduleError(ValueError):
+    """An invalid scheduled time (naive, unparseable, in the past, too far ahead)."""
 
 
 def _store():
@@ -50,12 +94,53 @@ def _iso(dt: Optional[datetime] = None) -> str:
     return (dt or _now()).isoformat(timespec="seconds")
 
 
-def _parse(sf: str) -> Optional[datetime]:
+def _parse(sf) -> Optional[datetime]:
+    """A stored time as aware UTC. Legacy naive values are read as UTC; anything
+    unparseable is None (and is never treated as due)."""
+    if not sf or not isinstance(sf, str):
+        return None
     try:
-        dt = datetime.fromisoformat(sf.replace("Z", "+00:00"))
-        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        dt = datetime.fromisoformat(sf.strip().replace("Z", "+00:00"))
     except Exception:
         return None
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+
+
+def parse_schedule(value: Optional[str], *, now: Optional[datetime] = None,
+                   max_days: int = 365) -> Optional[str]:
+    """Validate a client ``scheduled_for``: ISO-8601 WITH an offset, not in the past
+    (beyond a short grace), at most ``max_days`` ahead. Returns UTC ISO or None
+    (= publish now). Raises :class:`ScheduleError`."""
+    if value is None or str(value).strip() == "":
+        return None
+    s = str(value).strip()
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except Exception:
+        raise ScheduleError("scheduled_for must be an ISO-8601 date-time like 2027-01-31T09:00:00+02:00")
+    if dt.tzinfo is None or dt.utcoffset() is None:
+        raise ScheduleError("scheduled_for needs a timezone offset (e.g. +02:00 or Z)")
+    now = now or _now()
+    dt = dt.astimezone(timezone.utc)
+    if dt < now - timedelta(seconds=PAST_GRACE_S):
+        raise ScheduleError("that time is in the past")
+    if dt > now + timedelta(days=max_days):
+        raise ScheduleError(f"posts can be scheduled at most {max_days} days ahead")
+    if dt <= now + timedelta(seconds=PAST_GRACE_S):
+        return None                                    # effectively "now"
+    return dt.isoformat(timespec="seconds")
+
+
+def check_timezone(tz: Optional[str]) -> Optional[str]:
+    if not tz:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+
+        ZoneInfo(str(tz))
+    except Exception:
+        raise ScheduleError("unknown timezone")
+    return str(tz)
 
 
 def _scope(account_id: Optional[str] = None) -> str:
@@ -98,9 +183,15 @@ def migrate_legacy() -> int:
         return n
 
 
+def _when(r: dict) -> str:
+    return str(r.get("scheduled_for") or r.get("posted_at") or r.get("created_at") or "")
+
+
 def list_posts(brand: Optional[str] = None, status: Optional[str] = None, *,
                account_id: Optional[str] = None, all_accounts: bool = False,
-               limit: int = 500) -> list[dict]:
+               limit: int = 500, start: Optional[str] = None, end: Optional[str] = None) -> list[dict]:
+    """Posts newest first. ``start``/``end`` (ISO) bound the post's calendar time
+    (scheduled_for, else posted_at, else created_at)."""
     migrate_legacy()
     where: dict = {}
     if brand:
@@ -114,7 +205,16 @@ def list_posts(brand: Optional[str] = None, status: Optional[str] = None, *,
             rows = _store().list_records(COLLECTION, _scope(account_id), where=where or None, limit=limit)
     except Exception:
         rows = []
-    return sorted(rows, key=lambda r: r.get("scheduled_for") or r.get("created_at") or "", reverse=True)
+    lo, hi = _parse(start) if start else None, _parse(end) if end else None
+    if lo or hi:
+        keep = []
+        for r in rows:
+            t = _parse(_when(r))
+            if t is None or (lo and t < lo) or (hi and t >= hi):
+                continue
+            keep.append(r)
+        rows = keep
+    return sorted(rows, key=_when, reverse=True)
 
 
 def get_post(pid: str, account_id: Optional[str] = None) -> Optional[dict]:
@@ -127,11 +227,12 @@ def get_post(pid: str, account_id: Optional[str] = None) -> Optional[dict]:
 
 def save_post(rec: dict) -> dict:
     rec = dict(rec)
-    rec.setdefault("id", secrets.token_hex(8))
+    rec.setdefault("id", "p" + secrets.token_hex(10))
     rec.setdefault("created_at", _iso())
     if not rec.get("accountId"):
         rec["accountId"] = _scope()
-    return _store().put_record(COLLECTION, str(rec["id"]), rec, _owner(rec))
+    clean = {k: v for k, v in rec.items() if not k.startswith("_")}
+    return _store().put_record(COLLECTION, str(rec["id"]), clean, _owner(rec))
 
 
 def delete_post(pid: str, account_id: Optional[str] = None) -> bool:
@@ -141,68 +242,265 @@ def delete_post(pid: str, account_id: Optional[str] = None) -> bool:
         return False
 
 
+def post_id_for(account_id: str, idempotency_key: str, destination: str) -> str:
+    """A deterministic id: the same request key + destination yields the same post."""
+    h = hashlib.sha256(f"{account_id}|{idempotency_key}|{destination}".encode()).hexdigest()
+    return "p" + h[:24]
+
+
 def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = None,
-            image: Optional[str] = None, scheduled_for: Optional[str] = None) -> dict:
-    """Queue a post: scheduled when `scheduled_for` is given, else immediate."""
-    return save_post({
-        "brand": brand, "platform": (platform or "").lower(), "caption": caption,
-        "link": link, "image": image, "scheduled_for": scheduled_for,
-        "status": "scheduled" if scheduled_for else "pending",
-    })
+            image: Optional[str] = None, scheduled_for: Optional[str] = None,
+            media: Optional[list] = None, fmt: str = "post", connection_id: Optional[str] = None,
+            target: Optional[str] = None, target_name: Optional[str] = None,
+            timezone_name: Optional[str] = None, group_id: Optional[str] = None,
+            idempotency_key: Optional[str] = None, account_id: Optional[str] = None,
+            created_by: Optional[str] = None) -> dict:
+    """Queue one post. ``scheduled_for`` must be timezone-aware (``ScheduleError``
+    otherwise); ``None`` = publish now. With ``idempotency_key`` an existing post for
+    the same key + destination is returned unchanged."""
+    acct = _scope(account_id)
+    sf = None
+    if scheduled_for:
+        dt = _parse(scheduled_for) if isinstance(scheduled_for, str) else None
+        if dt is None or "T" not in str(scheduled_for):
+            raise ScheduleError("scheduled_for must be an ISO-8601 date-time")
+        try:
+            aware = datetime.fromisoformat(str(scheduled_for).replace("Z", "+00:00")).tzinfo is not None
+        except Exception:
+            aware = False
+        if not aware:
+            raise ScheduleError("scheduled_for needs a timezone offset (e.g. +02:00 or Z)")
+        sf = dt.isoformat(timespec="seconds")
+    rec: dict = {
+        "accountId": acct, "brand": brand, "platform": (platform or "").lower(), "caption": caption,
+        "link": link, "image": image, "media": list(media or []), "format": fmt or "post",
+        "connection_id": connection_id, "target": target, "target_name": target_name,
+        "scheduled_for": sf, "timezone": timezone_name, "group_id": group_id,
+        "status": "scheduled" if sf else "pending", "attempts": 0, "max_attempts": MAX_ATTEMPTS,
+        "claims": 0, "next_attempt_at": 0, "created_by": created_by,
+        "idempotency_key": idempotency_key,
+    }
+    if idempotency_key:
+        rec["id"] = post_id_for(acct, idempotency_key, connection_id or rec["platform"])
+        prev = get_post(rec["id"], acct)
+        if prev:
+            return prev
+    return save_post(rec)
+
+
+# --------------------------------------------------------------------------- #
+# Due selection
+# --------------------------------------------------------------------------- #
+def native_enabled() -> bool:
+    import os
+
+    return os.environ.get("ADPILOT_FB_NATIVE_SCHEDULE", "1").strip().lower() not in ("0", "false", "no")
+
+
+def wants_native(rec: dict, now: Optional[datetime] = None) -> bool:
+    """True when this Facebook post should be handed to Facebook's own scheduler now."""
+    if rec.get("platform") not in ("meta", "facebook") or rec.get("status") != "scheduled":
+        return False
+    if rec.get("native_failed") or not native_enabled():
+        return False
+    dt = _parse(rec.get("scheduled_for"))
+    if dt is None:
+        return False
+    ahead = (dt - (now or _now())).total_seconds()
+    return NATIVE_MIN_S <= ahead <= NATIVE_MAX_S
+
+
+def is_due(rec: dict, now: Optional[datetime] = None) -> bool:
+    now = now or _now()
+    if rec.get("status") not in QUEUED:
+        return False
+    if float(rec.get("next_attempt_at") or 0) > now.timestamp():
+        return False
+    sf = rec.get("scheduled_for")
+    if not sf:
+        return True
+    dt = _parse(sf)
+    if dt is None:
+        return True            # surfaced by process_due as an invalid-time failure, never sent
+    return dt <= now or wants_native(rec, now)
 
 
 def due_posts(now: Optional[datetime] = None) -> list[dict]:
     now = now or _now()
-    out = []
-    queued = list_posts(status="pending", all_accounts=True) + \
-        list_posts(status="scheduled", all_accounts=True)
-    for r in queued:
-        sf = r.get("scheduled_for")
-        if not sf:                      # immediate
-            out.append(r)
-            continue
-        dt = _parse(sf)
-        if dt is None or dt <= now:
-            out.append(r)
-    return out
+    rows: list[dict] = []
+    for st in QUEUED:
+        rows += list_posts(status=st, all_accounts=True, limit=1000)
+    due = [r for r in rows if is_due(r, now)]
+    due.sort(key=lambda r: (float(r.get("next_attempt_at") or 0), _when(r)))
+    return due
+
+
+def _stale(now: datetime) -> list[dict]:
+    return [r for r in list_posts(status="publishing", all_accounts=True, limit=1000)
+            if float(r.get("lease_until") or 0) < now.timestamp()]
+
+
+def _round_robin(rows: list[dict], per_account: int) -> list[dict]:
+    by: dict = {}
+    for r in rows:
+        by.setdefault(_owner(r), []).append(r)
+    out, i = [], 0
+    while True:
+        added = False
+        for acct in sorted(by):
+            lst = by[acct]
+            if i < len(lst) and i < per_account:
+                out.append(lst[i])
+                added = True
+        if not added:
+            return out
+        i += 1
+
+
+# --------------------------------------------------------------------------- #
+# Running one post
+# --------------------------------------------------------------------------- #
+def _backoff(attempt: int, retry_after: float = 0.0) -> float:
+    return max(float(retry_after or 0), min(BACKOFF_MAX_S, BACKOFF_BASE_S * (2 ** max(0, attempt - 1))))
+
+
+def _claim(rec: dict) -> Optional[dict]:
+    n = int(rec.get("claims") or 0) + 1
+    try:
+        v = _store().add_counter(CLAIMS, str(rec["id"]), f"c{n}", 1, _owner(rec))
+    except Exception as e:
+        _log.warning("post claim failed for %s: %s", rec.get("id"), type(e).__name__)
+        return None
+    if int(v) != 1:
+        return None
+    cur = get_post(str(rec["id"]), _owner(rec))
+    if not cur or cur.get("status") not in QUEUED or int(cur.get("claims") or 0) >= n:
+        return None
+    return cur
+
+
+def _finish(rec: dict, **changes) -> dict:
+    return save_post({**rec, **changes, "lease_until": None})
+
+
+def process_post(rec: dict, publisher: Optional[Callable[[dict], dict]] = None, *,
+                 now: Optional[datetime] = None, poll_budget_s: Optional[float] = None) -> Optional[dict]:
+    """Claim and send one post. Returns the updated record, or None when another
+    runner owns it (or it is no longer queued)."""
+    from .. import entitlements as _ent
+
+    now = now or _now()
+    if publisher is None:
+        from .publishers import publish_post as publisher  # type: ignore[no-redef]
+    cur = _claim(rec)
+    if cur is None:
+        return None
+    acct = _owner(cur)
+    pid = str(cur["id"])
+    if cur.get("scheduled_for") and _parse(cur.get("scheduled_for")) is None:
+        return _finish(cur, claims=int(cur.get("claims") or 0) + 1, status="failed", error_kind="permanent",
+                       error="the scheduled time could not be read; edit the post and set a new time")
+    native = wants_native(cur, now)
+    polling = cur.get("status") == "processing"
+    attempt = int(cur.get("attempts") or 0) + (0 if polling else 1)
+    cur = save_post({**cur, "claims": int(cur.get("claims") or 0) + 1, "status": "publishing",
+                     "attempts": attempt, "lease_until": now.timestamp() + LEASE_S})
+    ref = f"post:{pid}:{cur['claims']}"
+    try:
+        _ent.require_active(acct)
+        taken = _ent.record_publish(acct, 1, ref=ref)
+    except _ent.QuotaExceeded as e:
+        return _finish(cur, status="failed", error=e.detail, error_kind="quota",
+                       result={"ok": False, "error": e.detail, "code": e.code})
+    except _ent.AccountNotActive as e:
+        return _finish(cur, status="failed", error=e.detail, error_kind="account_inactive",
+                       result={"ok": False, "error": e.detail, "code": e.code})
+    except Exception as e:                          # billing / account store down: retry soon
+        _log.warning("publish meter unavailable for post %s: %s", pid, type(e).__name__)
+        return _finish(cur, status="retrying", attempts=max(0, attempt - (0 if polling else 1)),
+                       next_attempt_at=now.timestamp() + BACKOFF_BASE_S, error="billing store unavailable",
+                       error_kind="transient")
+    call = dict(cur)
+    if native:
+        call["_native"] = True
+    if poll_budget_s is not None:
+        call["poll_budget_s"] = poll_budget_s
+    try:
+        res = publisher(call) or {}
+    except Exception as e:
+        _log.warning("publisher raised for post %s: %s", pid, type(e).__name__)
+        res = {"ok": False, "error": f"{type(e).__name__}: {str(e)[:150]}", "error_kind": "transient"}
+    ok = bool(res.get("ok"))
+    if not ok:
+        try:
+            _ent.refund_publish(acct, taken, ref=ref)
+        except Exception as e:
+            _log.error("publish refund failed for post %s: %s", pid, type(e).__name__)
+    result = {k: v for k, v in res.items() if k in ("ok", "remote_id", "permalink", "scheduled", "error",
+                                                       "error_kind", "needs_connect", "platform", "code",
+                                                       "subcode", "note", "raw")}
+    base = {"result": result, "error": None if ok else (res.get("error") or "publish failed")}
+    if ok and res.get("scheduled"):
+        return _finish(cur, **base, status="scheduled_remote", native=True, remote_id=res.get("remote_id"),
+                       permalink=res.get("permalink"), publish_taken=taken, error_kind=None)
+    if ok:
+        return _finish(cur, **base, status="posted", remote_id=res.get("remote_id"),
+                       permalink=res.get("permalink"), posted_at=_iso(), error_kind=None,
+                       ig_container=None, ig_children=None)
+    kind = res.get("error_kind") or ("auth" if res.get("needs_connect") else "transient")
+    if native:          # Facebook refused the handoff: publish at the due time instead
+        if kind in ("auth", "permission"):
+            return _finish(cur, **base, status="needs_reconnect", error_kind=kind)
+        return _finish(cur, **base, status="scheduled", native_failed=True, error_kind=kind,
+                       attempts=max(0, attempt - 1))
+    if kind == "pending":
+        return _finish(cur, **base, status="processing", error_kind=kind,
+                       ig_container=res.get("ig_container"), ig_children=res.get("ig_children"),
+                       next_attempt_at=now.timestamp() + PROCESSING_POLL_S)
+    if kind in ("auth", "permission"):
+        return _finish(cur, **base, status="needs_reconnect", error_kind=kind)
+    if kind in ("transient", "rate") and attempt < int(cur.get("max_attempts") or MAX_ATTEMPTS):
+        return _finish(cur, **base, status="retrying", error_kind=kind,
+                       next_attempt_at=now.timestamp() + _backoff(attempt, res.get("retry_after") or 0))
+    return _finish(cur, **base, status="failed", error_kind=kind,
+                   dead_letter=kind in ("transient", "rate"))
 
 
 def process_due(now: Optional[datetime] = None,
-                publisher: Optional[Callable[[dict], dict]] = None) -> dict:
-    """Publish every due post. `publisher(rec) -> {ok, ...}` is injected by the
-    API (wired to the platform publishers). Returns a summary."""
-    from .. import entitlements as _ent
-
-    posted = failed = 0
-    for r in due_posts(now):
-        # The publish meter (hard cap for every plan, BYO included): consume one
-        # publish from the post's OWN account before it goes out; give it back if
-        # the network rejects the post.
-        taken = None
+                publisher: Optional[Callable[[dict], dict]] = None, *,
+                limit: int = 50, per_account: int = 10, deadline: Optional[float] = None) -> dict:
+    """Send due posts across accounts (round-robin, ``per_account`` each, at most
+    ``limit``), then report. ``deadline`` (epoch s) stops starting new posts."""
+    now = now or _now()
+    summary = {"processed": 0, "posted": 0, "failed": 0, "scheduled_remote": 0, "retrying": 0,
+               "processing": 0, "needs_reconnect": 0, "interrupted": 0, "skipped": 0}
+    for r in _stale(now):
+        _finish(r, status="failed", error_kind="interrupted", interrupted=True,
+                error="publishing was interrupted; check the network before retrying")
+        summary["interrupted"] += 1
+    for r in _round_robin(due_posts(now), max(1, per_account))[:max(1, limit)]:
+        if deadline is not None and time.time() >= deadline:
+            break
         try:
-            taken = _ent.record_publish(r.get("accountId"), 1, ref=f"post:{r.get('id')}")
-        except _ent.QuotaExceeded as e:
-            res = {"ok": False, "error": e.detail, "code": e.code}
-        except _ent.EntitlementError as e:      # billing store down: try again next run
-            _log.warning("publish meter unavailable for post %s: %s", r.get("id"), e)
+            out = process_post(r, publisher, now=now)
+        except Exception as e:            # store failure: leave it for the next run
+            _log.error("post %s could not be processed: %s", r.get("id"), type(e).__name__)
+            summary["skipped"] += 1
             continue
-        if taken is not None:
-            try:
-                res = publisher(r) if publisher else {"ok": False, "error": "no publisher"}
-            except Exception as e:
-                res = {"ok": False, "error": str(e)[:200]}
-            if not res.get("ok"):
-                try:
-                    _ent.refund_publish(r.get("accountId"), taken, ref=f"post:{r.get('id')}")
-                except Exception as e:
-                    _log.error("publish refund failed for post %s: %s", r.get("id"), e)
-        r = dict(r)
-        r["result"] = res
-        r["status"] = "posted" if res.get("ok") else "failed"
-        r["posted_at"] = _iso()
-        save_post(r)
-        if res.get("ok"):
-            posted += 1
-        else:
-            failed += 1
-    return {"processed": posted + failed, "posted": posted, "failed": failed}
+        if out is None:
+            summary["skipped"] += 1
+            continue
+        summary["processed"] += 1
+        st = out.get("status")
+        if st in summary:
+            summary[st] += 1
+    return summary
+
+
+def reset_for_retry(rec: dict) -> dict:
+    """Put a failed / needs-reconnect post back in the queue (fresh attempts)."""
+    dt = _parse(rec.get("scheduled_for"))
+    future = dt is not None and dt > _now()
+    return save_post({**rec, "status": "scheduled" if future else "pending", "attempts": 0,
+                      "next_attempt_at": 0, "error": None, "error_kind": None, "dead_letter": None,
+                      "interrupted": None, "native_failed": False if future else rec.get("native_failed")})

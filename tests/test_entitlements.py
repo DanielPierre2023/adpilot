@@ -426,8 +426,9 @@ def test_scheduler_meters_publishes_per_post_account(monkeypatch, tmp_path):
         return {"ok": len(calls) != 1}                          # the network rejects the first post
 
     out = scheduler.process_due(publisher=publisher)
-    # 3 publishes; the rejected one is refunded, so a 4th post goes out; the 5th hits the cap
-    assert len(calls) == 4 and out["posted"] == 3 and out["failed"] == 2
+    # 3 publishes; the rejected one is refunded (and queued for a retry), so a 4th post
+    # goes out; the 5th hits the cap
+    assert len(calls) == 4 and out["posted"] == 3 and out["failed"] == 1 and out["retrying"] == 1
     snap = e.snapshot("acme")["publishes"]
     assert snap["remaining"] == 0 and snap["used"] == 3
     failed = [p for p in scheduler.list_posts(status="failed", account_id="acme")]

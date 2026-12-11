@@ -26,7 +26,7 @@ def test_connection_token_is_sealed_at_rest(env):
     from adpilot.publish import connections
 
     connections.save_connection({"platform": "meta", "token": "PAGE-TOKEN-1", "target": "P"}, "acme")
-    raw = env.get_record("connections", "meta", "acme")
+    raw = env.get_record("connections", "meta:P", "acme")      # one record per (network, target)
     assert raw["token"].startswith("v1:") and "PAGE-TOKEN-1" not in json.dumps(raw)
     assert connections.get_connection("meta", "acme")["token"] == "PAGE-TOKEN-1"
     assert connections.get_connection("meta", "globex") is None
@@ -37,7 +37,7 @@ def test_sealed_token_copied_to_another_account_does_not_open(env):
     from adpilot.publish import connections
 
     connections.save_connection({"platform": "meta", "token": "T", "target": "P"}, "acme")
-    stolen = env.get_record("connections", "meta", "acme")
+    stolen = env.get_record("connections", "meta:P", "acme")
     env.put_record("connections", "meta", stolen, "globex")
     connections.invalidate()
     assert connections.get_connection("meta", "globex")["token"] is None

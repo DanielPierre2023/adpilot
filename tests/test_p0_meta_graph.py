@@ -63,17 +63,23 @@ def test_no_hardcoded_graph_versions_in_code():
 def test_page_publish_and_oauth_use_configured_version(monkeypatch):
     from adpilot.publish import oauth, publishers
 
+    import httpx
+
+    from adpilot.publish import graph
+
     monkeypatch.setenv("META_GRAPH_VERSION", "v26.0")
     seen = []
 
-    def fake_post(url, data, timeout=30):
-        seen.append(url)
-        return {"id": "1_2"}
+    def handler(request):
+        seen.append((request.method, str(request.url).split("?")[0]))
+        body = {"id": "1_2"} if request.method == "POST" else {"permalink_url": "https://www.facebook.com/1/posts/2"}
+        return httpx.Response(200, json=body)
 
-    monkeypatch.setattr(publishers, "_http_post_form", fake_post)
+    monkeypatch.setattr(graph, "_transport", httpx.MockTransport(handler))
     res = publishers._publish_meta({"token": "tok", "target": "123"}, {"caption": "hello"})
-    assert res["ok"] is True
-    assert seen == ["https://graph.facebook.com/v26.0/123/feed"]
+    assert res["ok"] is True and res["permalink"] == "https://www.facebook.com/1/posts/2"
+    assert seen == [("POST", "https://graph.facebook.com/v26.0/123/feed"),
+                    ("GET", "https://graph.facebook.com/v26.0/1_2")]
 
     monkeypatch.setattr(oauth, "get_config", lambda: {"app_id": "app", "app_secret": "s",
                                                       "configured": True, "source": "env"})

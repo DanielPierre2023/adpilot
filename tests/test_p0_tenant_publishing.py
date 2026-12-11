@@ -110,7 +110,7 @@ def test_runner_publishes_each_post_with_its_own_accounts_connection(tenants, mo
 
     monkeypatch.setitem(publishers._PUBLISHERS, "meta", fake_meta)
     summary = scheduler.process_due(publisher=publishers.publish_post)
-    assert summary == {"processed": 2, "posted": 1, "failed": 1}
+    assert (summary["processed"], summary["posted"], summary["needs_reconnect"]) == (2, 1, 1)
     assert used == [(a_post["id"], "tok-A")]               # never B's post with A's token
     request_ctx.set_account(b)
     try:
