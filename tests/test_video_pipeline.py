@@ -440,3 +440,122 @@ def test_voiceover_is_synthesised_per_scene_in_the_spot_language(env, monkeypatc
     assert job["result"]["voiceover"] == "on"
     assert calls and calls[-1][1] == "el-house-key" and calls[-1][2]["text"] == "Ζήστε την Κύπρο"
     assert calls[-1][2]["language_code"] == "el" and calls[-1][0].startswith("https://api.elevenlabs.io/")
+
+
+# --------------------------------------------------------------------------- #
+# review fixes (regressions)
+# --------------------------------------------------------------------------- #
+def test_byo_render_never_falls_back_to_house_tts(env, monkeypatch):
+    """A render on the account's own keys draws the BYO cap, not credits: it must not
+    spend the house TTS key when the account has no TTS key of its own."""
+    from adpilot import accounts
+    from adpilot.video import tts
+
+    monkeypatch.delenv("FAL_KEY")
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "el-house-key")
+    accounts.set_key(env["aid"], "fal", "byo-fal-key")
+    accounts.invalidate()
+    inner = env["fal"].__call__
+    monkeypatch.setattr(env["vr"], "_http", lambda m, u, *, headers, json_body=None, timeout=60:
+                        inner(m, u, headers={"Authorization": "Key test-fal-key"}, json_body=json_body))
+    calls = []
+    monkeypatch.setattr(tts, "_post", lambda url, headers, body, timeout=60: calls.append(url) or _mp3())
+    out = _create(env, voice="warm")
+    assert out["byo"] is True
+    _drain(env)
+    job = _rerender_with_voiceover(env, out["video_doc_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["byo"] is True
+    assert calls == [] and job["result"]["voiceover"] == "skipped"
+
+
+def _rerender_with_voiceover(env, did):
+    doc = env["cust"].get(f"/videos/{did}").json()["doc"]
+    doc["scenes"][0]["voiceover"] = "Taste the coast"
+    assert env["cust"].put(f"/videos/{did}", json=doc).status_code == 200
+    r = env["cust"].post(f"/videos/{did}/render")
+    assert r.status_code == 202, r.text
+    _drain(env)
+    return _job(env, r.json()["job_id"])
+
+
+def test_house_render_still_uses_house_tts(env, monkeypatch):
+    from adpilot.video import tts
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "el-house-key")
+    keys = []
+    monkeypatch.setattr(tts, "_post", lambda url, headers, body, timeout=60:
+                        keys.append(headers.get("xi-api-key")) or _mp3())
+    out = _create(env, voice="warm")
+    assert out["byo"] is False
+    _drain(env)
+    job = _rerender_with_voiceover(env, out["video_doc_id"])
+    assert job["status"] == "succeeded" and job["result"]["voiceover"] == "on"
+    assert keys and set(keys) == {"el-house-key"}
+
+
+def test_assemble_heartbeats_between_ffmpeg_passes(tmp_path):
+    """The render job's lease (15 min) is renewed between ffmpeg passes, so a long
+    spot is not presumed dead and run twice by another runner."""
+    from adpilot.video.assemble import BrandKit, SceneInput, SpotInput, assemble
+
+    beats = []
+    spot = SpotInput(scenes=[SceneInput(duration=0.6, text="A"), SceneInput(duration=0.6, text="B")],
+                     kit=BrandKit(name="Demo"), aspect="1:1", quality="draft",
+                     end_card={"headline": "Hi", "cta": "Go", "duration": 0.6})
+    info = assemble(spot, str(tmp_path / "w"), str(tmp_path / "o.mp4"), on_step=lambda: beats.append(1))
+    assert info["duration"] > 1.5 and len(beats) >= 5          # 2 scenes + end card + concat + final
+
+
+def test_other_accounts_assets_are_never_used(env, monkeypatch):
+    """Scene stills, start frames and the end-card logo are drawn only from the
+    account's own gallery: another tenant's media id is ignored."""
+    from adpilot import gallery
+    from adpilot.video import pipeline as pl
+
+    png = _png()
+    foreign = gallery.save(png, account_id=env["oid"])[0]
+    out = _create(env, quality="motion")
+    _drain(env)
+    did = out["video_doc_id"]
+    doc = env["cust"].get(f"/videos/{did}").json()["doc"]
+    doc["scenes"][0]["source"] = "image"
+    doc["scenes"][0]["asset_id"] = foreign
+    doc["end_card"] = {**(doc.get("end_card") or {}), "logo_asset_id": foreign, "duration": 1.0}
+    assert env["cust"].put(f"/videos/{did}", json=doc).status_code == 200
+    loaded = []
+    real = gallery.load_image
+    monkeypatch.setattr(gallery, "load_image", lambda i: loaded.append(i) or real(i))
+    r = env["cust"].post(f"/videos/{did}/render")
+    _drain(env)
+    assert _job(env, r.json()["job_id"])["status"] == "succeeded"
+    assert foreign not in loaded
+    assert pl._start_image({"asset_id": foreign}, env["aid"]) == (None, "image/png")
+
+
+def test_insufficient_credits_refused_before_any_llm_work(env, monkeypatch):
+    from adpilot.api import routes_video  # noqa: F401
+    from adpilot.generate import video_director
+
+    e, aid = env["e"], env["aid"]
+    left = e.available(aid)
+    e.consume_unchecked(aid, left - 10, note="test: leave 10 credits")
+    assert e.available(aid) == 10
+    called = []
+    monkeypatch.setattr(video_director, "direct_video", lambda *a, **k: called.append(1) or {})
+    r = env["cust"].post("/video", json={"brand": "demo", "platform": "meta", "duration": 8, "quality": "standard"})
+    assert r.status_code == 402 and r.headers["X-AdPilot-Code"] == "quota_exceeded"
+    assert called == [] and e.available(aid) == 10
+    # a motion graphic (2 credits) still fits
+    assert env["cust"].post("/video", json={"brand": "demo", "platform": "meta", "duration": 8,
+                                            "quality": "motion"}).status_code == 202
+
+
+def _png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (200, 30, 30)).save(buf, format="PNG")
+    return buf.getvalue()
