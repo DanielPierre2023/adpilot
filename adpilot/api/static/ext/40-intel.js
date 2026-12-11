@@ -108,16 +108,17 @@
     '.ix-sub{color:var(--muted);font-size:13px;margin:0 0 12px}' +
     '.ix-k{font-family:var(--fm);font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 4px}' +
     '.ix-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}' +
-    '.ix-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}' +
+    '.ix-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px}' +
     '.ix-fact{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}' +
     '.ix-fact b{display:block;font-family:var(--fd);font-size:16px;overflow-wrap:anywhere}' +
-    '.ix-prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}' +
+    '.ix-prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:10px}' +
     '.ix-prod{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}' +
     '.ix-prod img{width:100%;aspect-ratio:1/1;object-fit:contain;background:var(--bg);border-radius:6px}' +
     '.ix-prod span{font-size:13px;overflow-wrap:anywhere}' +
     '.ix-list{margin:0;padding-left:18px;font-size:14px}' +
-    '.ix-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}' +
-    '.ix-form input,.ix-form select,.ix-form textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}' +
+    '.ix-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}' +
+    '.ix-form label{min-width:0}.ix-form .ix-k{overflow-wrap:anywhere}' +
+    '.ix-form input,.ix-form select,.ix-form textarea{width:100%;max-width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}' +
     '.ix-form textarea{min-height:64px;resize:vertical}' +
     '.ix-out{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:12px;margin-top:12px}' +
     '.ix-out img{width:100%;border-radius:10px;border:1px solid var(--line)}' +

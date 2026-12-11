@@ -83,3 +83,12 @@ def test_no_eval_or_inline_handlers():
     # every innerHTML assignment is built from AP.esc()
     for m in re.finditer(r"innerHTML\s*=\s*([^;]+);", src):
         assert "AP.esc(" in m.group(1), m.group(0)
+
+
+def test_grids_and_form_fit_a_phone_screen():
+    """Grid column floors are clamped to the container (min(Npx,100%)) so the view
+    does not overflow at 390px; form labels and inputs may shrink."""
+    src = EXT.read_text(encoding="utf-8")
+    assert not re.search(r"minmax\(\s*\d+px", src), "fixed-pixel minmax floor overflows narrow screens"
+    assert "minmax(min(" in src
+    assert ".ix-form label{min-width:0}" in src
