@@ -89,10 +89,15 @@ def _media_url(url, account: str, want: str = "image"):
             return media_urls.absolute(path)
         except RuntimeError:            # no public origin: the upload loader still accepts the path
             return path
+    if own_host and (p.path or "").startswith("/m/"):
+        # already signed (verified again where it is used); still only the post's own
+        # account may put this media on a network
+        parts = (p.path or "").split("/")
+        if len(parts) != 4 or not gallery.can_access(parts[3], account):
+            return None
+        return url.strip()
     if p.scheme == "https" and p.netloc:
         return url.strip()
-    if own_host and (p.path or "").startswith("/m/"):
-        return url.strip()               # already signed; verified again where it is used
     return None
 
 

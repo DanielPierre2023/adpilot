@@ -344,7 +344,16 @@ class OAuth2Connector(NetworkConnector):
         if not targets:
             raise ConnectorError(f"no {self.display} {self.target_label.lower()} found to post as")
         multi = hasattr(connections, "connection_id")
-        chosen = targets[: self.max_targets] if multi else targets[:1]
+        if multi:
+            chosen = targets[: self.max_targets]
+        else:
+            # a reconnect keeps the page / board / channel the owner chose, when this
+            # sign-in can still post there; otherwise the first target
+            try:
+                prev = str((connections.get_connection(self.name, account_id) or {}).get("target") or "")
+            except Exception:
+                prev = ""
+            chosen = [next((t for t in targets if prev and t.id == prev), targets[0])]
         for t in chosen:
             connections.save_connection(self.connection_record(t, token), account_id)
         return {self.name: [{"target": t.id, "name": t.name} for t in chosen], "targets": len(targets)}
@@ -367,6 +376,19 @@ class OAuth2Connector(NetworkConnector):
             return PublishResult(ok=False, error=e.message, raw=raw)
         except ConnectorError as e:
             return PublishResult(ok=False, error=_clip(e, 200), raw={"error_kind": "permanent"})
+        except (ValueError, TypeError) as e:          # a malformed post option (e.g. a number that is not)
+            _log.warning("%s post refused: bad option (%s)", self.name, type(e).__name__)
+            return PublishResult(ok=False, error=f"{self.display}: a post option has an invalid value",
+                                 raw={"error_kind": "permanent"})
+
+    def accepted_without_id(self, what: str = "post") -> PublishResult:
+        """The network answered 2xx to the create call but sent no id. The post is live
+        (or queued) on the network, so this is a success: retrying would publish it
+        twice."""
+        return PublishResult(ok=True, remote_id=None,
+                             raw={"state": "accepted",
+                                  "note": f"{self.display} accepted the {what} but returned no id; "
+                                          f"check {self.display} before posting it again"})
 
     def _publish(self, target: Target, token: str, payload: PostPayload) -> PublishResult:  # pragma: no cover
         raise NotImplementedError

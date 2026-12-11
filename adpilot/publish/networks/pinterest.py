@@ -165,7 +165,7 @@ class PinterestConnector(OAuth2Connector):
         d = self._check(self.http.request("POST", f"{API}/pins", headers=self._auth(token), json=body))
         pid = str(d.get("id") or "")
         if not pid:
-            raise NetworkError("transient", "Pinterest accepted the Pin but returned no id")
+            return self.accepted_without_id("Pin")
         return PublishResult(ok=True, remote_id=pid, permalink=f"https://www.pinterest.com/pin/{pid}/",
                              raw={"post": pid})
 

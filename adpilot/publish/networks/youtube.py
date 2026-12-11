@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 
 from ..base import PostPayload, PublishResult, Target, TokenSet, register
 from . import _media
-from ._common import MB, NetworkError, _clip, json_of, video_cap
+from ._common import MB, NetworkError, _clip, _truthy, json_of, video_cap
 from .google import GoogleConnector
 
 API = "https://www.googleapis.com/youtube/v3"
@@ -74,7 +74,7 @@ class YouTubeConnector(GoogleConnector):
         x = payload.extra or {}
         caption = _ANGLE.sub("", payload.caption or "").strip()
         title = _ANGLE.sub("", str(x.get("title") or caption.split("\n", 1)[0] or "Video")).strip() or "Video"
-        shorts = payload.format in ("reel", "short", "story") or bool(x.get("shorts"))
+        shorts = payload.format in ("reel", "short", "story") or _truthy(x.get("shorts", False))
         if shorts and "#shorts" not in title.lower():
             title = _clip(title, 100 - len(" #Shorts")) + " #Shorts"
         desc = caption
@@ -83,7 +83,7 @@ class YouTubeConnector(GoogleConnector):
         privacy = str(x.get("privacy_status") or "public").lower()
         if privacy not in PRIVACY:
             privacy = "public"
-        status: dict = {"privacyStatus": privacy, "selfDeclaredMadeForKids": bool(x.get("made_for_kids", False)),
+        status: dict = {"privacyStatus": privacy, "selfDeclaredMadeForKids": _truthy(x.get("made_for_kids", False)),
                         "containsSyntheticMedia": bool(ai), "embeddable": True, "publicStatsViewable": True}
         scheduled = False
         now = time.time() if now is None else now
@@ -118,7 +118,7 @@ class YouTubeConnector(GoogleConnector):
         v = self._check(up, ok=(200, 201))
         vid = str(v.get("id") or "")
         if not vid:
-            raise NetworkError("transient", "YouTube accepted the upload but returned no video id")
+            return self.accepted_without_id("video")
         if (v.get("status") or {}).get("uploadStatus") in ("rejected", "failed"):
             why = (v.get("status") or {}).get("rejectionReason") or (v.get("status") or {}).get("failureReason")
             raise NetworkError("permanent", f"YouTube rejected the video ({_clip(why or 'unknown', 80)})")

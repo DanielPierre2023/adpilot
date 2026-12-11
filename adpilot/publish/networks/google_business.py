@@ -97,11 +97,11 @@ class GoogleBusinessConnector(GoogleConnector):
             body["media"] = [{"mediaFormat": "PHOTO", "sourceUrl": url}]
         d = self._check(self.http.request("POST", f"{POSTS}/{target.id}/localPosts", headers=self._auth(token),
                                           json=body), ok=(200, 201))
-        name = str(d.get("name") or "")
-        if not name:
-            raise NetworkError("transient", "Google accepted the post but returned no id")
         if d.get("state") == "REJECTED":
             raise NetworkError("permanent", "Google rejected the post under its content policy")
+        name = str(d.get("name") or "")
+        if not name:
+            return self.accepted_without_id()
         return PublishResult(ok=True, remote_id=name, permalink=d.get("searchUrl") or None,
                              raw={"post": name, "state": d.get("state")})
 

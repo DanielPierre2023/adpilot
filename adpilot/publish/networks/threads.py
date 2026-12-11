@@ -184,7 +184,7 @@ class ThreadsConnector(OAuth2Connector):
                                           data={"creation_id": cid}))
         pid = str(d.get("id") or "")
         if not pid:
-            raise NetworkError("transient", "Threads accepted the post but returned no id")
+            return self.accepted_without_id()
         link = None
         try:
             link = self._check(self.http.request("GET", f"{API}/{pid}", headers=self._auth(token),

@@ -179,13 +179,13 @@ class XConnector(OAuth2Connector):
             raise NetworkError("permanent", "an X post needs text or media")
         budget = self.poll_budget(payload)
         ids = [self.upload(token, m["url"], m["type"], budget) for m in (videos or images)]
-        body: dict = {"text": text}
+        body: dict = {"text": text} if text else {}       # X takes text, media or both
         if ids:
             body["media"] = {"media_ids": ids}
         d = self._check(self.http.request("POST", f"{API}/tweets", headers=self._auth(token), json=body), ok=(200, 201))
         tid = str((d.get("data") or {}).get("id") or "")
         if not tid:
-            raise NetworkError("transient", "X accepted the post but returned no id")
+            return self.accepted_without_id()
         return PublishResult(ok=True, remote_id=tid, permalink=f"https://x.com/i/web/status/{tid}",
                              raw={"post": tid})
 

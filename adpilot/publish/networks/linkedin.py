@@ -214,7 +214,7 @@ class LinkedInConnector(OAuth2Connector):
         resp = self._call("POST", f"{API}/posts", token, json=body, ok=(201,))
         urn = resp.headers.get("x-restli-id") or json_of(resp).get("id")
         if not urn:
-            raise NetworkError("transient", "LinkedIn accepted the post but returned no id")
+            return self.accepted_without_id()
         return PublishResult(ok=True, remote_id=urn,
                              permalink=f"https://www.linkedin.com/feed/update/{urn}/",
                              raw={"post": urn})

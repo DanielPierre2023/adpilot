@@ -120,6 +120,11 @@ def ensure_fresh(conn: Optional[dict], account_id: Optional[str] = None, *,
     except Exception as e:
         kind = getattr(e, "kind", "")
         if kind in ("auth", "permission", "permanent"):
+            # a runner outside our lock window may have refreshed first (X rotates the
+            # refresh token, so ours was just revoked by that refresh): use its result
+            fresh = _reread(conn, account)
+            if fresh and fresh.get("token") and fresh.get("refresh_token") != conn.get("refresh_token"):
+                return fresh
             _log.warning("%s token refresh refused (%s); marking needs_reconnect", c.name, kind)
             try:
                 return _write(conn, account, {"status": "needs_reconnect",
