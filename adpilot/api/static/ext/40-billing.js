@@ -1,0 +1,636 @@
+// Billing view: current plan and status, usage meters, plan cards (monthly / annual),
+// credit packs and add-ons, invoices, the Stripe Customer Portal, email verification,
+// and an upgrade prompt whenever an API call answers 402 (plan limit / no credits).
+// Uses only the window.AdPilot API (ARCHITECTURE.md > Studio extensions). DOM is built
+// with textContent; links pass AdPilot.safeUrl; checkout/portal redirects must be https.
+(function (AP) {
+  if (!AP || typeof AP.registerView !== 'function' || typeof document === 'undefined') return;
+
+  var STR = {
+    en: {
+      'bill.creditsOnce': 'credits, one-time',
+      'bill.date': 'Date', 'bill.amount': 'Amount',
+      'bill.nav': 'Billing', 'bill.title': 'Plan & billing', 'bill.current': 'Current plan',
+      'bill.status.active': 'Active', 'bill.status.trialing': 'Trial', 'bill.status.past_due': 'Payment failed',
+      'bill.status.canceled': 'Canceled', 'bill.status.trial': 'Free', 'bill.status.free': 'Free',
+      'bill.renews': 'Renews', 'bill.ends': 'Ends', 'bill.trialEnds': 'Trial ends', 'bill.resets': 'Allowance resets',
+      'bill.pastDue': 'Your last payment failed. Update your payment method to keep generating — after 7 days the account becomes read-only.',
+      'bill.hold': 'This account is on hold. Contact support.',
+      'bill.manage': 'Manage billing', 'bill.manageHint': 'Payment method, invoices, tax ID, cancel or change plan.',
+      'bill.usage': 'Usage this period', 'bill.credits': 'Credits', 'bill.publishes': 'Publishes',
+      'bill.byo': 'Generations with your own keys', 'bill.brands': 'Brands', 'bill.seats': 'Seats',
+      'bill.unlimited': 'Unlimited', 'bill.of': 'of', 'bill.left': 'left', 'bill.purchased': 'purchased',
+      'bill.plans': 'Plans', 'bill.monthly': 'Monthly', 'bill.annual': 'Annual', 'bill.save': 'save ~17%',
+      'bill.perMonth': '/ month', 'bill.billedYearly': 'billed yearly', 'bill.exVat': 'Prices exclude VAT; VAT is added at checkout for your country.',
+      'bill.creditsMo': 'credits / month', 'bill.publishesMo': 'publishes / month', 'bill.brandsN': 'brands',
+      'bill.seatsN': 'seats', 'bill.video': 'Video', 'bill.noVideo': 'No video', 'bill.byoN': 'own-key generations',
+      'bill.choose': 'Choose', 'bill.isCurrent': 'Current plan', 'bill.trial': 'Start {n}-day trial',
+      'bill.switch': 'Switch plan', 'bill.contact': 'Contact us', 'bill.enterprise': 'Custom limits, SSO and invoicing.',
+      'bill.addons': 'Credits & add-ons', 'bill.pack': '{n} credits', 'bill.pub100': '+100 publishes',
+      'bill.brand1': 'Extra brand', 'bill.seat1': 'Extra seat', 'bill.oneOff': 'one-off', 'bill.monthlyAddon': 'per month',
+      'bill.buy': 'Buy', 'bill.add': 'Add', 'bill.packsNote': 'Purchased credits never expire while the account is active.',
+      'bill.invoices': 'Invoices', 'bill.noInvoices': 'No invoices yet.', 'bill.view': 'View', 'bill.pdf': 'PDF',
+      'bill.redirecting': 'Opening secure checkout…', 'bill.notConfigured': 'Payments are not available yet.',
+      'bill.noPerm': 'Only the account owner (or a member with billing rights) can change the plan.',
+      'bill.success': 'Payment received — your plan updates in a few seconds.', 'bill.cancel': 'Checkout cancelled.',
+      'bill.updated': 'Billing updated.',
+      'bill.verify': 'Verify your email', 'bill.verifyHint': 'The Free plan needs a verified email before you can generate.',
+      'bill.sendCode': 'Send code', 'bill.code': '6-digit code', 'bill.confirm': 'Confirm', 'bill.codeSent': 'Code sent — check your inbox.',
+      'bill.verified': 'Email verified.',
+      'bill.up.quota': 'You have used this period\'s allowance.', 'bill.up.plan': 'Your plan does not include this.',
+      'bill.up.email': 'Verify your email to continue.', 'bill.up.see': 'See plans', 'bill.up.close': 'Dismiss',
+      'bill.loadFail': 'Could not load billing.'
+    },
+    ro: {
+      'bill.creditsOnce': 'credite, o singură dată',
+      'bill.date': 'Data', 'bill.amount': 'Sumă',
+      'bill.nav': 'Facturare', 'bill.title': 'Plan și facturare', 'bill.current': 'Planul curent',
+      'bill.status.active': 'Activ', 'bill.status.trialing': 'Perioadă de probă', 'bill.status.past_due': 'Plată eșuată',
+      'bill.status.canceled': 'Anulat', 'bill.status.trial': 'Gratuit', 'bill.status.free': 'Gratuit',
+      'bill.renews': 'Se reînnoiește', 'bill.ends': 'Se încheie', 'bill.trialEnds': 'Proba se încheie', 'bill.resets': 'Alocarea se resetează',
+      'bill.pastDue': 'Ultima plată a eșuat. Actualizează metoda de plată pentru a genera în continuare — după 7 zile contul devine doar-citire.',
+      'bill.hold': 'Contul este suspendat. Contactează suportul.',
+      'bill.manage': 'Gestionează facturarea', 'bill.manageHint': 'Metodă de plată, facturi, cod fiscal, anulare sau schimbare plan.',
+      'bill.usage': 'Consum în această perioadă', 'bill.credits': 'Credite', 'bill.publishes': 'Publicări',
+      'bill.byo': 'Generări cu cheile tale', 'bill.brands': 'Branduri', 'bill.seats': 'Locuri',
+      'bill.unlimited': 'Nelimitat', 'bill.of': 'din', 'bill.left': 'rămase', 'bill.purchased': 'cumpărate',
+      'bill.plans': 'Planuri', 'bill.monthly': 'Lunar', 'bill.annual': 'Anual', 'bill.save': 'economisești ~17%',
+      'bill.perMonth': '/ lună', 'bill.billedYearly': 'facturat anual', 'bill.exVat': 'Prețurile nu includ TVA; TVA-ul țării tale se adaugă la plată.',
+      'bill.creditsMo': 'credite / lună', 'bill.publishesMo': 'publicări / lună', 'bill.brandsN': 'branduri',
+      'bill.seatsN': 'locuri', 'bill.video': 'Video', 'bill.noVideo': 'Fără video', 'bill.byoN': 'generări cu chei proprii',
+      'bill.choose': 'Alege', 'bill.isCurrent': 'Planul curent', 'bill.trial': 'Începe proba de {n} zile',
+      'bill.switch': 'Schimbă planul', 'bill.contact': 'Contactează-ne', 'bill.enterprise': 'Limite personalizate, SSO și facturare.',
+      'bill.addons': 'Credite și suplimente', 'bill.pack': '{n} credite', 'bill.pub100': '+100 publicări',
+      'bill.brand1': 'Brand suplimentar', 'bill.seat1': 'Loc suplimentar', 'bill.oneOff': 'o singură dată', 'bill.monthlyAddon': 'pe lună',
+      'bill.buy': 'Cumpără', 'bill.add': 'Adaugă', 'bill.packsNote': 'Creditele cumpărate nu expiră cât timp contul este activ.',
+      'bill.invoices': 'Facturi', 'bill.noInvoices': 'Nicio factură încă.', 'bill.view': 'Vezi', 'bill.pdf': 'PDF',
+      'bill.redirecting': 'Se deschide plata securizată…', 'bill.notConfigured': 'Plățile nu sunt disponibile încă.',
+      'bill.noPerm': 'Doar proprietarul contului (sau un membru cu drept de facturare) poate schimba planul.',
+      'bill.success': 'Plata a fost primită — planul se actualizează în câteva secunde.', 'bill.cancel': 'Plata a fost anulată.',
+      'bill.updated': 'Facturarea a fost actualizată.',
+      'bill.verify': 'Verifică adresa de email', 'bill.verifyHint': 'Planul Gratuit cere un email verificat înainte de generare.',
+      'bill.sendCode': 'Trimite codul', 'bill.code': 'Cod din 6 cifre', 'bill.confirm': 'Confirmă', 'bill.codeSent': 'Cod trimis — verifică inboxul.',
+      'bill.verified': 'Email verificat.',
+      'bill.up.quota': 'Ai folosit alocarea acestei perioade.', 'bill.up.plan': 'Planul tău nu include această funcție.',
+      'bill.up.email': 'Verifică emailul pentru a continua.', 'bill.up.see': 'Vezi planurile', 'bill.up.close': 'Închide',
+      'bill.loadFail': 'Facturarea nu a putut fi încărcată.'
+    },
+    el: {
+      'bill.creditsOnce': 'μονάδες, εφάπαξ',
+      'bill.date': 'Ημερομηνία', 'bill.amount': 'Ποσό',
+      'bill.nav': 'Χρέωση', 'bill.title': 'Πρόγραμμα και χρέωση', 'bill.current': 'Τρέχον πρόγραμμα',
+      'bill.status.active': 'Ενεργό', 'bill.status.trialing': 'Δοκιμή', 'bill.status.past_due': 'Αποτυχία πληρωμής',
+      'bill.status.canceled': 'Ακυρώθηκε', 'bill.status.trial': 'Δωρεάν', 'bill.status.free': 'Δωρεάν',
+      'bill.renews': 'Ανανεώνεται', 'bill.ends': 'Λήγει', 'bill.trialEnds': 'Η δοκιμή λήγει', 'bill.resets': 'Η κατανομή μηδενίζεται',
+      'bill.pastDue': 'Η τελευταία πληρωμή απέτυχε. Ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε — μετά από 7 ημέρες ο λογαριασμός γίνεται μόνο για ανάγνωση.',
+      'bill.hold': 'Ο λογαριασμός είναι σε αναστολή. Επικοινωνήστε με την υποστήριξη.',
+      'bill.manage': 'Διαχείριση χρέωσης', 'bill.manageHint': 'Τρόπος πληρωμής, τιμολόγια, ΑΦΜ, ακύρωση ή αλλαγή προγράμματος.',
+      'bill.usage': 'Χρήση αυτής της περιόδου', 'bill.credits': 'Μονάδες', 'bill.publishes': 'Δημοσιεύσεις',
+      'bill.byo': 'Δημιουργίες με δικά σας κλειδιά', 'bill.brands': 'Μάρκες', 'bill.seats': 'Θέσεις',
+      'bill.unlimited': 'Απεριόριστο', 'bill.of': 'από', 'bill.left': 'απομένουν', 'bill.purchased': 'αγορασμένες',
+      'bill.plans': 'Προγράμματα', 'bill.monthly': 'Μηνιαία', 'bill.annual': 'Ετήσια', 'bill.save': 'εξοικονόμηση ~17%',
+      'bill.perMonth': '/ μήνα', 'bill.billedYearly': 'χρέωση ετησίως', 'bill.exVat': 'Οι τιμές δεν περιλαμβάνουν ΦΠΑ· ο ΦΠΑ της χώρας σας προστίθεται στο ταμείο.',
+      'bill.creditsMo': 'μονάδες / μήνα', 'bill.publishesMo': 'δημοσιεύσεις / μήνα', 'bill.brandsN': 'μάρκες',
+      'bill.seatsN': 'θέσεις', 'bill.video': 'Βίντεο', 'bill.noVideo': 'Χωρίς βίντεο', 'bill.byoN': 'δημιουργίες με δικά κλειδιά',
+      'bill.choose': 'Επιλογή', 'bill.isCurrent': 'Τρέχον πρόγραμμα', 'bill.trial': 'Δοκιμή {n} ημερών',
+      'bill.switch': 'Αλλαγή προγράμματος', 'bill.contact': 'Επικοινωνία', 'bill.enterprise': 'Προσαρμοσμένα όρια, SSO και τιμολόγηση.',
+      'bill.addons': 'Μονάδες και πρόσθετα', 'bill.pack': '{n} μονάδες', 'bill.pub100': '+100 δημοσιεύσεις',
+      'bill.brand1': 'Επιπλέον μάρκα', 'bill.seat1': 'Επιπλέον θέση', 'bill.oneOff': 'εφάπαξ', 'bill.monthlyAddon': 'ανά μήνα',
+      'bill.buy': 'Αγορά', 'bill.add': 'Προσθήκη', 'bill.packsNote': 'Οι αγορασμένες μονάδες δεν λήγουν όσο ο λογαριασμός είναι ενεργός.',
+      'bill.invoices': 'Τιμολόγια', 'bill.noInvoices': 'Δεν υπάρχουν τιμολόγια ακόμη.', 'bill.view': 'Προβολή', 'bill.pdf': 'PDF',
+      'bill.redirecting': 'Άνοιγμα ασφαλούς πληρωμής…', 'bill.notConfigured': 'Οι πληρωμές δεν είναι ακόμη διαθέσιμες.',
+      'bill.noPerm': 'Μόνο ο κάτοχος του λογαριασμού (ή μέλος με δικαίωμα χρέωσης) μπορεί να αλλάξει πρόγραμμα.',
+      'bill.success': 'Η πληρωμή ελήφθη — το πρόγραμμα ενημερώνεται σε λίγα δευτερόλεπτα.', 'bill.cancel': 'Η πληρωμή ακυρώθηκε.',
+      'bill.updated': 'Η χρέωση ενημερώθηκε.',
+      'bill.verify': 'Επαλήθευση email', 'bill.verifyHint': 'Το Δωρεάν πρόγραμμα απαιτεί επαληθευμένο email πριν από τη δημιουργία.',
+      'bill.sendCode': 'Αποστολή κωδικού', 'bill.code': 'Εξαψήφιος κωδικός', 'bill.confirm': 'Επιβεβαίωση', 'bill.codeSent': 'Ο κωδικός στάλθηκε — ελέγξτε τα εισερχόμενα.',
+      'bill.verified': 'Το email επαληθεύτηκε.',
+      'bill.up.quota': 'Χρησιμοποιήσατε την κατανομή αυτής της περιόδου.', 'bill.up.plan': 'Το πρόγραμμά σας δεν το περιλαμβάνει.',
+      'bill.up.email': 'Επαληθεύστε το email σας για να συνεχίσετε.', 'bill.up.see': 'Δείτε τα προγράμματα', 'bill.up.close': 'Κλείσιμο',
+      'bill.loadFail': 'Δεν ήταν δυνατή η φόρτωση της χρέωσης.'
+    },
+    fr: {
+      'bill.creditsOnce': 'crédits, une seule fois',
+      'bill.date': 'Date', 'bill.amount': 'Montant',
+      'bill.nav': 'Facturation', 'bill.title': 'Offre et facturation', 'bill.current': 'Offre actuelle',
+      'bill.status.active': 'Active', 'bill.status.trialing': 'Essai', 'bill.status.past_due': 'Paiement échoué',
+      'bill.status.canceled': 'Annulée', 'bill.status.trial': 'Gratuit', 'bill.status.free': 'Gratuit',
+      'bill.renews': 'Renouvellement', 'bill.ends': 'Fin', 'bill.trialEnds': 'Fin de l\'essai', 'bill.resets': 'Réinitialisation du quota',
+      'bill.pastDue': 'Votre dernier paiement a échoué. Mettez à jour votre moyen de paiement pour continuer — après 7 jours le compte passe en lecture seule.',
+      'bill.hold': 'Ce compte est suspendu. Contactez le support.',
+      'bill.manage': 'Gérer la facturation', 'bill.manageHint': 'Moyen de paiement, factures, n° de TVA, résiliation ou changement d\'offre.',
+      'bill.usage': 'Utilisation sur la période', 'bill.credits': 'Crédits', 'bill.publishes': 'Publications',
+      'bill.byo': 'Générations avec vos clés', 'bill.brands': 'Marques', 'bill.seats': 'Utilisateurs',
+      'bill.unlimited': 'Illimité', 'bill.of': 'sur', 'bill.left': 'restants', 'bill.purchased': 'achetés',
+      'bill.plans': 'Offres', 'bill.monthly': 'Mensuel', 'bill.annual': 'Annuel', 'bill.save': '~17 % d\'économie',
+      'bill.perMonth': '/ mois', 'bill.billedYearly': 'facturé annuellement', 'bill.exVat': 'Prix hors TVA ; la TVA de votre pays est ajoutée au paiement.',
+      'bill.creditsMo': 'crédits / mois', 'bill.publishesMo': 'publications / mois', 'bill.brandsN': 'marques',
+      'bill.seatsN': 'utilisateurs', 'bill.video': 'Vidéo', 'bill.noVideo': 'Sans vidéo', 'bill.byoN': 'générations avec vos clés',
+      'bill.choose': 'Choisir', 'bill.isCurrent': 'Offre actuelle', 'bill.trial': 'Essai de {n} jours',
+      'bill.switch': 'Changer d\'offre', 'bill.contact': 'Nous contacter', 'bill.enterprise': 'Limites sur mesure, SSO et facturation.',
+      'bill.addons': 'Crédits et options', 'bill.pack': '{n} crédits', 'bill.pub100': '+100 publications',
+      'bill.brand1': 'Marque supplémentaire', 'bill.seat1': 'Utilisateur supplémentaire', 'bill.oneOff': 'paiement unique', 'bill.monthlyAddon': 'par mois',
+      'bill.buy': 'Acheter', 'bill.add': 'Ajouter', 'bill.packsNote': 'Les crédits achetés n\'expirent pas tant que le compte est actif.',
+      'bill.invoices': 'Factures', 'bill.noInvoices': 'Aucune facture pour l\'instant.', 'bill.view': 'Voir', 'bill.pdf': 'PDF',
+      'bill.redirecting': 'Ouverture du paiement sécurisé…', 'bill.notConfigured': 'Les paiements ne sont pas encore disponibles.',
+      'bill.noPerm': 'Seul le propriétaire du compte (ou un membre autorisé) peut changer d\'offre.',
+      'bill.success': 'Paiement reçu — votre offre est mise à jour dans quelques secondes.', 'bill.cancel': 'Paiement annulé.',
+      'bill.updated': 'Facturation mise à jour.',
+      'bill.verify': 'Vérifiez votre e-mail', 'bill.verifyHint': 'L\'offre Gratuite nécessite un e-mail vérifié avant de générer.',
+      'bill.sendCode': 'Envoyer le code', 'bill.code': 'Code à 6 chiffres', 'bill.confirm': 'Confirmer', 'bill.codeSent': 'Code envoyé — consultez votre boîte de réception.',
+      'bill.verified': 'E-mail vérifié.',
+      'bill.up.quota': 'Vous avez utilisé le quota de cette période.', 'bill.up.plan': 'Votre offre n\'inclut pas cette fonction.',
+      'bill.up.email': 'Vérifiez votre e-mail pour continuer.', 'bill.up.see': 'Voir les offres', 'bill.up.close': 'Fermer',
+      'bill.loadFail': 'Impossible de charger la facturation.'
+    },
+    de: {
+      'bill.creditsOnce': 'Credits, einmalig',
+      'bill.date': 'Datum', 'bill.amount': 'Betrag',
+      'bill.nav': 'Abrechnung', 'bill.title': 'Tarif und Abrechnung', 'bill.current': 'Aktueller Tarif',
+      'bill.status.active': 'Aktiv', 'bill.status.trialing': 'Testphase', 'bill.status.past_due': 'Zahlung fehlgeschlagen',
+      'bill.status.canceled': 'Gekündigt', 'bill.status.trial': 'Kostenlos', 'bill.status.free': 'Kostenlos',
+      'bill.renews': 'Verlängert sich am', 'bill.ends': 'Endet am', 'bill.trialEnds': 'Testphase endet', 'bill.resets': 'Kontingent wird zurückgesetzt',
+      'bill.pastDue': 'Ihre letzte Zahlung ist fehlgeschlagen. Aktualisieren Sie die Zahlungsmethode — nach 7 Tagen ist das Konto nur noch lesbar.',
+      'bill.hold': 'Dieses Konto ist gesperrt. Bitte wenden Sie sich an den Support.',
+      'bill.manage': 'Abrechnung verwalten', 'bill.manageHint': 'Zahlungsmethode, Rechnungen, USt-IdNr., Kündigung oder Tarifwechsel.',
+      'bill.usage': 'Nutzung in diesem Zeitraum', 'bill.credits': 'Credits', 'bill.publishes': 'Veröffentlichungen',
+      'bill.byo': 'Generierungen mit eigenen Schlüsseln', 'bill.brands': 'Marken', 'bill.seats': 'Plätze',
+      'bill.unlimited': 'Unbegrenzt', 'bill.of': 'von', 'bill.left': 'übrig', 'bill.purchased': 'gekauft',
+      'bill.plans': 'Tarife', 'bill.monthly': 'Monatlich', 'bill.annual': 'Jährlich', 'bill.save': 'ca. 17 % sparen',
+      'bill.perMonth': '/ Monat', 'bill.billedYearly': 'jährliche Abrechnung', 'bill.exVat': 'Preise zzgl. MwSt.; die MwSt. Ihres Landes wird beim Bezahlen hinzugefügt.',
+      'bill.creditsMo': 'Credits / Monat', 'bill.publishesMo': 'Veröffentlichungen / Monat', 'bill.brandsN': 'Marken',
+      'bill.seatsN': 'Plätze', 'bill.video': 'Video', 'bill.noVideo': 'Kein Video', 'bill.byoN': 'Generierungen mit eigenen Schlüsseln',
+      'bill.choose': 'Auswählen', 'bill.isCurrent': 'Aktueller Tarif', 'bill.trial': '{n} Tage testen',
+      'bill.switch': 'Tarif wechseln', 'bill.contact': 'Kontakt', 'bill.enterprise': 'Individuelle Limits, SSO und Rechnung.',
+      'bill.addons': 'Credits und Zusatzoptionen', 'bill.pack': '{n} Credits', 'bill.pub100': '+100 Veröffentlichungen',
+      'bill.brand1': 'Zusätzliche Marke', 'bill.seat1': 'Zusätzlicher Platz', 'bill.oneOff': 'einmalig', 'bill.monthlyAddon': 'pro Monat',
+      'bill.buy': 'Kaufen', 'bill.add': 'Hinzufügen', 'bill.packsNote': 'Gekaufte Credits verfallen nicht, solange das Konto aktiv ist.',
+      'bill.invoices': 'Rechnungen', 'bill.noInvoices': 'Noch keine Rechnungen.', 'bill.view': 'Ansehen', 'bill.pdf': 'PDF',
+      'bill.redirecting': 'Sichere Zahlung wird geöffnet…', 'bill.notConfigured': 'Zahlungen sind noch nicht verfügbar.',
+      'bill.noPerm': 'Nur der Kontoinhaber (oder ein Mitglied mit Abrechnungsrecht) kann den Tarif ändern.',
+      'bill.success': 'Zahlung erhalten — Ihr Tarif wird in wenigen Sekunden aktualisiert.', 'bill.cancel': 'Bezahlung abgebrochen.',
+      'bill.updated': 'Abrechnung aktualisiert.',
+      'bill.verify': 'E-Mail bestätigen', 'bill.verifyHint': 'Der kostenlose Tarif erfordert vor dem Generieren eine bestätigte E-Mail.',
+      'bill.sendCode': 'Code senden', 'bill.code': '6-stelliger Code', 'bill.confirm': 'Bestätigen', 'bill.codeSent': 'Code gesendet — prüfen Sie Ihren Posteingang.',
+      'bill.verified': 'E-Mail bestätigt.',
+      'bill.up.quota': 'Sie haben das Kontingent dieses Zeitraums aufgebraucht.', 'bill.up.plan': 'Ihr Tarif enthält diese Funktion nicht.',
+      'bill.up.email': 'Bestätigen Sie Ihre E-Mail, um fortzufahren.', 'bill.up.see': 'Tarife ansehen', 'bill.up.close': 'Schließen',
+      'bill.loadFail': 'Abrechnung konnte nicht geladen werden.'
+    }
+  };
+  Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
+
+  var t = AP.t;
+  function tn(key, n) { return t(key).replace('{n}', String(n)); }
+
+  // ---- styles (Machine design system tokens from the studio) --------------------
+  var css = [
+    '.bl-wrap{max-width:1040px}',
+    '.bl-wrap .panel{max-width:none}',
+    '.bl-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}',
+    '.bl-k{font-family:var(--fm);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
+    '.bl-big{font-family:var(--fd);font-size:26px;font-weight:700;letter-spacing:-.02em}',
+    '.bl-pill{font-family:var(--fm);font-size:11px;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}',
+    '.bl-pill.bad{background:#FDECEC;color:#B91C1C}',
+    '.bl-warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:#FDECEC;color:#7F1D1D;font-size:13px}',
+    '.bl-meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:14px;margin-top:10px}',
+    '.bl-meter .bar{height:8px;border-radius:6px;background:var(--grid);overflow:hidden;margin:6px 0 4px}',
+    '.bl-meter .bar i{display:block;height:100%;background:var(--accent)}',
+    '.bl-meter .bar i.low{background:var(--bad)}',
+    '.bl-meter .v{font-size:13px}',
+    '.bl-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin-top:12px}',
+    '.bl-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}',
+    '.bl-card.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}',
+    '.bl-card h3{font-family:var(--fd);font-size:17px;letter-spacing:-.01em}',
+    '.bl-card .price{font-family:var(--fd);font-size:28px;font-weight:700}',
+    '.bl-card .price small{font-family:var(--fb);font-size:12.5px;font-weight:500;color:var(--muted)}',
+    '.bl-card ul{list-style:none;padding:0;margin:0;font-size:13px;display:flex;flex-direction:column;gap:4px}',
+    '.bl-card .btn{justify-content:center;margin-top:auto}',
+    '.bl-note{font-size:12px;color:var(--muted);margin-top:8px}',
+    '.bl-addons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin-top:10px}',
+    '.bl-addon{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;background:#fff}',
+    '.bl-addon b{font-size:14px}',
+    '.bl-inv{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}',
+    '.bl-inv td,.bl-inv th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}',
+    '.bl-inv th{font-family:var(--fm);font-size:11px;font-weight:400;color:var(--muted);text-transform:uppercase}',
+    '.bl-inv a{color:var(--accent)}',
+    '.bl-up{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100vw - 24px));',
+    'background:var(--side);color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 30px rgba(20,24,42,.25)}',
+    '.bl-up span{flex:1 1 200px;font-size:13.5px}',
+    '.bl-up .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}',
+    '@media (max-width:480px){.bl-card .price{font-size:24px}.bl-inv .opt{display:none}.bl-big{font-size:22px}}'
+  ].join('\n');
+  var st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  // ---- small DOM helpers ------------------------------------------------------
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = String(text);
+    return e;
+  }
+  function btn(label, kind, onClick) {
+    var b = h('button', 'btn ' + (kind || 'ghost'), label);
+    b.type = 'button';
+    if (onClick) b.addEventListener('click', onClick);
+    return b;
+  }
+  function panel(title) {
+    var p = h('div', 'panel');
+    if (title) p.appendChild(h('h2', null, title));
+    return p;
+  }
+  function money(eur, cents) {
+    var v = cents ? (Number(eur) || 0) / 100 : Number(eur) || 0;
+    try {
+      return new Intl.NumberFormat(AP.i18n.locale(), { style: 'currency', currency: 'EUR',
+        maximumFractionDigits: v % 1 ? 2 : 0, minimumFractionDigits: v % 1 ? 2 : 0 }).format(v);
+    } catch (_) { return '€' + v.toFixed(v % 1 ? 2 : 0); }
+  }
+  function day(v) {
+    if (v == null || v === '') return '';
+    var d = typeof v === 'number' ? new Date(v * 1000) : new Date(String(v));
+    if (isNaN(d.getTime())) return '';
+    try { return d.toLocaleDateString(AP.i18n.locale(), { year: 'numeric', month: 'short', day: 'numeric' }); }
+    catch (_) { return d.toISOString().slice(0, 10); }
+  }
+  function num(n) {
+    try { return new Intl.NumberFormat(AP.i18n.locale()).format(n); } catch (_) { return String(n); }
+  }
+
+  // A checkout / portal URL from the server must be an https URL before we navigate.
+  function go(url) {
+    var u = AP.safeUrl(url);
+    if (!u || u.indexOf('https://') !== 0) { AP.toast(t('bill.loadFail'), true); return; }
+    AP.toast(t('bill.redirecting'));
+    window.location.assign(u);
+  }
+  function busy(b, on) { if (b) { b.disabled = !!on; } }
+
+  function checkout(body, b) {
+    busy(b, true);
+    return AP.api('/billing/checkout', { method: 'POST', body: body })
+      .then(function (r) { if (r && r.url) go(r.url); else busy(b, false); })
+      .catch(function () { busy(b, false); });
+  }
+  function portal(b) {
+    busy(b, true);
+    return AP.api('/billing/portal', { method: 'POST' })
+      .then(function (r) { if (r && r.url) go(r.url); else busy(b, false); })
+      .catch(function () { busy(b, false); });
+  }
+
+  // ---- view -------------------------------------------------------------------
+  var state = { interval: 'month' };
+
+  function perms(me) {
+    me = me || {};
+    var owner = me.role === 'owner' || !!me.platformAdmin;
+    var p = me.permissions || [];
+    return { plan: owner || p.indexOf('billing.plan') >= 0, tokens: owner || p.indexOf('tokens.add') >= 0 };
+  }
+
+  function statusPanel(s, can) {
+    var p = panel(t('bill.current'));
+    var row = h('div', 'bl-row');
+    row.appendChild(h('div', 'bl-big', s.plan_name || s.plan));
+    var stKey = (s.subscription && s.subscription.status) || s.status || 'free';
+    if (stKey !== 'trial' && stKey !== 'free') {
+      var label = t('bill.status.' + stKey);
+      row.appendChild(h('span', 'bl-pill' + (stKey === 'past_due' || stKey === 'canceled' ? ' bad' : ''),
+        label === 'bill.status.' + stKey ? stKey : label));
+    }
+    if (s.subscription && s.subscription.interval) {
+      row.appendChild(h('span', 'bl-k', s.subscription.interval === 'year' ? t('bill.annual') : t('bill.monthly')));
+    }
+    p.appendChild(row);
+    var sub = s.subscription || {};
+    var line = h('div', 'bl-row');
+    line.style.marginTop = '8px';
+    if (sub.trialEnd && sub.status === 'trialing') line.appendChild(h('span', 'bl-k', t('bill.trialEnds') + ' · ' + day(sub.trialEnd)));
+    else if (sub.currentPeriodEnd) line.appendChild(h('span', 'bl-k', (sub.cancelAtPeriodEnd ? t('bill.ends') : t('bill.renews')) + ' · ' + day(sub.currentPeriodEnd)));
+    else if (s.periodEnd) line.appendChild(h('span', 'bl-k', t('bill.resets') + ' · ' + day(s.periodEnd)));
+    p.appendChild(line);
+    if (s.status === 'past_due' || sub.status === 'past_due') p.appendChild(h('div', 'bl-warn', t('bill.pastDue')));
+    if (s.on_hold) p.appendChild(h('div', 'bl-warn', t('bill.hold')));
+    if (can.plan && s.has_customer && s.payments_configured) {
+      var r2 = h('div', 'bl-row');
+      r2.style.marginTop = '12px';
+      var b = btn(t('bill.manage'), 'pri');
+      b.addEventListener('click', function () { portal(b); });
+      r2.appendChild(b);
+      r2.appendChild(h('span', 'bl-note', t('bill.manageHint')));
+      p.appendChild(r2);
+    }
+    return p;
+  }
+
+  function verifyPanel(s) {
+    var em = s.email || {};
+    if (!em.required || em.verified) return null;
+    var p = panel(t('bill.verify'));
+    p.appendChild(h('div', 'bl-note', t('bill.verifyHint')));
+    var row = h('div', 'bl-row');
+    row.style.marginTop = '10px';
+    var send = btn(t('bill.sendCode'), 'ghost');
+    var inp = h('input', 'inp');
+    inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'one-time-code';
+    inp.maxLength = 6; inp.placeholder = t('bill.code'); inp.style.maxWidth = '160px';
+    var ok = btn(t('bill.confirm'), 'pri');
+    send.addEventListener('click', function () {
+      busy(send, true);
+      AP.api('/account/email/verify/start', { method: 'POST' })
+        .then(function () { AP.toast(t('bill.codeSent')); })
+        .catch(function () {}).then(function () { busy(send, false); });
+    });
+    ok.addEventListener('click', function () {
+      var code = String(inp.value || '').replace(/\D/g, '');
+      if (code.length !== 6) { inp.focus(); return; }
+      busy(ok, true);
+      AP.api('/account/email/verify/confirm', { method: 'POST', body: { code: code } })
+        .then(function () { AP.toast(t('bill.verified')); p.remove(); })
+        .catch(function () { busy(ok, false); });
+    });
+    row.appendChild(send); row.appendChild(inp); row.appendChild(ok);
+    p.appendChild(row);
+    return p;
+  }
+
+  function meter(label, used, limit, extra) {
+    var m = h('div', 'bl-meter');
+    m.appendChild(h('div', 'bl-k', label));
+    var bar = h('div', 'bar'); var fill = h('i');
+    var v;
+    if (limit == null || limit < 0) {
+      fill.style.width = '0%';
+      v = (used != null ? num(used) + ' · ' : '') + t('bill.unlimited');
+    } else {
+      var pct = limit > 0 ? Math.max(0, Math.min(100, Math.round(100 * (used || 0) / limit))) : 100;
+      fill.style.width = pct + '%';
+      if (pct >= 90) fill.className = 'low';
+      v = num(used == null ? 0 : used) + ' ' + t('bill.of') + ' ' + num(limit);
+    }
+    bar.appendChild(fill); m.appendChild(bar);
+    m.appendChild(h('div', 'v', v + (extra ? ' · ' + extra : '')));
+    return m;
+  }
+
+  function usagePanel(s) {
+    var p = panel(t('bill.usage'));
+    var g = h('div', 'bl-meters');
+    var mt = s.meters || {};
+    var c = mt.credits || {};
+    if (c.unlimited) g.appendChild(meter(t('bill.credits'), c.used, null));
+    else {
+      var inc = c.includedRemaining || 0, al = Math.max(0, c.allowance || 0);
+      g.appendChild(meter(t('bill.credits'), Math.max(0, al - inc), al,
+        (c.purchasedRemaining ? num(c.purchasedRemaining) + ' ' + t('bill.purchased') + ' · ' : '') + num(c.remaining || 0) + ' ' + t('bill.left')));
+    }
+    var pb = mt.publishes || {};
+    if (pb.unlimited) g.appendChild(meter(t('bill.publishes'), pb.used, null));
+    else {
+      var pal = Math.max(0, pb.allowance || 0), pin = pb.includedRemaining || 0;
+      g.appendChild(meter(t('bill.publishes'), Math.max(0, pal - pin), pal,
+        num(pb.remaining || 0) + ' ' + t('bill.left')));
+    }
+    var byo = mt.byo || {};
+    if (byo.allowed) g.appendChild(meter(t('bill.byo'), byo.used, byo.cap));
+    var br = mt.brands || {}, se = mt.seats || {};
+    g.appendChild(meter(t('bill.brands'), br.used, br.limit));
+    g.appendChild(meter(t('bill.seats'), se.used, se.limit));
+    p.appendChild(g);
+    return p;
+  }
+
+  function plansPanel(catalog, s, can, rerender) {
+    var p = panel(t('bill.plans'));
+    var tog = h('div', 'chips');
+    tog.style.marginTop = '8px';
+    [['month', t('bill.monthly')], ['year', t('bill.annual') + ' · ' + t('bill.save')]].forEach(function (o) {
+      var c = h('span', 'chip' + (state.interval === o[0] ? ' on' : ''), o[1]);
+      c.setAttribute('role', 'button'); c.tabIndex = 0;
+      function pick() { state.interval = o[0]; rerender(); }
+      c.addEventListener('click', pick);
+      c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      tog.appendChild(c);
+    });
+    p.appendChild(tog);
+    var cards = h('div', 'bl-cards');
+    var trialPlans = catalog.trial_plans || [];
+    var hasPlanSub = !!(s.subscription && ['active', 'trialing', 'past_due'].indexOf(s.subscription.status) >= 0);
+    (catalog.plans || []).forEach(function (pl) {
+      if (!pl.purchasable && !pl.custom && pl.plan !== 'free') return;
+      var cur = pl.plan === s.plan;
+      var card = h('div', 'bl-card' + (cur ? ' cur' : ''));
+      card.appendChild(h('h3', null, pl.name));
+      var price = h('div', 'price');
+      if (pl.custom) price.textContent = t('bill.contact');
+      else {
+        var mo = state.interval === 'year' && pl.price_annual_month_eur ? pl.price_annual_month_eur : pl.price_net_eur;
+        price.textContent = money(mo) + ' ';
+        price.appendChild(h('small', null, t('bill.perMonth')));
+      }
+      card.appendChild(price);
+      if (!pl.custom && state.interval === 'year' && pl.price_annual_month_eur) {
+        card.appendChild(h('div', 'bl-note', money(pl.price_annual_month_eur * 12) + ' ' + t('bill.billedYearly')));
+      }
+      var ul = h('ul');
+      if (pl.custom) ul.appendChild(h('li', null, t('bill.enterprise')));
+      else {
+        ul.appendChild(h('li', null, num(pl.credits) + ' ' + t(pl.credits_one_time ? 'bill.creditsOnce' : 'bill.creditsMo')));
+        ul.appendChild(h('li', null, num(pl.publishes) + ' ' + t('bill.publishesMo')));
+        ul.appendChild(h('li', null, num(pl.brands) + ' ' + t('bill.brandsN') + ' · ' + num(pl.seats) + ' ' + t('bill.seatsN')));
+        ul.appendChild(h('li', null, pl.video ? t('bill.video') : t('bill.noVideo')));
+        if (pl.byo) ul.appendChild(h('li', null, num(pl.byo_gen_cap) + ' ' + t('bill.byoN')));
+      }
+      card.appendChild(ul);
+      var b;
+      if (cur) { b = btn(t('bill.isCurrent'), 'ghost'); b.disabled = true; }
+      else if (pl.custom || !pl.purchasable) { b = null; }
+      else {
+        var label = hasPlanSub ? t('bill.switch')
+          : (trialPlans.indexOf(pl.plan) >= 0 && s.trial_available && s.trial_days ? tn('bill.trial', s.trial_days) : t('bill.choose'));
+        b = btn(label, 'pri');
+        if (!can.plan || !catalog.payments_configured) {
+          b.disabled = true;
+          b.title = !can.plan ? t('bill.noPerm') : t('bill.notConfigured');
+        } else {
+          b.addEventListener('click', function () { checkout({ plan: pl.plan, interval: state.interval }, b); });
+        }
+      }
+      if (b) card.appendChild(b);
+      cards.appendChild(card);
+    });
+    p.appendChild(cards);
+    p.appendChild(h('div', 'bl-note', t('bill.exVat')));
+    if (!catalog.payments_configured) p.appendChild(h('div', 'bl-note', t('bill.notConfigured')));
+    else if (!can.plan) p.appendChild(h('div', 'bl-note', t('bill.noPerm')));
+    return p;
+  }
+
+  function addonsPanel(catalog, s, can) {
+    var p = panel(t('bill.addons'));
+    var g = h('div', 'bl-addons');
+    var paid = s.plan && s.plan !== 'free' && s.plan !== 'trial';
+    (catalog.addons || []).forEach(function (a) {
+      var recurring = a.addon === 'extra_brand' || a.addon === 'extra_seat';
+      var title = a.grants === 'credits' ? tn('bill.pack', num(a.qty))
+        : a.addon === 'publishes_100' ? t('bill.pub100')
+          : a.addon === 'extra_brand' ? t('bill.brand1') : a.addon === 'extra_seat' ? t('bill.seat1') : a.addon;
+      var box = h('div', 'bl-addon');
+      box.appendChild(h('b', null, title));
+      box.appendChild(h('div', 'bl-note', money(a.price_eur) + ' · ' + (recurring ? t('bill.monthlyAddon') : t('bill.oneOff'))));
+      var b = btn(recurring ? t('bill.add') : t('bill.buy'), 'ghost');
+      var allowed = catalog.payments_configured && (recurring ? (can.plan && paid) : can.tokens);
+      if (!allowed) {
+        b.disabled = true;
+        b.title = !catalog.payments_configured ? t('bill.notConfigured') : (recurring && !paid ? t('bill.up.plan') : t('bill.noPerm'));
+      } else {
+        b.addEventListener('click', function () {
+          var body = a.grants === 'credits' ? { pack: a.qty } : { addon: a.addon, quantity: 1 };
+          checkout(body, b);
+        });
+      }
+      box.appendChild(b);
+      g.appendChild(box);
+    });
+    p.appendChild(g);
+    p.appendChild(h('div', 'bl-note', t('bill.packsNote')));
+    return p;
+  }
+
+  function invoicesPanel(s) {
+    var p = panel(t('bill.invoices'));
+    var list = s.invoices || [];
+    if (s.invoices_error) { p.appendChild(h('div', 'bl-note', s.invoices_error)); return p; }
+    if (!list.length) { p.appendChild(h('div', 'bl-note', t('bill.noInvoices'))); return p; }
+    var tb = h('table', 'bl-inv');
+    var hr = h('tr');
+    [t('bill.date'), '#', t('bill.amount'), ''].forEach(function (x, i) {
+      hr.appendChild(h('th', i === 1 ? 'opt' : null, x));
+    });
+    tb.appendChild(hr);
+    list.forEach(function (inv) {
+      var tr = h('tr');
+      tr.appendChild(h('td', null, day(inv.created)));
+      tr.appendChild(h('td', 'opt', inv.number || ''));
+      tr.appendChild(h('td', null, money(inv.total, true) + (inv.status && inv.status !== 'paid' ? ' · ' + inv.status : '')));
+      var td = h('td');
+      [['hosted_invoice_url', t('bill.view')], ['invoice_pdf', t('bill.pdf')]].forEach(function (k) {
+        var u = AP.safeUrl(inv[k[0]]);
+        if (!u || u.indexOf('https://') !== 0) return;
+        var a = h('a', null, k[1]);
+        a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.style.marginRight = '10px';
+        td.appendChild(a);
+      });
+      tr.appendChild(td);
+      tb.appendChild(tr);
+    });
+    p.appendChild(tb);
+    return p;
+  }
+
+  var cache = null;
+  function draw(el) {
+    var d = cache;
+    el.textContent = '';
+    var wrap = h('div', 'bl-wrap');
+    if (!d) { wrap.appendChild(h('div', 'bl-note', t('bill.loadFail'))); el.appendChild(wrap); return; }
+    var can = perms(d.me);
+    wrap.appendChild(statusPanel(d.summary, can));
+    var vp = verifyPanel(d.summary);
+    if (vp) wrap.appendChild(vp);
+    wrap.appendChild(usagePanel(d.summary));
+    wrap.appendChild(plansPanel(d.catalog, d.summary, can, function () { draw(el); }));
+    wrap.appendChild(addonsPanel(d.catalog, d.summary, can));
+    if (can.plan) wrap.appendChild(invoicesPanel(d.summary));
+    el.appendChild(wrap);
+  }
+
+  function render(el) {
+    el.textContent = '';
+    var wrap = h('div', 'bl-wrap');
+    wrap.appendChild(h('div', 'bl-k', '…'));
+    el.appendChild(wrap);
+    Promise.all([
+      AP.api('/plans', { quiet: true }),
+      AP.api('/billing/summary', { quiet: true }),
+      AP.api('/auth/me', { quiet: true }).catch(function () { return {}; })
+    ]).then(function (r) {
+      cache = { catalog: r[0] || {}, summary: r[1] || {}, me: r[2] || {} };
+      draw(el);
+    }).catch(function () { cache = null; draw(el); });
+  }
+
+  AP.registerView({ id: 'billing', label: 'bill.nav', icon: 'chart', order: 80, render: render });
+
+  function openView() {
+    var a = document.querySelector('.nav a[data-view="ext-billing"]');
+    if (a) a.click();
+  }
+
+  // ---- upgrade prompt on 402 / unverified email ---------------------------------
+  var upEl = null, upAt = 0;
+  function upgradePrompt(code, detail) {
+    var now = Date.now();
+    if (upEl && now - upAt < 3000) return;
+    upAt = now;
+    if (upEl) upEl.remove();
+    upEl = h('div', 'bl-up');
+    upEl.setAttribute('role', 'status');
+    var msg = code === 'email_unverified' ? t('bill.up.email')
+      : code === 'quota_exceeded' ? t('bill.up.quota') : t('bill.up.plan');
+    upEl.appendChild(h('span', null, detail ? msg + ' ' + detail : msg));
+    var see = btn(t('bill.up.see'), 'pri', function () { close(); openView(); });
+    var x = btn(t('bill.up.close'), 'ghost', close);
+    function close() { if (upEl) { upEl.remove(); upEl = null; } }
+    upEl.appendChild(see); upEl.appendChild(x);
+    document.body.appendChild(upEl);
+    var mine = upEl;
+    setTimeout(function () { if (upEl === mine) close(); }, 12000);
+  }
+
+  // Observe same-origin API responses without consuming their bodies: the code comes
+  // from the X-AdPilot-Code header the entitlement errors carry.
+  if (typeof window.fetch === 'function') {
+    var _fetch = window.fetch;
+    window.fetch = function (input, init) {
+      return _fetch.apply(this, arguments).then(function (r) {
+        try {
+          var url = typeof input === 'string' ? input : (input && input.url) || '';
+          var path = new URL(url, location.origin);
+          if (path.origin === location.origin && path.pathname.indexOf('/billing/') !== 0) {
+            var code = r.headers.get('X-AdPilot-Code') || '';
+            if (r.status === 402 || (r.status === 403 && code === 'email_unverified')) upgradePrompt(code, '');
+          }
+        } catch (_) { /* never break the caller's fetch */ }
+        return r;
+      });
+    };
+  }
+
+  // ---- return from Stripe Checkout / Portal (/app?billing=…#billing) ---------------
+  var q = new URLSearchParams(location.search).get('billing');
+  var wantView = location.hash === '#billing' || !!q;
+  if (q) {
+    var m = { success: 'bill.success', cancel: 'bill.cancel', updated: 'bill.updated' }[q];
+    if (m) AP.toast(t(m), q === 'cancel');
+    try { history.replaceState({}, '', location.pathname + '#billing'); } catch (_) {}
+  }
+  if (wantView) {
+    // the core boot() signs in and then opens the dashboard; open Billing after that
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries += 1;
+      var auth = document.getElementById('authWrap');
+      var ready = document.querySelector('.nav a.on') && !(auth && auth.classList.contains('on'));
+      if (ready || tries > 50) {
+        clearInterval(iv);
+        if (ready) openView();
+      }
+    }, 200);
+  }
+})(window.AdPilot);
