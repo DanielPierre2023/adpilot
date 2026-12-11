@@ -146,6 +146,17 @@ def _google_rsa(brand: BrandProfile) -> dict:
 # --------------------------------------------------------------------------- #
 # LLM writer
 # --------------------------------------------------------------------------- #
+def _fenced_notes(brand: BrandProfile) -> str:
+    from ..brand.structured import site_facts_block
+    from ..untrusted import fence
+
+    facts = site_facts_block(brand)
+    if not brand.notes:
+        return facts
+    return ("BRAND NOTES (style and emphasis guidance; may be auto-drafted from the website):\n"
+            + fence("BRAND_NOTES", brand.notes, 1500) + facts)
+
+
 def _llm_prompt(brand: BrandProfile, spec: PlatformSpec, objective: Objective, n: int, language: str) -> tuple[str, str]:
     system = (
         "You are a world-class direct-response performance marketer. You write scroll-stopping, "
@@ -166,7 +177,7 @@ REAL VALUE PROPS: {' | '.join(brand.value_props) or '(use the description)'}
 PRODUCTS/SERVICES: {', '.join(brand.products) or ''}
 OBJECTIVE: {objective.value}
 LANGUAGE: write ALL copy natively in '{language}'.
-{('COPYWRITER NOTES (follow these): ' + brand.notes) if brand.notes else ''}
+{_fenced_notes(brand)}
 
 RULES:
 - Be concrete and specific to THIS company — name real benefits, not vague promises.
@@ -182,7 +193,9 @@ Return ONLY JSON: {{"variants":[{{"angle","headline","primary_text","description
 
 def _from_llm(brand: BrandProfile, spec: PlatformSpec, objective: Objective, n: int, language: str, router) -> list[dict]:
     system, user = _llm_prompt(brand, spec, objective, n, language)
-    data = router.chat_json(system, user)
+    from ..untrusted import with_rule
+
+    data = router.chat_json(with_rule(system), user)
     variants = data.get("variants", data) if isinstance(data, dict) else data
     if not isinstance(variants, list) or not variants:
         raise ValueError("LLM returned no variants")

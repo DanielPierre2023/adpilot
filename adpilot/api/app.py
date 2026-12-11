@@ -346,7 +346,9 @@ def _request_router(llm_list, *, none_if_absent: bool = False):
 
 _GEN_RATE = {"generate": ("ADPILOT_RATE_GENERATE_PER_MIN", 10),
              "video": ("ADPILOT_RATE_VIDEO_PER_MIN", 4),
-             "launch": ("ADPILOT_RATE_LAUNCH_PER_MIN", 4)}
+             "launch": ("ADPILOT_RATE_LAUNCH_PER_MIN", 4),
+             # site reads (extract, map, analyse a link, languages, business details)
+             "scrape": ("ADPILOT_RATE_SCRAPE_PER_MIN", 8)}
 
 
 def _account_rate_limit(request: Request, kind: str) -> None:
@@ -742,9 +744,10 @@ def brand(slug: str):
 
 
 @app.post("/brands/extract", response_model=BrandProfile)
-def extract(req: ExtractRequest):
+def extract(req: ExtractRequest, request: Request):
     from ..brand.extractor import extract_brand
 
+    _account_rate_limit(request, "scrape")
     try:
         return extract_brand(req.url, sample_image=req.sample_image)
     except Exception as e:
@@ -752,13 +755,14 @@ def extract(req: ExtractRequest):
 
 
 @app.post("/brands/extract-business")
-def extract_business_ep(req: ExtractRequest):
+def extract_business_ep(req: ExtractRequest, request: Request):
     """Pull legal/business details from a site — company (legal) name, address,
     contact email/phone, VAT/registration, social profiles, and the privacy /
     terms / cookie / imprint URLs. This is what Meta, TikTok and LinkedIn ask for
     when you register and verify the brand's developer app. Read-only (no save)."""
     from ..brand.extractor import extract_business
 
+    _account_rate_limit(request, "scrape")
     try:
         return extract_business(req.url)
     except Exception as e:
@@ -766,7 +770,7 @@ def extract_business_ep(req: ExtractRequest):
 
 
 @app.post("/brands/{slug}/business", response_model=BrandProfile)
-def refresh_business(slug: str):
+def refresh_business(slug: str, request: Request):
     """Extract the brand's legal/business details from its own site and SAVE them
     onto the brand (brand.business), ready for platform app registration."""
     b = load_brands().get(slug)
@@ -774,6 +778,7 @@ def refresh_business(slug: str):
         raise HTTPException(404, f"unknown brand '{slug}'")
     if not b.url:
         raise HTTPException(400, "this brand has no website to read")
+    _account_rate_limit(request, "scrape")
     from ..brand.extractor import extract_business
 
     try:
@@ -785,7 +790,7 @@ def refresh_business(slug: str):
 
 
 @app.post("/brands/{slug}/languages", response_model=BrandProfile)
-def redetect_languages(slug: str):
+def redetect_languages(slug: str, request: Request):
     """Re-read the brand's site and detect EVERY language it publishes (hreflang
     in the page + sitemap.xml), then save them. Fixes brands whose language list
     never loaded or came back incomplete."""
@@ -798,6 +803,7 @@ def redetect_languages(slug: str):
         raise HTTPException(404, f"unknown brand '{slug}'")
     if not b.url:
         raise HTTPException(400, "this brand has no website to read")
+    _account_rate_limit(request, "scrape")
     try:
         resp = _get(b.url)
         resp.raise_for_status()
@@ -820,7 +826,7 @@ def redetect_languages(slug: str):
 # once, add any link, then every target is one-click.
 # --------------------------------------------------------------------------- #
 @app.post("/brands/{slug}/map", response_model=BrandProfile)
-def build_map(slug: str, req: MapBuildRequest = MapBuildRequest()):
+def build_map(request: Request, slug: str, req: MapBuildRequest = MapBuildRequest()):
     """Deep-map the brand's site into targets (each wired with its own destination,
     objective, CTA, voice, proof and language) and SAVE them onto the brand."""
     from ..brand.intelligence import build_brand_map
@@ -831,6 +837,7 @@ def build_map(slug: str, req: MapBuildRequest = MapBuildRequest()):
         raise HTTPException(404, f"unknown brand '{slug}'")
     if not b.url:
         raise HTTPException(400, "this brand has no website to map")
+    _account_rate_limit(request, "scrape")
     router = _request_router(req.llm)
     try:
         b.targets = build_brand_map(
@@ -872,7 +879,7 @@ def save_map(slug: str, req: MapSaveRequest):
 
 
 @app.post("/brands/{slug}/analyze-link")
-def analyze_link_ep(slug: str, req: LinkAnalyzeRequest):
+def analyze_link_ep(slug: str, req: LinkAnalyzeRequest, request: Request):
     """Analyse any pasted URL into a target (purpose, objective, CTA, voice,
     destination) and, by default, add it to the brand's map."""
     from ..brand.intelligence import analyze_link
@@ -880,6 +887,7 @@ def analyze_link_ep(slug: str, req: LinkAnalyzeRequest):
     b = load_brands().get(slug)
     if not b:
         raise HTTPException(404, f"unknown brand '{slug}'")
+    _account_rate_limit(request, "scrape")
     router = _request_router(req.llm)
     try:
         target = analyze_link(b, req.url, router=router)
@@ -940,6 +948,9 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
     if req.url and req.extract:
         from ..brand.extractor import extract_brand
 
+        if request is not None:
+            _account_rate_limit(request, "scrape")      # a site read, like /brands/extract
+
         try:
             base = extract_brand(req.url)
         except Exception as e:
@@ -967,6 +978,9 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
             base.mapped_at = existing.mapped_at
         if not base.business:
             base.business = existing.business
+        if not base.site_intel:
+            base.site_intel = existing.site_intel
+        base.homepage_is_action_page = base.homepage_is_action_page or existing.homepage_is_action_page
     brand = _apply_upsert(base, req)
     get_store().save_brand(brand)
     return brand

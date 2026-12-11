@@ -1,0 +1,7 @@
+{"products":[
+ {"title":"Ethiopia Yirgacheffe 250g","handle":"ethiopia-yirgacheffe","vendor":"Bean Box","body_html":"<p>Floral and bright.</p>",
+  "variants":[{"price":"12.50","available":true},{"price":"22.00","available":true}],
+  "images":[{"src":"https://cdn.shopify.com/s/files/eth.jpg"}]},
+ {"title":"Bad handle","handle":"../../admin","variants":[{"price":"1.00"}]},
+ {"title":"Colombia Huila 1kg","handle":"colombia-huila","variants":[{"price":"38.00","available":false}],"images":[]}
+]}

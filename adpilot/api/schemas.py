@@ -18,9 +18,26 @@ def _llm_bounded(v):
     return v
 
 
+def _web_url(v):
+    from ..brand.urls import web_url_field
+
+    return web_url_field(v)
+
+
+def _abs_url(v):
+    from ..brand.urls import web_url_field
+
+    return web_url_field(v, normalize=True)
+
+
 class ExtractRequest(BaseModel):
-    url: str
+    url: str = Field(max_length=2048)
     sample_image: bool = True
+
+    @field_validator("url")
+    @classmethod
+    def _url_ok(cls, v):
+        return _web_url(v)
 
 
 class GenerateRequest(AdRequest):
@@ -111,7 +128,14 @@ class MapBuildRequest(BaseModel):
 
 class MapSaveRequest(BaseModel):
     """Save the reviewed/edited brand map (the one-time review screen)."""
-    targets: list[dict]
+    targets: list[dict] = Field(max_length=60)
+
+    @field_validator("targets")
+    @classmethod
+    def _targets_ok(cls, v):
+        from ..brand.intelligence import clean_target_urls
+
+        return [clean_target_urls(t) if isinstance(t, dict) else t for t in v]
 
 
 class LinkAnalyzeRequest(BaseModel):
@@ -182,3 +206,13 @@ class BrandUpsert(BaseModel):
     currency: Optional[str] = None
     notes: Optional[str] = None
     business: Optional[dict] = None        # legal/business details for platform apps
+
+    @field_validator("url")
+    @classmethod
+    def _site_url_ok(cls, v):
+        return _web_url(v)
+
+    @field_validator("logo_url", "hero_image_url", "default_landing_url")
+    @classmethod
+    def _asset_url_ok(cls, v):
+        return _abs_url(v)

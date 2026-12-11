@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from ..models import BrandProfile, Platform
-from .compliance import check_destination, check_language
+from .compliance import check_destination, check_language, destination_warning
 
 # Default aspect ratio per platform placement.
 _ASPECT = {
@@ -277,7 +277,7 @@ def _scenes_from_storyboard(storyboard: dict, brand) -> list[dict]:
     return scenes or [{"kicker": "", "headline": brand.name, "subhead": brand.tagline, "cta": brand.default_cta}]
 
 
-def _video_qa(brief, storyboard, master, brand) -> dict:
+def _video_qa(brief, storyboard, master, brand, objective: Optional[str] = None) -> dict:
     """Run the hard checks: language of on-screen text + end-card destination."""
     lang = brief.get("language", "en")
     end = brief.get("end_card", {})
@@ -286,20 +286,26 @@ def _video_qa(brief, storyboard, master, brand) -> dict:
     text = " ".join(b.get("on_screen_text", "") for b in storyboard.get("beats", []))
     blocks = []
     # destination: the end-card must not be the homepage for a conversion spot
-    dcheck = check_destination(
+    # the requested objective wins when it is a conversion objective; otherwise
+    # infer one from the end-card CTA (a model-written brief cannot relax this)
+    conversion = {"subscriptions", "donations", "sales", "leads", "app_installs"}
+    obj = objective if objective in conversion else (
         "subscriptions" if any(w in (end.get("cta_label", "").lower())
                                for w in ("subscrib", "abonea")) else
         ("donations" if "donat" in end.get("cta_label", "").lower() or "doneaz" in end.get("cta_label", "").lower()
-         else ("sales" if any(w in end.get("cta_label", "").lower() for w in ("shop", "buy", "order")) else "traffic")),
-        end.get("destination_url"), brand.url,
-    )
+         else ("sales" if any(w in end.get("cta_label", "").lower() for w in ("shop", "buy", "order")) else "traffic")))
+    dcheck = check_destination(obj, end.get("destination_url"), brand.url, brand=brand)
     if dcheck:
         blocks.append(dcheck)
+    issues = []
+    dwarn = destination_warning(obj, end.get("destination_url"), brand)
+    if dwarn:
+        issues.append(dwarn)
     lcheck = check_language(text, lang)
     if lcheck:
         blocks.append(lcheck)
-    verdict = "block" if blocks else "pass"
-    return {"verdict": verdict, "blocks": blocks,
+    verdict = "block" if blocks else ("revise" if issues else "pass")
+    return {"verdict": verdict, "blocks": blocks, "issues": issues,
             "checks": {"language": lang, "end_card": end.get("destination_url"),
                        "shots": len(master.get("shots", []))}}
 
@@ -335,8 +341,10 @@ def direct_video(
         try:
             # ONE model call for all three stages, so /video can't exceed the
             # worker/edge time limit (the three-call chain could run past it).
+            from ..untrusted import with_rule
+
             data = router.chat_json(
-                ONESHOT_SYSTEM,
+                with_rule(ONESHOT_SYSTEM),
                 oneshot_prompt(brand, target, pval, objective, lang, user_brief, aspect, duration),
                 max_tokens=2600,
             )
@@ -364,7 +372,7 @@ def direct_video(
     if master is None:
         master = _offline_master(brief, storyboard, brand)
 
-    qa = _video_qa(brief, storyboard, master, brand)
+    qa = _video_qa(brief, storyboard, master, brand, obj)
     return {
         "brief": brief,
         "storyboard": storyboard,

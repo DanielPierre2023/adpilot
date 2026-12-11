@@ -92,7 +92,10 @@ def _wrap(draw, text, font, maxw):
     return lines
 
 
-_logo_cache: dict = {}
+from collections import OrderedDict  # noqa: E402
+
+_logo_cache: "OrderedDict" = OrderedDict()   # bounded LRU of decoded logos
+_LOGO_CACHE_MAX = 128
 
 
 def _load_logo(url: Optional[str], max_px: int):
@@ -100,13 +103,14 @@ def _load_logo(url: Optional[str], max_px: int):
         return None
     key = (url, max_px)
     if key in _logo_cache:
+        _logo_cache.move_to_end(key)
         return _logo_cache[key]
     out = None
     try:
-        from ..netguard import safe_get
-        r = safe_get(url, headers={"User-Agent": _UA}, timeout=8)
+        from ..netguard import open_image_bytes, safe_get
+        r = safe_get(url, headers={"User-Agent": _UA}, timeout=8, max_bytes=5_000_000)
         r.raise_for_status()
-        img = Image.open(io.BytesIO(r.content)).convert("RGBA")
+        img = open_image_bytes(r.content, mode="RGBA")
         w, h = img.size
         scale = min(max_px / max(w, 1), (max_px * 0.5) / max(h, 1))
         if scale < 1:
@@ -115,6 +119,8 @@ def _load_logo(url: Optional[str], max_px: int):
     except Exception:
         out = None
     _logo_cache[key] = out
+    while len(_logo_cache) > _LOGO_CACHE_MAX:
+        _logo_cache.popitem(last=False)
     return out
 
 

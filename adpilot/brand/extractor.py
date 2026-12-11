@@ -47,22 +47,37 @@ def _browser_headers() -> dict:
     }
 
 
-def _get(url: str, timeout: int = 15, tries: int = 3):
-    """GET with browser headers and a short backoff on throttle responses
-    (429/503), which some sites return on the first automated hit."""
+def _get(url: str, timeout: int = 15, tries: int = 2, deadline: Optional[float] = None):
+    """GET with browser headers and ONE short backoff on throttle responses
+    (429/503), which some sites return on the first automated hit. ``deadline``
+    (seconds) bounds the whole call, retries included."""
     import time
 
+    start = time.monotonic()
+    budget = float(deadline) if deadline else None
     resp = None
-    for i in range(tries):
-        resp = safe_get(url, headers=_browser_headers(), timeout=timeout)
+    for i in range(max(1, min(int(tries), 3))):
+        left = None if budget is None else budget - (time.monotonic() - start)
+        if left is not None and left <= 0.5:
+            break
+        resp = safe_get(url, headers=_browser_headers(), timeout=timeout,
+                        deadline=(left if left is not None else None))
         if resp.status_code in (429, 503) and i < tries - 1:
-            time.sleep(1.2 * (i + 1))
+            time.sleep(1.0)
             continue
         break
+    if resp is None:
+        raise TimeoutError("fetch budget spent")
     return resp
-_HEX_RE = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+_HEX_RE = re.compile(r"#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![0-9a-fA-F\w])")
 _CSSVAR_RE = re.compile(r"--[\w-]*(?:color|brand|primary|secondary|accent|bg|background|fg|text)[\w-]*\s*:\s*(#[0-9a-fA-F]{3,6})", re.I)
 _FONT_RE = re.compile(r"font-family\s*:\s*([^;{}]+)", re.I)
+# any CSS colour token we can turn into hex: #hex, rgb(a)(), hsl(a)(), oklch(), oklab()
+_COLOR_TOKEN = (r"(?:#[0-9a-fA-F]{3,8}(?![0-9a-fA-F\w])|rgba?\([^()]{4,60}\)|hsla?\([^()]{4,60}\)|"
+                r"oklch\([^()]{4,60}\)|oklab\([^()]{4,60}\))")
+_COLOR_TOKEN_RE = re.compile(_COLOR_TOKEN, re.I)
+_VAR_DECL_RE = re.compile(r"(--[\w-]+)\s*:\s*([^;}{]{1,80})")
+_VAR_USE_RE = re.compile(r"var\(\s*(--[\w-]+)\s*(?:,\s*([^()]{1,60}))?\)")
 
 _STOP = set(
     "the a an and or of to for in on with your you our we is are be this that "
@@ -84,6 +99,130 @@ def _to6(h: str) -> str:
     if len(h) != 6 or any(c not in "0123456789abcdef" for c in h):
         raise ValueError(f"bad hex colour: {h!r}")
     return "#" + h
+
+
+def _num(tok: str, scale: float = 1.0, pct_scale: float = 1.0) -> float:
+    tok = tok.strip().lower()
+    if tok in ("none", ""):
+        return 0.0
+    if tok.endswith("%"):
+        return float(tok[:-1]) / 100.0 * pct_scale
+    for unit, mult in (("deg", 1.0), ("grad", 0.9), ("rad", 57.29577951308232), ("turn", 360.0)):
+        if tok.endswith(unit):
+            return float(tok[: -len(unit)]) * mult
+    return float(tok) * scale
+
+
+def _hex_from_rgb01(r: float, g: float, b: float) -> str:
+    c = [max(0, min(255, int(round(x * 255)))) for x in (r, g, b)]
+    return "#%02x%02x%02x" % tuple(c)
+
+
+def _hsl_to_rgb(h: float, s_: float, l_: float) -> tuple[float, float, float]:
+    import colorsys
+
+    return colorsys.hls_to_rgb((h % 360) / 360.0, max(0.0, min(1.0, l_)), max(0.0, min(1.0, s_)))
+
+
+def _oklab_to_srgb(L: float, a: float, b: float) -> tuple[float, float, float]:
+    l_ = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m_ = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s_ = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    lin = (
+        4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+        -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+        -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_,
+    )
+
+    def gamma(x: float) -> float:
+        x = max(0.0, min(1.0, x))
+        return 12.92 * x if x <= 0.0031308 else 1.055 * (x ** (1 / 2.4)) - 0.055
+
+    return tuple(gamma(x) for x in lin)  # type: ignore[return-value]
+
+
+def color_to_hex(token: str) -> Optional[str]:
+    """#hex / rgb() / rgba() / hsl() / hsla() / oklch() / oklab() -> '#rrggbb'
+    (alpha dropped). None for anything else (keywords, var(), gradients)."""
+    import math
+
+    t = (token or "").strip().lower()
+    try:
+        if t.startswith("#"):
+            return _to6(t)
+        m = re.fullmatch(r"(rgba?|hsla?|oklch|oklab)\(([^()]*)\)", t)
+        if not m:
+            return None
+        fn, body = m.group(1), m.group(2)
+        body = body.split("/")[0]
+        parts = [p for p in re.split(r"[\s,]+", body.strip()) if p]
+        if len(parts) < 3:
+            return None
+        p0, p1, p2 = parts[:3]
+        if fn.startswith("rgb"):
+            vals = [_num(p, 1 / 255.0, 1.0) for p in (p0, p1, p2)]
+            return _hex_from_rgb01(*vals)
+        if fn.startswith("hsl"):
+            h = _num(p0)
+            sat = _num(p1, 1 / 100.0, 1.0)
+            light = _num(p2, 1 / 100.0, 1.0)
+            return _hex_from_rgb01(*_hsl_to_rgb(h, sat, light))
+        if fn == "oklch":
+            L = _num(p0, 1.0, 1.0)
+            if L > 1.0:                       # a bare number written as a percentage scale
+                L = L / 100.0
+            C = _num(p1, 1.0, 0.4)
+            H = math.radians(_num(p2))
+            return _hex_from_rgb01(*_oklab_to_srgb(L, C * math.cos(H), C * math.sin(H)))
+        if fn == "oklab":
+            L = _num(p0, 1.0, 1.0)
+            if L > 1.0:
+                L = L / 100.0
+            return _hex_from_rgb01(*_oklab_to_srgb(L, _num(p1, 1.0, 0.4), _num(p2, 1.0, 0.4)))
+    except (ValueError, TypeError, OverflowError, ZeroDivisionError):
+        return None
+    return None
+
+
+def _resolve_vars(blob: str, depth: int = 3) -> tuple[dict, str]:
+    """CSS custom properties ``--name: value`` (first declaration wins) and the
+    blob with ``var(--name[, fallback])`` replaced by the resolved value, so a
+    colour defined once as a variable counts everywhere it is used."""
+    decls: dict[str, str] = {}
+    for m in _VAR_DECL_RE.finditer(blob):
+        decls.setdefault(m.group(1).lower(), m.group(2).strip())
+    # Nested references multiply the size at every level; stop growing past a
+    # fixed budget (the rest of the blob keeps its unresolved var() text).
+    budget = [2 * len(blob) + 100_000]
+
+    def sub(m):
+        v = decls.get(m.group(1).lower())
+        v = v if v is not None else (m.group(2) or "")
+        grow = len(v) - len(m.group(0))
+        if grow > 0:
+            if budget[0] < grow:
+                return m.group(0)
+            budget[0] -= grow
+        return v
+
+    out = blob
+    for _ in range(depth):
+        if "var(" not in out or budget[0] <= 0:
+            break
+        new = _VAR_USE_RE.sub(sub, out)
+        if new == out:
+            break
+        out = new
+    resolved = {}
+    for k, v in decls.items():
+        vv = v
+        for _ in range(depth):
+            mm = _VAR_USE_RE.search(vv)
+            if not mm:
+                break
+            vv = _VAR_USE_RE.sub(sub, vv)
+        resolved[k] = vv
+    return resolved, out
 
 
 def _rgb(h: str) -> tuple[int, int, int]:
@@ -112,9 +251,11 @@ def _dominant_from_image(url: str, timeout: int = 10) -> Optional[str]:
     try:
         from PIL import Image
 
-        resp = safe_get(url, headers=_browser_headers(), timeout=timeout)
+        from ..netguard import open_image_bytes
+
+        resp = safe_get(url, headers=_browser_headers(), timeout=timeout, max_bytes=8_000_000)
         resp.raise_for_status()
-        img = Image.open(io.BytesIO(resp.content)).convert("RGB")
+        img = open_image_bytes(resp.content, mode="RGB")
         img = img.resize((80, 80))
         # quantize to a small palette and take the most common non-extreme colour
         q = img.quantize(colors=8, method=Image.Quantize.FASTOCTREE).convert("RGB")
@@ -164,52 +305,71 @@ def _assign_palette(hexes: list[str], theme_color: Optional[str], og_color: Opti
 # --------------------------------------------------------------------------- #
 # Stronger colour extraction — read the real design system, not raw frequency
 # --------------------------------------------------------------------------- #
-def _fetch_css(soup: BeautifulSoup, base_url: str, timeout: int = 6, max_files: int = 4, cap: int = 180000) -> str:
+def _fetch_css(soup: BeautifulSoup, base_url: str, timeout: int = 6, max_files: int = 8,
+               cap: int = 400000, total_cap: int = 1_500_000) -> str:
     """Pull the site's actual stylesheets + inline <style> so we see where brand
-    colours are really defined (CSS variables, button/header/link colours)."""
+    colours are really defined (CSS variables, button/header/link colours).
+    Stylesheets on the same site come first; the total is bounded."""
+    from .urls import same_site
+
     chunks: list[str] = []
+    total = 0
+    links = []
     for link in soup.find_all("link", href=True):
         rels = [r.lower() for r in (link.get("rel") or [])]
         href = link["href"]
         if "stylesheet" not in rels and not href.lower().split("?")[0].endswith(".css"):
             continue
+        full = urljoin(base_url, href)
+        links.append((0 if same_site(full, base_url) else 1, full))
+    links.sort(key=lambda t: t[0])
+    fetched = 0
+    for _, full in links:
+        if fetched >= max_files or total >= total_cap:
+            break
+        fetched += 1
         try:
-            r = safe_get(urljoin(base_url, href), headers=_browser_headers(), timeout=timeout)
+            r = safe_get(full, headers=_browser_headers(), timeout=timeout, max_bytes=cap)
             if r.ok and r.text:
-                chunks.append(r.text[:cap])
+                chunk = r.text[:cap]
+                chunks.append(chunk)
+                total += len(chunk)
         except Exception:
             pass
-        if len(chunks) >= max_files:
-            break
     for st in soup.find_all("style"):
         chunks.append(st.get_text()[:cap])
-    return "\n".join(chunks)
+    return "\n".join(chunks)[:total_cap + 200000]
 
 
 def _candidate_colors(blob: str, soup: BeautifulSoup) -> dict:
-    """Weighted hex candidates: theme-color and brand CSS variables rank highest,
-    then colours applied to elements, then raw frequency as a weak tiebreaker."""
+    """Weighted colour candidates (as #rrggbb): theme-color and brand CSS
+    variables rank highest, then colours applied to elements, then raw frequency
+    as a weak tiebreaker. Understands hex, rgb(), hsl(), oklch() and oklab(), and
+    resolves var(--x) references."""
     weights: dict[str, float] = {}
 
-    def add(h: str, w: float) -> None:
-        try:
-            h6 = _to6(h)
-        except Exception:
-            return
-        weights[h6] = weights.get(h6, 0.0) + w
+    def add(tok: str, w: float) -> None:
+        h6 = color_to_hex(tok)
+        if h6:
+            weights[h6] = weights.get(h6, 0.0) + w
 
     tc = _meta(soup, attrs={"name": "theme-color"})
     if tc:
-        m = _HEX_RE.search(tc)
+        m = _COLOR_TOKEN_RE.search(tc)
         if m:
             add(m.group(0), 12)
-    for m in re.finditer(r"(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\b", blob):
-        name = m.group(1).lower()
-        add(m.group(2), 8 if re.search(r"primary|brand|accent|main|theme|secondary|cta|link|button", name) else 3)
-    for m in re.finditer(r"(?:background(?:-color)?|[;{]\s*color|border(?:-color)?|fill|stroke)\s*:\s*(#[0-9a-fA-F]{3,8})\b", blob):
+    decls, resolved_blob = _resolve_vars(blob)
+    for name, value in decls.items():
+        m = _COLOR_TOKEN_RE.search(value)
+        if not m:
+            continue
+        brandish = re.search(r"primary|brand|accent|main|theme|secondary|cta|link|button", name)
+        add(m.group(0), 8 if brandish else 3)
+    for m in re.finditer(r"(?:background(?:-color)?|[;{\s]color|border(?:-color)?|fill|stroke)\s*:\s*(" + _COLOR_TOKEN + ")",
+                         resolved_blob, re.I):
         add(m.group(1), 1.2)
-    for h in _HEX_RE.findall(blob):
-        add(h, 0.15)
+    for m in _COLOR_TOKEN_RE.finditer(resolved_blob[:2_000_000]):
+        add(m.group(0), 0.15)
     return weights
 
 
@@ -240,8 +400,9 @@ def _llm_colors(data: dict) -> list[BrandColor]:
     out: list[BrandColor] = []
     for role, key in (("primary", "primary"), ("accent", "accent"), ("bg", "background"), ("fg", "text")):
         v = c.get(key)
-        if isinstance(v, str) and _HEX_RE.match(v.strip()):
-            out.append(BrandColor(hex=_to6(v.strip()), role=role))
+        hx = color_to_hex(v) if isinstance(v, str) else None
+        if hx:
+            out.append(BrandColor(hex=hx, role=role))
     return out
 
 
@@ -288,6 +449,37 @@ def _visible_text(soup: BeautifulSoup, limit: int = 6000) -> str:
     return "\n".join(dict.fromkeys(parts))[:limit]
 
 
+_TRUST_RE = re.compile(
+    r"guarantee|warrant|money[\s-]?back|refund|return|free\s+(?:shipping|delivery|returns)|"
+    r"secure|ssl|certified|award|rated|reviews?|trustpilot|customers|since\s+\d{4}|"
+    r"years?\s+of|iso\s*\d|accredit|licensed|insured|garan|livrare|retur", re.I)
+
+
+def chrome_text(soup: BeautifulSoup, limit: int = 1500) -> str:
+    """Header + footer text (trust badges, guarantees, shipping and returns
+    promises, contact proof) that _visible_text leaves out of the main copy."""
+    parts: list[str] = []
+    for zone in soup.find_all(["header", "footer"]):
+        for el in zone.find_all(["p", "li", "span", "a", "small", "div", "strong"]):
+            if el.find(["p", "li", "div"]):
+                continue
+            t = el.get_text(" ", strip=True)
+            if t and 3 < len(t) <= 160:
+                parts.append(t)
+    return "\n".join(dict.fromkeys(parts))[:limit]
+
+
+def trust_signals(soup: BeautifulSoup, limit: int = 8) -> list[str]:
+    """Short trust/proof lines from the header and footer."""
+    out: list[str] = []
+    for line in chrome_text(soup, limit=4000).splitlines():
+        if _TRUST_RE.search(line) and line not in out:
+            out.append(line[:140])
+        if len(out) >= limit:
+            break
+    return out
+
+
 _ANALYZE_SYSTEM = (
     "You are a senior brand strategist and direct-response performance marketer. "
     "You study a company's website and produce a precise, usable brand brief for generating ads. "
@@ -297,22 +489,25 @@ _ANALYZE_SYSTEM = (
 
 
 def _llm_analyze(site_text: str, name: str, url: str, router,
-                 candidate_hexes: Optional[list] = None) -> Optional[dict]:
+                 candidate_hexes: Optional[list] = None, chrome: str = "") -> Optional[dict]:
+    from ..untrusted import fence, sanitize_untrusted, with_rule
+
     if not site_text.strip():
         return None
     cands = ", ".join(candidate_hexes or []) or "(none detected)"
     user = f"""Analyze this company from its website and return a brand brief for ad generation.
 
-COMPANY: {name}
+COMPANY: {sanitize_untrusted(name, 120)}
 URL: {url}
 
 CANDIDATE BRAND COLOURS found on the site (hex, most prominent first):
 {cands}
 
-WEBSITE CONTENT:
-\"\"\"
-{site_text}
-\"\"\"
+WEBSITE CONTENT (main copy):
+{fence("WEBSITE_CONTENT", site_text, 6000)}
+
+HEADER AND FOOTER LINES (trust badges, guarantees, shipping/returns):
+{fence("SITE_CHROME", chrome or "(none)", 1500)}
 
 Return ONLY JSON with exactly these keys:
 {{
@@ -328,7 +523,7 @@ Return ONLY JSON with exactly these keys:
 }}
 For "colors": choose the brand's REAL primary and accent from the candidate list (ignore plain grey/black/white that are just UI chrome); "background" should be the brand's dark shade (or its real page background) and "text" a high-contrast colour. Always valid #rrggbb hex."""
     try:
-        data = chat_fast(router, _ANALYZE_SYSTEM, user, max_tokens=1500)
+        data = chat_fast(router, with_rule(_ANALYZE_SYSTEM), user, max_tokens=1500)
         return data if isinstance(data, dict) else None
     except Exception:
         return None
@@ -378,14 +573,16 @@ def _detect_languages(soup: BeautifulSoup, html: str, base_url: str,
         add(m.group(1))
     # sitemap.xml <xhtml:link hreflang> — present even when the switcher is JS
     try:
-        sm = _get(urljoin(base_url, "/sitemap.xml"), timeout=timeout)
+        from .urls import same_site
+
+        sm = _get(urljoin(base_url, "/sitemap.xml"), timeout=timeout, deadline=timeout * 2)
         if getattr(sm, "ok", False) and sm.text:
             for m in _HREFLANG_RE.finditer(sm.text[:400000]):
                 add(m.group(1))
-            if "sitemapindex" in sm.text[:4000].lower():   # one level down
-                child = re.search(r"<loc>\s*([^<\s]+?\.xml)\s*</loc>", sm.text, re.I)
-                if child:
-                    sm2 = _get(child.group(1).strip(), timeout=timeout)
+            if "sitemapindex" in sm.text[:4000].lower():   # one level down, same site only
+                child = re.search(r"<loc>\s*([^<\s]+?\.xml)\s*</loc>", sm.text[:400000], re.I)
+                if child and same_site(child.group(1).strip(), base_url):
+                    sm2 = _get(child.group(1).strip(), timeout=timeout, deadline=timeout * 2)
                     if getattr(sm2, "ok", False) and sm2.text:
                         for m in _HREFLANG_RE.finditer(sm2.text[:400000]):
                             add(m.group(1))
@@ -454,9 +651,12 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
         if "fonts.googleapis.com" in link["href"]:
             for fam in re.findall(r"family=([^:&]+)", link["href"]):
                 fonts.append(fam.replace("+", " "))
-    for decl in _FONT_RE.findall(html)[:20]:
+    for decl in (_FONT_RE.findall(html)[:20] + _FONT_RE.findall(css_blob[len(html):])[:40]):
         first = decl.split(",")[0].strip().strip("'\"")
-        if first and first.lower() not in {"inherit", "sans-serif", "serif", "monospace"}:
+        if (first and first.lower() not in {"inherit", "initial", "sans-serif", "serif", "monospace",
+                                             "system-ui", "-apple-system", "blinkmacsystemfont",
+                                             "ui-sans-serif", "ui-serif", "ui-monospace", "cursive"}
+                and not first.lower().startswith("var(") and len(first) <= 40):
             fonts.append(first)
     fonts = list(dict.fromkeys(fonts))[:4]
 
@@ -497,15 +697,27 @@ def extract_brand(url: str, *, sample_image: bool = True, timeout: int = 15,
         except Exception:
             router = None
         if router is not None:
-            data = _llm_analyze(_visible_text(soup), name, final_url, router, _color_candidates) or {}
+            data = _llm_analyze(_visible_text(soup), name, final_url, router, _color_candidates,
+                                chrome=chrome_text(soup)) or {}
+            from ..untrusted import clean_text, output_flags
+
+            _caps = {"description": 400, "tagline": 90, "audience": 300, "notes": 1200}
+            _blocking = {"offsite_link", "crypto_address", "instruction_text"}
+
+            def _ok(text: str) -> bool:
+                return not (set(output_flags(text, [final_url])) & _blocking)
 
             def _s(key, fb):
-                v = data.get(key)
-                return v.strip() if isinstance(v, str) and v.strip() else fb
+                v = clean_text(data.get(key), _caps.get(key, 300)) if isinstance(data.get(key), str) else ""
+                return v if v and _ok(v) else fb
 
             def _l(key, fb):
                 v = data.get(key)
-                return [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) and v else fb
+                if not isinstance(v, list) or not v:
+                    return fb
+                out = [clean_text(x, 140) for x in v[:12] if isinstance(x, (str, int, float))]
+                out = [x for x in out if x and _ok(x)]
+                return out or fb
 
             description = _s("description", description)
             tagline = _s("tagline", tagline)
