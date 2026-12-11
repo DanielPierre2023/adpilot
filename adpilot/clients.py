@@ -264,6 +264,21 @@ def inherit_access(account_id: Optional[str], actor: Optional[dict], uid: str) -
                                              "clients": [c for c in mine["clients"] if c in known]}, aid)
 
 
+def can_manage_member(actor: Optional[dict], target: Optional[dict]) -> bool:
+    """A member limited to some clients only manages members limited to (a subset
+    of) the same clients; unrestricted actors are not limited here."""
+    from .team import is_owner
+
+    if is_owner(actor) or allowed_brands(actor) is None:
+        return True
+    from . import accounts
+
+    aid = accounts.current_account_id(actor)
+    mine = set(get_access(aid, str((actor or {}).get("id") or ""))["clients"])
+    theirs = get_access(aid, str((target or {}).get("id") or ""))
+    return theirs["restricted"] and set(theirs["clients"]) <= mine
+
+
 def allowed_brands(user: Optional[dict]) -> Optional[set]:
     """None = every brand of the account; else the set of brand slugs this user may use."""
     from .auth import is_platform_admin
@@ -411,5 +426,5 @@ def public(rec: Optional[dict]) -> Optional[dict]:
 
 __all__ = ["ClientError", "agency_enabled", "require_agency", "list_clients", "get_client", "create_client",
            "update_client", "delete_client", "assign_brand", "unassign_brand", "client_for_brand",
-           "requires_approval", "get_access", "set_access", "inherit_access", "allowed_brands", "brand_allowed",
+           "requires_approval", "get_access", "set_access", "inherit_access", "can_manage_member", "allowed_brands", "brand_allowed",
            "usage_rows", "usage_csv", "public"]

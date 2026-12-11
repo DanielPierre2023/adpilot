@@ -79,3 +79,27 @@ def test_restricted_member_cannot_create_an_unrestricted_member(env):
     free = TestClient(app)
     free.post("/auth/login", json={"email": "free@agency.com", "password": "freepass11"})
     assert {"acme-shoes", "bolt-bikes"} <= {b["slug"] for b in free.get("/brands").json()}
+
+
+def test_restricted_member_cannot_manage_members_with_wider_client_access(env):
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme-shoes")
+    acme = owner.post("/agency/clients", json={"name": "Acme", "brands": ["acme-shoes"]}).json()
+    lead = owner.post("/account/members", json={"email": "lead@agency.com", "password": "memberpass1",
+                                                "permissions": ["members.manage", "campaigns.view",
+                                                                "campaigns.manage"]}).json()
+    owner.put(f"/agency/access/{lead['id']}", json={"restricted": True, "clients": [acme["id"]]})
+    wide = owner.post("/account/members", json={"email": "wide@agency.com", "password": "widepass11",
+                                                "permissions": ["campaigns.view"]}).json()   # unrestricted
+    c = TestClient(app)
+    c.post("/auth/login", json={"email": "lead@agency.com", "password": "memberpass1"})
+    assert c.put(f"/account/members/{wide['id']}/permissions",
+                 json={"permissions": ["campaigns.view", "campaigns.manage"]}).status_code == 403
+    assert c.delete(f"/account/members/{wide['id']}").status_code == 403
+    # a member it created (same restriction) stays manageable
+    mine = c.post("/account/members", json={"email": "mine@agency.com", "password": "minepass11",
+                                            "permissions": ["campaigns.view"]}).json()
+    assert c.put(f"/account/members/{mine['id']}/permissions",
+                 json={"permissions": ["campaigns.view", "campaigns.manage"]}).status_code == 200
+    assert c.delete(f"/account/members/{mine['id']}").status_code == 200

@@ -1924,6 +1924,10 @@ def account_set_member_permissions(uid: str, payload: dict, request: Request):
         perms = _team.check_grant(actor, rec, (payload or {}).get("permissions") or [])
     except _team.TeamError as e:
         raise HTTPException(e.status_code, e.detail) from None
+    from .. import clients as _clients
+
+    if not _clients.can_manage_member(actor, rec):
+        raise HTTPException(403, "this member works on clients you don't have; ask the account owner")
     before = list(rec.get("permissions") or [])
     rec = dict(rec)
     rec["permissions"] = perms
@@ -1951,6 +1955,10 @@ def account_remove_member(uid: str, request: Request):
         _team.check_remove(actor, rec)
     except _team.TeamError as e:
         raise HTTPException(e.status_code, e.detail) from None
+    from .. import clients as _clients
+
+    if not _clients.can_manage_member(actor, rec):
+        raise HTTPException(403, "this member works on clients you don't have; ask the account owner")
     delete_user(rec.get("email"))
     _team.audit(aid, actor, "member.remove", target=uid, before=list(rec.get("permissions") or []))
     return {"removed": uid}
