@@ -15,7 +15,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   convex:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Only a green run of a PUSH to this repository's main deploys. A pull request from a
+    # fork whose branch is also called "main" triggers workflow_run with branch "main"
+    # too; its code must never run with the production secrets.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment: production
     steps:

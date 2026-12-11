@@ -41,6 +41,8 @@ jobs:
         run: bash tests/worker/run.sh
       - name: Convex functions type-check against the schema (offline)
         run: bash scripts/convex_typecheck.sh
+      - name: Convex functions against convex-test (offline, backend key + tenant scoping + GDPR purge)
+        run: bash tests/convex/run.sh
 
   e2e:
     runs-on: ubuntu-latest
