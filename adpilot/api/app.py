@@ -1016,8 +1016,29 @@ def generate(req: GenerateRequest, request: Request):
         for _v in light.variants:
             _v.ad_copy.extra.pop("image", None)
         get_store().save_adset(light)
-    except Exception:
-        pass
+    except Exception as e:
+        _log.warning("save_adset failed (campaign history): %s", e, exc_info=True)
+    # Persist the campaign itself to the adCampaigns table, so every generated campaign is
+    # a first-class saved record — not only an ad-set history row. (Previously nothing
+    # wrote adCampaigns, so the table always looked empty.)
+    if adset.variants:
+        try:
+            import secrets as _rand
+
+            from ..models import Campaign
+
+            _camp = Campaign(
+                id=f"{b.slug}-{(objective.value if hasattr(objective, 'value') else str(objective))}-{_rand.token_hex(5)}",
+                brand=b.slug,
+                platform=(req.platforms[0] if req.platforms else adset.variants[0].platform),
+                objective=objective,
+                daily_budget=0.0,
+                landing_url=link,
+                variant_ids=[v.id for v in adset.variants],
+            )
+            get_store().save_campaign(_camp)
+        except Exception as e:
+            _log.warning("save_campaign failed: %s", e, exc_info=True)
     _secrets.reset_key_overrides(_ov_token)
     # expose what this run cost in credits/EUR so the studio can show it immediately
     if acct_usage is not None:
