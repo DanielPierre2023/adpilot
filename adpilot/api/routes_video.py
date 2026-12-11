@@ -1,0 +1,326 @@
+"""Video spots: create (async), edit, re-render and stream. See adpilot/video/pipeline.py.
+
+* ``POST /video``                 — direct a spot (brief -> storyboard -> master prompt -> QA),
+  turn the storyboard into an editable :class:`VideoDoc`, reserve its credits and queue
+  the ``video.render`` job. **202** ``{..spec, video_doc_id, job_id, render_id,
+  status_url, credits_reserved, quality}``; poll ``GET /jobs/{job_id}``.
+  ``quality``: ``motion`` (labelled motion graphic: brand stills + text, no AI
+  footage, 2 credits per 15 s) | ``draft`` | ``standard`` | ``premium`` | ``4k``.
+* ``GET  /videos``                — the account's video documents with their latest render.
+* ``GET  /videos/{id}``           — document + latest render status.
+* ``PUT  /videos/{id}``           — save an edit (scene order, trims, text, captions, music,
+  voice, end card, outputs, quality). Server-owned clip fields are kept from the stored
+  document; duration is recomputed. ``expected_version`` -> 409 on a concurrent edit.
+* ``POST /videos/{id}/render``    — re-render: only scenes whose shot inputs changed (or
+  marked ``regenerate``) are generated and billed; everything else is re-assembled free.
+* ``GET  /video/catalog``         — qualities with credit prices, engines, music, voices.
+* ``GET|HEAD /video/file/{id}``   — the MP4, owner account only, with HTTP Range (206/416),
+  ETag / If-None-Match and streaming (iOS Safari needs byte ranges to play video).
+
+Another account's document, render or file is always 404.
+"""
+from __future__ import annotations
+
+import logging
+import secrets as _rand
+from typing import Literal, Optional
+
+from fastapi import Body, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import Field, ValidationError
+
+from .. import creative_doc as cd
+from .deps import (current_account_id, current_user, new_router, require_active_account, require_perm,
+                   require_role)
+from .schemas import VideoRequest
+
+_log = logging.getLogger("adpilot.api.video")
+router = new_router(tags=["video"])
+
+QUALITIES = ("motion", "draft", "standard", "premium", "4k")
+_ASPECTS = ("9:16", "1:1", "4:5", "16:9")
+
+
+class VideoCreate(VideoRequest):
+    quality: Literal["motion", "draft", "standard", "premium", "4k"] = "standard"
+    engine: Optional[str] = Field(None, max_length=16)       # v1..v4 (opaque) or "" = account default
+    image_id: Optional[str] = Field(None, max_length=128)   # an own gallery image to animate (scene 1)
+    outputs: Optional[list[Literal["9:16", "1:1", "4:5", "16:9"]]] = Field(None, max_length=4)
+    voice: Optional[str] = Field(None, max_length=32)       # "" = no voice-over
+    music: Optional[str] = Field(None, pattern=r"^[a-z0-9_-]{0,32}$")   # "" = none, None = auto
+
+
+def _doc_or_404(doc_id: str, aid: str) -> dict:
+    rec = cd.get_doc(doc_id, aid)
+    if not rec or rec.get("kind") != "video":
+        raise HTTPException(404, "unknown video")
+    return rec
+
+
+def _public_doc(rec: dict) -> dict:
+    out = {k: v for k, v in rec.items() if k != "accountId"}
+    return out
+
+
+def _render_view(rec: Optional[dict]) -> Optional[dict]:
+    if not rec:
+        return None
+    shots = rec.get("shots") or []
+    return {"render_id": rec.get("id"), "status": rec.get("status"), "stage": rec.get("stage"),
+            "quality": rec.get("quality"), "byo": rec.get("source") == "byo",
+            "credits_reserved": rec.get("creditsReserved"), "error": rec.get("error"),
+            "shots": [{"sid": s.get("sid"), "status": s.get("status"), "seconds": s.get("seconds")}
+                      for s in shots],
+            "result": rec.get("result")}
+
+
+def _estimate(doc: dict, aid: str) -> dict:
+    from .. import entitlements as ent
+    from ..video import pipeline as pl
+
+    q = doc.get("quality") or "standard"
+    if q == "motion":
+        return {"generate_seconds": 0, "credits": 0}
+    secs = sum(s["seconds"] for s in pl.shots_needed(doc, aid))
+    units = pl.blocks(secs)
+    return {"generate_seconds": round(secs, 2),
+            "credits": ent.credits_for("video", units, quality=q) if units else 0}
+
+
+# --------------------------------------------------------------------------- #
+# Create
+# --------------------------------------------------------------------------- #
+@router.post("/video", status_code=202)
+def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("campaigns.manage")),
+                 acct=Depends(require_active_account)):
+    from .. import accounts, gallery
+    from .. import entitlements as ent
+    from .. import secrets as _secrets
+    from ..brand.intelligence import find_target
+    from ..config import load_brands
+    from ..generate.video_director import direct_video
+    from ..providers import video_router as vr
+    from ..video import pipeline as pl
+    from ..video.build import doc_from_spec
+    from .app import _account_rate_limit, _request_router
+
+    _account_rate_limit(request, "video")
+    aid = acct["id"]
+    b = load_brands().get(req.brand)
+    if not b:
+        raise HTTPException(404, f"unknown brand '{req.brand}'")
+    plan_spec = ent.plan(ent.plan_of(aid))
+    if not plan_spec["video"]:          # before any LLM work: nothing is spent on a 402
+        raise ent.http_error(ent.NotEntitled(
+            f"Video isn't available on the {plan_spec['name']} plan — upgrade to a paid plan "
+            "to generate video spots."))
+    if req.image_id and pl._owned(gallery.clean_id(req.image_id), aid) is False:
+        raise HTTPException(404, "unknown image")
+    engine = ""
+    if req.engine:
+        engine = vr.alias_of(req.engine)
+        if not engine:
+            raise HTTPException(400, "unknown video engine")
+    llm_router = _request_router(req.llm)
+    tok = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
+    try:
+        spec = direct_video(b, target=find_target(b, req.focus), platform=req.platform,
+                            objective=req.objective, language=req.language, user_brief=req.user_brief,
+                            duration=req.duration, aspect=req.aspect, router=llm_router)
+    except Exception as e:
+        raise HTTPException(400, f"video direction failed: {e}")
+    finally:
+        _secrets.reset_key_overrides(tok)
+
+    doc_id = "v" + _rand.token_hex(10)
+    try:
+        doc = doc_from_spec(spec, b, doc_id=doc_id, quality=req.quality, engine=engine,
+                            outputs=req.outputs, image_id=gallery.clean_id(req.image_id) if req.image_id else None,
+                            voice=(req.voice or "") if req.voice is not None else "warm", music=req.music)
+    except ValidationError as e:
+        _log.warning("storyboard -> video document failed: %s", e)
+        raise HTTPException(400, "the storyboard could not be turned into a video")
+    saved = cd.save_doc(doc, aid)
+    try:
+        out = pl.start_render(saved, aid, initial=True)
+    except ent.EntitlementError as e:
+        raise ent.http_error(e) from None
+    spec["engine"] = engine or vr.alias_of(accounts.provider_for(acct, "video")) or ""
+    spec.update(video_doc_id=doc_id, doc_version=saved.get("version"), job_id=out["job_id"],
+                render_id=out["render_id"], status_url=f"/jobs/{out['job_id']}", status="queued",
+                credits_reserved=out["credits_reserved"], quality=out["quality"], byo=out["byo"],
+                shots_to_generate=out["shots_to_generate"],
+                mode="motion graphic" if req.quality == "motion" else "ai video")
+    return JSONResponse(spec, status_code=202)
+
+
+# --------------------------------------------------------------------------- #
+# Documents
+# --------------------------------------------------------------------------- #
+@router.get("/videos")
+def videos_list(limit: int = 50, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from ..store import get_store
+    from ..video import pipeline as pl
+
+    rows = get_store().list_records(pl.META, aid, limit=max(1, min(200, int(limit))))
+    rows.sort(key=lambda r: float(r.get("updatedAt") or 0), reverse=True)
+    keep = ("docId", "title", "brand", "quality", "aspect", "status", "posterUrl", "videoId",
+            "outputs", "error", "jobId", "renderId", "renderedAt", "updatedAt")
+    return {"videos": [{k: r.get(k) for k in keep} for r in rows]}
+
+
+@router.get("/videos/{doc_id}")
+def video_get(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from ..video import pipeline as pl
+
+    rec = _doc_or_404(doc_id, aid)
+    meta = pl.get_meta(doc_id, aid) or {}
+    render = pl.reconcile(meta["renderId"], aid) if meta.get("renderId") else None
+    return {"doc": _public_doc(rec), "meta": {k: v for k, v in meta.items() if k != "accountId"},
+            "render": _render_view(render), "estimate": _estimate(rec, aid)}
+
+
+def _normalise(body: dict, stored: dict) -> dict:
+    """Editor input -> a document the server will store: server-owned clip fields come
+    from the stored document (by scene id), new scenes get ids, the duration is the
+    scenes plus the end card, captions are clipped to it."""
+    data = dict(body or {})
+    for k in ("accountId", "version", "parent_id", "updatedAt"):
+        data.pop(k, None)
+    data["id"], data["kind"] = stored["id"], "video"
+    data.setdefault("brand", stored.get("brand") or "")
+    prev = {s.get("sid"): s for s in stored.get("scenes") or [] if s.get("sid")}
+    scenes, seen = [], set()
+    for sc in list(data.get("scenes") or [])[: cd.MAX_SCENES]:
+        if not isinstance(sc, dict):
+            raise HTTPException(422, "a scene must be an object")
+        sc = dict(sc)
+        sid = sc.get("sid")
+        if not isinstance(sid, str) or sid in seen or not sid:
+            sid = "s" + _rand.token_hex(4)
+        seen.add(sid)
+        sc["sid"] = sid
+        old = prev.get(sid) or {}
+        for f in ("clip_id", "clip_hash", "clip_duration"):
+            sc[f] = old.get(f)
+        sc["clip_engine"] = old.get("clip_engine") or ""
+        scenes.append(sc)
+    data["scenes"] = scenes
+    try:
+        total = sum(float(s.get("duration") or 3.0) for s in scenes)
+        ec = data.get("end_card")
+        if isinstance(ec, dict):
+            total += float(ec.get("duration") if ec.get("duration") is not None else 2.0)
+    except (TypeError, ValueError):
+        raise HTTPException(422, "scene and end card durations must be numbers")
+    data["duration"] = round(max(0.5, total), 2)
+    caps = []
+    for c in list(data.get("captions") or []):
+        if not isinstance(c, dict):
+            continue
+        try:
+            s, e = float(c.get("start") or 0), float(c.get("end") or 0)
+        except (TypeError, ValueError):
+            continue
+        e = min(e, data["duration"])
+        if e > s >= 0:
+            caps.append({**c, "start": s, "end": e})
+    data["captions"] = caps
+    return data
+
+
+@router.put("/videos/{doc_id}")
+def video_put(doc_id: str, body: dict = Body(...), expected_version: Optional[int] = None,
+              _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+    from ..providers import video_router as vr
+
+    stored = _doc_or_404(doc_id, aid)
+    data = _normalise(body, stored)
+    if data.get("engine"):
+        data["engine"] = vr.alias_of(data["engine"])
+    try:
+        doc = cd.parse_doc(data)
+    except ValidationError as e:
+        raise HTTPException(422, [{"loc": err["loc"], "msg": err["msg"]} for err in e.errors()[:20]])
+    try:
+        saved = cd.save_doc(doc, aid, expected_version=expected_version)
+    except cd.VersionConflict as e:
+        raise HTTPException(409, {"detail": "the video changed since you opened it",
+                                  "current_version": e.current})
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"doc": _public_doc(saved), "estimate": _estimate(saved, aid)}
+
+
+@router.post("/videos/{doc_id}/render", status_code=202)
+def video_render(doc_id: str, _p=Depends(require_perm("campaigns.manage")),
+                 acct=Depends(require_active_account)):
+    from .. import entitlements as ent
+    from .. import jobs
+    from ..video import pipeline as pl
+
+    aid = acct["id"]
+    rec = _doc_or_404(doc_id, aid)
+    meta = pl.get_meta(doc_id, aid) or {}
+    if meta.get("jobId"):
+        job = jobs.get(meta["jobId"], aid)
+        if job and job.get("status") in ("queued", "running"):
+            raise HTTPException(409, {"detail": "this video is already rendering", "job_id": job["id"]})
+    try:
+        out = pl.start_render(rec, aid, initial=False)
+    except ent.EntitlementError as e:
+        raise ent.http_error(e) from None
+    return JSONResponse({**out, "video_doc_id": doc_id, "status_url": f"/jobs/{out['job_id']}",
+                         "status": "queued"}, status_code=202)
+
+
+@router.get("/videos/{doc_id}/render")
+def video_render_status(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from ..video import pipeline as pl
+
+    _doc_or_404(doc_id, aid)
+    meta = pl.get_meta(doc_id, aid) or {}
+    if not meta.get("renderId"):
+        raise HTTPException(404, "this video has not been rendered")
+    return {"job_id": meta.get("jobId"), "render": _render_view(pl.reconcile(meta["renderId"], aid))}
+
+
+# --------------------------------------------------------------------------- #
+# Catalog + file
+# --------------------------------------------------------------------------- #
+@router.get("/video/catalog")
+def video_catalog(_r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from .. import accounts
+    from .. import entitlements as ent
+    from ..providers import video_router as vr
+    from ..video import music, tts
+
+    acct = accounts.get_or_create(aid)
+    p = ent.plan(ent.plan_of(aid))
+    qualities = []
+    for q in QUALITIES:
+        engines = [] if q == "motion" else [vr.alias_of(x.name) for x in vr.provider_chain(q, account=acct)]
+        byo = [] if q == "motion" or not p["byo"] else \
+            [vr.alias_of(x.name) for x in vr.provider_chain(q, account=acct, source="byo")]
+        qualities.append({"id": q, "credits_per_15s": ent.credits_for("video", 1, quality=q),
+                          "label": "motion graphic" if q == "motion" else q,
+                          "engines": engines, "byo_engines": byo,
+                          "available": q == "motion" or bool(engines or byo)})
+    return {"video_in_plan": bool(p["video"]), "qualities": qualities, "music": music.catalog(),
+            "voices": tts.VOICES,
+            "voiceover_available": tts.available("house") or (p["byo"] and tts.available("byo", acct)),
+            "aspects": list(_ASPECTS)}
+
+
+@router.api_route("/video/file/{video_id}", methods=["GET", "HEAD"])
+def video_file(video_id: str, request: Request, user=Depends(current_user),
+               _r=Depends(require_role("viewer"))):
+    """The MP4 to its owner account (or the platform admin) only; Range-capable."""
+    from .. import gallery
+    from ..auth import is_platform_admin
+    from ..video import serve
+
+    vid = gallery.clean_id(video_id)
+    if not vid or not gallery.can_access(vid, current_account_id(user), platform_admin=is_platform_admin(user)):
+        raise HTTPException(404, "video not found")
+    return serve.response(request, vid)
