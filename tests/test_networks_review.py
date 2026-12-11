@@ -263,3 +263,42 @@ def test_a_refresh_refused_after_another_runner_rotated_the_token_keeps_the_conn
     assert second["token"] == "new-access" and second.get("status") != "needs_reconnect"
     stored = connections.get_connection("x", "acme")
     assert stored["status"] == "connected" and stored["refresh_token"] == "new-refresh"
+
+
+# --------------------------------------------------------------------------- #
+# taking a published post down
+# --------------------------------------------------------------------------- #
+def test_delete_a_live_post_from_its_network(users, fake):
+    a, aid = users
+    from adpilot.publish import connections, scheduler
+
+    connections.save_connection({"platform": "x", "token": "AT", "target": "777"}, aid)
+    live = scheduler.save_post({"accountId": aid, "brand": "demo", "platform": "x", "caption": "p",
+                                "status": "posted", "id": "live1", "result": {"ok": True, "remote_id": "1234"}})
+    pending = scheduler.save_post({"accountId": aid, "brand": "demo", "platform": "x", "caption": "p",
+                                   "status": "pending", "id": "pend1"})
+    other = scheduler.save_post({"accountId": "rival", "brand": "demo", "platform": "x", "caption": "p",
+                                 "status": "posted", "id": "rival1", "result": {"ok": True, "remote_id": "99"}})
+    fake.on("DELETE", "https://api.x.com/2/tweets/1234", json={"data": {"deleted": True}})
+    assert a.delete("/networks/x/posts/rival1").status_code == 404          # another account's post
+    assert a.delete("/networks/pinterest/posts/live1").status_code == 404   # not that network's post
+    assert a.delete("/networks/x/posts/pend1").status_code == 409           # not live yet
+    r = a.delete("/networks/x/posts/live1")
+    assert r.status_code == 200 and r.json() == {"ok": True, "network": "x", "post": "live1"}, r.text
+    assert fake.find("DELETE", "https://api.x.com/2/tweets/1234")[0].headers["authorization"] == "Bearer AT"
+    assert scheduler.get_post("live1", aid)["status"] == "removed"
+    assert scheduler.get_post("rival1", "rival")["status"] == "posted"
+    assert live and pending and other
+
+
+def test_delete_on_a_network_without_a_delete_api_says_so(users, fake):
+    a, aid = users
+    from adpilot.publish import connections, scheduler
+
+    connections.save_connection({"platform": "threads", "token": "AT", "target": "5",
+                                 "expires_at": time.time() + 30 * 86400}, aid)
+    scheduler.save_post({"accountId": aid, "brand": "demo", "platform": "threads", "caption": "p",
+                         "status": "posted", "id": "th1", "result": {"ok": True, "remote_id": "88"}})
+    r = a.delete("/networks/threads/posts/th1")
+    assert r.status_code == 400 and "Threads" in r.json()["detail"]
+    assert fake.calls == []

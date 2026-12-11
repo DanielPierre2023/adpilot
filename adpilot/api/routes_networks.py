@@ -19,6 +19,11 @@ page / board / channel / location the connection posts to, and forgets.
 * ``DELETE /networks/{network}/connections`` (account owner): forget the connection of
   that network in the caller's account. Tokens are dropped from AdPilot; revoking the
   grant on the network itself is done in the network's own settings.
+* ``DELETE /networks/{network}/posts/{post_id}`` (editor, like publishing): take a post
+  AdPilot published down from the network (LinkedIn, X, Pinterest, YouTube, Google
+  Business Profile; TikTok and Threads offer no delete API). Only a post of the caller's
+  account that is live (``status == "posted"`` with a ``remote_id``) can be removed; the
+  post record is then marked ``removed``.
 
 Errors from the network are returned as their user-safe message (``NetworkError`` /
 ``ConnectorError`` never carry a token); 409 means "reconnect first".
@@ -153,3 +158,38 @@ def networks_disconnect(network: str, _r=Depends(require_role("owner")), aid=Dep
     c = _network(network)
     _conn.delete_connection(c.name, aid)
     return {"ok": True, "network": c.name}
+
+
+@router.delete("/networks/{network}/posts/{post_id}")
+def networks_delete_post(network: str, post_id: str, _r=Depends(require_role("editor")),
+                         aid=Depends(current_account_id)):
+    from datetime import datetime, timezone
+
+    from ..publish import scheduler
+    from ..publish.networks._common import NetworkError
+
+    c = _network(network)
+    post = scheduler.get_post(post_id[:64], aid)                 # the caller's own account only
+    if not post or (post.get("platform") or "").lower() != c.name:
+        raise HTTPException(404, "post not found")
+    remote = str((post.get("result") or {}).get("remote_id") or "")
+    if post.get("status") != "posted" or not remote:
+        raise HTTPException(409, f"this post is not live on {c.display or c.name}")
+    conn, tok = _token_of(c, aid)
+    try:
+        ok = c.delete(_base.Target(id=str(conn.get("target") or ""), name=conn.get("name") or ""),
+                      tok.access_token, remote)
+    except _base.NotSupported:
+        raise HTTPException(400, f"{c.display or c.name} does not let apps delete posts; "
+                                 f"remove it on {c.display or c.name}") from None
+    except NetworkError as e:
+        raise HTTPException(409 if e.kind == "auth" else 502, e.message) from None
+    except _base.ConnectorError as e:
+        raise HTTPException(502, str(e)[:200]) from None
+    if not ok:
+        raise HTTPException(502, f"{c.display or c.name} did not remove the post; try again or remove it there")
+    post = dict(post)
+    post.update(status="removed", removed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    scheduler.save_post(post)
+    _log.info("%s post %s removed for account %s", c.name, post.get("id"), aid)
+    return {"ok": True, "network": c.name, "post": post.get("id")}
