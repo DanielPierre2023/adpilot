@@ -173,7 +173,17 @@ POST /generate         AdRequest → AdSet (copy always; creatives if renderer a
 POST /autopilot/launch LaunchRequest  (dry-run unless dry_run=false + confirm_token)
 POST /autopilot/optimize
 GET  /campaigns
+GET  /skills  ·  GET /skills/{name}  # the ad-production playbooks (skills/)
+POST /skills/run       {produce|skill, brand, brief, inputs, attachments, dry_run, auto_approve, max_credits}
+GET  /skills/jobs  ·  GET /skills/jobs/{id}  ·  POST /skills/jobs/{id}/reply  ·  POST /skills/jobs/{id}/cancel
+GET  /skills/jobs/{id}/files/{path}  # what a job made (media/…, files/…)
+GET  /media/status  ·  GET /media/models  ·  POST /media/tools/{name}   # the media tool layer
 ```
+
+**Ad production (skills).** `POST /skills/run` starts a producer playbook — image ad, product
+photos, UGC / commercial / cartoon video, campaign plan, competitor research, ad copy — for a
+brand. The job pauses at the playbook's approval points (`status: awaiting_input`); answer with
+`/reply`. `dry_run: true` walks the whole playbook with free previews. See `skills/README.md`.
 
 Run locally: `adpilot serve` → http://127.0.0.1:8000/docs (interactive Swagger).
 

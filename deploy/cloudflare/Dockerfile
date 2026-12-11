@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r requirements-render.txt && pip install --no-ca
 RUN python -m playwright install --with-deps chromium
 
 COPY adpilot ./adpilot
+COPY skills ./skills
 COPY brands.yaml ./brands.yaml
 
 ENV ADPILOT_STORE=convex

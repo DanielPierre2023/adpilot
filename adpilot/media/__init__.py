@@ -139,17 +139,23 @@ def sync_keys() -> dict[str, bool]:
     """Copy the HOUSE media keys (settings store, then env) into the client's process env.
     Returns {key_name: is_set}. A key removed from the store is removed from the env too.
     Never returns a value."""
-    from ..secrets import get_secret
+    from ..secrets import get_secret, reset_key_overrides, set_key_overrides
 
     present: dict[str, bool] = {}
     with _env_lock:
-        for name in KEY_NAMES:
-            v = get_secret(name)
-            if v:
-                os.environ[name] = v
-            else:
-                os.environ.pop(name, None)
-            present[name] = bool(v)
+        # House keys only: drop any per-request (tenant BYOK) overrides while reading, so a
+        # customer's own GEMINI/… key can never land in the shared process environment.
+        tok = set_key_overrides(None)
+        try:
+            for name in KEY_NAMES:
+                v = get_secret(name)
+                if v:
+                    os.environ[name] = v
+                else:
+                    os.environ.pop(name, None)
+                present[name] = bool(v)
+        finally:
+            reset_key_overrides(tok)
     return present
 
 

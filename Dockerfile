@@ -7,6 +7,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir convex
 COPY adpilot ./adpilot
+COPY skills ./skills
 COPY brands.yaml ./brands.yaml
 COPY brands.production.yaml ./brands.production.yaml
 ENV ADPILOT_STORE=convex

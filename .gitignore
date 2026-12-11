@@ -1,12 +1,10 @@
-# secrets — never commit (SuperCMO vendor keys live in ~/.supercmo/.env, outside the repo)
+# secrets — never commit (media vendor keys go in Settings → API keys or the deploy env)
 .env
 .env.*
 !.env.example
 
-# SuperCMO skill output (generated media + per-run working files)
-supercmo-media/
-supercmo-files/
-.supercmo/
+# runtime data: skill job workspaces, gallery, JSON store (ADPILOT_DATA_DIR, default ./data)
+data/
 
 # python
 __pycache__/

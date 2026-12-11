@@ -11,8 +11,6 @@
       "description": "Official skills: frontend-design, canvas-design, brand-guidelines, theme-factory, web-artifacts-builder, webapp-testing, docx/pptx/pdf/xlsx, mcp-builder, skill-creator. (Frontend/design/testing subset vendored under .claude/skills/.)" },
     { "name": "security-audit", "source": { "source": "github", "repo": "cloudflare/security-audit-skill" },
       "description": "Cloudflare's security-audit methodology: recon, coverage-led hunting, adversarial validation, target-neutral reporting. (Vendored under .claude/skills/security-audit/.)" },
-    { "name": "supercmo", "source": { "source": "github", "repo": "SupercmoHQ/superCMO-skills" },
-      "description": "SuperCMO marketing-production skills (Apache-2.0): brand/product analysis, competitor-ad research, campaign planning, ad copy, image ads, product photos, UGC/ad/cartoon video, storyboards, voiceover, format adaptation — plus a local MCP server (image_generate, video_generate, audio_generate, url_extraction, social_research, video_stitch, …). (Skills vendored under .claude/skills/; MCP server registered in .mcp.json.)" },
     { "name": "claude-code-security-review", "source": { "source": "github", "repo": "anthropics/claude-code-security-review" },
       "description": "PR security-review GitHub Action + the category taxonomy used in SECURITY_AUDIT.md. Wire as a CI check on pull requests." },
     { "name": "impeccable", "source": { "source": "github", "repo": "pbakaus/impeccable" },

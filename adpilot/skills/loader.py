@@ -97,9 +97,11 @@ def get_skill(name: str, directory: Optional[Path] = None) -> Skill:
 def read_reference(skill: Skill, rel: str) -> str:
     """A skill's reference file by relative path (``references/x.md``). Only Markdown files
     inside the skill folder are served — no traversal, no other file types."""
-    rel = (rel or "").strip().replace("\\", "/").lstrip("./")
-    if not rel.endswith(".md") or ".." in rel.split("/"):
-        raise SkillError(f"not a reference file: {rel!r}")
+    rel = (rel or "").strip().replace("\\", "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    if not rel.startswith("references/") or not rel.endswith(".md") or ".." in rel.split("/"):
+        raise SkillError(f"not a reference file: {rel!r} (use references/<name>.md)")
     p = (skill.path / rel)
     try:
         p.resolve().relative_to(skill.path.resolve())

@@ -91,6 +91,9 @@ def _required_role(method: str, path: str) -> str:
     # creating / editing campaigns, brands, autopilot, publishing → campaigns.manage
     if method == "POST" and path in ("/generate", "/video"):
         return "perm:campaigns.manage"
+    # running a skill (ad production job), answering it, or calling a media tool spends credits
+    if method == "POST" and (path.startswith("/skills/") or path.startswith("/media/tools/")):
+        return "perm:campaigns.manage"
     if path.startswith("/autopilot/"):
         return "perm:campaigns.manage"
     if path == "/publish" and method == "POST":
@@ -1993,3 +1996,12 @@ def docs_page():
 def help_page():
     """Knowledge base / help center."""
     return _page(_HELP_HTML)
+
+
+# --------------------------------------------------------------------------- #
+# Skills: the ad-production playbooks (skills/) run by the agent runtime, plus the
+# media tool layer (image / video / audio / vision / research). See api/skills_api.py.
+# --------------------------------------------------------------------------- #
+from .skills_api import router as _skills_router  # noqa: E402
+
+app.include_router(_skills_router)
