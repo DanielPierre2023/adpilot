@@ -374,6 +374,51 @@ only stored.
 - Follow the Machine design system: `--accent`, Archivo / Space Mono / Hanken
   Grotesk, and the 44 px grid.
 
+### 10. Intelligence — `adpilot/score`, `brand_memory.py`, `shield`, `radar`, `expand`
+
+Routes live in `adpilot/api/routes_intelligence.py` (it includes `routes_score.py`).
+The studio side is `static/ext/60-intelligence.js` plus `.css`.
+
+- **Creative Score** (`score/engine.py`) gives a 0–100 score, a grade and a
+  per-component breakdown. Components: hook, contrast, offer, safe_zone,
+  attention (spectral-residual saliency), policy, text_density, legibility,
+  brand_visibility, cta. A blocked claim caps the score at 20; a high-severity
+  policy issue caps it at 59.
+  - Fixes for a document are CreativeDoc patches (`score/fixes.py`,
+    `{"op": "set"|"add"}`). Fixes for a card's copy are `{"copy": {...}}`.
+  - `POST /score/creatives/{id}/fix` applies cached fixes only while the
+    document version is unchanged.
+- **Brand Memory** (`brand_memory.py`) is a versioned profile per brand.
+  - `wrap_router()` adds it to the system prompt of every `/generate` and `/video`
+    call. On Anthropic that system block carries `cache_control`.
+  - Approvals, rejections and performance feed `winning_patterns` and
+    `avoid_patterns`.
+  - Briefs (`br_<16 hex>`) carry radar counter-concepts and market variants into
+    `/generate` through `brief_id`.
+- **Shield**:
+  - `shield/provenance.py` writes IPTC `DigitalSourceType` into XMP (PNG, JPEG,
+    MP4). It also signs C2PA when `c2pa-python` and a certificate are configured.
+  - `shield/flags.py` maps `PostPayload.ai_generated` to each network's AI flag.
+    Connectors call `flags.apply(payload, network)`.
+  - `shield/rules.py` holds the regulated-claims packs per EU market and injects
+    disclaimers.
+- **Radar** (`radar/`):
+  - Reads competitor ads from the Meta Ad Library `ads_archive`, sending the token
+    as a header. It reads competitor sites with `extract_brand` behind `netguard`.
+  - Ads are clustered by angle, hook and offer (LLM, with a heuristic fallback)
+    into a gap matrix.
+  - "Beat this ad" saves a counter-concept brief.
+- **Expand** (`expand/`): EU27 + GB/CH/NO/IS locales, money formatting,
+  Western/Orthodox moveable holidays and transcreation.
+  - Each market yields a brief for `/generate` with `language` and `market`.
+- **Metering:**
+  - LLM work reserves `copy` units through entitlements: 1 per score, scan or
+    beat, and 1 per market.
+  - It runs on the account's BYO keys when the plan is BYO.
+  - It is rate limited per account (`ADPILOT_RATE_*_PER_MIN`).
+- **Records collections:** `brand_memory`, `brand_memory_versions`,
+  `brand_memory_seq`, `brand_feedback`, `briefs`, `creative_scores`, `radar_scans`.
+
 ---
 
 ## Operational notes
@@ -390,6 +435,9 @@ only stored.
 | `ADPILOT_ACCOUNT_SPEND_CAP_USD`, `ADPILOT_USD_PER_CREDIT_CEILING` | Per-account house-key spend cap |
 | `ADPILOT_SERVE_LEGACY_MEDIA` | Whether unowned legacy media stays readable |
 | `ADPILOT_JOBS_INPROCESS` | In-process job runner (dev only) |
+| `ADPILOT_META_AD_LIBRARY_TOKEN` | Meta Ad Library API token for the competitor radar (sent as a header) |
+| `ADPILOT_C2PA_CERT_FILE`, `ADPILOT_C2PA_KEY_FILE`, `ADPILOT_C2PA_ALG`, `ADPILOT_C2PA_TSA_URL` | Optional C2PA signing of generated media (needs `c2pa-python`) |
+| `ADPILOT_RATE_SCORE_PER_MIN`, `ADPILOT_RATE_RADAR_PER_MIN`, `ADPILOT_RATE_EXPAND_PER_MIN`, `ADPILOT_RATE_MEMORY_PER_MIN` | Per-account rate limits for the intelligence routes (defaults 30 / 4 / 6 / 60) |
 
 **After changing `convex/`,** run `npx convex deploy`. The `records` and `counters`
 tables and `convex/records.ts` are required by the records layer.
