@@ -292,6 +292,29 @@ class JSONStore(Store):
         return cur if isinstance(cur, dict) else {}
 
 
+    # -- GDPR erasure -------------------------------------------------------- #
+    def purge_account(self, account_id: str) -> dict:
+        import shutil
+
+        a = _rec.norm_account(account_id)
+        if a in (_rec.HOUSE, _rec.PLATFORM):
+            raise ValueError("refusing to purge the house workspace or platform data")
+        out = {}
+        with self._locked():
+            for name, base in (("brands", self.brands_dir), ("adCampaigns", self.campaigns_dir),
+                               ("adSets", self.adsets_dir), ("records", self.root / "records"),
+                               ("counters", self.root / "counters")):
+                d = base / a
+                n = 0
+                if d.is_dir() and d.resolve().parent == base.resolve():
+                    n = sum(1 for p in d.rglob("*") if p.is_file())
+                    shutil.rmtree(d)
+                out[name] = n
+        return out
+
+    def delete_media(self, media_ids: list) -> int:
+        return 0      # local media files are removed by gallery.delete_local
+
 def get_store() -> Store:
     """Return the configured store. Today: JSON. Point this at your DB store."""
     return JSONStore()

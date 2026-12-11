@@ -180,6 +180,17 @@ class Store(KVRecordsMixin, ABC):
             return {"backend": "json", "ready": False, "status": "error",
                     "detail": type(e).__name__}
 
+    # -- GDPR erasure (adpilot/gdpr.py) ------------------------------------ #
+    def purge_account(self, account_id: str) -> dict:
+        """Delete every brand, campaign, ad set, record and counter of one tenant.
+        Returns ``{table: rows_deleted}``. Never touches another account, the house
+        workspace ("default") or platform-global data. Stores override this."""
+        raise NotImplementedError("this store cannot purge an account")
+
+    def delete_media(self, media_ids: list) -> int:
+        """Delete durable media blobs by id (best effort). Returns how many went."""
+        return 0
+
     # -- metrics ----------------------------------------------------------- #
     def record_metrics(self, campaign_id: str, metrics: Metrics) -> None:
         camp = self.get_campaign(campaign_id)
