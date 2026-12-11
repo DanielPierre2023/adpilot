@@ -412,7 +412,14 @@ not billed; a render that fails releases everything. `motion` (labelled "motion
 graphic": stills + text, no AI footage) costs 2 per 15 s, on creation only. BYO: when
 the plan allows it and the account has its own key for a provider of that quality, the
 render runs only on the account's keys and draws from the BYO cap; otherwise only on
-house keys, with spend recorded against the account and platform ceilings.
+house keys, with spend recorded against the account and platform ceilings. A BYO render
+uses only the account's own TTS key (no house TTS fallback). A finished shot is billed
+for at most the footage the provider delivered (a scene longer than the clip is a held
+frame). `POST /video` answers 402 before LLM direction when the meter it would draw from
+cannot pay one 15 s block. Exactly one of commit/release settles a render's reservation
+(atomic `settled` counter on the render), so the job and the status reads that settle
+dead renders (`GET /videos`, `GET /videos/{id}`) never refund twice. A provider whose
+status polls fail 30 times in a row is abandoned for the next one.
 
 **Editing.** `PUT /videos/{id}` saves an edit; server-owned clip fields are taken from
 the stored document by scene id, the duration is recomputed and captions clipped.
