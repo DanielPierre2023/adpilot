@@ -409,3 +409,26 @@ def test_brand_limit_on_create(monkeypatch, tmp_path):
     assert r.status_code == 402 and r.headers["X-AdPilot-Code"] == "quota_exceeded"
     e.grant(aid, "brands", 1, ref="addon-1")
     assert cust.post("/brands", json={"name": "Second", "slug": "second"}).status_code == 200
+
+
+def test_scheduler_meters_publishes_per_post_account(monkeypatch, tmp_path):
+    accounts, e = _fresh(monkeypatch, tmp_path)
+    accounts.get_or_create("acme")                              # free: 3 publishes
+    from adpilot.publish import scheduler
+
+    for i in range(5):
+        scheduler.save_post({"brand": "demo", "platform": "facebook", "caption": f"p{i}",
+                             "status": "pending", "accountId": "acme"})
+    calls = []
+
+    def publisher(rec):
+        calls.append(rec["caption"])
+        return {"ok": len(calls) != 1}                          # the network rejects the first post
+
+    out = scheduler.process_due(publisher=publisher)
+    # 3 publishes; the rejected one is refunded, so a 4th post goes out; the 5th hits the cap
+    assert len(calls) == 4 and out["posted"] == 3 and out["failed"] == 2
+    snap = e.snapshot("acme")["publishes"]
+    assert snap["remaining"] == 0 and snap["used"] == 3
+    failed = [p for p in scheduler.list_posts(status="failed", account_id="acme")]
+    assert any(p["result"].get("code") == "quota_exceeded" for p in failed)

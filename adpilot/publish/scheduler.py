@@ -22,10 +22,13 @@ time the runner or a listing runs.
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 import threading
 from datetime import datetime, timezone
 from typing import Callable, Optional
+
+_log = logging.getLogger("adpilot.publish.scheduler")
 
 COLLECTION = "posts"
 POST_PREFIX = "__post__"          # legacy settings-KV prefix (migration only)
@@ -168,12 +171,31 @@ def process_due(now: Optional[datetime] = None,
                 publisher: Optional[Callable[[dict], dict]] = None) -> dict:
     """Publish every due post. `publisher(rec) -> {ok, ...}` is injected by the
     API (wired to the platform publishers). Returns a summary."""
+    from .. import entitlements as _ent
+
     posted = failed = 0
     for r in due_posts(now):
+        # The publish meter (hard cap for every plan, BYO included): consume one
+        # publish from the post's OWN account before it goes out; give it back if
+        # the network rejects the post.
+        taken = None
         try:
-            res = publisher(r) if publisher else {"ok": False, "error": "no publisher"}
-        except Exception as e:
-            res = {"ok": False, "error": str(e)[:200]}
+            taken = _ent.record_publish(r.get("accountId"), 1, ref=f"post:{r.get('id')}")
+        except _ent.QuotaExceeded as e:
+            res = {"ok": False, "error": e.detail, "code": e.code}
+        except _ent.EntitlementError as e:      # billing store down: try again next run
+            _log.warning("publish meter unavailable for post %s: %s", r.get("id"), e)
+            continue
+        if taken is not None:
+            try:
+                res = publisher(r) if publisher else {"ok": False, "error": "no publisher"}
+            except Exception as e:
+                res = {"ok": False, "error": str(e)[:200]}
+            if not res.get("ok"):
+                try:
+                    _ent.refund_publish(r.get("accountId"), taken, ref=f"post:{r.get('id')}")
+                except Exception as e:
+                    _log.error("publish refund failed for post %s: %s", r.get("id"), e)
         r = dict(r)
         r["result"] = res
         r["status"] = "posted" if res.get("ok") else "failed"

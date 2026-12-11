@@ -1575,6 +1575,13 @@ def publish(req: PublishRequest):
 
     if _conn._norm(req.platform) not in _conn.PLATFORMS:
         raise HTTPException(400, f"unknown platform '{req.platform}'")
+    from .. import entitlements as _ent
+    from ..request_ctx import get_account as _ctx_account
+
+    try:                      # early 402 when the plan's publishes are used up
+        _ent.check_publish(_ctx_account())
+    except _ent.EntitlementError as e:
+        raise _ent.http_error(e) from None
     rec = enqueue(
         req.brand, req.platform, req.caption,
         link=req.link, image=req.image, scheduled_for=req.scheduled_for,
