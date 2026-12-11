@@ -257,6 +257,7 @@ python scripts/check_js.py          # node --check on the studio + extension JS
 python scripts/check_lock.py        # requirements.lock is in step with requirements.txt
 bash tests/worker/run.sh            # the Cloudflare Worker (vitest, offline)
 bash scripts/convex_typecheck.sh    # offline tsc over convex/
+bash tests/convex/run.sh            # Convex functions against convex-test (offline after npm install)
 python -m pytest -q tests/e2e       # Playwright at 390px (needs `playwright install chromium`)
 ```
 

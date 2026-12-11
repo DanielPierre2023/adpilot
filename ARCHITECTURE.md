@@ -438,6 +438,6 @@ tables and `convex/records.ts` are required by the records layer.
 - `python scripts/check_js.py`, `python scripts/check_lock.py`,
   `bash tests/worker/run.sh`, `bash scripts/convex_typecheck.sh`, `tests/e2e`
   (Playwright at 390px). CI runs all of them.
-- `bash tests/convex/run.sh` for the Convex functions (needs npm).
+- `bash tests/convex/run.sh` for the Convex functions against convex-test (needs npm; CI runs it too).
 - Studio JS checks are in `tests/test_studio_extensions.py` (`node --check`) and
   `tests/test_p0_xss.py`.
