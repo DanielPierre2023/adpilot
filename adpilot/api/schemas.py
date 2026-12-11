@@ -140,19 +140,6 @@ class ConnectRequest(BaseModel):
     status: Optional[str] = None            # override status (else derived from token)
 
 
-class PublishRequest(BaseModel):
-    """Post now, or schedule for later. ``scheduled_for`` (ISO 8601) future-dates
-    it; omit it to publish on the next run. ``platform`` is a social destination
-    (meta, instagram, linkedin, tiktok, x) — a broader set than the ad platforms,
-    and validated against the connectable platforms in the endpoint."""
-    brand: str
-    platform: str = "meta"
-    caption: str
-    link: Optional[str] = None
-    image: Optional[str] = None             # image URL for a photo post
-    scheduled_for: Optional[str] = None     # ISO 8601; None = publish now
-
-
 class BrandUpsert(BaseModel):
     """Create or update a project/brand — from a URL (auto-extract) or fully manual
     (for projects that don't have a website yet). All fields optional except that

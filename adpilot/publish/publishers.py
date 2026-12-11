@@ -64,19 +64,139 @@ def media_of(rec: dict) -> list:
     return out
 
 
-def _payload(rec: dict, network: str):
-    from .base import PostPayload
+_OWN_MEDIA_RE = None
+_MEDIA_TTL = 2 * 24 * 3600          # long enough for a network to download or process it
+_PULL_NETWORKS = ("meta", "facebook", "instagram")   # Graph downloads media: needs an absolute URL
+
+
+def _media_url(url, account: str, *, jpeg: bool = False) -> Optional[str]:
+    """A URL a network (or the upload loader) can use for the string ``url``.
+
+    AdPilot's own media (``/gallery/<id>.png``, ``/video/file/<id>``, on this origin or
+    relative) becomes a signed, expiring ``/m/<kind>/<id>`` URL, but only when the
+    post's account may access that id (``gallery.can_access``): a post can never carry
+    another workspace's media. An already signed ``/m/...`` URL is kept after the same
+    check. External https URLs pass through unchanged (the upload loader fetches them
+    through netguard). Anything else is dropped (None)."""
+    import re
+    from urllib.parse import urlparse
+
+    global _OWN_MEDIA_RE
+    if not url or not isinstance(url, str) or len(url) > 4096:
+        return None
+    if _OWN_MEDIA_RE is None:
+        _OWN_MEDIA_RE = re.compile(r"^/(gallery|video/file)/([A-Za-z0-9_-]{8,128})(\.png|\.mp4)?$")
+    from .. import gallery, media_urls
+
+    p = urlparse(url.strip())
+    own_host = not p.netloc
+    if p.netloc:
+        origin = media_urls.public_origin()
+        own_host = bool(origin) and f"{p.scheme}://{p.netloc}".lower() == origin.lower()
+    m = _OWN_MEDIA_RE.match(p.path or "") if own_host else None
+    if m:
+        kind = "video" if m.group(1) == "video/file" else ("jpeg" if jpeg else "image")
+        if not gallery.can_access(m.group(2), account):
+            return None
+        path = media_urls.sign(m.group(2), kind, ttl=_MEDIA_TTL)
+        try:
+            return media_urls.absolute(path)
+        except RuntimeError:            # no public origin: the upload loader still accepts the path
+            return path
+    if own_host and (p.path or "").startswith("/m/"):
+        parts = (p.path or "").split("/")
+        if len(parts) != 4 or not gallery.can_access(parts[3], account):
+            return None
+        return url.strip()
+    if p.scheme == "https" and p.netloc:
+        return url.strip()
+    return None
+
+
+def _ref_url(ref, account: str, network: str) -> Optional[str]:
+    """The URL for a stored :class:`MediaRef` (own media re-checked against the
+    post's account, then signed; Instagram images as JPEG)."""
+    from .. import gallery, media_urls
     from .media import public_url
+
+    if ref.media_id is not None and not gallery.can_access(ref.media_id, account):
+        return None
+    try:
+        return public_url(ref, jpeg=network == "instagram")
+    except RuntimeError:
+        if network in _PULL_NETWORKS:
+            raise                       # Graph cannot fetch a relative URL: a permanent error
+        kind = "video" if ref.type == "video" else "image"
+        return media_urls.sign(ref.media_id, kind, ttl=_MEDIA_TTL)
+
+
+def _item(m, account: str, network: str) -> Optional[dict]:
+    """One ``media`` entry (a stored MediaRef dict, a ``{url, type, alt}`` dict or a
+    bare URL string) as ``{type, url, alt}``, or None when it may not be used."""
+    from .media import MediaRef
+
+    if isinstance(m, dict) and m.get("media_id"):
+        ref = MediaRef.from_dict({**m, "type": m.get("type") or "image"})
+        u = _ref_url(ref, account, network)
+        return {"type": ref.type, "url": u, "alt": ref.alt or ""} if u else None
+    raw = m.get("url") if isinstance(m, dict) else m
+    u = _media_url(raw, account, jpeg=network == "instagram")
+    if not u:
+        return None
+    t = m.get("type") if isinstance(m, dict) else None
+    if t not in ("image", "video"):
+        t = "video" if ("/m/video/" in u or u.lower().split("?")[0].endswith((".mp4", ".mov"))) else "image"
+    return {"type": t, "url": u, "alt": (m.get("alt") if isinstance(m, dict) else "") or ""}
+
+
+def clean_options(options) -> dict:
+    """Validate the flat, network-specific ``options`` of ``POST /publish`` (e.g.
+    TikTok ``privacy_level``). Raises ``ValueError`` with a user-safe message.
+    Keys are lowercase words, values scalars; ``poll_*`` runner tuning stays
+    server-side and is dropped."""
+    import re
+
+    if not options:
+        return {}
+    if not isinstance(options, dict) or len(options) > 20:
+        raise ValueError("options takes at most 20 settings")
+    clean = {}
+    for k, v in options.items():
+        if not isinstance(k, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", k):
+            raise ValueError("option names are lowercase words")
+        if k.startswith("poll_"):
+            continue
+        if isinstance(v, str):
+            v = v[:500]
+        elif v is not None and not isinstance(v, (bool, int, float)):
+            raise ValueError(f"option {k} must be a single value")
+        clean[k] = v
+    return clean
+
+
+def _payload(rec: dict, network: Optional[str] = None):
+    """The :class:`PostPayload` for a stored post. Every own-media reference is
+    checked against the post's OWN account at send time (defence in depth: the
+    publish route already checked it when the post was queued)."""
+    from .base import PostPayload
+    from .media import MediaRef
     from .specs import resolve_format
 
-    media = media_of(rec)
-    jpeg = network == "instagram"
-    items = [{"type": m.type, "url": public_url(m, jpeg=jpeg), "alt": m.alt or ""} for m in media]
-    fmt = resolve_format(network, rec.get("format"), media)
+    network = (network or rec.get("platform") or "").lower()
+    account = rec.get("accountId") or "default"
+    items = [i for i in (_item(m, account, network) for m in (rec.get("media") or [])[:35]) if i]
+    image_url = _media_url(rec.get("image"), account, jpeg=network == "instagram") if rec.get("image") else None
+    video_url = _media_url(rec.get("video"), account) if rec.get("video") else None
+    refs = [MediaRef(type=i["type"]) for i in items] or \
+        [MediaRef(type=t) for t, u in (("image", image_url), ("video", video_url)) if u]
+    fmt = resolve_format(network, rec.get("format"), refs)
+    opts = rec.get("options") if isinstance(rec.get("options"), dict) else {}
+    extra = {k: v for k, v in opts.items() if not str(k).startswith("poll_")}
+    extra.update({k: rec[k] for k in ("ig_container", "ig_children", "poll_budget_s") if rec.get(k)})
     p = PostPayload(caption=rec.get("caption") or "", link=rec.get("link") or None, format=fmt,
-                    scheduled_unix=_scheduled_unix(rec) if rec.get("_native") else None,
-                    extra={k: rec[k] for k in ("ig_container", "ig_children", "poll_budget_s") if rec.get(k)})
-    if len(items) == 1:
+                    image_url=image_url, video_url=video_url,
+                    scheduled_unix=_scheduled_unix(rec) if rec.get("_native") else None, extra=extra)
+    if len(items) == 1 and not (image_url or video_url):
         if items[0]["type"] == "video":
             p.video_url = items[0]["url"]
         else:
@@ -107,10 +227,11 @@ def _via_connector(name: str):
         raw = res.raw or {}
         if not res.ok:
             out["error_kind"] = raw.get("error_kind") or "transient"
+            out["retry"] = out["error_kind"] in ("rate", "transient", "pending")
             for k in ("ig_container", "ig_children", "retry_after", "needs_connect", "code", "subcode"):
                 if raw.get(k) is not None:
                     out[k] = raw[k]
-        out["raw"] = {k: v for k, v in raw.items() if k in ("container", "already")}
+        out["raw"] = {k: v for k, v in raw.items() if k in ("container", "already", "note")}
         return out
 
     return _pub
@@ -158,6 +279,10 @@ def publish_post(rec: dict) -> dict:
     if not conn or not conn.get("token"):
         return {"ok": False, "needs_connect": True, "error_kind": "auth", "platform": platform,
                 "error": f"{platform or 'platform'} not connected"}
+    # short-lived tokens (X 2 h, Google 1 h, TikTok 24 h) are refreshed right before use
+    from .networks.tokens import ensure_fresh
+
+    conn = ensure_fresh(conn, rec.get("accountId") or "default") or conn
     fn = _PUBLISHERS.get(platform)
     if fn is None:
         from .base import get

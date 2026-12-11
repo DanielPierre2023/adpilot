@@ -45,7 +45,7 @@ from typing import Annotated, Literal, Optional
 
 from fastapi import Body, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ..publish import connections as _conn
 from ..publish import scheduler as _sched
@@ -77,6 +77,11 @@ class MediaIn(BaseModel):
     url: str = Field(max_length=2048)
     alt: str = Field("", max_length=1000)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _from_str(cls, v):
+        return {"url": v} if isinstance(v, str) else v
+
 
 class PublishIn(BaseModel):
     brand: str = Field(max_length=120)
@@ -86,8 +91,10 @@ class PublishIn(BaseModel):
     link: Optional[str] = Field(None, max_length=2048)
     image: Optional[str] = Field(None, max_length=2048)         # legacy single image
     video: Optional[str] = Field(None, max_length=2048)
-    media: list[MediaIn] = Field(default_factory=list, max_length=20)
-    format: Literal["post", "carousel", "reel", "story"] = "post"
+    media: list[MediaIn] = Field(default_factory=list, max_length=35)
+    # "short" (YouTube Shorts) is stored as "reel", "video" as "post"
+    format: Literal["post", "carousel", "reel", "story", "short", "video"] = "post"
+    options: dict = Field(default_factory=dict)                 # flat network settings (TikTok privacy ...)
     platform: Optional[str] = Field(None, max_length=32)        # legacy: primary connection
     destinations: list[str] = Field(default_factory=list, max_length=50)
     scheduled_for: Optional[str] = Field(None, max_length=64)
@@ -159,10 +166,12 @@ def _save_prefs(brand: str, aid: str, destinations: list[str], tz: Optional[str]
 
 def _media(req: PublishIn, aid: str) -> list[MediaRef]:
     raw: list = [m.model_dump() for m in req.media]
-    if not raw and req.image:
+    if req.image:
         raw.append({"url": req.image, "type": "image"})
-    if not raw and req.video:
+    if req.video:
         raw.append({"url": req.video, "type": "video"})
+    if len(raw) > 35:
+        raise _bad(400, "a post takes at most 35 media items", "bad_media")
     out = []
     for m in raw:
         try:
@@ -190,7 +199,9 @@ def _resolve_destinations(req: PublishIn, aid: str) -> list[dict]:
         plat = _conn._norm(req.platform)
         if plat == "facebook":
             plat = "meta"
-        if plat not in _conn.PLATFORMS:
+        from ..publish import base as _net_base
+
+        if plat not in _conn.PLATFORMS and _net_base.get(plat) is None:
             raise _bad(400, f"unknown platform '{req.platform}'", "unknown_platform")
         c = _conn.get_connection(plat, aid)
         if not c or not c.get("token"):
@@ -203,6 +214,18 @@ def _resolve_destinations(req: PublishIn, aid: str) -> list[dict]:
     return last
 
 
+_FORMAT_ALIASES = {"short": "reel", "video": "post"}
+
+
+def _options(req: PublishIn) -> dict:
+    from ..publish.publishers import clean_options
+
+    try:
+        return clean_options(req.options)
+    except ValueError as e:
+        raise _bad(400, str(e), "bad_options")
+
+
 def _caption_for(req: PublishIn, c: dict) -> str:
     return req.captions.get(c.get("id") or "") or req.captions.get(c.get("platform") or "") or req.caption
 
@@ -210,6 +233,9 @@ def _caption_for(req: PublishIn, c: dict) -> str:
 def _plan(req: PublishIn, aid: str) -> tuple[list[dict], list[MediaRef], Optional[str], Optional[str]]:
     if req.brand not in _brands(aid):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
+    if req.format in _FORMAT_ALIASES:
+        req.format = _FORMAT_ALIASES[req.format]
+    _options(req)
     link = _check_link(req.link)
     try:
         sf = _sched.parse_schedule(req.scheduled_for)
@@ -289,7 +315,8 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
                 media=[m.to_dict() for m in media], fmt=d["format"], connection_id=c["id"],
                 target=c.get("target"), target_name=c.get("name") or c.get("username"),
                 timezone_name=req.timezone, group_id=group, account_id=aid,
-                idempotency_key=req.idempotency_key, created_by=(user or {}).get("id")))
+                idempotency_key=req.idempotency_key, created_by=(user or {}).get("id"),
+                options=_options(req)))
         except _sched.ScheduleError as e:
             raise _bad(400, str(e), "bad_schedule")
     _save_prefs(req.brand, aid, [d["connection"]["id"] for d in plan], req.timezone)
@@ -519,10 +546,7 @@ def publish_connection_update(cid: str, body: ConnectionPatch, _r=Depends(requir
             raise _bad(400, f"unknown brand {bad[0]!r}", "unknown_brand")
         changes["brands"] = list(dict.fromkeys(body.brands))
     if body.primary:
-        for other in _conn.list_connections(aid, c.get("platform")):
-            if other.get("id") != cid and other.get("primary"):
-                _conn.update_connection(other["id"], {"primary": False}, aid)
-        changes["primary"] = True
+        _conn.set_primary(cid, aid)
     return _dest_view(_conn.update_connection(cid, changes, aid) or c)
 
 

@@ -5,7 +5,8 @@ queued it. One post = one destination (a connection). Fields::
 
     id, accountId, group_id, brand, platform, connection_id, target, target_name,
     caption, link, media [{type, media_id|url, alt, width, height, duration, bytes}],
-    format (post|carousel|reel|story), scheduled_for (UTC ISO-8601, tz-aware),
+    format (post|carousel|reel|story), options (flat network settings),
+    scheduled_for (UTC ISO-8601, tz-aware),
     timezone (IANA, for display), status, attempts, max_attempts, next_attempt_at,
     claims, lease_until, native, native_failed, remote_id, permalink, error,
     error_kind, result, created_at, posted_at, idempotency_key, publish_taken
@@ -256,10 +257,12 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
             target: Optional[str] = None, target_name: Optional[str] = None,
             timezone_name: Optional[str] = None, group_id: Optional[str] = None,
             idempotency_key: Optional[str] = None, account_id: Optional[str] = None,
-            created_by: Optional[str] = None) -> dict:
+            created_by: Optional[str] = None, options: Optional[dict] = None) -> dict:
     """Queue one post. ``scheduled_for`` must be timezone-aware (``ScheduleError``
     otherwise); ``None`` = publish now. With ``idempotency_key`` an existing post for
-    the same key + destination is returned unchanged."""
+    the same key + destination is returned unchanged. ``options`` holds flat,
+    network-specific settings (e.g. TikTok ``privacy_level``), already validated by
+    ``publishers.clean_options``; they reach the connector as ``PostPayload.extra``."""
     acct = _scope(account_id)
     sf = None
     if scheduled_for:
@@ -282,6 +285,8 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
         "claims": 0, "next_attempt_at": 0, "created_by": created_by,
         "idempotency_key": idempotency_key,
     }
+    if options:
+        rec["options"] = dict(options)
     if idempotency_key:
         rec["id"] = post_id_for(acct, idempotency_key, connection_id or rec["platform"])
         prev = get_post(rec["id"], acct)

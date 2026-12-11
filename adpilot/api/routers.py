@@ -9,6 +9,7 @@ order, after its own routes.
 from __future__ import annotations
 
 from . import routes_billing, routes_connect, routes_creatives, routes_jobs, routes_media, routes_publish, routes_static
+from . import routes_networks
 
 ROUTERS: list = [
     routes_media.router,          # GET /m/{kind}/{id} signed public media URLs
@@ -18,4 +19,5 @@ ROUTERS: list = [
     routes_publish.router,        # /publish*, calendar, destinations, run-due, Meta callbacks, /privacy, /terms
     routes_static.router,         # /static/*, /app/extensions.js (studio extension bundle)
     routes_billing.router,        # /billing/checkout|portal|webhook|summary, email verification
+    routes_networks.router,       # /networks status, target choice, disconnect (LinkedIn, TikTok, X ...)
 ]

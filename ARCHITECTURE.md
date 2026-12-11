@@ -362,6 +362,30 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 - Studio UI: `static/ext/40-publish.js` (Publish sheet, Calendar view, Publishing
   connections panel). `window.AdPilotPublish.open(ctx)` opens the sheet.
 
+**Other networks** (`publish/networks/`): `linkedin`, `tiktok`, `x`, `pinterest`,
+`youtube`, `threads` and `google_business` subclass `_common.OAuth2Connector`.
+
+- `_common.Http` is pinned to each network's API hosts.
+- `NetworkError.kind` is one of auth, permission, rate, transient, permanent or
+  pending.
+- `describe()` adds UI metadata: `glyph`, `brand_color`, `target_label`,
+  `caption_max`, `formats`.
+- `_media.load` reads own media only through a verified signed URL and fetches
+  external media through netguard.
+- `tokens.ensure_fresh` refreshes tokens near expiry, under a per-connection lock.
+- `GET /networks`, `GET|POST /networks/{network}/target(s)` and
+  `DELETE /networks/{network}/connections` (`routes_networks.py`) report status,
+  choose the target and disconnect (owner only; `GET /networks` returns
+  `can_manage`). `DELETE /networks/{network}/posts/{post_id}` (editor) takes a live
+  post down where the network has a delete API and marks the record `removed`.
+- A create call answered 2xx without an id is a success (`accepted_without_id`), never
+  a retry. Reconnecting keeps the chosen target when the sign-in still lists it.
+- A post record may carry `video`, `media`, `format` and `options`, validated by
+  `publishers.clean_extra`. Own media is signed only for the post's own account.
+- Results with `retry` are re-scheduled by `scheduler.process_due`, up to
+  `MAX_ATTEMPTS`.
+- Owner app setup and reviews: `deploy/cloudflare/README.md`.
+
 **Rules:**
 
 - Connectors talk only to the network's fixed API hosts.

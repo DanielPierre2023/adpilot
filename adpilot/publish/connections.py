@@ -248,6 +248,19 @@ def update_connection(cid: str, changes: dict, account_id: Optional[str] = None)
     return _open_rec(stored)
 
 
+def set_primary(cid: str, account_id: Optional[str] = None) -> Optional[dict]:
+    """Make ``cid`` the primary connection of its network in this account (the one
+    ``get_connection(platform)`` returns); every other one of that network loses
+    the flag."""
+    cur = get_by_id(cid, account_id)
+    if not cur:
+        return None
+    for other in list_connections(account_id, cur.get("platform")):
+        if other.get("id") != cid and other.get("primary"):
+            update_connection(other["id"], {"primary": False}, account_id)
+    return update_connection(cid, {"primary": True}, account_id)
+
+
 def mark_status(cid: str, status: str, reason: str = "", account_id: Optional[str] = None) -> None:
     """Record a connection's health (e.g. ``needs_reconnect`` after Meta error 190)."""
     if status not in STATUSES:

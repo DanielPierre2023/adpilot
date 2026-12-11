@@ -182,7 +182,7 @@ def register(connector: NetworkConnector) -> NetworkConnector:
 
     if not isinstance(connector, NetworkConnector):
         raise TypeError("register() takes a NetworkConnector instance")
-    if not re.fullmatch(r"[a-z][a-z0-9_]{1,31}", connector.name or ""):
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", connector.name or ""):
         raise ValueError(f"bad connector name {connector.name!r}")
     _REGISTRY[connector.name] = connector
     return connector
@@ -207,3 +207,4 @@ def _load_builtin() -> None:
         return
     _loaded = True
     from . import meta  # noqa: F401  (registers the Meta connector)
+    from . import networks  # noqa: F401  (LinkedIn, TikTok, X, Pinterest, YouTube, Threads, Google Business)

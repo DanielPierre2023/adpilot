@@ -57,13 +57,41 @@ _HASHTAG = re.compile(r"(?<![\w&])#\w+", re.UNICODE)
 _MENTION = re.compile(r"(?<![\w])@[\w.]+", re.UNICODE)
 
 
+def _connector_spec(net: str) -> Optional[dict]:
+    """The limits a registered connector publishes (``media_requirements()``), for
+    networks beyond Meta (``publish/networks``); None when it has none."""
+    if net in ("meta", "instagram", "facebook"):
+        return None
+    try:
+        from .base import get
+
+        c = get(net)
+        req = c.media_requirements() if c is not None else None
+    except Exception:
+        return None
+    if isinstance(req, dict) and req.get("label") and req.get("formats"):
+        return req
+    return None
+
+
 def spec(network: str) -> dict:
-    return SPECS.get((network or "").lower(), {"label": network, "caption_max": 2200,
-                                               "formats": ["post"], "media_required": False})
+    net = (network or "").lower()
+    return _connector_spec(net) or SPECS.get(net, {"label": network, "caption_max": 2200,
+                                                   "formats": ["post"], "media_required": False})
 
 
 def public_specs() -> dict:
-    return {k: dict(v) for k, v in SPECS.items()}
+    out = {k: dict(v) for k, v in SPECS.items()}
+    try:
+        from .base import all_connectors
+
+        for c in all_connectors():
+            sp = _connector_spec(c.name)
+            if sp:
+                out[c.name] = dict(sp)
+    except Exception:
+        pass
+    return out
 
 
 def _err(code: str, msg: str) -> dict:
@@ -125,6 +153,8 @@ def validate(network: str, fmt: Optional[str], caption: str, media: list[MediaRe
             out.append(_err("carousel_type", f"{sp['label']} carousels take images only"))
     if f == "reel" and media[0].type != "video":
         out.append(_err("reel_video", "a Reel needs a video"))
+    if "video" in (sp.get("requires") or []) and not any(m.type == "video" for m in media):
+        out.append(_err("video_required", f"{sp['label']} posts need a video"))
     for m in media:
         out.extend(_check_item(net, sp, f, m))
     return out
