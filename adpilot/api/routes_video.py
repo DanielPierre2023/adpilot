@@ -253,14 +253,16 @@ def video_put(doc_id: str, body: dict = Body(...), expected_version: Optional[in
 
 
 @router.post("/videos/{doc_id}/render", status_code=202)
-def video_render(doc_id: str, _p=Depends(require_perm("campaigns.manage")),
+def video_render(doc_id: str, request: Request, _p=Depends(require_perm("campaigns.manage")),
                  acct=Depends(require_active_account)):
     from .. import entitlements as ent
     from .. import jobs
     from ..video import pipeline as pl
+    from .app import _account_rate_limit
 
     aid = acct["id"]
     rec = _doc_or_404(doc_id, aid)
+    _account_rate_limit(request, "video")        # free re-assemblies still cost CPU
     meta = pl.get_meta(doc_id, aid) or {}
     if meta.get("jobId"):
         job = jobs.get(meta["jobId"], aid)

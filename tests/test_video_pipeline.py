@@ -80,6 +80,7 @@ def env(monkeypatch, tmp_path):
               "ADPILOT_MONTHLY_CAP", "REPLICATE_API_TOKEN"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("FAL_KEY", "test-fal-key")
+    monkeypatch.setenv("ADPILOT_RATE_VIDEO_PER_MIN", "1000")
     import adpilot.config as cfg
 
     cfg._settings = cfg.Settings()
@@ -358,3 +359,16 @@ def test_parse_range_unit():
     assert parse_range("bytes=5-2", 100) == "unsatisfiable"
     assert parse_range("items=0-5", 100) is None
     assert parse_range("bytes=abc", 100) is None
+
+
+def test_rerender_is_rate_limited(env, monkeypatch):
+    from adpilot import ratelimit
+
+    out = _create(env)
+    _drain(env)
+    monkeypatch.setenv("ADPILOT_RATE_VIDEO_PER_MIN", "2")
+    monkeypatch.setattr(ratelimit, "_hits", {})
+    did = out["video_doc_id"]
+    assert env["cust"].post(f"/videos/{did}/render").status_code == 202
+    assert env["cust"].post(f"/videos/{did}/render").status_code == 409      # still rendering
+    assert env["cust"].post(f"/videos/{did}/render").status_code == 429
