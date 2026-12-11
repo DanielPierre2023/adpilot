@@ -657,3 +657,23 @@ def test_a_provider_whose_status_polls_keep_failing_is_abandoned(env, monkeypatc
     assert job["status"] == "succeeded", job
     assert job["result"]["credits_used"] == 0 and job["result"]["degraded_scenes"]
     assert e.available(aid) == before
+
+
+def test_concurrent_settlements_refund_a_failed_render_once(env, monkeypatch):
+    """Two status reads (or a read and the job) that both see a dead render and both
+    read the reservation as 'reserved' before either writes must not both refund it."""
+    import copy
+
+    from adpilot import entitlements as ent
+    from adpilot.video import pipeline as pl
+
+    e, aid = env["e"], env["aid"]
+    before = e.available(aid)
+    out = _create(env)
+    assert e.available(aid) == before - 25
+    rec = pl.get_render(out["render_id"], aid)
+    snap = ent.get_reservation(aid, rec["reservationId"])
+    monkeypatch.setattr(ent, "get_reservation", lambda a, r: copy.deepcopy(snap))   # both read 'reserved'
+    pl._fail(dict(rec), aid, "runner lost")
+    pl._fail(dict(rec), aid, "runner lost")
+    assert e.available(aid) == before

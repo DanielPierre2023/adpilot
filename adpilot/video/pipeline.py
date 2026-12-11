@@ -202,11 +202,26 @@ def _save(rec: dict, aid: str) -> dict:
     return _store().put_record(RENDERS, rec["id"], data, aid)
 
 
+def _claim_settlement(rec: dict, aid: str) -> Optional[bool]:
+    """Exactly one of {commit, release} may settle a render's reservation, even when a
+    status read (reconcile) and the job, or two status reads, race. An atomic counter
+    decides: True = this caller settles; False = already settled; None = the store is
+    unreachable (settle nothing now; the next read or retry tries again)."""
+    try:
+        return int(_store().add_counter(RENDERS, rec["id"], "settled", 1, aid)) == 1
+    except Exception as e:
+        _log.error("settlement claim for render %s failed: %s", rec.get("id"), e)
+        return None
+
+
 def _fail(rec: dict, aid: str, error: str) -> dict:
     from .. import entitlements as ent
 
+    claim = _claim_settlement(rec, aid)
+    if claim is None:
+        return rec
     try:
-        res = ent.get_reservation(aid, rec.get("reservationId") or "")
+        res = ent.get_reservation(aid, rec.get("reservationId") or "") if claim else None
         if res:
             ent.release(res, note="video render failed")
     except Exception as e:
@@ -572,9 +587,12 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
     else:
         gen_secs = sum(_billable_seconds(s) for s in rec.get("shots") or [] if s["status"] == "done")
         used = min(res.units if res else 0, blocks(gen_secs))
-    if res:
+    claim = _claim_settlement(rec, aid)
+    if claim is None:
+        raise RuntimeError("the billing store is unavailable")      # retried by the job
+    if res and claim:
         ent.commit(res, used_units=used, ref=f"video:{rec['docId']}:{rec['id']}")
-    credits = int(round(res.per_unit * used)) if res else 0
+    credits = int(round(res.per_unit * used)) if (res and res.status == "committed") else 0
     degraded = [s["sid"] for s in rec.get("shots") or [] if s["status"] == "degraded"]
     first = results[outputs[0]]
     result = {"doc_id": rec["docId"], "render_id": rec["id"], "outputs": results,
