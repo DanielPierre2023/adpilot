@@ -59,6 +59,10 @@ _PUBLIC_PATHS = {"/", "/app", "/admin", "/docs", "/help", "/health", "/readyz", 
 _AUTH_PUBLIC = {"/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/auth/logout"}
 
 
+_PLATFORM_ADMIN_PATHS = {"/providers", "/settings", "/costs", "/connections/facebook/config"}
+_PLATFORM_ADMIN_PREFIXES = ("/diag", "/admin/api", "/auth/users", "/usage")
+
+
 def _required_role(method: str, path: str) -> str:
     """What a request needs: a role in the account ladder (viewer < member < owner),
     ``platform_admin`` for the operator console, or ``perm:<capability>`` for an action
@@ -66,12 +70,11 @@ def _required_role(method: str, path: str) -> str:
     gate; a member satisfies it only if granted that permission."""
     # The platform operator's console + diagnostics are platform-admin only — an
     # account owner must never reach another tenant's data or platform-wide controls.
-    if path.startswith("/diag") or path.startswith("/admin/api") or path == "/providers":
+    # That includes the HOUSE configuration: platform API keys (/settings), the
+    # platform-wide spend meter and cap (/usage*), cost/margin data (/costs), the
+    # provider chain, the platform Meta app, and the global user list (/auth/users*).
+    if path in _PLATFORM_ADMIN_PATHS or path.startswith(_PLATFORM_ADMIN_PREFIXES):
         return "platform_admin"
-    if path.startswith("/auth/users"):
-        return "owner"
-    if method == "POST" and path in ("/settings", "/usage/cap"):
-        return "owner"
     # --- account-owner actions that can be delegated to a member (capability gates) --- #
     if path.startswith("/account/members"):
         return "viewer" if method == "GET" else "perm:members.manage"   # view team / manage it
@@ -148,14 +151,16 @@ async def _auth_guard(request: Request, call_next):
         _log.error("auth guard: data store unreachable: %s", e, exc_info=True)
         return JSONResponse({"detail": "the service is temporarily unavailable (data store unreachable)",
                              "code": "store_unavailable"}, status_code=503)
-    if _n_users == 0:
-        return await call_next(request)  # bootstrap-open until the first owner signs up
+    need = _required_role(method, path)
+    if _n_users == 0 and need != "platform_admin":
+        # bootstrap-open until the first owner signs up — but never for the platform
+        # configuration (house keys, Meta app, diagnostics): those need a real admin.
+        return await call_next(request)
     from ..auth import COOKIE_NAME, authenticate_token, role_at_least, is_platform_admin, has_permission
 
     user = authenticate_token(request.cookies.get(COOKIE_NAME))
     if not user:
         return JSONResponse({"detail": "sign in required"}, status_code=401)
-    need = _required_role(method, path)
     if need == "platform_admin":
         if not is_platform_admin(user):
             return JSONResponse({"detail": "platform admin only"}, status_code=403)
@@ -301,7 +306,7 @@ def auth_config():
         _log.error("auth/config: data store unreachable: %s", e, exc_info=True)
         return JSONResponse({"store_unavailable": True, "needs_setup": False, "open_signup": signup_open()},
                             status_code=503)
-    return {"user_count": n, "needs_setup": n == 0, "open_signup": signup_open()}
+    return {"needs_setup": n == 0, "open_signup": signup_open()}
 
 
 @app.get("/auth/me")
@@ -365,18 +370,35 @@ def auth_logout(response: Response):
     return {"ok": True}
 
 
+def _owners_in_account(account_id) -> int:
+    from ..users import list_users
+
+    return len([u for u in list_users()
+                if u.get("role") == "owner" and u.get("accountId") == account_id])
+
+
+def _guard_user_change(request: Request, rec: dict) -> None:
+    """Only a platform admin may change or remove a platform-admin user (the route is
+    already platform-admin only; this keeps the rule if the gate ever changes)."""
+    from ..auth import is_platform_admin
+
+    me = getattr(request.state, "user", None)
+    if rec.get("platformAdmin") and not (me and is_platform_admin(me)):
+        raise HTTPException(403, "only a platform admin can change a platform admin")
+
+
 @app.get("/auth/users")
 def auth_users():
-    """Owner-only (enforced by the middleware): list team members."""
+    """Platform-admin only (enforced by the middleware): list every user."""
     from ..users import list_users, public
 
     return {"users": [public(u) for u in list_users()]}
 
 
 @app.post("/auth/users/{uid}/role")
-def auth_set_role(uid: str, payload: dict):
+def auth_set_role(uid: str, payload: dict, request: Request):
     from ..auth import ROLES
-    from ..users import get_user_by_id, list_users, public, set_role
+    from ..users import get_user_by_id, public, set_role
 
     role = (payload or {}).get("role")
     if role not in ROLES:
@@ -384,15 +406,15 @@ def auth_set_role(uid: str, payload: dict):
     rec = get_user_by_id(uid)
     if not rec:
         raise HTTPException(404, "user not found")
-    if rec.get("role") == "owner" and role != "owner":
-        if len([u for u in list_users() if u.get("role") == "owner"]) <= 1:
-            raise HTTPException(400, "can't change the last owner's role")
+    _guard_user_change(request, rec)
+    if rec.get("role") == "owner" and role != "owner" and _owners_in_account(rec.get("accountId")) <= 1:
+        raise HTTPException(400, "can't change the last owner's role in this account")
     return public(set_role(rec["email"], role))
 
 
 @app.delete("/auth/users/{uid}")
 def auth_delete_user(uid: str, request: Request):
-    from ..users import delete_user, get_user_by_id, list_users
+    from ..users import delete_user, get_user_by_id
 
     rec = get_user_by_id(uid)
     if not rec:
@@ -400,8 +422,9 @@ def auth_delete_user(uid: str, request: Request):
     me = getattr(request.state, "user", None)
     if me and me.get("id") == uid:
         raise HTTPException(400, "you can't remove your own account")
-    if rec.get("role") == "owner" and len([u for u in list_users() if u.get("role") == "owner"]) <= 1:
-        raise HTTPException(400, "can't remove the last owner")
+    _guard_user_change(request, rec)
+    if rec.get("role") == "owner" and _owners_in_account(rec.get("accountId")) <= 1:
+        raise HTTPException(400, "can't remove the last owner of this account")
     delete_user(rec["email"])
     return {"deleted": uid}
 
@@ -496,6 +519,10 @@ def diag():
     try:
         store = get_store()
         out["store_init"] = "ok"
+        try:
+            out["store_health"] = store.health()
+        except Exception as e:
+            out["store_health"] = {"ready": False, "status": "error", "detail": type(e).__name__}
         try:
             n = len(store.list_settings() or {})
             out["convex_query"] = "ok"
@@ -1188,8 +1215,14 @@ def list_connections():
     can prompt the user to connect what's missing."""
     from ..publish import connections as _conn
 
+    from ..publish import oauth as _oauth
+
     live = {c["platform"]: _conn.public(c) for c in _conn.list_connections()}
-    return {"platforms": [
+    try:
+        fb_ready = bool(_oauth.public_config().get("configured"))
+    except Exception:
+        fb_ready = False
+    return {"facebook_oauth": {"configured": fb_ready}, "platforms": [
         live.get(p) or {"platform": p, "status": "disconnected", "connected": False}
         for p in _conn.PLATFORMS
     ]}
@@ -1251,7 +1284,8 @@ def _fb_redirect_uri(request: Request) -> str:
 
 @app.get("/connections/facebook/config")
 def fb_config_get():
-    """Whether the owner's Meta app is configured. The App Secret is never returned."""
+    """Platform admin: whether the platform Meta app is configured (and from where).
+    The App Secret is never returned."""
     from ..publish import oauth
 
     return oauth.public_config()
@@ -1259,7 +1293,8 @@ def fb_config_get():
 
 @app.post("/connections/facebook/config")
 def fb_config_set(payload: dict):
-    """Store the owner's Meta App ID + App Secret (the secret is write-only)."""
+    """Platform admin: store a fallback Meta App ID + App Secret (write-only secret).
+    META_APP_ID / META_APP_SECRET in the environment take precedence."""
     from ..publish import oauth
 
     return oauth.set_config((payload or {}).get("app_id"), (payload or {}).get("app_secret"))

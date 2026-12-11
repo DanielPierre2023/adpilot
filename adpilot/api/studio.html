@@ -138,8 +138,6 @@
   input.inp{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13.5px;font-family:inherit}
   .kstat{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:8px}
   .kstat.set{background:var(--ok-soft);color:#047857} .kstat.no{background:#F2F3F6;color:var(--muted)}
-  #keyTest{margin-top:12px;font-size:13px}
-  #keyTest .row{margin:3px 0;color:var(--muted)}
   /* modal */
   .modal{position:fixed;inset:0;background:rgba(16,20,35,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
   .modal.open{display:flex}
@@ -218,7 +216,6 @@
   .panel h2{position:relative;padding-bottom:9px;margin-bottom:6px}
   .panel h2::after{content:"";position:absolute;left:0;bottom:0;width:26px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent),#C2905A)}
   /* the API-keys panel is the critical one — give it weight */
-  .panel.key-panel{border-color:#CBE2E7;box-shadow:0 1px 2px rgba(16,20,35,.04),0 0 0 3px rgba(14,116,144,.06)}
   /* stat cards: a thin brand rule so the dashboard reads as designed */
   .stat{border-top:2px solid var(--accent)}
   /* studio hero: lift the brand strip onto its own surface */
@@ -319,16 +316,6 @@
 
     <!-- SETTINGS -->
     <div class="content hide" id="view-settings">
-      <div class="panel owner-only key-panel" data-perm="members.manage">
-        <h2 data-i18n="set.apiKeys">API keys</h2>
-        <p class="sub">Your own engine keys, stored securely and used only on the server. Add any of these for more options — the tool uses them with automatic failover.</p>
-        <div id="keyRows"><span style="color:var(--muted)">Loading…</span></div>
-        <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
-          <button class="btn pri" onclick="saveSettings()" data-i18n="btn.saveKeys">Save keys</button>
-          <button class="btn ghost" onclick="testKeys()" data-i18n="btn.testKeys">Test my keys</button>
-        </div>
-        <div id="keyTest"></div>
-      </div>
       <div class="panel owner-only" data-perm="members.manage">
         <h2 data-i18n="set.team">Team</h2>
         <p class="sub">Invite teammates into your account and choose exactly what each one can do. Team seats start on the Growth plan.</p>
@@ -338,8 +325,7 @@
         <h2 data-i18n="set.plan">Plan &amp; credits</h2>
         <p class="sub">Your plan includes a monthly pool of credits. You can top up and keep generating; nothing is capped.</p>
         <div id="acctUsage" style="font-size:13px;color:var(--muted)">Loading…</div>
-        <div class="owner-only" data-perm="tokens.add" style="display:flex;gap:10px;align-items:center;margin-top:12px">
-          <input class="inp" id="topupInput" type="number" min="0" step="100" style="max-width:160px" placeholder="1000 credits">
+        <div class="owner-only" data-perm="tokens.add" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px">
           <button class="btn pri" onclick="topup()" data-i18n="btn.addCredits">Add credits</button>
           <span id="topupHint" style="font-size:12px;color:var(--muted)"></span>
         </div>
@@ -549,11 +535,11 @@ const COST_PER_IMG=0.07;
 // ---- i18n: platform UI in EN / RO / EL / FR / DE ---------------------------
 const UI_LANGS=[['en','English'],['ro','Română'],['el','Ελληνικά'],['fr','Français'],['de','Deutsch']];
 const I18N={
-  en:{'nav.dashboard':'Dashboard','nav.studio':'Studio','nav.settings':'Settings','top.addBrand':'+ Add brand','top.generate':'Generate','top.newCampaign':'New campaign','dash.welcome':'Welcome back','dash.subtitle':'Your AI advertising studio — brands, spend and recent campaigns at a glance','dash.recent':'Recent campaigns','dash.recentSub':'Click one to open its brand in the Studio','ctrl.objective':'Objective','ctrl.platforms':'Platforms','ctrl.variants':'Variants (angles)','ctrl.language':'Language','results.title':'Your creatives','results.sub':'Pick platforms and hit Generate.','map.video':'🎬 Video spot','map.languages':'Languages','set.apiKeys':'API keys','set.team':'Team','set.plan':'Plan & credits','set.engines':'Generation engines','set.cost':'Generation cost (estimates)','set.biz':'Business details for platform apps','btn.saveKeys':'Save keys','btn.testKeys':'Test my keys','btn.addCredits':'Add credits','btn.pullWebsite':'Pull from website','auth.email':'Email','auth.password':'Password','auth.name':'Name','common.save':'Save','common.cancel':'Cancel','common.close':'Close','lang.label':'Language'},
-  ro:{'nav.dashboard':'Panou','nav.studio':'Studio','nav.settings':'Setări','top.addBrand':'+ Adaugă brand','top.generate':'Generează','top.newCampaign':'Campanie nouă','dash.welcome':'Bine ai revenit','dash.subtitle':'Studioul tău AI de publicitate — branduri, costuri și campanii recente dintr-o privire','dash.recent':'Campanii recente','dash.recentSub':'Dă clic pentru a deschide brandul în Studio','ctrl.objective':'Obiectiv','ctrl.platforms':'Platforme','ctrl.variants':'Variante (unghiuri)','ctrl.language':'Limbă','results.title':'Creațiile tale','results.sub':'Alege platforme și apasă Generează.','map.video':'🎬 Spot video','map.languages':'Limbi','set.apiKeys':'Chei API','set.team':'Echipă','set.plan':'Plan și credite','set.engines':'Motoare de generare','set.cost':'Cost de generare (estimări)','set.biz':'Detalii de firmă pentru aplicațiile platformelor','btn.saveKeys':'Salvează cheile','btn.testKeys':'Testează cheile','btn.addCredits':'Adaugă credite','btn.pullWebsite':'Preia de pe site','auth.email':'Email','auth.password':'Parolă','auth.name':'Nume','common.save':'Salvează','common.cancel':'Anulează','common.close':'Închide','lang.label':'Limbă'},
-  el:{'nav.dashboard':'Πίνακας','nav.studio':'Στούντιο','nav.settings':'Ρυθμίσεις','top.addBrand':'+ Προσθήκη μάρκας','top.generate':'Δημιουργία','top.newCampaign':'Νέα καμπάνια','dash.welcome':'Καλώς ήρθες','dash.subtitle':'Το AI στούντιο διαφήμισής σου — μάρκες, δαπάνες και πρόσφατες καμπάνιες με μια ματιά','dash.recent':'Πρόσφατες καμπάνιες','dash.recentSub':'Κάνε κλικ για να ανοίξεις τη μάρκα στο Στούντιο','ctrl.objective':'Στόχος','ctrl.platforms':'Πλατφόρμες','ctrl.variants':'Παραλλαγές (οπτικές)','ctrl.language':'Γλώσσα','results.title':'Τα δημιουργικά σου','results.sub':'Διάλεξε πλατφόρμες και πάτα Δημιουργία.','map.video':'🎬 Βίντεο σποτ','map.languages':'Γλώσσες','set.apiKeys':'Κλειδιά API','set.team':'Ομάδα','set.plan':'Πλάνο & πιστώσεις','set.engines':'Μηχανές δημιουργίας','set.cost':'Κόστος δημιουργίας (εκτιμήσεις)','set.biz':'Στοιχεία επιχείρησης για τις εφαρμογές πλατφορμών','btn.saveKeys':'Αποθήκευση κλειδιών','btn.testKeys':'Έλεγχος κλειδιών','btn.addCredits':'Προσθήκη πιστώσεων','btn.pullWebsite':'Άντληση από ιστότοπο','auth.email':'Email','auth.password':'Κωδικός','auth.name':'Όνομα','common.save':'Αποθήκευση','common.cancel':'Ακύρωση','common.close':'Κλείσιμο','lang.label':'Γλώσσα'},
-  fr:{'nav.dashboard':'Tableau de bord','nav.studio':'Studio','nav.settings':'Paramètres','top.addBrand':'+ Ajouter une marque','top.generate':'Générer','top.newCampaign':'Nouvelle campagne','dash.welcome':'Bon retour','dash.subtitle':'Votre studio publicitaire IA — marques, dépenses et campagnes récentes en un coup d’œil','dash.recent':'Campagnes récentes','dash.recentSub':'Cliquez pour ouvrir sa marque dans le Studio','ctrl.objective':'Objectif','ctrl.platforms':'Plateformes','ctrl.variants':'Variantes (angles)','ctrl.language':'Langue','results.title':'Vos créations','results.sub':'Choisissez des plateformes et cliquez sur Générer.','map.video':'🎬 Spot vidéo','map.languages':'Langues','set.apiKeys':'Clés API','set.team':'Équipe','set.plan':'Forfait et crédits','set.engines':'Moteurs de génération','set.cost':'Coût de génération (estimations)','set.biz':'Informations entreprise pour les apps des plateformes','btn.saveKeys':'Enregistrer les clés','btn.testKeys':'Tester mes clés','btn.addCredits':'Ajouter des crédits','btn.pullWebsite':'Extraire du site','auth.email':'E-mail','auth.password':'Mot de passe','auth.name':'Nom','common.save':'Enregistrer','common.cancel':'Annuler','common.close':'Fermer','lang.label':'Langue'},
-  de:{'nav.dashboard':'Dashboard','nav.studio':'Studio','nav.settings':'Einstellungen','top.addBrand':'+ Marke hinzufügen','top.generate':'Generieren','top.newCampaign':'Neue Kampagne','dash.welcome':'Willkommen zurück','dash.subtitle':'Dein KI-Werbestudio — Marken, Ausgaben und aktuelle Kampagnen auf einen Blick','dash.recent':'Aktuelle Kampagnen','dash.recentSub':'Zum Öffnen der Marke im Studio anklicken','ctrl.objective':'Ziel','ctrl.platforms':'Plattformen','ctrl.variants':'Varianten (Ansätze)','ctrl.language':'Sprache','results.title':'Deine Creatives','results.sub':'Plattformen wählen und auf Generieren klicken.','map.video':'🎬 Videospot','map.languages':'Sprachen','set.apiKeys':'API-Schlüssel','set.team':'Team','set.plan':'Plan & Guthaben','set.engines':'Generierungs-Engines','set.cost':'Generierungskosten (Schätzungen)','set.biz':'Unternehmensdaten für Plattform-Apps','btn.saveKeys':'Schlüssel speichern','btn.testKeys':'Schlüssel testen','btn.addCredits':'Guthaben hinzufügen','btn.pullWebsite':'Von Website abrufen','auth.email':'E-Mail','auth.password':'Passwort','auth.name':'Name','common.save':'Speichern','common.cancel':'Abbrechen','common.close':'Schließen','lang.label':'Sprache'},
+  en:{'nav.dashboard':'Dashboard','nav.studio':'Studio','nav.settings':'Settings','top.addBrand':'+ Add brand','top.generate':'Generate','top.newCampaign':'New campaign','dash.welcome':'Welcome back','dash.subtitle':'Your AI advertising studio — brands, spend and recent campaigns at a glance','dash.recent':'Recent campaigns','dash.recentSub':'Click one to open its brand in the Studio','ctrl.objective':'Objective','ctrl.platforms':'Platforms','ctrl.variants':'Variants (angles)','ctrl.language':'Language','results.title':'Your creatives','results.sub':'Pick platforms and hit Generate.','map.video':'🎬 Video spot','map.languages':'Languages','set.apiKeys':'API keys','set.team':'Team','set.plan':'Plan & credits','set.engines':'Generation engines','set.cost':'Generation cost (estimates)','set.biz':'Business details for platform apps','btn.saveKeys':'Save keys','btn.testKeys':'Test my keys','btn.addCredits':'Add credits','btn.pullWebsite':'Pull from website','auth.email':'Email','auth.password':'Password','auth.name':'Name','common.save':'Save','common.cancel':'Cancel','common.close':'Close','credits.soon':'Online top-ups are coming soon — contact the AdPilot team to add credits.','fb.notReady':'One-click Facebook login isn\'t switched on yet. You can paste a Page token under “Advanced” below.','lang.label':'Language'},
+  ro:{'nav.dashboard':'Panou','nav.studio':'Studio','nav.settings':'Setări','top.addBrand':'+ Adaugă brand','top.generate':'Generează','top.newCampaign':'Campanie nouă','dash.welcome':'Bine ai revenit','dash.subtitle':'Studioul tău AI de publicitate — branduri, costuri și campanii recente dintr-o privire','dash.recent':'Campanii recente','dash.recentSub':'Dă clic pentru a deschide brandul în Studio','ctrl.objective':'Obiectiv','ctrl.platforms':'Platforme','ctrl.variants':'Variante (unghiuri)','ctrl.language':'Limbă','results.title':'Creațiile tale','results.sub':'Alege platforme și apasă Generează.','map.video':'🎬 Spot video','map.languages':'Limbi','set.apiKeys':'Chei API','set.team':'Echipă','set.plan':'Plan și credite','set.engines':'Motoare de generare','set.cost':'Cost de generare (estimări)','set.biz':'Detalii de firmă pentru aplicațiile platformelor','btn.saveKeys':'Salvează cheile','btn.testKeys':'Testează cheile','btn.addCredits':'Adaugă credite','btn.pullWebsite':'Preia de pe site','auth.email':'Email','auth.password':'Parolă','auth.name':'Nume','common.save':'Salvează','common.cancel':'Anulează','common.close':'Închide','credits.soon':'Reîncărcările online vin în curând — contactează echipa AdPilot pentru a adăuga credite.','fb.notReady':'Conectarea Facebook cu un clic nu este încă activă. Poți lipi un token de Pagină mai jos, la „Avansat”.','lang.label':'Limbă'},
+  el:{'nav.dashboard':'Πίνακας','nav.studio':'Στούντιο','nav.settings':'Ρυθμίσεις','top.addBrand':'+ Προσθήκη μάρκας','top.generate':'Δημιουργία','top.newCampaign':'Νέα καμπάνια','dash.welcome':'Καλώς ήρθες','dash.subtitle':'Το AI στούντιο διαφήμισής σου — μάρκες, δαπάνες και πρόσφατες καμπάνιες με μια ματιά','dash.recent':'Πρόσφατες καμπάνιες','dash.recentSub':'Κάνε κλικ για να ανοίξεις τη μάρκα στο Στούντιο','ctrl.objective':'Στόχος','ctrl.platforms':'Πλατφόρμες','ctrl.variants':'Παραλλαγές (οπτικές)','ctrl.language':'Γλώσσα','results.title':'Τα δημιουργικά σου','results.sub':'Διάλεξε πλατφόρμες και πάτα Δημιουργία.','map.video':'🎬 Βίντεο σποτ','map.languages':'Γλώσσες','set.apiKeys':'Κλειδιά API','set.team':'Ομάδα','set.plan':'Πλάνο & πιστώσεις','set.engines':'Μηχανές δημιουργίας','set.cost':'Κόστος δημιουργίας (εκτιμήσεις)','set.biz':'Στοιχεία επιχείρησης για τις εφαρμογές πλατφορμών','btn.saveKeys':'Αποθήκευση κλειδιών','btn.testKeys':'Έλεγχος κλειδιών','btn.addCredits':'Προσθήκη πιστώσεων','btn.pullWebsite':'Άντληση από ιστότοπο','auth.email':'Email','auth.password':'Κωδικός','auth.name':'Όνομα','common.save':'Αποθήκευση','common.cancel':'Ακύρωση','common.close':'Κλείσιμο','credits.soon':'Οι online αγορές πιστώσεων έρχονται σύντομα — επικοινώνησε με την ομάδα AdPilot για να προσθέσεις πιστώσεις.','fb.notReady':'Η σύνδεση Facebook με ένα κλικ δεν είναι ακόμη ενεργή. Μπορείς να επικολλήσεις ένα token Σελίδας στο «Για προχωρημένους» παρακάτω.','lang.label':'Γλώσσα'},
+  fr:{'nav.dashboard':'Tableau de bord','nav.studio':'Studio','nav.settings':'Paramètres','top.addBrand':'+ Ajouter une marque','top.generate':'Générer','top.newCampaign':'Nouvelle campagne','dash.welcome':'Bon retour','dash.subtitle':'Votre studio publicitaire IA — marques, dépenses et campagnes récentes en un coup d’œil','dash.recent':'Campagnes récentes','dash.recentSub':'Cliquez pour ouvrir sa marque dans le Studio','ctrl.objective':'Objectif','ctrl.platforms':'Plateformes','ctrl.variants':'Variantes (angles)','ctrl.language':'Langue','results.title':'Vos créations','results.sub':'Choisissez des plateformes et cliquez sur Générer.','map.video':'🎬 Spot vidéo','map.languages':'Langues','set.apiKeys':'Clés API','set.team':'Équipe','set.plan':'Forfait et crédits','set.engines':'Moteurs de génération','set.cost':'Coût de génération (estimations)','set.biz':'Informations entreprise pour les apps des plateformes','btn.saveKeys':'Enregistrer les clés','btn.testKeys':'Tester mes clés','btn.addCredits':'Ajouter des crédits','btn.pullWebsite':'Extraire du site','auth.email':'E-mail','auth.password':'Mot de passe','auth.name':'Nom','common.save':'Enregistrer','common.cancel':'Annuler','common.close':'Fermer','credits.soon':'Les recharges en ligne arrivent bientôt — contactez l’équipe AdPilot pour ajouter des crédits.','fb.notReady':'La connexion Facebook en un clic n’est pas encore activée. Vous pouvez coller un jeton de Page dans « Avancé » ci-dessous.','lang.label':'Langue'},
+  de:{'nav.dashboard':'Dashboard','nav.studio':'Studio','nav.settings':'Einstellungen','top.addBrand':'+ Marke hinzufügen','top.generate':'Generieren','top.newCampaign':'Neue Kampagne','dash.welcome':'Willkommen zurück','dash.subtitle':'Dein KI-Werbestudio — Marken, Ausgaben und aktuelle Kampagnen auf einen Blick','dash.recent':'Aktuelle Kampagnen','dash.recentSub':'Zum Öffnen der Marke im Studio anklicken','ctrl.objective':'Ziel','ctrl.platforms':'Plattformen','ctrl.variants':'Varianten (Ansätze)','ctrl.language':'Sprache','results.title':'Deine Creatives','results.sub':'Plattformen wählen und auf Generieren klicken.','map.video':'🎬 Videospot','map.languages':'Sprachen','set.apiKeys':'API-Schlüssel','set.team':'Team','set.plan':'Plan & Guthaben','set.engines':'Generierungs-Engines','set.cost':'Generierungskosten (Schätzungen)','set.biz':'Unternehmensdaten für Plattform-Apps','btn.saveKeys':'Schlüssel speichern','btn.testKeys':'Schlüssel testen','btn.addCredits':'Guthaben hinzufügen','btn.pullWebsite':'Von Website abrufen','auth.email':'E-Mail','auth.password':'Passwort','auth.name':'Name','common.save':'Speichern','common.cancel':'Abbrechen','common.close':'Schließen','credits.soon':'Online-Aufladungen kommen bald — kontaktiere das AdPilot-Team, um Guthaben hinzuzufügen.','fb.notReady':'Die Facebook-Anmeldung per Klick ist noch nicht aktiviert. Du kannst unten unter „Erweitert“ ein Seiten-Token einfügen.','lang.label':'Sprache'},
 };
 let LOCALE='en';
 function detectLocale(){
@@ -599,7 +585,7 @@ function switchView(v){
   ['dashboard','studio','settings'].forEach(name=>{const el=document.getElementById('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
   document.getElementById('crumb').innerHTML = v==='studio'? ('Studio / <b>'+esc(current?current.name:'')+'</b>') : (v==='dashboard'?'Dashboard':'Settings');
   if(v==='dashboard'){loadDashboard();}
-  if(v==='settings'){loadSettings();loadCosts();loadAccount();loadMembers();loadConnections();applyPermissions();
+  if(v==='settings'){loadCosts();loadAccount();loadMembers();loadConnections();applyPermissions();
     document.getElementById('bizBrand').textContent=current?('Current brand: '+current.name):'No brand selected';
     renderBusiness(current&&current.business&&Object.keys(current.business).length?current.business:null);
   }
@@ -861,31 +847,6 @@ async function saveBrand(){
 }
 
 // ---- settings ----
-async function loadSettings(){
-  const box=document.getElementById('keyRows');
-  try{
-    const s=await api('/settings');
-    box.innerHTML=Object.entries(s.keys).map(([k,info])=>`
-      <label class="k">${info.label}<span class="kstat ${info.set?'set':'no'}">${info.set?'set · '+info.hint:'not set'}</span></label>
-      <input class="inp" type="password" id="k_${k}" autocomplete="off" placeholder="${info.set?'•••••• (leave blank to keep)':'paste key…'}">`).join('');
-  }catch(e){ box.innerHTML='<span style="color:var(--muted)">Could not load settings.</span>'; }
-}
-async function saveSettings(){
-  const p={};document.querySelectorAll('[id^="k_"]').forEach(i=>{const v=i.value.trim();if(v)p[i.id.slice(2)]=v;});
-  if(!Object.keys(p).length){toast('Paste a key first',true);return;}
-  try{const r=await api('/settings','POST',p);toast('Saved ✓ '+(r.saved.join(', ')||''));loadSettings();}catch(e){toast('Save failed',true);}
-}
-async function testKeys(){
-  const box=document.getElementById('keyTest');box.innerHTML='<span style="color:var(--muted)">Testing your keys live…</span>';
-  try{
-    const r=await api('/diag/llm');const copy=r.copy||{},img=r.image||{};let h='';
-    if(copy.status==='no_key')h='<div class="row">No AI key set yet.</div>';
-    else{h='<div class="row"><b>Copy:</b> '+(copy.working?'✅ working':'❌ none working')+'</div>';
-      (copy.providers||[]).forEach((p,i)=>h+=`<div class="row">${p.ok?'✅':'❌'} engine ${i+1}${p.error?' — <span style="color:#B91C1C">'+p.error+'</span>':''}</div>`);}
-    h+='<div class="row"><b>AI photos:</b> '+(img.ready?'✅ ready':'off — add an image-engine key in Settings')+'</div>';
-    box.innerHTML=h;
-  }catch(e){box.innerHTML='<span style="color:#B91C1C">Test failed: '+e.message+'</span>';}
-}
 async function loadCosts(){
   /* internal cost & margin details are intentionally not shown in the UI */
   return;
@@ -893,10 +854,8 @@ async function loadCosts(){
 
 // ---- dashboard ----
 async function loadDashboard(){
-  let u={images:0};
-  try{u=await api('/usage');}catch(e){}
   let acct=null; try{acct=await api('/account');}catch(e){}
-  let keysSet=0;try{const s=await api('/settings');keysSet=Object.values(s.keys||{}).filter(k=>k.set).length;}catch(e){}
+  const keysSet=(acct&&acct.keys_set||[]).length;
   const cr=(acct&&acct.credits)||{}; const used=cr.used||0;
   const total=(cr.included||0)+(cr.purchased||0);
   const unlimited=!!cr.unlimited;
@@ -909,8 +868,8 @@ async function loadDashboard(){
   document.getElementById('dashStats').innerHTML=`
     <div class="stat"><div class="stat-k">Brands</div><div class="stat-v">${brands.length}</div><div class="stat-s">in your studio</div></div>
     ${credStat}
-    <div class="stat"><div class="stat-k">AI images</div><div class="stat-v">${u.images||0}</div><div class="stat-s">generated this month</div></div>
-    <div class="stat"><div class="stat-k">Providers</div><div class="stat-v">${keysSet}</div><div class="stat-s">API keys connected</div></div>`;
+    <div class="stat"><div class="stat-k">Plan</div><div class="stat-v">${esc((acct&&acct.plan)||'—')}</div><div class="stat-s">${esc((acct&&acct.status)||'')}</div></div>
+    <div class="stat"><div class="stat-k">Your keys</div><div class="stat-v">${keysSet}</div><div class="stat-s">own engine keys added</div></div>`;
   const rc=document.getElementById('dashRecent');
   try{
     const h=await api('/history?limit=8');const rows=h.campaigns||[];
@@ -988,11 +947,10 @@ async function delAccountKey(provider){
   try{ await api('/account/keys/'+provider,'DELETE'); toast('Key removed'); loadAccount(); }
   catch(e){ toast('Could not remove: '+e.message,true); }
 }
-async function topup(){
-  const n=parseInt(document.getElementById('topupInput').value||'0');
-  if(!n||n<=0){toast('Enter a credit amount',true);return;}
-  try{ await api('/account/topup','POST',{credits:n}); document.getElementById('topupInput').value=''; toast(n.toLocaleString()+' credits added ✓'); loadAccount(); }
-  catch(e){ toast('Top-up failed: '+e.message,true); }
+// Credits are granted by the billing provider only (Stripe checkout); until online
+// checkout is live, the button explains how to get more credits.
+function topup(){
+  const h=document.getElementById('topupHint'); if(h) h.textContent=t('credits.soon');
 }
 
 // ---- business details (for platform app registration) ----
@@ -1186,37 +1144,26 @@ function connRowHtml(d,c){
       ${on?`<button class="btn ghost" onclick="disconnectPlatform('${d.key}','${esc(d.label)}')">Disconnect</button>`:''}
     </div></div>`;
 }
-function fbAppFormHtml(appId){
-  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <input class="inp" id="fb_app_id" value="${esc(appId||'')}" placeholder="Meta App ID">
-      <input class="inp" id="fb_app_secret" type="password" placeholder="Meta App Secret" autocomplete="off">
-    </div>
-    <div style="margin-top:8px"><button class="btn pri" onclick="fbSaveApp()">Save app</button></div>`;
-}
 async function loadConnections(){
   const el=document.getElementById('connBody'); if(!el)return;
-  const byP={}; let fbcfg={configured:false,app_id:null};
+  const byP={}; let fbReady=false;
   try{
     const r=await api('/connections'); (r.platforms||[]).forEach(p=>byP[p.platform]=p);
-    try{ fbcfg=await api('/connections/facebook/config'); }catch(e){}
+    fbReady=!!(r.facebook_oauth&&r.facebook_oauth.configured);
   }catch(e){ el.innerHTML='<div style="color:var(--muted)">Could not load connections.</div>'; return; }
   const meta=byP['meta']||{}, ig=byP['instagram']||{};
   const metaOn=!!meta.connected, igOn=!!ig.connected;
-  const redir=location.origin+'/connections/facebook/callback';
   let html=`<div class="connrow" style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px">
       <div style="font-weight:600">Facebook &amp; Instagram</div>
       <div>${metaOn?'<span class="pillx ok2">✓ Facebook</span> ':''}${igOn?'<span class="pillx ok2">✓ Instagram</span>':''}${(!metaOn&&!igOn)?'<span class="pillx">not connected</span>':''}</div>
     </div>`;
-  if(fbcfg.configured){
+  if(fbReady){
     html+=`<p class="sub" style="margin:2px 0 10px">One click to connect your Page and Instagram — no token to paste.</p>
       <button class="btn pri" onclick="fbConnect()"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff;width:15px;height:15px"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>Connect with Facebook</button>
-      ${metaOn?`<button class="btn ghost" style="margin-left:8px" onclick="disconnectPlatform('meta','Facebook')">Disconnect</button>`:''}
-      <div style="font-size:11.5px;color:var(--muted);margin-top:8px">Meta app set (App ID ${esc(fbcfg.app_id||'')}). <a onclick="fbToggleApp()" style="color:var(--accent);cursor:pointer">Change app</a></div>
-      <div id="fbAppForm" style="display:none;margin-top:10px">${fbAppFormHtml(fbcfg.app_id)}</div>`;
+      ${metaOn?`<button class="btn ghost" style="margin-left:8px" onclick="disconnectPlatform('meta','Facebook')">Disconnect</button>`:''}`;
   } else {
-    html+=`<p class="sub" style="margin:2px 0 10px">Connect your Meta app once so one-click login works. In your Facebook app → Facebook Login → Settings, add this Valid OAuth Redirect URI:<br><code style="font-size:11.5px;word-break:break-all;background:rgba(16,20,35,.05);padding:2px 5px;border-radius:4px">${esc(redir)}</code></p>
-      <div id="fbAppForm">${fbAppFormHtml('')}</div>`;
+    html+=`<p class="sub" style="margin:2px 0 10px">${esc(t('fb.notReady'))}</p>`;
   }
   html+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--muted)">Advanced: paste a token manually instead</summary>
     <div style="margin-top:10px">
@@ -1230,14 +1177,6 @@ async function fbConnect(){
   try{ const r=await api('/connections/facebook/oauth/start'); if(r&&r.url){ location.href=r.url; } }
   catch(e){ toast(e.message||'Could not start Facebook login',true); }
 }
-async function fbSaveApp(){
-  const id=((document.getElementById('fb_app_id')||{}).value||'').trim();
-  const sec=((document.getElementById('fb_app_secret')||{}).value||'').trim();
-  if(!id){ toast('Enter your Meta App ID',true); return; }
-  try{ await api('/connections/facebook/config','POST',{app_id:id, app_secret:sec||undefined}); toast('Meta app saved ✓'); loadConnections(); }
-  catch(e){ toast(e.message||'Could not save',true); }
-}
-function fbToggleApp(){ const f=document.getElementById('fbAppForm'); if(f) f.style.display=(f.style.display==='none'?'block':'none'); }
 async function saveConnection(platform){
   const target=((document.getElementById('conn_'+platform+'_target')||{}).value||'').trim();
   const token=((document.getElementById('conn_'+platform+'_token')||{}).value||'').trim();

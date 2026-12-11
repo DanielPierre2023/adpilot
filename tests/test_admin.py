@@ -46,10 +46,21 @@ def test_security_headers(monkeypatch, tmp_path):
     assert "camera=()" in r.headers.get("Permissions-Policy", "")
 
 
-# --- overview + bugs (bootstrap-open: no users yet) --------------------- #
-def test_overview_shape(monkeypatch, tmp_path):
+# --- overview + bugs (the admin API needs a signed-in platform admin) ---- #
+def _admin_client(monkeypatch, tmp_path):
+    from adpilot import users
+
+    users.invalidate()
     c = _client(monkeypatch, tmp_path)
-    c.post("/account/plan", json={"plan": "growth"})               # give the workspace a paid plan
+    assert c.post("/auth/signup", json={"email": "boss@x.com", "password": "password1"}).status_code == 200
+    return c
+
+
+def test_overview_shape(monkeypatch, tmp_path):
+    c = _admin_client(monkeypatch, tmp_path)
+    cust = TestClient(c.app)
+    aid = cust.post("/auth/signup", json={"email": "cust@x.com", "password": "password1"}).json()["accountId"]
+    assert c.post(f"/admin/api/accounts/{aid}/plan", json={"plan": "growth"}).status_code == 200
     ov = c.get("/admin/api/overview").json()
     assert "users" in ov and "accounts" in ov and "revenue" in ov and "bugs" in ov
     # growth is €49 net -> MRR reflects it
@@ -58,7 +69,7 @@ def test_overview_shape(monkeypatch, tmp_path):
 
 
 def test_bug_report_and_triage(monkeypatch, tmp_path):
-    c = _client(monkeypatch, tmp_path)
+    c = _admin_client(monkeypatch, tmp_path)
     r = c.post("/bugs", json={"title": "Export button does nothing",
                               "detail": "On Safari the download is a no-op",
                               "area": "studio", "severity": "high"})

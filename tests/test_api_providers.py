@@ -11,14 +11,21 @@ def _client(monkeypatch, **env):
     import adpilot.config as cfg
 
     cfg._settings = cfg.Settings()
+    from adpilot import users
+
+    users.invalidate()
     from adpilot.api.app import app
 
-    return TestClient(app)
+    c = TestClient(app)
+    # /providers is platform-admin only: sign up the first user (the platform admin)
+    assert c.post("/auth/signup", json={"email": "admin@x.com", "password": "password1"}).status_code == 200
+    return c
 
 
-def test_providers_reports_chain_without_leaking_keys(monkeypatch):
+def test_providers_reports_chain_without_leaking_keys(monkeypatch, tmp_path):
     c = _client(
         monkeypatch,
+        ADPILOT_DATA_DIR=str(tmp_path / "data"),
         ADPILOT_LLM_CHAIN="anthropic,openai,gemini",
         ANTHROPIC_API_KEY="sk-ant-TOPSECRET",
         OPENAI_API_KEY="",

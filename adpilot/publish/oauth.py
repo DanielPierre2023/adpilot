@@ -1,6 +1,6 @@
 """One-click Facebook / Instagram connect (Meta OAuth).
 
-The account owner registers a Meta app once (App ID + App Secret, stored server-side).
+The platform's Meta app (META_APP_ID / META_APP_SECRET env, or an admin-stored fallback).
 The user then clicks "Connect with Facebook", authorises on Facebook, and AdPilot
 exchanges the returned code for a long-lived **Page access token + Page id** and stores
 it as a connection — exactly what ``publishers.py`` posts with. If the Page has a linked
@@ -38,11 +38,20 @@ def _store():
     return get_store()
 
 
-# -- app config (owner's Meta app) ----------------------------------------- #
+# -- app config (the platform's Meta app) ---------------------------------- #
+# The Meta app belongs to the PLATFORM, not to a customer: META_APP_ID / META_APP_SECRET
+# from the environment are authoritative. A value stored via the platform-admin-only
+# /connections/facebook/config route is a fallback for deployments without the env vars.
 def get_config() -> dict:
+    import os
+
+    env_id = (os.environ.get("META_APP_ID") or "").strip()
+    env_secret = (os.environ.get("META_APP_SECRET") or "").strip()
+    if env_id and env_secret:
+        return {"app_id": env_id, "app_secret": env_secret, "source": "env"}
     s = _store()
     return {"app_id": (s.get_setting(_APP_ID_KEY) or ""),
-            "app_secret": (s.get_setting(_APP_SECRET_KEY) or "")}
+            "app_secret": (s.get_setting(_APP_SECRET_KEY) or ""), "source": "store"}
 
 
 def set_config(app_id: Optional[str], app_secret: Optional[str]) -> dict:
@@ -55,10 +64,10 @@ def set_config(app_id: Optional[str], app_secret: Optional[str]) -> dict:
 
 
 def public_config() -> dict:
-    """Safe view for the browser — the App Secret is never included."""
+    """Safe view (platform admin) — the App Secret is never included."""
     cfg = get_config()
     return {"configured": bool(cfg["app_id"] and cfg["app_secret"]),
-            "app_id": cfg["app_id"] or None}
+            "app_id": cfg["app_id"] or None, "source": cfg["source"]}
 
 
 # -- CSRF state ------------------------------------------------------------- #
