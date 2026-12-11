@@ -1,0 +1,304 @@
+"""Studio publishing extension (adpilot/api/static/ext/40-publish.js): parses, keeps the
+five UI languages in sync, converts zoned wall times correctly, never builds HTML from
+data, and drives the backend API correctly from the Publish sheet, the calendar
+(drag to reschedule, delete) and the connections panel — run under node against a
+small fake DOM (tests/studio_fake_dom.js) and a recording AdPilot API stub."""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+EXT = ROOT / "adpilot" / "api" / "static" / "ext" / "40-publish.js"
+FAKE = Path(__file__).resolve().parent / "studio_fake_dom.js"
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+
+
+def _node(tmp_path, script: str) -> dict:
+    f = tmp_path / "run.js"
+    f.write_text(script)
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+def test_extension_source_is_csp_and_xss_safe():
+    src = EXT.read_text(encoding="utf-8")
+    assert "innerHTML" not in src and "outerHTML" not in src and "insertAdjacentHTML" not in src
+    assert not re.search(r"\beval\s*\(|new Function|setTimeout\(\s*['\"]", src)
+    assert not re.search(r"""['"]on[a-z]+=""", src)          # no inline handler strings
+    assert "document.write" not in src
+
+
+@needs_node
+def test_extension_parses():
+    r = subprocess.run(["node", "--check", str(EXT)], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+
+
+@needs_node
+def test_i18n_parity_and_time_helpers_without_a_dom(tmp_path):
+    res = _node(tmp_path, f"""
+const rec={{i18n:{{}}}};
+global.window={{AdPilot:{{i18n:{{add:(l,d)=>{{rec.i18n[l]=Object.assign(rec.i18n[l]||{{}},d);}}}}, t:k=>k}}}};
+require({json.dumps(str(EXT))});
+const u=window.AdPilotPublish.util;
+const iso=(ms)=>new Date(ms).toISOString();
+process.stdout.write(JSON.stringify({{
+  langs:Object.keys(rec.i18n).sort(),
+  keys:Object.fromEntries(Object.entries(rec.i18n).map(([l,d])=>[l,Object.keys(d).sort()])),
+  empty:Object.entries(rec.i18n).flatMap(([l,d])=>Object.entries(d).filter(([k,v])=>!v.trim()).map(([k])=>l+':'+k)),
+  summer:iso(u.zonedToUtc('2027-07-01T12:00','Europe/Bucharest')),
+  winter:iso(u.zonedToUtc('2027-01-15T12:00','Europe/Bucharest')),
+  ny:iso(u.zonedToUtc('2027-07-04T09:30','America/New_York')),
+  utc:iso(u.zonedToUtc('2027-02-28T23:59','UTC')),
+  back:u.utcToZoned(Date.parse('2027-07-01T09:00:00Z'),'Europe/Bucharest'),
+  bad:u.zonedToUtc('tomorrow','UTC'),
+  paths:[u.mediaPath('https://app.test/gallery/abc','https://app.test'), u.mediaPath('/video/file/v1','https://app.test'),
+         u.mediaPath('data:image/png;base64,AAAA','https://app.test'), u.mediaPath('http://cdn.test/a.jpg','https://app.test'),
+         u.mediaPath('javascript:alert(1)','https://app.test'), u.mediaPath('https://u:p@cdn.test/a.jpg','https://app.test'),
+         u.mediaPath('https://cdn.test/a.jpg','https://app.test')],
+  variant:u.fromVariant({{ad_copy:{{headline:'H',primary_text:'P',extra:{{hashtags:['#a','#b'],link:'https://x.test',image:'/gallery/g1'}}}}}}),
+  tags:u.countHashtags('#one two #three ##x a#b'),
+}}));
+""")
+    assert res["langs"] == ["de", "el", "en", "fr", "ro"]
+    en = res["keys"]["en"]
+    assert len(en) > 60
+    for lang, keys in res["keys"].items():
+        assert keys == en, lang                                  # same key set in every language
+    assert res["empty"] == []
+    assert res["summer"] == "2027-07-01T09:00:00.000Z"          # EEST, UTC+3
+    assert res["winter"] == "2027-01-15T10:00:00.000Z"          # EET, UTC+2
+    assert res["ny"] == "2027-07-04T13:30:00.000Z"
+    assert res["utc"] == "2027-02-28T23:59:00.000Z"
+    assert res["back"] == "2027-07-01T12:00"
+    assert res["bad"] is None
+    assert res["paths"] == ["/gallery/abc", "/video/file/v1", None, None, None, None, "https://cdn.test/a.jpg"]
+    assert res["variant"] == {"caption": "H\n\nP\n\n#a #b", "link": "https://x.test",
+                              "media": [{"type": "image", "url": "/gallery/g1"}]}
+    assert res["tags"] == 2
+
+
+DRIVER = r"""
+const {makeDom, byText} = require(FAKE);
+const document = makeDom(); global.document = document;
+const rec = {calls: [], toasts: [], views: [], panels: [], handlers: {}};
+const DAY = 86400e3;
+const p1When = new Date(Date.now() + 2 * DAY); p1When.setHours(10, 15, 0, 0);
+const posts = [
+  {id: 'p1', status: 'scheduled', platform: 'meta', target_name: 'Acme Page', caption: 'Hello <img src=x onerror=alert(1)>',
+   scheduled_for: p1When.toISOString(), timezone: 'Europe/Bucharest', format: 'post', media: [{type: 'image', media_id: 'abc'}]},
+  {id: 'p2', status: 'posted', platform: 'instagram', target_name: 'acme', caption: 'Posted',
+   posted_at: new Date().toISOString(), permalink: 'https://www.instagram.com/p/x/'},
+];
+const R = {
+  'GET /publish/specs': {networks: {meta: {label: 'Facebook Page', caption_max: 63206, formats: ['post', 'carousel']},
+                                    instagram: {label: 'Instagram', caption_max: 2200, hashtags_max: 30, formats: ['post', 'carousel', 'reel', 'story']}}},
+  'GET /publish/destinations': {destinations: [
+      {id: 'meta:1', platform: 'meta', name: 'Acme Page', usable: true, last_used: true, network_label: 'Facebook Page'},
+      {id: 'instagram:2', platform: 'instagram', username: 'acme', usable: true, last_used: false, network_label: 'Instagram'},
+      {id: 'meta:3', platform: 'meta', name: 'Old Page', usable: false, last_used: true}], timezone: 'Europe/Bucharest'},
+  'POST /publish/preview': {ok: true, destinations: [{connection: {id: 'meta:1'}, issues: [{level: 'warning', message: 'warn <b>x</b>'}]}]},
+  'POST /publish': (b) => ({group_id: 'g', posts: b.destinations.map(d => ({id: 'x' + d, platform: d.split(':')[0], target_name: d,
+      status: b.scheduled_for ? 'scheduled' : 'posted', permalink: b.scheduled_for ? null : 'https://www.facebook.com/1'}))}),
+  'GET /publish/posts': {posts},
+  'PATCH /publish/posts/p1': {id: 'p1', status: 'scheduled'},
+  'DELETE /publish/posts/p1': {ok: true},
+  'GET /publish/status': {meta_app_configured: false, public_origin_configured: true, scheduler_configured: false},
+  'GET /publish/connections': {connections: [
+      {id: 'meta:1', platform: 'meta', name: 'Acme Page', connected: true, status: 'connected', brands: [], primary: true},
+      {id: 'instagram:2', platform: 'instagram', username: 'acme', name: 'Acme IG', connected: true, status: 'needs_reconnect',
+       missing_scopes: ['instagram_content_publish'], brands: ['acme']}]},
+  'GET /brands': [{slug: 'acme', name: 'Acme'}, {slug: 'beta', name: 'Beta'}],
+  'PUT /publish/connections/instagram%3A2': {},
+  'GET /connect/meta/start': {url: 'https://www.facebook.com/v27.0/dialog/oauth?client_id=1'},
+};
+const AP = {
+  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + m),
+  safeUrl: (u, kind) => { try { const p = new URL(u, 'https://app.test'); return /^https?:$/.test(p.protocol) ? p.href : ''; } catch (_) { return ''; } },
+  i18n: {add: () => {}, locale: () => 'en'},
+  on: (ev, fn) => { (rec.handlers[ev] = rec.handlers[ev] || []).push(fn); },
+  registerView: v => { rec.views.push(v); return true; },
+  registerSettingsPanel: p => { rec.panels.push(p); return true; },
+  api: (path, opts) => {
+    opts = opts || {};
+    const method = (opts.method || 'GET').toUpperCase();
+    rec.calls.push({method, path, body: opts.body === undefined ? null : JSON.parse(JSON.stringify(opts.body))});
+    const r = R[method + ' ' + path.split('?')[0]];
+    if (r === undefined) return Promise.reject(Object.assign(new Error('no stub ' + method + ' ' + path), {status: 404}));
+    return Promise.resolve(JSON.parse(JSON.stringify(typeof r === 'function' ? r(opts.body) : r)));
+  },
+};
+global.window = {AdPilot: AP, location: {origin: 'https://app.test', search: '?connect=meta&status=connected&x=1', pathname: '/app', hash: '', href: ''},
+  history: {replaceState: (a, b, u) => { rec.replaced = u; }}, confirm: () => true, innerWidth: 1200,
+  crypto: require('crypto').webcrypto};
+const wait = (ms) => new Promise(r => setTimeout(r, ms || 0));
+const W = window;
+require(EXT);
+const out = {toastsAfterLoad: rec.toasts.slice(), replaced: rec.replaced, views: rec.views.map(v => v.id + ':' + v.label),
+             panels: rec.panels.map(p => p.id + ':' + p.title)};
+const sheetOf = () => { const s = document.body.querySelectorAll('.appub-sheet'); return s[s.length - 1]; };
+const closeAll = () => document.body.querySelectorAll('.appub-ov').forEach(o => document.body.removeChild(o));
+const lastCall = (m, p) => rec.calls.filter(c => c.method === m && c.path.split('?')[0] === p).slice(-1)[0];
+const v1 = {ad_copy: {headline: 'One', primary_text: 'First', extra: {image: '/gallery/i1', hashtags: ['#a']}}};
+const v2 = {ad_copy: {headline: 'Two', primary_text: 'Second', extra: {image: 'https://app.test/gallery/i2', link: 'https://acme.test'}}};
+
+(async () => {
+  // --- Publish sheet: defaults, preview, schedule -------------------------------
+  W.AdPilotPublish.open({brand: {slug: 'acme', name: 'Acme'}, caption: 'Hi #a', link: null,
+                         media: [{type: 'image', url: '/gallery/abc'}], variants: [v1, v2], kind: 'variant'});
+  await wait(700);
+  let sh = sheetOf();
+  const boxes = sh.querySelectorAll('input').filter(i => i.attributes.type === 'checkbox');
+  out.destDefaults = boxes.slice(0, 3).map(b => [b.checked, b.disabled]);
+  out.textareas = sh.querySelectorAll('textarea').map(t => t.value);
+  out.counter = sh.querySelectorAll('.appub-count').map(c => c.textContent);
+  out.previews = sh.querySelectorAll('.appub-pv').length;
+  out.previewIssue = sh.querySelectorAll('.warning').map(n => n.textContent);
+  out.previewCalls = rec.calls.filter(c => c.path === '/publish/preview').length;
+  byText(sh, 'pub.schedule')[0].click();                       // the When toggle
+  const dtInput = sh.querySelectorAll('input').filter(i => i.attributes.type === 'datetime-local')[0];
+  out.defaultLocal = dtInput.value;
+  dtInput.value = W.AdPilotPublish.util.utcToZoned(Date.parse('2031-05-04T06:30:00Z'), 'Europe/Bucharest');
+  dtInput.dispatch('change');
+  sh.querySelector('.appub-foot').childNodes[1].click();      // Schedule
+  await wait(50);
+  out.scheduled = lastCall('POST', '/publish').body;
+  out.results = sh.querySelectorAll('.appub-res')[0].textContent;
+  // past time is refused client-side
+  dtInput.value = '2001-01-01T10:00'; dtInput.dispatch('change');
+  const n0 = rec.calls.filter(c => c.path === '/publish').length;
+  sh.querySelector('.appub-foot').childNodes[1].click();
+  await wait(20);
+  out.pastBlocked = rec.calls.filter(c => c.path === '/publish').length === n0 && rec.toasts.indexOf('!pub.pastTime') >= 0;
+  // all variants, both networks, now
+  byText(sh, 'pub.now')[0].click();
+  const ig = sh.querySelectorAll('input').filter(i => i.attributes.type === 'checkbox')[1];
+  ig.checked = true; ig.dispatch('change');
+  const allBox = sh.querySelectorAll('input').filter(i => i.attributes.type === 'checkbox').slice(-1)[0];
+  allBox.checked = true; allBox.dispatch('change');
+  sh.querySelector('.appub-foot').childNodes[1].click();
+  await wait(50);
+  out.allVariants = rec.calls.filter(c => c.method === 'POST' && c.path === '/publish').slice(-2).map(c => c.body);
+  closeAll();
+
+  // --- the studio's pub() from a card and from the video result ------------------
+  const results = document.createElement('div'); results.setAttribute('id', 'results'); document.body.appendChild(results);
+  [0, 1].forEach(() => { const c = document.createElement('div'); c.className = 'card';
+    const b = document.createElement('div'); b.className = 'a'; c.appendChild(b); results.appendChild(c); });
+  W.__variants = [v1, v2];
+  rec.handlers['brand:changed'].forEach(fn => fn({slug: 'acme', name: 'Acme'}));
+  results.childNodes[1].childNodes[0].click(); W.pub(); await wait(50);
+  out.fromCard = sheetOf().querySelectorAll('textarea').map(t => t.value);
+  closeAll();
+  const vid = document.createElement('div'); vid.setAttribute('id', 'vidOut'); document.body.appendChild(vid);
+  const video = document.createElement('video'); video.setAttribute('src', 'https://app.test/video/file/vv1'); vid.appendChild(video);
+  const vbtn = document.createElement('button'); vid.appendChild(vbtn);
+  vbtn.click(); W.pub(); await wait(50);
+  sheetOf().querySelector('.appub-foot').childNodes[1].click(); await wait(50);
+  out.fromVideo = lastCall('POST', '/publish').body.media;
+  closeAll();
+
+  // --- calendar --------------------------------------------------------------------
+  const host = document.createElement('div'); document.body.appendChild(host);
+  rec.views[0].render(host); await wait(20);
+  out.calQuery = lastCall('GET', '/publish/posts').path;
+  const chips = host.querySelectorAll('.appub-chip');
+  out.chips = chips.map(c => [c.attributes.draggable || null, c.textContent]);
+  const dayKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const target = new Date(p1When.getTime() + 86400e3);
+  const cell = host.querySelectorAll('.appub-day').filter(c => c.dataset.day === dayKey(target))[0];
+  const p1chip = chips.filter(c => c.attributes.draggable === 'true')[0];
+  p1chip.dispatch('dragstart'); cell.dispatch('dragover'); cell.dispatch('drop');
+  await wait(20);
+  const patch = lastCall('PATCH', '/publish/posts/p1');
+  out.patch = patch && {path: patch.path, hours: new Date(patch.body.scheduled_for).getHours(),
+    minutes: new Date(patch.body.scheduled_for).getMinutes(), day: dayKey(new Date(patch.body.scheduled_for)), want: dayKey(target),
+    tz: patch.body.timezone};
+  // a posted chip is not draggable; opening p1 and deleting it calls DELETE
+  host.querySelectorAll('.appub-chip').filter(c => c.attributes.draggable === 'true')[0].click(); await wait(10);
+  out.detailText = sheetOf().textContent.indexOf('Hello <img src=x onerror=alert(1)>') >= 0;
+  byText(sheetOf(), 'pub.delete')[0].click(); await wait(20);
+  out.deleted = !!lastCall('DELETE', '/publish/posts/p1');
+  closeAll();
+  host.querySelectorAll('.appub-seg')[0].childNodes[1].click(); await wait(20);      // week view
+  const wq = new URLSearchParams(lastCall('GET', '/publish/posts').path.split('?')[1]);
+  out.weekSpanDays = (Date.parse(wq.get('end')) - Date.parse(wq.get('start'))) / 86400e3;
+
+  // --- connections panel -----------------------------------------------------------
+  const ph = document.createElement('div'); document.body.appendChild(ph);
+  rec.panels[0].render(ph); await wait(20);
+  out.warns = ph.querySelectorAll('.appub-warn').map(w => w.textContent);
+  out.connRows = ph.querySelectorAll('.appub-conn').map(r => r.querySelectorAll('.appub-st')[0].textContent);
+  const igRow = ph.querySelectorAll('.appub-conn')[1];
+  byText(igRow, 'pub.reconnect')[0].click(); await wait(20);
+  out.href = W.location.href;
+  const brandBoxes = igRow.querySelectorAll('input');
+  out.brandChecks = brandBoxes.map(b => [b.value, b.checked]);
+  brandBoxes[0].checked = false; brandBoxes[1].checked = true;
+  byText(igRow, 'pub.save')[0].click(); await wait(20);
+  out.brandPut = lastCall('PUT', '/publish/connections/instagram%3A2').body;
+  out.toasts = rec.toasts;
+  process.stdout.write(JSON.stringify(out));
+})().catch(e => { console.error(e && e.stack || e); process.exit(1); });
+"""
+
+
+@needs_node
+def test_publish_ui_drives_the_api(tmp_path):
+    res = _node(tmp_path, f"const FAKE={json.dumps(str(FAKE))}, EXT={json.dumps(str(EXT))};\n" + DRIVER)
+    assert res["views"] == ["calendar:pub.calendar"]
+    assert res["panels"] == ["publish-connections:pub.connections"]
+    assert "pub.connectedOk" in res["toastsAfterLoad"] and res["replaced"] == "/app?x=1"
+    # last-used usable destination preselected; the unusable one is disabled and unchecked
+    assert res["destDefaults"] == [[True, False], [False, False], [False, True]]
+    assert res["textareas"] == ["Hi #a"] and res["counter"] == ["5 / 63206"]
+    assert res["previews"] == 1 and res["previewCalls"] >= 1
+    assert res["previewIssue"] == ["warn <b>x</b>"]                # rendered as text
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", res["defaultLocal"])
+    s = res["scheduled"]
+    assert s["destinations"] == ["meta:1"] and s["brand"] == "acme"
+    assert s["scheduled_for"] == "2031-05-04T06:30:00.000Z" and s["timezone"] == "Europe/Bucharest"
+    assert re.fullmatch(r"ui-[0-9a-f]{16}", s["idempotency_key"])
+    assert s["captions"] == {"meta": "Hi #a"} and s["media"] == [{"type": "image", "url": "/gallery/abc"}]
+    assert "pub.status.scheduled" in res["results"]
+    assert res["pastBlocked"] is True
+    a, b = res["allVariants"]
+    assert a["scheduled_for"] is None and a["destinations"] == ["meta:1", "instagram:2"]
+    assert a["captions"] == {"meta": "One\n\nFirst\n\n#a", "instagram": "One\n\nFirst\n\n#a"}
+    assert b["media"] == [{"type": "image", "url": "/gallery/i2"}] and b["link"] == "https://acme.test"
+    assert a["idempotency_key"].endswith("-0") and b["idempotency_key"].endswith("-1")
+    assert a["idempotency_key"][:-2] == b["idempotency_key"][:-2] != s["idempotency_key"]
+    assert res["fromCard"] == ["Two\n\nSecond"]
+    assert res["fromVideo"] == [{"type": "video", "url": "/video/file/vv1"}]
+    assert "start=" in res["calQuery"] and "end=" in res["calQuery"]
+    assert sorted(str(d) for d, _ in res["chips"]) == ["None", "true"]
+    p = res["patch"]
+    assert p and p["path"] == "/publish/posts/p1" and p["day"] == p["want"]
+    assert (p["hours"], p["minutes"]) == (10, 15) and p["tz"] == "Europe/Bucharest"
+    assert res["detailText"] is True and res["deleted"] is True
+    assert res["weekSpanDays"] == 7
+    assert res["warns"] == ["pub.warnApp", "pub.warnScheduler"]
+    assert res["connRows"] == ["pub.conn.connected", "pub.conn.needs_reconnect"]
+    assert res["href"].startswith("https://www.facebook.com/")
+    assert res["brandChecks"] == [["acme", True], ["beta", False]]
+    assert res["brandPut"] == {"brands": ["beta"]}
+    assert not [t for t in res["toasts"] if t.startswith("!") and t != "!pub.pastTime"]
+
+
+def test_bundle_includes_the_publish_extension(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from fastapi.testclient import TestClient
+    from adpilot.api.app import app
+
+    body = TestClient(app).get("/app/extensions.js").text
+    assert "ext/40-publish.js" in body and "AdPilotPublish" in body

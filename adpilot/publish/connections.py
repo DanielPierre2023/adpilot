@@ -306,6 +306,7 @@ def public(rec: Optional[dict]) -> Optional[dict]:
         "kind": rec.get("kind"),
         "parent": rec.get("parent"),
         "brands": list(rec.get("brands") or []),
+        "primary": bool(rec.get("primary")),
         "connected": bool(rec.get("token")),
         "connected_at": rec.get("connected_at"),
         "expires_at": rec.get("expires_at"),

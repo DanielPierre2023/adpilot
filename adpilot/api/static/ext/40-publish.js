@@ -1,0 +1,920 @@
+// Publishing in the studio: the Publish sheet (from each creative card and from the
+// video result), the Content calendar view, and the Publishing connections panel.
+// Backend: adpilot/api/routes_publish.py (/publish*, /publish/connections*) and
+// adpilot/api/routes_connect.py (/connect/meta/start). DOM is built with
+// createElement/textContent only; listeners via addEventListener; no eval.
+(function (AP) {
+  if (!AP) return;
+  var W = typeof window !== 'undefined' ? window : {};
+
+  // ------------------------------------------------------------------ i18n --
+  var L = {
+    en: {
+      'pub.publish': 'Publish', 'pub.destinations': 'Destinations',
+      'pub.noDest': 'No connected accounts for this brand yet.',
+      'pub.connect': 'Connect Facebook & Instagram', 'pub.reconnect': 'Reconnect',
+      'pub.caption': 'Caption', 'pub.format': 'Format',
+      'pub.fmt.post': 'Post', 'pub.fmt.carousel': 'Carousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.when': 'When', 'pub.now': 'Post now', 'pub.schedule': 'Schedule', 'pub.timezone': 'Time zone',
+      'pub.allVariants': 'Publish all variants', 'pub.allVariantsNote': 'Each variant goes out with its own caption and image.',
+      'pub.check': 'Check', 'pub.preview': 'Preview', 'pub.sending': 'Publishing…',
+      'pub.pickDest': 'Choose at least one destination', 'pub.pickTime': 'Pick a date and time',
+      'pub.pastTime': 'That time is in the past', 'pub.noMedia': 'This creative has no saved image, so it will be posted as text.',
+      'pub.viewPost': 'View post', 'pub.calendar': 'Calendar', 'pub.month': 'Month', 'pub.week': 'Week',
+      'pub.today': 'Today', 'pub.prev': 'Previous', 'pub.next': 'Next', 'pub.allStatuses': 'All statuses',
+      'pub.thisBrand': 'This brand', 'pub.allBrandsFilter': 'All brands',
+      'pub.status.pending': 'Pending', 'pub.status.scheduled': 'Scheduled', 'pub.status.scheduled_remote': 'Scheduled on Facebook',
+      'pub.status.processing': 'Processing', 'pub.status.publishing': 'Publishing', 'pub.status.retrying': 'Retrying',
+      'pub.status.posted': 'Posted', 'pub.status.failed': 'Failed', 'pub.status.needs_reconnect': 'Needs reconnect',
+      'pub.retry': 'Retry', 'pub.delete': 'Delete', 'pub.reschedule': 'Reschedule', 'pub.save': 'Save', 'pub.close': 'Close',
+      'pub.confirmDelete': 'Delete this post? If Facebook holds it as scheduled, it is cancelled there too.',
+      'pub.confirmForce': 'The network did not confirm the removal. Remove it from AdPilot anyway?',
+      'pub.deleted': 'Deleted', 'pub.moved': 'Rescheduled', 'pub.empty': 'Nothing planned in this period.',
+      'pub.notMovable': 'This post can no longer be moved.', 'pub.dragHint': 'Drag a post to another day to reschedule it.',
+      'pub.connections': 'Publishing connections',
+      'pub.connSub': 'Facebook Pages and Instagram accounts AdPilot can publish to. Map each one to the brands that use it; an unmapped account is available to every brand.',
+      'pub.checkConn': 'Check', 'pub.disconnect': 'Disconnect', 'pub.default': 'Default', 'pub.makeDefault': 'Make default',
+      'pub.brands': 'Brands', 'pub.expires': 'Token expires', 'pub.missingScopes': 'Missing permissions',
+      'pub.conn.connected': 'Connected', 'pub.conn.expiring': 'Expiring soon', 'pub.conn.needs_reconnect': 'Needs reconnect', 'pub.conn.pending': 'Pending',
+      'pub.warnScheduler': 'Scheduled posting is paused until the scheduler secret is set on the server.',
+      'pub.warnOrigin': 'The public address for media is not set, so Instagram cannot fetch images yet.',
+      'pub.warnApp': 'The Meta app is not configured on this platform yet.',
+      'pub.connectedOk': 'Accounts connected', 'pub.connectFailed': 'Connecting did not complete. Please try again.',
+      'pub.confirmDisconnect': 'Disconnect this account? Posts scheduled to it will wait until you reconnect.',
+      'pub.saved': 'Saved', 'pub.attempts': 'Attempts', 'pub.noConn': 'No accounts connected yet.',
+      'pub.videoCaption': 'Write a caption for the video', 'pub.queued': 'Queued: it will go out within a minute.'
+    },
+    ro: {
+      'pub.publish': 'Publică', 'pub.destinations': 'Destinații',
+      'pub.noDest': 'Niciun cont conectat pentru acest brand.',
+      'pub.connect': 'Conectează Facebook și Instagram', 'pub.reconnect': 'Reconectează',
+      'pub.caption': 'Text', 'pub.format': 'Format',
+      'pub.fmt.post': 'Postare', 'pub.fmt.carousel': 'Carusel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.when': 'Când', 'pub.now': 'Publică acum', 'pub.schedule': 'Programează', 'pub.timezone': 'Fus orar',
+      'pub.allVariants': 'Publică toate variantele', 'pub.allVariantsNote': 'Fiecare variantă pleacă cu textul și imaginea ei.',
+      'pub.check': 'Verifică', 'pub.preview': 'Previzualizare', 'pub.sending': 'Se publică…',
+      'pub.pickDest': 'Alege cel puțin o destinație', 'pub.pickTime': 'Alege data și ora',
+      'pub.pastTime': 'Ora aleasă este în trecut', 'pub.noMedia': 'Această creație nu are o imagine salvată, așa că va fi publicată ca text.',
+      'pub.viewPost': 'Vezi postarea', 'pub.calendar': 'Calendar', 'pub.month': 'Lună', 'pub.week': 'Săptămână',
+      'pub.today': 'Azi', 'pub.prev': 'Înapoi', 'pub.next': 'Înainte', 'pub.allStatuses': 'Toate stările',
+      'pub.thisBrand': 'Acest brand', 'pub.allBrandsFilter': 'Toate brandurile',
+      'pub.status.pending': 'În așteptare', 'pub.status.scheduled': 'Programată', 'pub.status.scheduled_remote': 'Programată pe Facebook',
+      'pub.status.processing': 'Se procesează', 'pub.status.publishing': 'Se publică', 'pub.status.retrying': 'Se reîncearcă',
+      'pub.status.posted': 'Publicată', 'pub.status.failed': 'Eșuată', 'pub.status.needs_reconnect': 'Necesită reconectare',
+      'pub.retry': 'Reîncearcă', 'pub.delete': 'Șterge', 'pub.reschedule': 'Reprogramează', 'pub.save': 'Salvează', 'pub.close': 'Închide',
+      'pub.confirmDelete': 'Ștergi această postare? Dacă Facebook o are programată, este anulată și acolo.',
+      'pub.confirmForce': 'Rețeaua nu a confirmat ștergerea. O elimini oricum din AdPilot?',
+      'pub.deleted': 'Șters', 'pub.moved': 'Reprogramat', 'pub.empty': 'Nimic planificat în această perioadă.',
+      'pub.notMovable': 'Această postare nu mai poate fi mutată.', 'pub.dragHint': 'Trage o postare în altă zi pentru a o reprograma.',
+      'pub.connections': 'Conexiuni de publicare',
+      'pub.connSub': 'Paginile Facebook și conturile Instagram în care AdPilot poate publica. Asociază fiecare cont cu brandurile care îl folosesc; un cont neasociat e disponibil pentru toate brandurile.',
+      'pub.checkConn': 'Verifică', 'pub.disconnect': 'Deconectează', 'pub.default': 'Implicit', 'pub.makeDefault': 'Setează implicit',
+      'pub.brands': 'Branduri', 'pub.expires': 'Tokenul expiră', 'pub.missingScopes': 'Permisiuni lipsă',
+      'pub.conn.connected': 'Conectat', 'pub.conn.expiring': 'Expiră curând', 'pub.conn.needs_reconnect': 'Necesită reconectare', 'pub.conn.pending': 'În așteptare',
+      'pub.warnScheduler': 'Publicarea programată e oprită până când secretul planificatorului este setat pe server.',
+      'pub.warnOrigin': 'Adresa publică pentru media nu este setată, așa că Instagram nu poate prelua încă imaginile.',
+      'pub.warnApp': 'Aplicația Meta nu este încă configurată pe platformă.',
+      'pub.connectedOk': 'Conturi conectate', 'pub.connectFailed': 'Conectarea nu s-a încheiat. Încearcă din nou.',
+      'pub.confirmDisconnect': 'Deconectezi acest cont? Postările programate pe el vor aștepta până te reconectezi.',
+      'pub.saved': 'Salvat', 'pub.attempts': 'Încercări', 'pub.noConn': 'Niciun cont conectat încă.',
+      'pub.videoCaption': 'Scrie un text pentru video', 'pub.queued': 'În coadă: pleacă în cel mult un minut.'
+    },
+    el: {
+      'pub.publish': 'Δημοσίευση', 'pub.destinations': 'Προορισμοί',
+      'pub.noDest': 'Δεν υπάρχουν συνδεδεμένοι λογαριασμοί για αυτή τη μάρκα.',
+      'pub.connect': 'Σύνδεση Facebook & Instagram', 'pub.reconnect': 'Επανασύνδεση',
+      'pub.caption': 'Κείμενο', 'pub.format': 'Μορφή',
+      'pub.fmt.post': 'Ανάρτηση', 'pub.fmt.carousel': 'Καρουζέλ', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.when': 'Πότε', 'pub.now': 'Δημοσίευση τώρα', 'pub.schedule': 'Προγραμματισμός', 'pub.timezone': 'Ζώνη ώρας',
+      'pub.allVariants': 'Δημοσίευση όλων των παραλλαγών', 'pub.allVariantsNote': 'Κάθε παραλλαγή φεύγει με το δικό της κείμενο και εικόνα.',
+      'pub.check': 'Έλεγχος', 'pub.preview': 'Προεπισκόπηση', 'pub.sending': 'Δημοσίευση…',
+      'pub.pickDest': 'Διάλεξε τουλάχιστον έναν προορισμό', 'pub.pickTime': 'Διάλεξε ημερομηνία και ώρα',
+      'pub.pastTime': 'Η ώρα αυτή έχει περάσει', 'pub.noMedia': 'Αυτό το δημιουργικό δεν έχει αποθηκευμένη εικόνα, οπότε θα δημοσιευτεί ως κείμενο.',
+      'pub.viewPost': 'Προβολή ανάρτησης', 'pub.calendar': 'Ημερολόγιο', 'pub.month': 'Μήνας', 'pub.week': 'Εβδομάδα',
+      'pub.today': 'Σήμερα', 'pub.prev': 'Προηγούμενο', 'pub.next': 'Επόμενο', 'pub.allStatuses': 'Όλες οι καταστάσεις',
+      'pub.thisBrand': 'Αυτή η μάρκα', 'pub.allBrandsFilter': 'Όλες οι μάρκες',
+      'pub.status.pending': 'Σε αναμονή', 'pub.status.scheduled': 'Προγραμματισμένη', 'pub.status.scheduled_remote': 'Προγραμματισμένη στο Facebook',
+      'pub.status.processing': 'Σε επεξεργασία', 'pub.status.publishing': 'Δημοσιεύεται', 'pub.status.retrying': 'Νέα προσπάθεια',
+      'pub.status.posted': 'Δημοσιεύτηκε', 'pub.status.failed': 'Απέτυχε', 'pub.status.needs_reconnect': 'Θέλει επανασύνδεση',
+      'pub.retry': 'Ξανά', 'pub.delete': 'Διαγραφή', 'pub.reschedule': 'Αλλαγή ώρας', 'pub.save': 'Αποθήκευση', 'pub.close': 'Κλείσιμο',
+      'pub.confirmDelete': 'Διαγραφή αυτής της ανάρτησης; Αν είναι προγραμματισμένη στο Facebook, ακυρώνεται κι εκεί.',
+      'pub.confirmForce': 'Το δίκτυο δεν επιβεβαίωσε τη διαγραφή. Να αφαιρεθεί από το AdPilot ούτως ή άλλως;',
+      'pub.deleted': 'Διαγράφηκε', 'pub.moved': 'Η ώρα άλλαξε', 'pub.empty': 'Τίποτα προγραμματισμένο σε αυτό το διάστημα.',
+      'pub.notMovable': 'Αυτή η ανάρτηση δεν μπορεί πια να μετακινηθεί.', 'pub.dragHint': 'Σύρε μια ανάρτηση σε άλλη μέρα για να αλλάξεις την ώρα της.',
+      'pub.connections': 'Συνδέσεις δημοσίευσης',
+      'pub.connSub': 'Σελίδες Facebook και λογαριασμοί Instagram όπου μπορεί να δημοσιεύει το AdPilot. Αντιστοίχισε τον καθένα με τις μάρκες που τον χρησιμοποιούν· ένας λογαριασμός χωρίς αντιστοίχιση είναι διαθέσιμος σε όλες.',
+      'pub.checkConn': 'Έλεγχος', 'pub.disconnect': 'Αποσύνδεση', 'pub.default': 'Προεπιλογή', 'pub.makeDefault': 'Ορισμός ως προεπιλογή',
+      'pub.brands': 'Μάρκες', 'pub.expires': 'Το token λήγει', 'pub.missingScopes': 'Άδειες που λείπουν',
+      'pub.conn.connected': 'Συνδεδεμένο', 'pub.conn.expiring': 'Λήγει σύντομα', 'pub.conn.needs_reconnect': 'Θέλει επανασύνδεση', 'pub.conn.pending': 'Σε αναμονή',
+      'pub.warnScheduler': 'Οι προγραμματισμένες αναρτήσεις είναι σε παύση μέχρι να οριστεί το μυστικό του χρονοπρογραμματιστή στον διακομιστή.',
+      'pub.warnOrigin': 'Η δημόσια διεύθυνση για τα πολυμέσα δεν έχει οριστεί, οπότε το Instagram δεν μπορεί ακόμη να πάρει τις εικόνες.',
+      'pub.warnApp': 'Η εφαρμογή Meta δεν έχει ρυθμιστεί ακόμη στην πλατφόρμα.',
+      'pub.connectedOk': 'Οι λογαριασμοί συνδέθηκαν', 'pub.connectFailed': 'Η σύνδεση δεν ολοκληρώθηκε. Δοκίμασε ξανά.',
+      'pub.confirmDisconnect': 'Αποσύνδεση αυτού του λογαριασμού; Οι προγραμματισμένες αναρτήσεις θα περιμένουν μέχρι να συνδεθείς ξανά.',
+      'pub.saved': 'Αποθηκεύτηκε', 'pub.attempts': 'Προσπάθειες', 'pub.noConn': 'Δεν υπάρχουν ακόμη συνδεδεμένοι λογαριασμοί.',
+      'pub.videoCaption': 'Γράψε κείμενο για το βίντεο', 'pub.queued': 'Στην ουρά: θα δημοσιευτεί μέσα σε ένα λεπτό.'
+    },
+    fr: {
+      'pub.publish': 'Publier', 'pub.destinations': 'Destinations',
+      'pub.noDest': 'Aucun compte connecté pour cette marque.',
+      'pub.connect': 'Connecter Facebook et Instagram', 'pub.reconnect': 'Reconnecter',
+      'pub.caption': 'Texte', 'pub.format': 'Format',
+      'pub.fmt.post': 'Publication', 'pub.fmt.carousel': 'Carrousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.when': 'Quand', 'pub.now': 'Publier maintenant', 'pub.schedule': 'Programmer', 'pub.timezone': 'Fuseau horaire',
+      'pub.allVariants': 'Publier toutes les variantes', 'pub.allVariantsNote': 'Chaque variante part avec son propre texte et son image.',
+      'pub.check': 'Vérifier', 'pub.preview': 'Aperçu', 'pub.sending': 'Publication…',
+      'pub.pickDest': 'Choisissez au moins une destination', 'pub.pickTime': 'Choisissez une date et une heure',
+      'pub.pastTime': 'Cette heure est déjà passée', 'pub.noMedia': 'Cette création n’a pas d’image enregistrée : elle sera publiée en texte.',
+      'pub.viewPost': 'Voir la publication', 'pub.calendar': 'Calendrier', 'pub.month': 'Mois', 'pub.week': 'Semaine',
+      'pub.today': 'Aujourd’hui', 'pub.prev': 'Précédent', 'pub.next': 'Suivant', 'pub.allStatuses': 'Tous les statuts',
+      'pub.thisBrand': 'Cette marque', 'pub.allBrandsFilter': 'Toutes les marques',
+      'pub.status.pending': 'En attente', 'pub.status.scheduled': 'Programmée', 'pub.status.scheduled_remote': 'Programmée sur Facebook',
+      'pub.status.processing': 'En traitement', 'pub.status.publishing': 'Publication en cours', 'pub.status.retrying': 'Nouvel essai',
+      'pub.status.posted': 'Publiée', 'pub.status.failed': 'Échec', 'pub.status.needs_reconnect': 'Reconnexion requise',
+      'pub.retry': 'Réessayer', 'pub.delete': 'Supprimer', 'pub.reschedule': 'Reprogrammer', 'pub.save': 'Enregistrer', 'pub.close': 'Fermer',
+      'pub.confirmDelete': 'Supprimer cette publication ? Si Facebook la détient en programmation, elle y est aussi annulée.',
+      'pub.confirmForce': 'Le réseau n’a pas confirmé la suppression. La retirer d’AdPilot quand même ?',
+      'pub.deleted': 'Supprimée', 'pub.moved': 'Reprogrammée', 'pub.empty': 'Rien de prévu sur cette période.',
+      'pub.notMovable': 'Cette publication ne peut plus être déplacée.', 'pub.dragHint': 'Faites glisser une publication vers un autre jour pour la reprogrammer.',
+      'pub.connections': 'Connexions de publication',
+      'pub.connSub': 'Les Pages Facebook et comptes Instagram sur lesquels AdPilot peut publier. Associez chacun aux marques qui l’utilisent ; un compte non associé est disponible pour toutes les marques.',
+      'pub.checkConn': 'Vérifier', 'pub.disconnect': 'Déconnecter', 'pub.default': 'Par défaut', 'pub.makeDefault': 'Définir par défaut',
+      'pub.brands': 'Marques', 'pub.expires': 'Le jeton expire', 'pub.missingScopes': 'Autorisations manquantes',
+      'pub.conn.connected': 'Connecté', 'pub.conn.expiring': 'Expire bientôt', 'pub.conn.needs_reconnect': 'Reconnexion requise', 'pub.conn.pending': 'En attente',
+      'pub.warnScheduler': 'Les publications programmées sont en pause tant que le secret du planificateur n’est pas défini sur le serveur.',
+      'pub.warnOrigin': 'L’adresse publique des médias n’est pas définie : Instagram ne peut pas encore récupérer les images.',
+      'pub.warnApp': 'L’application Meta n’est pas encore configurée sur la plateforme.',
+      'pub.connectedOk': 'Comptes connectés', 'pub.connectFailed': 'La connexion n’a pas abouti. Réessayez.',
+      'pub.confirmDisconnect': 'Déconnecter ce compte ? Les publications programmées attendront votre reconnexion.',
+      'pub.saved': 'Enregistré', 'pub.attempts': 'Tentatives', 'pub.noConn': 'Aucun compte connecté pour l’instant.',
+      'pub.videoCaption': 'Écrivez un texte pour la vidéo', 'pub.queued': 'En file : elle partira dans la minute.'
+    },
+    de: {
+      'pub.publish': 'Veröffentlichen', 'pub.destinations': 'Ziele',
+      'pub.noDest': 'Für diese Marke sind noch keine Konten verbunden.',
+      'pub.connect': 'Facebook & Instagram verbinden', 'pub.reconnect': 'Neu verbinden',
+      'pub.caption': 'Text', 'pub.format': 'Format',
+      'pub.fmt.post': 'Beitrag', 'pub.fmt.carousel': 'Karussell', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.when': 'Wann', 'pub.now': 'Jetzt posten', 'pub.schedule': 'Planen', 'pub.timezone': 'Zeitzone',
+      'pub.allVariants': 'Alle Varianten veröffentlichen', 'pub.allVariantsNote': 'Jede Variante geht mit ihrem eigenen Text und Bild raus.',
+      'pub.check': 'Prüfen', 'pub.preview': 'Vorschau', 'pub.sending': 'Wird veröffentlicht…',
+      'pub.pickDest': 'Wähle mindestens ein Ziel', 'pub.pickTime': 'Wähle Datum und Uhrzeit',
+      'pub.pastTime': 'Dieser Zeitpunkt liegt in der Vergangenheit', 'pub.noMedia': 'Dieses Creative hat kein gespeichertes Bild und wird als Text gepostet.',
+      'pub.viewPost': 'Beitrag ansehen', 'pub.calendar': 'Kalender', 'pub.month': 'Monat', 'pub.week': 'Woche',
+      'pub.today': 'Heute', 'pub.prev': 'Zurück', 'pub.next': 'Weiter', 'pub.allStatuses': 'Alle Status',
+      'pub.thisBrand': 'Diese Marke', 'pub.allBrandsFilter': 'Alle Marken',
+      'pub.status.pending': 'Ausstehend', 'pub.status.scheduled': 'Geplant', 'pub.status.scheduled_remote': 'Bei Facebook geplant',
+      'pub.status.processing': 'In Verarbeitung', 'pub.status.publishing': 'Wird veröffentlicht', 'pub.status.retrying': 'Neuer Versuch',
+      'pub.status.posted': 'Veröffentlicht', 'pub.status.failed': 'Fehlgeschlagen', 'pub.status.needs_reconnect': 'Neu verbinden nötig',
+      'pub.retry': 'Erneut versuchen', 'pub.delete': 'Löschen', 'pub.reschedule': 'Neu planen', 'pub.save': 'Speichern', 'pub.close': 'Schließen',
+      'pub.confirmDelete': 'Diesen Beitrag löschen? Wenn Facebook ihn geplant hat, wird er auch dort storniert.',
+      'pub.confirmForce': 'Das Netzwerk hat das Löschen nicht bestätigt. Trotzdem aus AdPilot entfernen?',
+      'pub.deleted': 'Gelöscht', 'pub.moved': 'Neu geplant', 'pub.empty': 'In diesem Zeitraum ist nichts geplant.',
+      'pub.notMovable': 'Dieser Beitrag kann nicht mehr verschoben werden.', 'pub.dragHint': 'Ziehe einen Beitrag auf einen anderen Tag, um ihn neu zu planen.',
+      'pub.connections': 'Veröffentlichungs-Verbindungen',
+      'pub.connSub': 'Facebook-Seiten und Instagram-Konten, auf denen AdPilot veröffentlichen kann. Ordne jedes Konto den Marken zu, die es nutzen; ein nicht zugeordnetes Konto steht allen Marken zur Verfügung.',
+      'pub.checkConn': 'Prüfen', 'pub.disconnect': 'Trennen', 'pub.default': 'Standard', 'pub.makeDefault': 'Als Standard setzen',
+      'pub.brands': 'Marken', 'pub.expires': 'Token läuft ab', 'pub.missingScopes': 'Fehlende Berechtigungen',
+      'pub.conn.connected': 'Verbunden', 'pub.conn.expiring': 'Läuft bald ab', 'pub.conn.needs_reconnect': 'Neu verbinden nötig', 'pub.conn.pending': 'Ausstehend',
+      'pub.warnScheduler': 'Geplante Beiträge pausieren, bis das Scheduler-Secret auf dem Server gesetzt ist.',
+      'pub.warnOrigin': 'Die öffentliche Adresse für Medien ist nicht gesetzt, daher kann Instagram die Bilder noch nicht abrufen.',
+      'pub.warnApp': 'Die Meta-App ist auf der Plattform noch nicht konfiguriert.',
+      'pub.connectedOk': 'Konten verbunden', 'pub.connectFailed': 'Die Verbindung wurde nicht abgeschlossen. Bitte erneut versuchen.',
+      'pub.confirmDisconnect': 'Dieses Konto trennen? Geplante Beiträge warten, bis du es neu verbindest.',
+      'pub.saved': 'Gespeichert', 'pub.attempts': 'Versuche', 'pub.noConn': 'Noch keine Konten verbunden.',
+      'pub.videoCaption': 'Schreibe einen Text für das Video', 'pub.queued': 'In der Warteschlange: geht innerhalb einer Minute raus.'
+    }
+  };
+  Object.keys(L).forEach(function (lang) { if (AP.i18n && AP.i18n.add) AP.i18n.add(lang, L[lang]); });
+  function t(k) { return AP.t ? AP.t(k) : k; }
+
+  // -------------------------------------------------------- pure helpers --
+  var TZ_CACHE = {};
+  function tzParts(ts, tz) {
+    var f = TZ_CACHE[tz] || (TZ_CACHE[tz] = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }));
+    var o = {};
+    f.formatToParts(new Date(ts)).forEach(function (p) { if (p.type !== 'literal') o[p.type] = parseInt(p.value, 10); });
+    if (o.hour === 24) o.hour = 0;
+    return o;
+  }
+  function tzOffset(ts, tz) {           // ms the zone is ahead of UTC at instant ts
+    var p = tzParts(ts, tz);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ts / 1000) * 1000;
+  }
+  // 'YYYY-MM-DDTHH:MM' wall time in an IANA zone -> epoch ms (null when unparseable)
+  function zonedToUtc(local, tz) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(local || ''));
+    if (!m) return null;
+    var guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    try {
+      var ts = guess - tzOffset(guess, tz);
+      return guess - tzOffset(ts, tz);
+    } catch (_) { return null; }
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // epoch ms -> 'YYYY-MM-DDTHH:MM' wall time in the zone (for datetime-local inputs)
+  function utcToZoned(ts, tz) {
+    var p = tzParts(ts, tz);
+    return p.year + '-' + pad(p.month) + '-' + pad(p.day) + 'T' + pad(p.hour) + ':' + pad(p.minute);
+  }
+  function localTz() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (_) { return 'UTC'; }
+  }
+  function timezones() {
+    try { if (Intl.supportedValuesOf) return Intl.supportedValuesOf('timeZone'); } catch (_) {}
+    return ['UTC', 'Europe/London', 'Europe/Bucharest', 'Europe/Athens', 'Europe/Paris', 'Europe/Berlin',
+      'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Asia/Dubai', 'Asia/Singapore', 'Australia/Sydney'];
+  }
+  // A same-origin media URL becomes its path (/gallery/<id>, /video/file/<id>); data: URLs
+  // and non-https URLs are not publishable.
+  function mediaPath(u, origin) {
+    var s = String(u || '').trim();
+    if (!s || /^data:/i.test(s) || /^blob:/i.test(s)) return null;
+    origin = origin || (W.location && W.location.origin) || 'http://localhost';
+    try {
+      var p = new URL(s, origin);
+      if (p.origin === origin) return p.pathname;
+      if (p.protocol === 'https:' && !p.username && !p.password) return p.href;
+    } catch (_) {}
+    return null;
+  }
+  function fromVariant(v) {
+    var c = (v && v.ad_copy) || {};
+    var x = c.extra || {};
+    var tags = (x.hashtags || []).join(' ');
+    var caption = [c.headline, c.primary_text, tags].filter(function (p) { return p; }).join('\n\n');
+    var img = mediaPath(x.image || x.image_url);
+    return { caption: caption, link: x.link || null, media: img ? [{ type: 'image', url: img }] : [] };
+  }
+  function countHashtags(s) { return (String(s || '').match(/(^|\s)#[^\s#]+/g) || []).length; }
+  function randKey() {
+    var a = new Uint8Array(8);
+    if (W.crypto && W.crypto.getRandomValues) W.crypto.getRandomValues(a);
+    else for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    return 'ui-' + Array.prototype.map.call(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+  }
+
+  var util = { zonedToUtc: zonedToUtc, utcToZoned: utcToZoned, mediaPath: mediaPath,
+    fromVariant: fromVariant, countHashtags: countHashtags, keys: function () { return L; } };
+
+  if (typeof document === 'undefined' || !document.createElement) {
+    W.AdPilotPublish = Object.freeze({ util: util });
+    return;
+  }
+
+  // ------------------------------------------------------------------ DOM --
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'text') e.textContent = String(v);
+      else if (k === 'cls') e.className = v;
+      else if (k.indexOf('on') === 0) { if (typeof v === 'function') e.addEventListener(k.slice(2), v); }
+      else e.setAttribute(k, v === true ? '' : String(v));
+    });
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function clear(e) { while (e && e.firstChild) e.removeChild(e.firstChild); }
+  function safe(u, kind) { var s = AP.safeUrl ? AP.safeUrl(u, kind) : ''; return s || null; }
+  function api(path, opts) { return AP.api(path, opts); }
+  function fmtTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    try { return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (_) { return d.toISOString(); }
+  }
+  function brandNow() {
+    if (state.brand) return state.brand;
+    try { /* global current */ return typeof current !== 'undefined' ? current : null; } catch (_) { return null; }
+  }
+  var state = { brand: null, specs: null };
+  if (AP.on) AP.on('brand:changed', function (b) { state.brand = b || null; });
+  function specs() {
+    if (state.specs) return Promise.resolve(state.specs);
+    return api('/publish/specs', { quiet: true }).then(function (r) { state.specs = (r && r.networks) || {}; return state.specs; },
+      function () { return {}; });
+  }
+
+  var css = '' +
+    '.appub-ov{position:fixed;inset:0;background:rgba(16,20,35,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}' +
+    '.appub-sheet{background:var(--panel,#fff);border-radius:16px;width:min(980px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(16,20,35,.3);display:flex;flex-direction:column}' +
+    '.appub-sheet.sm{width:min(560px,100%)}' +
+    '.appub-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line,#E6E9F0);position:sticky;top:0;background:var(--panel,#fff);z-index:1}' +
+    '.appub-head h2{font-family:var(--fd);font-size:17px;font-weight:700;letter-spacing:-.01em}' +
+    '.appub-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:16px 18px}' +
+    '.appub-body.one{grid-template-columns:minmax(0,1fr)}' +
+    '.appub-k{font-family:var(--fm);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:12px 0 6px}' +
+    '.appub-dest{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:6px;font-size:13.5px;cursor:pointer}' +
+    '.appub-dest input{width:16px;height:16px;accent-color:var(--accent)}' +
+    '.appub-dest.off{opacity:.6;cursor:default}' +
+    '.appub-dest .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.appub-net{font-family:var(--fm);font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent);flex:none}' +
+    '.appub-ta{width:100%;min-height:96px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit;font-size:13.5px;resize:vertical}' +
+    '.appub-count{font-family:var(--fm);font-size:10.5px;color:var(--muted);text-align:right;margin-top:3px}' +
+    '.appub-count.bad{color:#B91C1C}' +
+    '.appub-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
+    '.appub-row select,.appub-row input[type=datetime-local]{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:13.5px;background:#fff;max-width:100%}' +
+    '.appub-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}' +
+    '.appub-seg button{border:0;background:#fff;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--muted)}' +
+    '.appub-seg button.on{background:var(--accent);color:#fff}' +
+    '.appub-pv{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden;background:#fff}' +
+    '.appub-pv .ph{display:flex;align-items:center;gap:8px;padding:9px 11px;font-size:13px;font-weight:600}' +
+    '.appub-pv .av{width:26px;height:26px;border-radius:50%;background:var(--side,#14182A);flex:none}' +
+    '.appub-pv .md{background:#0f1016;display:flex;align-items:center;justify-content:center;max-height:280px;overflow:hidden}' +
+    '.appub-pv .md img,.appub-pv .md video{max-width:100%;max-height:280px;display:block}' +
+    '.appub-pv .md.story{max-height:360px}' +
+    '.appub-pv .cp{padding:9px 11px;font-size:13px;white-space:pre-wrap;word-break:break-word}' +
+    '.appub-pv .cp .more{color:var(--muted)}' +
+    '.appub-iss{padding:0 11px 9px;font-size:12px}' +
+    '.appub-iss div{margin-top:3px}' +
+    '.appub-iss .error{color:#B91C1C}.appub-iss .warning{color:#92400E}' +
+    '.appub-foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--panel,#fff)}' +
+    '.appub-res{font-size:13px;margin-top:10px}' +
+    '.appub-res div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}' +
+    '.appub-st{font-family:var(--fm);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:2px 7px;border-radius:999px;background:#F2F3F6;color:var(--muted)}' +
+    '.appub-st.posted,.appub-st.connected{background:var(--ok-soft);color:#047857}' +
+    '.appub-st.scheduled,.appub-st.scheduled_remote,.appub-st.pending{background:var(--accent-soft);color:var(--accent)}' +
+    '.appub-st.failed,.appub-st.needs_reconnect{background:#FEECEC;color:#B91C1C}' +
+    '.appub-st.retrying,.appub-st.processing,.appub-st.publishing,.appub-st.expiring{background:#FEF3C7;color:#92400E}' +
+    '.appub-note{font-size:12.5px;color:var(--muted);margin-top:6px}' +
+    '.appub-warn{font-size:12.5px;background:#FEF3C7;color:#92400E;border-radius:9px;padding:8px 11px;margin-bottom:8px}' +
+    '.appub-cal-tb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}' +
+    '.appub-cal-tb h2{font-family:var(--fd);font-size:19px;font-weight:700;letter-spacing:-.01em;margin-right:auto}' +
+    '.appub-cal-tb select{border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px;background:#fff}' +
+    '.appub-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:var(--panel,#fff);border-radius:12px;overflow:hidden}' +
+    '.appub-dow{font-family:var(--fm);font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);padding:7px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#FAFBFD}' +
+    '.appub-day{min-height:110px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0}' +
+    '.appub-grid.week .appub-day{min-height:260px}' +
+    '.appub-day.out{background:#FAFBFD}.appub-day.out .dn{color:#B3B8C4}' +
+    '.appub-day.today .dn{background:var(--accent);color:#fff;border-radius:6px;padding:0 5px}' +
+    '.appub-day.over{outline:2px dashed var(--accent);outline-offset:-3px}' +
+    '.appub-day .dn{font-family:var(--fm);font-size:11px;font-weight:700;color:var(--ink);align-self:flex-start}' +
+    '.appub-chip{display:flex;gap:5px;align-items:center;border:0;border-left:3px solid var(--muted);background:#F5F6F9;border-radius:6px;padding:4px 6px;font:inherit;font-size:11.5px;text-align:left;cursor:pointer;min-width:0;width:100%}' +
+    '.appub-chip[draggable=true]{cursor:grab}' +
+    '.appub-chip .tm{font-family:var(--fm);font-size:10px;color:var(--muted);flex:none}' +
+    '.appub-chip .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}' +
+    '.appub-chip.posted{border-left-color:var(--ok)}.appub-chip.failed,.appub-chip.needs_reconnect{border-left-color:var(--bad)}' +
+    '.appub-chip.scheduled,.appub-chip.scheduled_remote,.appub-chip.pending{border-left-color:var(--accent)}' +
+    '.appub-chip.retrying,.appub-chip.processing,.appub-chip.publishing{border-left-color:#D97706}' +
+    '.appub-conn{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}' +
+    '.appub-conn .top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}' +
+    '.appub-conn .top .nm{font-weight:600;flex:1;min-width:140px}' +
+    '.appub-conn details{margin-top:8px;font-size:13px}' +
+    '.appub-conn summary{cursor:pointer;color:var(--muted);font-size:12.5px}' +
+    '.appub-conn label{display:inline-flex;gap:6px;align-items:center;margin:6px 12px 0 0;font-size:13px}' +
+    '.btn.sm{padding:6px 11px;font-size:12.5px}' +
+    '@media (max-width:640px){' +
+    '.appub-ov{padding:0;align-items:stretch}' +
+    '.appub-sheet{border-radius:0;max-height:100vh;height:100%}' +
+    '.appub-body{grid-template-columns:minmax(0,1fr);padding:12px}' +
+    '.appub-grid{grid-template-columns:minmax(0,1fr)}' +
+    '.appub-dow{display:none}' +
+    '.appub-day{min-height:0}.appub-grid.week .appub-day{min-height:0}' +
+    '.appub-day.empty{display:none}' +
+    '.appub-cal-tb h2{width:100%;font-size:17px}' +
+    '}';
+  document.head.appendChild(h('style', { id: 'appub-css', text: css }));
+
+  function overlay(sheetCls) {
+    var ov = h('div', { cls: 'appub-ov', role: 'dialog', 'aria-modal': 'true' });
+    var sh = h('div', { cls: 'appub-sheet ' + (sheetCls || '') });
+    ov.appendChild(sh);
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    return { ov: ov, sheet: sh, close: close };
+  }
+  function statusPill(st, prefix) {
+    return h('span', { cls: 'appub-st ' + (st || ''), text: t((prefix || 'pub.status.') + st) });
+  }
+  function startConnect() {
+    api('/connect/meta/start').then(function (r) {
+      if (r && r.url && /^https:\/\/www\.facebook\.com\//.test(r.url)) W.location.href = r.url;
+    }, function () {});
+  }
+
+  // ------------------------------------------------------- Publish sheet --
+  // ctx: {brand, caption, link, media:[{type,url}], variants?:[variant], kind:'variant'|'video'}
+  function openSheet(ctx) {
+    ctx = ctx || {};
+    var brand = ctx.brand || brandNow();
+    if (!brand || !brand.slug) { AP.toast(t('pub.noDest'), true); return; }
+    var ui = overlay();
+    var key = randKey();
+    var st = { dests: [], picked: {}, captions: {}, edited: {}, fmt: 'post', mode: 'now',
+      tz: localTz(), local: '', all: false, specs: {}, plan: null, busy: false };
+    var closeBtn = h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.close'), onclick: ui.close });
+    ui.sheet.appendChild(h('div', { cls: 'appub-head' }, [h('h2', { text: t('pub.publish') + ' · ' + (brand.name || brand.slug) }), closeBtn]));
+    var left = h('div'), right = h('div');
+    ui.sheet.appendChild(h('div', { cls: 'appub-body' }, [left, right]));
+    var result = h('div', { cls: 'appub-res' });
+    var checkBtn = h('button', { cls: 'btn ghost', type: 'button', text: t('pub.check') });
+    var goBtn = h('button', { cls: 'btn pri', type: 'button', text: t('pub.now') });
+    ui.sheet.appendChild(h('div', { cls: 'appub-foot' }, [checkBtn, goBtn]));
+
+    function nets() {
+      var seen = {};
+      st.dests.forEach(function (d) { if (st.picked[d.id]) seen[d.platform] = d.network_label || d.platform; });
+      return seen;
+    }
+    function captionFor(net) { return st.edited[net] ? st.captions[net] : (ctx.caption || ''); }
+    function scheduledIso() {
+      if (st.mode !== 'schedule') return null;
+      var ms = zonedToUtc(st.local, st.tz);
+      return ms == null ? '' : new Date(ms).toISOString();
+    }
+    function payload(variantCtx, i) {
+      var v = variantCtx || ctx;
+      var caps = {};
+      Object.keys(nets()).forEach(function (n) { caps[n] = variantCtx ? v.caption : captionFor(n); });
+      return { brand: brand.slug, caption: v.caption || '', captions: caps, link: v.link || null,
+        media: v.media || [], format: st.fmt, destinations: Object.keys(st.picked).filter(function (k) { return st.picked[k]; }),
+        scheduled_for: scheduledIso(), timezone: st.mode === 'schedule' ? st.tz : null,
+        idempotency_key: key + (i == null ? '' : '-' + i) };
+    }
+
+    function renderLeft() {
+      clear(left);
+      left.appendChild(h('div', { cls: 'appub-k', text: t('pub.destinations') }));
+      if (!st.dests.length) {
+        left.appendChild(h('div', { cls: 'appub-note', text: t('pub.noDest') }));
+        left.appendChild(h('button', { cls: 'btn pri sm', type: 'button', text: t('pub.connect'), onclick: startConnect }));
+      }
+      st.dests.forEach(function (d) {
+        var cb = h('input', { type: 'checkbox', disabled: !d.usable });
+        cb.checked = !!st.picked[d.id];
+        cb.addEventListener('change', function () { st.picked[d.id] = cb.checked; renderLeft(); renderRight(); schedulePreview(); });
+        var row = h('label', { cls: 'appub-dest' + (d.usable ? '' : ' off') }, [cb,
+          h('span', { cls: 'appub-net', text: d.platform === 'instagram' ? 'IG' : 'FB' }),
+          h('span', { cls: 'nm', text: d.name || d.username || d.target || d.id })]);
+        if (!d.usable) {
+          row.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.reconnect'), onclick: function (e) { e.preventDefault(); startConnect(); } }));
+        }
+        left.appendChild(row);
+      });
+      var ns = nets();
+      Object.keys(ns).forEach(function (n) {
+        var sp = st.specs[n] || {};
+        left.appendChild(h('div', { cls: 'appub-k', text: ns[n] + ' · ' + t('pub.caption') }));
+        var ta = h('textarea', { cls: 'appub-ta', placeholder: ctx.kind === 'video' ? t('pub.videoCaption') : null });
+        ta.value = captionFor(n);
+        var cnt = h('div', { cls: 'appub-count' });
+        function upd() {
+          var len = Array.from(ta.value).length, max = sp.caption_max || 0;
+          var parts = [len + (max ? ' / ' + max : '')];
+          if (sp.hashtags_max) parts.push('# ' + countHashtags(ta.value) + ' / ' + sp.hashtags_max);
+          cnt.textContent = parts.join('  ·  ');
+          cnt.className = 'appub-count' + ((max && len > max) || (sp.hashtags_max && countHashtags(ta.value) > sp.hashtags_max) ? ' bad' : '');
+        }
+        ta.addEventListener('input', function () { st.captions[n] = ta.value; st.edited[n] = true; upd(); renderRight(); schedulePreview(); });
+        ta.disabled = st.all;
+        upd();
+        left.appendChild(ta); left.appendChild(cnt);
+      });
+      // format
+      var allowed = {};
+      Object.keys(ns).forEach(function (n) { ((st.specs[n] || {}).formats || ['post']).forEach(function (f) { allowed[f] = true; }); });
+      if (!Object.keys(allowed).length) allowed.post = true;
+      if (!allowed[st.fmt]) st.fmt = 'post';
+      var fsel = h('select');
+      ['post', 'carousel', 'reel', 'story'].forEach(function (f) {
+        if (allowed[f]) { var o = h('option', { value: f, text: t('pub.fmt.' + f) }); if (f === st.fmt) o.selected = true; fsel.appendChild(o); }
+      });
+      fsel.addEventListener('change', function () { st.fmt = fsel.value; renderRight(); schedulePreview(); });
+      left.appendChild(h('div', { cls: 'appub-k', text: t('pub.format') }));
+      left.appendChild(h('div', { cls: 'appub-row' }, [fsel]));
+      // when
+      left.appendChild(h('div', { cls: 'appub-k', text: t('pub.when') }));
+      var bNow = h('button', { type: 'button', cls: st.mode === 'now' ? 'on' : '', text: t('pub.now') });
+      var bSch = h('button', { type: 'button', cls: st.mode === 'schedule' ? 'on' : '', text: t('pub.schedule') });
+      bNow.addEventListener('click', function () { st.mode = 'now'; renderLeft(); syncGo(); schedulePreview(); });
+      bSch.addEventListener('click', function () {
+        st.mode = 'schedule';
+        if (!st.local) st.local = utcToZoned(Math.ceil((Date.now() + 3600e3) / 900e3) * 900e3, st.tz);
+        renderLeft(); syncGo(); schedulePreview();
+      });
+      left.appendChild(h('div', { cls: 'appub-row' }, [h('div', { cls: 'appub-seg' }, [bNow, bSch])]));
+      if (st.mode === 'schedule') {
+        var dt = h('input', { type: 'datetime-local', step: '60' });
+        dt.value = st.local;
+        dt.addEventListener('change', function () { st.local = dt.value; schedulePreview(); });
+        var tzs = h('select', { 'aria-label': t('pub.timezone') });
+        var list = timezones();
+        if (list.indexOf(st.tz) < 0) list = [st.tz].concat(list);
+        list.forEach(function (z) { var o = h('option', { value: z, text: z }); if (z === st.tz) o.selected = true; tzs.appendChild(o); });
+        tzs.addEventListener('change', function () { st.tz = tzs.value; schedulePreview(); });
+        left.appendChild(h('div', { cls: 'appub-row', style: 'margin-top:8px' }, [dt, tzs]));
+      }
+      if (ctx.variants && ctx.variants.length > 1) {
+        var all = h('input', { type: 'checkbox' });
+        all.checked = st.all;
+        all.addEventListener('change', function () { st.all = all.checked; renderLeft(); syncGo(); });
+        left.appendChild(h('label', { cls: 'appub-dest', style: 'margin-top:12px' }, [all,
+          h('span', { cls: 'nm', text: t('pub.allVariants') + ' (' + ctx.variants.length + ')' })]));
+        if (st.all) left.appendChild(h('div', { cls: 'appub-note', text: t('pub.allVariantsNote') }));
+      }
+      if (ctx.kind !== 'video' && !(ctx.media || []).length) left.appendChild(h('div', { cls: 'appub-note', text: t('pub.noMedia') }));
+      left.appendChild(result);
+    }
+
+    function issuesFor(id) {
+      var p = st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0];
+      return p ? p.issues || [] : [];
+    }
+    function renderRight() {
+      clear(right);
+      right.appendChild(h('div', { cls: 'appub-k', text: t('pub.preview') }));
+      var m = (ctx.media || [])[0];
+      st.dests.forEach(function (d) {
+        if (!st.picked[d.id]) return;
+        var cap = captionFor(d.platform);
+        var limit = d.platform === 'instagram' ? 125 : 480;
+        var chars = Array.from(cap);
+        var cp = h('div', { cls: 'cp' }, [chars.slice(0, limit).join('')]);
+        if (chars.length > limit) cp.appendChild(h('span', { cls: 'more', text: '… ' }));
+        var md = null;
+        if (m) {
+          var src = safe(m.url, m.type === 'video' ? null : 'img');
+          if (src) md = h('div', { cls: 'md' + (st.fmt === 'story' ? ' story' : '') }, [
+            m.type === 'video' ? h('video', { src: src, muted: true, playsinline: true, controls: true, preload: 'metadata' }) : h('img', { src: src, alt: m.alt || '' })]);
+        }
+        var iss = h('div', { cls: 'appub-iss' });
+        issuesFor(d.id).forEach(function (i) { iss.appendChild(h('div', { cls: i.level, text: i.message })); });
+        var name = d.platform === 'instagram' ? (d.username || d.name) : (d.name || d.target);
+        var parts = st.fmt === 'story' ? [md] : (d.platform === 'instagram' ? [md, cp] : [cp, md]);
+        right.appendChild(h('div', { cls: 'appub-pv' }, [h('div', { cls: 'ph' }, [h('span', { cls: 'av' }),
+          h('span', { text: name || '' }), h('span', { cls: 'appub-net', text: (d.network_label || d.platform) + ' · ' + t('pub.fmt.' + st.fmt) })])]
+          .concat(parts).concat([iss])));
+      });
+    }
+    function syncGo() { goBtn.textContent = st.mode === 'schedule' ? t('pub.schedule') : t('pub.now'); }
+
+    var pvTimer = null, pvSeq = 0;
+    function schedulePreview() {
+      if (pvTimer) clearTimeout(pvTimer);
+      pvTimer = setTimeout(runPreview, 450);
+    }
+    function runPreview() {
+      var p = payload();
+      if (!p.destinations.length || p.scheduled_for === '') { st.plan = null; renderRight(); return Promise.resolve(null); }
+      var seq = ++pvSeq;
+      return api('/publish/preview', { method: 'POST', body: p, quiet: true }).then(function (r) {
+        if (seq === pvSeq) { st.plan = r; renderRight(); }
+        return r;
+      }, function (e) {
+        if (seq === pvSeq) { st.plan = null; renderRight(); clear(result); result.appendChild(h('div', { cls: 'appub-iss' }, [h('div', { cls: 'error', text: e.message })])); }
+        return null;
+      });
+    }
+    function showResults(list) {
+      clear(result);
+      list.forEach(function (p) {
+        if (!p) return;
+        var row = h('div', null, [statusPill(p.status), h('span', { text: (p.target_name || p.platform || '') })]);
+        var link = safe(p.permalink);
+        if (link) row.appendChild(h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', text: t('pub.viewPost') }));
+        if (p.status === 'pending' || p.status === 'retrying' || p.status === 'processing') row.appendChild(h('span', { cls: 'appub-note', text: t('pub.queued') }));
+        if (p.error) row.appendChild(h('span', { cls: 'appub-note', text: String(p.error).slice(0, 300) }));
+        result.appendChild(row);
+      });
+    }
+    function validate() {
+      var p = payload();
+      if (!p.destinations.length) { AP.toast(t('pub.pickDest'), true); return false; }
+      if (st.mode === 'schedule') {
+        var ms = zonedToUtc(st.local, st.tz);
+        if (ms == null) { AP.toast(t('pub.pickTime'), true); return false; }
+        if (ms < Date.now() + 60e3) { AP.toast(t('pub.pastTime'), true); return false; }
+      }
+      return true;
+    }
+    checkBtn.addEventListener('click', function () { if (validate()) runPreview(); });
+    goBtn.addEventListener('click', function () {
+      if (st.busy || !validate()) return;
+      st.busy = true; goBtn.disabled = true; checkBtn.disabled = true; goBtn.textContent = t('pub.sending');
+      var jobs = st.all ? ctx.variants.map(function (v, i) { return payload(fromVariant(v), i); }) : [payload()];
+      var posts = [];
+      var chain = Promise.resolve();
+      jobs.forEach(function (body) {
+        chain = chain.then(function () {
+          return api('/publish', { method: 'POST', body: body }).then(function (r) {
+            posts = posts.concat((r && r.posts) || []); showResults(posts);
+          }, function (e) {
+            if (e && e.data && e.data.detail && e.data.detail.destinations) { st.plan = { destinations: e.data.detail.destinations }; renderRight(); }
+            throw e;
+          });
+        });
+      });
+      chain.then(function () {
+        AP.toast(st.mode === 'schedule' ? t('pub.status.scheduled') : t('pub.publish') + ' ✓');
+        key = randKey();
+        if (calendar.refresh) calendar.refresh();
+      }, function () {}).then(function () { st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); });
+    });
+
+    Promise.all([specs(), api('/publish/destinations?brand=' + encodeURIComponent(brand.slug), { quiet: true }).catch(function () { return {}; })])
+      .then(function (res) {
+        st.specs = res[0] || {};
+        var r = res[1] || {};
+        st.dests = r.destinations || [];
+        if (r.timezone) st.tz = r.timezone;
+        st.dests.forEach(function (d) { if (d.last_used && d.usable) st.picked[d.id] = true; });
+        var usable = st.dests.filter(function (d) { return d.usable; });
+        if (!Object.keys(st.picked).length && usable.length === 1) st.picked[usable[0].id] = true;
+        renderLeft(); renderRight(); syncGo(); schedulePreview();
+      });
+    renderLeft(); renderRight(); syncGo();
+    return ui;
+  }
+
+  // Hook the studio's Publish buttons (cards and the video result call the global pub()).
+  var lastClick = null;
+  document.addEventListener('click', function (e) { lastClick = e.target; }, true);
+  function openFromClick(target) {
+    var brand = brandNow();
+    var card = target && target.closest && target.closest('#results .card');
+    if (card) {
+      var cards = Array.prototype.slice.call(document.querySelectorAll('#results .card'));
+      var vs = W.__variants || [];
+      var v = vs[cards.indexOf(card)];
+      if (v) {
+        var c = fromVariant(v);
+        return openSheet({ brand: brand, caption: c.caption, link: c.link, media: c.media, variants: vs, kind: 'variant' });
+      }
+    }
+    var vbox = target && target.closest && target.closest('#vidOut');
+    if (vbox) {
+      var vid = vbox.querySelector('video');
+      var path = vid && mediaPath(vid.getAttribute('src'));
+      return openSheet({ brand: brand, caption: '', media: path ? [{ type: 'video', url: path }] : [], kind: 'video' });
+    }
+    return openSheet({ brand: brand, caption: '', media: [] });
+  }
+  W.pub = function () { var tgt = lastClick; lastClick = null; return openFromClick(tgt); };
+
+  // ----------------------------------------------------- Content calendar --
+  var MOVABLE = ['pending', 'scheduled', 'retrying', 'scheduled_remote', 'failed', 'needs_reconnect'];
+  var calendar = { mode: 'month', cursor: new Date(), status: '', scope: 'brand', host: null, refresh: null };
+  function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes()); }
+  function weekStart(d) { var s = startOfDay(d); return addDays(s, -((s.getDay() + 6) % 7)); }   // Monday
+  function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function postTime(p) { return p.scheduled_for || p.posted_at || p.created_at; }
+  function range() {
+    if (calendar.mode === 'week') { var s = weekStart(calendar.cursor); return [s, addDays(s, 7)]; }
+    var first = new Date(calendar.cursor.getFullYear(), calendar.cursor.getMonth(), 1);
+    var s2 = weekStart(first);
+    return [s2, addDays(s2, 42)];
+  }
+  function locale() { try { return (AP.i18n && AP.i18n.locale && AP.i18n.locale()) || undefined; } catch (_) { return undefined; } }
+
+  function renderCalendar(host) {
+    calendar.host = host;
+    clear(host);
+    var r = range();
+    var title = calendar.mode === 'week'
+      ? r[0].toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) + ' – ' + addDays(r[1], -1).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
+      : calendar.cursor.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+    function nav(n) {
+      return function () {
+        var c = calendar.cursor;
+        calendar.cursor = calendar.mode === 'week' ? addDays(c, 7 * n) : new Date(c.getFullYear(), c.getMonth() + n, 1);
+        renderCalendar(host);
+      };
+    }
+    var seg = h('div', { cls: 'appub-seg' }, ['month', 'week'].map(function (m) {
+      return h('button', { type: 'button', cls: calendar.mode === m ? 'on' : '', text: t('pub.' + m),
+        onclick: function () { calendar.mode = m; renderCalendar(host); } });
+    }));
+    var stSel = h('select', { 'aria-label': t('pub.allStatuses') });
+    [''].concat(['scheduled', 'scheduled_remote', 'pending', 'processing', 'retrying', 'posted', 'failed', 'needs_reconnect']).forEach(function (s) {
+      var o = h('option', { value: s, text: s ? t('pub.status.' + s) : t('pub.allStatuses') });
+      if (s === calendar.status) o.selected = true; stSel.appendChild(o);
+    });
+    stSel.addEventListener('change', function () { calendar.status = stSel.value; renderCalendar(host); });
+    var scSel = h('select');
+    [['brand', t('pub.thisBrand')], ['all', t('pub.allBrandsFilter')]].forEach(function (x) {
+      var o = h('option', { value: x[0], text: x[1] }); if (x[0] === calendar.scope) o.selected = true; scSel.appendChild(o);
+    });
+    scSel.addEventListener('change', function () { calendar.scope = scSel.value; renderCalendar(host); });
+    host.appendChild(h('div', { cls: 'appub-cal-tb' }, [h('h2', { text: title }),
+      h('button', { cls: 'btn ghost sm', type: 'button', text: '‹', title: t('pub.prev'), 'aria-label': t('pub.prev'), onclick: nav(-1) }),
+      h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.today'), onclick: function () { calendar.cursor = new Date(); renderCalendar(host); } }),
+      h('button', { cls: 'btn ghost sm', type: 'button', text: '›', title: t('pub.next'), 'aria-label': t('pub.next'), onclick: nav(1) }),
+      seg, scSel, stSel]));
+    var grid = h('div', { cls: 'appub-grid' + (calendar.mode === 'week' ? ' week' : '') });
+    host.appendChild(grid);
+    host.appendChild(h('div', { cls: 'appub-note', text: t('pub.dragHint') }));
+    var monday = weekStart(new Date());
+    for (var i = 0; i < 7; i++) grid.appendChild(h('div', { cls: 'appub-dow', text: addDays(monday, i).toLocaleDateString(locale(), { weekday: 'short' }) }));
+    var days = {};
+    var today = dayKey(new Date());
+    for (var d = r[0]; d < r[1]; d = addDays(d, 1)) {
+      var out = calendar.mode === 'month' && d.getMonth() !== calendar.cursor.getMonth();
+      var cell = h('div', { cls: 'appub-day empty' + (out ? ' out' : '') + (dayKey(d) === today ? ' today' : '') },
+        [h('span', { cls: 'dn', text: calendar.mode === 'week' || window.innerWidth <= 640
+          ? d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }) : String(d.getDate()) })]);
+      cell.dataset.day = dayKey(d);
+      wireDrop(cell, new Date(d.getTime()));
+      days[dayKey(d)] = cell;
+      grid.appendChild(cell);
+    }
+    var b = brandNow();
+    var q = '/publish/posts?start=' + encodeURIComponent(r[0].toISOString()) + '&end=' + encodeURIComponent(r[1].toISOString());
+    if (calendar.scope === 'brand' && b && b.slug) q += '&brand=' + encodeURIComponent(b.slug);
+    if (calendar.status) q += '&status=' + encodeURIComponent(calendar.status);
+    api(q, { quiet: true }).then(function (res) {
+      var posts = ((res && res.posts) || []).slice().sort(function (a, c) { return String(postTime(a)).localeCompare(String(postTime(c))); });
+      var any = false;
+      posts.forEach(function (p) {
+        var when = new Date(postTime(p));
+        if (isNaN(when.getTime())) return;
+        var cell = days[dayKey(when)];
+        if (!cell) return;
+        any = true;
+        cell.classList.remove('empty');
+        cell.appendChild(chip(p, when));
+      });
+      if (!any) grid.appendChild(h('div', { cls: 'appub-note', style: 'grid-column:1/-1;padding:10px', text: t('pub.empty') }));
+    }, function (e) { host.appendChild(h('div', { cls: 'appub-warn', text: e.message })); });
+  }
+  calendar.refresh = function () { if (calendar.host && calendar.host.isConnected) renderCalendar(calendar.host); };
+
+  function chip(p, when) {
+    var movable = MOVABLE.indexOf(p.status) >= 0;
+    var c = h('div', { role: 'button', tabindex: '0', cls: 'appub-chip ' + (p.status || ''), draggable: movable ? 'true' : null,
+      title: t('pub.status.' + p.status) + ' · ' + (p.target_name || p.platform || '') },
+      [h('span', { cls: 'tm', text: when.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }),
+        h('span', { cls: 'appub-net', text: p.platform === 'instagram' ? 'IG' : 'FB' }),
+        h('span', { cls: 'tx', text: p.caption || p.target_name || '' })]);
+    c.addEventListener('click', function () { openPost(p); });
+    c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPost(p); } });
+    if (movable) c.addEventListener('dragstart', function (e) {
+      e.dataTransfer.setData('text/plain', p.id);
+      e.dataTransfer.effectAllowed = 'move';
+      calendar.drag = p;
+    });
+    return c;
+  }
+  function wireDrop(cell, day) {
+    cell.addEventListener('dragover', function (e) { if (calendar.drag) { e.preventDefault(); cell.classList.add('over'); } });
+    cell.addEventListener('dragleave', function () { cell.classList.remove('over'); });
+    cell.addEventListener('drop', function (e) {
+      e.preventDefault(); cell.classList.remove('over');
+      var p = calendar.drag; calendar.drag = null;
+      if (!p) return;
+      var old = new Date(postTime(p));
+      var nd = new Date(day.getFullYear(), day.getMonth(), day.getDate(), old.getHours(), old.getMinutes());
+      if (dayKey(nd) === dayKey(old)) return;
+      if (nd.getTime() < Date.now() + 60e3) { AP.toast(t('pub.pastTime'), true); return; }
+      reschedule(p, nd.toISOString(), p.timezone || null);
+    });
+  }
+  function reschedule(p, iso, tz) {
+    return api('/publish/posts/' + encodeURIComponent(p.id), { method: 'PATCH', body: { scheduled_for: iso, timezone: tz } })
+      .then(function () { AP.toast(t('pub.moved')); calendar.refresh(); return true; }, function () { calendar.refresh(); return false; });
+  }
+
+  function openPost(p) {
+    var ui = overlay('sm');
+    ui.sheet.appendChild(h('div', { cls: 'appub-head' }, [h('h2', { text: (p.target_name || p.platform || '') }),
+      h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.close'), onclick: ui.close })]));
+    var body = h('div', { cls: 'appub-body one' });
+    ui.sheet.appendChild(body);
+    body.appendChild(h('div', { cls: 'appub-row' }, [statusPill(p.status), h('span', { cls: 'appub-net', text: t('pub.fmt.' + (p.format || 'post')) }),
+      h('span', { cls: 'appub-note', text: fmtTime(postTime(p)) + (p.timezone ? ' · ' + p.timezone : '') })]));
+    var m = (p.media || [])[0];
+    var src = m && safe(m.url || (m.media_id ? (m.type === 'video' ? '/video/file/' : '/gallery/') + m.media_id : ''), m.type === 'video' ? null : 'img');
+    if (src) body.appendChild(h('div', { cls: 'appub-pv' }, [h('div', { cls: 'md' }, [m.type === 'video'
+      ? h('video', { src: src, controls: true, playsinline: true, preload: 'metadata' }) : h('img', { src: src, alt: m.alt || '' })])]));
+    if (p.caption) body.appendChild(h('div', { cls: 'appub-pv' }, [h('div', { cls: 'cp', text: p.caption })]));
+    if (p.error) body.appendChild(h('div', { cls: 'appub-warn', text: String(p.error) }));
+    if (p.attempts) body.appendChild(h('div', { cls: 'appub-note', text: t('pub.attempts') + ': ' + p.attempts }));
+    var link = safe(p.permalink);
+    var acts = h('div', { cls: 'appub-foot' });
+    if (link) acts.appendChild(h('a', { cls: 'btn ghost', href: link, target: '_blank', rel: 'noopener noreferrer', text: t('pub.viewPost') }));
+    if (['failed', 'needs_reconnect', 'retrying'].indexOf(p.status) >= 0) {
+      acts.appendChild(h('button', { cls: 'btn ghost', type: 'button', text: t('pub.retry'), onclick: function () {
+        api('/publish/posts/' + encodeURIComponent(p.id) + '/retry', { method: 'POST' }).then(function (np) {
+          AP.toast(t('pub.status.' + ((np && np.status) || 'pending'))); ui.close(); calendar.refresh();
+        }, function () {});
+      } }));
+    }
+    if (p.status === 'needs_reconnect') acts.appendChild(h('button', { cls: 'btn ghost', type: 'button', text: t('pub.reconnect'), onclick: startConnect }));
+    if (MOVABLE.indexOf(p.status) >= 0) {
+      var tz = p.timezone || localTz();
+      var base = Date.parse(postTime(p));
+      if (!(base > Date.now())) base = Math.ceil((Date.now() + 3600e3) / 900e3) * 900e3;
+      var dt = h('input', { type: 'datetime-local', step: '60' });
+      dt.value = utcToZoned(base, tz);
+      body.appendChild(h('div', { cls: 'appub-k', text: t('pub.reschedule') + ' (' + tz + ')' }));
+      body.appendChild(h('div', { cls: 'appub-row' }, [dt, h('button', { cls: 'btn pri sm', type: 'button', text: t('pub.save'), onclick: function () {
+        var ms = zonedToUtc(dt.value, tz);
+        if (ms == null) { AP.toast(t('pub.pickTime'), true); return; }
+        if (ms < Date.now() + 60e3) { AP.toast(t('pub.pastTime'), true); return; }
+        reschedule(p, new Date(ms).toISOString(), tz).then(function (ok) { if (ok) ui.close(); });
+      } })]));
+    }
+    if (p.status !== 'publishing') {
+      acts.appendChild(h('button', { cls: 'btn ghost', type: 'button', text: t('pub.delete'), onclick: function () {
+        if (!W.confirm(t('pub.confirmDelete'))) return;
+        var path = '/publish/posts/' + encodeURIComponent(p.id);
+        api(path, { method: 'DELETE', quiet: true }).then(null, function (e) {
+          if (e && e.status === 502 && W.confirm(t('pub.confirmForce'))) return api(path + '?force=true', { method: 'DELETE' });
+          AP.toast(e.message, true); throw e;
+        }).then(function () { AP.toast(t('pub.deleted')); ui.close(); calendar.refresh(); }, function () {});
+      } }));
+    }
+    ui.sheet.appendChild(acts);
+  }
+
+  if (AP.registerView) AP.registerView({ id: 'calendar', label: 'pub.calendar', icon: 'calendar', order: 20, render: renderCalendar });
+
+  // -------------------------------------------------- Connections panel --
+  function renderConnections(host) {
+    clear(host);
+    host.appendChild(h('p', { cls: 'sub', text: t('pub.connSub') }));
+    var warn = h('div'), list = h('div');
+    host.appendChild(warn);
+    host.appendChild(h('div', { cls: 'appub-row', style: 'margin-bottom:12px' }, [
+      h('button', { cls: 'btn pri', type: 'button', text: t('pub.connect'), onclick: startConnect })]));
+    host.appendChild(list);
+    api('/publish/status', { quiet: true }).then(function (s) {
+      if (!s) return;
+      if (!s.meta_app_configured) warn.appendChild(h('div', { cls: 'appub-warn', text: t('pub.warnApp') }));
+      if (!s.public_origin_configured) warn.appendChild(h('div', { cls: 'appub-warn', text: t('pub.warnOrigin') }));
+      if (!s.scheduler_configured) warn.appendChild(h('div', { cls: 'appub-warn', text: t('pub.warnScheduler') }));
+    }, function () {});
+    Promise.all([api('/publish/connections', { quiet: true }), api('/brands', { quiet: true }).catch(function () { return []; })])
+      .then(function (res) {
+        var conns = (res[0] && res[0].connections) || [];
+        var brands = Array.isArray(res[1]) ? res[1] : [];
+        if (!conns.length) list.appendChild(h('div', { cls: 'appub-note', text: t('pub.noConn') }));
+        conns.forEach(function (c) { list.appendChild(connRow(c, brands, host)); });
+      }, function (e) { list.appendChild(h('div', { cls: 'appub-warn', text: e.message })); });
+  }
+  function connRow(c, brands, host) {
+    var stName = c.connected ? (c.status || 'connected') : 'needs_reconnect';
+    var top = h('div', { cls: 'top' }, [h('span', { cls: 'appub-net', text: c.platform === 'instagram' ? 'IG' : 'FB' }),
+      h('span', { cls: 'nm', text: (c.name || c.username || c.target || c.id) + (c.username && c.name && c.username !== c.name ? ' · @' + c.username : '') }),
+      statusPill(stName, 'pub.conn.')]);
+    if (c.primary) top.appendChild(h('span', { cls: 'pillx', text: t('pub.default') }));
+    var row = h('div', { cls: 'appub-conn' }, [top]);
+    var meta = [];
+    if (c.expires_at) meta.push(t('pub.expires') + ': ' + fmtTime(c.expires_at));
+    if ((c.missing_scopes || []).length) meta.push(t('pub.missingScopes') + ': ' + c.missing_scopes.join(', '));
+    if (c.status_reason) meta.push(String(c.status_reason));
+    if (meta.length) row.appendChild(h('div', { cls: 'appub-note', text: meta.join(' · ') }));
+    var acts = h('div', { cls: 'appub-row', style: 'margin-top:8px' });
+    if (stName === 'needs_reconnect' || stName === 'expiring') acts.appendChild(h('button', { cls: 'btn pri sm', type: 'button', text: t('pub.reconnect'), onclick: startConnect }));
+    acts.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.checkConn'), onclick: function () {
+      api('/publish/connections/' + encodeURIComponent(c.id) + '/check', { method: 'POST' }).then(function () { renderConnections(host); }, function () {});
+    } }));
+    if (!c.primary) acts.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.makeDefault'), onclick: function () {
+      api('/publish/connections/' + encodeURIComponent(c.id), { method: 'PUT', body: { primary: true } }).then(function () { renderConnections(host); }, function () {});
+    } }));
+    acts.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.disconnect'), onclick: function () {
+      if (!W.confirm(t('pub.confirmDisconnect'))) return;
+      api('/publish/connections/' + encodeURIComponent(c.id), { method: 'DELETE' }).then(function () { renderConnections(host); }, function () {});
+    } }));
+    row.appendChild(acts);
+    if (brands.length) {
+      var det = h('details', null, [h('summary', { text: t('pub.brands') + ' (' + ((c.brands || []).length || '∗') + ')' })]);
+      var boxes = brands.map(function (b) {
+        var cb = h('input', { type: 'checkbox', value: b.slug });
+        cb.checked = (c.brands || []).indexOf(b.slug) >= 0;
+        det.appendChild(h('label', null, [cb, b.name || b.slug]));
+        return cb;
+      });
+      det.appendChild(h('div', { style: 'margin-top:8px' }, [h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.save'), onclick: function () {
+        var sel = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+        api('/publish/connections/' + encodeURIComponent(c.id), { method: 'PUT', body: { brands: sel } })
+          .then(function () { AP.toast(t('pub.saved')); renderConnections(host); }, function () {});
+      } })]));
+      row.appendChild(det);
+    }
+    return row;
+  }
+  if (AP.registerSettingsPanel) AP.registerSettingsPanel({ id: 'publish-connections', title: 'pub.connections', order: 10, render: renderConnections });
+
+  // Back from the Meta login: /app?connect=meta&status=connected|denied|badstate|error
+  try {
+    var qs = new URLSearchParams(W.location.search);
+    if (qs.get('connect') === 'meta' || qs.get('connect') === 'instagram') {
+      var ok = qs.get('status') === 'connected';
+      AP.toast(ok ? t('pub.connectedOk') : t('pub.connectFailed'), !ok);
+      qs.delete('connect'); qs.delete('status');
+      var rest = qs.toString();
+      if (W.history && W.history.replaceState) W.history.replaceState(null, '', W.location.pathname + (rest ? '?' + rest : '') + W.location.hash);
+    }
+  } catch (_) {}
+
+  W.AdPilotPublish = Object.freeze({ open: openSheet, openCalendar: function () { if (W.switchView) W.switchView('ext-calendar'); }, util: util });
+})(window.AdPilot);
