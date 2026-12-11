@@ -149,3 +149,67 @@ def test_upgrade_prompt_is_not_covered_by_a_toast(page, base_url):
     page.wait_for_selector(".bl-up")
     assert _on_top(page, ".bl-up .btn.pri"), "the upgrade prompt is hidden under the toast stack"
     assert not page.errors, page.errors
+
+
+def _focus_in(page, selector: str) -> bool:
+    return page.evaluate("(sel) => { const m = document.querySelector(sel); return !!m && m.contains(document.activeElement); }",
+                         selector)
+
+
+def test_editor_takes_keyboard_focus_when_it_opens(page, base_url):
+    _signed_in_with_creatives(page, base_url)
+    page.focus("#results .card .acts [data-act=edit]")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#editor.open #edStage .ed-layer")
+    page.wait_for_timeout(200)
+    assert _focus_in(page, "#editor"), "focus stayed on the page behind the editor"
+    for _ in range(25):
+        page.keyboard.press("Tab")
+        assert _focus_in(page, "#editor"), "Tab left the editor"
+    assert not page.errors, page.errors
+
+
+def test_publish_sheet_holds_keyboard_focus_and_returns_it(page, base_url):
+    _signed_in_with_creatives(page, base_url)
+    page.focus("#pubAllBtn")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(".appub-sheet")
+    page.wait_for_timeout(400)
+    assert _focus_in(page, ".appub-ov"), "focus stayed behind the publish sheet"
+    for _ in range(40):
+        page.keyboard.press("Tab")
+        assert _focus_in(page, ".appub-ov"), "Tab left the publish sheet"
+    for _ in range(5):
+        page.keyboard.press("Shift+Tab")
+        assert _focus_in(page, ".appub-ov"), "Shift+Tab left the publish sheet"
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".appub-ov", state="detached")
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "pubAllBtn", \
+        "focus did not return to the button that opened the sheet"
+    assert not page.errors, page.errors
+
+
+def test_keyboard_focus_is_kept_through_generate_and_the_editor(page, base_url):
+    _signed_in_with_creatives(page, base_url)
+    # Generate from the keyboard: focus must not fall back to <body> while or after it runs
+    page.focus("#genBtn")
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => !document.getElementById('runCancel').classList.contains('hide')")
+    assert page.evaluate("document.activeElement.id") == "runCancel", "focus was dropped when the run started"
+    page.wait_for_function("() => document.getElementById('runCancel').classList.contains('hide')", timeout=60000)
+    page.wait_for_timeout(200)
+    assert page.evaluate("document.activeElement.closest('#resHead') !== null"), \
+        "focus was dropped when the run ended"
+    # open the editor, save (the cards re-render), close: focus returns to that card
+    page.focus("#results .card .acts [data-act=edit]")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#editor.open #edStage .ed-layer")
+    page.keyboard.press("ControlOrMeta+s")
+    page.wait_for_function("() => /saved|v\\d/i.test(document.getElementById('edStatus').textContent)", timeout=15000)
+    page.wait_for_timeout(500)
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#editor.open", state="hidden")
+    page.wait_for_timeout(100)
+    assert page.evaluate("!!document.activeElement.closest('#results .card')"), \
+        "focus did not return to the creative after closing the editor"
+    assert not page.errors, page.errors

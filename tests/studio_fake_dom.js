@@ -30,6 +30,8 @@ function makeDom() {
       this.className = '';
     }
     get firstChild() { return this.childNodes[0] || null; }
+    contains(o) { while (o) { if (o === this) return true; o = o.parentNode; } return false; }
+    focus() { doc.activeElement = this; }
     get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === doc.documentElement; }
     appendChild(c) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; this.childNodes.push(c); return c; }
     removeChild(c) { const i = this.childNodes.indexOf(c); if (i >= 0) this.childNodes.splice(i, 1); c.parentNode = null; return c; }
@@ -77,6 +79,8 @@ function makeDom() {
   function textNode(s) { const n = new Node(null); n._text = s; return n; }
   const doc = {
     documentElement: new Node('html'),
+    activeElement: null,
+    contains(o) { return doc.documentElement.contains(o); },
     createElement: (tag) => new Node(tag),
     createTextNode: textNode,
     addEventListener(type, fn, capture) { on(doc, type, fn, capture); },

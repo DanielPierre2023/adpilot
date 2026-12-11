@@ -309,6 +309,7 @@
     '.appub-ov{position:fixed;inset:0;background:rgba(16,20,35,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}' +
     '.appub-sheet{background:var(--panel,#fff);border-radius:16px;width:min(980px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(16,20,35,.3);display:flex;flex-direction:column}' +
     '.appub-sheet.sm{width:min(560px,100%)}' +
+    '.appub-sheet:focus{outline:none}' +
     '.appub-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line,#E6E9F0);position:sticky;top:0;background:var(--panel,#fff);z-index:1}' +
     '.appub-head h2{font-family:var(--fd);font-size:17px;font-weight:700;letter-spacing:-.01em}' +
     '.appub-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:16px 18px}' +
@@ -386,15 +387,41 @@
     '}';
   document.head.appendChild(h('style', { id: 'appub-css', text: css }));
 
+  var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),' +
+    'textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
   function overlay(sheetCls) {
     var ov = h('div', { cls: 'appub-ov', role: 'dialog', 'aria-modal': 'true' });
-    var sh = h('div', { cls: 'appub-sheet ' + (sheetCls || '') });
+    var sh = h('div', { cls: 'appub-sheet ' + (sheetCls || ''), tabindex: '-1' });
     ov.appendChild(sh);
-    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); document.removeEventListener('keydown', onKey); }
-    function onKey(e) { if (e.key === 'Escape') close(); }
+    // keyboard: focus moves into the sheet, Tab stays inside it, Esc closes it and focus
+    // goes back to whatever opened it
+    var opener = document.activeElement;
+    function focusables() {
+      return [].filter.call(ov.querySelectorAll(FOCUSABLE), function (x) { return x.offsetParent !== null; });
+    }
+    function isTop() { var all = document.querySelectorAll('.appub-ov'); return all[all.length - 1] === ov; }
+    function close() {
+      if (!ov.parentNode) return;
+      ov.parentNode.removeChild(ov); document.removeEventListener('keydown', onKey);
+      if (opener && opener.focus && document.contains(opener)) opener.focus();
+    }
+    function onKey(e) {
+      if (!ov.parentNode || !isTop()) return;
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key !== 'Tab') return;
+      var f = focusables(), a = document.activeElement;
+      if (!f.length) { e.preventDefault(); sh.focus(); return; }
+      var first = f[0], last = f[f.length - 1];
+      if (!ov.contains(a)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && (a === first || a === sh)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+    }
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(ov);
+    setTimeout(function () {
+      if (ov.parentNode && !ov.contains(document.activeElement)) (focusables()[0] || sh).focus();
+    }, 0);
     return { ov: ov, sheet: sh, close: close };
   }
   function statusPill(st, prefix) {

@@ -549,7 +549,7 @@
         </div>
 
         <div class="rhead" id="resHead">
-          <h2 id="rTitle" data-i18n="results.title">Your creatives</h2><div class="s" id="rSub" aria-live="polite"></div>
+          <h2 id="rTitle" tabindex="-1" data-i18n="results.title">Your creatives</h2><div class="s" id="rSub" aria-live="polite"></div>
           <div class="sp"></div>
           <button type="button" class="btn ghost sm hide" id="dlAllBtn" data-act="downloadAll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span data-i18n="res.downloadAll">Download all</span></button>
           <button type="button" class="btn dark hide editor-up" id="pubAllBtn" data-act="publishAll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg><span data-i18n="res.publishAll">Publish all / Schedule</span></button>
@@ -752,7 +752,7 @@
         <div class="ed-layers" id="edLayers"></div>
       </div>
       <div class="ed-stage-wrap" id="edWrap">
-        <div class="ed-stage" id="edStage" role="application" data-i18n-aria="ed.canvas" aria-label="Canvas" aria-describedby="edKeys"></div>
+        <div class="ed-stage" id="edStage" tabindex="0" role="application" data-i18n-aria="ed.canvas" aria-label="Canvas" aria-describedby="edKeys"></div>
         <p class="sr-only" id="edKeys" data-i18n="ed.keys">Tab to a layer. Arrow keys move it, Shift with arrows moves faster, Alt with arrows resizes. Enter edits text. Delete removes. Ctrl+Z undoes.</p>
       </div>
       <div class="ed-right">
@@ -2308,7 +2308,10 @@ function beginRun(stages){
   $('runNote').textContent='';
   $('runStages').innerHTML=stages.map(s=>`<li data-s="${esc(s)}">${esc(t('run.stage.'+s))}</li>`).join('');
   $('runCancel').classList.remove('hide'); $('runCancel').disabled=false;
+  // the start buttons are disabled for the run: keep keyboard focus on Cancel instead of losing it
+  const fa=document.activeElement; run.kbd=(fa===$('qcBtn')||fa===$('genBtn'));
   $('qcBtn').disabled=true; $('genBtn').disabled=true;
+  if(run.kbd) $('runCancel').focus();
   $('results').setAttribute('aria-busy','true');
   const tick=()=>{ const s=Math.round((Date.now()-run.t0)/1000); $('runTime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
   tick(); run.timer=setInterval(tick,1000);
@@ -2339,8 +2342,10 @@ function endRun(run,ok){
   run.ok=!!ok;
   if(run.timer) clearInterval(run.timer);
   if(RUN===run) RUN=null;
+  const lost=document.activeElement===$('runCancel')||!document.activeElement||document.activeElement===document.body;
   $('runCancel').classList.add('hide');
   $('qcBtn').disabled=false; $('genBtn').disabled=false;
+  if(lost&&(run.kbd||document.activeElement===$('runCancel'))) $('rTitle').focus();
   $('results').setAttribute('aria-busy','false');
   const secs=Math.round((Date.now()-run.t0)/1000);
   if(ok){
@@ -3383,6 +3388,9 @@ async function edClose(){
   edCommitInline();
   if(ED.places.some(p=>p.dirty)){ const ok=await confirmDlg(t('ed.unsaved'),t('ed.discard')); if(!ok) return; }
   ED.open=false; ED.closing=true; ED.crop=false; closeDialog('editor'); ED.closing=false; document.body.classList.remove('ed-open');
+  // the card that opened the editor may have been re-rendered by a save: focus its new Edit button
+  setTimeout(()=>{ const a=document.activeElement; if(a&&a!==document.body) return;
+    const b=document.querySelector(`#results .card [data-act="edit"][data-i="${ED.vi}"]`); if(b) b.focus(); },40);
 }
 window.addEventListener('resize',()=>{ if(ED.open) edRenderStage(); });
 
