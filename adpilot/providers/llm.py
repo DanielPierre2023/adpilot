@@ -302,6 +302,16 @@ class LLMAllFailed(RuntimeError):
     pass
 
 
+def _provider_failed(provider: str) -> None:
+    """Count a failed provider call (ops metrics, platform admin dashboard). Never raises."""
+    try:
+        from ..observability import metrics
+
+        metrics.incr(f"provider_failure_llm_{provider}")
+    except Exception:
+        pass
+
+
 class LLMRouter:
     """Tries each config in order; returns the first success. Moves to the next on
     ANY error (quota/rate-limit/auth/network/parse) so a drained key never stops you."""
@@ -336,6 +346,7 @@ class LLMRouter:
                 return result
             except Exception as e:  # quota, 429, auth, network, bad JSON -> next link
                 errors.append(f"{cfg.label}({cfg.model}): {type(e).__name__}: {str(e)[:160]}")
+                _provider_failed(cfg.provider)
                 continue
         raise LLMAllFailed("all LLM providers failed: " + " | ".join(errors))
 
