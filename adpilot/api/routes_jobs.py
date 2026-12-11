@@ -17,7 +17,8 @@ from typing import Optional
 from fastapi import Body, Depends, HTTPException, Request
 
 from .. import jobs
-from .deps import current_account_id, new_router, optional_user, register_public_path, require_role
+from .deps import (check_brand_access, current_account_id, new_router, optional_user, register_public_path,
+                   require_role)
 
 router = new_router(tags=["jobs"])
 register_public_path("/jobs/run")
@@ -45,6 +46,11 @@ def jobs_get(job_id: str, _r=Depends(require_role("viewer")), aid=Depends(curren
     rec = jobs.get(job_id, aid)
     if not rec:
         raise HTTPException(404, "unknown job")
+    payload = rec.get("payload") if isinstance(rec.get("payload"), dict) else {}
+    req = payload.get("request") if isinstance(payload.get("request"), dict) else {}
+    brand = payload.get("brand") or req.get("brand")
+    if brand:                       # a job for one brand: same client access as the brand
+        check_brand_access(_r, brand, "job")
     return jobs.public(rec)
 
 

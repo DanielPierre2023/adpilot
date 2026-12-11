@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .. import creative_doc as cd
 from ..score import engine, fixes
 from ._intel_common import brand_or_404, metered, rate_limit
-from .deps import current_account_id, new_router, require_role
+from .deps import check_brand_access, current_account_id, new_router, require_role
 
 router = new_router(tags=["score"])
 
@@ -62,10 +62,11 @@ class VariantIn(BaseModel):
     language: str = Field("", max_length=8)
 
 
-def _doc(doc_id: str, aid: str) -> tuple[dict, cd.CreativeDoc]:
+def _doc(doc_id: str, aid: str, user: dict) -> tuple[dict, cd.CreativeDoc]:
     rec = cd.get_doc(doc_id, aid)
     if not rec:
         raise HTTPException(404, "unknown creative")
+    check_brand_access(user, rec.get("brand"))
     doc = cd.parse_doc(rec)
     if not isinstance(doc, cd.CreativeDoc):
         raise HTTPException(400, "only image creatives can be scored")
@@ -87,7 +88,7 @@ def _memory(brand: str, aid: str):
 def score_creative(doc_id: str, body: Optional[ScoreIn] = Body(None), _r=Depends(require_role("editor")),
                    aid=Depends(current_account_id)):
     body = body or ScoreIn()
-    rec, doc = _doc(doc_id, aid)
+    rec, doc = _doc(doc_id, aid, _r)
     rate_limit("score", aid)
     mem = _memory(doc.brand, aid)
     copy = body.copy_.model_dump() if body.copy_ else None
@@ -101,7 +102,7 @@ def score_creative(doc_id: str, body: Optional[ScoreIn] = Body(None), _r=Depends
 
 @router.get("/score/creatives/{doc_id}")
 def score_cached(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
-    _doc(doc_id, aid)
+    _doc(doc_id, aid, _r)
     res = engine.cached_score(doc_id, aid)
     if not res:
         raise HTTPException(404, "not scored yet")
@@ -110,7 +111,7 @@ def score_cached(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(cu
 
 @router.post("/score/creatives/{doc_id}/fix")
 def score_fix(doc_id: str, body: FixIn, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
-    rec, doc = _doc(doc_id, aid)
+    rec, doc = _doc(doc_id, aid, _r)
     cached = engine.cached_score(doc_id, aid)
     if not cached:
         raise HTTPException(409, "score the creative first")
@@ -154,7 +155,7 @@ def score_variant(body: VariantIn, _r=Depends(require_role("editor")), aid=Depen
     doc_id = str(extra.get("creative_doc_id") or "")
     with metered(aid, "score") as llm:
         if doc_id and cd.get_doc(doc_id, aid):
-            rec, doc = _doc(doc_id, aid)
+            rec, doc = _doc(doc_id, aid, _r)
             res = engine.score_doc(doc, aid, copy=text, memory=mem, market=body.market, language=lang, router=llm,
                                    brand_name=body.brand)
             res["version"] = rec.get("version")

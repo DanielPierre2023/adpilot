@@ -210,6 +210,17 @@ def require_active_account(user: dict = Depends(current_user)) -> dict:
 _mark(require_active_account)
 
 
+def check_brand_access(user: Optional[dict], brand: Optional[str], what: str = "creative") -> None:
+    """404 when an agency member restricted to some clients asks for a record of a
+    brand outside those clients. Routes keyed by a record id (a creative, video or
+    concept) call this after loading the record, since the auth middleware only sees
+    brand slugs in the path, query string or a top-level JSON ``brand``."""
+    from .. import clients
+
+    if not clients.brand_allowed(user, str(brand or "")):
+        raise HTTPException(404, f"unknown {what}")
+
+
 # --------------------------------------------------------------------------- #
 # Deny-by-default routers
 # --------------------------------------------------------------------------- #

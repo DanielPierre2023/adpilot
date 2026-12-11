@@ -28,7 +28,7 @@ from fastapi import Body, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .. import creative_doc as cd
-from .deps import current_account_id, new_router, require_role
+from .deps import check_brand_access, current_account_id, new_router, require_role
 
 router = new_router(tags=["creatives"])
 
@@ -124,6 +124,7 @@ def render_placements(_r=Depends(require_role("viewer"))):
 @router.get("/creatives/concepts/{concept_id}")
 def concept_get(concept_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     rec = _concept(concept_id, aid)
+    check_brand_access(_r, rec.get("brand"), "concept")
     docs = []
     for d in rec.get("docs") or []:
         doc = cd.get_doc(d.get("id", ""), aid)
@@ -167,8 +168,11 @@ def concept_apply(concept_id: str, body: dict = Body(...), _r=Depends(require_ro
     except ValidationError as e:
         raise HTTPException(422, [{"loc": err["loc"], "msg": err["msg"]} for err in e.errors()[:20]])
     rec = _concept(concept_id, aid)
+    check_brand_access(_r, rec.get("brand"), "concept")
     recs = [cd.get_doc(d.get("id", ""), aid) for d in rec.get("docs") or []]
     recs = [r for r in recs if r]
+    for r in recs:
+        check_brand_access(_r, r.get("brand"), "concept")
     if not recs:
         raise HTTPException(404, "the concept has no documents")
     stale = {r["id"]: r.get("version") for r in recs

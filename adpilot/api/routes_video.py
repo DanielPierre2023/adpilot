@@ -30,7 +30,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, ValidationError
 
 from .. import creative_doc as cd
-from .deps import (current_account_id, current_user, new_router, require_active_account, require_perm,
+from .deps import (check_brand_access, current_account_id, current_user, new_router, require_active_account, require_perm,
                    require_role)
 from .schemas import VideoRequest
 
@@ -50,10 +50,11 @@ class VideoCreate(VideoRequest):
     music: Optional[str] = Field(None, pattern=r"^[a-z0-9_-]{0,32}$")   # "" = none, None = auto
 
 
-def _doc_or_404(doc_id: str, aid: str) -> dict:
+def _doc_or_404(doc_id: str, aid: str, user: Optional[dict]) -> dict:
     rec = cd.get_doc(doc_id, aid)
     if not rec or rec.get("kind") != "video":
         raise HTTPException(404, "unknown video")
+    check_brand_access(user, rec.get("brand"), "video")
     return rec
 
 
@@ -197,7 +198,12 @@ def videos_list(limit: int = 50, _r=Depends(require_role("viewer")), aid=Depends
     from ..store import get_store
     from ..video import pipeline as pl
 
+    from .. import clients as _clients
+
     rows = get_store().list_records(pl.META, aid, limit=max(1, min(200, int(limit))))
+    allowed = _clients.allowed_brands(_r)          # agency: a member limited to some clients
+    if allowed is not None:
+        rows = [r for r in rows if r.get("brand") in allowed]
     for r in rows:
         # a render whose job died (runner lost on its last attempt, wait budget spent)
         # is settled here too: reservation released, row shown as failed, not "rendering"
@@ -215,7 +221,7 @@ def videos_list(limit: int = 50, _r=Depends(require_role("viewer")), aid=Depends
 def video_get(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     from ..video import pipeline as pl
 
-    rec = _doc_or_404(doc_id, aid)
+    rec = _doc_or_404(doc_id, aid, _r)
     meta = pl.get_meta(doc_id, aid) or {}
     render = pl.reconcile(meta["renderId"], aid) if meta.get("renderId") else None
     return {"doc": _public_doc(rec), "meta": {k: v for k, v in meta.items() if k != "accountId"},
@@ -276,8 +282,9 @@ def video_put(doc_id: str, body: dict = Body(...), expected_version: Optional[in
               _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
     from ..providers import video_router as vr
 
-    stored = _doc_or_404(doc_id, aid)
+    stored = _doc_or_404(doc_id, aid, _r)
     data = _normalise(body, stored)
+    check_brand_access(_r, data.get("brand"), "video")
     if data.get("engine"):
         data["engine"] = vr.alias_of(data["engine"])
     try:
@@ -303,7 +310,7 @@ def video_render(doc_id: str, request: Request, _p=Depends(require_perm("campaig
     from .app import _account_rate_limit
 
     aid = acct["id"]
-    rec = _doc_or_404(doc_id, aid)
+    rec = _doc_or_404(doc_id, aid, _p)
     _account_rate_limit(request, "video")        # free re-assemblies still cost CPU
     meta = pl.get_meta(doc_id, aid) or {}
     if meta.get("jobId"):
@@ -322,7 +329,7 @@ def video_render(doc_id: str, request: Request, _p=Depends(require_perm("campaig
 def video_render_status(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     from ..video import pipeline as pl
 
-    _doc_or_404(doc_id, aid)
+    _doc_or_404(doc_id, aid, _r)
     meta = pl.get_meta(doc_id, aid) or {}
     if not meta.get("renderId"):
         raise HTTPException(404, "this video has not been rendered")

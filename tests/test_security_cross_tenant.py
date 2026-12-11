@@ -394,3 +394,149 @@ def test_a_post_cannot_name_another_tenants_media_by_absolute_url(world, monkeyp
     r = b.post("/publish", json={"brand": "globex", "platform": "meta", "caption": "x",
                                  "image": "https://cdn.example.org/pic.png"})
     assert r.status_code == 200, r.text
+
+
+# --------------------------------------------------------------------------- #
+# Inside one agency: a member restricted to some clients
+# --------------------------------------------------------------------------- #
+MARK2 = "ZZCLIENTONLY"
+
+
+@pytest.fixture()
+def agency(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ADPILOT_GALLERY_DIR", str(tmp_path / "gallery"))
+    monkeypatch.setenv("ADPILOT_PUBLIC_ORIGIN", "https://app.example")
+    import requests
+
+    def _no_requests(*a, **k):
+        raise requests.ConnectionError("network disabled in the isolation sweep")
+
+    monkeypatch.setattr(requests.Session, "request", _no_requests)
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from adpilot import accounts, ratelimit, users
+    from adpilot.publish import connections, scheduler
+
+    users.invalidate()
+    accounts.invalidate()
+    connections.invalidate()
+    ratelimit.reset()
+    monkeypatch.setattr(scheduler, "process_post", lambda rec, *a, **k: rec)
+    from adpilot.api.app import app
+
+    admin = TestClient(app, base_url="https://testserver")
+    admin.post("/auth/signup", json={"email": "admin@x.com", "password": "password1"})
+    owner = TestClient(app, base_url="https://testserver")
+    aid = owner.post("/auth/signup", json={"email": "o@agency.com", "password": "password1"}).json()["accountId"]
+    assert admin.post(f"/admin/api/accounts/{aid}/plan", json={"plan": "agency"}).status_code == 200
+    for slug in ("open-brand", "hidden-brand"):
+        assert owner.post("/brands", json={"slug": slug, "name": slug, "url": f"https://{slug}.example.com",
+                                           "languages": ["en"]}).status_code == 200
+    open_c = owner.post("/agency/clients", json={"name": "Open", "brands": ["open-brand"]}).json()
+    hidden_c = owner.post("/agency/clients", json={"name": MARK2 + " client", "brands": ["hidden-brand"]}).json()
+    up = owner.post("/media/upload", json={"image": _data_url(_png())}).json()
+    img_id = re.search(r"/gallery/([A-Za-z0-9_-]+)", up["url"]).group(1)
+    doc = {"id": "cdhidden1", "kind": "image", "brand": "hidden-brand", "placement": "meta_feed", "width": 400,
+           "height": 500, "layers": [{"type": "text", "id": "h", "text": MARK2, "x": .1, "y": .1, "w": .8,
+                                      "h": .2, "font_size": 40}]}
+    assert owner.put("/creatives/cdhidden1", json=doc).status_code == 200
+    connections.save_connection({"platform": "meta", "token": "T", "target": "111", "name": "Page"}, aid)
+    post = scheduler.enqueue("hidden-brand", "meta", MARK2 + " caption", account_id=aid,
+                             scheduled_for="2099-01-01T10:00:00Z")
+    ap = owner.post("/approvals", json={"brand": "hidden-brand", "title": MARK2,
+                                        "items": [{"kind": "creative", "ref": "cdhidden1"}]}).json()
+    assert owner.put("/memory/hidden-brand", json={"voice": MARK2}).status_code == 200
+    m = owner.post("/account/members", json={"email": "m@agency.com", "password": "memberpass1",
+                                             "permissions": ["campaigns.manage", "campaigns.view",
+                                                             "clients.manage", "ads.spend"]}).json()
+    assert owner.put(f"/agency/access/{m['id']}", json={"restricted": True,
+                                                        "clients": [open_c["id"]]}).status_code == 200
+    mem = TestClient(app, base_url="https://testserver")
+    assert mem.post("/auth/login", json={"email": "m@agency.com", "password": "memberpass1"}).status_code == 200
+    ids = {"slug": "hidden-brand", "brand": "hidden-brand", "doc_id": "cdhidden1", "concept_id": "cdhidden1",
+           "pid": post["id"], "post_id": post["id"], "cid": [hidden_c["id"]], "apid": ap["id"],
+           "media_id": img_id, "image_id": img_id, "network": "meta", "platform": "meta", "version": "1",
+           "key": "cdhidden1", "uid": "x1"}
+    return {"app": app, "owner": owner, "mem": mem, "aid": aid, "ids": ids, "post": post, "apid": ap["id"],
+            "hidden_client": hidden_c["id"]}
+
+
+def test_client_restricted_member_cannot_reach_other_clients_brands(agency):
+    w = agency
+    from adpilot import approvals, creative_doc as cd
+    from adpilot.publish import scheduler
+
+    def snap():
+        p = scheduler.get_post(w["post"]["id"], w["aid"]) or {}
+        a = approvals.get(w["aid"], w["apid"]) or {}
+        return ((cd.get_doc("cdhidden1", w["aid"]) or {}).get("version"), p.get("status"), p.get("caption"),
+                a.get("status"), a.get("version"), len(approvals.comments(w["aid"], w["apid"])),
+                w["owner"].get("/memory/hidden-brand").json().get("voice"),
+                [c["id"] for c in w["owner"].get("/agency/clients").json()["clients"]])
+
+    before = snap()
+    body = {"brand": "hidden-brand", "slug": "hidden-brand", "doc_id": "cdhidden1", "ref": "cdhidden1",
+            "post_ids": [w["post"]["id"]], "client_id": w["hidden_client"], "text": "x", "decision": "approve",
+            "items": [{"kind": "creative", "ref": "cdhidden1"}, {"kind": "post", "ref": w["post"]["id"]}],
+            "caption": "changed", "scheduled_for": "2099-02-02T10:00:00Z"}
+    leaks, calls = [], 0
+    for r in _routes(w["app"]):
+        for method in sorted(r.methods - {"HEAD", "OPTIONS"}):
+            if (method, r.path) in _SKIP or r.path.startswith(("/admin/api", "/auth/users")):
+                continue
+            for path in _fill(r.path, w["ids"]):
+                kw = {"json": body} if method in ("POST", "PUT", "PATCH") else {}
+                res = w["mem"].request(method, path, **kw)
+                calls += 1
+                if MARK2 in res.text:
+                    leaks.append(f"{method} {path} -> {res.status_code}")
+                if method == "GET" and "{" not in r.path:
+                    res = w["mem"].get(path, params={"brand": "hidden-brand"})
+                    if MARK2 in res.text:
+                        leaks.append(f"GET {path}?brand -> {res.status_code}")
+    assert calls > 200
+    assert not leaks, "another client's data reached a restricted member: " + "; ".join(leaks)
+    assert snap() == before
+
+
+def test_record_id_routes_apply_client_access(agency):
+    """Routes keyed by a creative, video, concept or job id check the record's brand
+    against the member's clients (the middleware only sees brand slugs)."""
+    w = agency
+    from adpilot import creative_doc as cd, jobs
+    from adpilot.render.pipeline import CONCEPTS
+    from adpilot.store import get_store
+
+    aid, mem, owner = w["aid"], w["mem"], w["owner"]
+    vdoc = cd.VideoDoc(id="vdhidden1", brand="hidden-brand", title=MARK2, duration=15.0)
+    cd.save_doc(vdoc, aid)
+    get_store().put_record(CONCEPTS, "cohidden1", {"brand": "hidden-brand", "copy": {"headline": MARK2},
+                                                  "docs": [{"id": "cdhidden1", "placement": "meta_feed"}]}, aid)
+    job = jobs.enqueue("api.campaign_kit", {"request": {"brand": "hidden-brand"}}, aid)
+    open_doc = {"id": "cdopen1", "kind": "image", "brand": "open-brand", "placement": "meta_feed",
+                "width": 400, "height": 500, "layers": []}
+    assert mem.put("/creatives/cdopen1", json=open_doc).status_code == 200          # its own client: fine
+    for method, path, body in (
+            ("GET", "/creatives/cdhidden1", None), ("GET", "/creatives/cdhidden1/versions", None),
+            ("GET", "/creatives/cdhidden1/versions/1", None), ("POST", "/creatives/cdhidden1/render", None),
+            ("PUT", "/creatives/cdhidden1", {**open_doc, "id": "cdhidden1"}),      # moving it into reach
+            ("GET", "/score/creatives/cdhidden1", None), ("POST", "/score/creatives/cdhidden1", {}),
+            ("GET", "/videos/vdhidden1", None), ("PUT", "/videos/vdhidden1", {"brand": "open-brand"}),
+            ("GET", "/videos/vdhidden1/render", None), ("POST", "/videos/vdhidden1/render", None),
+            ("GET", "/creatives/concepts/cohidden1", None),
+            ("POST", "/creatives/cohidden1/apply", {"layers": {}}),
+            ("GET", f"/jobs/{job['id']}", None)):
+        r = mem.request(method, path, **({"json": body} if body is not None else {}))
+        assert r.status_code == 404, (method, path, r.status_code, r.text[:200])
+        assert MARK2 not in r.text
+    # a doc of another client can't be moved into the member's own client either
+    assert mem.put("/creatives/cdopen1", json={**open_doc, "brand": "hidden-brand"}).status_code == 404
+    assert "vdhidden1" not in mem.get("/videos").text
+    # the owner still reaches everything
+    assert owner.get("/creatives/cdhidden1").status_code == 200
+    assert owner.get("/videos/vdhidden1").status_code == 200
+    assert owner.get("/creatives/concepts/cohidden1").status_code == 200
+    assert owner.get(f"/jobs/{job['id']}").status_code == 200
+    assert (cd.get_doc("cdhidden1", aid) or {}).get("brand") == "hidden-brand"

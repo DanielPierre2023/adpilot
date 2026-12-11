@@ -151,6 +151,13 @@ def get_job(p: dict, job_id: str) -> dict:
     j = jobs.get(job_id, p["account"])
     if not j:
         raise ApiError("unknown job", 404)
+    from .. import clients
+
+    payload = j.get("payload") if isinstance(j.get("payload"), dict) else {}
+    req = payload.get("request") if isinstance(payload.get("request"), dict) else {}
+    brand = payload.get("brand") or req.get("brand")
+    if brand and not clients.brand_allowed(p["user"], brand):
+        raise ApiError("unknown job", 404)
     return public_job(j)
 
 

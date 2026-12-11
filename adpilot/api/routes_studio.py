@@ -32,7 +32,7 @@ from fastapi import Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
 from .. import creative_doc as cd
-from .deps import current_account_id, new_router, require_active_account, require_role
+from .deps import check_brand_access, current_account_id, new_router, require_active_account, require_role
 
 _log = logging.getLogger("adpilot.studio")
 
@@ -146,8 +146,10 @@ def studio_defaults(brand: str, _r=Depends(require_role("viewer")), aid=Depends(
 @router.get("/creatives/{doc_id}/versions/{version}")
 def creative_version(doc_id: str, version: int, _r=Depends(require_role("viewer")),
                      aid=Depends(current_account_id)):
-    if not cd.get_doc(doc_id, aid):
+    cur = cd.get_doc(doc_id, aid)
+    if not cur:
         raise HTTPException(404, "unknown creative")
+    check_brand_access(_r, cur.get("brand"))
     rec = cd.get_version(doc_id, version, aid)
     if not rec:
         raise HTTPException(404, "unknown version")

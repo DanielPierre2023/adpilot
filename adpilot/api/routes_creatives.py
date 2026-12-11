@@ -18,21 +18,22 @@ from fastapi import Body, Depends, HTTPException
 from pydantic import ValidationError
 
 from .. import creative_doc as cd
-from .deps import current_account_id, new_router, require_role
+from .deps import check_brand_access, current_account_id, new_router, require_role
 
 router = new_router(tags=["creatives"])
 
 
-def _get(doc_id: str, aid: str) -> dict:
+def _get(doc_id: str, aid: str, user: dict) -> dict:
     rec = cd.get_doc(doc_id, aid)
     if not rec:
         raise HTTPException(404, "unknown creative")
+    check_brand_access(user, rec.get("brand"))
     return rec
 
 
 @router.get("/creatives/{doc_id}")
 def creative_get(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
-    return _get(doc_id, aid)
+    return _get(doc_id, aid, _r)
 
 
 @router.put("/creatives/{doc_id}")
@@ -43,6 +44,10 @@ def creative_put(doc_id: str, body: dict = Body(...), expected_version: Optional
         raise HTTPException(400, "document id does not match the path")
     data["id"] = doc_id
     data.pop("accountId", None)          # ownership is decided server-side
+    prev = cd.get_doc(doc_id, aid)
+    if prev:                             # a client-restricted member edits its clients' work only
+        check_brand_access(_r, prev.get("brand"))
+    check_brand_access(_r, data.get("brand"))
     try:
         doc = cd.parse_doc(data)
     except ValidationError as e:
@@ -58,7 +63,7 @@ def creative_put(doc_id: str, body: dict = Body(...), expected_version: Optional
 
 @router.get("/creatives/{doc_id}/versions")
 def creative_versions(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
-    _get(doc_id, aid)
+    _get(doc_id, aid, _r)
     return {"id": doc_id, "versions": cd.list_versions(doc_id, aid)}
 
 
@@ -66,7 +71,7 @@ def creative_versions(doc_id: str, _r=Depends(require_role("viewer")), aid=Depen
 def creative_render(doc_id: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
     from .. import gallery
 
-    rec = _get(doc_id, aid)
+    rec = _get(doc_id, aid, _r)
     doc = cd.parse_doc(rec)
     if not isinstance(doc, cd.CreativeDoc):
         raise HTTPException(400, "only image creatives render to PNG")
