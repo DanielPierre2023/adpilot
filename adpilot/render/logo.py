@@ -71,17 +71,51 @@ def rasterize_svg(data: bytes, long_side: int = TARGET_LONG) -> Optional[bytes]:
         import resvg_py
 
         svg = sanitize_svg(data.decode("utf-8", "replace"))
-        png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True)
-        from PIL import Image
-
-        im = Image.open(io.BytesIO(bytes(png)))
-        if max(im.size) < long_side:              # vector: re-render at the target size
-            scale = long_side / max(1, max(im.size))
-            png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True, zoom=scale)
+        # Render ONCE at the target size: the declared size is attacker-controlled (a
+        # width="100000" logo must not allocate a 40 GB canvas first).
+        w, h = svg_intrinsic_size(svg)
+        zoom = long_side / max(1.0, w, h)
+        png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True, zoom=zoom)
         return bytes(png)
     except Exception as e:
         _log.info("svg logo could not be rasterised: %s", type(e).__name__)
         return None
+
+
+_UNITS = {"": 1.0, "px": 1.0, "pt": 96 / 72, "pc": 16.0, "mm": 96 / 25.4, "cm": 96 / 2.54, "in": 96.0,
+          "em": 16.0, "ex": 8.0}
+
+
+def _length(v: Optional[str]) -> Optional[float]:
+    m = re.match(r"^\s*([0-9]*\.?[0-9]+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$", v or "", flags=re.I)
+    if not m or m.group(2).lower() not in _UNITS:
+        return None                               # missing, percentage or unknown unit
+    n = float(m.group(1)) * _UNITS[m.group(2).lower()]
+    return n if n > 0 else None
+
+
+def svg_intrinsic_size(svg: str) -> tuple[float, float]:
+    """The size resvg would render the root ``<svg>`` at (width/height, else the
+    viewBox, else the CSS default 300x150)."""
+    root = re.search(r"<svg\b[^>]*>", svg or "", flags=re.I)
+    tag = root.group(0) if root else ""
+
+    def attr(name: str) -> Optional[str]:
+        m = re.search(r"""\s%s\s*=\s*["']([^"']*)["']""" % name, tag, flags=re.I)
+        return m.group(1) if m else None
+
+    w, h = _length(attr("width")), _length(attr("height"))
+    vb = [float(x) for x in re.findall(r"-?[0-9]*\.?[0-9]+(?:e[+-]?\d+)?", attr("viewBox") or "")][:4]
+    vw, vh = (vb[2], vb[3]) if len(vb) == 4 and vb[2] > 0 and vb[3] > 0 else (None, None)
+    if w and h:
+        return w, h
+    if vw and vh:
+        if w:
+            return w, w * vh / vw
+        if h:
+            return h * vw / vh, h
+        return vw, vh
+    return (w or 300.0), (h or 150.0)
 
 
 def is_svg(data: bytes, content_type: str = "") -> bool:

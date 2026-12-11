@@ -392,6 +392,25 @@ def test_svg_logo_rasterises():
     assert max(im.size) >= 320
 
 
+
+def test_svg_declared_size_cannot_force_a_huge_canvas():
+    from adpilot.render import logo
+
+    assert logo.svg_intrinsic_size('<svg width="120" height="40">') == (120, 40)
+    assert logo.svg_intrinsic_size('<svg viewBox="0 0 600 200">') == (600, 200)
+    assert logo.svg_intrinsic_size('<svg width="50%" viewBox="0 0 10 5">') == (10, 5)
+    assert logo.svg_intrinsic_size('<svg width="300" viewBox="0 0 30 10">') == (300, 100)
+    assert logo.svg_intrinsic_size('<svg width="1in" height="2in">') == (96, 192)
+    assert logo.svg_intrinsic_size("<svg>") == (300, 150)
+    if not logo.svg_available():
+        pytest.skip("resvg-py not installed")
+    bomb = (b'<svg xmlns="http://www.w3.org/2000/svg" width="200000" height="100000">'
+            b'<rect width="200000" height="100000" fill="#0a7"/></svg>')
+    t0 = time.perf_counter()
+    png = logo.rasterize_svg(bomb)
+    im = Image.open(io.BytesIO(png))
+    assert max(im.size) <= logo.TARGET_LONG + 1 and time.perf_counter() - t0 < 2
+
 def test_logo_fetch_uses_netguard_and_caches(env, monkeypatch):
     from adpilot import netguard
     from adpilot.render import logo
