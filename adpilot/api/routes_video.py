@@ -191,6 +191,13 @@ def videos_list(limit: int = 50, _r=Depends(require_role("viewer")), aid=Depends
     from ..video import pipeline as pl
 
     rows = get_store().list_records(pl.META, aid, limit=max(1, min(200, int(limit))))
+    for r in rows:
+        # a render whose job died (runner lost on its last attempt, wait budget spent)
+        # is settled here too: reservation released, row shown as failed, not "rendering"
+        if r.get("status") == "rendering" and r.get("renderId"):
+            rr = pl.reconcile(r["renderId"], aid)
+            if rr and rr.get("status") == "failed":
+                r.update(status="failed", error=rr.get("error"))
     rows.sort(key=lambda r: float(r.get("updatedAt") or 0), reverse=True)
     keep = ("docId", "title", "brand", "quality", "aspect", "status", "posterUrl", "videoId",
             "outputs", "error", "jobId", "renderId", "renderedAt", "updatedAt")
