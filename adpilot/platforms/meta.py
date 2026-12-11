@@ -377,6 +377,13 @@ class MetaPublisher(AdPublisher):
                 break
             page = self._get(f"{campaign_external_id}/insights", {**params, "after": after})
         return out
+    def spend_this_month(self, campaign_external_id: str) -> float:
+        """Campaign spend this month INCLUDING today (``date_preset=this_month``;
+        ``last_7d`` excludes today). Read scope ads_read."""
+        self._require_credentials("access_token")
+        rows = self._get(f"{campaign_external_id}/insights",
+                         {"fields": "spend", "date_preset": "this_month"}).get("data") or []
+        return round(sum(float(r.get("spend") or 0) for r in rows), 2)
 
 
 def _conversions(d: dict) -> tuple:

@@ -37,3 +37,4 @@ def test_restricted_member_cannot_pull_other_clients_brands(env):
     assert rows["Bolt"]["brands"] == ["bolt-bikes"] and rows["Acme"]["brands"] == ["acme-shoes"]
     # inside its own client it can still work
     assert mem.put(f"/agency/clients/{acme['id']}", json={"notes": "ok"}).status_code == 200
+

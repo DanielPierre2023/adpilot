@@ -133,19 +133,28 @@ def check_launch(account_id: Optional[str], daily_budget: float, currency: str) 
 
 
 def month_spend(account_id: Optional[str]) -> dict:
-    """Spend this calendar month per currency, from the ingested insights."""
+    """Spend this calendar month per currency.
+
+    Per campaign it takes the larger of the month-to-date spend Meta reported at the
+    last sync (``monthSpend``, includes today) and the sum of the campaign's daily
+    spend (``spendDays``), so it never depends on how many per-ad insight rows exist.
+    Months are UTC; Meta reports in the ad account's time zone."""
     from datetime import datetime, timezone
+
+    from . import launch
 
     month = datetime.now(timezone.utc).strftime("%Y-%m")
     out: dict = {}
     try:
-        rows = _store().list_records("ad_insights", _aid(account_id), limit=1000)
+        camps = launch.list_campaigns(account_id)
     except Exception:
-        rows = []
-    for r in rows:
-        if str(r.get("date") or "").startswith(month):
-            cur = str(r.get("currency") or "")
-            out[cur] = round(out.get(cur, 0.0) + float(r.get("spend") or 0), 2)
+        camps = []
+    for c in camps:
+        days = sum(float(v or 0) for d, v in (c.get("spendDays") or {}).items() if str(d).startswith(month))
+        ms = c.get("monthSpend") or {}
+        mtd = float(ms.get("spend") or 0) if ms.get("month") == month else 0.0
+        cur = str(c.get("currency") or "")
+        out[cur] = round(out.get(cur, 0.0) + max(days, mtd), 2)
     return out
 
 

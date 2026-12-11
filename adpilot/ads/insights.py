@@ -24,6 +24,7 @@ from .. import jobs
 INSIGHTS = "ad_insights"
 JOB = "ads.insights.sync"
 SYNC_EVERY_S = 6 * 3600
+SYNC_ACTIVE_S = 3600          # while a campaign is active (the monthly cap is checked each sync)
 log = logging.getLogger("adpilot.ads.insights")
 
 
@@ -109,6 +110,21 @@ def sync_campaign(account_id: Optional[str], rec: dict, settings: dict) -> dict:
             "currency": rec.get("currency") or "", "brand": rec.get("brand") or "",
             "clientId": rec.get("clientId") or "", "platform": rec.get("platform") or ""}, aid)
     rec = dict(rec)
+    # spend per day on the campaign record (bounded: this and last month), and the
+    # month-to-date spend from Meta (includes today): the monthly cap reads these
+    month = time.strftime("%Y-%m", time.gmtime())
+    prev = time.strftime("%Y-%m", time.gmtime(time.time() - 32 * 86400))
+    days = {d: v for d, v in (rec.get("spendDays") or {}).items() if str(d)[:7] in (month, prev)}
+    per_day: dict = {}
+    for r in daily:
+        if r.get("date"):
+            per_day[r["date"]] = round(per_day.get(r["date"], 0.0) + float(r.get("spend") or 0), 2)
+    days.update({d: v for d, v in per_day.items() if d[:7] in (month, prev)})
+    rec["spendDays"] = days
+    try:
+        rec["monthSpend"] = {"month": month, "spend": float(pub.spend_this_month(rec["externalId"]))}
+    except Exception as e:      # keep the previous value; the daily rows still count
+        log.warning("month-to-date spend unavailable for %s: %s", rec["id"], str(e)[:200])
     ads = []
     for a in rec.get("ads") or []:
         a = dict(a)
@@ -181,8 +197,11 @@ def _job(ctx: jobs.JobContext) -> dict:
     from . import launch
 
     out = sync_account(ctx.account_id)
-    if any(r.get("status") in ("active", "paused") for r in launch.list_campaigns(ctx.account_id)):
-        schedule(ctx.account_id, delay_s=SYNC_EVERY_S)       # keep syncing while campaigns exist
+    camps = launch.list_campaigns(ctx.account_id)
+    if any(r.get("status") in ("active", "paused") for r in camps):
+        # keep syncing while campaigns exist; hourly while any spends (monthly cap)
+        live = any(r.get("status") == "active" for r in camps)
+        schedule(ctx.account_id, delay_s=SYNC_ACTIVE_S if live else SYNC_EVERY_S)
     return out
 
 
