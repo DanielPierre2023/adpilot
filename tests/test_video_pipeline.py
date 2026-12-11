@@ -633,3 +633,27 @@ def test_brand_logo_url_is_used_on_the_spot_through_netguard(monkeypatch, tmp_pa
     assert kit.logo_image() is not None and kit.logo_image().size == (40, 20)
     monkeypatch.setattr(compose, "_load_logo", lambda url, px: None)
     assert pl._brand_kit({"brand": "demo"}, {}, "house").logo_png is None
+
+
+def test_a_provider_whose_status_polls_keep_failing_is_abandoned(env, monkeypatch):
+    """Polls that keep erroring (5xx) no longer hold the render for the whole wait
+    budget: after MAX_POLL_ERRORS the shot falls back (unbilled) and the spot finishes."""
+    from adpilot.video import pipeline as pl
+
+    monkeypatch.setattr(pl, "MAX_POLL_ERRORS", 3)
+    fal = env["fal"]
+
+    def flaky(method, url, *, headers, json_body=None, timeout=60):
+        if method == "GET":
+            return 502, "bad gateway"
+        return fal(method, url, headers=headers, json_body=json_body, timeout=timeout)
+
+    monkeypatch.setattr(env["vr"], "_http", flaky)
+    e, aid = env["e"], env["aid"]
+    before = e.available(aid)
+    out = _create(env)
+    _drain(env, max_ticks=12)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["credits_used"] == 0 and job["result"]["degraded_scenes"]
+    assert e.available(aid) == before

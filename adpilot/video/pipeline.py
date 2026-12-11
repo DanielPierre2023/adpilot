@@ -53,6 +53,7 @@ META = "video_meta"
 JOB_KIND = "video.render"
 POLL_S = 10.0
 MAX_PROVIDER_TRIES = 3
+MAX_POLL_ERRORS = 30                 # consecutive failed polls before a provider is given up
 BLOCK = 15
 
 
@@ -280,11 +281,16 @@ def _advance_shots(rec: dict, acct: dict, aid: str) -> bool:
                 res = p.poll(sub, key)
             except vr.ProviderRejected as e:
                 res = vr.PollResult("failed", error=str(e))
-            except Exception as e:                      # transient: poll again next tick
+            except Exception as e:                      # transient: poll again next tick ...
                 _log.warning("poll failed for render %s: %s", rec["id"], type(e).__name__)
-                waiting = True
-                continue
+                shot["pollErrors"] = int(shot.get("pollErrors") or 0) + 1
+                if shot["pollErrors"] < MAX_POLL_ERRORS:
+                    waiting = True
+                    continue
+                # ... but a provider that keeps erroring is abandoned for the next one
+                res = vr.PollResult("failed", error=f"{sub.provider}: polling kept failing ({type(e).__name__})")
             if res.state == "pending":
+                shot["pollErrors"] = 0
                 waiting = True
                 continue
             if res.state == "done":
@@ -296,7 +302,7 @@ def _advance_shots(rec: dict, acct: dict, aid: str) -> bool:
                     res = vr.PollResult("failed", error=f"download: {type(e).__name__}: {str(e)[:150]}")
             shot["tries"].append(sub.provider)
             shot["error"] = res.error[:300]
-            shot["status"], shot["sub"] = "pending", None
+            shot["status"], shot["sub"], shot["pollErrors"] = "pending", None, 0
         # pending: (re)submit to the next provider that has not failed this shot
         if len(shot["tries"]) >= MAX_PROVIDER_TRIES:
             shot["status"] = "degraded"
