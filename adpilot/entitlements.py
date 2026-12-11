@@ -401,6 +401,8 @@ def reserve(account_id: Optional[str], kind: str, units: int = 1, *, byo: bool =
                           "to generate video spots.")
     if byo and not p["byo"]:
         raise NotEntitled(f"Using your own API keys isn't available on the {p['name']} plan.")
+    if p.get("credits_one_time") and units:
+        _require_verified_email(aid)
     credits = credits_for(kind, units, quality=quality, duration_s=duration_s)
     rid = _idem_rid("r", idempotency_key) if idempotency_key else secrets.token_hex(12)
     s = _store()
@@ -818,3 +820,58 @@ def consume_unchecked(account_id: Optional[str], credits: int, *, note: str = ""
                 pass
     s.add_counter(BAL, BAL_RID, "used", credits, aid)
     _ledger(aid, "consume", "credits", -credits, note=note or "metered")
+
+
+# --------------------------------------------------------------------------- #
+# Free-plan abuse control and mid-period plan switches (billing track)
+# --------------------------------------------------------------------------- #
+def _require_verified_email(aid: str) -> None:
+    """Free-plan generation on the house keys needs a verified owner email
+    (BIL-19). Paid plans are verified by their payment method."""
+    from . import email_verify
+
+    if not email_verify.required():
+        return
+    try:
+        ok = email_verify.is_verified(aid)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    if not ok:
+        raise NotEntitled("Verify your email address to start generating — we sent you a code "
+                          "(Billing → Verify email).", status_code=403, code="email_unverified")
+
+
+def switch_plan(account_id: Optional[str], plan_name: str, *, ref: str = "", actor: str = "stripe") -> dict:
+    """A plan change inside the current billing period (a Stripe upgrade or downgrade
+    applied immediately, prorated by Stripe). The period dates stay; the included
+    credits, included publishes and BYO cap move by the difference between the two
+    plans' allowances (never below 0), so an upgrade adds the extra allowance and a
+    downgrade removes it. Purchased balances are untouched. Idempotent per ``ref``."""
+    from . import accounts
+
+    aid = _norm(account_id)
+    new_key = canonical_plan(plan_name)
+    s = _store()
+    rid = _idem_rid("s", ref) if ref else None
+    if rid and s.get_record(LEDGER, rid, aid):
+        return s.get_record(BAL, PERIOD_RID, aid) or {}
+    old_key = plan_of(aid)
+    old, new = PLANS[old_key], PLANS[new_key]
+    _ensure(aid)
+    accounts.set_plan(aid, new_key, _from_entitlements=True)
+    c = _counters(aid)
+    deltas = {}
+    for fld, key in (("includedRemaining", "credits"), ("publishesIncludedRemaining", "publishes"),
+                     ("byoRemaining", "byo_gen_cap")):
+        if old[key] < 0 or new[key] < 0:
+            continue
+        d = new[key] - old[key]
+        if d:
+            s.set_counter(BAL, BAL_RID, fld, max(0, int(c.get(fld, 0) or 0) + d), aid)
+            deltas[fld] = d
+    per = s.get_record(BAL, PERIOD_RID, aid) or {}
+    per = s.put_record(BAL, PERIOD_RID, {"plan": new_key, "periodStart": per.get("periodStart"),
+                                          "periodEnd": per.get("periodEnd")}, aid)
+    _ledger(aid, "plan_switch", "credits", deltas.get("includedRemaining", 0), ref=ref, actor=actor,
+            note=f"{old_key} -> {new_key} mid-period", rid=rid)
+    return per

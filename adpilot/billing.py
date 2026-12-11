@@ -17,7 +17,7 @@ Verified cost basis (Dec 2026, so margins are real, not guessed):
    before then — expected to be priced similarly. FX: $1 = €0.92.)
 
 Margins (gross, share of revenue): ``sell = cost / (1 - margin)``.
-  * plans          — at least 50% after VAT (the allowance is sized to hold it)
+  * plans          — at least 50% of the net price (the allowance is sized to hold it)
   * top-up credits — 70%
 
 All functions are pure (no store, no I/O); metering is in entitlements.py.
@@ -29,9 +29,9 @@ COST_PER_CREDIT_EUR = 0.046      # our cost for 1 credit = 1 GPT Image 2 image
 USD_TO_EUR = 0.92
 
 # --- margins / tax ------------------------------------------------------ #
-MARGIN_PLAN = 0.50               # floor margin on plans (after VAT)
+MARGIN_PLAN = 0.50               # floor margin on plans (share of the net price)
 MARGIN_CREDITS = 0.70            # margin on purchased top-up credits
-VAT = 0.19                       # DE VAT, for the gross sticker price
+# No VAT here: prices are net and Stripe Tax computes VAT per buyer at checkout (BIL-17).
 
 # house default engines (an account may override with its own key)
 DEFAULT_IMAGE_ENGINE = "openai"  # GPT Image 2
@@ -73,10 +73,6 @@ def topup_price_eur(credits: int) -> float:
 
 
 # --- plan pricing / margin ---------------------------------------------- #
-def plan_gross_eur(net_eur: float) -> float:
-    return round(net_eur * (1 + VAT), 2)
-
-
 def plan_margin(plan_key: str) -> float:
     """Gross margin on a plan at FULL credit consumption (our worst case). Unlimited,
     free and custom-priced plans return 0.0 (not meaningful)."""
@@ -97,7 +93,6 @@ def plans() -> list[dict]:
         out.append({
             "plan": key, "name": p["name"],
             "price_net_eur": net,
-            "price_gross_eur": plan_gross_eur(net) if net is not None else None,
             "price_annual_month_eur": p.get("price_annual_month_eur"),
             "credits": p["credits"],
             "credits_one_time": bool(p.get("credits_one_time")),

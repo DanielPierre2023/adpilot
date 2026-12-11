@@ -262,6 +262,31 @@ def set_admin_hold(aid: str, hold: bool) -> dict:
     return _apply(aid, lambda rec: rec.__setitem__("adminHold", bool(hold)))
 
 
+BILLING_STATUSES = ("active", "trialing", "trial", "past_due", "canceled")
+
+
+def set_billing_status(aid: str, status: str) -> dict:
+    """The payment provider's view of the subscription (Stripe webhook). Unlike
+    set_status it never touches the admin hold, and it is a no-op when nothing changes.
+    "past_due" keeps the first pastDueSince so the grace period isn't restarted."""
+    status = (status or "").strip().lower()
+    if status not in BILLING_STATUSES:
+        raise ValueError(f"unknown billing status {status!r}")
+
+    def _m(rec: dict) -> None:
+        if status == "past_due":
+            if rec.get("status") != "past_due" or not rec.get("pastDueSince"):
+                rec["pastDueSince"] = _now_iso()
+        else:
+            rec["pastDueSince"] = None
+        rec["status"] = status
+
+    cur = _read_account(aid)
+    if cur and cur.get("status") == status and (status == "past_due") == bool(cur.get("pastDueSince")):
+        return cur
+    return _apply(aid, _m)
+
+
 ACTIVE_STATUSES = ("active", "trialing", "trial")
 
 

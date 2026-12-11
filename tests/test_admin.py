@@ -63,8 +63,9 @@ def test_overview_shape(monkeypatch, tmp_path):
     assert c.post(f"/admin/api/accounts/{aid}/plan", json={"plan": "growth"}).status_code == 200
     ov = c.get("/admin/api/overview").json()
     assert "users" in ov and "accounts" in ov and "revenue" in ov and "bugs" in ov
-    # "growth" is the old name of Business (€79 net) -> MRR reflects it
-    assert ov["revenue"]["mrr_eur"] == 79.0
+    # MRR comes from Stripe subscription data, never from plan labels: an admin plan
+    # override ("growth" = old name of Business) is not revenue.
+    assert ov["revenue"]["mrr_eur"] == 0.0 and ov["revenue"]["mrr_source"] == "stripe"
     assert ov["accounts"]["by_plan"].get("business") == 1
 
 
