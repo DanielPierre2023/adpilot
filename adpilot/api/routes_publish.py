@@ -1,0 +1,751 @@
+"""Publishing routes: post now / schedule, the content calendar, destinations
+(connected Pages and Instagram accounts), the cron runner, and Meta's app-review
+callbacks.
+
+| Route | Who | What |
+| --- | --- | --- |
+| ``POST /publish`` | campaigns.manage | Validate, queue one post per destination, send "now" posts at once |
+| ``POST /publish/preview`` | campaigns.manage | Same validation, nothing queued: per-destination issues + payload |
+| ``GET /publish/posts`` | viewer | Calendar: ``?brand=&status=&start=&end=`` |
+| ``GET /publish/posts/{id}`` | viewer | One post |
+| ``PATCH /publish/posts/{id}`` | campaigns.manage | Edit caption / reschedule (drag in the calendar) |
+| ``DELETE /publish/posts/{id}`` | campaigns.manage | Cancel; deletes the remote post where the network allows |
+| ``POST /publish/posts/{id}/retry`` | campaigns.manage | Re-queue a failed post and send it |
+| ``GET /publish/destinations`` | viewer | Connections usable for ``?brand=``, last-used first |
+| ``GET /publish/specs`` | viewer | Caption / media limits per network |
+| ``GET /publish/status`` | viewer | Scheduler, media origin and Meta app readiness, publishes left |
+| ``GET /publish/connections`` | viewer | Every connected account with health |
+| ``PUT /publish/connections/{cid}`` | owner | Map an account to brands |
+| ``DELETE /publish/connections/{cid}`` | owner | Disconnect one account |
+| ``POST /publish/connections/{cid}/check`` | owner | Re-check the token now |
+| ``POST /publish/run-due`` | cron secret | The scheduler runner (public path, fails closed) |
+| ``POST /meta/deauthorize`` | Meta signed_request | Forget tokens of a user who removed the app |
+| ``POST /meta/data-deletion`` | Meta signed_request | Delete that user's connections; returns a status URL + code |
+| ``GET /meta/data-deletion/status`` | public | Deletion status page for a confirmation code |
+| ``GET /privacy``, ``GET /terms`` | public | Legal pages Meta App Review links to |
+
+Every publish consumes the plan's publish meter (``entitlements``) when it goes
+out, whoever's keys made the media (R5). Media must be the account's own
+(``gallery.can_access``) or an https URL; own media reaches the network only as a
+signed, expiring URL.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+import secrets
+import time
+from pathlib import Path
+from typing import Annotated, Literal, Optional
+
+from fastapi import Body, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+from ..publish import connections as _conn
+from ..publish import scheduler as _sched
+from ..publish import specs as _specs
+from ..publish.media import MediaError, MediaRef, authorize, inspect, parse
+from .deps import (current_account_id, current_user, new_router, optional_user, register_public_path,
+                   require_perm, require_role)
+
+_log = logging.getLogger("adpilot.publish.routes")
+router = new_router(tags=["publish"])
+for _p in ("/publish/run-due", "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status",
+           "/privacy", "/terms"):
+    register_public_path(_p)
+
+PREFS = "publish_prefs"
+DELETIONS = "meta_deletions"
+SYNC_BUDGET_S = 25.0
+SYNC_POLL_S = 15.0
+RUN_BUDGET_S = 25.0
+_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
+_HERE = Path(__file__).parent
+
+
+# --------------------------------------------------------------------------- #
+# Request models
+# --------------------------------------------------------------------------- #
+class MediaIn(BaseModel):
+    type: Optional[Literal["image", "video"]] = None
+    url: str = Field(max_length=2048)
+    alt: str = Field("", max_length=1000)
+
+
+class PublishIn(BaseModel):
+    brand: str = Field(max_length=120)
+    caption: str = Field("", max_length=70000)
+    captions: dict[str, Annotated[str, Field(max_length=70000)]] = Field(
+        default_factory=dict, max_length=60)                    # per connection id or network
+    link: Optional[str] = Field(None, max_length=2048)
+    image: Optional[str] = Field(None, max_length=2048)         # legacy single image
+    video: Optional[str] = Field(None, max_length=2048)
+    media: list[MediaIn] = Field(default_factory=list, max_length=20)
+    format: Literal["post", "carousel", "reel", "story"] = "post"
+    platform: Optional[str] = Field(None, max_length=32)        # legacy: primary connection
+    destinations: list[str] = Field(default_factory=list, max_length=50)
+    scheduled_for: Optional[str] = Field(None, max_length=64)
+    timezone: Optional[str] = Field(None, max_length=64)
+    idempotency_key: Optional[str] = Field(None, max_length=80)
+    dry_run: bool = False
+    sync: bool = True
+
+
+class PostPatch(BaseModel):
+    caption: Optional[str] = Field(None, max_length=70000)
+    scheduled_for: Optional[str] = Field(None, max_length=64)
+    timezone: Optional[str] = Field(None, max_length=64)
+
+
+class ConnectionPatch(BaseModel):
+    brands: Optional[list[str]] = Field(None, max_length=200)
+    primary: Optional[bool] = None
+
+
+# --------------------------------------------------------------------------- #
+# Helpers
+# --------------------------------------------------------------------------- #
+def _bad(status: int, detail: str, code: str = "", **extra) -> HTTPException:
+    body = {"detail": detail, "code": code, **extra} if (code or extra) else detail
+    return HTTPException(status, body, headers={"X-AdPilot-Code": code} if code else None)
+
+
+def _check_link(link: Optional[str]) -> Optional[str]:
+    if not link:
+        return None
+    from urllib.parse import urlparse
+
+    u = urlparse(link.strip())
+    if u.scheme not in ("http", "https") or not u.hostname or u.username or u.password:
+        raise _bad(400, "link must be an http(s) URL", "bad_link")
+    return link.strip()
+
+
+def _brands(aid: str) -> dict:
+    from ..config import load_brands
+
+    return load_brands()
+
+
+def _pref_rid(brand: str) -> str:
+    return ("b." + re.sub(r"[^A-Za-z0-9_.:-]", "_", brand or ""))[:128]
+
+
+def _get_prefs(brand: str, aid: str) -> dict:
+    from ..store import get_store
+
+    try:
+        return get_store().get_record(PREFS, _pref_rid(brand), aid) or {}
+    except Exception:
+        return {}
+
+
+def _save_prefs(brand: str, aid: str, destinations: list[str], tz: Optional[str]) -> None:
+    from ..store import get_store
+
+    try:
+        prev = _get_prefs(brand, aid)
+        get_store().put_record(PREFS, _pref_rid(brand), {
+            "destinations": destinations[:50], "timezone": tz or prev.get("timezone")}, aid)
+    except Exception as e:
+        _log.warning("could not save publish prefs: %s", type(e).__name__)
+
+
+def _media(req: PublishIn, aid: str) -> list[MediaRef]:
+    raw: list = [m.model_dump() for m in req.media]
+    if not raw and req.image:
+        raw.append({"url": req.image, "type": "image"})
+    if not raw and req.video:
+        raw.append({"url": req.video, "type": "video"})
+    out = []
+    for m in raw:
+        try:
+            ref = parse(m)
+            authorize(ref, aid)
+        except MediaError as e:
+            raise _bad(400, str(e), "bad_media")
+        out.append(inspect(ref))
+    return out
+
+
+def _resolve_destinations(req: PublishIn, aid: str) -> list[dict]:
+    if req.destinations:
+        out = []
+        for cid in dict.fromkeys(req.destinations):
+            c = _conn.get_by_id(cid, aid)
+            if not c:
+                raise _bad(404, f"unknown destination {cid!r}", "unknown_destination")
+            brands = c.get("brands") or []
+            if brands and req.brand not in brands:
+                raise _bad(400, f"{c.get('name') or cid} is not mapped to this brand", "destination_brand")
+            out.append(c)
+        return out
+    if req.platform:
+        plat = _conn._norm(req.platform)
+        if plat == "facebook":
+            plat = "meta"
+        if plat not in _conn.PLATFORMS:
+            raise _bad(400, f"unknown platform '{req.platform}'", "unknown_platform")
+        c = _conn.get_connection(plat, aid)
+        if not c or not c.get("token"):
+            raise _bad(409, f"connect {plat} before publishing to it", "needs_connect", platform=plat)
+        return [c]
+    last = [c for c in (_conn.get_by_id(x, aid) for x in _get_prefs(req.brand, aid).get("destinations") or [])
+            if c]
+    if not last:
+        raise _bad(400, "choose at least one destination", "no_destination")
+    return last
+
+
+def _caption_for(req: PublishIn, c: dict) -> str:
+    return req.captions.get(c.get("id") or "") or req.captions.get(c.get("platform") or "") or req.caption
+
+
+def _plan(req: PublishIn, aid: str) -> tuple[list[dict], list[MediaRef], Optional[str], Optional[str]]:
+    if req.brand not in _brands(aid):
+        raise HTTPException(404, f"unknown brand '{req.brand}'")
+    link = _check_link(req.link)
+    try:
+        sf = _sched.parse_schedule(req.scheduled_for)
+        tz = _sched.check_timezone(req.timezone)
+    except _sched.ScheduleError as e:
+        raise _bad(400, str(e), "bad_schedule")
+    media = _media(req, aid)
+    dests = _resolve_destinations(req, aid)
+    plan = []
+    for c in dests:
+        net = c.get("platform") or ""
+        cap = _caption_for(req, c)
+        issues = _specs.validate(net, req.format, cap, media, link=link)
+        if not c.get("token"):
+            issues.append({"level": "error", "code": "needs_connect", "message": "connect this account first"})
+        elif c.get("status") == "needs_reconnect":
+            issues.append({"level": "error", "code": "needs_reconnect",
+                           "message": "reconnect this account (its permission expired or was removed)"})
+        plan.append({"connection": _conn.public(c), "network": net,
+                     "format": _specs.resolve_format(net, req.format, media), "caption": cap,
+                     "issues": issues,
+                     "native_schedule": bool(sf) and net == "meta" and _sched.native_enabled()})
+    return plan, media, sf, link
+
+
+def _post_view(p: Optional[dict]) -> Optional[dict]:
+    if not p:
+        return None
+    return {k: v for k, v in p.items() if k not in ("claims", "lease_until", "publish_taken", "ig_children")}
+
+
+def _connector_for(post: dict):
+    from ..publish import base
+
+    return base.get("meta" if post.get("platform") in ("meta", "facebook") else (post.get("platform") or ""))
+
+
+# --------------------------------------------------------------------------- #
+# Publish
+# --------------------------------------------------------------------------- #
+@router.post("/publish/preview")
+def publish_preview(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
+                    aid=Depends(current_account_id)):
+    plan, media, sf, _link = _plan(req, aid)
+    ok = not any(_specs.errors(d["issues"]) for d in plan)
+    return {"ok": ok, "scheduled_for": sf, "media": [m.to_dict() for m in media], "destinations": plan}
+
+
+@router.post("/publish")
+def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
+            user=Depends(current_user), aid=Depends(current_account_id)):
+    from .. import entitlements as _ent
+
+    if req.idempotency_key and not _KEY_RE.match(req.idempotency_key):
+        raise _bad(400, "idempotency_key may use letters, digits and _.:- only", "bad_key")
+    plan, media, sf, link = _plan(req, aid)
+    if req.dry_run:
+        return {"ok": not any(_specs.errors(d["issues"]) for d in plan), "dry_run": True,
+                "scheduled_for": sf, "destinations": plan}
+    blocking = [d for d in plan if _specs.errors(d["issues"])]
+    if blocking:
+        raise HTTPException(422, {"detail": "; ".join(f"{d['connection'].get('name') or d['network']}: "
+                                                      + _specs.errors(d["issues"])[0]["message"]
+                                                      for d in blocking),
+                                  "code": "invalid_post", "destinations": plan})
+    try:                               # early 402 when the plan's publishes are used up
+        _ent.check_publish(aid, 1 if sf else len(plan))
+    except _ent.EntitlementError as e:
+        raise _ent.http_error(e) from None
+    group = "g" + secrets.token_hex(8)
+    posts = []
+    for d in plan:
+        c = d["connection"]
+        try:
+            posts.append(_sched.enqueue(
+                req.brand, d["network"], d["caption"], link=link, scheduled_for=sf,
+                media=[m.to_dict() for m in media], fmt=d["format"], connection_id=c["id"],
+                target=c.get("target"), target_name=c.get("name") or c.get("username"),
+                timezone_name=req.timezone, group_id=group, account_id=aid,
+                idempotency_key=req.idempotency_key, created_by=(user or {}).get("id")))
+        except _sched.ScheduleError as e:
+            raise _bad(400, str(e), "bad_schedule")
+    _save_prefs(req.brand, aid, [d["connection"]["id"] for d in plan], req.timezone)
+    if req.sync:                        # "now" posts go out in this request; the cron is the fallback
+        end = time.time() + SYNC_BUDGET_S
+        for i, p in enumerate(posts):
+            if time.time() >= end:
+                break
+            if _sched.is_due(p):
+                try:
+                    out = _sched.process_post(p, poll_budget_s=SYNC_POLL_S)
+                except Exception as e:
+                    _log.warning("inline publish of %s failed: %s", p.get("id"), type(e).__name__)
+                    out = None
+                if out:
+                    posts[i] = out
+    return {"group_id": group, "posts": [_post_view(p) for p in posts]}
+
+
+@router.get("/publish/posts")
+def publish_posts(brand: Optional[str] = None, status: Optional[str] = None, start: Optional[str] = None,
+                  end: Optional[str] = None, _r=Depends(require_role("viewer")),
+                  aid=Depends(current_account_id)):
+    if status and status not in _sched.STATUSES:
+        raise HTTPException(400, "unknown status")
+    rows = _sched.list_posts(brand=brand, status=status, account_id=aid, start=start, end=end)
+    return {"posts": [_post_view(p) for p in rows]}
+
+
+@router.get("/publish/posts/{pid}")
+def publish_post_get(pid: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    p = _sched.get_post(pid, aid)
+    if not p:
+        raise HTTPException(404, "unknown post")
+    return _post_view(p)
+
+
+def _cancel_remote(p: dict, aid: str, force: bool = False) -> dict:
+    """Delete or unschedule the post on the network. Returns {remote_deleted, note}."""
+    from ..publish import base, graph
+
+    if not p.get("remote_id") or p.get("status") not in ("posted", "scheduled_remote"):
+        return {"remote_deleted": None}
+    conn = _conn.get_by_id(p.get("connection_id") or "", aid) or \
+        _conn.get_connection(p.get("platform") or "", aid)
+    c = _connector_for(p)
+    if not conn or not conn.get("token") or c is None:
+        if force:
+            return {"remote_deleted": False, "note": "the account is no longer connected"}
+        raise _bad(409, "reconnect this account to delete the post on the network "
+                        "(or delete it here only with ?force=true)", "needs_reconnect")
+    try:
+        c.delete(base.Target(id=str(conn.get("target"))), conn["token"], str(p["remote_id"]))
+    except base.NotSupported as e:
+        return {"remote_deleted": False, "note": str(e)}
+    except (graph.GraphError, base.ConnectorError) as e:
+        if force:
+            return {"remote_deleted": False, "note": str(e)[:200]}
+        raise _bad(502, f"the network refused to delete it: {str(e)[:200]}", "remote_delete_failed")
+    if p.get("status") == "scheduled_remote" and p.get("publish_taken"):
+        from .. import entitlements as _ent
+
+        try:
+            _ent.refund_publish(aid, p["publish_taken"], ref=f"post:{p['id']}:cancel")
+        except Exception as e:
+            _log.error("refund on cancel failed for %s: %s", p.get("id"), type(e).__name__)
+    return {"remote_deleted": True}
+
+
+@router.delete("/publish/posts/{pid}")
+def publish_delete(pid: str, force: bool = False, _p=Depends(require_perm("campaigns.manage")),
+                   aid=Depends(current_account_id)):
+    p = _sched.get_post(pid, aid)
+    if not p:
+        raise HTTPException(404, "unknown post")
+    if p.get("status") == "publishing":
+        raise _bad(409, "this post is being published right now; try again in a minute", "busy")
+    remote = _cancel_remote(p, aid, force=force)
+    if not _sched.delete_post(pid, aid):
+        raise HTTPException(404, "unknown post")
+    return {"ok": True, "id": pid, **remote}
+
+
+@router.patch("/publish/posts/{pid}")
+def publish_patch(pid: str, body: PostPatch, _p=Depends(require_perm("campaigns.manage")),
+                  aid=Depends(current_account_id)):
+    p = _sched.get_post(pid, aid)
+    if not p:
+        raise HTTPException(404, "unknown post")
+    editable = _sched.QUEUED + ("scheduled_remote", "failed", "needs_reconnect")
+    if p.get("status") not in editable:
+        raise _bad(409, f"a {p.get('status')} post can't be edited", "not_editable")
+    changes: dict = {}
+    if body.caption is not None:
+        from ..publish.publishers import media_of
+
+        errs = _specs.errors(_specs.validate(p.get("platform") or "", p.get("format"), body.caption,
+                                             media_of(p), link=p.get("link")))
+        if errs:
+            raise _bad(422, errs[0]["message"], "invalid_post")
+        changes["caption"] = body.caption
+    if body.timezone is not None:
+        try:
+            changes["timezone"] = _sched.check_timezone(body.timezone)
+        except _sched.ScheduleError as e:
+            raise _bad(400, str(e), "bad_schedule")
+    if body.scheduled_for is not None:
+        try:
+            sf = _sched.parse_schedule(body.scheduled_for)
+        except _sched.ScheduleError as e:
+            raise _bad(400, str(e), "bad_schedule")
+        if sf is None:
+            raise _bad(400, "pick a time in the future (or use retry to post now)", "bad_schedule")
+        changes.update(scheduled_for=sf, native_failed=False, next_attempt_at=0)
+        if p.get("status") in ("pending", "scheduled", "retrying"):
+            changes["status"] = "scheduled"
+    if not changes:
+        return _post_view(p)
+    if p.get("status") == "scheduled_remote":        # Facebook holds it: take it back first
+        _cancel_remote(p, aid)
+        changes.update(status="scheduled", remote_id=None, permalink=None, native=False,
+                       publish_taken=None, attempts=0)
+    out = _sched.save_post({**p, **changes})
+    if out.get("status") == "scheduled" and _sched.is_due(out):
+        try:
+            out = _sched.process_post(out) or out       # re-hand to Facebook's scheduler
+        except Exception as e:
+            _log.warning("reschedule handoff failed for %s: %s", pid, type(e).__name__)
+    return _post_view(out)
+
+
+@router.post("/publish/posts/{pid}/retry")
+def publish_retry(pid: str, _p=Depends(require_perm("campaigns.manage")), aid=Depends(current_account_id)):
+    p = _sched.get_post(pid, aid)
+    if not p:
+        raise HTTPException(404, "unknown post")
+    if p.get("status") not in ("failed", "needs_reconnect", "retrying"):
+        raise _bad(409, f"a {p.get('status')} post can't be retried", "not_retryable")
+    p = _sched.reset_for_retry(p)
+    if _sched.is_due(p):
+        try:
+            p = _sched.process_post(p, poll_budget_s=SYNC_POLL_S) or p
+        except Exception as e:
+            _log.warning("retry of %s failed: %s", pid, type(e).__name__)
+    return _post_view(p)
+
+
+# --------------------------------------------------------------------------- #
+# Destinations, specs, status
+# --------------------------------------------------------------------------- #
+def _dest_view(c: dict) -> dict:
+    from ..publish import base
+
+    pub = _conn.public(c) or {}
+    conn = base.get(c.get("platform") or "")
+    pub["network_label"] = _specs.spec(c.get("platform") or "").get("label")
+    pub["supports"] = conn.describe()["supports"] if conn else {}
+    pub["usable"] = bool(c.get("token")) and c.get("status") != "needs_reconnect"
+    return pub
+
+
+@router.get("/publish/destinations")
+def publish_destinations(brand: Optional[str] = None, _r=Depends(require_role("viewer")),
+                         aid=Depends(current_account_id)):
+    prefs = _get_prefs(brand, aid) if brand else {}
+    last = list(prefs.get("destinations") or [])
+    rows = [_dest_view(c) for c in _conn.for_brand(brand, aid)]
+    for r in rows:
+        r["last_used"] = r["id"] in last
+    rows.sort(key=lambda r: (not r["last_used"], r.get("platform") or "", r.get("name") or ""))
+    return {"destinations": rows, "last_used": last, "timezone": prefs.get("timezone")}
+
+
+@router.get("/publish/specs")
+def publish_specs(_r=Depends(require_role("viewer"))):
+    return {"networks": _specs.public_specs(), "formats": list(_specs.FORMATS)}
+
+
+@router.get("/publish/status")
+def publish_status(_r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from .. import entitlements as _ent, media_urls
+    from ..publish import base
+
+    meta = base.get("meta")
+    try:
+        pubs = _ent.snapshot(aid).get("publishes")
+    except Exception:
+        pubs = None
+    return {"scheduler_configured": bool(os.environ.get("ADPILOT_CRON_SECRET", "").strip()),
+            "public_origin_configured": bool(media_urls.public_origin()),
+            "meta_app_configured": bool(meta and meta.is_configured()),
+            "native_facebook_scheduling": _sched.native_enabled(),
+            "publishes": pubs}
+
+
+# --------------------------------------------------------------------------- #
+# Connections (accounts) management
+# --------------------------------------------------------------------------- #
+@router.get("/publish/connections")
+def publish_connections(_r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from ..publish import base
+
+    return {"connections": [_dest_view(c) for c in _conn.list_connections(aid)],
+            "networks": [n.describe() for n in base.all_connectors()]}
+
+
+@router.put("/publish/connections/{cid}")
+def publish_connection_update(cid: str, body: ConnectionPatch, _r=Depends(require_role("owner")),
+                              aid=Depends(current_account_id)):
+    c = _conn.get_by_id(cid, aid)
+    if not c:
+        raise HTTPException(404, "unknown connection")
+    changes: dict = {}
+    if body.brands is not None:
+        known = _brands(aid)
+        bad = [b for b in body.brands if b not in known]
+        if bad:
+            raise _bad(400, f"unknown brand {bad[0]!r}", "unknown_brand")
+        changes["brands"] = list(dict.fromkeys(body.brands))
+    if body.primary:
+        for other in _conn.list_connections(aid, c.get("platform")):
+            if other.get("id") != cid and other.get("primary"):
+                _conn.update_connection(other["id"], {"primary": False}, aid)
+        changes["primary"] = True
+    return _dest_view(_conn.update_connection(cid, changes, aid) or c)
+
+
+@router.delete("/publish/connections/{cid}")
+def publish_connection_delete(cid: str, _r=Depends(require_role("owner")), aid=Depends(current_account_id)):
+    if not _conn.get_by_id(cid, aid) or not _conn.delete_by_id(cid, aid):
+        raise HTTPException(404, "unknown connection")
+    return {"ok": True, "id": cid}
+
+
+def check_connection(c: dict, aid: str) -> dict:
+    """Re-validate a Meta connection's token (debug_token) and record its health."""
+    from ..publish import base, graph
+
+    meta = base.get("meta")
+    if c.get("platform") not in ("meta", "instagram") or meta is None or not hasattr(meta, "inspect"):
+        return _conn.public(c) or {}
+    if not c.get("token"):
+        _conn.mark_status(c["id"], "needs_reconnect", "no token stored", aid)
+        return _conn.public(_conn.get_by_id(c["id"], aid)) or {}
+    try:
+        info = meta.inspect(c["token"])
+    except graph.GraphError as e:
+        if e.kind in ("auth", "permission"):
+            _conn.mark_status(c["id"], "needs_reconnect", str(e), aid)
+        return _conn.public(_conn.get_by_id(c["id"], aid)) or {}
+    except Exception:
+        return _conn.public(c) or {}
+    need = ("pages_manage_posts",) if c.get("platform") == "meta" else ("instagram_content_publish",)
+    missing = [s for s in need if info["scopes"] and s not in info["scopes"]]
+    now = time.time()
+    dax = info.get("data_access_expires_at")
+    exp = info.get("expires_at")
+    if not info["valid"] or missing or (exp and exp < now):
+        status, reason = "needs_reconnect", ("grant: " + ", ".join(missing)) if missing else "the token is no longer valid"
+    elif (dax and dax < now + 7 * 86400) or (exp and exp < now + 7 * 86400):
+        status, reason = "expiring", "reconnect within 7 days to keep publishing"
+    else:
+        status, reason = "connected", ""
+    _conn.update_connection(c["id"], {"status": status, "status_reason": reason, "expires_at": exp,
+                                      "data_access_expires_at": dax, "scopes": info["scopes"] or c.get("scopes"),
+                                      "missing_scopes": missing, "checked_at": _conn._now_iso()}, aid)
+    return _conn.public(_conn.get_by_id(c["id"], aid)) or {}
+
+
+@router.post("/publish/connections/{cid}/check")
+def publish_connection_check(cid: str, _r=Depends(require_role("owner")), aid=Depends(current_account_id)):
+    c = _conn.get_by_id(cid, aid)
+    if not c:
+        raise HTTPException(404, "unknown connection")
+    return check_connection(c, aid)
+
+
+def check_stale_connections(limit: int = 20, max_age_s: float = 24 * 3600) -> int:
+    """Re-check up to ``limit`` Meta connections not checked for ``max_age_s`` (cron)."""
+    from ..store import get_store
+
+    n = 0
+    now = time.time()
+    for plat in ("meta", "instagram"):
+        try:
+            rows = get_store().list_all_records(_conn.COLLECTION, where={"platform": plat}, limit=1000)
+        except Exception:
+            return n
+        for r in rows:
+            if n >= limit:
+                return n
+            from ..publish.scheduler import _parse
+
+            seen = _parse(r.get("checked_at"))
+            if seen and now - seen.timestamp() < max_age_s:
+                continue
+            c = _conn.get_by_id(r["id"], r.get("accountId"))
+            if c:
+                try:
+                    check_connection(c, r.get("accountId") or "default")
+                except Exception:
+                    pass
+                n += 1
+    return n
+
+
+# --------------------------------------------------------------------------- #
+# The cron runner
+# --------------------------------------------------------------------------- #
+@router.post("/publish/run-due")
+def publish_run_due(request: Request, _u=Depends(optional_user)):
+    """Publish every due post. Authenticates with ``X-Cron-Secret`` =
+    ``ADPILOT_CRON_SECRET`` (constant time). Fails closed: 503 when unset."""
+    want = os.environ.get("ADPILOT_CRON_SECRET", "").strip()
+    got = (request.headers.get("x-cron-secret") or "").strip()
+    if not want:
+        raise HTTPException(503, "scheduler disabled: ADPILOT_CRON_SECRET not set")
+    if not got or not hmac.compare_digest(got.encode(), want.encode()):
+        raise HTTPException(401, "bad cron secret")
+    from ..publish.publishers import publish_post
+
+    out = _sched.process_due(publisher=publish_post, deadline=time.time() + RUN_BUDGET_S)
+    try:
+        out["connections_checked"] = check_stale_connections()
+    except Exception as e:
+        _log.warning("connection health check failed: %s", type(e).__name__)
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Meta app-review callbacks
+# --------------------------------------------------------------------------- #
+def _b64url(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def parse_signed_request(signed_request: str, app_secret: str) -> Optional[dict]:
+    """Verify Meta's ``signed_request`` (HMAC-SHA256 over the payload part with the
+    app secret) and return its payload, else None."""
+    if not signed_request or not app_secret or "." not in signed_request or len(signed_request) > 8192:
+        return None
+    sig_b64, payload_b64 = signed_request.split(".", 1)
+    try:
+        sig = _b64url(sig_b64)
+        data = json.loads(_b64url(payload_b64))
+    except Exception:
+        return None
+    want = hmac.new(app_secret.encode(), payload_b64.encode(), hashlib.sha256).digest()
+    if not hmac.compare_digest(sig, want):
+        return None
+    if not isinstance(data, dict) or str(data.get("algorithm", "")).upper() != "HMAC-SHA256":
+        return None
+    return data
+
+
+async def _signed_payload(request: Request) -> dict:
+    from ..publish import oauth
+
+    form = await request.form()
+    sr = str(form.get("signed_request") or "")
+    data = parse_signed_request(sr, oauth.get_config().get("app_secret") or "")
+    if not data or not data.get("user_id"):
+        raise HTTPException(400, "invalid signed_request")
+    return data
+
+
+def _meta_user_connections(uid: str) -> list[dict]:
+    from ..store import get_store
+
+    try:
+        return get_store().list_all_records(_conn.COLLECTION, where={"meta_user_id": str(uid)}, limit=1000)
+    except Exception:
+        return []
+
+
+@router.post("/meta/deauthorize")
+async def meta_deauthorize(request: Request, _u=Depends(optional_user)):
+    """The user removed the app in Facebook: forget their tokens (connections stay,
+    marked needs_reconnect, so scheduled posts surface the problem)."""
+    from ..store import get_store
+
+    data = await _signed_payload(request)
+    n = 0
+    for r in _meta_user_connections(str(data["user_id"])):
+        rec = {k: v for k, v in r.items() if k not in ("token", "refresh_token")}
+        rec.update(status="needs_reconnect", status_reason="the app was removed in Facebook")
+        get_store().put_record(_conn.COLLECTION, r["id"], rec, r.get("accountId"))
+        n += 1
+    _conn.invalidate()
+    return {"ok": True, "connections": n}
+
+
+@router.post("/meta/data-deletion")
+async def meta_data_deletion(request: Request, _u=Depends(optional_user)):
+    """Meta's data-deletion callback: delete every connection of that Facebook user
+    and answer with a status URL and confirmation code (Meta's required format)."""
+    from ..store import get_store
+    from ..store.records import PLATFORM
+    from .. import media_urls
+
+    data = await _signed_payload(request)
+    deleted = 0
+    for r in _meta_user_connections(str(data["user_id"])):
+        if get_store().delete_record(_conn.COLLECTION, r["id"], r.get("accountId")):
+            deleted += 1
+    _conn.invalidate()
+    code = secrets.token_hex(10)
+    get_store().put_record(DELETIONS, code, {"status": "completed", "deleted": deleted,
+                                             "requested_at": int(time.time())}, PLATFORM)
+    origin = media_urls.public_origin() or str(request.base_url).rstrip("/")
+    return JSONResponse({"url": f"{origin}/meta/data-deletion/status?code={code}",
+                         "confirmation_code": code})
+
+
+@router.get("/meta/data-deletion/status", response_class=HTMLResponse)
+def meta_data_deletion_status(code: str = "", _u=Depends(optional_user)):
+    from ..store import get_store
+    from ..store.records import PLATFORM
+
+    rec = None
+    if re.fullmatch(r"[0-9a-f]{20}", code or ""):
+        try:
+            rec = get_store().get_record(DELETIONS, code, PLATFORM)
+        except Exception:
+            rec = None
+    if rec:
+        msg = (f"Request {code}: completed. AdPilot deleted the Facebook and Instagram connection "
+               f"data linked to your Facebook account ({int(rec.get('deleted') or 0)} item(s)).")
+    else:
+        msg = "No deletion request with that confirmation code was found."
+    import html
+
+    return HTMLResponse(
+        "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,"
+        "initial-scale=1'><title>AdPilot - data deletion</title><body style=\"font:16px/1.5 system-ui;"
+        "max-width:640px;margin:48px auto;padding:0 20px\"><h1>Data deletion status</h1><p>"
+        + html.escape(msg) + "</p><p><a href='/privacy'>Privacy policy</a></p></body></html>",
+        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+
+# --------------------------------------------------------------------------- #
+# Legal pages
+# --------------------------------------------------------------------------- #
+def _legal(name: str) -> HTMLResponse:
+    try:
+        body = (_HERE / name).read_text(encoding="utf-8")
+    except Exception:
+        body = "<h1>AdPilot</h1><p>Page missing.</p>"
+    return HTMLResponse(body, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@router.get("/privacy", response_class=HTMLResponse)
+def privacy_page(_u=Depends(optional_user)):
+    return _legal("privacy.html")
+
+
+@router.get("/terms", response_class=HTMLResponse)
+def terms_page(_u=Depends(optional_user)):
+    return _legal("terms.html")

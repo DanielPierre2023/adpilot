@@ -36,7 +36,6 @@ from .schemas import (
     MapBuildRequest,
     MapSaveRequest,
     OptimizeRequest,
-    PublishRequest,
     VideoRequest,
 )
 
@@ -1443,7 +1442,7 @@ def list_connections():
 
     from ..publish import oauth as _oauth
 
-    live = {c["platform"]: _conn.public(c) for c in _conn.list_connections()}
+    live = {p: _conn.public(_conn.get_connection(p)) for p in _conn.PLATFORMS}   # primary per platform
     try:
         fb_ready = bool(_oauth.public_config().get("configured"))
     except Exception:
@@ -1474,7 +1473,7 @@ def connect_platform(platform: str, req: ConnectRequest):
     rec = _conn.save_connection({
         "platform": platform, "token": token, "target": target,
         "name": name, **({"status": req.status} if req.status else {}),
-    })
+    }, cid=existing.get("id"))
     return _conn.public(rec)
 
 
@@ -1563,69 +1562,8 @@ def fb_oauth_callback(request: Request, code: str = "", state: str = "", error: 
     return RedirectResponse(url="/app?fb=connected", status_code=303)
 
 
-@app.post("/publish")
-def publish(req: PublishRequest):
-    """Queue a post: publish now (no ``scheduled_for``) or schedule for later.
-    Returns the queued record; it posts on the next scheduler run (or, for Meta,
-    Facebook holds a scheduled post natively)."""
-    if req.brand not in load_brands():
-        raise HTTPException(404, f"unknown brand '{req.brand}'")
-    from ..publish import connections as _conn
-    from ..publish.scheduler import enqueue
-
-    if _conn._norm(req.platform) not in _conn.PLATFORMS:
-        raise HTTPException(400, f"unknown platform '{req.platform}'")
-    from .. import entitlements as _ent
-    from ..request_ctx import get_account as _ctx_account
-
-    try:                      # early 402 when the plan's publishes are used up
-        _ent.check_publish(_ctx_account())
-    except _ent.EntitlementError as e:
-        raise _ent.http_error(e) from None
-    rec = enqueue(
-        req.brand, req.platform, req.caption,
-        link=req.link, image=req.image, scheduled_for=req.scheduled_for,
-    )
-    return rec
-
-
-@app.get("/publish/posts")
-def publish_posts(brand: str | None = None, status: str | None = None):
-    """Queued/scheduled/published posts, newest first — the content calendar."""
-    from ..publish.scheduler import list_posts
-
-    return {"posts": list_posts(brand=brand, status=status)}
-
-
-@app.delete("/publish/posts/{pid}")
-def publish_delete(pid: str):
-    """Cancel/remove a queued or scheduled post."""
-    from ..publish.scheduler import delete_post, get_post
-
-    if not get_post(pid) or not delete_post(pid):
-        raise HTTPException(404, "unknown post")
-    return {"ok": True, "id": pid}
-
-
-@app.post("/publish/run-due")
-def publish_run_due(request: Request):
-    """Publish every post whose time has come. This is the scheduler runner — a
-    cron hits it once a minute. It carries no session; it authenticates with the
-    ``X-Cron-Secret`` header matching ``ADPILOT_CRON_SECRET``. Fails closed: if no
-    secret is configured, the runner is disabled."""
-    import os as _os
-
-    want = _os.environ.get("ADPILOT_CRON_SECRET", "").strip()
-    got = (request.headers.get("x-cron-secret") or "").strip()
-    if not want:
-        raise HTTPException(503, "scheduler disabled: ADPILOT_CRON_SECRET not set")
-    import hmac as _hmac
-    if not got or not _hmac.compare_digest(got, want):   # constant-time compare
-        raise HTTPException(401, "bad cron secret")
-    from ..publish.publishers import publish_post
-    from ..publish.scheduler import process_due
-
-    return process_due(publisher=publish_post)
+# POST /publish, the calendar (/publish/posts*), /publish/run-due and the rest of
+# publishing live in adpilot/api/routes_publish.py.
 
 
 @app.get("/costs")
