@@ -8,8 +8,8 @@
 
   var STR = {
     en: {
-      'bill.publishesOnce': 'publishes, one-time', 'bill.up.inactive': 'Your last payment failed — update your payment method to continue.',
-      'bill.creditsOnce': 'credits, one-time',
+      'bill.publishesOnce.one': '{n} publish, one-time', 'bill.publishesOnce.few': '{n} publishes, one-time', 'bill.publishesOnce.other': '{n} publishes, one-time', 'bill.up.inactive': 'Your last payment failed — update your payment method to continue.',
+      'bill.creditsOnce.one': '{n} credit, one-time', 'bill.creditsOnce.few': '{n} credits, one-time', 'bill.creditsOnce.other': '{n} credits, one-time',
       'bill.date': 'Date', 'bill.amount': 'Amount',
       'bill.nav': 'Billing', 'bill.title': 'Plan & billing', 'bill.current': 'Current plan',
       'bill.status.active': 'Active', 'bill.status.trialing': 'Trial', 'bill.status.past_due': 'Payment failed',
@@ -23,11 +23,11 @@
       'bill.unlimited': 'Unlimited', 'bill.of': 'of', 'bill.left': 'left', 'bill.purchased': 'purchased',
       'bill.plans': 'Plans', 'bill.monthly': 'Monthly', 'bill.annual': 'Annual', 'bill.save': 'save ~17%',
       'bill.perMonth': '/ month', 'bill.billedYearly': 'billed yearly', 'bill.exVat': 'Prices exclude VAT; VAT is added at checkout for your country.',
-      'bill.creditsMo': 'credits / month', 'bill.publishesMo': 'publishes / month', 'bill.brandsN': 'brands',
-      'bill.seatsN': 'seats', 'bill.video': 'Video', 'bill.noVideo': 'No video', 'bill.byoN': 'own-key generations',
-      'bill.choose': 'Choose', 'bill.isCurrent': 'Current plan', 'bill.trial': 'Start {n}-day trial',
+      'bill.creditsMo.one': '{n} credit / month', 'bill.creditsMo.few': '{n} credits / month', 'bill.creditsMo.other': '{n} credits / month', 'bill.publishesMo.one': '{n} publish / month', 'bill.publishesMo.few': '{n} publishes / month', 'bill.publishesMo.other': '{n} publishes / month', 'bill.brandsN.one': '{n} brand', 'bill.brandsN.few': '{n} brands', 'bill.brandsN.other': '{n} brands',
+      'bill.seatsN.one': '{n} seat', 'bill.seatsN.few': '{n} seats', 'bill.seatsN.other': '{n} seats', 'bill.video': 'Video', 'bill.noVideo': 'No video', 'bill.byoN.one': '{n} own-key generation', 'bill.byoN.few': '{n} own-key generations', 'bill.byoN.other': '{n} own-key generations',
+      'bill.choose': 'Choose', 'bill.isCurrent': 'Current plan', 'bill.trial.one': 'Start {n}-day trial', 'bill.trial.few': 'Start {n}-day trial', 'bill.trial.other': 'Start {n}-day trial',
       'bill.switch': 'Switch plan', 'bill.contact': 'Contact us', 'bill.enterprise': 'Custom limits, SSO and invoicing.',
-      'bill.addons': 'Credits & add-ons', 'bill.pack': '{n} credits', 'bill.pub100': '+100 publishes',
+      'bill.addons': 'Credits & add-ons', 'bill.pack.one': '{n} credit', 'bill.pack.few': '{n} credits', 'bill.pack.other': '{n} credits', 'bill.pub100': '+100 publishes',
       'bill.brand1': 'Extra brand', 'bill.seat1': 'Extra seat', 'bill.oneOff': 'one-off', 'bill.monthlyAddon': 'per month',
       'bill.buy': 'Buy', 'bill.add': 'Add', 'bill.packsNote': 'Purchased credits never expire while the account is active.',
       'bill.invoices': 'Invoices', 'bill.noInvoices': 'No invoices yet.', 'bill.view': 'View', 'bill.pdf': 'PDF',
@@ -43,8 +43,8 @@
       'bill.loadFail': 'Could not load billing.'
     },
     ro: {
-      'bill.publishesOnce': 'publicări, o singură dată', 'bill.up.inactive': 'Ultima plată a eșuat — actualizează metoda de plată pentru a continua.',
-      'bill.creditsOnce': 'credite, o singură dată',
+      'bill.publishesOnce.one': '{n} publicare, o singură dată', 'bill.publishesOnce.few': '{n} publicări, o singură dată', 'bill.publishesOnce.other': '{n} de publicări, o singură dată', 'bill.up.inactive': 'Ultima plată a eșuat — actualizează metoda de plată pentru a continua.',
+      'bill.creditsOnce.one': '{n} credit, o singură dată', 'bill.creditsOnce.few': '{n} credite, o singură dată', 'bill.creditsOnce.other': '{n} de credite, o singură dată',
       'bill.date': 'Data', 'bill.amount': 'Sumă',
       'bill.nav': 'Facturare', 'bill.title': 'Plan și facturare', 'bill.current': 'Planul curent',
       'bill.status.active': 'Activ', 'bill.status.trialing': 'Perioadă de probă', 'bill.status.past_due': 'Plată eșuată',
@@ -58,11 +58,11 @@
       'bill.unlimited': 'Nelimitat', 'bill.of': 'din', 'bill.left': 'rămase', 'bill.purchased': 'cumpărate',
       'bill.plans': 'Planuri', 'bill.monthly': 'Lunar', 'bill.annual': 'Anual', 'bill.save': 'economisești ~17%',
       'bill.perMonth': '/ lună', 'bill.billedYearly': 'facturat anual', 'bill.exVat': 'Prețurile nu includ TVA; TVA-ul țării tale se adaugă la plată.',
-      'bill.creditsMo': 'credite / lună', 'bill.publishesMo': 'publicări / lună', 'bill.brandsN': 'branduri',
-      'bill.seatsN': 'locuri', 'bill.video': 'Video', 'bill.noVideo': 'Fără video', 'bill.byoN': 'generări cu chei proprii',
-      'bill.choose': 'Alege', 'bill.isCurrent': 'Planul curent', 'bill.trial': 'Începe proba de {n} zile',
+      'bill.creditsMo.one': '{n} credit / lună', 'bill.creditsMo.few': '{n} credite / lună', 'bill.creditsMo.other': '{n} de credite / lună', 'bill.publishesMo.one': '{n} publicare / lună', 'bill.publishesMo.few': '{n} publicări / lună', 'bill.publishesMo.other': '{n} de publicări / lună', 'bill.brandsN.one': '{n} brand', 'bill.brandsN.few': '{n} branduri', 'bill.brandsN.other': '{n} de branduri',
+      'bill.seatsN.one': '{n} loc', 'bill.seatsN.few': '{n} locuri', 'bill.seatsN.other': '{n} de locuri', 'bill.video': 'Video', 'bill.noVideo': 'Fără video', 'bill.byoN.one': '{n} generare cu chei proprii', 'bill.byoN.few': '{n} generări cu chei proprii', 'bill.byoN.other': '{n} de generări cu chei proprii',
+      'bill.choose': 'Alege', 'bill.isCurrent': 'Planul curent', 'bill.trial.one': 'Începe proba de {n} zi', 'bill.trial.few': 'Începe proba de {n} zile', 'bill.trial.other': 'Începe proba de {n} de zile',
       'bill.switch': 'Schimbă planul', 'bill.contact': 'Contactează-ne', 'bill.enterprise': 'Limite personalizate, SSO și facturare.',
-      'bill.addons': 'Credite și suplimente', 'bill.pack': '{n} credite', 'bill.pub100': '+100 publicări',
+      'bill.addons': 'Credite și suplimente', 'bill.pack.one': '{n} credit', 'bill.pack.few': '{n} credite', 'bill.pack.other': '{n} de credite', 'bill.pub100': '+100 publicări',
       'bill.brand1': 'Brand suplimentar', 'bill.seat1': 'Loc suplimentar', 'bill.oneOff': 'o singură dată', 'bill.monthlyAddon': 'pe lună',
       'bill.buy': 'Cumpără', 'bill.add': 'Adaugă', 'bill.packsNote': 'Creditele cumpărate nu expiră cât timp contul este activ.',
       'bill.invoices': 'Facturi', 'bill.noInvoices': 'Nicio factură încă.', 'bill.view': 'Vezi', 'bill.pdf': 'PDF',
@@ -78,8 +78,8 @@
       'bill.loadFail': 'Facturarea nu a putut fi încărcată.'
     },
     el: {
-      'bill.publishesOnce': 'δημοσιεύσεις, εφάπαξ', 'bill.up.inactive': 'Η τελευταία πληρωμή απέτυχε — ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε.',
-      'bill.creditsOnce': 'μονάδες, εφάπαξ',
+      'bill.publishesOnce.one': '{n} δημοσίευση, εφάπαξ', 'bill.publishesOnce.few': '{n} δημοσιεύσεις, εφάπαξ', 'bill.publishesOnce.other': '{n} δημοσιεύσεις, εφάπαξ', 'bill.up.inactive': 'Η τελευταία πληρωμή απέτυχε — ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε.',
+      'bill.creditsOnce.one': '{n} μονάδα, εφάπαξ', 'bill.creditsOnce.few': '{n} μονάδες, εφάπαξ', 'bill.creditsOnce.other': '{n} μονάδες, εφάπαξ',
       'bill.date': 'Ημερομηνία', 'bill.amount': 'Ποσό',
       'bill.nav': 'Χρέωση', 'bill.title': 'Πρόγραμμα και χρέωση', 'bill.current': 'Τρέχον πρόγραμμα',
       'bill.status.active': 'Ενεργό', 'bill.status.trialing': 'Δοκιμή', 'bill.status.past_due': 'Αποτυχία πληρωμής',
@@ -93,11 +93,11 @@
       'bill.unlimited': 'Απεριόριστο', 'bill.of': 'από', 'bill.left': 'απομένουν', 'bill.purchased': 'αγορασμένες',
       'bill.plans': 'Προγράμματα', 'bill.monthly': 'Μηνιαία', 'bill.annual': 'Ετήσια', 'bill.save': 'εξοικονόμηση ~17%',
       'bill.perMonth': '/ μήνα', 'bill.billedYearly': 'χρέωση ετησίως', 'bill.exVat': 'Οι τιμές δεν περιλαμβάνουν ΦΠΑ· ο ΦΠΑ της χώρας σας προστίθεται στο ταμείο.',
-      'bill.creditsMo': 'μονάδες / μήνα', 'bill.publishesMo': 'δημοσιεύσεις / μήνα', 'bill.brandsN': 'μάρκες',
-      'bill.seatsN': 'θέσεις', 'bill.video': 'Βίντεο', 'bill.noVideo': 'Χωρίς βίντεο', 'bill.byoN': 'δημιουργίες με δικά κλειδιά',
-      'bill.choose': 'Επιλογή', 'bill.isCurrent': 'Τρέχον πρόγραμμα', 'bill.trial': 'Δοκιμή {n} ημερών',
+      'bill.creditsMo.one': '{n} μονάδα / μήνα', 'bill.creditsMo.few': '{n} μονάδες / μήνα', 'bill.creditsMo.other': '{n} μονάδες / μήνα', 'bill.publishesMo.one': '{n} δημοσίευση / μήνα', 'bill.publishesMo.few': '{n} δημοσιεύσεις / μήνα', 'bill.publishesMo.other': '{n} δημοσιεύσεις / μήνα', 'bill.brandsN.one': '{n} μάρκα', 'bill.brandsN.few': '{n} μάρκες', 'bill.brandsN.other': '{n} μάρκες',
+      'bill.seatsN.one': '{n} θέση', 'bill.seatsN.few': '{n} θέσεις', 'bill.seatsN.other': '{n} θέσεις', 'bill.video': 'Βίντεο', 'bill.noVideo': 'Χωρίς βίντεο', 'bill.byoN.one': '{n} δημιουργία με δικά κλειδιά', 'bill.byoN.few': '{n} δημιουργίες με δικά κλειδιά', 'bill.byoN.other': '{n} δημιουργίες με δικά κλειδιά',
+      'bill.choose': 'Επιλογή', 'bill.isCurrent': 'Τρέχον πρόγραμμα', 'bill.trial.one': 'Δοκιμή {n} ημέρας', 'bill.trial.few': 'Δοκιμή {n} ημερών', 'bill.trial.other': 'Δοκιμή {n} ημερών',
       'bill.switch': 'Αλλαγή προγράμματος', 'bill.contact': 'Επικοινωνία', 'bill.enterprise': 'Προσαρμοσμένα όρια, SSO και τιμολόγηση.',
-      'bill.addons': 'Μονάδες και πρόσθετα', 'bill.pack': '{n} μονάδες', 'bill.pub100': '+100 δημοσιεύσεις',
+      'bill.addons': 'Μονάδες και πρόσθετα', 'bill.pack.one': '{n} μονάδα', 'bill.pack.few': '{n} μονάδες', 'bill.pack.other': '{n} μονάδες', 'bill.pub100': '+100 δημοσιεύσεις',
       'bill.brand1': 'Επιπλέον μάρκα', 'bill.seat1': 'Επιπλέον θέση', 'bill.oneOff': 'εφάπαξ', 'bill.monthlyAddon': 'ανά μήνα',
       'bill.buy': 'Αγορά', 'bill.add': 'Προσθήκη', 'bill.packsNote': 'Οι αγορασμένες μονάδες δεν λήγουν όσο ο λογαριασμός είναι ενεργός.',
       'bill.invoices': 'Τιμολόγια', 'bill.noInvoices': 'Δεν υπάρχουν τιμολόγια ακόμη.', 'bill.view': 'Προβολή', 'bill.pdf': 'PDF',
@@ -113,8 +113,8 @@
       'bill.loadFail': 'Δεν ήταν δυνατή η φόρτωση της χρέωσης.'
     },
     fr: {
-      'bill.publishesOnce': 'publications, une seule fois', 'bill.up.inactive': 'Votre dernier paiement a échoué — mettez à jour votre moyen de paiement pour continuer.',
-      'bill.creditsOnce': 'crédits, une seule fois',
+      'bill.publishesOnce.one': '{n} publication, une seule fois', 'bill.publishesOnce.few': '{n} publications, une seule fois', 'bill.publishesOnce.other': '{n} publications, une seule fois', 'bill.up.inactive': 'Votre dernier paiement a échoué — mettez à jour votre moyen de paiement pour continuer.',
+      'bill.creditsOnce.one': '{n} crédit, une seule fois', 'bill.creditsOnce.few': '{n} crédits, une seule fois', 'bill.creditsOnce.other': '{n} crédits, une seule fois',
       'bill.date': 'Date', 'bill.amount': 'Montant',
       'bill.nav': 'Facturation', 'bill.title': 'Offre et facturation', 'bill.current': 'Offre actuelle',
       'bill.status.active': 'Active', 'bill.status.trialing': 'Essai', 'bill.status.past_due': 'Paiement échoué',
@@ -128,11 +128,11 @@
       'bill.unlimited': 'Illimité', 'bill.of': 'sur', 'bill.left': 'restants', 'bill.purchased': 'achetés',
       'bill.plans': 'Offres', 'bill.monthly': 'Mensuel', 'bill.annual': 'Annuel', 'bill.save': '~17 % d\'économie',
       'bill.perMonth': '/ mois', 'bill.billedYearly': 'facturé annuellement', 'bill.exVat': 'Prix hors TVA ; la TVA de votre pays est ajoutée au paiement.',
-      'bill.creditsMo': 'crédits / mois', 'bill.publishesMo': 'publications / mois', 'bill.brandsN': 'marques',
-      'bill.seatsN': 'utilisateurs', 'bill.video': 'Vidéo', 'bill.noVideo': 'Sans vidéo', 'bill.byoN': 'générations avec vos clés',
-      'bill.choose': 'Choisir', 'bill.isCurrent': 'Offre actuelle', 'bill.trial': 'Essai de {n} jours',
+      'bill.creditsMo.one': '{n} crédit / mois', 'bill.creditsMo.few': '{n} crédits / mois', 'bill.creditsMo.other': '{n} crédits / mois', 'bill.publishesMo.one': '{n} publication / mois', 'bill.publishesMo.few': '{n} publications / mois', 'bill.publishesMo.other': '{n} publications / mois', 'bill.brandsN.one': '{n} marque', 'bill.brandsN.few': '{n} marques', 'bill.brandsN.other': '{n} marques',
+      'bill.seatsN.one': '{n} utilisateur', 'bill.seatsN.few': '{n} utilisateurs', 'bill.seatsN.other': '{n} utilisateurs', 'bill.video': 'Vidéo', 'bill.noVideo': 'Sans vidéo', 'bill.byoN.one': '{n} génération avec vos clés', 'bill.byoN.few': '{n} générations avec vos clés', 'bill.byoN.other': '{n} générations avec vos clés',
+      'bill.choose': 'Choisir', 'bill.isCurrent': 'Offre actuelle', 'bill.trial.one': 'Essai de {n} jour', 'bill.trial.few': 'Essai de {n} jours', 'bill.trial.other': 'Essai de {n} jours',
       'bill.switch': 'Changer d\'offre', 'bill.contact': 'Nous contacter', 'bill.enterprise': 'Limites sur mesure, SSO et facturation.',
-      'bill.addons': 'Crédits et options', 'bill.pack': '{n} crédits', 'bill.pub100': '+100 publications',
+      'bill.addons': 'Crédits et options', 'bill.pack.one': '{n} crédit', 'bill.pack.few': '{n} crédits', 'bill.pack.other': '{n} crédits', 'bill.pub100': '+100 publications',
       'bill.brand1': 'Marque supplémentaire', 'bill.seat1': 'Utilisateur supplémentaire', 'bill.oneOff': 'paiement unique', 'bill.monthlyAddon': 'par mois',
       'bill.buy': 'Acheter', 'bill.add': 'Ajouter', 'bill.packsNote': 'Les crédits achetés n\'expirent pas tant que le compte est actif.',
       'bill.invoices': 'Factures', 'bill.noInvoices': 'Aucune facture pour l\'instant.', 'bill.view': 'Voir', 'bill.pdf': 'PDF',
@@ -148,8 +148,8 @@
       'bill.loadFail': 'Impossible de charger la facturation.'
     },
     de: {
-      'bill.publishesOnce': 'Veröffentlichungen, einmalig', 'bill.up.inactive': 'Ihre letzte Zahlung ist fehlgeschlagen — aktualisieren Sie die Zahlungsmethode, um fortzufahren.',
-      'bill.creditsOnce': 'Credits, einmalig',
+      'bill.publishesOnce.one': '{n} Veröffentlichung, einmalig', 'bill.publishesOnce.few': '{n} Veröffentlichungen, einmalig', 'bill.publishesOnce.other': '{n} Veröffentlichungen, einmalig', 'bill.up.inactive': 'Ihre letzte Zahlung ist fehlgeschlagen — aktualisieren Sie die Zahlungsmethode, um fortzufahren.',
+      'bill.creditsOnce.one': '{n} Credit, einmalig', 'bill.creditsOnce.few': '{n} Credits, einmalig', 'bill.creditsOnce.other': '{n} Credits, einmalig',
       'bill.date': 'Datum', 'bill.amount': 'Betrag',
       'bill.nav': 'Abrechnung', 'bill.title': 'Tarif und Abrechnung', 'bill.current': 'Aktueller Tarif',
       'bill.status.active': 'Aktiv', 'bill.status.trialing': 'Testphase', 'bill.status.past_due': 'Zahlung fehlgeschlagen',
@@ -163,11 +163,11 @@
       'bill.unlimited': 'Unbegrenzt', 'bill.of': 'von', 'bill.left': 'übrig', 'bill.purchased': 'gekauft',
       'bill.plans': 'Tarife', 'bill.monthly': 'Monatlich', 'bill.annual': 'Jährlich', 'bill.save': 'ca. 17 % sparen',
       'bill.perMonth': '/ Monat', 'bill.billedYearly': 'jährliche Abrechnung', 'bill.exVat': 'Preise zzgl. MwSt.; die MwSt. Ihres Landes wird beim Bezahlen hinzugefügt.',
-      'bill.creditsMo': 'Credits / Monat', 'bill.publishesMo': 'Veröffentlichungen / Monat', 'bill.brandsN': 'Marken',
-      'bill.seatsN': 'Plätze', 'bill.video': 'Video', 'bill.noVideo': 'Kein Video', 'bill.byoN': 'Generierungen mit eigenen Schlüsseln',
-      'bill.choose': 'Auswählen', 'bill.isCurrent': 'Aktueller Tarif', 'bill.trial': '{n} Tage testen',
+      'bill.creditsMo.one': '{n} Credit / Monat', 'bill.creditsMo.few': '{n} Credits / Monat', 'bill.creditsMo.other': '{n} Credits / Monat', 'bill.publishesMo.one': '{n} Veröffentlichung / Monat', 'bill.publishesMo.few': '{n} Veröffentlichungen / Monat', 'bill.publishesMo.other': '{n} Veröffentlichungen / Monat', 'bill.brandsN.one': '{n} Marke', 'bill.brandsN.few': '{n} Marken', 'bill.brandsN.other': '{n} Marken',
+      'bill.seatsN.one': '{n} Platz', 'bill.seatsN.few': '{n} Plätze', 'bill.seatsN.other': '{n} Plätze', 'bill.video': 'Video', 'bill.noVideo': 'Kein Video', 'bill.byoN.one': '{n} Generierung mit eigenen Schlüsseln', 'bill.byoN.few': '{n} Generierungen mit eigenen Schlüsseln', 'bill.byoN.other': '{n} Generierungen mit eigenen Schlüsseln',
+      'bill.choose': 'Auswählen', 'bill.isCurrent': 'Aktueller Tarif', 'bill.trial.one': '{n} Tag testen', 'bill.trial.few': '{n} Tage testen', 'bill.trial.other': '{n} Tage testen',
       'bill.switch': 'Tarif wechseln', 'bill.contact': 'Kontakt', 'bill.enterprise': 'Individuelle Limits, SSO und Rechnung.',
-      'bill.addons': 'Credits und Zusatzoptionen', 'bill.pack': '{n} Credits', 'bill.pub100': '+100 Veröffentlichungen',
+      'bill.addons': 'Credits und Zusatzoptionen', 'bill.pack.one': '{n} Credit', 'bill.pack.few': '{n} Credits', 'bill.pack.other': '{n} Credits', 'bill.pub100': '+100 Veröffentlichungen',
       'bill.brand1': 'Zusätzliche Marke', 'bill.seat1': 'Zusätzlicher Platz', 'bill.oneOff': 'einmalig', 'bill.monthlyAddon': 'pro Monat',
       'bill.buy': 'Kaufen', 'bill.add': 'Hinzufügen', 'bill.packsNote': 'Gekaufte Credits verfallen nicht, solange das Konto aktiv ist.',
       'bill.invoices': 'Rechnungen', 'bill.noInvoices': 'Noch keine Rechnungen.', 'bill.view': 'Ansehen', 'bill.pdf': 'PDF',
@@ -186,7 +186,15 @@
   Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
 
   var t = AP.t;
-  function tn(key, n) { return t(key).replace('{n}', String(n)); }
+  // Counted phrases ("1 brand", "2 branduri", "20 de branduri"): key.one / key.few /
+  // key.other picked with Intl.PluralRules for the UI language, {n} locale-formatted.
+  function tn(key, n) {
+    var form = 'other';
+    try { form = new Intl.PluralRules(AP.i18n.locale()).select(Number(n) || 0); } catch (_) {}
+    var k = key + '.' + form;
+    if (t(k) === k) k = key + '.other';
+    return t(k).replace('{n}', num(n));
+  }
 
   // ---- styles (Machine design system tokens from the studio) --------------------
   var css = [
@@ -445,11 +453,11 @@
       var ul = h('ul');
       if (pl.custom) ul.appendChild(h('li', null, t('bill.enterprise')));
       else {
-        ul.appendChild(h('li', null, num(pl.credits) + ' ' + t(pl.credits_one_time ? 'bill.creditsOnce' : 'bill.creditsMo')));
-        ul.appendChild(h('li', null, num(pl.publishes) + ' ' + t(pl.credits_one_time ? 'bill.publishesOnce' : 'bill.publishesMo')));
-        ul.appendChild(h('li', null, num(pl.brands) + ' ' + t('bill.brandsN') + ' · ' + num(pl.seats) + ' ' + t('bill.seatsN')));
+        ul.appendChild(h('li', null, tn(pl.credits_one_time ? 'bill.creditsOnce' : 'bill.creditsMo', pl.credits)));
+        ul.appendChild(h('li', null, tn(pl.credits_one_time ? 'bill.publishesOnce' : 'bill.publishesMo', pl.publishes)));
+        ul.appendChild(h('li', null, tn('bill.brandsN', pl.brands) + ' · ' + tn('bill.seatsN', pl.seats)));
         ul.appendChild(h('li', null, pl.video ? t('bill.video') : t('bill.noVideo')));
-        if (pl.byo) ul.appendChild(h('li', null, num(pl.byo_gen_cap) + ' ' + t('bill.byoN')));
+        if (pl.byo) ul.appendChild(h('li', null, tn('bill.byoN', pl.byo_gen_cap)));
       }
       card.appendChild(ul);
       var b;
@@ -482,7 +490,7 @@
     var paid = s.plan && s.plan !== 'free' && s.plan !== 'trial';
     (catalog.addons || []).forEach(function (a) {
       var recurring = a.addon === 'extra_brand' || a.addon === 'extra_seat';
-      var title = a.grants === 'credits' ? tn('bill.pack', num(a.qty))
+      var title = a.grants === 'credits' ? tn('bill.pack', a.qty)
         : a.addon === 'publishes_100' ? t('bill.pub100')
           : a.addon === 'extra_brand' ? t('bill.brand1') : a.addon === 'extra_seat' ? t('bill.seat1') : a.addon;
       var box = h('div', 'bl-addon');
@@ -580,11 +588,12 @@
 
   // ---- upgrade prompt on 402 / unverified email ---------------------------------
   var UPSELL = ['', 'not_in_plan', 'quota_exceeded', 'account_inactive', 'entitlement'];
-  var upEl = null, upAt = 0;
-  function upgradePrompt(code, detail) {
+  var upEl = null, upAt = 0, upLast = null;
+  function upgradePrompt(code, detail, relabel) {
     var now = Date.now();
-    if (upEl && now - upAt < 3000) return;
-    upAt = now;
+    if (!relabel && upEl && now - upAt < 3000) return;
+    if (!relabel) upAt = now;
+    upLast = { code: code, detail: detail };
     if (upEl) upEl.remove();
     upEl = h('div', 'bl-up');
     upEl.setAttribute('role', 'status');
@@ -598,7 +607,12 @@
     upEl.appendChild(see); upEl.appendChild(x);
     document.body.appendChild(upEl);
     var mine = upEl;
-    setTimeout(function () { if (upEl === mine) close(); }, 12000);
+    setTimeout(function () { if (upEl === mine) close(); }, Math.max(1000, 12000 - (Date.now() - upAt)));
+  }
+  // the prompt lives outside any view, so the core's re-render on a language change
+  // doesn't reach it: rebuild it (same code, same remaining time) in the new language
+  if (typeof AP.on === 'function') {
+    AP.on('locale:changed', function () { if (upEl && upLast) upgradePrompt(upLast.code, upLast.detail, true); });
   }
 
   // Observe same-origin API responses without consuming their bodies: the code comes

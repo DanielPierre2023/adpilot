@@ -195,3 +195,26 @@ function api(path, method, body) {
     assert o["order"] == ["ready:m1", "ready:m2", "ready:m3", "ready:l1", "ready:l2"]
     assert o["total"] == 5
     assert o["after"] == ["pending:tiktok"]
+
+
+@needs_node
+def test_language_change_rerenders_the_active_extension_view_and_tells_extensions():
+    """Regression: a language change re-rendered only the core views, so extension views
+    and their floating prompts (billing's upgrade banner) stayed in the old language."""
+    s = _script()
+    assert "'locale:changed'" in s[s.index("const _EXT="):s.index("const _EXT=") + 200]
+    js = "let LOCALE='en', currentUser={}, current=null, ED={open:false};\n" + r"""
+const I18N={en:{},ro:{}}, log=[];
+const _EXT={views:{billing:{render:el=>log.push('render:'+el)}},handlers:{'locale:changed':[l=>log.push('event:'+l)]}};
+function _extCall(fn,a){ fn(a); }
+function _extEmit(ev,d){ (_EXT.handlers[ev]||[]).forEach(fn=>_extCall(fn,d)); }
+const $=id=>'#'+id; const document={getElementById:()=>null};
+const localStorage={setItem(){}};
+let ACTIVE='ext-billing'; function activeView(){ return ACTIVE; }
+['renderUserMenu','renderBrandMenu','renderObjectives','renderPlats','updateCost','setCrumb','renderBrand','renderSlots',
+ 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n'].forEach(n=>{ globalThis[n]=()=>{}; });
+""" + _pick("rerenderAll") + "\n" + _pick("setLocale") + r"""
+setLocale('ro');
+console.log(JSON.stringify(log));
+"""
+    assert json.loads(_run_node(js)) == ["render:#view-ext-billing", "event:ro"]

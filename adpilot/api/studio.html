@@ -1832,6 +1832,7 @@ function setLocale(loc){
   applyI18n();
   ['uiLang','uiLang2'].forEach(id=>{ const sel=document.getElementById(id); if(sel) sel.value=LOCALE; });
   rerenderAll();
+  _extEmit('locale:changed',LOCALE);          // extensions re-render what they built outside a view
 }
 // re-render the dynamic parts after a language change
 function rerenderAll(){
@@ -1843,6 +1844,8 @@ function rerenderAll(){
   if(v==='dashboard') loadDashboard();
   if(v==='brandkit') renderKit();
   if(v==='settings') loadSettings();
+  const xv=v.indexOf('ext-')===0?_EXT.views[v.slice(4)]:null;
+  if(xv) _extCall(xv.render,$('view-'+v));
   if(ED.open) edRenderAll();
 }
 
@@ -1991,7 +1994,7 @@ ACT.confirmYes=()=>{ const r=CONFIRM.resolve; CONFIRM.resolve=null; closeDialog(
 // ARCHITECTURE.md > Extension contracts > Studio. Extensions must build DOM with
 // textContent / AdPilot.esc() — never raw innerHTML with data — and add listeners with
 // addEventListener (no inline handlers, no eval).
-const _EXT={views:{},actions:{},panels:{},handlers:{},EVENTS:['brand:changed','adset:generated','creative:updated']};
+const _EXT={views:{},actions:{},panels:{},handlers:{},EVENTS:['brand:changed','adset:generated','creative:updated','locale:changed']};
 const _EXT_ID=/^[a-z][a-z0-9-]{0,31}$/;
 const _EXT_ICONS={
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',

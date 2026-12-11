@@ -527,7 +527,7 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 | `registerView({id, label, icon, order, render(el)})` | Adds a rail link and a `#view-ext-<id>` section. `render(el)` runs each time the view opens. `id` matches `[a-z][a-z0-9-]{0,31}`. `icon` is one of grid, calendar, chart, image, video, users, link, spark, dot. |
 | `registerCardAction({id, label, order, onClick(variant, ctx)})` | Adds a button on each generated creative card. `ctx` is `{index, brand, card}`. |
 | `registerSettingsPanel({id, title, order, render(el)})` | Adds a panel to Settings. `render(el)` runs each time Settings opens. |
-| `on(event, fn)` → unsubscribe; `emit(event, detail)` | Events: `brand:changed` (brand object), `adset:generated` (the `/generate` response), `creative:updated` (saved document). |
+| `on(event, fn)` → unsubscribe; `emit(event, detail)` | Events: `brand:changed` (brand object), `adset:generated` (the `/generate` response), `creative:updated` (saved document), `locale:changed` (the new UI language; the active extension view is also re-rendered). |
 | `saveCreative(doc, expectedVersion)` | `PUT /creatives/{id}`, then emits `creative:updated`. |
 
 **Rules for extensions:**

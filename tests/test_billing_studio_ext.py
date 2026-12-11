@@ -166,8 +166,14 @@ def test_billing_view_i18n_in_sync_and_csp_friendly(tmp_path, catalog):
     src = EXT.read_text(encoding="utf-8")
     assert "innerHTML" not in src and "eval(" not in src and "new Function" not in src
     assert not re.search(r"\bon[a-z]+\s*=\s*['\"]", src)          # no inline handler attributes
-    used = set(re.findall(r"\bt\('(bill\.[a-z0-9.]+)'\)", src)) | set(re.findall(r"tn\('(bill\.[a-z0-9.]+)'", src))
+    used = set(re.findall(r"\bt\('(bill\.[a-z0-9.]+)'\)", src))
+    counted = set(re.findall(r"tn\((?:[^()']*\?\s*)?'(bill\.[a-zA-Z0-9.]+)'(?:\s*:\s*'(bill\.[a-zA-Z0-9.]+)')?", src))
+    counted = {k for pair in counted for k in pair if k}
     assert used and used <= set(en)
+    # counted phrases carry their plural forms in every language
+    assert {"bill.brandsN", "bill.seatsN", "bill.creditsMo", "bill.publishesOnce", "bill.pack", "bill.trial"} <= counted
+    for k in counted:
+        assert {k + ".one", k + ".few", k + ".other"} <= set(en), k
 
 
 def test_billing_view_review_fixes(tmp_path, catalog):
@@ -177,3 +183,61 @@ def test_billing_view_review_fixes(tmp_path, catalog):
     assert "3 publishes, one-time" in res["texts"]
     assert res["pressed"] == ["Annual · save ~17%"]
     assert res["prompt0"] is None and res["prompt"]
+
+
+LOCALE_RUN = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const v=rec.views[0]; const el=new El('div');
+  v.render(el); await tick(); await tick();
+  const lis=all(el).filter(e=>e.tagName==='LI').map(e=>e.textContent);
+  nextFetch={status:402,headers:{get:k=>k==='X-AdPilot-Code'?'quota_exceeded':null}};
+  await window.fetch('/generate',{method:'POST'});
+  const ro=all(body).filter(e=>e.className==='bl-up').map(e=>e.textContent);
+  LOC='en'; (rec.h['locale:changed']||[]).forEach(f=>f('en'));
+  const en=all(body).filter(e=>e.className==='bl-up').map(e=>e.textContent);
+  process.stdout.write(JSON.stringify({lis,ro,en,handlers:Object.keys(rec.h),errors:rec.errors}),()=>process.exit(0));
+})().catch(e=>{process.stdout.write(JSON.stringify({fatal:String(e&&e.stack||e)}),()=>process.exit(0));});
+"""
+
+LOCALE_STUB = r"""
+let LOC='ro'; rec.h={};
+window.AdPilot.i18n.locale=()=>LOC;
+window.AdPilot.t=k=>(rec.i18n[LOC]||{})[k]||(rec.i18n.en||{})[k]||k;
+window.AdPilot.on=(ev,fn)=>{(rec.h[ev]=rec.h[ev]||[]).push(fn);return ()=>{};};
+"""
+
+
+def _ro_form(n: int) -> str:
+    if n == 1:
+        return "one"
+    return "few" if n == 0 or 1 <= n % 100 <= 19 else "other"
+
+
+def test_billing_counts_use_plural_rules_and_the_prompt_follows_the_language(tmp_path, catalog):
+    """Regression: Romanian showed '1 branduri · 1 locuri' (and '100 credite' for '100 de
+    credite'); the upgrade prompt stayed in the old language after a language change."""
+    summary = {"plan": "free", "status": "active", "payments_configured": True, "meters": {}, "invoices": []}
+    fixtures = {"/plans": catalog, "/billing/summary": summary, "/auth/me": {"role": "owner", "permissions": []},
+                "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_1"}
+    src = (DOM_STUB.replace("__FIXTURES__", json.dumps(fixtures)) + LOCALE_STUB
+           + EXT.read_text(encoding="utf-8") + LOCALE_RUN)
+    f = tmp_path / "billing_locale.js"
+    f.write_text(src, encoding="utf-8")
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    res = json.loads(out.stdout)
+    assert "fatal" not in res, res.get("fatal")
+    assert res["errors"] == [] and res["handlers"] == ["locale:changed"]
+    brand = {"one": "{n} brand", "few": "{n} branduri", "other": "{n} de branduri"}
+    seat = {"one": "{n} loc", "few": "{n} locuri", "other": "{n} de locuri"}
+    shown = [p for p in catalog["plans"] if not p.get("custom") and (p.get("purchasable") or p["plan"] == "free")]
+    assert shown
+    for p in shown:
+        want = (brand[_ro_form(p["brands"])].replace("{n}", str(p["brands"])) + " · "
+                + seat[_ro_form(p["seats"])].replace("{n}", str(p["seats"])))
+        assert want in res["lis"], (p["plan"], want, res["lis"])
+    assert "1 branduri" not in " ".join(res["lis"]) and "1 locuri" not in " ".join(res["lis"])
+    # the upgrade prompt is rebuilt in the new language, still exactly one
+    assert len(res["ro"]) == 1 and "Vezi planurile" in res["ro"][0]
+    assert len(res["en"]) == 1 and "See plans" in res["en"][0] and res["en"][0] != res["ro"][0]
