@@ -115,7 +115,15 @@ def publish_post(rec: dict) -> dict:
     if not conn or not conn.get("token"):
         return {"ok": False, "needs_connect": True, "platform": platform,
                 "error": f"{platform or 'platform'} not connected"}
+    # short-lived tokens (X 2 h, Google 1 h, TikTok 24 h) are refreshed right before use
+    from .networks.tokens import ensure_fresh
+
+    conn = ensure_fresh(conn, rec.get("accountId") or "default") or conn
     fn = _PUBLISHERS.get(platform)
     if not fn:
-        return _publish_unsupported(conn, rec)
+        from .base import get as _registered
+
+        if _registered(platform) is None:
+            return _publish_unsupported(conn, rec)
+        fn = _via_connector(platform)
     return fn(conn, rec)
