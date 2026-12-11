@@ -75,6 +75,18 @@ rec.panels[0].render(host).then(()=>{
 """)
     assert "<img>" not in res["html"] and "fal&lt;img&gt;" in res["html"]
     assert "2 calls" in res["usage"]
+    assert "<b>Drafts</b>" in res["html"]          # a task's label, not its internal id
+
+
+def test_every_routing_task_has_a_label(tmp_path):
+    from adpilot.providers.router import TASKS
+
+    res = _run(tmp_path, r"""
+setTimeout(()=>{process.stdout.write(JSON.stringify(Object.fromEntries(Object.entries(rec.i18n)
+  .map(([l,d])=>[l,Object.keys(d).filter(k=>k.startsWith('intel.task.'))]))));},0);
+""")
+    for lang, keys in res.items():
+        assert sorted(keys) == sorted(f"intel.task.{t}" for t in TASKS), lang
 
 
 def test_no_eval_or_inline_handlers():

@@ -21,7 +21,8 @@
     'intel.fPass': 'Product intact', 'intel.fReview': 'Check the product', 'intel.fReject': 'Product changed',
     'intel.credits': 'AI images charged', 'intel.download': 'Download',
     'intel.engines': 'Image models & AI usage', 'intel.keyOn': 'key set', 'intel.keyOff': 'no key',
-    'intel.llmMonth': 'AI text this month', 'intel.calls': 'calls', 'intel.tokens': 'tokens'
+    'intel.llmMonth': 'AI text this month', 'intel.calls': 'calls', 'intel.tokens': 'tokens',
+    'intel.task.draft': 'Drafts', 'intel.task.photoreal': 'Photographic scenes', 'intel.task.typography': 'Text in the picture', 'intel.task.vector': 'Vector & flat art', 'intel.task.edit': 'Edits of your picture'
   });
   AP.i18n.add('ro', {
     'intel.view': 'Date site', 'intel.noBrand': 'Alege mai întâi un brand în Studio.',
@@ -40,7 +41,8 @@
     'intel.fPass': 'Produs intact', 'intel.fReview': 'Verifică produsul', 'intel.fReject': 'Produs modificat',
     'intel.credits': 'Imagini AI taxate', 'intel.download': 'Descarcă',
     'intel.engines': 'Modele de imagine și consum AI', 'intel.keyOn': 'cheie setată', 'intel.keyOff': 'fără cheie',
-    'intel.llmMonth': 'Text AI luna aceasta', 'intel.calls': 'apeluri', 'intel.tokens': 'tokeni'
+    'intel.llmMonth': 'Text AI luna aceasta', 'intel.calls': 'apeluri', 'intel.tokens': 'tokeni',
+    'intel.task.draft': 'Schițe', 'intel.task.photoreal': 'Scene fotografice', 'intel.task.typography': 'Text în imagine', 'intel.task.vector': 'Grafică vectorială', 'intel.task.edit': 'Editări ale imaginii tale'
   });
   AP.i18n.add('el', {
     'intel.view': 'Στοιχεία ιστότοπου', 'intel.noBrand': 'Επιλέξτε πρώτα μια μάρκα στο Studio.',
@@ -59,7 +61,8 @@
     'intel.fPass': 'Προϊόν ανέπαφο', 'intel.fReview': 'Ελέγξτε το προϊόν', 'intel.fReject': 'Το προϊόν άλλαξε',
     'intel.credits': 'Χρεωμένες εικόνες AI', 'intel.download': 'Λήψη',
     'intel.engines': 'Μοντέλα εικόνας και χρήση AI', 'intel.keyOn': 'κλειδί ορίστηκε', 'intel.keyOff': 'χωρίς κλειδί',
-    'intel.llmMonth': 'Κείμενο AI αυτόν τον μήνα', 'intel.calls': 'κλήσεις', 'intel.tokens': 'tokens'
+    'intel.llmMonth': 'Κείμενο AI αυτόν τον μήνα', 'intel.calls': 'κλήσεις', 'intel.tokens': 'tokens',
+    'intel.task.draft': 'Πρόχειρα', 'intel.task.photoreal': 'Φωτογραφικές σκηνές', 'intel.task.typography': 'Κείμενο μέσα στην εικόνα', 'intel.task.vector': 'Διανυσματικά γραφικά', 'intel.task.edit': 'Επεξεργασία της εικόνας σου'
   });
   AP.i18n.add('fr', {
     'intel.view': 'Infos du site', 'intel.noBrand': 'Choisissez d’abord une marque dans le Studio.',
@@ -78,7 +81,8 @@
     'intel.fPass': 'Produit intact', 'intel.fReview': 'Vérifiez le produit', 'intel.fReject': 'Produit modifié',
     'intel.credits': 'Images IA facturées', 'intel.download': 'Télécharger',
     'intel.engines': 'Modèles d’image et usage IA', 'intel.keyOn': 'clé définie', 'intel.keyOff': 'pas de clé',
-    'intel.llmMonth': 'Texte IA ce mois-ci', 'intel.calls': 'appels', 'intel.tokens': 'jetons'
+    'intel.llmMonth': 'Texte IA ce mois-ci', 'intel.calls': 'appels', 'intel.tokens': 'jetons',
+    'intel.task.draft': 'Brouillons', 'intel.task.photoreal': 'Scènes photographiques', 'intel.task.typography': 'Texte dans l’image', 'intel.task.vector': 'Illustrations vectorielles', 'intel.task.edit': 'Retouches de votre image'
   });
   AP.i18n.add('de', {
     'intel.view': 'Website-Daten', 'intel.noBrand': 'Wählen Sie zuerst eine Marke im Studio.',
@@ -97,7 +101,8 @@
     'intel.fPass': 'Produkt unverändert', 'intel.fReview': 'Produkt prüfen', 'intel.fReject': 'Produkt verändert',
     'intel.credits': 'Berechnete KI-Bilder', 'intel.download': 'Herunterladen',
     'intel.engines': 'Bildmodelle & KI-Nutzung', 'intel.keyOn': 'Schlüssel gesetzt', 'intel.keyOff': 'kein Schlüssel',
-    'intel.llmMonth': 'KI-Text diesen Monat', 'intel.calls': 'Aufrufe', 'intel.tokens': 'Tokens'
+    'intel.llmMonth': 'KI-Text diesen Monat', 'intel.calls': 'Aufrufe', 'intel.tokens': 'Tokens',
+    'intel.task.draft': 'Entwürfe', 'intel.task.photoreal': 'Fotografische Szenen', 'intel.task.typography': 'Text im Bild', 'intel.task.vector': 'Vektorgrafik', 'intel.task.edit': 'Bearbeitung deines Bildes'
   });
 
   var css = document.createElement('style');
@@ -337,7 +342,8 @@
             return AP.esc(p) + ' <span class="pillx ' + (info.configured && info.configured[p] ? 'ok2' : 'warn') + '">' +
               AP.esc(AP.t(info.configured && info.configured[p] ? 'intel.keyOn' : 'intel.keyOff')) + '</span>';
           }).join(' → ');
-          tr.innerHTML = '<td><b>' + AP.esc(task) + '</b></td><td>' + cells + '</td>';
+          var lbl = AP.t('intel.task.' + task);
+          tr.innerHTML = '<td><b>' + AP.esc(lbl === 'intel.task.' + task ? task : lbl) + '</b></td><td>' + cells + '</td>';
           tbl.appendChild(tr);
         });
         host.appendChild(tbl);
