@@ -40,6 +40,36 @@ All findings have been addressed in code. Status after the enterprise‑hardenin
 
 ---
 
+## Phase 0 — emergency hardening (2026‑12‑11)
+
+A third audit (dims: security, billing, ops, publishing, engineering, UX) found that
+several items marked FIXED above had regressed or were never effective in production
+(the container received no secrets, so every env-gated control was off). Fixed in code
+with regression tests (`tests/test_p0_*.py`, `tests/convex/*`, `tests/worker/*`):
+
+| Finding | Now |
+| --- | --- |
+| OPS-01 secrets never reached the container | Worker passes an allow-list of env names (`CONTAINER_ENV_KEYS`) to the container; `ADPILOT_ENV=production` by default; scheduler cron added. |
+| SEC1-01 / SEC2-02 / OPS-02 open Convex store | `assertBackend` and the HTTP actions **fail closed** without `ADPILOT_BACKEND_KEY` (supersedes the opt-in note in the Resolution above); `/readyz` is 503 when the key is missing. |
+| SEC1-02 JWT secret stored in the DB | `ADPILOT_AUTH_SECRET` from env only (≥32 chars in production; sign-in refused otherwise); tokens carry `iss`/`aud`; `alg`/`typ` are checked. |
+| SEC1-10 / SEC2-13 / OPS-14 no Secure cookie / HSTS | https detected from `X-Forwarded-Proto` / `ADPILOT_PUBLIC_ORIGIN`. |
+| SEC1-03 / SEC1-04 / SEC2-01 / BIL-09 / UX-01 / OPS-04 / PUB-02 (regression of #2) | `/settings`, `/usage`, `/costs`, `/providers`, `/diag`, `/admin/api`, `/auth/users*`, Meta app config are **platform-admin only** and never bootstrap-open; tenant owners can't touch platform admins; last-owner rule per account; house-key panel removed from the studio. |
+| SEC2-01 (tenant data in the global settings table) | Social connections, queued posts and the OAuth state are scoped to the account; the scheduler publishes each post with its own account's connection. |
+| BIL-02 / SEC1-06 / SEC1-07 / BIL-05 / BIL-07 | Plans and credits only via checkout (402 for customers); `adminHold` + `assert_active` on every paid route (403 held, 402 inactive, past-due grace); a store read error is a 503, never a reset to trial. |
+| SEC2-10 / ENG-22 / SEC2-11 / BIL-11 | Request bounds on generate/video/autopilot; per-request LLM configs: house keys run allow-listed models only; per-account rate limits; autopilot metered. |
+| SEC2-03 / UX-04 / SEC2-04 / SEC2-06 | Studio `safeUrl()` for every URL sink, angle clamped server-side, creative templates autoescaped. |
+| SEC1-17 | `/auth/config` no user count; `/readyz` minimal; cost per credit and margins admin-only. |
+| ENG-08 | Claude requests follow current-model rules (no sampling params, effort, refusal handling); defaults `claude-sonnet-5-5` / `claude-haiku-5-5`. |
+| PUB-09 | One Meta API version (`META_GRAPH_VERSION`, default v27.0) with a sunset warning; `instagram_user_id`. |
+| OPS-09 / SEC1-15 | Bootstrap state cached (one indexed Convex read until the first user exists, then none); an emptied users table no longer re-opens the API; auth-guard store calls run in the thread pool. |
+
+Still open (not done in Phase 0): tenant scoping of the remaining global settings keys
+(bug reports, house config is intentionally global); Stripe checkout itself; the
+OAuth token exchange still sends `client_secret` as a query parameter (Meta's documented
+GET form); rate limits are per process; the official Anthropic SDK and structured outputs.
+
+---
+
 ## Second pass — external methodology (2026‑12‑09)
 
 Re‑audited against the **Cloudflare security‑audit skill** (principles: adversarial
@@ -184,9 +214,9 @@ Test status: **125 passing** (incl. the image-gallery persistence + traversal-gu
 ## What's sound (verified, not just assumed)
 
 - **Auth crypto** — PBKDF2‑HMAC‑SHA256, 210k iters, random per‑user salt, constant‑time compares;
-  HS256 tokens whose verifier **ignores the header `alg`** (no `none`/alg‑confusion), with an `exp`
-  check and the current role re‑read from the store each request.
-- **Secret handling** — `/settings` returns only masked values for 4 known keys (never a raw dump);
+  HS256 tokens whose verifier requires header `alg`=HS256 / `typ`=JWT (no `none`/alg‑confusion), with
+  `iss`/`aud`/`exp` checks and the current role re‑read from the store each request.
+- **Secret handling** — `/settings` (platform admin only) returns only masked values for known keys (never a raw dump);
   `/diag` and `/providers` leak nothing; LLM/provider errors include provider+model but never the key;
   per‑request BYO‑key override is a `contextvar` (no cross‑request bleed).
 - **No dangerous execution** — no `eval`/`exec`/`os.system`/`pickle`; `yaml.safe_load` only;
@@ -197,3 +227,5 @@ Test status: **125 passing** (incl. the image-gallery persistence + traversal-gu
 
 ## Test status
 `112 passing` after this pass (new: SSRF guard, access‑control regression, trial cap, XSS payload check).
+After Phase 0 (2026‑12‑11): `303 passed` (pytest), Convex functions 14 passed (`tests/convex/run.sh`),
+Worker 11 passed (`tests/worker/run.sh`), studio inline JS passes `node --check`.
