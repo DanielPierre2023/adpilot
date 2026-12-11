@@ -275,9 +275,39 @@ jobs.run_pending(limit=10, deadline=None)   # -> {ran, succeeded, failed, retrie
 - `get_doc`, `list_versions`, `get_version`.
 - `accountId` is always set by the server.
 
-**Rendering.** `render_png(doc, account_id) -> bytes` uses Pillow with the
-composer's fonts. It draws only gallery assets the account may access and never
-fetches a URL.
+**Rendering** (`adpilot/render/`). `render_png(doc, account_id) -> bytes` and
+`render(doc, account_id, watermark=) -> RenderResult{png, width, height, warnings,
+boxes, ms}` use Pillow only (no browser). The renderer draws only gallery assets
+the account may access and never fetches a URL.
+
+- `fonts.py`: bundled OFL fonts (`adpilot/assets/fonts/`) with a per-character
+  fallback chain checked against each font's cmap (Latin, Greek, Cyrillic, Arabic,
+  Hebrew, Devanagari, Thai, CJK, Hangul). `webfonts.py` downloads a brand's
+  Google Fonts family once (fixed hosts, validated, cached in `ADPILOT_FONT_CACHE`;
+  `ADPILOT_WEBFONTS=0` turns it off). Downloads happen only when a concept is built
+  from the brand's declared fonts; rendering itself never touches the network.
+- `text.py`: bidi runs shaped with libraqm when present, auto-fit that shrinks to
+  the layer's minimum size and reports any ellipsis as a `text_truncated` warning
+  (text is never cut silently).
+- `placements.py`: `square` 1:1, `portrait` 4:5, `story` / `reel` 9:16 with the
+  networks' safe zones, `landscape` 1.91:1, `wide` 16:9, `pin` 2:3, resized to each
+  platform's spec size. `for_request(platform, placements=, formats=)` picks them.
+- `layout.py`: one `Concept` (copy, palette, fonts, logo, background) becomes a
+  `CreativeDoc` per placement, laid out bottom-up inside the safe area (CTA reserved
+  first, RTL mirrored). Layers keep a `role` (`kicker`, `headline`, `subhead`, `cta`,
+  `domain`, `logo`, ...). `relayout(doc, edits)` re-applies an edit; layers placed by
+  hand (`auto_layout=false`) keep their geometry.
+- `pipeline.py`: `/generate` glue. One AI background per concept (prompt forced to
+  "no text"; the raw background is stored as its own gallery asset), one document
+  and PNG per placement, and a `creative_concepts/<concept_id>` record linking them.
+
+**`/generate` output.** `GenerateRequest.placements` (optional list of the keys
+above) chooses sizes; otherwise `formats`, otherwise the platform's preferred formats
+(a director `story` concept leads with 9:16). Each `ad_copy.extra` keeps `image`,
+`image_id`, `image_url` (the primary placement) and adds `concept_id`,
+`creative_doc_id`, `placement`, `background_id` and `creatives[]`
+(`{placement, ratio, width, height, creative_doc_id, version, image_id, image_url,
+warnings}`).
 
 **Routes:**
 
@@ -287,6 +317,14 @@ fetches a URL.
 | `PUT /creatives/{id}?expected_version=` | editor | Save a new version |
 | `GET /creatives/{id}/versions` | viewer | Version history |
 | `POST /creatives/{id}/render` | editor | Render; returns `{image_id, url, version}` |
+| `GET /render/placements` | viewer | Placement catalogue (sizes, safe zones) and renderer capabilities |
+| `GET /creatives/concepts/{concept_id}` | viewer | Linked concept: post copy, QA verdict, its documents |
+| `POST /creatives/{concept_id}/apply` | editor | Apply one edit (`layers` by role, `copy`, `expected_versions`) to every linked placement; re-runs the compliance gate; 409 on a stale version |
+
+The studio extension `ext/40-placements.js` ("Sizes & edit" on each card) uses the
+last three routes. The concept record keeps the newest render of each placement, and
+`GET /history/creatives` returns reopened variants with applied edits
+(`render.pipeline.refresh_variant`).
 
 ### 8. Social networks — `adpilot/publish/base.py`
 

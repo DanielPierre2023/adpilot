@@ -33,11 +33,28 @@ class GenerateRequest(AdRequest):
     # Language to write in. None -> the brand's own primary language (so a Romanian
     # paper gets Romanian ads, not English).
     language: Optional[str] = Field(None, max_length=20)
+    # Placements to build per concept (adpilot/render/placements.py keys: square,
+    # portrait, story, reel, landscape, wide, pin). None -> `formats` if given, else
+    # each platform's preferred formats. One AI background is shared by all of them.
+    placements: Optional[list[str]] = None
 
     @field_validator("llm")
     @classmethod
     def _llm_ok(cls, v):
         return _llm_bounded(v)
+
+    @field_validator("placements")
+    @classmethod
+    def _placements_ok(cls, v):
+        if v is None:
+            return v
+        from ..render.placements import PLACEMENTS
+
+        v = bounded_list(v, len(PLACEMENTS), "placements")
+        bad = [k for k in v if str(k).strip().lower() not in PLACEMENTS]
+        if bad:
+            raise ValueError("unknown placement(s); use: " + ", ".join(PLACEMENTS))
+        return [str(k).strip().lower() for k in v]
 
 
 class LaunchRequest(BaseModel):

@@ -1,8 +1,9 @@
 # AdPilot container image - SLIM: FastAPI + copy engine + Convex store.
 # No Chromium or ffmpeg (that image was too big for Cloudflare to pull).
+# libfribidi0: Pillow's bundled libraqm loads it at runtime for Arabic/Hebrew (RTL) layout.
 # Convex/config baked in as ENV because the worker's envVars don't reach the container.
 FROM python:3.11-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libfribidi0 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir convex

@@ -22,7 +22,7 @@ API::
                       layers=[TextLayer(id="h", text="Hello", x=.1, y=.1, w=.8, h=.2)])
     saved = save_doc(doc, account_id)            # -> dict with version 1
     get_doc("c1", account_id); list_versions("c1", account_id)
-    png = render_png(parse_doc(saved), account_id)  # bytes (Pillow, existing composer fonts)
+    png = render_png(parse_doc(saved), account_id)  # bytes (adpilot/render/engine.py)
 
 Security: URLs in documents are only ever ``https://`` or same-origin paths (never
 ``javascript:``/``data:``); the renderer NEVER fetches a URL (no SSRF) — it draws
@@ -47,6 +47,8 @@ _ID = r"^[A-Za-z0-9_-]{1,64}$"
 _ASSET = r"^[A-Za-z0-9_-]{8,128}$"
 _COLOR = r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
 _FONT = r"^[A-Za-z0-9 _-]{1,64}$"
+_ROLE = r"^[a-z][a-z0-9_]{0,31}$"
+_LANG = r"^$|^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$"
 MAX_LAYERS = 100
 MAX_SCENES = 60
 MAX_CAPTIONS = 500
@@ -110,6 +112,12 @@ class _Layer(_M):
     z: int = Field(0, ge=-1000, le=1000)
     opacity: Norm = 1.0
     locked: bool = False
+    # What the layer IS in the concept (headline, subhead, cta, logo, scrim, ...): an
+    # edit to a role applies to every linked placement (POST /creatives/{concept}/apply).
+    role: Optional[str] = Field(None, pattern=_ROLE)
+    # True: the layout engine may move/resize this layer when the text changes. The
+    # editor sets False when a user positions the layer by hand.
+    auto_layout: bool = True
 
 
 class _Typo(_M):
@@ -118,6 +126,15 @@ class _Typo(_M):
     font_size: float = Field(48.0, ge=4.0, le=1000.0)
     color: str = Field("#111111", pattern=_COLOR)
     align: Literal["left", "center", "right"] = "left"
+    # Auto-fit: shrink from font_size down to min_font_size until the text fits its box
+    # in at most max_lines lines (0 = any); below that it is ellipsised AND reported.
+    auto_fit: bool = True
+    min_font_size: float = Field(10.0, ge=4.0, le=1000.0)
+    max_lines: int = Field(0, ge=0, le=50)
+    line_height: float = Field(1.15, ge=0.7, le=3.0)
+    letter_case: Literal["none", "upper"] = "none"
+    valign: Literal["top", "middle", "bottom"] = "top"
+    direction: Literal["auto", "ltr", "rtl"] = "auto"
 
 
 class TextLayer(_Layer, _Typo):
@@ -136,6 +153,10 @@ class LogoLayer(_Layer):
     type: Literal["logo"] = "logo"
     asset_id: Optional[str] = Field(None, pattern=_ASSET)
     url: SafeUrl = None
+    # auto: measure contrast against what is underneath; recolour a one-colour logo or
+    # put it on a light/dark plate when it would not be legible.
+    plate: Literal["auto", "none", "light", "dark"] = "auto"
+    align: Literal["left", "center", "right"] = "center"
 
 
 class CtaLayer(_Layer, _Typo):
@@ -151,6 +172,12 @@ class ShapeLayer(_Layer):
     shape: Literal["rect", "ellipse"] = "rect"
     fill: str = Field("#000000", pattern=_COLOR)
     radius: Norm = 0.0
+    # Gradient from ``fill`` to ``fill_end`` (vertical: top->bottom, horizontal:
+    # left->right, radial: centre->edge); ``ease`` > 1 keeps the start colour longer.
+    fill_end: Optional[str] = Field(None, pattern=_COLOR)
+    gradient: Literal["none", "vertical", "horizontal", "radial"] = "none"
+    ease: float = Field(1.0, ge=0.2, le=5.0)
+    blur: Norm = 0.0                      # Gaussian blur radius, fraction of min(w, h)
 
 
 Layer = Annotated[Union[TextLayer, ImageLayer, LogoLayer, CtaLayer, ShapeLayer], Field(discriminator="type")]
@@ -174,6 +201,8 @@ class _DocBase(_M):
 class CreativeDoc(_DocBase):
     kind: Literal["image"] = "image"
     placement: str = Field("", max_length=64)
+    concept_id: Optional[str] = Field(None, pattern=_ID)     # docs of one concept are linked
+    language: str = Field("", pattern=_LANG)
     width: int = Field(1080, ge=16, le=MAX_SIDE)
     height: int = Field(1350, ge=16, le=MAX_SIDE)
     background: Background = Field(default_factory=Background)
@@ -319,122 +348,23 @@ def get_version(doc_id: str, version: int, account_id: Optional[str]) -> Optiona
 
 
 # --------------------------------------------------------------------------- #
-# Rendering (stub on the existing Pillow composer)
+# Rendering — adpilot/render/engine.py (multi-script text, auto-fit, gradients, logos)
 # --------------------------------------------------------------------------- #
-_FONT_FILES = {
-    ("poppins", True): "Poppins-Bold.ttf", ("poppins", False): "Poppins-Bold.ttf",
-    ("inter", True): "Inter-SemiBold.otf", ("inter", False): "Inter-Regular.otf",
-}
+def render(doc: CreativeDoc, account_id: Optional[str] = None, *, watermark: Optional[bool] = None):
+    """Render with diagnostics: a ``RenderResult`` (png, warnings, layer boxes, ms).
 
+    ``watermark=None`` follows the account's plan (Free renders carry a small
+    "Made with AdPilot" mark that is drawn at render time, so editing cannot remove it)."""
+    from .render.engine import render as _render
+    from .render.pipeline import watermark_for
 
-def _font_for(family: str, weight: int, size: float):
-    from .generate.compose import _font
-
-    bold = weight >= 600
-    name = _FONT_FILES.get(((family or "").strip().lower(), bold)) or _FONT_FILES[("inter", bold)]
-    return _font(name, max(4, int(round(size))))
-
-
-def _rgba(hex_: str, opacity: float = 1.0) -> tuple:
-    h = (hex_ or "#000").lstrip("#")
-    if len(h) == 3:
-        h = "".join(c * 2 for c in h)
-    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-    a = int(h[6:8], 16) if len(h) == 8 else 255
-    return (r, g, b, int(a * max(0.0, min(1.0, opacity))))
-
-
-def _asset(asset_id: Optional[str], account_id: str):
-    """A gallery image the account may use, as a Pillow RGBA image (never a URL fetch)."""
-    from PIL import Image
-
-    from . import gallery
-
-    if not asset_id or not gallery.can_access(asset_id, account_id):
-        return None
-    data = gallery.load_image(asset_id)
-    if not data:
-        return None
-    try:
-        im = Image.open(io.BytesIO(data))
-        if im.width * im.height > 40_000_000:
-            return None
-        return im.convert("RGBA")
-    except Exception:
-        return None
-
-
-def _fit(im, w: int, h: int, mode: str):
-    from PIL import ImageOps
-
-    if mode == "contain":
-        return ImageOps.contain(im, (max(1, w), max(1, h)))
-    return ImageOps.fit(im, (max(1, w), max(1, h)))
-
-
-def render_png(doc: CreativeDoc, account_id: Optional[str] = None) -> bytes:
-    """Render an image document to PNG bytes at ``doc.width x doc.height``. Layers draw
-    in ``z`` order (ties keep list order). Text wraps inside its box; image and logo
-    layers draw gallery assets only. A stub: no kerning/effects, rotation applies to
-    image-like layers only."""
-    from PIL import Image, ImageDraw
-
-    if not isinstance(doc, CreativeDoc):
-        raise ValueError("render_png renders image documents")
     aid = _acct(account_id or doc.accountId)
-    W, H = doc.width, doc.height
-    canvas = Image.new("RGBA", (W, H), _rgba(doc.background.color or "#f4f7f9"))
-    bg = _asset(doc.background.asset_id, aid)
-    if bg is not None:
-        c = doc.background.crop
-        if c:
-            bx, by = int(c.x * bg.width), int(c.y * bg.height)
-            bg = bg.crop((bx, by, max(bx + 1, bx + int(c.w * bg.width)), max(by + 1, by + int(c.h * bg.height))))
-        canvas.alpha_composite(_fit(bg, W, H, "cover"))
+    wm = watermark_for(aid) if watermark is None else watermark
+    return _render(doc, aid, watermark=wm)
 
-    for layer in sorted(doc.layers, key=lambda la: la.z):
-        x, y, w, h = int(layer.x * W), int(layer.y * H), max(1, int(layer.w * W)), max(1, int(layer.h * H))
-        tile = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        d = ImageDraw.Draw(tile)
-        if isinstance(layer, ShapeLayer):
-            fill = _rgba(layer.fill, layer.opacity)
-            if layer.shape == "ellipse":
-                d.ellipse((0, 0, w - 1, h - 1), fill=fill)
-            else:
-                d.rounded_rectangle((0, 0, w - 1, h - 1), radius=int(layer.radius * min(w, h) / 2), fill=fill)
-        elif isinstance(layer, (ImageLayer, LogoLayer)):
-            im = _asset(layer.asset_id, aid)
-            if im is None:
-                continue
-            im = _fit(im, w, h, getattr(layer, "fit", "contain") if isinstance(layer, ImageLayer) else "contain")
-            if layer.opacity < 1:
-                im.putalpha(im.getchannel("A").point(lambda a: int(a * layer.opacity)))
-            tile.alpha_composite(im, ((w - im.width) // 2, (h - im.height) // 2))
-        elif isinstance(layer, (TextLayer, CtaLayer)):
-            if isinstance(layer, CtaLayer):
-                d.rounded_rectangle((0, 0, w - 1, h - 1), radius=int(layer.radius * min(w, h)),
-                                    fill=_rgba(layer.background, layer.opacity))
-            font = _font_for(layer.font_family, layer.font_weight, layer.font_size)
-            from .generate.compose import _wrap
 
-            lines = _wrap(d, layer.text, font, w) if layer.text else []
-            lh = int(layer.font_size * 1.2)
-            ty = (h - lh * len(lines)) // 2 if isinstance(layer, CtaLayer) else 0
-            align = "center" if isinstance(layer, CtaLayer) else layer.align
-            for line in lines:
-                tw = d.textlength(line, font=font)
-                tx = (w - tw) / 2 if align == "center" else (w - tw if align == "right" else 0)
-                d.text((tx, ty), line, font=font, fill=_rgba(layer.color, layer.opacity))
-                ty += lh
-        if layer.rotation:
-            tile = tile.rotate(-layer.rotation, expand=True, resample=Image.BICUBIC)
-            x -= (tile.width - w) // 2
-            y -= (tile.height - h) // 2
-        # composite only the part of the layer that lies on the canvas
-        left, top = max(0, -x), max(0, -y)
-        right, bottom = min(tile.width, W - x), min(tile.height, H - y)
-        if right > left and bottom > top:
-            canvas.alpha_composite(tile.crop((left, top, right, bottom)), (x + left, y + top))
-    out = io.BytesIO()
-    canvas.convert("RGB").save(out, "PNG", optimize=True)
-    return out.getvalue()
+def render_png(doc: CreativeDoc, account_id: Optional[str] = None, *, watermark: Optional[bool] = None) -> bytes:
+    """Render an image document to PNG bytes at ``doc.width x doc.height``. Layers draw
+    in ``z`` order (ties keep list order); only gallery assets the account may access
+    are drawn (never a URL). See adpilot/render/engine.py for what each layer does."""
+    return render(doc, account_id, watermark=watermark).png
