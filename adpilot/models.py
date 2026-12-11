@@ -313,6 +313,8 @@ class Campaign(BaseModel):
     status: CampaignStatus = CampaignStatus.draft
     variant_ids: list[str] = Field(default_factory=list)
     external_id: Optional[str] = None       # id assigned by the ad platform
+    adset_ids: list[str] = Field(default_factory=list)   # platform ad set / ad group ids (budgets live here)
+    ad_ids: list[str] = Field(default_factory=list)      # platform ad ids
     landing_url: Optional[str] = None
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)

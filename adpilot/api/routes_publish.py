@@ -230,8 +230,11 @@ def _caption_for(req: PublishIn, c: dict) -> str:
     return req.captions.get(c.get("id") or "") or req.captions.get(c.get("platform") or "") or req.caption
 
 
-def _plan(req: PublishIn, aid: str) -> tuple[list[dict], list[MediaRef], Optional[str], Optional[str]]:
-    if req.brand not in _brands(aid):
+def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
+          ) -> tuple[list[dict], list[MediaRef], Optional[str], Optional[str]]:
+    from .. import clients as _clients
+
+    if req.brand not in _brands(aid) or not _clients.brand_allowed(user, req.brand):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
     if req.format in _FORMAT_ALIASES:
         req.format = _FORMAT_ALIASES[req.format]
@@ -267,6 +270,27 @@ def _post_view(p: Optional[dict]) -> Optional[dict]:
     return {k: v for k, v in p.items() if k not in ("claims", "lease_until", "publish_taken", "ig_children")}
 
 
+def _visible_post(pid: str, aid: str, user: Optional[dict]) -> Optional[dict]:
+    """The account's post, unless the caller is a member limited to other clients."""
+    from .. import clients as _clients
+
+    p = _sched.get_post(pid, aid)
+    if p and not _clients.brand_allowed(user, p.get("brand") or ""):
+        return None
+    return p
+
+
+def _hold_for_approval(aid: str, brand: str, posts: list[dict], user: Optional[dict]) -> Optional[dict]:
+    """Agency: when the brand's client requires sign-off, the queued posts are held
+    (the scheduler skips them) under one approval request. None when not required."""
+    from .. import approvals as _approvals
+    from .. import clients as _clients
+
+    if not posts or not _clients.requires_approval(aid, brand):
+        return None
+    return _approvals.hold_posts(aid, brand, posts, actor=_approvals.actor_user(user))
+
+
 def _connector_for(post: dict):
     from ..publish import base
 
@@ -278,8 +302,8 @@ def _connector_for(post: dict):
 # --------------------------------------------------------------------------- #
 @router.post("/publish/preview")
 def publish_preview(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
-                    aid=Depends(current_account_id)):
-    plan, media, sf, _link = _plan(req, aid)
+                    user=Depends(current_user), aid=Depends(current_account_id)):
+    plan, media, sf, _link = _plan(req, aid, user)
     ok = not any(_specs.errors(d["issues"]) for d in plan)
     return {"ok": ok, "scheduled_for": sf, "media": [m.to_dict() for m in media], "destinations": plan}
 
@@ -291,7 +315,7 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
 
     if req.idempotency_key and not _KEY_RE.match(req.idempotency_key):
         raise _bad(400, "idempotency_key may use letters, digits and _.:- only", "bad_key")
-    plan, media, sf, link = _plan(req, aid)
+    plan, media, sf, link = _plan(req, aid, user)
     if req.dry_run:
         return {"ok": not any(_specs.errors(d["issues"]) for d in plan), "dry_run": True,
                 "scheduled_for": sf, "destinations": plan}
@@ -320,6 +344,10 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
         except _sched.ScheduleError as e:
             raise _bad(400, str(e), "bad_schedule")
     _save_prefs(req.brand, aid, [d["connection"]["id"] for d in plan], req.timezone)
+    held = _hold_for_approval(aid, req.brand, posts, user)
+    if held is not None:                # agency: waits for the client's sign-off
+        return {"group_id": group, "posts": [_post_view(p) for p in held["posts"]],
+                "held_for_approval": True, "approval_id": held["approval_id"]}
     if req.sync:                        # "now" posts go out in this request; the cron is the fallback
         end = time.time() + SYNC_BUDGET_S
         for i, p in enumerate(posts):
@@ -339,16 +367,20 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
 @router.get("/publish/posts")
 def publish_posts(brand: Optional[str] = None, status: Optional[str] = None, start: Optional[str] = None,
                   end: Optional[str] = None, _r=Depends(require_role("viewer")),
-                  aid=Depends(current_account_id)):
+                  user=Depends(current_user), aid=Depends(current_account_id)):
+    from .. import clients as _clients
+
     if status and status not in _sched.STATUSES:
         raise HTTPException(400, "unknown status")
     rows = _sched.list_posts(brand=brand, status=status, account_id=aid, start=start, end=end)
-    return {"posts": [_post_view(p) for p in rows]}
+    allowed = _clients.allowed_brands(user)          # agency: a member limited to some clients
+    return {"posts": [_post_view(p) for p in rows if allowed is None or p.get("brand") in allowed]}
 
 
 @router.get("/publish/posts/{pid}")
-def publish_post_get(pid: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
-    p = _sched.get_post(pid, aid)
+def publish_post_get(pid: str, _r=Depends(require_role("viewer")), user=Depends(current_user),
+                     aid=Depends(current_account_id)):
+    p = _visible_post(pid, aid, user)
     if not p:
         raise HTTPException(404, "unknown post")
     return _post_view(p)
@@ -388,8 +420,8 @@ def _cancel_remote(p: dict, aid: str, force: bool = False) -> dict:
 
 @router.delete("/publish/posts/{pid}")
 def publish_delete(pid: str, force: bool = False, _p=Depends(require_perm("campaigns.manage")),
-                   aid=Depends(current_account_id)):
-    p = _sched.get_post(pid, aid)
+                   user=Depends(current_user), aid=Depends(current_account_id)):
+    p = _visible_post(pid, aid, user)
     if not p:
         raise HTTPException(404, "unknown post")
     if p.get("status") == "publishing":
@@ -402,8 +434,8 @@ def publish_delete(pid: str, force: bool = False, _p=Depends(require_perm("campa
 
 @router.patch("/publish/posts/{pid}")
 def publish_patch(pid: str, body: PostPatch, _p=Depends(require_perm("campaigns.manage")),
-                  aid=Depends(current_account_id)):
-    p = _sched.get_post(pid, aid)
+                  user=Depends(current_user), aid=Depends(current_account_id)):
+    p = _visible_post(pid, aid, user)
     if not p:
         raise HTTPException(404, "unknown post")
     editable = _sched.QUEUED + ("scheduled_remote", "failed", "needs_reconnect")
@@ -458,8 +490,9 @@ def publish_patch(pid: str, body: PostPatch, _p=Depends(require_perm("campaigns.
 
 
 @router.post("/publish/posts/{pid}/retry")
-def publish_retry(pid: str, _p=Depends(require_perm("campaigns.manage")), aid=Depends(current_account_id)):
-    p = _sched.get_post(pid, aid)
+def publish_retry(pid: str, _p=Depends(require_perm("campaigns.manage")), user=Depends(current_user),
+                  aid=Depends(current_account_id)):
+    p = _visible_post(pid, aid, user)
     if not p:
         raise HTTPException(404, "unknown post")
     if p.get("status") not in ("failed", "needs_reconnect", "retrying"):

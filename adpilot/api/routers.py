@@ -9,6 +9,7 @@ order, after its own routes.
 from __future__ import annotations
 
 from . import (  # one module per line keeps track merges conflict-free
+    routes_agency,
     routes_billing,
     routes_connect,
     routes_creatives,
@@ -40,4 +41,5 @@ ROUTERS: list = [
     routes_studio.router,         # /studio/defaults|background|copy, /creatives/{id}/versions/{n}
     routes_ops.router,            # auth lifecycle, invites, GDPR export/erase, ops metrics, maintenance
     routes_intelligence.router,   # /score/*, /memory/*, /shield/*, /radar/*, /expand/* (intelligence)
+    routes_agency.router,         # agency: clients, approvals + /review, ads, API keys, /mcp
 ]

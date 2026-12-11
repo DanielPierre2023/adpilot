@@ -72,6 +72,8 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "ADPILOT_TERMS_VERSION", "ADPILOT_PRIVACY_VERSION", "ADPILOT_MEDIA_RETENTION_DAYS",
   "ADPILOT_CSP_STRICT_ALL", "RESEND_API_KEY", "ADPILOT_EMAIL_FROM",
   "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_STARTTLS",
+  // agency custom review domains (Cloudflare for SaaS custom hostnames)
+  "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID",
 ];
 
 type Env = Record<string, unknown> & { ADPILOT_CONTAINER: unknown };

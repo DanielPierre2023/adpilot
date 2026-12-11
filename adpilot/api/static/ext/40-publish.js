@@ -26,6 +26,7 @@
       'pub.status.pending': 'Pending', 'pub.status.scheduled': 'Scheduled', 'pub.status.scheduled_remote': 'Scheduled on Facebook',
       'pub.status.processing': 'Processing', 'pub.status.publishing': 'Publishing', 'pub.status.retrying': 'Retrying',
       'pub.status.posted': 'Posted', 'pub.status.failed': 'Failed', 'pub.status.needs_reconnect': 'Needs reconnect',
+      'pub.status.awaiting_approval': 'Awaiting client approval', 'pub.status.canceled': 'Cancelled', 'pub.heldForApproval': 'Sent to the client for approval; it posts once approved.',
       'pub.retry': 'Retry', 'pub.delete': 'Delete', 'pub.reschedule': 'Reschedule', 'pub.save': 'Save', 'pub.close': 'Close',
       'pub.confirmDelete': 'Delete this post? If Facebook holds it as scheduled, it is cancelled there too.',
       'pub.confirmForce': 'The network did not confirm the removal. Remove it from AdPilot anyway?',
@@ -61,6 +62,7 @@
       'pub.status.pending': 'În așteptare', 'pub.status.scheduled': 'Programată', 'pub.status.scheduled_remote': 'Programată pe Facebook',
       'pub.status.processing': 'Se procesează', 'pub.status.publishing': 'Se publică', 'pub.status.retrying': 'Se reîncearcă',
       'pub.status.posted': 'Publicată', 'pub.status.failed': 'Eșuată', 'pub.status.needs_reconnect': 'Necesită reconectare',
+      'pub.status.awaiting_approval': 'Așteaptă aprobarea clientului', 'pub.status.canceled': 'Anulată', 'pub.heldForApproval': 'Trimisă clientului spre aprobare; se publică după aprobare.',
       'pub.retry': 'Reîncearcă', 'pub.delete': 'Șterge', 'pub.reschedule': 'Reprogramează', 'pub.save': 'Salvează', 'pub.close': 'Închide',
       'pub.confirmDelete': 'Ștergi această postare? Dacă Facebook o are programată, este anulată și acolo.',
       'pub.confirmForce': 'Rețeaua nu a confirmat ștergerea. O elimini oricum din AdPilot?',
@@ -96,6 +98,7 @@
       'pub.status.pending': 'Σε αναμονή', 'pub.status.scheduled': 'Προγραμματισμένη', 'pub.status.scheduled_remote': 'Προγραμματισμένη στο Facebook',
       'pub.status.processing': 'Σε επεξεργασία', 'pub.status.publishing': 'Δημοσιεύεται', 'pub.status.retrying': 'Νέα προσπάθεια',
       'pub.status.posted': 'Δημοσιεύτηκε', 'pub.status.failed': 'Απέτυχε', 'pub.status.needs_reconnect': 'Θέλει επανασύνδεση',
+      'pub.status.awaiting_approval': 'Αναμένει έγκριση πελάτη', 'pub.status.canceled': 'Ακυρώθηκε', 'pub.heldForApproval': 'Στάλθηκε στον πελάτη για έγκριση· δημοσιεύεται μόλις εγκριθεί.',
       'pub.retry': 'Ξανά', 'pub.delete': 'Διαγραφή', 'pub.reschedule': 'Αλλαγή ώρας', 'pub.save': 'Αποθήκευση', 'pub.close': 'Κλείσιμο',
       'pub.confirmDelete': 'Διαγραφή αυτής της ανάρτησης; Αν είναι προγραμματισμένη στο Facebook, ακυρώνεται κι εκεί.',
       'pub.confirmForce': 'Το δίκτυο δεν επιβεβαίωσε τη διαγραφή. Να αφαιρεθεί από το AdPilot ούτως ή άλλως;',
@@ -131,6 +134,7 @@
       'pub.status.pending': 'En attente', 'pub.status.scheduled': 'Programmée', 'pub.status.scheduled_remote': 'Programmée sur Facebook',
       'pub.status.processing': 'En traitement', 'pub.status.publishing': 'Publication en cours', 'pub.status.retrying': 'Nouvel essai',
       'pub.status.posted': 'Publiée', 'pub.status.failed': 'Échec', 'pub.status.needs_reconnect': 'Reconnexion requise',
+      'pub.status.awaiting_approval': 'En attente de validation client', 'pub.status.canceled': 'Annulée', 'pub.heldForApproval': 'Envoyée au client pour validation ; elle sera publiée une fois validée.',
       'pub.retry': 'Réessayer', 'pub.delete': 'Supprimer', 'pub.reschedule': 'Reprogrammer', 'pub.save': 'Enregistrer', 'pub.close': 'Fermer',
       'pub.confirmDelete': 'Supprimer cette publication ? Si Facebook la détient en programmation, elle y est aussi annulée.',
       'pub.confirmForce': 'Le réseau n’a pas confirmé la suppression. La retirer d’AdPilot quand même ?',
@@ -166,6 +170,7 @@
       'pub.status.pending': 'Ausstehend', 'pub.status.scheduled': 'Geplant', 'pub.status.scheduled_remote': 'Bei Facebook geplant',
       'pub.status.processing': 'In Verarbeitung', 'pub.status.publishing': 'Wird veröffentlicht', 'pub.status.retrying': 'Neuer Versuch',
       'pub.status.posted': 'Veröffentlicht', 'pub.status.failed': 'Fehlgeschlagen', 'pub.status.needs_reconnect': 'Neu verbinden nötig',
+      'pub.status.awaiting_approval': 'Wartet auf Kundenfreigabe', 'pub.status.canceled': 'Abgebrochen', 'pub.heldForApproval': 'Zur Freigabe an den Kunden gesendet; wird nach der Freigabe veröffentlicht.',
       'pub.retry': 'Erneut versuchen', 'pub.delete': 'Löschen', 'pub.reschedule': 'Neu planen', 'pub.save': 'Speichern', 'pub.close': 'Schließen',
       'pub.confirmDelete': 'Diesen Beitrag löschen? Wenn Facebook ihn geplant hat, wird er auch dort storniert.',
       'pub.confirmForce': 'Das Netzwerk hat das Löschen nicht bestätigt. Trotzdem aus AdPilot entfernen?',
@@ -340,6 +345,7 @@
     '.appub-st.posted,.appub-st.connected{background:var(--ok-soft);color:#047857}' +
     '.appub-st.scheduled,.appub-st.scheduled_remote,.appub-st.pending{background:var(--accent-soft);color:var(--accent)}' +
     '.appub-st.failed,.appub-st.needs_reconnect{background:#FEECEC;color:#B91C1C}' +
+    '.appub-st.awaiting_approval{background:#FEF3C7;color:#92400E}.appub-st.canceled{background:#EEF1F4;color:#5B6675}' +
     '.appub-st.retrying,.appub-st.processing,.appub-st.publishing,.appub-st.expiring{background:#FEF3C7;color:#92400E}' +
     '.appub-note{font-size:12.5px;color:var(--muted);margin-top:6px}' +
     '.appub-warn{font-size:12.5px;background:#FEF3C7;color:#92400E;border-radius:9px;padding:8px 11px;margin-bottom:8px}' +
@@ -606,6 +612,7 @@
         chain = chain.then(function () {
           return api('/publish', { method: 'POST', body: body }).then(function (r) {
             posts = posts.concat((r && r.posts) || []); showResults(posts);
+            if (r && r.held_for_approval) st.held = true;
           }, function (e) {
             if (e && e.data && e.data.detail && e.data.detail.destinations) { st.plan = { destinations: e.data.detail.destinations }; renderRight(); }
             throw e;
@@ -613,7 +620,9 @@
         });
       });
       chain.then(function () {
-        AP.toast(st.mode === 'schedule' ? t('pub.status.scheduled') : t('pub.publish') + ' ✓');
+        AP.toast(st.held ? t('pub.heldForApproval')
+          : st.mode === 'schedule' ? t('pub.status.scheduled') : t('pub.publish') + ' ✓');
+        st.held = false;
         key = randKey();
         if (calendar.refresh) calendar.refresh();
       }, function () {}).then(function () { st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); });

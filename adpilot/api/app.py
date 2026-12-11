@@ -93,9 +93,9 @@ def _required_role(method: str, path: str) -> str:
     # --- account-owner actions that can be delegated to a member (capability gates) --- #
     if path.startswith("/account/members") or path.startswith("/account/invites"):
         return "viewer" if method == "GET" else "perm:members.manage"   # view team / manage it
-    if (path.startswith("/account/keys") or path.startswith("/account/providers")) \
-            and method in ("POST", "DELETE"):
-        return "perm:members.manage"                 # owner-only settings: API keys / engines
+    if (path.startswith("/account/keys") or path.startswith("/account/providers")
+            or path.startswith("/account/api-keys")) and method in ("POST", "DELETE"):
+        return "perm:keys.manage"                    # BYO API keys / engines (owner unless granted)
     if path == "/account/topup" and method == "POST":
         return "perm:tokens.add"                      # buy / top up credits
     if path == "/account/plan" and method == "POST":
@@ -155,6 +155,41 @@ async def _check_account_active(user: dict):
         return JSONResponse({"detail": "the service is temporarily unavailable — please try again shortly",
                              "code": "store_unavailable"}, status_code=503)
     return None
+
+
+# Paths whose first segment after the prefix is a brand slug (agency client access).
+_BRAND_PATH = _re.compile(r"^/(?:brands|memory|radar|expand)/([^/]+)")
+_NOT_BRAND_SEGMENTS = frozenset({"extract", "extract-business", "markets", "holidays"})
+_BRAND_BODY_MAX = 1_000_000          # JSON bodies larger than this are not inspected here
+
+
+async def _brand_refs(request: Request, path: str, method: str) -> list[str]:
+    """The brand slugs a request names: a ``/brands|memory|radar|expand/{slug}`` path,
+    a ``?brand=`` query parameter, and a top-level ``brand`` in a JSON body (bodies up
+    to 1 MB; the route still checks its own brand as the second layer)."""
+    import json as _json
+
+    out: list[str] = []
+    m = _BRAND_PATH.match(path)
+    if m and m.group(1) not in _NOT_BRAND_SEGMENTS:
+        out.append(m.group(1))
+    q = request.query_params.get("brand")
+    if q:
+        out.append(q)
+    if method in ("POST", "PUT", "PATCH") and \
+            (request.headers.get("content-type") or "").split(";")[0].strip() == "application/json":
+        try:
+            size = int(request.headers.get("content-length") or "0")
+        except ValueError:
+            size = 0
+        if 0 < size <= _BRAND_BODY_MAX:
+            try:
+                body = _json.loads(await request.body() or b"null")
+            except (ValueError, UnicodeDecodeError):
+                body = None
+            if isinstance(body, dict) and isinstance(body.get("brand"), str) and body["brand"]:
+                out.append(body["brand"])
+    return out
 
 
 @app.middleware("http")
@@ -262,6 +297,16 @@ async def _auth_guard(request: Request, call_next):
     request.state.user = user
     from .. import accounts as _accounts
     request_ctx.set_account(_accounts.current_account_id(user))   # scope content to this tenant
+    if user.get("role") != "owner" and not is_platform_admin(user):
+        # agency: a member limited to some clients only reaches those clients' brands —
+        # whether the brand is in the path, the query string or a JSON body
+        slugs = await _brand_refs(request, path, method)
+        if slugs:
+            from .. import clients as _clients
+
+            for _slug in slugs:
+                if not await run_in_threadpool(_clients.brand_allowed, user, _slug):
+                    return JSONResponse({"detail": f"unknown brand '{_slug[:60]}'"}, status_code=404)
     if _is_paid_route(method, path) and not is_platform_admin(user):
         refusal = await _check_account_active(user)
         if refusal is not None:
@@ -783,8 +828,12 @@ def platforms():
 
 
 @app.get("/brands")
-def brands():
-    return [{"slug": b.slug, "name": b.name, "url": b.url} for b in load_brands().values()]
+def brands(request: Request):
+    from .. import clients as _clients
+
+    allowed = _clients.allowed_brands(getattr(request.state, "user", None))   # agency client access
+    return [{"slug": b.slug, "name": b.name, "url": b.url} for b in load_brands().values()
+            if allowed is None or b.slug in allowed]
 
 
 @app.get("/brands/{slug}", response_model=BrandProfile)
@@ -1118,7 +1167,9 @@ def generate(req: GenerateRequest, request: Request):
     from ..providers.images import estimate_image_cost, get_image_providers
 
     b = load_brands().get(req.brand)
-    if not b:
+    from .. import clients as _clients
+
+    if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
 
     # Per-account: which image engine, whose keys (BYO), and the credit meter.
@@ -1855,7 +1906,13 @@ def account_add_member(payload: dict, request: Request):
         raise HTTPException(400, "set an initial password of at least 8 characters")
     if get_user(email):
         raise HTTPException(400, "a user with that email already exists")
-    perms = [p for p in ((payload or {}).get("permissions") or []) if p in auth.PERMISSIONS]
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:   # a grantor only grants what it holds; members.manage is owner-only (SEC1-09)
+        perms = _team.check_grant(actor, None, (payload or {}).get("permissions") or [])
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
     rec = {
         "id": uuid.uuid4().hex[:16], "email": email,
         "name": ((payload or {}).get("name") or email.split("@")[0]).strip(),
@@ -1863,7 +1920,14 @@ def account_add_member(payload: dict, request: Request):
         "password": auth.hash_password(password),
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
-    return _pub(save_user(rec))
+    from .. import clients as _clients
+
+    limited = _clients.allowed_brands(actor) if not _team.is_owner(actor) else None
+    saved = _pub(save_user(rec))
+    if limited is not None:   # agency: a member limited to some clients adds members limited the same way
+        _clients.inherit_access(aid, actor, rec["id"])
+    _team.audit(aid, actor, "member.add", target=rec["id"], after=perms, detail=email)
+    return saved
 
 
 @app.put("/account/members/{uid}/permissions")
@@ -1878,10 +1942,23 @@ def account_set_member_permissions(uid: str, payload: dict, request: Request):
         raise HTTPException(404, "member not found in this account")
     if rec.get("role") == "owner":
         raise HTTPException(400, "the account owner already has every permission")
-    perms = [p for p in ((payload or {}).get("permissions") or []) if p in auth.PERMISSIONS]
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:   # no self-edits, no grants beyond the caller's own permissions (SEC1-09)
+        perms = _team.check_grant(actor, rec, (payload or {}).get("permissions") or [])
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
+    from .. import clients as _clients
+
+    if not _clients.can_manage_member(actor, rec):
+        raise HTTPException(403, "this member works on clients you don't have; ask the account owner")
+    before = list(rec.get("permissions") or [])
     rec = dict(rec)
     rec["permissions"] = perms
-    return _pub(save_user(rec))
+    saved = _pub(save_user(rec))
+    _team.audit(aid, actor, "member.permissions", target=uid, before=before, after=perms)
+    return saved
 
 
 @app.delete("/account/members/{uid}")
@@ -1896,17 +1973,32 @@ def account_remove_member(uid: str, request: Request):
         raise HTTPException(404, "member not found in this account")
     if rec.get("role") == "owner":
         raise HTTPException(400, "can't remove the account owner")
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:
+        _team.check_remove(actor, rec)
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
+    from .. import clients as _clients
+
+    if not _clients.can_manage_member(actor, rec):
+        raise HTTPException(403, "this member works on clients you don't have; ask the account owner")
     delete_user(rec.get("email"))
+    _team.audit(aid, actor, "member.remove", target=uid, before=list(rec.get("permissions") or []))
     return {"removed": uid}
 
 
 @app.get("/history")
-def history(brand: str | None = None, limit: int = 12):
+def history(request: Request, brand: str | None = None, limit: int = 12):
     """Recent generated campaigns, newest first. Images are persisted (see
     gallery.py), so each row carries its picture URLs and the credits it used.
     Powers the dashboard's recent-campaigns list."""
+    from .. import clients as _clients
+
+    allowed = _clients.allowed_brands(getattr(request.state, "user", None))   # agency client access
     try:
-        adsets = get_store().list_adsets(brand)
+        adsets = [a for a in get_store().list_adsets(brand) if allowed is None or a.brand in allowed]
     except Exception:
         adsets = []
     rows = []
@@ -2075,13 +2167,18 @@ def launch(req: LaunchRequest, request: Request):
     credit metering (template images are free like the branded fallback; each
     rendered video costs a video's credits)."""
     from .. import accounts, secrets as _secrets
+    from .. import clients as _clients
     from ..autopilot import Autopilot
 
     from .. import entitlements as _ent
     from ..models import Platform
 
     _account_rate_limit(request, "launch")
+    if not req.dry_run:   # tenants go live only through the explicit per-launch flow (PUB-08)
+        raise HTTPException(400, "live launches go through /ads/launch/preview and /ads/launch/confirm")
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    if not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
+        raise HTTPException(404, "unknown brand")
     router = _request_router(req.llm, none_if_absent=True)
     # At most one template video per channel is rendered: reserve that many "motion"
     # (motion graphic: template slideshow, no AI footage) spots up front (402 without video in the plan / not enough credits, 503 if the
@@ -2094,7 +2191,7 @@ def launch(req: LaunchRequest, request: Request):
                                meta={"route": "autopilot/launch", "brand": req.brand})
         except _ent.EntitlementError as e:
             raise _ent.http_error(e) from None
-    ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token, llm=router)
+    ap = Autopilot(dry_run=True, llm=router, account_id=acct["id"])
     plan_spec = _ent.plan(acct.get("plan"))
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
     # Brand Memory leads every copy prompt of the launch too (as in /generate and /video)
@@ -2144,10 +2241,16 @@ def launch(req: LaunchRequest, request: Request):
 
 
 @app.post("/autopilot/optimize")
-def optimize(req: OptimizeRequest):
+def optimize(req: OptimizeRequest, request: Request):
+    """Optimizer recommendations for this account's campaigns (dry run: budgets and
+    statuses are only changed live, through /ads/campaigns/*)."""
+    from .. import accounts
     from ..autopilot import Autopilot
 
-    ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token)
+    if not req.dry_run:
+        raise HTTPException(400, "live changes go through /ads/campaigns/{id}/activate and /pause")
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    ap = Autopilot(dry_run=True, account_id=aid)
     actions = ap.optimize(req.brand, apply=req.apply)
     return {"actions": [a.__dict__ for a in actions]}
 

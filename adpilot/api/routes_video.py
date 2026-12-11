@@ -133,8 +133,10 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
 
     _account_rate_limit(request, "video")
     aid = acct["id"]
+    from .. import clients as _clients
+
     b = load_brands().get(req.brand)
-    if not b:
+    if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
         raise HTTPException(404, f"unknown brand '{req.brand}'")
     plan_spec = ent.plan(ent.plan_of(aid))
     if not plan_spec["video"]:          # before any LLM work: nothing is spent on a 402

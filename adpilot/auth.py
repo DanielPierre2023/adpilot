@@ -35,7 +35,9 @@ ROLES = ("viewer", "member", "editor", "owner")
 _RANK = {"viewer": 0, "member": 1, "editor": 1, "owner": 2}
 
 # Capability permissions an account owner can grant a member.
-PERMISSIONS = ("campaigns.manage", "campaigns.view", "tokens.add", "billing.plan", "members.manage")
+PERMISSIONS = ("campaigns.manage", "campaigns.view", "tokens.add", "billing.plan", "members.manage",
+               # agency track: BYO keys / engines, live ad spend, client workspaces + approvals
+               "keys.manage", "ads.spend", "clients.manage")
 _PBKDF2_ITERS = 600_000          # OWASP 2023 for PBKDF2-HMAC-SHA256; older hashes are upgraded on login
 _MAX_PASSWORD_LEN = 256
 _TOKEN_TTL = 7 * 24 * 3600  # 7 days (revocable: see session_version)
