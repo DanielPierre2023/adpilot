@@ -154,11 +154,11 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
 1. **Legacy unowned media**: media with no owner record is readable by any signed-in user while
    `ADPILOT_SERVE_LEGACY_MEDIA` is unset (default `1`). Ids are 128-bit random. Set it to `0` once
    legacy media has been migrated (`adpilot/gallery.py`).
-2. **Client IP fallback**: `app.py` `_client_ip` and `routes_api.py` fall back to the first
-   `X-Forwarded-For` entry when `cf-connecting-ip` is absent. Behind the Worker the Cloudflare header
-   is always present; the fallback only matters if the container is reached directly.
-3. **Provider-returned video URLs**: `adpilot/video/fetch.py` validates the URL with `assert_safe_url`
-   and then fetches without IP pinning. These URLs come from video providers, not users.
+2. **Client IP fallback** — fixed: `request_ctx.client_ip` uses `CF-Connecting-IP`, then the last
+   `X-Forwarded-For` entry only with `ADPILOT_TRUST_XFF=1`, else the socket peer.
+3. **Provider-returned video URLs** — fixed: `adpilot/video/fetch.py` downloads through
+   `netguard.safe_get` (resolve once, connect to the vetted IP with Host/SNI kept), hop by hop, under
+   a byte cap and a 10-minute deadline.
 4. **White-label hosts**: `whitelabel.tenant_for_host` serves hosts in manual (unverified) status;
    the first claimant of a host keeps it.
 5. **Inline handlers**: `admin.html` still uses one inline `onclick` with an escaped value, and the
@@ -167,7 +167,8 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
    revoked after queueing.
 7. **Store-down tokens**: when the store is unreachable, `make_token` issues a token with session
    version 0; `authenticate_token` accepts it only while the stored version is also 0.
-8. **Copy edits saved before this review** carry no brand, so the client check cannot apply to them.
+8. **Copy edits saved before this review** carry no brand — fixed: client-restricted members neither
+   read nor edit brandless copy edits (owners and admins still do).
 
 ### Owner actions (cannot be done from the repository)
 

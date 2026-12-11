@@ -548,7 +548,8 @@ reserves credits and enqueues the `video.render` job; it answers **202** with th
 plus `{video_doc_id, job_id, render_id, status_url, credits_reserved, quality}`.
 The job (`video/pipeline.py`) ticks: submit each needed shot to the provider chain ->
 `jobs.Reschedule(10)` while providers render -> download through `video/fetch.py`
-(netguard on every hop, size cap, key only to the provider's own host) -> store the
+(`netguard.safe_get` on every hop: IP pinned against DNS rebinding, size cap, deadline, key only
+to the provider's own host) -> store the
 clip in the gallery -> assemble every output aspect with ffmpeg (`video/assemble.py`:
 trims, transitions, text overlays, logo/wordmark, burned captions, end card, music
 with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.

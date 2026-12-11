@@ -184,43 +184,103 @@ def test_byo_keys_are_separate_from_house_keys(vr, monkeypatch):
 # --------------------------------------------------------------------------- #
 # safe download
 # --------------------------------------------------------------------------- #
-class _Resp:
+class _Raw:
+    """An unread urllib3-like response for netguard._transport."""
+
     def __init__(self, status, headers=None, body=b""):
-        self.status_code, self.headers, self._body = status, headers or {}, body
+        self.status, self.headers, self._chunks = status, headers or {}, [body]
 
-    def iter_content(self, n):
-        yield self._body
+    def read1(self, n):
+        return self._chunks.pop(0) if self._chunks else b""
 
-    def __enter__(self):
-        return self
+    def release_conn(self):
+        pass
 
-    def __exit__(self, *a):
-        return False
+
+def _dns(monkeypatch, mapping):
+    """getaddrinfo stub (host -> answers, one per call) that counts lookups."""
+    import socket
+
+    calls: dict = {}
+
+    def fake(host, port, *a, **k):
+        answers = mapping[host]
+        i = calls.get(host, 0)
+        calls[host] = i + 1
+        ip = answers[min(i, len(answers) - 1)]
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))]
+
+    monkeypatch.setattr("socket.getaddrinfo", fake)
+    return calls
 
 
 def test_fetch_media_sends_the_key_only_to_named_hosts(monkeypatch):
     from adpilot.video import fetch
 
+    _dns(monkeypatch, {"generativelanguage.googleapis.com": ["142.250.1.1"], "cdn.example.net": ["93.184.216.34"]})
     seen = []
 
-    def fake_get(url, headers, **kw):
-        seen.append((url, dict(headers)))
-        if "googleapis" in url:
-            return _Resp(302, {"location": "https://cdn.example.net/v.mp4"})
-        return _Resp(200, {"content-length": "5"}, b"video")
+    def fake_transport(method, scheme, ip, port, host, path, headers, timeout):
+        seen.append((host, ip, {k: v for k, v in headers.items() if k.lower() == "x-goog-api-key"}))
+        if "googleapis" in host:
+            return _Raw(302, {"Location": "https://cdn.example.net/v.mp4"})
+        return _Raw(200, {"Content-Length": "5", "Content-Type": "video/mp4"}, b"video")
 
-    monkeypatch.setattr("requests.get", fake_get)
-    monkeypatch.setattr("adpilot.netguard.assert_safe_url", lambda u, **k: u)
+    monkeypatch.setattr("adpilot.netguard._transport", fake_transport)
     out = fetch.fetch_media("https://generativelanguage.googleapis.com/f:download",
                             key_headers={"x-goog-api-key": "secret"},
                             key_hosts=("generativelanguage.googleapis.com",))
     assert out == b"video"
-    assert seen[0][1] == {"x-goog-api-key": "secret"} and seen[1][1] == {}      # CDN never sees it
+    assert seen[0][2] == {"x-goog-api-key": "secret"} and seen[1][2] == {}      # CDN never sees it
     with pytest.raises(fetch.FetchError):
         fetch.fetch_media("http://cdn.example.net/v.mp4")
-    monkeypatch.setattr("requests.get", lambda url, headers, **kw: _Resp(200, {"content-length": "999999"}))
-    with pytest.raises(fetch.FetchError):
+    monkeypatch.setattr("adpilot.netguard._transport",
+                        lambda *a, **k: _Raw(200, {"Content-Length": "999999"}, b"x" * 999999))
+    with pytest.raises(fetch.FetchError, match="too large"):
         fetch.fetch_media("https://cdn.example.net/v.mp4", max_bytes=1000)
+    # no declared length: the streamed body is still capped
+    monkeypatch.setattr("adpilot.netguard._transport", lambda *a, **k: _Raw(200, {}, b"x" * 5000))
+    with pytest.raises(fetch.FetchError, match="too large"):
+        fetch.fetch_media("https://cdn.example.net/v.mp4", max_bytes=1000)
+
+
+def test_fetch_media_connects_to_the_vetted_ip_dns_rebinding(monkeypatch):
+    """The provider host resolves to a public address when checked and to loopback
+    afterwards: the download resolves once and connects to the vetted address, with
+    the hostname kept for Host/SNI."""
+    from adpilot.video import fetch
+
+    calls = _dns(monkeypatch, {"media.provider.example": ["93.184.216.34", "127.0.0.1"]})
+    seen = []
+
+    def fake_transport(method, scheme, ip, port, host, path, headers, timeout):
+        seen.append((ip, host, headers.get("Host")))
+        return _Raw(200, {"Content-Type": "video/mp4"}, b"clip")
+
+    monkeypatch.setattr("adpilot.netguard._transport", fake_transport)
+    assert fetch.fetch_media("https://media.provider.example/v.mp4") == b"clip"
+    assert seen == [("93.184.216.34", "media.provider.example", "media.provider.example")]
+    assert calls["media.provider.example"] == 1
+    # a redirect to a host that resolves internally is refused before any connection
+    _dns(monkeypatch, {"media.provider.example": ["93.184.216.34"], "evil.example": ["10.0.0.5"]})
+    from adpilot.netguard import UnsafeURLError
+
+    monkeypatch.setattr("adpilot.netguard._transport",
+                        lambda *a, **k: _Raw(302, {"Location": "https://evil.example/x"}))
+    with pytest.raises(UnsafeURLError):
+        fetch.fetch_media("https://media.provider.example/v.mp4")
+
+
+def test_fetch_media_has_a_deadline(monkeypatch):
+    from adpilot.video import fetch
+
+    _dns(monkeypatch, {"cdn.example.net": ["93.184.216.34"]})
+    monkeypatch.setattr("adpilot.netguard._transport",
+                        lambda *a, **k: _Raw(302, {"Location": "https://cdn.example.net/again"}))
+    clock = iter(range(0, 10_000, 400))
+    monkeypatch.setattr("time.monotonic", lambda: float(next(clock)))
+    with pytest.raises(fetch.FetchError, match="too long"):
+        fetch.fetch_media("https://cdn.example.net/v.mp4", deadline=600)
 
 
 def test_fetch_media_blocks_internal_addresses():

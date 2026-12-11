@@ -259,12 +259,15 @@ def _host_header(host: str, port: int, scheme: str) -> str:
 
 def safe_get(url: str, *, headers: Optional[dict] = None, timeout: float = 15,
              max_redirects: int = 5, max_bytes: Optional[int] = None,
-             deadline: Optional[float] = None, **kwargs) -> SafeResponse:
+             deadline: Optional[float] = None, follow_redirects: bool = True,
+             **kwargs) -> SafeResponse:
     """GET an untrusted URL safely (see the module docstring). Returns a
     :class:`SafeResponse`. Raises UnsafeURLError for a refused address (at any
     redirect hop) and FetchLimitError when the byte budget or the deadline is
     exceeded. ``deadline`` is the wall-clock budget in seconds for the whole fetch
-    including redirects (default: twice ``timeout``, at least 20 s)."""
+    including redirects (default: twice ``timeout``, at least 20 s).
+    ``follow_redirects=False`` returns a 3xx response as is, for callers that decide
+    per hop (e.g. which headers the next host may see)."""
     kwargs.pop("allow_redirects", None)
     kwargs.pop("stream", None)
     params = kwargs.pop("params", None)
@@ -293,7 +296,7 @@ def safe_get(url: str, *, headers: Optional[dict] = None, timeout: float = 15,
             status = int(getattr(raw, "status", 0))
             rheaders = dict(getattr(raw, "headers", {}) or {})
             low = {k.lower(): v for k, v in rheaders.items()}
-            if status in (301, 302, 303, 307, 308) and low.get("location"):
+            if status in (301, 302, 303, 307, 308) and low.get("location") and follow_redirects:
                 current = urljoin(current, low["location"])
                 continue
             cap = int(max_bytes) if max_bytes else _cap_for(low.get("content-type", ""))
