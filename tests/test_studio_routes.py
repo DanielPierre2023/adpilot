@@ -159,3 +159,21 @@ def test_copy_edits_round_trip_and_are_checked(two):
     assert globex.get("/studio/copy", params={"keys": key}).json()["copy"] == {}
     assert acme.put("/studio/copy/..%2Fx", json={"headline": "x"}).status_code in (400, 404)
     assert acme.put("/studio/copy/short", json={"headline": "x"}).status_code == 400
+
+
+def test_copy_edits_merge_and_carry_the_edited_picture(two):
+    _, acme, globex, me = two
+    from adpilot import gallery
+
+    img_id, url = gallery.save(_png(), account_id=me["accountId"])
+    key = img_id
+    assert acme.put(f"/studio/copy/{key}", json={"headline": "One", "cta": "Shop now"}).status_code == 200
+    r = acme.put(f"/studio/copy/{key}", json={"image_url": url, "doc_id": "ed-" + img_id[:20]})
+    assert r.status_code == 200, r.text
+    got = acme.get("/studio/copy", params={"keys": key}).json()["copy"][key]
+    assert got["headline"] == "One" and got["cta"] == "Shop now" and got["image_url"] == url
+    # only the caller's own gallery images, only /gallery paths
+    other_id, other_url = gallery.save(_png(), account_id="someone-else")
+    assert acme.put(f"/studio/copy/{key}", json={"image_url": other_url}).status_code == 404
+    assert acme.put(f"/studio/copy/{key}", json={"image_url": "https://evil.example/x.png"}).status_code == 422
+    assert acme.put(f"/studio/copy/{key}", json={"doc_id": "../x"}).status_code == 422

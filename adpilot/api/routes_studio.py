@@ -10,9 +10,10 @@ version restore and background regeneration, and per-creative copy edits.
   in the picture). Metered like one standard image: reserve 1 before the provider is
   called, commit on success, release on failure; BYO keys count against the plan's
   BYO allowance instead of credits — editor+, active account.
-* ``PUT  /studio/copy/{key}``               save edited ad copy (headline, primary
-  text, description, CTA, hashtags) for one generated creative; ``key`` is the
-  creative's ``image_id``. The compliance gate re-checks the copy — editor+.
+* ``PUT  /studio/copy/{key}``               save edits for one generated creative, merged
+  into what was saved before: ad copy (headline, primary text, description, CTA,
+  hashtags) and the edited picture (``image_url`` /gallery path, ``doc_id``). ``key``
+  is the creative's ``image_id``. The compliance gate re-checks edited copy — editor+.
 * ``GET  /studio/copy?keys=a,b``            the saved edits for those creatives — viewer+.
 
 Everything is scoped to the caller's account (tenant records); another account's
@@ -220,22 +221,33 @@ def studio_background(req: BackgroundRequest, request: Request, _r=Depends(requi
             "byo": byo, "prompt": scene}
 
 
+_FIELDS = ("headline", "primary_text", "description", "cta", "hashtags", "image_url", "doc_id")
+_GALLERY = re.compile(r"^/gallery/([A-Za-z0-9_-]{8,128})(\.(?:png|jpe?g|webp))?$")
+_DOC_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
 class CopyEdit(BaseModel):
+    """A partial edit: only the fields sent change; the rest of the saved edit stays."""
     brand: str = Field("", max_length=200)
     platform: str = Field("meta", max_length=20)
-    headline: str = Field("", max_length=300)
-    primary_text: str = Field("", max_length=3000)
-    description: str = Field("", max_length=500)
-    cta: str = Field("", max_length=80)
-    hashtags: list[str] = Field(default_factory=list, max_length=30)
+    headline: Optional[str] = Field(None, max_length=300)
+    primary_text: Optional[str] = Field(None, max_length=3000)
+    description: Optional[str] = Field(None, max_length=500)
+    cta: Optional[str] = Field(None, max_length=80)
+    hashtags: Optional[list[str]] = Field(None, max_length=30)
     link: Optional[str] = Field(None, max_length=2048)
     language: str = Field("", max_length=20)
+    # the edited picture (a render of the creative's document) and that document's id
+    image_url: Optional[str] = Field(None, max_length=200)
+    doc_id: Optional[str] = Field(None, max_length=64)
 
     @field_validator("hashtags")
     @classmethod
     def _tags(cls, v):
+        if v is None:
+            return v
         out = []
-        for t in v or []:
+        for t in v:
             t = re.sub(r"\s+", "", str(t or ""))[:60]
             if t:
                 out.append(t if t.startswith("#") else "#" + t)
@@ -249,6 +261,20 @@ class CopyEdit(BaseModel):
             raise ValueError("invalid language")
         return v
 
+    @field_validator("image_url")
+    @classmethod
+    def _img(cls, v):
+        if v is not None and not _GALLERY.match(v):
+            raise ValueError("image_url must be a /gallery/<id> path")
+        return v
+
+    @field_validator("doc_id")
+    @classmethod
+    def _doc(cls, v):
+        if v is not None and not _DOC_ID.match(v):
+            raise ValueError("invalid document id")
+        return v
+
 
 def _key(key: str) -> str:
     if not _KEY.match(key or ""):
@@ -258,11 +284,18 @@ def _key(key: str) -> str:
 
 @router.put("/studio/copy/{key}")
 def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+    from .. import gallery
     from ..store import get_store
 
     _key(key)
+    if body.image_url and not gallery.can_access(_GALLERY.match(body.image_url).group(1), aid):
+        raise HTTPException(404, "unknown image")
+    s = get_store()
+    prev = s.get_record(COPY, key, aid) or {}
+    data = {f: prev.get(f) for f in _FIELDS}
+    data.update({f: getattr(body, f) for f in _FIELDS if getattr(body, f) is not None})
     qa = None
-    if body.brand:
+    if body.brand and any(getattr(body, f) is not None for f in ("headline", "primary_text", "description", "cta")):
         b = _brand(body.brand)
         try:
             from ..generate.compliance import gate
@@ -272,17 +305,15 @@ def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=
                 plat = Platform(body.platform)
             except ValueError:
                 plat = Platform.meta
-            c = AdCopy(platform=plat, headline=body.headline, primary_text=body.primary_text,
-                       description=body.description or None, cta=body.cta or "Learn more",
+            c = AdCopy(platform=plat, headline=data.get("headline") or "", primary_text=data.get("primary_text") or "",
+                       description=data.get("description") or None, cta=data.get("cta") or "Learn more",
                        language=body.language or "en", extra={})
             qa = gate(b, c, link=body.link or None, language=body.language or None)
         except Exception as e:                       # the check is advisory here
             _log.info("copy gate skipped: %s", type(e).__name__)
-    data = body.model_dump()
-    data["qa"] = qa
-    rec = get_store().put_record(COPY, key, data, aid)
-    return {"key": key, "copy": {k: rec.get(k) for k in ("headline", "primary_text", "description", "cta", "hashtags")},
-            "qa": qa, "updatedAt": rec.get("updatedAt")}
+    data["qa"] = qa if qa is not None else prev.get("qa")
+    rec = s.put_record(COPY, key, data, aid)
+    return {"key": key, "copy": {f: rec.get(f) for f in _FIELDS}, "qa": data["qa"], "updatedAt": rec.get("updatedAt")}
 
 
 @router.get("/studio/copy")
@@ -297,6 +328,5 @@ def get_copy(keys: str = Query("", max_length=4000), _r=Depends(require_role("vi
             continue
         rec = s.get_record(COPY, k, aid)
         if rec:
-            out[k] = {f: rec.get(f) for f in ("headline", "primary_text", "description", "cta", "hashtags", "qa",
-                                              "updatedAt")}
+            out[k] = {f: rec.get(f) for f in _FIELDS + ("qa", "updatedAt")}
     return {"copy": out}
