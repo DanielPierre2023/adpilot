@@ -45,7 +45,7 @@ import os
 import time
 import zipfile
 from datetime import datetime, timezone
-from typing import Callable, Optional
+from typing import Callable
 
 _log = logging.getLogger("adpilot.gdpr")
 

@@ -33,7 +33,6 @@ import logging
 import os
 import threading
 import time
-from typing import Optional
 
 _log = logging.getLogger("adpilot.ratelimit")
 
