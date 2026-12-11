@@ -37,6 +37,7 @@
       'ag.ink': 'Text colour', 'ag.logoId': 'Logo image id', 'ag.hidePowered': 'Hide "Powered by AdPilot"',
       'ag.support': 'Support email', 'ag.domain': 'Custom review domain', 'ag.refresh': 'Refresh',
       'ag.dns': 'Add these DNS records at your DNS provider:',
+      'ag.domainPending': 'Not live yet: review links open on this domain once it is verified.',
       'ag.apiKeys': 'API keys & MCP', 'ag.keyName': 'Key name', 'ag.scopes': 'Scopes', 'ag.create': 'Create key',
       'ag.keyOnce': 'Copy this key now — it is shown only once:', 'ag.revoke': 'Revoke', 'ag.lastUsed': 'Last used',
       'ag.mcpHelp': 'MCP endpoint (Streamable HTTP), header Authorization: Bearer <key>:'
@@ -69,6 +70,7 @@
       'ag.ink': 'Culoare text', 'ag.logoId': 'ID imagine logo', 'ag.hidePowered': 'Ascunde „Powered by AdPilot”',
       'ag.support': 'Email suport', 'ag.domain': 'Domeniu propriu de revizuire', 'ag.refresh': 'Reîmprospătează',
       'ag.dns': 'Adaugă aceste înregistrări DNS la furnizorul tău:',
+      'ag.domainPending': 'Încă inactiv: linkurile de revizuire se deschid pe acest domeniu după verificare.',
       'ag.apiKeys': 'Chei API și MCP', 'ag.keyName': 'Numele cheii', 'ag.scopes': 'Permisiuni', 'ag.create': 'Creează cheia',
       'ag.keyOnce': 'Copiază cheia acum — apare o singură dată:', 'ag.revoke': 'Revocă', 'ag.lastUsed': 'Ultima folosire',
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), antet Authorization: Bearer <cheie>:'
@@ -101,6 +103,7 @@
       'ag.ink': 'Χρώμα κειμένου', 'ag.logoId': 'ID εικόνας λογότυπου', 'ag.hidePowered': 'Απόκρυψη «Powered by AdPilot»',
       'ag.support': 'Email υποστήριξης', 'ag.domain': 'Δικό σας domain αξιολόγησης', 'ag.refresh': 'Ανανέωση',
       'ag.dns': 'Προσθέστε αυτές τις εγγραφές DNS στον πάροχό σας:',
+      'ag.domainPending': 'Δεν είναι ακόμη ενεργό: οι σύνδεσμοι αξιολόγησης ανοίγουν σε αυτό το domain μετά την επαλήθευση.',
       'ag.apiKeys': 'Κλειδιά API & MCP', 'ag.keyName': 'Όνομα κλειδιού', 'ag.scopes': 'Δικαιώματα', 'ag.create': 'Δημιουργία κλειδιού',
       'ag.keyOnce': 'Αντιγράψτε το κλειδί τώρα — εμφανίζεται μόνο μία φορά:', 'ag.revoke': 'Ανάκληση', 'ag.lastUsed': 'Τελευταία χρήση',
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), κεφαλίδα Authorization: Bearer <κλειδί>:'
@@ -133,6 +136,7 @@
       'ag.ink': 'Couleur du texte', 'ag.logoId': 'ID image du logo', 'ag.hidePowered': 'Masquer « Powered by AdPilot »',
       'ag.support': 'Email de support', 'ag.domain': 'Domaine de relecture personnalisé', 'ag.refresh': 'Actualiser',
       'ag.dns': 'Ajoutez ces enregistrements DNS chez votre fournisseur :',
+      'ag.domainPending': 'Pas encore actif : les liens de relecture s’ouvrent sur ce domaine une fois vérifié.',
       'ag.apiKeys': 'Clés API et MCP', 'ag.keyName': 'Nom de la clé', 'ag.scopes': 'Portées', 'ag.create': 'Créer la clé',
       'ag.keyOnce': 'Copiez cette clé maintenant — elle n’est affichée qu’une fois :', 'ag.revoke': 'Révoquer', 'ag.lastUsed': 'Dernière utilisation',
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), en-tête Authorization: Bearer <clé> :'
@@ -165,6 +169,7 @@
       'ag.ink': 'Textfarbe', 'ag.logoId': 'Logo-Bild-ID', 'ag.hidePowered': '„Powered by AdPilot“ ausblenden',
       'ag.support': 'Support-E-Mail', 'ag.domain': 'Eigene Review-Domain', 'ag.refresh': 'Aktualisieren',
       'ag.dns': 'Fügen Sie diese DNS-Einträge bei Ihrem Anbieter hinzu:',
+      'ag.domainPending': 'Noch nicht aktiv: Review-Links öffnen sich auf dieser Domain, sobald sie verifiziert ist.',
       'ag.apiKeys': 'API-Schlüssel & MCP', 'ag.keyName': 'Schlüsselname', 'ag.scopes': 'Berechtigungen', 'ag.create': 'Schlüssel erstellen',
       'ag.keyOnce': 'Kopieren Sie den Schlüssel jetzt — er wird nur einmal angezeigt:', 'ag.revoke': 'Widerrufen', 'ag.lastUsed': 'Zuletzt genutzt',
       'ag.mcpHelp': 'MCP-Endpunkt (Streamable HTTP), Header Authorization: Bearer <Schlüssel>:'
@@ -522,7 +527,8 @@
         if (x.status !== 'active') recs.push(h('div', { cls: 'ag-mono', text: 'CNAME  ' + x.hostname + '  →  ' + window.location.hostname }));
         if (v.txt_name) recs.push(h('div', { cls: 'ag-mono', text: 'TXT  ' + v.txt_name + '  →  ' + (v.txt_value || '') }));
         (x.errors || []).forEach(function (e) { recs.push(h('div', { cls: 'ag-mono', text: e })); });
-        dl.appendChild(h('div', {}, [h('strong', { text: x.hostname }), ' ', h('span', { cls: 'ag-badge' + (x.status === 'active' ? ' ok' : ''), text: x.status }),
+        dl.appendChild(h('div', {}, [h('strong', { text: x.hostname }), ' ', h('span', { cls: 'ag-badge' + (x.verified ? ' ok' : ''), text: x.status }),
+          x.verified ? null : h('p', { cls: 'sub', text: t('ag.domainPending') }),
           recs.length ? h('p', { cls: 'sub', text: t('ag.dns') }) : null].concat(recs).concat([h('div', { cls: 'ag-row' }, [
           btn('ag.refresh', function () { AP.api('/agency/domains/' + encodeURIComponent(x.hostname) + '/refresh', { method: 'POST' }).then(function () { _rerender(el); }); }),
           btn('ag.remove', function () { AP.api('/agency/domains/' + encodeURIComponent(x.hostname), { method: 'DELETE' }).then(function () { _rerender(el); }); })])])));

@@ -16,6 +16,12 @@ creates the Cloudflare custom hostname (POST /zones/{zone}/custom_hostnames with
 ``ssl.method=http``, ``type=dv``) and the status call refreshes it. Without them the
 hostname is stored as ``manual`` and the operator creates it in the dashboard. The
 owner's setup steps are in ARCHITECTURE.md ("Agency features").
+
+A hostname is SERVED (``tenant_for_host`` binds it to its agency) only once it is
+verified: Cloudflare reports the custom hostname ``active`` (ownership proven), or,
+for a manual hostname, a platform admin marks it verified (``mark_verified``) after
+creating it in the dashboard. Until then the claim binds nothing, so claiming a
+hostname one doesn't control has no effect on the requests that host receives.
 """
 from __future__ import annotations
 
@@ -234,6 +240,32 @@ def add_host(account_id: Optional[str], hostname: str, reserved=()) -> dict:
     return out
 
 
+def is_verified(rec: Optional[dict]) -> bool:
+    """Cloudflare reports the custom hostname active, or an operator verified it."""
+    r = rec or {}
+    return r.get("status") == "active" or bool(r.get("verifiedAt"))
+
+
+def mark_verified(hostname: str, actor: Optional[dict]) -> dict:
+    """Platform admin: mark a manual hostname verified once it is set up (and its
+    ownership checked) in the Cloudflare dashboard."""
+    host = clean_hostname(hostname)
+    s = _store()
+    idx = s.get_record(HOSTS, host, PLATFORM)
+    if not idx or not idx.get("tenant"):
+        raise WhiteLabelError("unknown hostname", 404)
+    aid = idx["tenant"]
+    who = str((actor or {}).get("email") or (actor or {}).get("id") or "")[:120]
+    clean = {k: v for k, v in idx.items() if k not in ("id", "accountId", "updatedAt")}
+    clean.update({"verifiedAt": time.time(), "verifiedBy": who})
+    s.put_record(HOSTS, host, clean, PLATFORM)
+    acct = s.get_record(ACCT_HOSTS, host, aid) or clean
+    out = s.put_record(ACCT_HOSTS, host, {**{k: v for k, v in acct.items() if k not in ("id", "accountId", "updatedAt")},
+                                          "verifiedAt": clean["verifiedAt"], "verifiedBy": who}, aid)
+    _CACHE.pop(host, None)
+    return out
+
+
 def refresh_host(account_id: Optional[str], hostname: str) -> dict:
     aid = _aid(account_id)
     host = clean_hostname(hostname)
@@ -244,7 +276,13 @@ def refresh_host(account_id: Optional[str], hostname: str) -> dict:
     rec = dict(rec)
     if _cf_config() and rec.get("cfId") and re.fullmatch(r"[A-Za-z0-9-]{8,64}", rec["cfId"]):
         rec.update(_cf_summary(_cf("GET", f"/{rec['cfId']}")))
+    idx = s.get_record(HOSTS, host, PLATFORM) or {}
+    if idx.get("tenant") not in (None, aid):
+        raise WhiteLabelError("that hostname is already in use", 409)
+    if idx.get("verifiedAt"):                       # an operator's verification is kept
+        rec.setdefault("verifiedAt", idx["verifiedAt"])
     s.put_record(HOSTS, host, {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")}, PLATFORM)
+    _CACHE.pop(host, None)
     return s.put_record(ACCT_HOSTS, host, {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")},
                         aid)
 
@@ -276,7 +314,8 @@ def request_host(request) -> str:
 
 
 def tenant_for_host(host: str) -> Optional[str]:
-    """The agency account that owns ``host`` as a custom domain, else None."""
+    """The agency account that owns ``host`` as a VERIFIED custom domain, else None.
+    A claimed but unverified hostname (manual, or pending at Cloudflare) is not served."""
     host = (host or "").strip().lower()
     if not host or not _HOST.match(host):
         return None
@@ -287,6 +326,6 @@ def tenant_for_host(host: str) -> Optional[str]:
         rec = _store().get_record(HOSTS, host, PLATFORM)
     except Exception:
         rec = None
-    tenant = (rec or {}).get("tenant") or None
+    tenant = ((rec or {}).get("tenant") or None) if is_verified(rec) else None
     _CACHE[host] = (tenant, time.time() + _CACHE_TTL)
     return tenant

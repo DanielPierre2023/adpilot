@@ -200,7 +200,8 @@ def test_expired_link_and_custom_host_binding(env, monkeypatch):
     # custom hostname mapped to ANOTHER agency: this agency's token is refused there
     from adpilot.store import get_store
 
-    get_store().put_record("custom_hosts", "review.other.com", {"tenant": "someone-else"}, "__platform__")
+    get_store().put_record("custom_hosts", "review.other.com", {"tenant": "someone-else", "status": "active"},
+                           "__platform__")
     anon = TestClient(app)
     h = {"X-Review-Token": link["token"]}
     assert anon.get("/review/api/session", headers={**h, "X-Forwarded-Host": "review.other.com"}).status_code == 401
@@ -234,7 +235,15 @@ def test_whitelabel_branding_and_custom_domain(env, monkeypatch):
     assert owner.post("/agency/domains", json={"hostname": "127.0.0.1"}).status_code == 400
     assert owner.post("/agency/domains", json={"hostname": "x.workers.dev"}).status_code == 400
     r = owner.post("/agency/domains", json={"hostname": "Review.StudioX.com"})
-    assert r.status_code == 200 and r.json()["status"] == "manual"
+    assert r.status_code == 200 and r.json()["status"] == "manual" and r.json()["verified"] is False
+    # an unverified (manual) hostname is not served: it binds no review link to the agency
+    assert whitelabel.tenant_for_host("review.studiox.com") is None
+    assert owner.post("/admin/api/domains/review.studiox.com/verify").status_code == 403    # operator only
+    r = admin.post("/admin/api/domains/review.studiox.com/verify")
+    assert r.status_code == 200 and r.json()["verified"] is True, r.text
+    assert whitelabel.tenant_for_host("review.studiox.com") == aid
+    assert owner.get("/agency/domains").json()["domains"][0]["verified"] is True
+    assert owner.post("/agency/domains/review.studiox.com/refresh").status_code == 200       # keeps it
     assert whitelabel.tenant_for_host("review.studiox.com") == aid
     assert owner.post("/agency/domains", json={"hostname": "two.studiox.com"}).status_code == 402   # 1 on agency
     other = TestClient(app)
@@ -281,3 +290,30 @@ def test_clients_unit_access_helpers(env):
     app, admin, owner, aid = env
     assert clients.allowed_brands({"role": "owner", "accountId": aid}) is None
     assert clients.allowed_brands(None) is None
+
+
+def test_unverified_custom_host_is_not_served(env, monkeypatch):
+    """Claiming a hostname is not enough: until it is verified, review links of other
+    agencies still open on it and the claimant's own links are not bound to it."""
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme-shoes")
+    from adpilot import gallery
+    from adpilot.store import get_store
+
+    img_id, _ = gallery.save(PNG, account_id=aid)
+    ap = owner.post("/approvals", json={"brand": "acme-shoes", "items": [{"kind": "image", "ref": img_id}]}).json()
+    link = approvals.create_link(aid, ap["id"], {"kind": "user", "id": "o"}, ttl_hours=1)
+    h = {"X-Review-Token": link["token"], "X-Forwarded-Host": "review.claimed.com"}
+    anon = TestClient(app)
+    for status in ("manual", "pending"):
+        get_store().put_record("custom_hosts", "review.claimed.com", {"tenant": "someone-else", "status": status},
+                               "__platform__")
+        whitelabel._CACHE.clear()
+        assert whitelabel.tenant_for_host("review.claimed.com") is None
+        assert anon.get("/review/api/session", headers=h).status_code == 200
+    get_store().put_record("custom_hosts", "review.claimed.com", {"tenant": "someone-else", "status": "active"},
+                           "__platform__")
+    whitelabel._CACHE.clear()
+    assert whitelabel.tenant_for_host("review.claimed.com") == "someone-else"
+    assert anon.get("/review/api/session", headers=h).status_code == 401

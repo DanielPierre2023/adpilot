@@ -159,8 +159,9 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
 3. **Provider-returned video URLs** — fixed: `adpilot/video/fetch.py` downloads through
    `netguard.safe_get` (resolve once, connect to the vetted IP with Host/SNI kept), hop by hop, under
    a byte cap and a 10-minute deadline.
-4. **White-label hosts**: `whitelabel.tenant_for_host` serves hosts in manual (unverified) status;
-   the first claimant of a host keeps it.
+4. **White-label hosts** — fixed: `whitelabel.tenant_for_host` serves a host only once it is verified
+   (Cloudflare `active`, or marked by a platform admin for a manual host); an unverified claim binds
+   nothing. The first claimant still holds the name until it removes it.
 5. **Inline handlers**: `admin.html` still uses one inline `onclick` with an escaped value, and the
    studio/admin pages keep the compat CSP with `'unsafe-inline'` (strict policy in Report-Only).
 6. **Queued API jobs** — fixed: the job records its key id and re-checks the key when it starts

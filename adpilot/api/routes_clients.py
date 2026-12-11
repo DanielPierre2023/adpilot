@@ -21,7 +21,7 @@ from fastapi.responses import Response
 
 from .. import clients as cl
 from .. import whitelabel as wl
-from .deps import current_account_id, current_user, new_router, require_perm, require_role
+from .deps import current_account_id, current_user, new_router, require_perm, require_platform_admin, require_role
 
 router = new_router(tags=["agency"])
 
@@ -216,7 +216,7 @@ def whitelabel_put(body: dict = Body(...), _u=Depends(require_role("owner")), ai
 
 def _host_view(r: dict) -> dict:
     keep = ("hostname", "status", "sslStatus", "verification", "errors", "createdAt")
-    return {k: r.get(k) for k in keep}
+    return {**{k: r.get(k) for k in keep}, "verified": wl.is_verified(r)}
 
 
 @router.get("/agency/domains")
@@ -239,6 +239,16 @@ def domains_add(request: Request, body: dict = Body(...), _u=Depends(require_rol
 def domains_refresh(hostname: str, _u=Depends(require_role("owner")), aid=Depends(current_account_id)):
     try:
         return _host_view(wl.refresh_host(aid, hostname))
+    except wl.WhiteLabelError as e:
+        raise _http(e) from None
+
+
+@router.post("/admin/api/domains/{hostname}/verify")
+def domains_mark_verified(hostname: str, admin=Depends(require_platform_admin)):
+    """Operator: a manual custom hostname is set up in the Cloudflare dashboard and its
+    ownership checked; from now on review links are served on it."""
+    try:
+        return _host_view(wl.mark_verified(hostname, admin))
     except wl.WhiteLabelError as e:
         raise _http(e) from None
 

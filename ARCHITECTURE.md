@@ -746,6 +746,9 @@ them to `scheduled`/`pending`; cancelling sets them `canceled`.
 `custom_hosts/<host>` maps a hostname to its account; links from another account are
 refused on that host. With `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ZONE_ID` the hostname is
 created as a Cloudflare for SaaS custom hostname (HTTP DV); otherwise it is "manual".
+A hostname is served (bound to its agency) only once verified: Cloudflare reports it
+`active`, or, for a manual one, a platform admin calls
+`POST /admin/api/domains/{hostname}/verify` after setting it up in the dashboard.
 
 **Paid ads per tenant** (`adpilot/ads/`).
 - `accounts.py`: `ad_connections/<network>` per account; the token is sealed
