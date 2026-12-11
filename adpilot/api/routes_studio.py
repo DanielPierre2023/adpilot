@@ -15,6 +15,8 @@ version restore and background regeneration, and per-creative copy edits.
   hashtags) and the edited picture (``image_url`` /gallery path, ``doc_id``). ``key``
   is the creative's ``image_id``. The compliance gate re-checks edited copy — editor+.
 * ``GET  /studio/copy?keys=a,b``            the saved edits for those creatives — viewer+.
+* ``GET  /studio/fonts/{name}``             the renderer's Inter / Poppins files, so the
+  editor preview matches the export — viewer+, whitelisted names only.
 
 Everything is scoped to the caller's account (tenant records); another account's
 data is never visible.
@@ -138,6 +140,26 @@ def creative_version(doc_id: str, version: int, _r=Depends(require_role("viewer"
     out = {k: v for k, v in rec.items() if k != "docId"}
     out["id"] = doc_id
     return out
+
+
+_FONT_TYPES = {".otf": "font/otf", ".ttf": "font/ttf"}
+
+
+@router.get("/studio/fonts/{name}")
+def editor_font(name: str, _r=Depends(require_role("viewer"))):
+    """The renderer's own font files, so the editor previews text exactly as the
+    export draws it. Only names the renderer uses are served (no path handling)."""
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+
+    if name not in set(cd._FONT_FILES.values()):
+        raise HTTPException(404, "unknown font")
+    path = Path(cd.__file__).parent / "assets" / "fonts" / name
+    if not path.is_file():
+        raise HTTPException(404, "unknown font")
+    return FileResponse(path, media_type=_FONT_TYPES.get(path.suffix, "application/octet-stream"),
+                        headers={"Cache-Control": "private, max-age=604800"})
 
 
 class BackgroundRequest(BaseModel):

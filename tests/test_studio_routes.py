@@ -177,3 +177,20 @@ def test_copy_edits_merge_and_carry_the_edited_picture(two):
     assert acme.put(f"/studio/copy/{key}", json={"image_url": other_url}).status_code == 404
     assert acme.put(f"/studio/copy/{key}", json={"image_url": "https://evil.example/x.png"}).status_code == 422
     assert acme.put(f"/studio/copy/{key}", json={"doc_id": "../x"}).status_code == 422
+
+
+def test_editor_fonts_are_the_renderer_files_and_whitelisted(two):
+    """The editor previews text in the exact fonts the renderer draws with."""
+    app, acme, _, _ = two
+    from adpilot.creative_doc import _FONT_FILES
+
+    for name in set(_FONT_FILES.values()):
+        r = acme.get(f"/studio/fonts/{name}")
+        assert r.status_code == 200, name
+        assert r.headers["content-type"].startswith("font/")
+        assert "max-age" in r.headers.get("cache-control", "")
+        assert len(r.content) > 10_000
+    for bad in ["..%2F..%2Fconfig.py", "Inter-Regular.ttf", "fonts.css", "%2Fetc%2Fpasswd"]:
+        assert acme.get(f"/studio/fonts/{bad}").status_code == 404, bad
+    anon = TestClient(app)
+    assert anon.get("/studio/fonts/Inter-Regular.otf").status_code == 401

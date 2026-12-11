@@ -16,3 +16,11 @@ Latin and Latin Extended subsets (English, Romanian, French, German). Greek text
 the system UI font. `fonts.css` declares the faces with `unicode-range`, so a browser
 downloads only the subsets a page uses. Pages link it with
 `<link rel="stylesheet" href="/static/fonts/fonts.css">`.
+
+## Editor preview fonts
+
+The creative editor previews text in the renderer's own font files (Inter Regular /
+SemiBold and Poppins Bold from `adpilot/assets/fonts/`, SIL OFL 1.1), served by
+`GET /studio/fonts/{name}` (whitelisted names only, signed-in users). The studio
+declares them as `AdPilot Inter` / `AdPilot Poppins`, so what the editor shows is
+what the exported PNG draws.
