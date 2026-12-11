@@ -198,3 +198,21 @@ def test_get_gives_up_within_deadline(monkeypatch):
     monkeypatch.setattr(time, "sleep", lambda s: None)
     E._get("https://a.test", tries=10)
     assert len(calls) <= 3
+
+
+def test_css_variable_expansion_is_bounded():
+    """Nested var() references must not let a small stylesheet expand into
+    gigabytes (each level multiplies the size)."""
+    import time
+
+    from adpilot.brand.extractor import _resolve_vars
+
+    decl = ":root{--a:" + "var(--b)" * 10 + ";--b:" + "var(--c)" * 10 + ";--c:" + "x" * 80 + "}"
+    blob = decl + ".k{color:" + "var(--a)" * 2000 + "}"
+    t = time.monotonic()
+    decls, out = _resolve_vars(blob)
+    assert len(out) <= 4 * len(blob) + 200_000
+    assert time.monotonic() - t < 2.0
+    # ordinary use still resolves
+    d2, o2 = _resolve_vars(":root{--brand:#ff0000}.b{color:var(--brand)}")
+    assert "color:#ff0000" in o2 and d2["--brand"] == "#ff0000"

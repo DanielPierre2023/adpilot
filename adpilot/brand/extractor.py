@@ -191,14 +191,23 @@ def _resolve_vars(blob: str, depth: int = 3) -> tuple[dict, str]:
     decls: dict[str, str] = {}
     for m in _VAR_DECL_RE.finditer(blob):
         decls.setdefault(m.group(1).lower(), m.group(2).strip())
+    # Nested references multiply the size at every level; stop growing past a
+    # fixed budget (the rest of the blob keeps its unresolved var() text).
+    budget = [2 * len(blob) + 100_000]
 
     def sub(m):
         v = decls.get(m.group(1).lower())
-        return v if v is not None else (m.group(2) or "")
+        v = v if v is not None else (m.group(2) or "")
+        grow = len(v) - len(m.group(0))
+        if grow > 0:
+            if budget[0] < grow:
+                return m.group(0)
+            budget[0] -= grow
+        return v
 
     out = blob
     for _ in range(depth):
-        if "var(" not in out:
+        if "var(" not in out or budget[0] <= 0:
             break
         new = _VAR_USE_RE.sub(sub, out)
         if new == out:
