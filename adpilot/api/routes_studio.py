@@ -3,7 +3,8 @@ version restore and background regeneration, and per-creative copy edits.
 
 * ``GET  /studio/defaults?brand=``          smart defaults for a one-click campaign
   (objective from the brand's intent, platforms from the connected networks, the
-  site's language, a variant count the balance can cover) — viewer+.
+  site's language, a variant count the balance can cover — the BYO allowance when
+  pictures run on the account's own key) — viewer+.
 * ``GET  /creatives/{id}/versions/{n}``     one saved version of a creative document,
   so the editor can show and restore it — viewer+.
 * ``POST /studio/background``               a new AI background for the editor (no text
@@ -99,6 +100,7 @@ def _connected_platforms(aid: str) -> list[str]:
 
 @router.get("/studio/defaults")
 def studio_defaults(brand: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from .. import accounts
     from .. import entitlements as ent
 
     b = _brand(brand)
@@ -107,14 +109,21 @@ def studio_defaults(brand: str, _r=Depends(require_role("viewer")), aid=Depends(
     platforms = connected[:2] or ["meta"]
     lang = (b.languages or ["en"])[0]
     try:
-        left = ent.available(aid)
+        acct = accounts.get_or_create(aid)
+        byo = ent.uses_byo(acct, accounts.provider_for(acct, "image"))
     except Exception:
-        left = None
+        byo = False
+    try:
+        left = ent.available(aid)
+        # pictures on the account's own key draw from the plan's BYO allowance instead
+        pool = ent.available(aid, byo=True) if byo else left
+    except Exception:
+        left = pool = None
     per_platform = 3
-    if left is not None and left >= 0:
+    if pool is not None and pool >= 0:
         # never plan more AI photos than the balance covers; at 0 the run still makes
         # copy plus free branded graphics
-        per_platform = max(1, min(3, left // max(1, len(platforms)))) if left else 3
+        per_platform = max(1, min(3, pool // max(1, len(platforms)))) if pool else 3
     try:
         p = ent.plan(ent.plan_of(aid))
         video = bool(p.get("video"))
@@ -124,7 +133,8 @@ def studio_defaults(brand: str, _r=Depends(require_role("viewer")), aid=Depends(
         "brand": b.slug, "objective": objective, "objective_source": why,
         "platforms": platforms, "connected": connected, "language": lang,
         "n_variants": per_platform, "credits_left": left,
-        "estimated_credits": per_platform * len(platforms) if left != 0 else 0,
+        "estimated_credits": 0 if byo or left == 0 else per_platform * len(platforms),
+        "byo": byo, "byo_left": pool if byo else None,
         "video": video,
     }
 

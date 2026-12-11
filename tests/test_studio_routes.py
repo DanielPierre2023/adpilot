@@ -224,3 +224,20 @@ def test_background_on_byo_keys_builds_the_engine_with_the_accounts_key(two, mon
     assert seen == ["sk-own-key-123"]
     assert _credits(acme) == credits
     assert entitlements.available(aid, byo=True) == byo_left - 1
+
+
+def test_defaults_for_a_byo_account_count_the_byo_allowance_not_credits(two):
+    """A BYO account out of house credits still gets AI pictures on its own key: the
+    defaults must not plan as if it were out of credits, nor estimate a credit cost."""
+    _, acme, _, me = two
+    from adpilot import accounts, entitlements
+
+    aid = me["accountId"]
+    entitlements.change_plan(aid, "creator")
+    accounts.set_key(aid, "openai", "sk-own-key-123")
+    accounts.invalidate()
+    entitlements.consume_unchecked(aid, entitlements.available(aid), note="test")
+    d = acme.get("/studio/defaults", params={"brand": "acme-shop"}).json()
+    assert d["credits_left"] == 0
+    assert d["byo"] is True and d["byo_left"] == entitlements.available(aid, byo=True) > 0
+    assert d["n_variants"] == 3 and d["estimated_credits"] == 0
