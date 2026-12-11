@@ -2422,8 +2422,10 @@ def _page(path: "_Path") -> str:
 
 @app.get("/", response_class=_HTMLResponse)
 def landing_page():
-    """Public marketing landing page."""
-    return _page(_LANDING_HTML)
+    """Public marketing landing page (pricing rows filled from the plan catalog)."""
+    from ..payments.pricing_html import render as _pricing
+
+    return _pricing(_page(_LANDING_HTML))
 
 
 @app.get("/app", response_class=_HTMLResponse)
