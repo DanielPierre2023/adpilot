@@ -79,6 +79,10 @@ def test_video_is_private_to_its_account(tenants):
     assert acme.get(url).status_code == 200
     assert globex.get(url).status_code == 404
     assert acme.get("/video/file/..%2F..%2Fetc").status_code == 404
+    # HEAD is served by the same handler (outside the OpenAPI schema)
+    h = acme.head(url)
+    assert h.status_code == 200 and h.content == b""
+    assert globex.head(url).status_code == 404
 
 
 def test_signed_url_lets_a_platform_fetch_without_a_session(tenants):

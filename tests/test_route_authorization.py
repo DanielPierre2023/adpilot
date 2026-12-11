@@ -183,3 +183,22 @@ def test_plain_routes_are_reviewed_and_authenticate_themselves(app_with_owner):
     for r in plain:
         for method in sorted(r.methods - {"HEAD", "OPTIONS"}):
             assert anon.request(method, r.path, json={}).status_code == 401, (method, r.path)
+
+
+def test_openapi_schema_builds_without_duplicate_operation_ids():
+    """app.openapi() warns on a duplicate operation id (e.g. one function mounted for
+    GET and HEAD); the schema must build cleanly and every operation id be unique."""
+    import warnings
+
+    from adpilot.api.app import app
+
+    app.openapi_schema = None
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        schema = app.openapi()
+    dup = [str(w.message) for w in caught if "Duplicate Operation ID" in str(w.message)]
+    assert not dup, dup
+    ids = [op["operationId"] for item in schema["paths"].values() for op in item.values()
+           if isinstance(op, dict) and "operationId" in op]
+    assert len(ids) == len(set(ids))
+    assert "get" in schema["paths"]["/video/file/{video_id}"]

@@ -363,7 +363,8 @@ def video_catalog(_r=Depends(require_role("viewer")), aid=Depends(current_accoun
             "aspects": list(_ASPECTS)}
 
 
-@router.api_route("/video/file/{video_id}", methods=["GET", "HEAD"])
+@router.get("/video/file/{video_id}")
+@router.head("/video/file/{video_id}", include_in_schema=False)   # same operation; one schema entry
 def video_file(video_id: str, request: Request, user=Depends(current_user),
                _r=Depends(require_role("viewer"))):
     """The MP4 to its owner account (or the platform admin) only; Range-capable."""
