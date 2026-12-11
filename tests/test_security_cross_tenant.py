@@ -673,3 +673,26 @@ def _api_routes(app):
 
     return list(walk(app.routes))
 
+
+def test_brandless_copy_edits_are_out_of_reach_for_restricted_members(agency):
+    """Copy edits saved before records carried a brand have no brand: a member
+    restricted to some clients neither reads nor overwrites them; owners still do."""
+    w = agency
+    from adpilot.store import get_store
+
+    from adpilot.api.routes_studio import COPY
+
+    aid, owner, mem = w["aid"], w["owner"], w["mem"]
+    key = "imglegacy01"
+    get_store().put_record(COPY, key, {"headline": MARK2 + " legacy", "platform": "meta"}, aid)
+    assert MARK2 in owner.get("/studio/copy", params={"keys": key}).text
+    assert mem.get("/studio/copy", params={"keys": key}).json()["copy"] == {}
+    assert mem.put(f"/studio/copy/{key}", json={"headline": "mine now"}).status_code == 404
+    assert mem.put(f"/studio/copy/{key}", json={"brand": "open-brand", "headline": "mine now"}).status_code == 404
+    assert get_store().get_record(COPY, key, aid)["headline"] == MARK2 + " legacy"
+    # a restricted member names the brand of a new edit (one of its clients)
+    assert mem.put("/studio/copy/imgnobrand1", json={"headline": "x"}).status_code == 400
+    # the owner still reads and edits the legacy record
+    r = owner.put(f"/studio/copy/{key}", json={"headline": "owner edit"})
+    assert r.status_code == 200, r.text
+    assert owner.get("/studio/copy", params={"keys": key}).json()["copy"][key]["headline"] == "owner edit"

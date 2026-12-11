@@ -356,7 +356,7 @@ def _key(key: str) -> str:
 
 @router.put("/studio/copy/{key}")
 def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
-    from .. import gallery
+    from .. import clients, gallery
     from ..store import get_store
 
     _key(key)
@@ -364,10 +364,17 @@ def save_copy(key: str, body: CopyEdit, _r=Depends(require_role("editor")), aid=
         raise HTTPException(404, "unknown image")
     s = get_store()
     prev = s.get_record(COPY, key, aid) or {}
+    restricted = clients.allowed_brands(_r) is not None
     if prev.get("brand"):
         check_brand_access(_r, prev["brand"], "creative")
+    elif prev and restricted:
+        # an edit saved before records carried a brand: a member restricted to some
+        # clients can't tell whose it is, so it is out of reach (owners/admins unaffected)
+        raise HTTPException(404, "unknown creative")
     if body.brand:
         check_brand_access(_r, body.brand, "brand")
+    elif restricted and not prev:
+        raise HTTPException(400, "choose the brand this copy belongs to")
     data = {f: prev.get(f) for f in _FIELDS}
     data["brand"] = prev.get("brand") or (body.brand or None)
     data.update({f: getattr(body, f) for f in _FIELDS if getattr(body, f) is not None})
@@ -407,10 +414,13 @@ def get_copy(keys: str = Query("", max_length=4000), _r=Depends(require_role("vi
 
     out = {}
     s = get_store()
+    # A member restricted to some clients sees only edits of those clients' brands;
+    # edits saved before records carried a brand belong to nobody they can name.
+    unrestricted = clients.allowed_brands(_r) is None
     for k in [k for k in (keys or "").split(",") if k][:60]:
         if not _KEY.match(k):
             continue
         rec = s.get_record(COPY, k, aid)
-        if rec and (not rec.get("brand") or clients.brand_allowed(_r, str(rec["brand"]))):
+        if rec and (clients.brand_allowed(_r, str(rec["brand"])) if rec.get("brand") else unrestricted):
             out[k] = {f: rec.get(f) for f in _FIELDS + ("qa", "updatedAt")}
     return {"copy": out}
