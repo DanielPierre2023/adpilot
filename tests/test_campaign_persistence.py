@@ -54,3 +54,29 @@ def test_second_generate_adds_another_campaign(monkeypatch, tmp_path):
     c.post("/generate", json={"brand": "demo", "platforms": ["tiktok"], "n_variants": 1, "want_images": False})
     camps = c.get("/campaigns").json()
     assert len(camps) == 2                                       # each run saved distinctly
+
+
+def test_history_creatives_reopens_campaign(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    _brand(c)
+    c.post("/generate", json={"brand": "demo", "platforms": ["meta"],
+                              "n_variants": 2, "want_images": False})
+    hist = c.get("/history").json()["campaigns"]
+    assert hist
+    at = hist[0]["created_at"]
+
+    # reopen by exact created_at → full variants with copy
+    r = c.get("/history/creatives", params={"brand": "demo", "at": at})
+    assert r.status_code == 200
+    vs = r.json()["variants"]
+    assert len(vs) >= 1
+    assert vs[0]["ad_copy"]["headline"]          # copy is present to re-render
+    assert "platform" in vs[0]
+
+    # reopen latest (no 'at') also works
+    r2 = c.get("/history/creatives", params={"brand": "demo"})
+    assert len(r2.json()["variants"]) >= 1
+
+    # unknown brand → empty, no error
+    r3 = c.get("/history/creatives", params={"brand": "nope"})
+    assert r3.status_code == 200 and r3.json()["variants"] == []

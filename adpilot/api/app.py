@@ -1603,6 +1603,29 @@ def history(brand: str | None = None, limit: int = 12):
     return {"campaigns": rows[: max(1, limit)]}
 
 
+@app.get("/history/creatives")
+def history_creatives(brand: str, at: str | None = None):
+    """Full variants (copy + image URLs) of a saved campaign, so the Studio can REOPEN
+    and re-display it. Matches by brand plus ``created_at`` when given, else the latest
+    run for that brand."""
+    try:
+        adsets = get_store().list_adsets(brand)
+    except Exception:
+        adsets = []
+    if not adsets:
+        return {"brand": brand, "variants": []}
+
+    def _iso(a):
+        return a.created_at.isoformat() if a.created_at else ""
+
+    chosen = None
+    if at:
+        chosen = next((a for a in adsets if _iso(a) == at), None)
+    if chosen is None:
+        chosen = max(adsets, key=_iso)   # most recent
+    return {"brand": chosen.brand, "variants": [v.model_dump(mode="json") for v in chosen.variants]}
+
+
 @app.get("/gallery/{image_id}")
 def gallery_image(image_id: str):
     """Serve a persisted generated image by id (see gallery.py). Durable images live in
