@@ -92,6 +92,17 @@ def for_platform(platform: Platform, key: str) -> Optional[Placement]:
     return base
 
 
+def max_per_concept(default: int = 4) -> int:
+    """``ADPILOT_MAX_PLACEMENTS`` (1..number of placements; a bad value -> default)."""
+    import os
+
+    try:
+        n = int(os.environ.get("ADPILOT_MAX_PLACEMENTS", "").strip() or default)
+    except ValueError:
+        n = default
+    return max(1, min(len(PLACEMENTS), n))
+
+
 def for_request(platform: Platform, *, placements: Optional[Iterable[str]] = None,
                 formats: Optional[Iterable[CreativeFormat]] = None, limit: int = 4) -> list[Placement]:
     """Placements to build for one platform: explicit placement keys win, then

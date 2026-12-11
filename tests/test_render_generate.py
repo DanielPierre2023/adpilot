@@ -227,3 +227,19 @@ def test_reopened_campaign_shows_applied_edits(client):
 
     stale = {"ad_copy": {"primary_text": "old", "extra": {"concept_id": cid}}}
     assert refresh_variant(stale, "someone-else")["ad_copy"]["primary_text"] == "old"
+
+
+def test_max_placements_setting_is_parsed_safely(monkeypatch):
+    from adpilot.render.placements import PLACEMENTS, max_per_concept
+
+    for raw, want in (("", 4), ("2", 2), ("0", 1), ("99", len(PLACEMENTS)), ("lots", 4), (" 3 ", 3)):
+        monkeypatch.setenv("ADPILOT_MAX_PLACEMENTS", raw)
+        assert max_per_concept() == want, raw
+
+
+def test_generate_survives_a_bad_max_placements_value(client, monkeypatch):
+    cust, _, _ = client
+    monkeypatch.setenv("ADPILOT_MAX_PLACEMENTS", "lots")
+    r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 1})
+    assert r.status_code == 200, r.text
+    assert len(r.json()["variants"][0]["ad_copy"]["extra"]["creatives"]) == 3

@@ -1122,7 +1122,7 @@ def generate(req: GenerateRequest, request: Request):
 
     CREATIVE_SIZE = (1080, 1350)
     img_quality = QUALITY_FOR_TIER["standard"]          # what the reserved credit buys
-    max_pl = max(1, min(7, int(_os.environ.get("ADPILOT_MAX_PLACEMENTS", "4") or 4)))
+    max_pl = _pl.max_per_concept()
     _explicit_formats = req.formats if "formats" in req.model_fields_set else None
     _logo = {}                                           # brand logo asset, fetched once
 
