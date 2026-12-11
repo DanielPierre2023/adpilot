@@ -2356,7 +2356,7 @@ function endRun(run,ok){
 ACT.cancelRun=()=>{
   const run=RUN; if(!run) return;
   run.stopped=true; run.ctrl.abort();
-  SLOTS.forEach((s,i)=>{ if(s.state==='pending') SLOTS[i]=Object.assign({},s,{state:'stopped',why:t('run.stoppedSlot')}); });
+  SLOTS.forEach((s,i)=>{ if(s.state==='pending'&&!s.retry) SLOTS[i]=Object.assign({},s,{state:'stopped',why:t('run.stoppedSlot')}); });
   document.querySelectorAll('#runStages li.on').forEach(li=>li.className='fail');
   $('runNote').textContent=t('run.stoppedNote');
   endRun(run,false);
@@ -2383,23 +2383,28 @@ async function runGenerate(run,cfg){
   endRun(run,readyCount()>0);
   if(!readyCount()){ $('runNote').textContent=t('run.noneReady'); }
 }
+// Slots are tracked by object, not by index: a batch that returns extra variants splices
+// new slots in, and a retry can finish after a new run replaced the list, so an index
+// captured before the request may point at someone else's slot by the time it returns.
+function putSlot(o,val){ const i=SLOTS.indexOf(o); if(i<0) return -1; SLOTS[i]=val; return i; }
 async function genBatch(run,p,cfg){
-  const idxs=SLOTS.map((s,i)=>(s.plat===p&&s.state==='pending'&&s.cfg===cfg)?i:-1).filter(i=>i>=0);
-  if(!idxs.length) return;
+  const mine=SLOTS.filter(s=>s.plat===p&&s.state==='pending'&&s.cfg===cfg&&!s.retry);
+  if(!mine.length) return;
   try{
-    const r=await api('/generate','POST',{brand:cfg.brand,platforms:[p],objective:cfg.objective,n_variants:idxs.length,want_images:true,focus:cfg.focus,language:cfg.language},{signal:run.ctrl.signal});
+    const r=await api('/generate','POST',{brand:cfg.brand,platforms:[p],objective:cfg.objective,n_variants:mine.length,want_images:true,focus:cfg.focus,language:cfg.language},{signal:run.ctrl.signal});
     if(run.stopped) return;
     const vs=(r&&r.variants)||[];
-    idxs.forEach((si,k)=>{ SLOTS[si]=vs[k]?{state:'ready',v:vs[k],plat:p,cfg}:{state:'failed',plat:p,cfg,why:t('run.missing')}; });
-    if(vs.length>idxs.length){ const extra=vs.slice(idxs.length).map(v=>({state:'ready',v,plat:p,cfg})); SLOTS.splice(idxs[idxs.length-1]+1,0,...extra); run.total+=extra.length; }
-    run.done+=idxs.length;
+    let last=-1;
+    mine.forEach((o,k)=>{ const i=putSlot(o,vs[k]?{state:'ready',v:vs[k],plat:p,cfg}:{state:'failed',plat:p,cfg,why:t('run.missing')}); if(i>last) last=i; });
+    if(vs.length>mine.length&&last>=0){ const extra=vs.slice(mine.length).map(v=>({state:'ready',v,plat:p,cfg})); SLOTS.splice(last+1,0,...extra); run.total+=extra.length; }
+    run.done+=mine.length;
     renderSlots(); progress(run);
     _extEmit('adset:generated', Object.assign({},r,{variants:window.__variants.slice()}));
   }catch(e){
     if(run.stopped||(e&&e.name==='AbortError')) return;
     const why=errText(e);
-    idxs.forEach(si=>{ SLOTS[si]={state:'failed',plat:p,cfg,why}; });
-    run.done+=idxs.length; run.errors++;
+    mine.forEach(o=>putSlot(o,{state:'failed',plat:p,cfg,why}));
+    run.done+=mine.length; run.errors++;
     renderSlots(); progress(run);
   }
 }
@@ -2408,17 +2413,18 @@ function readyCount(){ return SLOTS.filter(s=>s.state==='ready').length; }
 ACT.retrySlot=(el)=>retrySlot(+el.dataset.slot);
 ACT.regen=async(el)=>{ const si=+el.dataset.slot; const ok=await confirmDlg(t('card.regenConfirm'),t('card.regen'),false); if(ok) retrySlot(si); };
 async function retrySlot(si){
-  const s=SLOTS[si]; if(!s) return;
+  const s=SLOTS[si]; if(!s||s.state==='pending') return;
   const cfg=s.cfg||currentCfg(); const old=s.state==='ready'?s.v:null;
-  SLOTS[si]={state:'pending',plat:s.plat,cfg}; renderSlots();
+  const pend={state:'pending',plat:s.plat,cfg,retry:true};
+  SLOTS[si]=pend; renderSlots();
   try{
     const r=await api('/generate','POST',{brand:cfg.brand,platforms:[s.plat],objective:cfg.objective,n_variants:1,want_images:true,focus:cfg.focus,language:cfg.language});
     const v=((r&&r.variants)||[])[0];
-    SLOTS[si]=v?{state:'ready',v,plat:s.plat,cfg}:(old?{state:'ready',v:old,plat:s.plat,cfg}:{state:'failed',plat:s.plat,cfg,why:t('run.missing')});
+    putSlot(pend,v?{state:'ready',v,plat:s.plat,cfg}:(old?{state:'ready',v:old,plat:s.plat,cfg}:{state:'failed',plat:s.plat,cfg,why:t('run.missing')}));
     renderSlots();
     if(v) _extEmit('adset:generated', Object.assign({},r,{variants:window.__variants.slice()}));
   }catch(e){
-    SLOTS[si]=old?{state:'ready',v:old,plat:s.plat,cfg}:{state:'failed',plat:s.plat,cfg,why:errText(e)};
+    putSlot(pend,old?{state:'ready',v:old,plat:s.plat,cfg}:{state:'failed',plat:s.plat,cfg,why:errText(e)});
     renderSlots(); toast(errText(e),true);
   }
   refreshCredits();
@@ -2540,7 +2546,9 @@ function makeZip(files){
   const end=[le(0x06054b50,4),le(0,2),le(0,2),le(files.length,2),le(files.length,2),le(cl,4),le(off,4),le(0,2)];
   return new Blob([...parts,...central,...end],{type:'application/zip'});
 }
-function csvCell(v){ const s=String(v==null?'':v); return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
+// A cell a spreadsheet would read as a formula (=, +, -, @, tab, CR first) is prefixed with
+// ' so ad copy taken from a scraped site can never run as a formula when copy.csv is opened.
+function csvCell(v){ let s=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(s)&&!/^[+-]?\d+(?:[.,]\d+)?$/.test(s)) s="'"+s; return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
 async function imageBytes(u){
   if(/^data:image\//i.test(u)){ const b=atob(u.split(',')[1]||''); const a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return a; }
   const r=await fetch(u,{credentials:'same-origin'}); if(!r.ok) throw new Error('HTTP '+r.status); return new Uint8Array(await r.arrayBuffer());

@@ -141,3 +141,57 @@ console.log(JSON.stringify(out));
     assert o["vars"].startswith("2 of 5")
     assert o["known"] == "Proof" and o["unknown"] == "zzz"
     assert o["ro_few"] == "3 credite" and o["ro_other"] == "25 de credite"   # Romanian plural classes
+
+
+def _pick(name):
+    lines = _script().split("\n")
+    i = next(n for n, ln in enumerate(lines) if ln.startswith(f"function {name}(") or ln.startswith(f"async function {name}("))
+    if lines[i].count("{") == lines[i].count("}"):
+        return lines[i]
+    j = next(n for n in range(i + 1, len(lines)) if lines[n] == "}")
+    return "\n".join(lines[i:j + 1])
+
+
+@needs_node
+def test_copy_csv_cells_cannot_start_a_spreadsheet_formula():
+    js = _pick("csvCell") + r"""
+console.log(JSON.stringify(['=HYPERLINK("x")', '+1+1', '-2+3', '@SUM(A1)', '\tx', 'Plain, text', '-5', '+40.5', 'Buy now'].map(csvCell)));
+"""
+    out = json.loads(_run_node(js))
+    assert out[0] == "\"'=HYPERLINK(\"\"x\"\")\""
+    assert out[1:5] == ["'+1+1", "'-2+3", "'@SUM(A1)", "'\tx"]
+    assert out[5] == '"Plain, text"'
+    assert out[6:] == ["-5", "+40.5", "Buy now"]          # plain numbers and text are unchanged
+
+
+@needs_node
+def test_parallel_batches_land_in_their_own_slots_when_one_returns_extra_variants():
+    """Two platforms generate at once; the first returns one more variant than asked
+    (its slots grow). The second batch must still fill its own slots, not shifted ones."""
+    js = (_pick("putSlot") + "\n" + _pick("genBatch") + "\n" + _pick("retrySlot") + r"""
+let SLOTS = [];
+const t = k => k, errText = e => String(e), renderSlots = () => {}, progress = () => {}, _extEmit = () => {}, refreshCredits = () => {}, toast = () => {};
+window = {__variants: []}; const currentCfg = () => null;
+const waits = {};
+function api(path, method, body) {
+  return new Promise(res => { waits[body.platforms[0]] = res; });
+}
+(async () => {
+  const cfg = {brand: 'b'}, run = {ctrl: {signal: null}, stopped: false, total: 4, done: 0, errors: 0};
+  ['meta', 'meta', 'linkedin', 'linkedin'].forEach(p => SLOTS.push({state: 'pending', plat: p, cfg}));
+  const a = genBatch(run, 'meta', cfg), b = genBatch(run, 'linkedin', cfg);
+  waits.meta({variants: [{id: 'm1'}, {id: 'm2'}, {id: 'm3'}]}); await a;
+  waits.linkedin({variants: [{id: 'l1'}, {id: 'l2'}]}); await b;
+  const order = SLOTS.map(s => s.state + ':' + (s.v ? s.v.id : s.plat));
+  // a retry that finishes after a new run replaced the slots must not write into them
+  SLOTS[0] = {state: 'failed', plat: 'meta', cfg};
+  const r = retrySlot(0);
+  SLOTS = [{state: 'pending', plat: 'tiktok', cfg}];
+  waits.meta({variants: [{id: 'late'}]}); await r;
+  console.log(JSON.stringify({order, after: SLOTS.map(s => s.state + ':' + s.plat), total: run.total}));
+})();
+""")
+    o = json.loads(_run_node(js))
+    assert o["order"] == ["ready:m1", "ready:m2", "ready:m3", "ready:l1", "ready:l2"]
+    assert o["total"] == 5
+    assert o["after"] == ["pending:tiktok"]
