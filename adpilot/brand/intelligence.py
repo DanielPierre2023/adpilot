@@ -535,7 +535,7 @@ def capture_screenshot(url: str, *, timeout: int = 12, width: int = 1280, height
     try:
         from playwright.sync_api import sync_playwright
 
-        from ..netguard import assert_safe_url
+        from ..netguard import assert_safe_url, chromium_args, guard_browser_context
     except Exception:
         return None
     try:
@@ -544,8 +544,11 @@ def capture_screenshot(url: str, *, timeout: int = 12, width: int = 1280, height
         return None
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(args=["--no-sandbox"])
-            page = browser.new_page(viewport={"width": width, "height": height})
+            browser = p.chromium.launch(args=chromium_args())
+            # every request, redirect hop and subresource is checked, not just the first URL
+            ctx = browser.new_context(viewport={"width": width, "height": height}, service_workers="block")
+            guard_browser_context(ctx)
+            page = ctx.new_page()
             page.goto(url, timeout=timeout * 1000, wait_until="networkidle")
             png = page.screenshot(type="png")
             browser.close()

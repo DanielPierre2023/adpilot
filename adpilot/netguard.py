@@ -83,3 +83,88 @@ def safe_get(url: str, *, headers: Optional[dict] = None, timeout: int = 15,
             continue
         return resp
     raise UnsafeURLError("too many redirects")
+
+
+# --------------------------------------------------------------------------- #
+# Headless browser (Playwright) egress guard
+# --------------------------------------------------------------------------- #
+_BROWSER_LOCAL_SCHEMES = ("data:", "blob:", "about:")
+
+
+def browser_url_allowed(url: str) -> bool:
+    """Whether a headless-browser request may go out: in-page schemes (data:, blob:,
+    about:) stay inside the browser; http(s) must resolve to public addresses;
+    everything else (file:, chrome:, ftp:, ws: to internal hosts…) is refused."""
+    u = str(url or "")
+    if u.startswith(_BROWSER_LOCAL_SCHEMES):
+        return True
+    try:
+        assert_safe_url(u)
+        return True
+    except UnsafeURLError:
+        return False
+
+
+def _guarded_route(route, max_redirects: int = 5) -> None:
+    """Route handler: validate the URL and every redirect hop before anything is
+    fetched, then answer the browser with the final response. Playwright calls a
+    route handler only for the first URL of a redirect chain, so redirects are
+    followed here (``max_redirects=0`` per hop), never by Chromium itself."""
+    req = route.request
+    url = req.url
+    if url.startswith(_BROWSER_LOCAL_SCHEMES):
+        route.continue_()
+        return
+    if not browser_url_allowed(url):
+        route.abort("blockedbyclient")
+        return
+    current = url
+    try:
+        for _ in range(max_redirects + 1):
+            resp = route.fetch(url=current, max_redirects=0)
+            if resp.status in (301, 302, 303, 307, 308):
+                loc = resp.headers.get("location")
+                if not loc:
+                    route.fulfill(response=resp)
+                    return
+                current = urljoin(current, loc)
+                if not browser_url_allowed(current):
+                    route.abort("blockedbyclient")
+                    return
+                continue
+            route.fulfill(response=resp)
+            return
+    except Exception:
+        try:
+            route.abort("failed")
+        except Exception:
+            pass
+        return
+    route.abort("failed")                      # too many redirects
+
+
+def guard_browser_context(context, *, max_redirects: int = 5) -> None:
+    """Install the egress guard on a Playwright BrowserContext: every request
+    (navigation, subresource, fetch/XHR, redirect hop) is checked with
+    :func:`assert_safe_url`, and WebSockets are closed. Create the context with
+    ``service_workers="block"`` (a service worker's requests bypass routing).
+
+    Residual risk: DNS rebinding between our check and the browser's own lookup —
+    run the browser where the network cannot reach internal addresses at all."""
+    context.route("**/*", lambda route: _guarded_route(route, max_redirects))
+    try:
+        context.route_web_socket("**/*", lambda ws: ws.close(code=1008, reason="blocked"))
+    except Exception:   # older Playwright without WebSocket routing
+        pass
+
+
+def chromium_args(*extra: str) -> list:
+    """Chromium launch flags. The sandbox stays ON unless
+    ``ADPILOT_CHROMIUM_NO_SANDBOX=1`` (needed only where the container cannot give
+    Chromium the namespaces its sandbox uses)."""
+    import os
+
+    args = list(extra)
+    if os.environ.get("ADPILOT_CHROMIUM_NO_SANDBOX", "").strip().lower() in ("1", "true", "yes"):
+        args.insert(0, "--no-sandbox")
+    return args
