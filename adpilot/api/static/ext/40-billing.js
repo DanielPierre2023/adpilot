@@ -8,6 +8,7 @@
 
   var STR = {
     en: {
+      'bill.publishesOnce': 'publishes, one-time', 'bill.up.inactive': 'Your last payment failed — update your payment method to continue.',
       'bill.creditsOnce': 'credits, one-time',
       'bill.date': 'Date', 'bill.amount': 'Amount',
       'bill.nav': 'Billing', 'bill.title': 'Plan & billing', 'bill.current': 'Current plan',
@@ -42,6 +43,7 @@
       'bill.loadFail': 'Could not load billing.'
     },
     ro: {
+      'bill.publishesOnce': 'publicări, o singură dată', 'bill.up.inactive': 'Ultima plată a eșuat — actualizează metoda de plată pentru a continua.',
       'bill.creditsOnce': 'credite, o singură dată',
       'bill.date': 'Data', 'bill.amount': 'Sumă',
       'bill.nav': 'Facturare', 'bill.title': 'Plan și facturare', 'bill.current': 'Planul curent',
@@ -76,6 +78,7 @@
       'bill.loadFail': 'Facturarea nu a putut fi încărcată.'
     },
     el: {
+      'bill.publishesOnce': 'δημοσιεύσεις, εφάπαξ', 'bill.up.inactive': 'Η τελευταία πληρωμή απέτυχε — ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε.',
       'bill.creditsOnce': 'μονάδες, εφάπαξ',
       'bill.date': 'Ημερομηνία', 'bill.amount': 'Ποσό',
       'bill.nav': 'Χρέωση', 'bill.title': 'Πρόγραμμα και χρέωση', 'bill.current': 'Τρέχον πρόγραμμα',
@@ -110,6 +113,7 @@
       'bill.loadFail': 'Δεν ήταν δυνατή η φόρτωση της χρέωσης.'
     },
     fr: {
+      'bill.publishesOnce': 'publications, une seule fois', 'bill.up.inactive': 'Votre dernier paiement a échoué — mettez à jour votre moyen de paiement pour continuer.',
       'bill.creditsOnce': 'crédits, une seule fois',
       'bill.date': 'Date', 'bill.amount': 'Montant',
       'bill.nav': 'Facturation', 'bill.title': 'Offre et facturation', 'bill.current': 'Offre actuelle',
@@ -144,6 +148,7 @@
       'bill.loadFail': 'Impossible de charger la facturation.'
     },
     de: {
+      'bill.publishesOnce': 'Veröffentlichungen, einmalig', 'bill.up.inactive': 'Ihre letzte Zahlung ist fehlgeschlagen — aktualisieren Sie die Zahlungsmethode, um fortzufahren.',
       'bill.creditsOnce': 'Credits, einmalig',
       'bill.date': 'Datum', 'bill.amount': 'Betrag',
       'bill.nav': 'Abrechnung', 'bill.title': 'Tarif und Abrechnung', 'bill.current': 'Aktueller Tarif',
@@ -411,6 +416,7 @@
     [['month', t('bill.monthly')], ['year', t('bill.annual') + ' · ' + t('bill.save')]].forEach(function (o) {
       var c = h('span', 'chip' + (state.interval === o[0] ? ' on' : ''), o[1]);
       c.setAttribute('role', 'button'); c.tabIndex = 0;
+      c.setAttribute('aria-pressed', state.interval === o[0] ? 'true' : 'false');
       function pick() { state.interval = o[0]; rerender(); }
       c.addEventListener('click', pick);
       c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
@@ -440,7 +446,7 @@
       if (pl.custom) ul.appendChild(h('li', null, t('bill.enterprise')));
       else {
         ul.appendChild(h('li', null, num(pl.credits) + ' ' + t(pl.credits_one_time ? 'bill.creditsOnce' : 'bill.creditsMo')));
-        ul.appendChild(h('li', null, num(pl.publishes) + ' ' + t('bill.publishesMo')));
+        ul.appendChild(h('li', null, num(pl.publishes) + ' ' + t(pl.credits_one_time ? 'bill.publishesOnce' : 'bill.publishesMo')));
         ul.appendChild(h('li', null, num(pl.brands) + ' ' + t('bill.brandsN') + ' · ' + num(pl.seats) + ' ' + t('bill.seatsN')));
         ul.appendChild(h('li', null, pl.video ? t('bill.video') : t('bill.noVideo')));
         if (pl.byo) ul.appendChild(h('li', null, num(pl.byo_gen_cap) + ' ' + t('bill.byoN')));
@@ -573,6 +579,7 @@
   }
 
   // ---- upgrade prompt on 402 / unverified email ---------------------------------
+  var UPSELL = ['', 'not_in_plan', 'quota_exceeded', 'account_inactive', 'entitlement'];
   var upEl = null, upAt = 0;
   function upgradePrompt(code, detail) {
     var now = Date.now();
@@ -582,7 +589,8 @@
     upEl = h('div', 'bl-up');
     upEl.setAttribute('role', 'status');
     var msg = code === 'email_unverified' ? t('bill.up.email')
-      : code === 'quota_exceeded' ? t('bill.up.quota') : t('bill.up.plan');
+      : code === 'quota_exceeded' ? t('bill.up.quota')
+        : code === 'account_inactive' ? t('bill.up.inactive') : t('bill.up.plan');
     upEl.appendChild(h('span', null, detail ? msg + ' ' + detail : msg));
     var see = btn(t('bill.up.see'), 'pri', function () { close(); openView(); });
     var x = btn(t('bill.up.close'), 'ghost', close);
@@ -604,7 +612,10 @@
           var path = new URL(url, location.origin);
           if (path.origin === location.origin && path.pathname.indexOf('/billing/') !== 0) {
             var code = r.headers.get('X-AdPilot-Code') || '';
-            if (r.status === 402 || (r.status === 403 && code === 'email_unverified')) upgradePrompt(code, '');
+            // plan limits only: a 402 about payments being unavailable isn't an upsell
+            if ((r.status === 402 && UPSELL.indexOf(code) >= 0) || (r.status === 403 && code === 'email_unverified')) {
+              upgradePrompt(code, '');
+            }
           }
         } catch (_) { /* never break the caller's fetch */ }
         return r;

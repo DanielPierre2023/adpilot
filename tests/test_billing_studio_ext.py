@@ -75,12 +75,17 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
   const inp=all(el).find(e=>e.tagName==='INPUT'); inp.value='12a3456';
   btn('Confirm')[0].click(); await tick();
   const confirmCall=rec.calls.find(c=>c[0]==='/account/email/verify/confirm');
+  // a 402 that isn't a plan limit (payments not set up) shows no upsell
+  nextFetch={status:402,headers:{get:k=>k==='X-AdPilot-Code'?'payments_not_configured':null}};
+  await window.fetch('/account/plan',{method:'POST'});
+  const prompt0=all(body).find(e=>e.className==='bl-up')||null;
   // 402 from any API call shows the upgrade prompt
   nextFetch={status:402,headers:{get:k=>k==='X-AdPilot-Code'?'quota_exceeded':null}};
   await window.fetch('/generate',{method:'POST'});
   const prompt=all(body).find(e=>e.className==='bl-up');
   process.stdout.write(JSON.stringify({texts,links,checkoutCall,assigned1,assigned2,assigned3,confirmCall,
-    prompt:prompt?prompt.textContent:null,langs:Object.keys(rec.i18n).sort(),
+    prompt:prompt?prompt.textContent:null,prompt0:prompt0?prompt0.textContent:null,
+    pressed:all(el).filter(e=>e.attrs['aria-pressed']==='true').map(e=>e.textContent),langs:Object.keys(rec.i18n).sort(),
     keys:Object.fromEntries(Object.entries(rec.i18n).map(([l,d])=>[l,Object.keys(d).sort()])),
     view:{id:v.id,label:v.label,icon:v.icon},errors:rec.errors,
     trialBtns:btn('Start 14-day trial').length}),()=>process.exit(0));
@@ -163,3 +168,12 @@ def test_billing_view_i18n_in_sync_and_csp_friendly(tmp_path, catalog):
     assert not re.search(r"\bon[a-z]+\s*=\s*['\"]", src)          # no inline handler attributes
     used = set(re.findall(r"\bt\('(bill\.[a-z0-9.]+)'\)", src)) | set(re.findall(r"tn\('(bill\.[a-z0-9.]+)'", src))
     assert used and used <= set(en)
+
+
+def test_billing_view_review_fixes(tmp_path, catalog):
+    """Free's publishes are one-time like its credits; the interval toggle exposes its
+    state; a 402 that isn't a plan limit doesn't show the upgrade prompt."""
+    res = _run(tmp_path, catalog)
+    assert "3 publishes, one-time" in res["texts"]
+    assert res["pressed"] == ["Annual · save ~17%"]
+    assert res["prompt0"] is None and res["prompt"]
