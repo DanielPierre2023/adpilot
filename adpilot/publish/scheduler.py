@@ -142,13 +142,44 @@ def delete_post(pid: str, account_id: Optional[str] = None) -> bool:
 
 
 def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = None,
-            image: Optional[str] = None, scheduled_for: Optional[str] = None) -> dict:
-    """Queue a post: scheduled when `scheduled_for` is given, else immediate."""
-    return save_post({
+            image: Optional[str] = None, scheduled_for: Optional[str] = None,
+            extra: Optional[dict] = None) -> dict:
+    """Queue a post: scheduled when `scheduled_for` is given, else immediate.
+    ``extra`` adds the optional ``video``, ``media`` (carousel), ``format`` and
+    ``options`` (network-specific settings, e.g. TikTok privacy) fields."""
+    rec = {
         "brand": brand, "platform": (platform or "").lower(), "caption": caption,
         "link": link, "image": image, "scheduled_for": scheduled_for,
         "status": "scheduled" if scheduled_for else "pending",
-    })
+    }
+    for k in ("video", "media", "format", "options"):
+        if extra and extra.get(k) not in (None, "", [], {}):
+            rec[k] = extra[k]
+    return save_post(rec)
+
+
+MAX_ATTEMPTS = 4                 # a post failing with a retryable error is tried this often
+
+
+def _retry_later(r: dict, res: dict) -> Optional[dict]:
+    """The post re-scheduled for another attempt when ``res`` says the failure is
+    temporary (rate limit, outage, media still processing), else None."""
+    from datetime import timedelta
+
+    attempts = int(r.get("attempts") or 0) + 1
+    if not res.get("retry") or attempts >= MAX_ATTEMPTS:
+        return None
+    try:
+        wait = int(res.get("retry_after") or 0)
+    except (TypeError, ValueError):
+        wait = 0
+    wait = max(wait, 120 * (4 ** (attempts - 1)))          # 2 min, 8 min, 32 min
+    wait = min(wait, 6 * 3600)
+    r = dict(r)
+    r.setdefault("first_scheduled_for", r.get("scheduled_for"))
+    r.update(attempts=attempts, status="scheduled", last_error=str(res.get("error") or "")[:200],
+             scheduled_for=_iso(_now() + timedelta(seconds=wait)))
+    return r
 
 
 def due_posts(now: Optional[datetime] = None) -> list[dict]:
@@ -196,6 +227,11 @@ def process_due(now: Optional[datetime] = None,
                     _ent.refund_publish(r.get("accountId"), taken, ref=f"post:{r.get('id')}")
                 except Exception as e:
                     _log.error("publish refund failed for post %s: %s", r.get("id"), e)
+        again = None if res.get("ok") or taken is None else _retry_later(r, res)
+        if again is not None:
+            save_post(again)
+            failed += 1
+            continue
         r = dict(r)
         r["result"] = res
         r["status"] = "posted" if res.get("ok") else "failed"

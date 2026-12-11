@@ -1573,8 +1573,16 @@ def publish(req: PublishRequest):
     from ..publish import connections as _conn
     from ..publish.scheduler import enqueue
 
-    if _conn._norm(req.platform) not in _conn.PLATFORMS:
+    from ..publish import base as _net_base
+
+    if _conn._norm(req.platform) not in _conn.PLATFORMS and _net_base.get(req.platform) is None:
         raise HTTPException(400, f"unknown platform '{req.platform}'")
+    from ..publish.publishers import clean_extra as _clean_extra
+
+    try:
+        _extra = _clean_extra(req.video, req.media, req.format, req.options)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
     from .. import entitlements as _ent
     from ..request_ctx import get_account as _ctx_account
 
@@ -1584,7 +1592,7 @@ def publish(req: PublishRequest):
         raise _ent.http_error(e) from None
     rec = enqueue(
         req.brand, req.platform, req.caption,
-        link=req.link, image=req.image, scheduled_for=req.scheduled_for,
+        link=req.link, image=req.image, scheduled_for=req.scheduled_for, extra=_extra,
     )
     return rec
 

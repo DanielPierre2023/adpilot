@@ -151,6 +151,13 @@ class PublishRequest(BaseModel):
     link: Optional[str] = None
     image: Optional[str] = None             # image URL for a photo post
     scheduled_for: Optional[str] = None     # ISO 8601; None = publish now
+    # optional, for networks beyond Meta (publish/networks): a video, a carousel
+    # (URLs or {url, type, alt}), the format (post|reel|short|carousel|story) and
+    # network options (e.g. TikTok privacy_level); checked by publishers.clean_extra
+    video: Optional[str] = Field(default=None, max_length=4096)
+    media: Optional[list] = Field(default=None, max_length=35)
+    format: Optional[str] = Field(default=None, max_length=20)
+    options: Optional[dict] = None
 
 
 class BrandUpsert(BaseModel):
