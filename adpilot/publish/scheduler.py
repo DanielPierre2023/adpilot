@@ -1,26 +1,36 @@
 """Scheduled & published posts.
 
-A post is one settings entry ``__post__<id>`` with {id, accountId, brand, platform,
-caption, link, image, scheduled_for, status, created_at, posted_at, result}. Status
-moves scheduled|pending -> posted|failed. Reads are scoped to the request's account
-(a post without ``accountId`` belongs to the default workspace); only the scheduler
-runner (``due_posts``) sees every account, and it publishes each post with its own
-account's connection.
+A post is a tenant-scoped record (collection ``posts``, rid = post id) stored under
+the account that queued it: {id, accountId, brand, platform, caption, link, image,
+scheduled_for, status, created_at, posted_at, result}. Status moves
+scheduled|pending -> posted|failed. Reads/deletes are scoped to the caller's account
+(explicit ``account_id``, else the request's, else ``"default"``); only the
+scheduler runner (``due_posts``) lists every account, and it publishes each post
+with its OWN account's connection (``publishers.publish_post`` resolves the
+connection by ``post["accountId"]``).
 
 Facebook can schedule natively; Instagram, LinkedIn, TikTok and X cannot, so
 AdPilot runs its own scheduler: a background runner (a cron hitting
 ``/publish/run-due``) calls ``process_due`` every minute, which publishes every
 post whose time has come. ``process_due`` takes the publisher as a callable so it
 stays testable without any network.
+
+Posts stored by older versions as settings entries ``__post__<id>`` are moved into
+records (under their ``accountId``, else ``"default"``) once per process, the first
+time the runner or a listing runs.
 """
 from __future__ import annotations
 
 import json
 import secrets
+import threading
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
-POST_PREFIX = "__post__"
+COLLECTION = "posts"
+POST_PREFIX = "__post__"          # legacy settings-KV prefix (migration only)
+_migrated: set = set()          # store identities already migrated in this process
+_mig_lock = threading.Lock()
 
 
 def _store():
@@ -35,10 +45,6 @@ def _now() -> datetime:
 
 def _iso(dt: Optional[datetime] = None) -> str:
     return (dt or _now()).isoformat(timespec="seconds")
-
-
-def _key(pid: str) -> str:
-    return POST_PREFIX + pid
 
 
 def _parse(sf: str) -> Optional[datetime]:
@@ -59,41 +65,61 @@ def _owner(rec: dict) -> str:
     return (rec.get("accountId") or "").strip().lower() or "default"
 
 
-def list_posts(brand: Optional[str] = None, status: Optional[str] = None, *,
-               account_id: Optional[str] = None, all_accounts: bool = False) -> list[dict]:
-    sc = None if all_accounts else _scope(account_id)
-    out: list[dict] = []
-    try:
-        for k, v in (_store().list_settings() or {}).items():
-            if isinstance(k, str) and k.startswith(POST_PREFIX):
+def migrate_legacy() -> int:
+    """Move settings-KV posts into records (once per process). Returns how many."""
+    s = _store()
+    ident = (type(s).__name__, str(getattr(s, "root", "") or getattr(s, "url", "")))
+    if ident in _migrated:
+        return 0
+    with _mig_lock:
+        if ident in _migrated:
+            return 0
+        n = 0
+        try:
+            for k, v in (s.list_settings() or {}).items():
+                if not (isinstance(k, str) and k.startswith(POST_PREFIX)):
+                    continue
                 try:
                     rec = json.loads(v) if isinstance(v, str) else v
-                    if not isinstance(rec, dict):
-                        continue
-                    if sc is not None and _owner(rec) != sc:
-                        continue
-                    if brand and rec.get("brand") != brand:
-                        continue
-                    if status and rec.get("status") != status:
-                        continue
-                    out.append(rec)
                 except Exception:
-                    pass
+                    rec = None
+                if isinstance(rec, dict) and rec.get("id"):
+                    owner = _owner(rec)
+                    if not s.get_record(COLLECTION, str(rec["id"]), owner):
+                        s.put_record(COLLECTION, str(rec["id"]), rec, owner)
+                        n += 1
+                s.delete_setting(k)
+        except Exception:
+            return n
+        _migrated.add(ident)
+        return n
+
+
+def list_posts(brand: Optional[str] = None, status: Optional[str] = None, *,
+               account_id: Optional[str] = None, all_accounts: bool = False,
+               limit: int = 500) -> list[dict]:
+    migrate_legacy()
+    where: dict = {}
+    if brand:
+        where["brand"] = brand
+    if status:
+        where["status"] = status
+    try:
+        if all_accounts:
+            rows = _store().list_all_records(COLLECTION, where=where or None, limit=limit)
+        else:
+            rows = _store().list_records(COLLECTION, _scope(account_id), where=where or None, limit=limit)
     except Exception:
-        pass
-    return sorted(out, key=lambda r: r.get("scheduled_for") or r.get("created_at") or "", reverse=True)
+        rows = []
+    return sorted(rows, key=lambda r: r.get("scheduled_for") or r.get("created_at") or "", reverse=True)
 
 
 def get_post(pid: str, account_id: Optional[str] = None) -> Optional[dict]:
     """The post, if it belongs to the caller's account (else None)."""
     try:
-        v = _store().get_setting(_key(pid))
-        rec = json.loads(v) if isinstance(v, str) else v
+        return _store().get_record(COLLECTION, pid, _scope(account_id))
     except Exception:
         return None
-    if not isinstance(rec, dict) or _owner(rec) != _scope(account_id):
-        return None
-    return rec
 
 
 def save_post(rec: dict) -> dict:
@@ -102,18 +128,14 @@ def save_post(rec: dict) -> dict:
     rec.setdefault("created_at", _iso())
     if not rec.get("accountId"):
         rec["accountId"] = _scope()
-    _store().set_setting(_key(rec["id"]), json.dumps(rec))
-    return rec
+    return _store().put_record(COLLECTION, str(rec["id"]), rec, _owner(rec))
 
 
 def delete_post(pid: str, account_id: Optional[str] = None) -> bool:
-    if get_post(pid, account_id) is None:
-        return False
     try:
-        _store().delete_setting(_key(pid))
+        return bool(_store().delete_record(COLLECTION, pid, _scope(account_id)))
     except Exception:
         return False
-    return True
 
 
 def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = None,
@@ -129,9 +151,9 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
 def due_posts(now: Optional[datetime] = None) -> list[dict]:
     now = now or _now()
     out = []
-    for r in list_posts(all_accounts=True):
-        if r.get("status") not in ("scheduled", "pending"):
-            continue
+    queued = list_posts(status="pending", all_accounts=True) + \
+        list_posts(status="scheduled", all_accounts=True)
+    for r in queued:
         sf = r.get("scheduled_for")
         if not sf:                      # immediate
             out.append(r)

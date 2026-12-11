@@ -12,9 +12,7 @@ and state handling are pure, so they're unit-tested without hitting Facebook.
 """
 from __future__ import annotations
 
-import json
-import secrets
-import time
+import logging
 from typing import Optional
 from urllib.parse import urlencode
 
@@ -26,8 +24,9 @@ SCOPES = ("pages_show_list,pages_manage_posts,pages_read_engagement,business_man
 
 _APP_ID_KEY = "__meta_app_id__"
 _APP_SECRET_KEY = "__meta_app_secret__"
-_STATE_PREFIX = "__oauth_state__"
-_STATE_TTL = 600.0  # 10 minutes
+# httpx logs request URLs at INFO; Graph's token endpoints carry the code and app
+# secret in the query string, so keep those lines out of the logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def _store():
@@ -40,6 +39,9 @@ def _store():
 # The Meta app belongs to the PLATFORM, not to a customer: META_APP_ID / META_APP_SECRET
 # from the environment are authoritative. A value stored via the platform-admin-only
 # /connections/facebook/config route is a fallback for deployments without the env vars.
+_SECRET_AAD = "__platform__:meta_app_secret"
+
+
 def get_config() -> dict:
     import os
 
@@ -47,17 +49,26 @@ def get_config() -> dict:
     env_secret = (os.environ.get("META_APP_SECRET") or "").strip()
     if env_id and env_secret:
         return {"app_id": env_id, "app_secret": env_secret, "source": "env"}
+    from .. import crypto
+
     s = _store()
-    return {"app_id": (s.get_setting(_APP_ID_KEY) or ""),
-            "app_secret": (s.get_setting(_APP_SECRET_KEY) or ""), "source": "store"}
+    stored = s.get_setting(_APP_SECRET_KEY) or ""
+    try:
+        secret = crypto.reveal(stored, _SECRET_AAD) or ""   # legacy plaintext passes through
+    except crypto.CryptoError:
+        secret = ""
+    return {"app_id": (s.get_setting(_APP_ID_KEY) or ""), "app_secret": secret, "source": "store"}
 
 
 def set_config(app_id: Optional[str], app_secret: Optional[str]) -> dict:
+    """Store the fallback Meta app config. The App Secret is sealed (AES-256-GCM)."""
+    from .. import crypto
+
     s = _store()
     if app_id is not None:
         s.set_setting(_APP_ID_KEY, (app_id or "").strip())
     if app_secret:  # only overwrite the secret when a new one is actually provided
-        s.set_setting(_APP_SECRET_KEY, app_secret.strip())
+        s.set_setting(_APP_SECRET_KEY, crypto.seal(app_secret.strip(), _SECRET_AAD))
     return public_config()
 
 
@@ -69,50 +80,42 @@ def public_config() -> dict:
 
 
 # -- CSRF state ------------------------------------------------------------- #
-def new_state(account_id: Optional[str] = None) -> str:
-    """A one-time CSRF state bound to the account that started the connect flow."""
+# Delegates to oauth_state (signed, single-use, stored under the starting account).
+# The legacy Facebook routes bind the state to the account; the generic
+# /connect/{network} routes (routes_connect.py) also bind it to the user.
+def new_state(account_id: Optional[str] = None, user_id: Optional[str] = None) -> str:
+    """A one-time CSRF state bound to the account (and user) starting the flow."""
+    from . import oauth_state
     from .connections import scope
 
-    st = secrets.token_urlsafe(24)
-    _store().set_setting(_STATE_PREFIX + st,
-                         json.dumps({"ts": time.time(), "account": scope(account_id)}))
-    return st
+    return oauth_state.issue("facebook", scope(account_id), user_id or "")["state"]
 
 
-def check_state(state: str) -> bool:
-    return consume_state(state) is not None
+def check_state(state: str, account_id: Optional[str] = None) -> bool:
+    return consume_state(state, account_id) is not None
 
 
-def consume_state(state: str) -> Optional[str]:
-    """Validate and consume ``state``; the account it was issued for, else None."""
-    if not state:
-        return None
-    key = _STATE_PREFIX + state
-    val = _store().get_setting(key)
-    try:
-        _store().delete_setting(key)
-    except Exception:
-        pass
-    if not val:
-        return None
-    try:
-        rec = json.loads(val) if isinstance(val, str) else val
-        if (time.time() - float(rec.get("ts", 0))) >= _STATE_TTL:
-            return None
-        return (rec.get("account") or "").strip().lower() or "default"
-    except Exception:
-        return None
+def consume_state(state: str, account_id: Optional[str] = None,
+                  user_id: Optional[str] = None) -> Optional[str]:
+    """Validate and consume ``state`` for this account (default: the request's);
+    the account it was issued for, else None."""
+    from . import oauth_state
+    from .connections import scope
+
+    acct = scope(account_id)
+    rec = oauth_state.consume(state, "facebook", acct, user_id or "")
+    return acct if rec is not None else None
 
 
 # -- OAuth URL -------------------------------------------------------------- #
-def auth_url(redirect_uri: str) -> str:
+def auth_url(redirect_uri: str, user_id: Optional[str] = None) -> str:
     cfg = get_config()
     if not cfg["app_id"]:
         raise RuntimeError("Meta App ID is not configured")
     q = urlencode({
         "client_id": cfg["app_id"],
         "redirect_uri": redirect_uri,
-        "state": new_state(),
+        "state": new_state(user_id=user_id),
         "scope": SCOPES,
         "response_type": "code",
     })

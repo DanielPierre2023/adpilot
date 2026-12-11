@@ -95,10 +95,20 @@ def test_callback_success_redirects_connected(monkeypatch, tmp_path):
     c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
     from adpilot.publish import oauth
 
-    st = oauth.new_state()
+    st = oauth.new_state(user_id=c.get("/auth/me").json()["id"])   # bound to this user
     monkeypatch.setattr(oauth, "exchange_and_connect", lambda code, redir, account_id=None: {"facebook": {"page_id": "P"}})
     r = c.get(f"/connections/facebook/callback?code=CODE&state={st}", follow_redirects=False)
     assert r.status_code == 303 and "fb=connected" in r.headers["location"]
+
+
+def test_callback_rejects_state_minted_for_another_user(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    from adpilot.publish import oauth
+
+    st = oauth.new_state(user_id="someone-else")              # same account, other user
+    monkeypatch.setattr(oauth, "exchange_and_connect", lambda *a, **k: {})
+    r = c.get(f"/connections/facebook/callback?code=CODE&state={st}", follow_redirects=False)
+    assert "fb=badstate" in r.headers["location"]
 
 
 def test_env_meta_app_takes_precedence(monkeypatch, tmp_path):

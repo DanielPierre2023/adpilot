@@ -138,9 +138,10 @@ def test_oauth_state_is_bound_to_the_starting_account(tenants, monkeypatch):
     from adpilot.publish import connections, oauth
 
     _admin, (acme, a), (globex, b) = tenants
+    uid_a = acme.get("/auth/me").json()["id"]
     request_ctx.set_account(a)
     try:
-        st = oauth.new_state()
+        st = oauth.new_state(user_id=uid_a)
     finally:
         request_ctx.set_account(None)
     called = []
@@ -152,7 +153,7 @@ def test_oauth_state_is_bound_to_the_starting_account(tenants, monkeypatch):
     # the state was consumed; A gets a fresh one and completes for A's account
     request_ctx.set_account(a)
     try:
-        st2 = oauth.new_state()
+        st2 = oauth.new_state(user_id=uid_a)
     finally:
         request_ctx.set_account(None)
     r = acme.get(f"/connections/facebook/callback?code=C&state={st2}", follow_redirects=False)

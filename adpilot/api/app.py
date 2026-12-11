@@ -99,8 +99,11 @@ def _required_role(method: str, path: str) -> str:
         return "perm:tokens.add"                      # buy / top up credits
     if path == "/account/plan" and method == "POST":
         return "perm:billing.plan"                    # upgrade / downgrade
-    # connecting/disconnecting a social account is an account-owner action
+    # connecting/disconnecting a social account is an account-owner action — the OAuth
+    # start and callback GETs included (they replace the publishing connection)
     if path.startswith("/connections") and method in ("POST", "DELETE"):
+        return "owner"
+    if path in ("/connections/facebook/oauth/start", "/connections/facebook/callback"):
         return "owner"
     # any other account config change stays owner-level
     if path.startswith("/account/") and method in ("POST", "DELETE"):
@@ -1426,7 +1429,8 @@ def fb_oauth_start(request: Request):
     from ..publish import oauth
 
     try:
-        return {"url": oauth.auth_url(_fb_redirect_uri(request))}
+        uid = (getattr(request.state, "user", None) or {}).get("id")
+        return {"url": oauth.auth_url(_fb_redirect_uri(request), user_id=uid)}
     except Exception as e:
         raise HTTPException(400, str(e))
 
@@ -1442,7 +1446,8 @@ def fb_oauth_callback(request: Request, code: str = "", state: str = "", error: 
         return RedirectResponse(url="/app?fb=denied", status_code=303)
     from ..publish.connections import scope as _conn_scope
 
-    acct = oauth.consume_state(state)
+    uid = (getattr(request.state, "user", None) or {}).get("id")
+    acct = oauth.consume_state(state, user_id=uid)
     # the state is bound to the account that started the flow; a different signed-in
     # account can't complete it (and the connection is stored for the state's account)
     if acct is None or acct != _conn_scope():
@@ -1957,11 +1962,16 @@ def report_bug(payload: dict, request: Request):
     """Any signed-in user can report a problem; it lands in the owner's admin console."""
     from .. import bugs as _bugs
 
+    from .. import accounts as _acc, ratelimit as _rl
+
     user = getattr(request.state, "user", None) or {}
+    if not _rl.allow(f"bugs:{user.get('id') or _client_ip(request)}", 10, 3600.0):
+        raise HTTPException(429, "too many reports — please try again later")
     title = (payload or {}).get("title")
     if not title or not str(title).strip():
         raise HTTPException(400, "a short title is required")
     b = _bugs.report(
+        account_id=_acc.current_account_id(user),
         title=str(title), detail=str((payload or {}).get("detail", "")),
         area=str((payload or {}).get("area", "")),
         severity=str((payload or {}).get("severity", "medium")),

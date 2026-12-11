@@ -77,7 +77,7 @@ def test_page_publish_and_oauth_use_configured_version(monkeypatch):
 
     monkeypatch.setattr(oauth, "get_config", lambda: {"app_id": "app", "app_secret": "s",
                                                       "configured": True, "source": "env"})
-    monkeypatch.setattr(oauth, "new_state", lambda: "state123")
+    monkeypatch.setattr(oauth, "new_state", lambda **k: "state123")
     url = oauth.auth_url("https://example.test/cb")
     assert url.startswith("https://www.facebook.com/v26.0/dialog/oauth?")
 

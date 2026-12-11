@@ -3,15 +3,19 @@
 The user connects a platform once through its official OAuth (Facebook Login,
 LinkedIn, TikTok, X); AdPilot stores a scoped access token and the target (Page
 id, Instagram Business id, LinkedIn org, ...) so it can post and schedule on
-their behalf. The user never gives AdPilot their password — that's the whole
-point of OAuth, and it's why the tool never types one.
+their behalf. The user never gives AdPilot their password.
 
-Connections live in the settings store keyed ``__conn__<account>::<platform>``:
-each account (tenant) has its own connections, resolved from the request's
-account (``request_ctx``) unless one is passed explicitly. Legacy keys
-``__conn__<platform>`` (from before tenant scoping) belong to the default
-workspace. The access token is server-side only and never returned to the
-browser (see ``public``).
+Storage: tenant-scoped records, collection ``connections``, rid = platform, stored
+under the owning account (``Store.put_record``). The access token (and refresh
+token, if any) is sealed with AES-256-GCM (``crypto.seal``, aad
+``"<account>:conn:<platform>"``) and only decrypted by :func:`get_connection` at the
+point of use. ``public()`` never includes it.
+
+The account is the explicit ``account_id`` argument, else the request's account
+(``request_ctx``), else the house workspace ``"default"``. Connections stored by
+older versions in the settings KV (``__conn__<account>::<platform>`` and the
+pre-tenant ``__conn__<platform>`` of the default workspace) are migrated into
+records — tokens sealed — the first time an account's connections are read.
 """
 from __future__ import annotations
 
@@ -20,12 +24,14 @@ import time
 from datetime import datetime, timezone
 from typing import Optional
 
-CONN_PREFIX = "__conn__"
+COLLECTION = "connections"
+CONN_PREFIX = "__conn__"          # legacy settings-KV prefix (migration only)
 # platforms we can connect; "instagram" posts through the linked Meta connection
 PLATFORMS = ("meta", "instagram", "linkedin", "tiktok", "x")
+_SECRET_FIELDS = ("token", "refresh_token")
 _TTL = 10.0
 _SEP = "::"
-_cache: dict = {}   # scope -> {"at": float, "by_platform": dict}
+_cache: dict = {}   # scope -> {"at": float, "by_platform": {platform: SEALED record}}
 
 
 def _store():
@@ -52,16 +58,67 @@ def scope(account_id: Optional[str] = None) -> str:
     return (account_id or "").strip().lower() or "default"
 
 
-def _key(platform: str, account_id: Optional[str] = None) -> str:
-    return f"{CONN_PREFIX}{scope(account_id)}{_SEP}{_norm(platform)}"
+def _aad(account: str, platform: str) -> str:
+    return f"{account}:conn:{_norm(platform)}"
 
 
-def _split(key: str) -> tuple[str, str]:
-    rest = key[len(CONN_PREFIX):]
-    if _SEP in rest:
-        sc, plat = rest.rsplit(_SEP, 1)
-        return sc, plat
-    return "default", rest          # legacy, pre-tenant key
+def _seal_rec(rec: dict, account: str) -> dict:
+    from .. import crypto
+
+    out = dict(rec)
+    for f in _SECRET_FIELDS:
+        if out.get(f):
+            out[f] = crypto.seal_if_plain(out[f], _aad(account, out.get("platform", "")))
+    return out
+
+
+def _open_rec(rec: Optional[dict]) -> Optional[dict]:
+    if not rec:
+        return None
+    from .. import crypto
+
+    out = dict(rec)
+    acct = out.get("accountId") or "default"
+    for f in _SECRET_FIELDS:
+        if out.get(f):
+            try:
+                out[f] = crypto.reveal(out[f], _aad(acct, out.get("platform", "")))
+            except crypto.CryptoError:
+                out[f] = None           # unreadable (key rotated away): treat as disconnected
+    return out
+
+
+def _migrate_legacy(sc: str) -> None:
+    """Move this account's settings-KV connections into records (once per account)."""
+    s = _store()
+    try:
+        if s.get_record("migrations", "connections_v1", sc):
+            return
+    except Exception:
+        return
+    keys = [(f"{CONN_PREFIX}{sc}{_SEP}{p}", p) for p in PLATFORMS]
+    if sc == "default":
+        keys += [(f"{CONN_PREFIX}{p}", p) for p in PLATFORMS]
+    for key, plat in keys:
+        try:
+            raw = s.get_setting(key)
+        except Exception:
+            continue
+        if not raw:
+            continue
+        try:
+            rec = json.loads(raw) if isinstance(raw, str) else raw
+        except Exception:
+            rec = None
+        if isinstance(rec, dict) and rec.get("platform") and not s.get_record(COLLECTION, plat, sc):
+            rec = {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")}
+            rec["platform"] = _norm(rec["platform"])
+            s.put_record(COLLECTION, rec["platform"], _seal_rec(rec, sc), sc)
+        try:
+            s.delete_setting(key)
+        except Exception:
+            pass
+    s.put_record("migrations", "connections_v1", {"at": _now_iso()}, sc)
 
 
 def _load(account_id: Optional[str] = None) -> dict:
@@ -71,25 +128,15 @@ def _load(account_id: Optional[str] = None) -> dict:
     if hit and now - hit["at"] < _TTL:
         return hit["by_platform"]
     out: dict = {}
-    legacy: dict = {}
     try:
-        for k, v in (_store().list_settings() or {}).items():
-            if not (isinstance(k, str) and k.startswith(CONN_PREFIX)):
-                continue
-            key_scope, _plat = _split(k)
-            if key_scope != sc:
-                continue
-            try:
-                rec = json.loads(v) if isinstance(v, str) else v
-                if isinstance(rec, dict) and rec.get("platform"):
-                    (out if _SEP in k[len(CONN_PREFIX):] else legacy)[_norm(rec["platform"])] = rec
-            except Exception:
-                pass
+        _migrate_legacy(sc)
+        for rec in _store().list_records(COLLECTION, sc, limit=100):
+            if rec.get("platform"):
+                out[_norm(rec["platform"])] = rec
     except Exception:
-        out, legacy = {}, {}
-    merged = {**legacy, **out}      # a scoped record wins over a legacy one
-    _cache[sc] = {"at": now, "by_platform": merged}
-    return merged
+        out = {}
+    _cache[sc] = {"at": now, "by_platform": out}
+    return out
 
 
 def invalidate() -> None:
@@ -97,34 +144,34 @@ def invalidate() -> None:
 
 
 def list_connections(account_id: Optional[str] = None) -> list[dict]:
-    return list(_load(account_id).values())
+    """This account's connections, tokens decrypted (server-side use only)."""
+    return [_open_rec(r) for r in _load(account_id).values()]
 
 
 def get_connection(platform: str, account_id: Optional[str] = None) -> Optional[dict]:
-    return _load(account_id).get(_norm(platform))
+    """The account's connection for ``platform`` with its token decrypted, or None."""
+    return _open_rec(_load(account_id).get(_norm(platform)))
 
 
 def save_connection(rec: dict, account_id: Optional[str] = None) -> dict:
     rec = dict(rec)
     rec["platform"] = _norm(rec.get("platform"))
-    rec["accountId"] = scope(account_id)
+    if not rec["platform"]:
+        raise ValueError("platform is required")
+    sc = scope(account_id)
     rec.setdefault("connected_at", _now_iso())
     rec.setdefault("status", "connected" if rec.get("token") else "pending")
-    _store().set_setting(_key(rec["platform"], rec["accountId"]), json.dumps(rec))
+    stored = _store().put_record(COLLECTION, rec["platform"], _seal_rec(rec, sc), sc)
     invalidate()
-    return rec
+    return _open_rec(stored)  # type: ignore[return-value]
 
 
 def delete_connection(platform: str, account_id: Optional[str] = None) -> None:
     sc = scope(account_id)
-    keys = [_key(platform, sc)]
-    if sc == "default":
-        keys.append(CONN_PREFIX + _norm(platform))   # legacy key of the default workspace
-    for k in keys:
-        try:
-            _store().delete_setting(k)
-        except Exception:
-            pass
+    try:
+        _store().delete_record(COLLECTION, _norm(platform), sc)
+    except Exception:
+        pass
     invalidate()
 
 

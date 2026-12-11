@@ -1,8 +1,12 @@
-"""Bug reports — users flag problems; the owner triages them in the admin console.
+"""Bug reports — users flag problems; the platform admin triages them in the console.
 
-One report is a settings entry ``__bug__<id>`` with
-``{id, title, detail, area, severity, status, reporter_email, reporter_name,
-created_at, updated_at}`` — the same store pattern as posts and accounts.
+A report is a tenant-scoped record (collection ``bugs``, rid = report id) stored
+under the reporter's account:
+``{id, accountId, title, detail, area, severity, status, reporter_email,
+reporter_name, created_at, updated_at}``. Only the platform admin console lists
+them across accounts (``list_bugs`` uses ``Store.list_all_records``). Reports
+written by older versions as settings entries ``__bug__<id>`` are moved into
+records once per process on first listing.
 
 severity: low | medium | high      status: open | in_progress | resolved | closed
 """
@@ -10,13 +14,17 @@ from __future__ import annotations
 
 import json
 import secrets
+import threading
 from datetime import datetime, timezone
 from typing import Optional
 
-BUG_PREFIX = "__bug__"
+COLLECTION = "bugs"
+BUG_PREFIX = "__bug__"            # legacy settings-KV prefix (migration only)
 SEVERITIES = ("low", "medium", "high")
 STATUSES = ("open", "in_progress", "resolved", "closed")
 OPEN_STATUSES = ("open", "in_progress")
+_migrated: set = set()
+_mig_lock = threading.Lock()
 
 
 def _store():
@@ -29,12 +37,33 @@ def _iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _key(bid: str) -> str:
-    return BUG_PREFIX + bid
+def _migrate_legacy() -> None:
+    s = _store()
+    ident = (type(s).__name__, str(getattr(s, "root", "") or getattr(s, "url", "")))
+    if ident in _migrated:
+        return
+    with _mig_lock:
+        if ident in _migrated:
+            return
+        try:
+            for k, v in (s.list_settings() or {}).items():
+                if not (isinstance(k, str) and k.startswith(BUG_PREFIX)):
+                    continue
+                try:
+                    rec = json.loads(v) if isinstance(v, str) else v
+                except Exception:
+                    rec = None
+                if isinstance(rec, dict) and rec.get("id"):
+                    s.put_record(COLLECTION, str(rec["id"]), rec, rec.get("accountId") or "default")
+                s.delete_setting(k)
+        except Exception:
+            return
+        _migrated.add(ident)
 
 
 def report(title: str, detail: str = "", *, area: str = "", severity: str = "medium",
-           reporter_email: str = "", reporter_name: str = "") -> dict:
+           reporter_email: str = "", reporter_name: str = "",
+           account_id: Optional[str] = None) -> dict:
     rec = {
         "id": secrets.token_hex(6),
         "title": (title or "").strip()[:200] or "Untitled report",
@@ -45,34 +74,25 @@ def report(title: str, detail: str = "", *, area: str = "", severity: str = "med
         "reporter_email": reporter_email, "reporter_name": reporter_name,
         "created_at": _iso(), "updated_at": _iso(),
     }
-    _store().set_setting(_key(rec["id"]), json.dumps(rec))
-    return rec
+    return _store().put_record(COLLECTION, rec["id"], rec, account_id)
 
 
-def list_bugs(status: Optional[str] = None) -> list[dict]:
-    out: list[dict] = []
+def list_bugs(status: Optional[str] = None, limit: int = 500) -> list[dict]:
+    """Every account's reports (platform admin console only)."""
+    _migrate_legacy()
     try:
-        for k, v in (_store().list_settings() or {}).items():
-            if isinstance(k, str) and k.startswith(BUG_PREFIX):
-                try:
-                    rec = json.loads(v) if isinstance(v, str) else v
-                    if isinstance(rec, dict):
-                        if status and rec.get("status") != status:
-                            continue
-                        out.append(rec)
-                except Exception:
-                    pass
+        out = _store().list_all_records(COLLECTION, where={"status": status} if status else None, limit=limit)
     except Exception:
-        pass
+        out = []
     return sorted(out, key=lambda r: r.get("created_at", ""), reverse=True)
 
 
 def get_bug(bid: str) -> Optional[dict]:
     try:
-        v = _store().get_setting(_key(bid))
-        return json.loads(v) if isinstance(v, str) else v
+        rows = _store().list_all_records(COLLECTION, where={"id": bid}, limit=1)
     except Exception:
         return None
+    return rows[0] if rows else None
 
 
 def set_status(bid: str, status: str) -> Optional[dict]:
@@ -83,8 +103,7 @@ def set_status(bid: str, status: str) -> Optional[dict]:
         return None
     rec["status"] = status
     rec["updated_at"] = _iso()
-    _store().set_setting(_key(bid), json.dumps(rec))
-    return rec
+    return _store().put_record(COLLECTION, bid, rec, rec.get("accountId"))
 
 
 def counts() -> dict:
