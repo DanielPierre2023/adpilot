@@ -259,3 +259,16 @@ def test_worker_hands_every_network_credential_to_the_container():
     for extra in ("LINKEDIN_API_VERSION", "TIKTOK_PULL_FROM_URL", "TIKTOK_DEFAULT_PRIVACY",
                   "ADPILOT_PUBLISH_MAX_VIDEO_MB"):
         assert extra in allowed
+
+
+def test_pasted_tokens_are_refused_for_oauth_networks(users):
+    """LinkedIn, TikTok and X connect only through their OAuth flow (verified target,
+    refresh); the legacy paste route still serves Meta / Instagram."""
+    a, aid, _, _ = users
+    for p in ("linkedin", "tiktok", "x"):
+        r = a.post(f"/connections/{p}", json={"target": "urn:li:organization:1", "token": "pasted"})
+        assert r.status_code == 400 and "Connect button" in r.json()["detail"], p
+    from adpilot.publish import connections
+
+    assert connections.get_connection("x", aid) is None
+    assert a.post("/connections/meta", json={"target": "123", "token": "page-token"}).status_code == 200

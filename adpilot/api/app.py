@@ -1464,6 +1464,12 @@ def connect_platform(platform: str, req: ConnectRequest):
 
     if _conn._norm(platform) not in _conn.PLATFORMS:
         raise HTTPException(400, f"unknown platform '{platform}'")
+    from ..publish.networks import NETWORKS as _OAUTH_NETWORKS
+
+    if _conn._norm(platform) in _OAUTH_NETWORKS:
+        # these sign in through their own OAuth (Settings -> Social networks); a pasted
+        # token or target would skip the target check and token refresh
+        raise HTTPException(400, f"connect {platform} with its Connect button in Settings → Social networks")
     # Preserve already-stored fields when the caller omits them — so a user can update
     # just the target (Page / IG id) from Settings without re-pasting the token, and the
     # token they typed once is never cleared by a later edit.

@@ -1263,11 +1263,9 @@ async function inviteMember(){
 async function removeMember(mid,name){ if(!confirm('Remove '+name+' from the account? They lose access immediately.'))return; try{ await api('/account/members/'+mid,'DELETE'); toast('Removed ✓'); loadMembers(); }catch(e){ toast(e.message||'Could not remove',true); } }
 
 // ---- social publishing connections (Settings → Connect social accounts) ----
-const CONN_DEFS=[
-  {key:'linkedin',  label:'LinkedIn',    idLabel:'Organization URN',        idHint:'e.g. urn:li:organization:12345678'},
-  {key:'tiktok',    label:'TikTok',      idLabel:'Advertiser / account ID', idHint:''},
-  {key:'x',         label:'X (Twitter)', idLabel:'Account ID',              idHint:''},
-];
+// LinkedIn, TikTok, X and the other networks connect through OAuth in the
+// "Social networks" panel (static/ext/30-networks.js); no token pasting.
+const CONN_DEFS=[];
 function connRowHtml(d,c){
   const on=!!c.connected;
   const badge=on?'<span class="pillx ok2">✓ connected</span>':'<span class="pillx">not connected</span>';
