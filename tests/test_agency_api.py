@@ -195,3 +195,55 @@ def test_mcp_server_tools_are_scoped_to_the_key(env, monkeypatch):
     ratelimit.reset()
     assert _mcp(c, read, "tools/list").status_code == 200
     assert _mcp(c, read, "tools/list").status_code == 429
+
+
+def test_a_queued_campaign_kit_does_not_run_after_its_key_is_revoked(env, monkeypatch):
+    """The key is re-checked when the job starts: revoked after queueing, the job fails
+    with a clear reason before any generation (no credits reserved or spent)."""
+    import importlib
+
+    from adpilot import entitlements as ent, jobs
+
+    appmod = importlib.import_module("adpilot.api.app")
+
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme")
+    created = _key(owner, ["read", "generate"])
+    c = TestClient(app)
+    job = c.post("/api/v1/campaign-kits", headers=_auth(created["key"]), json={"brand": "acme"}).json()
+    assert owner.delete(f"/account/api-keys/{created['id']}").status_code == 200
+    calls = []
+    monkeypatch.setattr(appmod, "generate", lambda *a, **k: calls.append(a) or (_ for _ in ()).throw(AssertionError))
+    reserved = []
+    real_reserve = ent.reserve
+    monkeypatch.setattr(ent, "reserve", lambda *a, **k: reserved.append(a) or real_reserve(*a, **k))
+    jobs.run_pending(limit=5)
+    j = jobs.get(job["id"], aid)
+    assert j["status"] == "failed", j
+    assert "revoked" in (j.get("error") or "")
+    assert calls == [] and reserved == []
+
+
+def test_a_queued_campaign_kit_stops_when_the_key_loses_its_scope_or_expires(env):
+    from adpilot import apikeys
+
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    created = _key(owner, ["read", "generate"])
+    from adpilot.users import get_user
+
+    u = get_user("o@agency.com")
+    assert u
+    assert apikeys.inactive_reason(aid, created["id"], u, "generate") is None
+    assert "scope" in apikeys.inactive_reason(aid, created["id"], u, "publish")
+    assert "without an API key" in apikeys.inactive_reason(aid, "", u, "generate")
+    from adpilot.store import get_store
+
+    rec = get_store().get_record(apikeys.COLLECTION, created["id"], aid)
+    get_store().put_record(apikeys.COLLECTION, created["id"],
+                           {**{k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")},
+                            "expiresAt": 1.0}, aid)
+    assert "expired" in apikeys.inactive_reason(aid, created["id"], u, "generate")
+    _plan(admin, aid, "creator")
+    assert apikeys.inactive_reason(aid, created["id"], u, "generate")

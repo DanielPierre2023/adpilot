@@ -782,7 +782,10 @@ once, scoped (`read`, `generate`, `approvals`, `publish`) and revocable
 (`/account/api-keys`). A key acts as its creator: scopes are narrowed to the creator's
 current permissions and client access on every call, and the key stops when the
 creator leaves. Bearer header only; 120 calls/min per key. REST lives under
-`/api/v1` (brands, campaign-kits → job, jobs, creatives, approvals, posts). The MCP
+`/api/v1` (brands, campaign-kits → job, jobs, creatives, approvals, posts). A queued
+campaign-kit job carries its key id and re-checks the key when it starts
+(`apikeys.inactive_reason`); a key revoked, expired or narrowed since then fails the job
+with that reason before any credits are reserved. The MCP
 server is `POST /mcp` (official Python SDK `mcp>=2.3`, Streamable HTTP, stateless JSON)
 with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 `request_approval`, `schedule_post`.

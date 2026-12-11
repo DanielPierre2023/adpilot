@@ -163,8 +163,9 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
    the first claimant of a host keeps it.
 5. **Inline handlers**: `admin.html` still uses one inline `onclick` with an escaped value, and the
    studio/admin pages keep the compat CSP with `'unsafe-inline'` (strict policy in Report-Only).
-6. **Queued API jobs**: a campaign-kit job queued through the API or MCP still runs if its API key is
-   revoked after queueing.
+6. **Queued API jobs** — fixed: the job records its key id and re-checks the key when it starts
+   (`apikeys.inactive_reason`: revoked, expired, plan, scope); otherwise it fails with that reason
+   before any credits are reserved.
 7. **Store-down tokens**: when the store is unreachable, `make_token` issues a token with session
    version 0; `authenticate_token` accepts it only while the stored version is also 0.
 8. **Copy edits saved before this review** carry no brand — fixed: client-restricted members neither

@@ -180,6 +180,34 @@ def verify(raw: str) -> Optional[dict]:
     return {"account": aid, "key_id": kid, "scopes": scopes, "user": pub_user}
 
 
+def inactive_reason(account_id: Optional[str], kid: str, user: Optional[dict], scope: str) -> Optional[str]:
+    """Why work queued with key ``kid`` must not run now, or None when the key is
+    still good for ``scope``: not revoked or expired, the plan still includes the API,
+    and its creator (``user``) still holds the scope's permission. Background jobs
+    call this when they start, because a key can be revoked after it queued them."""
+    from .auth import has_permission, is_platform_admin
+
+    aid = _aid(account_id)
+    if not isinstance(kid, str) or not _KID_RE.match(kid):
+        return "the job was queued without an API key"
+    try:
+        rec = _store().get_record(COLLECTION, kid, aid)
+    except Exception:
+        return "the API key could not be checked"
+    if not rec:
+        return "the API key that queued this job no longer exists"
+    if rec.get("revoked"):
+        return "the API key that queued this job was revoked"
+    if rec.get("expiresAt") and float(rec["expiresAt"]) < time.time():
+        return "the API key that queued this job has expired"
+    if not enabled(aid):
+        return "API access is no longer part of this account's plan"
+    if scope not in (rec.get("scopes") or []) or not user or \
+            not (is_platform_admin(user) or has_permission(user, SCOPES.get(scope, ""))):
+        return f"the API key no longer has the '{scope}' scope"
+    return None
+
+
 def bearer(authorization: Optional[str]) -> str:
     a = (authorization or "").strip()
     return a[7:].strip() if a[:7].lower() == "bearer " else ""

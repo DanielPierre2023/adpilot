@@ -235,9 +235,14 @@ def _register_job() -> None:
 
         if not user or current_account_id(user) != ctx.account_id:
             raise jobs.PermanentError("the key's creator is no longer in this account")
+        # The key was verified when the job was queued, but it may have been revoked
+        # (or lost its scope) since: check again before any credits are reserved.
+        kid = str(ctx.payload.get("keyId") or "")
+        reason = apikeys.inactive_reason(ctx.account_id, kid, user, "generate")
+        if reason:
+            raise jobs.PermanentError(reason)
         p = {"account": ctx.account_id, "user": {k: v for k, v in user.items() if k != "password"},
-             "scopes": ["generate"], "key_id": str(ctx.payload.get("keyId") or "")}
-        _ = apikeys  # the key was verified when the job was queued
+             "scopes": ["generate"], "key_id": kid}
         ctx.progress(10, "generating")
         req = GenerateRequest(**ctx.payload["request"])
         try:
