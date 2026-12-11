@@ -12,7 +12,9 @@ Storage (tenant records): ``email_verification``/``account`` (verified flag),
 ``email_verify_attempts``/``code_<user id>``.
 
 ``ADPILOT_REQUIRE_EMAIL_VERIFICATION``: ``1`` on, ``0`` off; default on in
-production, off in development.
+production when an email provider is configured (adpilot/email.py: Resend or
+SMTP), off in development. Without a provider no code could ever arrive, so the
+default does not lock every Free account out of generation; set ``1`` to force it.
 """
 from __future__ import annotations
 
@@ -52,9 +54,26 @@ def required() -> bool:
     try:
         from .auth import is_production
 
-        return is_production()
+        if not is_production():
+            return False
     except Exception:
-        return True
+        pass
+    from . import email
+
+    if email.provider() == "log":
+        _warn_no_provider()
+        return False
+    return True
+
+
+_WARNED = {"no_provider": False}
+
+
+def _warn_no_provider() -> None:
+    if not _WARNED["no_provider"]:
+        _WARNED["no_provider"] = True
+        _log.warning("email verification is off: no email provider is configured "
+                     "(set RESEND_API_KEY or SMTP_HOST, or ADPILOT_REQUIRE_EMAIL_VERIFICATION=1)")
 
 
 def _store():
