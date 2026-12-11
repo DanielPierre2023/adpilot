@@ -1,0 +1,488 @@
+"""Assemble a finished spot from a VideoDoc with ffmpeg (the bundled imageio-ffmpeg binary).
+
+Per output aspect (9:16, 1:1, 4:5, 16:9):
+
+1. every scene becomes a normalised segment (W x H, 30 fps, yuv420p, exact length):
+   an AI shot is trimmed (``trim_start`` + ``duration``), cover-cropped to the
+   aspect and frame-held if short; a still (product image) or a brand-colour card
+   gets a slow push-in. The scene's on-screen text and the logo/wordmark are drawn
+   by Pillow onto a transparent layer (brand font, any script the fonts cover) and
+   faded in on top.
+2. a composited end card (brand colours, logo, headline, CTA pill, destination).
+3. segments are concatenated; timed captions (styled, per-language) are burned in.
+4. audio: a music bed (looped, faded, ducked under the voice) plus voice-over lines
+   placed at their scenes' start; always an AAC track (silence if nothing else),
+   because some placements reject video without audio.
+5. H.264 High / AAC, ``+faststart`` for progressive playback, and a poster frame.
+
+No text is ever passed to ffmpeg's filter parser (only file paths we create and
+numbers), so user text cannot inject filter options.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+_FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+FPS = 30
+BASE_DIMS = {"9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350), "16:9": (1920, 1080)}
+SCALE = {"motion": 2 / 3, "draft": 2 / 3, "standard": 1.0, "premium": 1.0, "4k": 2.0}
+MAX_CAPTIONS = 60
+FFMPEG_TIMEOUT = 900
+
+
+class AssembleError(RuntimeError):
+    pass
+
+
+def dims(aspect: str, quality: str) -> tuple[int, int]:
+    w, h = BASE_DIMS.get(aspect, BASE_DIMS["9:16"])
+    s = SCALE.get(quality, 1.0)
+    return int(round(w * s / 2)) * 2, int(round(h * s / 2)) * 2
+
+
+def ffmpeg_exe() -> str:
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def _run(args: list[str], timeout: int = FFMPEG_TIMEOUT) -> None:
+    cmd = [ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", *args]
+    try:
+        p = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise AssembleError("ffmpeg timed out") from None
+    if p.returncode != 0:
+        tail = (p.stderr or b"").decode("utf-8", "replace").strip().splitlines()[-3:]
+        raise AssembleError("ffmpeg failed: " + " | ".join(tail)[:400])
+
+
+def probe_duration(path: str) -> float:
+    """Container duration in seconds (0.0 if unreadable)."""
+    import re
+
+    p = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", path], capture_output=True, timeout=60)
+    m = re.search(rb"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", p.stderr or b"")
+    if not m:
+        return 0.0
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+
+
+def has_audio(path: str) -> bool:
+    p = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", path], capture_output=True, timeout=60)
+    return b"Audio:" in (p.stderr or b"")
+
+
+# --------------------------------------------------------------------------- #
+# Pillow layers
+# --------------------------------------------------------------------------- #
+def _rgba(h: Optional[str], default=(15, 23, 42, 255)) -> tuple:
+    h = (h or "").lstrip("#")
+    try:
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        if len(h) == 6:
+            return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+        if len(h) == 8:
+            return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4, 6))
+    except ValueError:
+        pass
+    return default
+
+
+def _needs_wide_script(text: str) -> bool:
+    return any(ord(c) > 0x24F for c in text or "")
+
+
+def font(family: str, size: int, *, bold: bool = True, text: str = ""):
+    """Brand font when it covers ``text``; Inter (Latin, Greek, Cyrillic) otherwise."""
+    from PIL import ImageFont
+
+    fam = (family or "").strip().lower()
+    names = []
+    if fam == "poppins" and not _needs_wide_script(text):
+        names.append("Poppins-Bold.ttf")
+    names += ["Inter-SemiBold.otf" if bold else "Inter-Regular.otf", "Inter-Regular.otf"]
+    for n in names:
+        try:
+            return ImageFont.truetype(str(_FONTS / n), max(8, int(size)))
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
+def _wrap(draw, text: str, fnt, maxw: int, max_lines: int = 4) -> list[str]:
+    words, lines, cur = (text or "").split(), [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if not cur or draw.textlength(t, font=fnt) <= maxw:
+            cur = t
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = lines[-1].rstrip(".,;: ") + "…"
+    return lines
+
+
+def _text_block(img, text: str, *, family: str, size: int, center_y: float, color, box,
+                maxw_frac: float = 0.84, pad: float = 0.35) -> None:
+    from PIL import ImageDraw
+
+    W, H = img.size
+    d = ImageDraw.Draw(img)
+    fnt = font(family, size, text=text)
+    lines = _wrap(d, text, fnt, int(W * maxw_frac))
+    if not lines:
+        return
+    lh = int(size * 1.22)
+    widths = [d.textlength(ln, font=fnt) for ln in lines]
+    bw = int(max(widths) + size * pad * 2)
+    bh = int(lh * len(lines) + size * pad * 1.6)
+    x0 = (W - bw) // 2
+    y0 = int(center_y - bh / 2)
+    y0 = max(int(H * 0.04), min(y0, H - bh - int(H * 0.04)))
+    if box and box[3] > 0:
+        d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=int(size * 0.35), fill=box)
+    y = y0 + size * pad * 0.8
+    for ln, w in zip(lines, widths):
+        d.text(((W - w) / 2, y), ln, font=fnt, fill=color)
+        y += lh
+
+
+def _logo_or_wordmark(img, *, logo, name: str, family: str, corner: str = "tl") -> None:
+    """Small logo (or the brand name as a wordmark) in a corner."""
+    from PIL import ImageDraw
+
+    W, H = img.size
+    m = int(min(W, H) * 0.045)
+    if logo is not None:
+        lg = logo.copy()
+        target_h = int(min(W, H) * 0.07)
+        ratio = target_h / max(1, lg.height)
+        lg = lg.resize((max(1, int(lg.width * ratio)), target_h))
+        if lg.width > W * 0.35:
+            r2 = (W * 0.35) / lg.width
+            lg = lg.resize((max(1, int(lg.width * r2)), max(1, int(lg.height * r2))))
+        x = m if corner == "tl" else W - m - lg.width
+        img.alpha_composite(lg.convert("RGBA"), (x, m))
+        return
+    if not name:
+        return
+    d = ImageDraw.Draw(img)
+    size = int(min(W, H) * 0.034)
+    fnt = font(family, size, text=name)
+    d.text((m + 2, m + 2), name[:32], font=fnt, fill=(0, 0, 0, 110))
+    d.text((m, m), name[:32], font=fnt, fill=(255, 255, 255, 235))
+
+
+@dataclass
+class BrandKit:
+    name: str = ""
+    primary: str = "#0f172a"
+    accent: str = "#14b8a6"
+    font_family: str = "Inter"
+    logo_png: Optional[bytes] = None       # an account-owned asset (never fetched here)
+    watermark: bool = False
+
+    def logo_image(self):
+        if not self.logo_png:
+            return None
+        import io
+
+        from PIL import Image
+
+        try:
+            im = Image.open(io.BytesIO(self.logo_png))
+            im.load()
+            return im.convert("RGBA")
+        except Exception:
+            return None
+
+
+def scene_overlay(W: int, H: int, text: str, kit: BrandKit, *, show_logo: bool = True):
+    """Transparent layer: the scene's on-screen text + the logo/wordmark."""
+    from PIL import Image
+
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if show_logo:
+        _logo_or_wordmark(img, logo=kit.logo_image(), name=kit.name, family=kit.font_family)
+    if text:
+        portrait = H > W
+        size = int(min(W, H) * (0.064 if portrait else 0.058))
+        _text_block(img, text, family=kit.font_family, size=size,
+                    center_y=H * (0.40 if portrait else 0.42), color=(255, 255, 255, 255),
+                    box=(0, 0, 0, 120))
+    if kit.watermark:
+        from PIL import ImageDraw
+
+        d = ImageDraw.Draw(img)
+        f = font("inter", int(min(W, H) * 0.022), bold=False)
+        d.text((W - int(W * 0.30), H - int(H * 0.04)), "Made with AdPilot", font=f, fill=(255, 255, 255, 150))
+    return img
+
+
+def caption_layer(W: int, H: int, text: str, style: dict):
+    from PIL import Image
+
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    portrait = H > W
+    size = int(min(W, H) * 0.046 * float(style.get("size") or 1.0))
+    pos = style.get("position") or "bottom"
+    cy = {"top": H * 0.16, "center": H * 0.5,
+          "bottom": H * (0.74 if portrait else 0.85)}.get(pos, H * 0.8)
+    _text_block(img, text, family=style.get("font_family") or "Inter", size=size, center_y=cy,
+                color=_rgba(style.get("color"), (255, 255, 255, 255)),
+                box=_rgba(style.get("background"), (0, 0, 0, 180)), maxw_frac=0.86, pad=0.4)
+    return img
+
+
+def end_card_frame(W: int, H: int, kit: BrandKit, *, headline: str, cta: str, url: str,
+                   background: Optional[str] = None):
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    c1 = _rgba(background or kit.primary)[:3]
+    c2 = tuple(max(0, int(v * 0.45)) for v in c1)
+    t = np.linspace(0.0, 1.0, H)[:, None]
+    row = (np.array(c1) * (1 - t) + np.array(c2) * t).astype("uint8")
+    img = Image.fromarray(np.repeat(row[:, None, :], W, axis=1), "RGB").convert("RGBA")
+    d = ImageDraw.Draw(img)
+    logo = kit.logo_image()
+    y = H * 0.28
+    if logo is not None:
+        target_h = int(min(W, H) * 0.16)
+        r = target_h / max(1, logo.height)
+        lg = logo.resize((max(1, int(logo.width * r)), target_h))
+        if lg.width > W * 0.6:
+            r2 = W * 0.6 / lg.width
+            lg = lg.resize((max(1, int(lg.width * r2)), max(1, int(lg.height * r2))))
+        img.alpha_composite(lg, ((W - lg.width) // 2, int(y - lg.height / 2)))
+    elif kit.name:
+        f = font(kit.font_family, int(min(W, H) * 0.075), text=kit.name)
+        tw = d.textlength(kit.name[:40], font=f)
+        d.text(((W - tw) / 2, y - f.size / 2), kit.name[:40], font=f, fill=(255, 255, 255, 255))
+    if headline:
+        _text_block(img, headline, family=kit.font_family, size=int(min(W, H) * 0.058),
+                    center_y=H * 0.50, color=(255, 255, 255, 255), box=None)
+    if cta:
+        f = font(kit.font_family, int(min(W, H) * 0.048), text=cta)
+        tw = d.textlength(cta[:40], font=f)
+        bw, bh = int(tw + f.size * 2.2), int(f.size * 2.1)
+        bx, by = (W - bw) // 2, int(H * 0.66)
+        acc = _rgba(kit.accent, (255, 255, 255, 255))
+        d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=bh // 2, fill=acc)
+        lum = 0.299 * acc[0] + 0.587 * acc[1] + 0.114 * acc[2]
+        d.text(((W - tw) / 2, by + (bh - f.size) / 2 - f.size * 0.08), cta[:40], font=f,
+               fill=(15, 23, 42, 255) if lum > 150 else (255, 255, 255, 255))
+    if url:
+        disp = url.replace("https://", "").replace("http://", "").rstrip("/")[:60]
+        f = font("inter", int(min(W, H) * 0.03), bold=False, text=disp)
+        tw = d.textlength(disp, font=f)
+        d.text(((W - tw) / 2, H * 0.80), disp, font=f, fill=(255, 255, 255, 220))
+    return img
+
+
+def color_card(W: int, H: int, color: str):
+    import numpy as np
+    from PIL import Image
+
+    c1 = _rgba(color)[:3]
+    c2 = tuple(max(0, int(v * 0.5)) for v in c1)
+    yy, xx = np.mgrid[0:H, 0:W]
+    t = ((yy / H) * 0.7 + (xx / W) * 0.3)[..., None]
+    arr = (np.array(c1) * (1 - t) + np.array(c2) * t).astype("uint8")
+    return Image.fromarray(arr, "RGB")
+
+
+# --------------------------------------------------------------------------- #
+# Segments
+# --------------------------------------------------------------------------- #
+@dataclass
+class SceneInput:
+    duration: float
+    kind: str = "color"               # clip | image | color
+    path: Optional[str] = None        # clip MP4 or still image
+    trim_start: float = 0.0
+    text: str = ""
+    color: str = "#0f172a"
+    transition: str = "cut"
+    voiceover_path: Optional[str] = None
+
+
+@dataclass
+class SpotInput:
+    scenes: list[SceneInput]
+    kit: BrandKit
+    aspect: str = "9:16"
+    quality: str = "standard"
+    end_card: Optional[dict] = None   # {headline, cta, url, duration, background}
+    captions: list[dict] = field(default_factory=list)   # [{start, end, text}]
+    caption_style: dict = field(default_factory=dict)
+    music_path: Optional[str] = None
+    music_volume: float = 0.22
+    voiceover_path: Optional[str] = None                 # whole-spot VO (if no per-scene lines)
+
+
+def _still_segment(src_png: str, overlay_png: str, d: float, W: int, H: int, out: str,
+                   fade_in: bool, zoom: float = 0.08) -> None:
+    frames = max(2, int(round(d * FPS)))
+    vf = (f"[0:v]scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,crop={W * 2}:{H * 2},"
+          f"zoompan=z='1+{zoom}*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+          f"d={frames}:s={W}x{H}:fps={FPS},setsar=1[b];"
+          f"[1:v]format=rgba,fade=t=in:st=0.15:d=0.35:alpha=1[t];[b][t]overlay=0:0")
+    if fade_in:
+        vf += ",fade=t=in:st=0:d=0.3"
+    vf += ",format=yuv420p[v]"
+    _run(["-i", src_png, "-loop", "1", "-t", f"{d:.3f}", "-i", overlay_png,
+          "-filter_complex", vf, "-map", "[v]", "-frames:v", str(frames), "-r", str(FPS),
+          "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out])
+
+
+def _clip_segment(clip: str, overlay_png: str, trim: float, d: float, W: int, H: int, out: str,
+                  fade_in: bool) -> None:
+    frames = max(2, int(round(d * FPS)))
+    vf = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,"
+          f"fps={FPS},tpad=stop_mode=clone:stop_duration={d:.3f},trim=duration={d:.3f},"
+          f"setpts=PTS-STARTPTS[b];"
+          f"[1:v]format=rgba,fade=t=in:st=0.15:d=0.35:alpha=1[t];[b][t]overlay=0:0")
+    if fade_in:
+        vf += ",fade=t=in:st=0:d=0.3"
+    vf += ",format=yuv420p[v]"
+    _run(["-ss", f"{max(0.0, trim):.3f}", "-i", clip, "-loop", "1", "-t", f"{d:.3f}", "-i", overlay_png,
+          "-filter_complex", vf, "-map", "[v]", "-frames:v", str(frames), "-r", str(FPS),
+          "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out])
+
+
+def assemble(spot: SpotInput, workdir: str, out_path: str) -> dict:
+    """Render ``spot`` to ``out_path`` (MP4). Returns {duration, width, height, poster}."""
+    W, H = dims(spot.aspect, spot.quality)
+    wd = Path(workdir)
+    wd.mkdir(parents=True, exist_ok=True)
+    segs: list[str] = []
+    starts: list[float] = []
+    t = 0.0
+    for i, sc in enumerate(spot.scenes):
+        d = max(0.5, float(sc.duration))
+        ov = wd / f"ov{i}.png"
+        scene_overlay(W, H, sc.text, spot.kit).save(ov)
+        seg = wd / f"seg{i}.mp4"
+        fade = sc.transition in ("fade", "zoom", "slide") and i > 0
+        if sc.kind == "clip" and sc.path:
+            _clip_segment(sc.path, str(ov), sc.trim_start, d, W, H, str(seg), fade)
+        else:
+            src = wd / f"src{i}.png"
+            if sc.kind == "image" and sc.path:
+                from PIL import Image
+
+                try:
+                    with Image.open(sc.path) as im:
+                        im.convert("RGB").save(src)
+                except Exception:
+                    color_card(W, H, sc.color).save(src)
+            else:
+                color_card(W, H, sc.color).save(src)
+            _still_segment(str(src), str(ov), d, W, H, str(seg), fade)
+        segs.append(str(seg))
+        starts.append(t)
+        t += d
+    if spot.end_card and float(spot.end_card.get("duration") or 0) > 0:
+        ec = spot.end_card
+        d = float(ec["duration"])
+        src = wd / "endcard.png"
+        end_card_frame(W, H, spot.kit, headline=ec.get("headline") or "", cta=ec.get("cta") or "",
+                       url=ec.get("url") or "", background=ec.get("background")).convert("RGB").save(src)
+        blank = wd / "blank.png"
+        from PIL import Image
+
+        Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(blank)
+        seg = wd / "segend.mp4"
+        _still_segment(str(src), str(blank), d, W, H, str(seg), True, zoom=0.03)
+        segs.append(str(seg))
+        t += d
+    if not segs:
+        raise AssembleError("nothing to render")
+    total = round(t, 3)
+
+    lst = wd / "concat.txt"
+    lst.write_text("".join(f"file '{Path(s).name}'\n" for s in segs))
+    body = wd / "body.mp4"
+    _run(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(body)])
+
+    # ---- final pass: captions + audio ---------------------------------------
+    args: list[str] = ["-i", str(body)]
+    n_in = 1
+    vchain = ""
+    vlast = "0:v"
+    style = spot.caption_style or {}
+    caps = [c for c in (spot.captions or []) if (c.get("text") or "").strip()][:MAX_CAPTIONS]
+    if style.get("enabled", True) and caps:
+        for k, c in enumerate(caps):
+            p = wd / f"cap{k}.png"
+            caption_layer(W, H, str(c["text"]), style).save(p)
+            args += ["-loop", "1", "-t", f"{total:.3f}", "-i", str(p)]
+            s, e = max(0.0, float(c["start"])), min(total, float(c["end"]))
+            vchain += (f"[{vlast}][{n_in}:v]overlay=0:0:enable='between(t,{s:.3f},{e:.3f})'[cv{k}];")
+            vlast = f"cv{k}"
+            n_in += 1
+    # audio inputs
+    aparts: list[str] = []
+    vo_labels: list[str] = []
+    vo_inputs: list[tuple[int, float]] = []
+    for i, sc in enumerate(spot.scenes):
+        if sc.voiceover_path:
+            args += ["-i", sc.voiceover_path]
+            vo_inputs.append((n_in, starts[i] + 0.15))
+            n_in += 1
+    if not vo_inputs and spot.voiceover_path:
+        args += ["-i", spot.voiceover_path]
+        vo_inputs.append((n_in, 0.3))
+        n_in += 1
+    for j, (idx, at) in enumerate(vo_inputs):
+        ms = int(at * 1000)
+        aparts.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[vo{j}];")
+        vo_labels.append(f"[vo{j}]")
+    music = None
+    if spot.music_path:
+        args += ["-stream_loop", "-1", "-i", spot.music_path]
+        music = n_in
+        n_in += 1
+    vol = max(0.0, min(1.0, float(spot.music_volume)))
+    fade_out_at = max(0.0, total - 1.2)
+    if music is not None:
+        aparts.append(f"[{music}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f},"
+                      f"volume={vol:.3f},afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_at:.3f}:d=1.2[mus];")
+    if vo_labels:
+        aparts.append("".join(vo_labels) + f"amix=inputs={len(vo_labels)}:normalize=0[vomix];")
+        if music is not None:
+            aparts.append("[vomix]asplit=2[vok][vosc];"
+                          "[mus][vosc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350[duck];"
+                          "[duck][vok]amix=inputs=2:normalize=0[amix];")
+            alast = "amix"
+        else:
+            alast = "vomix"
+    elif music is not None:
+        alast = "mus"
+    else:
+        args += ["-f", "lavfi", "-t", f"{total:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
+        alast = f"{n_in}:a"
+        n_in += 1
+    aparts.append(f"[{alast}]apad,atrim=0:{total:.3f},aresample=48000[aout]")
+    fc = vchain + "".join(aparts)
+    vmap = f"[{vlast}]" if vlast != "0:v" else "0:v"
+    vcodec = (["-c:v", "libx264", "-preset", "medium" if spot.quality in ("premium", "4k") else "veryfast",
+               "-crf", "19", "-profile:v", "high", "-pix_fmt", "yuv420p"]
+              if vlast != "0:v" else ["-c:v", "copy"])
+    _run([*args, "-filter_complex", fc, "-map", vmap, "-map", "[aout]", *vcodec,
+          "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", f"{total:.3f}",
+          "-movflags", "+faststart", out_path])
+    poster = str(wd / "poster.png")
+    _run(["-ss", f"{min(1.0, total / 3):.3f}", "-i", out_path, "-frames:v", "1", poster])
+    return {"duration": total, "width": W, "height": H, "poster": poster}

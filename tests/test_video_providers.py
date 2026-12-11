@@ -1,0 +1,281 @@
+"""Video provider adapters (request shapes per the providers' current docs), failover
+order, BYO-vs-house key selection, safe media download, the jobs Reschedule
+lifecycle and storyboard -> VideoDoc fidelity. All HTTP is mocked."""
+from __future__ import annotations
+
+import pytest
+
+
+class Rec:
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def __call__(self, method, url, *, headers, json_body=None, timeout=60):
+        self.calls.append({"method": method, "url": url, "headers": headers, "body": json_body})
+        return self.responses.pop(0)
+
+
+@pytest.fixture
+def vr(monkeypatch):
+    from adpilot.providers import video_router
+
+    return video_router
+
+
+# --------------------------------------------------------------------------- #
+# adapters
+# --------------------------------------------------------------------------- #
+def test_veo_text_and_image_to_video(vr, monkeypatch):
+    op = "models/veo-3.1-fast-generate-preview/operations/abc123"
+    rec = Rec((200, {"name": op}), (200, {"done": False}),
+              (200, {"done": True, "response": {"generateVideoResponse": {"generatedSamples": [
+                  {"video": {"uri": "https://generativelanguage.googleapis.com/v1beta/files/x:download"}}]}}}))
+    monkeypatch.setattr(vr, "_http", rec)
+    p = vr.get_provider("veo")
+    sub = p.submit(vr.ShotSpec(prompt="a lighthouse", duration_s=5, aspect="9:16", quality="standard"), "gk")
+    c = rec.calls[0]
+    assert c["url"].endswith("/models/veo-3.1-fast-generate-preview:predictLongRunning")
+    assert c["headers"]["x-goog-api-key"] == "gk" and "gk" not in c["url"]
+    params = c["body"]["parameters"]
+    assert params == {"aspectRatio": "9:16", "durationSeconds": "6", "resolution": "720p",
+                      "personGeneration": "allow_all"}
+    assert sub.ref == op and sub.seconds == 6
+    assert p.poll(sub, "gk").state == "pending"
+    done = p.poll(sub, "gk")
+    assert done.state == "done" and done.url.startswith("https://generativelanguage.googleapis.com/")
+    # image-to-video: inline start frame, adult-only people setting; premium = 8 s 1080p
+    rec2 = Rec((200, {"name": "models/veo-3.1-generate-preview/operations/z9"}))
+    monkeypatch.setattr(vr, "_http", rec2)
+    p.submit(vr.ShotSpec(prompt="x", duration_s=3, quality="premium", aspect="16:9", image=b"\xff\xd8jpeg",
+                         image_mime="image/jpeg"), "gk")
+    body = rec2.calls[0]["body"]
+    assert body["instances"][0]["image"]["inlineData"]["mimeType"] == "image/jpeg"
+    assert body["parameters"]["personGeneration"] == "allow_adult"
+    assert body["parameters"]["durationSeconds"] == "8" and body["parameters"]["resolution"] == "1080p"
+    # a forged operation name is never polled
+    assert p.poll(vr.Submitted("veo", "m", "https://evil.example/x", 4), "gk").state == "failed"
+
+
+def test_veo_model_ids_are_configurable(vr, monkeypatch):
+    monkeypatch.setenv("ADPILOT_VEO_MODEL_DRAFT", "veo-3.1-lite-generate-001")
+    assert vr.get_provider("veo").model("draft") == "veo-3.1-lite-generate-001"
+
+
+def test_kling_on_fal_queue(vr, monkeypatch):
+    rec = Rec((200, {"request_id": "req-12345678",
+                     "status_url": "https://queue.fal.run/fal-ai/kling-video/requests/req-12345678/status",
+                     "response_url": "https://queue.fal.run/fal-ai/kling-video/requests/req-12345678"}),
+              (200, {"status": "IN_QUEUE"}), (200, {"status": "COMPLETED"}),
+              (200, {"video": {"url": "https://v3.fal.media/files/out.mp4"}}))
+    monkeypatch.setattr(vr, "_http", rec)
+    p = vr.get_provider("kling")
+    sub = p.submit(vr.ShotSpec(prompt="coffee pour", duration_s=4.4, aspect="9:16", quality="premium"), "fk")
+    c = rec.calls[0]
+    assert c["url"] == "https://queue.fal.run/fal-ai/kling-video/v3/pro/text-to-video"
+    assert c["headers"]["Authorization"] == "Key fk"
+    assert c["body"]["duration"] == "5" and c["body"]["aspect_ratio"] == "9:16"
+    assert c["body"]["generate_audio"] is False
+    assert p.poll(sub, "fk").state == "pending"
+    res = p.poll(sub, "fk")
+    assert res.state == "done" and res.url == "https://v3.fal.media/files/out.mp4"
+    # image-to-video sends the start frame as a data URI
+    rec2 = Rec((200, {"request_id": "req-abcdefgh"}))
+    monkeypatch.setattr(vr, "_http", rec2)
+    p.submit(vr.ShotSpec(prompt="x", duration_s=3, quality="draft", image=b"img"), "fk")
+    assert rec2.calls[0]["url"].endswith("/v3/standard/image-to-video")
+    assert rec2.calls[0]["body"]["start_image_url"].startswith("data:image/png;base64,")
+
+
+def test_fal_key_never_goes_to_a_foreign_status_url(vr, monkeypatch):
+    rec = Rec((200, {"request_id": "req-12345678", "status_url": "https://evil.example/steal",
+                     "response_url": "http://queue.fal.run.evil.example/x"}),
+              (200, {"status": "IN_PROGRESS"}))
+    monkeypatch.setattr(vr, "_http", rec)
+    p = vr.get_provider("seedance")
+    sub = p.submit(vr.ShotSpec(prompt="x", duration_s=5, quality="standard"), "fk")
+    p.poll(sub, "fk")
+    assert all(c["url"].startswith("https://queue.fal.run/") for c in rec.calls)
+    assert rec.calls[1]["url"] == "https://queue.fal.run/bytedance/seedance-2.0/requests/req-12345678/status"
+    assert rec.calls[0]["body"]["resolution"] == "720p"
+
+
+def test_runway_gen45(vr, monkeypatch):
+    tid = "17f20503-6c24-4c16-946b-35dbbce2af2f"
+    rec = Rec((200, {"id": tid}), (200, {"status": "RUNNING"}),
+              (200, {"status": "SUCCEEDED", "output": ["https://dnznrvs05pmza.cloudfront.net/v.mp4"]}),
+              (200, {"status": "FAILED", "failure": "content moderation"}))
+    monkeypatch.setattr(vr, "_http", rec)
+    p = vr.get_provider("runway")
+    sub = p.submit(vr.ShotSpec(prompt="p" * 2000, duration_s=4, aspect="16:9", quality="standard"), "rk")
+    c = rec.calls[0]
+    assert c["url"] == "https://api.dev.runwayml.com/v1/text_to_video"
+    assert c["headers"]["Authorization"] == "Bearer rk" and c["headers"]["X-Runway-Version"] == "2024-11-06"
+    assert c["body"] == {"model": "gen4.5", "promptText": "p" * 1000, "duration": 4, "ratio": "1280:720"}
+    assert p.poll(sub, "rk").state == "pending"
+    assert p.poll(sub, "rk").url.endswith("/v.mp4")
+    assert p.poll(sub, "rk").state == "failed"
+    assert not p.supports("4k")
+
+
+def test_http_errors_are_classified(vr, monkeypatch):
+    monkeypatch.setattr(vr, "_http", Rec((401, {"detail": "bad key"})))
+    with pytest.raises(vr.ProviderRejected):
+        vr.get_provider("kling").submit(vr.ShotSpec(prompt="x", duration_s=3), "k")
+    monkeypatch.setattr(vr, "_http", Rec((503, "upstream")))
+    with pytest.raises(vr.ProviderError):
+        vr.get_provider("kling").submit(vr.ShotSpec(prompt="x", duration_s=3), "k")
+
+
+# --------------------------------------------------------------------------- #
+# chain + keys
+# --------------------------------------------------------------------------- #
+def test_chain_uses_only_configured_house_keys_and_prefers_the_choice(vr, monkeypatch):
+    for k in ("FAL_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "RUNWAYML_API_SECRET", "RUNWAY_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr("adpilot.secrets.get_secret",
+                        lambda *names: "x" if set(names) & {"FAL_KEY", "RUNWAYML_API_SECRET"} else "")
+    names = [p.name for p in vr.provider_chain("standard")]
+    assert names == ["kling", "seedance", "runway"]
+    assert [p.name for p in vr.provider_chain("standard", preferred="v4")][0] == "runway"   # alias
+    assert [p.name for p in vr.provider_chain("4k")] == ["kling"]
+    assert vr.alias_of("kling") == "v1" and vr.real_name("v3") == "veo" and vr.real_name("evil") == ""
+
+
+def test_byo_keys_are_separate_from_house_keys(vr, monkeypatch):
+    monkeypatch.setattr("adpilot.accounts.key_for", lambda acct, name: "byo-fal" if name == "fal" else None)
+    monkeypatch.setattr("adpilot.secrets.get_secret", lambda *names: "")
+    acct = {"id": "a"}
+    assert vr.byo_available("standard", acct)
+    assert [p.name for p in vr.provider_chain("standard", account=acct, source="byo")] == ["kling", "seedance"]
+    assert vr.provider_chain("standard", account=acct, source="house") == []
+    assert vr.key_for(vr.get_provider("kling"), acct, "byo") == "byo-fal"
+
+
+# --------------------------------------------------------------------------- #
+# safe download
+# --------------------------------------------------------------------------- #
+class _Resp:
+    def __init__(self, status, headers=None, body=b""):
+        self.status_code, self.headers, self._body = status, headers or {}, body
+
+    def iter_content(self, n):
+        yield self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_fetch_media_sends_the_key_only_to_named_hosts(monkeypatch):
+    from adpilot.video import fetch
+
+    seen = []
+
+    def fake_get(url, headers, **kw):
+        seen.append((url, dict(headers)))
+        if "googleapis" in url:
+            return _Resp(302, {"location": "https://cdn.example.net/v.mp4"})
+        return _Resp(200, {"content-length": "5"}, b"video")
+
+    monkeypatch.setattr("requests.get", fake_get)
+    monkeypatch.setattr("adpilot.netguard.assert_safe_url", lambda u, **k: u)
+    out = fetch.fetch_media("https://generativelanguage.googleapis.com/f:download",
+                            key_headers={"x-goog-api-key": "secret"},
+                            key_hosts=("generativelanguage.googleapis.com",))
+    assert out == b"video"
+    assert seen[0][1] == {"x-goog-api-key": "secret"} and seen[1][1] == {}      # CDN never sees it
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_media("http://cdn.example.net/v.mp4")
+    monkeypatch.setattr("requests.get", lambda url, headers, **kw: _Resp(200, {"content-length": "999999"}))
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_media("https://cdn.example.net/v.mp4", max_bytes=1000)
+
+
+def test_fetch_media_blocks_internal_addresses():
+    from adpilot.netguard import UnsafeURLError
+    from adpilot.video import fetch
+
+    with pytest.raises((UnsafeURLError, fetch.FetchError)):
+        fetch.fetch_media("https://169.254.169.254/latest/meta-data")
+
+
+# --------------------------------------------------------------------------- #
+# jobs.Reschedule
+# --------------------------------------------------------------------------- #
+def test_reschedule_requeues_without_spending_an_attempt(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from adpilot import jobs
+
+    now = [1000.0]
+    monkeypatch.setattr(jobs, "_now", lambda: now[0])
+    seen = []
+
+    @jobs.register("test.waiter")
+    def _h(ctx):
+        seen.append(ctx.attempt)
+        if len(seen) < 5:
+            raise jobs.Reschedule(20, "waiting")
+        return {"ok": True}
+
+    j = jobs.enqueue("test.waiter", {}, "acme", max_attempts=1)
+    for _ in range(4):
+        jobs.run_pending()
+        rec = jobs.get(j["id"], "acme")
+        assert rec["status"] == "queued" and rec["attempts"] == 0
+        assert jobs.run_pending()["ran"] == 0                  # not due before the delay
+        now[0] += 21
+    jobs.run_pending()
+    rec = jobs.get(j["id"], "acme")
+    assert rec["status"] == "succeeded" and seen == [1, 1, 1, 1, 1]
+
+    monkeypatch.setattr(jobs, "MAX_TICKS", 2)
+
+    @jobs.register("test.forever")
+    def _f(ctx):
+        raise jobs.Reschedule(1)
+
+    j2 = jobs.enqueue("test.forever", {}, "acme")
+    for _ in range(5):
+        jobs.run_pending()
+        now[0] += 2
+    rec = jobs.get(j2["id"], "acme")
+    assert rec["status"] == "failed" and "waited too long" in rec["error"]
+
+
+# --------------------------------------------------------------------------- #
+# storyboard -> VideoDoc
+# --------------------------------------------------------------------------- #
+def test_doc_from_spec_keeps_the_storyboard(monkeypatch):
+    from adpilot.models import BrandColor, BrandProfile
+    from adpilot.video.build import doc_from_spec
+
+    brand = BrandProfile(slug="cy", name="Cyprus Mag", url="https://cy.example", tagline="Live Cyprus",
+                         colors=[BrandColor(hex="#0e7490", role="primary")])
+    spec = {"language": "el", "aspect": "9:16", "duration_s": 15,
+            "brief": {"pace": "calm", "concept": "Καλοκαίρι",
+                      "end_card": {"cta_label": "Διαβάστε", "destination_url": "https://cy.example/gr"}},
+            "storyboard": {"beats": [
+                {"t_start": 0, "t_end": 4, "on_screen_text": "Ζήστε την Κύπρο", "voiceover": "Ένα καλοκαίρι",
+                 "scene": "beach"},
+                {"t_start": 4, "t_end": 9, "on_screen_text": "Κάθε εβδομάδα", "voiceover": "", "scene": "cafe"},
+                {"t_start": 9, "t_end": 12, "on_screen_text": "Νέο τεύχος", "voiceover": "Τώρα", "scene": "mag"},
+                {"t_start": 12, "t_end": 15, "on_screen_text": "Διαβάστε", "scene": "end"}]},
+            "master_prompt": {"shots": [{"prompt": "golden beach at dawn"}, {"prompt": "cafe"},
+                                        {"prompt": "magazine on a table"}]}}
+    d = doc_from_spec(spec, brand, doc_id="v1", quality="standard", image_id="a" * 32).model_dump()
+    assert [s["text"] for s in d["scenes"]] == ["Ζήστε την Κύπρο", "Κάθε εβδομάδα", "Νέο τεύχος"]
+    assert [s["prompt"] for s in d["scenes"]] == ["golden beach at dawn", "cafe", "magazine on a table"]
+    assert d["language"] == "el" and d["end_card"]["cta"] == "Διαβάστε"
+    assert d["end_card"]["url"] == "https://cy.example/gr"
+    assert [c["text"] for c in d["captions"]] == ["Ένα καλοκαίρι", "Τώρα"]
+    assert abs(d["duration"] - 15) < 0.05 and d["audio"]["music_track"] == "calm"
+    assert d["scenes"][0]["asset_id"] == "a" * 32 and len({s["sid"] for s in d["scenes"]}) == 3
+    # an end-card URL that is not https is not shown on the card
+    spec["brief"]["end_card"]["destination_url"] = "javascript:alert(1)"
+    assert doc_from_spec(spec, brand, doc_id="v2").model_dump()["end_card"]["url"] is None

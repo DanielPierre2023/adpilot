@@ -1,0 +1,484 @@
+"""Generative video providers behind one asynchronous interface, plus the router.
+
+Providers (APIs checked against the vendors' current docs, Dec 2026):
+
+* ``veo``      — Google Veo 3.1 through the Gemini API
+  (``POST /v1beta/models/{model}:predictLongRunning``, poll the operation, download
+  ``generateVideoResponse.generatedSamples[0].video.uri`` with the API key).
+  Lite / Fast / Standard map to draft / standard / premium+4K. Clips are 4, 6 or 8 s;
+  1080p and 4K are 8 s only; aspect 16:9 or 9:16.
+* ``kling``    — Kling 3.0 on fal.ai's queue (``fal-ai/kling-video/v3/{standard|pro|4k}/
+  {text|image}-to-video``), 3-15 s clips.
+* ``seedance`` — Seedance 2.0 on fal.ai (``bytedance/seedance-2.0[/fast]/
+  {text|image}-to-video``), 4-15 s, up to 720p (no 4K).
+* ``runway``   — Runway Gen-4.5 (``POST /v1/text_to_video`` | ``/v1/image_to_video``,
+  ``X-Runway-Version: 2024-11-06``, poll ``GET /v1/tasks/{id}``), 2-10 s.
+
+Every model id can be overridden with an env var (``ADPILOT_VEO_MODEL_<QUALITY>``,
+``ADPILOT_KLING_ENDPOINT_<QUALITY>``, ``ADPILOT_SEEDANCE_ENDPOINT_<QUALITY>``,
+``ADPILOT_RUNWAY_MODEL``) so a vendor rename is a config change.
+
+Interface (all network calls go through :func:`_http`, so tests mock one function)::
+
+    p = get_provider("kling")
+    sub = p.submit(ShotSpec(prompt=..., duration_s=4, aspect="9:16", quality="standard",
+                            image=png_bytes_or_None), api_key)
+    res = p.poll(sub, api_key)            # PollResult(state="pending"|"done"|"failed")
+    mp4 = p.download(sub, res, api_key)   # bytes, SSRF-guarded, size-bounded
+
+The model makes CLEAN footage: provider-native audio is turned off where the API
+allows it (our own music / voice-over is mixed in post, in the spot's language).
+
+Key selection (:func:`provider_chain`): a render runs either on the HOUSE keys
+(credits) or on the account's OWN keys (BYO cap) — never a mix, so the meter that
+was reserved is the one that pays. House keys are read without the per-request BYO
+overrides; BYO keys come from the account's sealed key store.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from typing import Optional
+
+QUALITIES = ("draft", "standard", "premium", "4k")
+ASPECTS = ("9:16", "16:9", "1:1", "4:5")
+
+
+class ProviderError(RuntimeError):
+    """A provider call failed (network, 5xx, rate limit). Worth trying another provider."""
+
+
+class ProviderRejected(ProviderError):
+    """The provider refused this request (bad input, content policy, auth)."""
+
+
+@dataclass
+class ShotSpec:
+    prompt: str
+    duration_s: float
+    aspect: str = "9:16"
+    quality: str = "standard"
+    image: Optional[bytes] = None          # start frame -> image-to-video
+    image_mime: str = "image/png"
+    negative: str = "on-screen text, words, letters, logos, watermark, UI, blur, distortion"
+    seed: Optional[int] = None
+
+
+@dataclass
+class Submitted:
+    provider: str
+    model: str
+    ref: str
+    seconds: int
+    data: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return {"provider": self.provider, "model": self.model, "ref": self.ref,
+                "seconds": self.seconds, "data": dict(self.data)}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Submitted":
+        return cls(provider=d["provider"], model=d.get("model", ""), ref=d["ref"],
+                   seconds=int(d.get("seconds") or 0), data=dict(d.get("data") or {}))
+
+
+@dataclass
+class PollResult:
+    state: str                     # pending | done | failed
+    url: str = ""
+    error: str = ""
+
+
+# --------------------------------------------------------------------------- #
+# HTTP (one seam for tests)
+# --------------------------------------------------------------------------- #
+def _http(method: str, url: str, *, headers: dict, json_body: Optional[dict] = None,
+          timeout: int = 60) -> tuple[int, object]:
+    """One HTTP call to a FIXED provider API host. Returns (status, parsed JSON or text)."""
+    import httpx
+
+    r = httpx.request(method, url, headers=headers, json=json_body, timeout=timeout)
+    try:
+        body: object = r.json()
+    except Exception:
+        body = r.text[:2000]
+    return r.status_code, body
+
+
+def _err_text(body: object) -> str:
+    if isinstance(body, dict):
+        for k in ("error", "detail", "message", "failure"):
+            v = body.get(k)
+            if isinstance(v, dict):
+                v = v.get("message") or json.dumps(v)[:300]
+            if v:
+                return re.sub(r"\s+", " ", str(v))[:300]
+        return json.dumps(body)[:300]
+    return re.sub(r"\s+", " ", str(body or ""))[:300]
+
+
+def _check(status: int, body: object, who: str) -> None:
+    if status < 400:
+        return
+    msg = f"{who}: HTTP {status}: {_err_text(body)}"
+    if status in (400, 401, 403, 404, 422):
+        raise ProviderRejected(msg)
+    raise ProviderError(msg)
+
+
+def _env(name: str, default: str) -> str:
+    return (os.environ.get(name) or "").strip() or default
+
+
+def _data_uri(image: bytes, mime: str) -> str:
+    return f"data:{mime};base64,{base64.b64encode(image).decode()}"
+
+
+def _pick(allowed: list[int], needed: float) -> int:
+    for a in allowed:
+        if a >= needed - 0.05:
+            return a
+    return allowed[-1]
+
+
+# --------------------------------------------------------------------------- #
+# Providers
+# --------------------------------------------------------------------------- #
+class VideoProvider:
+    name = ""
+    display = ""
+    account_keys: tuple = ()        # BYO key names in the account's key store
+    env_keys: tuple = ()            # house key env/settings names
+    key_hosts: tuple = ()           # hosts that may receive the key on download
+    qualities: tuple = QUALITIES
+    usd_per_second: dict = {}       # house-spend estimate per quality
+
+    def supports(self, quality: str) -> bool:
+        return quality in self.qualities
+
+    def clip_seconds(self, needed: float, quality: str) -> int:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    def submit(self, spec: ShotSpec, key: str) -> Submitted:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    def poll(self, sub: Submitted, key: str) -> PollResult:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    def download(self, sub: Submitted, res: PollResult, key: str) -> bytes:
+        from ..video.fetch import fetch_media
+
+        return fetch_media(res.url)
+
+    def cost_usd(self, seconds: float, quality: str) -> float:
+        return round(float(self.usd_per_second.get(quality, 0.5)) * max(0.0, seconds), 4)
+
+
+class VeoProvider(VideoProvider):
+    name, display = "veo", "Google Veo 3.1"
+    account_keys = ("veo", "google", "gemini")
+    env_keys = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
+    key_hosts = ("generativelanguage.googleapis.com",)
+    BASE = "https://generativelanguage.googleapis.com/v1beta"
+    usd_per_second = {"draft": 0.05, "standard": 0.15, "premium": 0.40, "4k": 0.60}
+    _NAME_RE = re.compile(r"^models/[A-Za-z0-9._-]+/operations/[A-Za-z0-9._-]+$")
+
+    def model(self, quality: str) -> str:
+        defaults = {"draft": "veo-3.1-lite-generate-preview", "standard": "veo-3.1-fast-generate-preview",
+                    "premium": "veo-3.1-generate-preview", "4k": "veo-3.1-generate-preview"}
+        return _env(f"ADPILOT_VEO_MODEL_{quality.upper()}", defaults[quality])
+
+    def clip_seconds(self, needed: float, quality: str) -> int:
+        return 8 if quality in ("premium", "4k") else _pick([4, 6, 8], needed)
+
+    def submit(self, spec: ShotSpec, key: str) -> Submitted:
+        model = self.model(spec.quality)
+        secs = self.clip_seconds(spec.duration_s, spec.quality)
+        inst: dict = {"prompt": f"{spec.prompt}\nAvoid: {spec.negative}."[:4000]}
+        if spec.image:
+            inst["image"] = {"inlineData": {"mimeType": spec.image_mime,
+                                            "data": base64.b64encode(spec.image).decode()}}
+        params = {"aspectRatio": "16:9" if spec.aspect == "16:9" else "9:16",
+                  "durationSeconds": str(secs),
+                  "resolution": {"premium": "1080p", "4k": "4k"}.get(spec.quality, "720p"),
+                  "personGeneration": "allow_adult" if spec.image else "allow_all"}
+        st, body = _http("POST", f"{self.BASE}/models/{model}:predictLongRunning",
+                         headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                         json_body={"instances": [inst], "parameters": params}, timeout=90)
+        _check(st, body, "veo")
+        name = (body or {}).get("name") if isinstance(body, dict) else None
+        if not name or not self._NAME_RE.match(str(name)):
+            raise ProviderError("veo: no operation name in the response")
+        return Submitted(self.name, model, str(name), secs)
+
+    def poll(self, sub: Submitted, key: str) -> PollResult:
+        if not self._NAME_RE.match(sub.ref):
+            return PollResult("failed", error="veo: bad operation name")
+        st, body = _http("GET", f"{self.BASE}/{sub.ref}", headers={"x-goog-api-key": key}, timeout=30)
+        _check(st, body, "veo")
+        b = body if isinstance(body, dict) else {}
+        if not b.get("done"):
+            return PollResult("pending")
+        if b.get("error"):
+            return PollResult("failed", error="veo: " + _err_text({"error": b["error"]}))
+        resp = (b.get("response") or {}).get("generateVideoResponse") or {}
+        samples = resp.get("generatedSamples") or []
+        uri = ((samples[0] if samples else {}).get("video") or {}).get("uri")
+        if not uri:
+            why = resp.get("raiMediaFilteredReasons") or "no video returned"
+            return PollResult("failed", error=f"veo: {str(why)[:200]}")
+        return PollResult("done", url=str(uri))
+
+    def download(self, sub: Submitted, res: PollResult, key: str) -> bytes:
+        from ..video.fetch import fetch_media
+
+        return fetch_media(res.url, key_headers={"x-goog-api-key": key}, key_hosts=self.key_hosts)
+
+
+class _FalProvider(VideoProvider):
+    """fal.ai queue: POST queue.fal.run/{endpoint}; poll status_url; GET response_url."""
+    env_keys = ("FAL_KEY",)
+    QUEUE = "https://queue.fal.run"
+    _ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+
+    def endpoint(self, quality: str, image: bool) -> str:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    def body(self, spec: ShotSpec, secs: int) -> dict:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    @staticmethod
+    def _app(endpoint: str) -> str:
+        return "/".join(endpoint.split("/")[:2])        # owner/app (the queue's request root)
+
+    def _queue_url(self, url: object, endpoint: str, rid: str, suffix: str) -> str:
+        """The provider's own status/response URL when it is on the fal queue host,
+        else the documented shape. Our key is only ever sent to queue.fal.run."""
+        u = str(url or "")
+        if u.startswith(self.QUEUE + "/") and "\\" not in u and " " not in u:
+            return u
+        return f"{self.QUEUE}/{self._app(endpoint)}/requests/{rid}{suffix}"
+
+    def submit(self, spec: ShotSpec, key: str) -> Submitted:
+        ep = self.endpoint(spec.quality, bool(spec.image))
+        secs = self.clip_seconds(spec.duration_s, spec.quality)
+        st, body = _http("POST", f"{self.QUEUE}/{ep}",
+                         headers={"Authorization": f"Key {key}", "Content-Type": "application/json"},
+                         json_body=self.body(spec, secs), timeout=90)
+        _check(st, body, self.name)
+        b = body if isinstance(body, dict) else {}
+        rid = str(b.get("request_id") or "")
+        if not self._ID_RE.match(rid):
+            raise ProviderError(f"{self.name}: no request id in the response")
+        return Submitted(self.name, ep, rid, secs, data={
+            "status_url": self._queue_url(b.get("status_url"), ep, rid, "/status"),
+            "response_url": self._queue_url(b.get("response_url"), ep, rid, "")})
+
+    def poll(self, sub: Submitted, key: str) -> PollResult:
+        hdr = {"Authorization": f"Key {key}"}
+        status_url = self._queue_url(sub.data.get("status_url"), sub.model, sub.ref, "/status")
+        st, body = _http("GET", status_url, headers=hdr, timeout=30)
+        _check(st, body, self.name)
+        b = body if isinstance(body, dict) else {}
+        state = str(b.get("status") or "").upper()
+        if b.get("error"):
+            return PollResult("failed", error=f"{self.name}: {_err_text({'error': b['error']})}")
+        if state != "COMPLETED":
+            return PollResult("pending")
+        resp_url = self._queue_url(sub.data.get("response_url"), sub.model, sub.ref, "")
+        st, res = _http("GET", resp_url, headers=hdr, timeout=60)
+        if st >= 400:
+            return PollResult("failed", error=f"{self.name}: HTTP {st}: {_err_text(res)}")
+        url = ((res or {}).get("video") or {}).get("url") if isinstance(res, dict) else None
+        if not url:
+            return PollResult("failed", error=f"{self.name}: no video in the result")
+        return PollResult("done", url=str(url))
+
+
+class KlingProvider(_FalProvider):
+    name, display = "kling", "Kling 3.0"
+    account_keys = ("fal", "kling")
+    usd_per_second = {"draft": 0.084, "standard": 0.084, "premium": 0.168, "4k": 0.42}
+
+    def endpoint(self, quality: str, image: bool) -> str:
+        tier = {"draft": "standard", "standard": "standard", "premium": "pro", "4k": "4k"}[quality]
+        base = _env(f"ADPILOT_KLING_ENDPOINT_{quality.upper()}", f"fal-ai/kling-video/v3/{tier}")
+        return f"{base}/{'image' if image else 'text'}-to-video"
+
+    def clip_seconds(self, needed: float, quality: str) -> int:
+        return _pick(list(range(3, 16)), needed)
+
+    def body(self, spec: ShotSpec, secs: int) -> dict:
+        b = {"prompt": spec.prompt[:2500], "duration": str(secs), "generate_audio": False,
+             "negative_prompt": spec.negative[:500], "cfg_scale": 0.5}
+        if spec.image:
+            b["start_image_url"] = _data_uri(spec.image, spec.image_mime)
+        else:
+            b["aspect_ratio"] = {"16:9": "16:9", "1:1": "1:1", "4:5": "1:1"}.get(spec.aspect, "9:16")
+        return b
+
+
+class SeedanceProvider(_FalProvider):
+    name, display = "seedance", "Seedance 2.0"
+    account_keys = ("fal", "seedance")
+    qualities = ("draft", "standard", "premium")
+    usd_per_second = {"draft": 0.12, "standard": 0.24, "premium": 0.30}
+
+    def endpoint(self, quality: str, image: bool) -> str:
+        base = {"draft": "bytedance/seedance-2.0/fast", "standard": "bytedance/seedance-2.0/fast",
+                "premium": "bytedance/seedance-2.0"}[quality]
+        base = _env(f"ADPILOT_SEEDANCE_ENDPOINT_{quality.upper()}", base)
+        return f"{base}/{'image' if image else 'text'}-to-video"
+
+    def clip_seconds(self, needed: float, quality: str) -> int:
+        return _pick(list(range(4, 16)), needed)
+
+    def body(self, spec: ShotSpec, secs: int) -> dict:
+        b = {"prompt": f"{spec.prompt} Avoid: {spec.negative}."[:2500], "duration": str(secs),
+             "resolution": "480p" if spec.quality == "draft" else "720p",
+             "aspect_ratio": {"16:9": "16:9", "1:1": "1:1", "4:5": "1:1"}.get(spec.aspect, "9:16"),
+             "generate_audio": False}
+        if spec.image:
+            b["image_url"] = _data_uri(spec.image, spec.image_mime)
+        return b
+
+
+class RunwayProvider(VideoProvider):
+    name, display = "runway", "Runway Gen-4.5"
+    account_keys = ("runway",)
+    env_keys = ("RUNWAYML_API_SECRET", "RUNWAY_API_KEY")
+    qualities = ("draft", "standard", "premium")
+    BASE = "https://api.dev.runwayml.com/v1"
+    VERSION = "2024-11-06"
+    usd_per_second = {"draft": 0.12, "standard": 0.12, "premium": 0.12}
+    _ID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
+
+    def _hdr(self, key: str) -> dict:
+        return {"Authorization": f"Bearer {key}", "X-Runway-Version": self.VERSION,
+                "Content-Type": "application/json"}
+
+    def clip_seconds(self, needed: float, quality: str) -> int:
+        return _pick(list(range(2, 11)), needed)
+
+    def submit(self, spec: ShotSpec, key: str) -> Submitted:
+        model = _env("ADPILOT_RUNWAY_MODEL", "gen4.5")
+        secs = self.clip_seconds(spec.duration_s, spec.quality)
+        body: dict = {"model": model, "promptText": spec.prompt[:1000], "duration": secs}
+        if spec.image:
+            body["promptImage"] = _data_uri(spec.image, spec.image_mime)
+            body["ratio"] = {"16:9": "1280:720", "1:1": "960:960", "4:5": "832:1104"}.get(spec.aspect, "720:1280")
+            path = "image_to_video"
+        else:
+            body["ratio"] = "1280:720" if spec.aspect == "16:9" else "720:1280"
+            path = "text_to_video"
+        st, b = _http("POST", f"{self.BASE}/{path}", headers=self._hdr(key), json_body=body, timeout=90)
+        _check(st, b, "runway")
+        tid = str((b or {}).get("id") or "") if isinstance(b, dict) else ""
+        if not self._ID_RE.match(tid):
+            raise ProviderError("runway: no task id in the response")
+        return Submitted(self.name, model, tid, secs)
+
+    def poll(self, sub: Submitted, key: str) -> PollResult:
+        if not self._ID_RE.match(sub.ref):
+            return PollResult("failed", error="runway: bad task id")
+        st, b = _http("GET", f"{self.BASE}/tasks/{sub.ref}", headers=self._hdr(key), timeout=30)
+        _check(st, b, "runway")
+        b = b if isinstance(b, dict) else {}
+        state = str(b.get("status") or "").upper()
+        if state == "SUCCEEDED":
+            out = b.get("output") or []
+            url = out[0] if isinstance(out, list) and out else None
+            return PollResult("done", url=str(url)) if url else PollResult("failed", error="runway: no output")
+        if state in ("FAILED", "CANCELLED", "CANCELED"):
+            return PollResult("failed", error=f"runway: {str(b.get('failure') or state)[:200]}")
+        return PollResult("pending")
+
+
+_PROVIDERS: dict[str, VideoProvider] = {p.name: p for p in
+                                        (VeoProvider(), KlingProvider(), SeedanceProvider(), RunwayProvider())}
+
+# Default order per quality: best value for that tier first (house keys).
+DEFAULT_CHAIN = {
+    "draft": ("veo", "kling", "seedance", "runway"),
+    "standard": ("kling", "veo", "seedance", "runway"),
+    "premium": ("veo", "kling", "seedance", "runway"),
+    "4k": ("veo", "kling"),
+}
+
+
+def get_provider(name: str) -> VideoProvider:
+    p = _PROVIDERS.get((name or "").strip().lower())
+    if not p:
+        raise KeyError(f"unknown video provider {name!r}")
+    return p
+
+
+def all_providers() -> list[VideoProvider]:
+    return list(_PROVIDERS.values())
+
+
+def house_key(p: VideoProvider) -> str:
+    """The platform's key for ``p`` (settings store, then env) — never a customer's."""
+    from .. import secrets
+
+    tok = secrets.set_key_overrides({})
+    try:
+        return secrets.get_secret(*p.env_keys)
+    finally:
+        secrets.reset_key_overrides(tok)
+
+
+def byo_key(p: VideoProvider, account: Optional[dict]) -> str:
+    """The account's own key for ``p`` (sealed key store), or ""."""
+    from .. import accounts
+
+    for name in p.account_keys:
+        k = accounts.key_for(account, name)
+        if k:
+            return k
+    return ""
+
+
+def key_for(p: VideoProvider, account: Optional[dict], source: str) -> str:
+    return byo_key(p, account) if source == "byo" else house_key(p)
+
+
+# The browser only ever sees opaque engine ids (same map as the studio's engine picker).
+ALIASES = {"v1": "kling", "v2": "seedance", "v3": "veo", "v4": "runway"}
+_REAL2ALIAS = {r: a for a, r in ALIASES.items()}
+
+
+def real_name(engine: Optional[str]) -> str:
+    """Provider name for an opaque id (``v1``) or a real name; "" when unknown."""
+    e = (engine or "").strip().lower()
+    e = ALIASES.get(e, e)
+    return e if e in _PROVIDERS else ""
+
+
+def alias_of(engine: Optional[str]) -> str:
+    """The opaque id for a provider name (or id); "" when unknown."""
+    return _REAL2ALIAS.get(real_name(engine), "")
+
+
+def provider_chain(quality: str, *, preferred: str = "", account: Optional[dict] = None,
+                   source: str = "house") -> list[VideoProvider]:
+    """Providers to try for ``quality``, preferred first, that have a key in ``source``."""
+    order = list(DEFAULT_CHAIN.get(quality, ()))
+    pref = real_name(preferred)
+    if pref in order:
+        order.remove(pref)
+        order.insert(0, pref)
+    out = []
+    for name in order:
+        p = _PROVIDERS[name]
+        if p.supports(quality) and key_for(p, account, source):
+            out.append(p)
+    return out
+
+
+def byo_available(quality: str, account: Optional[dict]) -> bool:
+    """True when the account holds its own key for at least one provider of ``quality``."""
+    return any(p.supports(quality) and byo_key(p, account) for p in _PROVIDERS.values())
