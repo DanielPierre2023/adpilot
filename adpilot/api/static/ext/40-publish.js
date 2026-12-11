@@ -415,7 +415,7 @@
     var ui = overlay();
     var key = randKey();
     var st = { dests: [], picked: {}, captions: {}, edited: {}, fmt: 'post', mode: 'now',
-      tz: localTz(), local: '', all: false, specs: {}, plan: null, busy: false };
+      tz: localTz(), local: '', all: !!(ctx.all && ctx.variants && ctx.variants.length > 1), specs: {}, plan: null, busy: false };
     var closeBtn = h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.close'), onclick: ui.close });
     ui.sheet.appendChild(h('div', { cls: 'appub-head' }, [h('h2', { text: t('pub.publish') + ' · ' + (brand.name || brand.slug) }), closeBtn]));
     var left = h('div'), right = h('div');
@@ -523,7 +523,7 @@
         all.checked = st.all;
         all.addEventListener('change', function () { st.all = all.checked; renderLeft(); syncGo(); });
         left.appendChild(h('label', { cls: 'appub-dest', style: 'margin-top:12px' }, [all,
-          h('span', { cls: 'nm', text: t('pub.allVariants') + ' (' + ctx.variants.length + ')' })]));
+          h('span', { cls: 'nm', text: t('pub.allVariants') + ' (' + (Object.keys(nets()).length ? variantJobs().length : ctx.variants.length) + ')' })]));
         if (st.all) left.appendChild(h('div', { cls: 'appub-note', text: t('pub.allVariantsNote') }));
       }
       if (ctx.kind !== 'video' && !(ctx.media || []).length) left.appendChild(h('div', { cls: 'appub-note', text: t('pub.noMedia') }));
@@ -559,6 +559,26 @@
           h('span', { text: name || '' }), h('span', { cls: 'appub-net', text: (d.network_label || d.platform) + ' · ' + t('pub.fmt.' + st.fmt) })])]
           .concat(parts).concat([iss])));
       });
+    }
+    // "Publish all variants": each variant goes only to the picked destinations of its
+    // own network (a LinkedIn variant never lands on a Facebook Page).
+    function sameNetwork(vp, dp) {
+      vp = String(vp || '').toLowerCase(); dp = String(dp || '').toLowerCase();
+      if (!vp) return true;                     // a variant without a network goes everywhere picked
+      if (vp === 'meta') return dp === 'meta' || dp === 'facebook' || dp === 'instagram';
+      return vp === dp;
+    }
+    function variantJobs() {
+      var out = [];
+      (ctx.variants || []).forEach(function (v, i) {
+        var p = payload(fromVariant(v), i);
+        p.destinations = p.destinations.filter(function (id) {
+          var d = st.dests.filter(function (x) { return x.id === id; })[0];
+          return d && sameNetwork(v.platform, d.platform);
+        });
+        if (p.destinations.length) out.push(p);
+      });
+      return out;
     }
     function syncGo() { goBtn.textContent = st.mode === 'schedule' ? t('pub.schedule') : t('pub.now'); }
 
@@ -605,7 +625,8 @@
     goBtn.addEventListener('click', function () {
       if (st.busy || !validate()) return;
       st.busy = true; goBtn.disabled = true; checkBtn.disabled = true; goBtn.textContent = t('pub.sending');
-      var jobs = st.all ? ctx.variants.map(function (v, i) { return payload(fromVariant(v), i); }) : [payload()];
+      var jobs = st.all ? variantJobs() : [payload()];
+      if (!jobs.length) { AP.toast(t('pub.pickDest'), true); st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); return; }
       var posts = [];
       var chain = Promise.resolve();
       jobs.forEach(function (body) {
@@ -625,7 +646,11 @@
         st.held = false;
         key = randKey();
         if (calendar.refresh) calendar.refresh();
-      }, function () {}).then(function () { st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); });
+      }, function (e) {
+        // keep the reason in the sheet (the toast fades): e.g. the plan's publish limit
+        var msg = e && e.message ? String(e.message).slice(0, 300) : '';
+        if (msg) result.appendChild(h('div', { cls: 'appub-iss' }, [h('div', { cls: 'error', text: msg })]));
+      }).then(function () { st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); });
     });
 
     Promise.all([specs(), api('/publish/destinations?brand=' + encodeURIComponent(brand.slug), { quiet: true }).catch(function () { return {}; })])

@@ -302,3 +302,76 @@ def test_bundle_includes_the_publish_extension(monkeypatch, tmp_path):
 
     body = TestClient(app).get("/app/extensions.js").text
     assert "ext/40-publish.js" in body and "AdPilotPublish" in body
+
+
+PUBLISH_ALL = r"""
+const {makeDom, byText} = require(FAKE);
+const document = makeDom(); global.document = document;
+const rec = {calls: [], toasts: []};
+let fail402 = false;
+const R = {
+  'GET /publish/specs': {networks: {meta: {formats: ['post']}, linkedin: {formats: ['post']}}},
+  'GET /publish/destinations': {destinations: [
+      {id: 'meta:1', platform: 'meta', name: 'Acme Page', usable: true, last_used: true},
+      {id: 'linkedin:9', platform: 'linkedin', name: 'Acme Ltd', usable: true, last_used: false}]},
+  'POST /publish/preview': {ok: true, destinations: []},
+};
+const AP = {
+  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + m),
+  safeUrl: u => u, i18n: {add: () => {}, locale: () => 'en'}, on: () => {}, registerView: () => true,
+  registerSettingsPanel: () => true,
+  api: (path, opts) => {
+    opts = opts || {};
+    const method = (opts.method || 'GET').toUpperCase();
+    rec.calls.push({method, path, body: opts.body === undefined ? null : JSON.parse(JSON.stringify(opts.body))});
+    if (method === 'POST' && path === '/publish') {
+      if (fail402) return Promise.reject(Object.assign(new Error('Your plan\'s publishing limit is reached'), {status: 402}));
+      return Promise.resolve({posts: opts.body.destinations.map(d => ({id: 'x' + d, platform: d.split(':')[0], status: 'posted'}))});
+    }
+    const r = R[method + ' ' + path.split('?')[0]];
+    return r === undefined ? Promise.reject(new Error('no stub ' + path)) : Promise.resolve(JSON.parse(JSON.stringify(r)));
+  },
+};
+global.window = {AdPilot: AP, location: {origin: 'https://app.test', search: '', pathname: '/app', hash: '', href: ''},
+  history: {replaceState: () => {}}, innerWidth: 1200, crypto: require('crypto').webcrypto};
+const wait = (ms) => new Promise(r => setTimeout(r, ms || 0));
+require(EXT);
+const W = window, out = {};
+const sheetOf = () => { const s = document.body.querySelectorAll('.appub-sheet'); return s[s.length - 1]; };
+const fb = {platform: 'meta', ad_copy: {headline: 'FB', primary_text: 'one', extra: {}}};
+const fb2 = {platform: 'meta', ad_copy: {headline: 'FB2', primary_text: 'two', extra: {}}};
+const li = {platform: 'linkedin', ad_copy: {headline: 'LI', primary_text: 'three', extra: {}}};
+(async () => {
+  W.AdPilotPublish.open({brand: {slug: 'acme', name: 'Acme'}, caption: 'FB\n\none', media: [], variants: [fb, li, fb2],
+                         kind: 'variant', all: true});
+  await wait(700);
+  let sh = sheetOf();
+  const boxes = () => sh.querySelectorAll('input').filter(i => i.attributes.type === 'checkbox');
+  out.allPreset = boxes().slice(-1)[0].checked;
+  const liBox = boxes()[1]; liBox.checked = true; liBox.dispatch('change');      // both networks picked
+  sh.querySelector('.appub-foot').childNodes[1].click();
+  await wait(80);
+  out.jobs = rec.calls.filter(c => c.method === 'POST' && c.path === '/publish').map(c => [c.body.caption.split('\n')[0], c.body.destinations]);
+  // a refused publish keeps its reason in the sheet
+  fail402 = true;
+  sh.querySelector('.appub-foot').childNodes[1].click();
+  await wait(80);
+  out.sheetError = sh.querySelectorAll('.error').map(n => n.textContent);
+  // a single-variant sheet is not "all"
+  document.body.querySelectorAll('.appub-ov').forEach(o => document.body.removeChild(o));
+  W.AdPilotPublish.open({brand: {slug: 'acme', name: 'Acme'}, caption: 'x', media: [], variants: [fb], kind: 'variant', all: true});
+  await wait(50);
+  out.singleHasAllBox = sheetOf().textContent.indexOf('pub.allVariants') >= 0;
+  process.stdout.write(JSON.stringify(out));
+})().catch(e => { console.error(e && e.stack || e); process.exit(1); });
+"""
+
+
+@needs_node
+def test_publish_all_presets_all_and_routes_each_variant_to_its_network(tmp_path):
+    res = _node(tmp_path, f"const FAKE={json.dumps(str(FAKE))}, EXT={json.dumps(str(EXT))};\n" + PUBLISH_ALL)
+    assert res["allPreset"] is True                     # "Publish all / Schedule" means all variants
+    # each variant only goes to its own network's destinations
+    assert res["jobs"] == [["FB", ["meta:1"]], ["LI", ["linkedin:9"]], ["FB2", ["meta:1"]]]
+    assert any("publishing limit" in e for e in res["sheetError"])
+    assert res["singleHasAllBox"] is False
