@@ -89,7 +89,7 @@ def test_gemini_retries_without_image_config(monkeypatch):
     def post(url, headers, payload, timeout=60):
         seen.append(payload)
         if "imageConfig" in payload["generationConfig"]:
-            raise RuntimeError("400 unknown field imageConfig")
+            raise RuntimeError("HTTP 400 from generativelanguage.googleapis.com: unknown field imageConfig")
         return {"candidates": [{"content": {"parts": [{"inlineData": {"data": PNG}}]}}]}
 
     monkeypatch.setattr(images, "_http_post", post)
@@ -113,3 +113,42 @@ def test_cost_is_booked_at_the_quality_sent():
 
     assert QUALITY_FOR_TIER["standard"] == "medium"
     assert estimate_image_cost("openai", QUALITY_FOR_TIER["premium"]) > estimate_image_cost("openai", "medium")
+
+
+@pytest.mark.parametrize("err", ["HTTP 500 from x: oops", "HTTP 429 from x: slow down", "timed out"])
+def test_transient_errors_are_not_retried_with_fewer_parameters(monkeypatch, err):
+    """Only a parameter rejection (HTTP 400/422) earns a second, cheaper request; a
+    timeout or server error goes straight to the caller's provider failover."""
+    from adpilot.providers import images
+
+    seen = []
+
+    def post(url, headers, payload, timeout=60):
+        seen.append(payload)
+        raise RuntimeError(err)
+
+    monkeypatch.setattr(images, "_http_post", post)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
+    monkeypatch.setenv("GEMINI_API_KEY", "g-test-not-real")
+    for p in (images.GoogleImageProvider(_settings()), images.OpenAIImageProvider(_settings())):
+        seen.clear()
+        with pytest.raises(RuntimeError):
+            p.generate("x", 1080, 1350)
+        assert len(seen) == 1, p.name
+
+
+def test_openai_retries_a_rejected_parameter_set(monkeypatch):
+    from adpilot.providers import images
+
+    seen = []
+
+    def post(url, headers, payload, timeout=60):
+        seen.append(payload)
+        if "quality" in payload:
+            raise RuntimeError("HTTP 400 from api.openai.com: unknown parameter quality")
+        return {"data": [{"b64_json": PNG}]}
+
+    monkeypatch.setattr(images, "_http_post", post)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
+    p = images.OpenAIImageProvider(_settings(openai_image_model="gpt-image-1"))
+    assert p.generate("x", 1080, 1350) and len(seen) == 3 and "quality" not in seen[-1]

@@ -58,6 +58,12 @@ def nearest_gemini_aspect(width: int, height: int) -> str:
     return min(GEMINI_ASPECTS, key=lambda a: abs(math.log(_ratio(a) / r)))
 
 
+def _rejected_request(err: Exception) -> bool:
+    """True when the provider rejected the request's parameters (HTTP 400/422), the
+    only case where retrying with fewer parameters can help (see base._raise_with_body)."""
+    return str(err).startswith(("HTTP 400 ", "HTTP 422 "))
+
+
 def generate_with(provider, prompt: str, width: int, height: int, quality: str = "medium") -> Optional[bytes]:
     """Call ``provider.generate`` with the quality when it accepts one (third-party or
     test providers may implement the older 3-argument signature)."""
@@ -193,6 +199,8 @@ class OpenAIImageProvider:
                 return out
             except Exception as e:
                 last_err = e
+                if not _rejected_request(e):     # timeout / 5xx / 429: no paid retry
+                    break
         if last_err:
             raise last_err
         return None
@@ -235,8 +243,12 @@ class GoogleImageProvider:
             out = self._extract(_http_post(url, headers, payload, timeout=120))
             self.last = {"model": self.model, "aspect": aspect, "quality": quality}
             return out
-        except Exception:
-            # an older model may reject imageConfig: retry once without it (square)
+        except Exception as e:
+            # an older model may reject imageConfig (HTTP 400): retry once without it
+            # (square). Timeouts, rate limits and server errors are not retried here —
+            # the caller fails over to the next provider.
+            if not _rejected_request(e):
+                raise
             payload["generationConfig"] = {"responseModalities": ["IMAGE"]}
             out = self._extract(_http_post(url, headers, payload, timeout=120))
             self.last = {"model": self.model, "aspect": "1:1", "quality": quality}
