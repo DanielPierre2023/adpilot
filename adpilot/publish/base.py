@@ -92,6 +92,9 @@ class PostPayload:
     format: str = "post"                        # post | story | reel | carousel
     scheduled_unix: Optional[int] = None
     extra: dict = field(default_factory=dict)
+    # the media was made or composited with generative AI: connectors set the network's
+    # AI label from it (adpilot/shield/flags.py: ai_fields(network) / apply(payload, network))
+    ai_generated: bool = False
 
 
 @dataclass
