@@ -119,7 +119,7 @@ class OpenAIImageProvider:
 
     # Models that accept any WIDTHxHEIGHT (multiples of 16, aspect 1:3..3:1).
     _FREE_SIZE = ("gpt-image-2", "gpt-image-2-2026-04-21")
-    _FREE_SIZE_PREFIX = ("gpt-image-2.5",)
+    _FREE_SIZE_PREFIX = ("gpt-image-2.5", "gpt-image-2.6")    # Sunburst / Flare: WxH, 1:3..3:1
     _PIXELS = 1536 * 1024                          # keep cost/latency of the standard sizes
 
     def __init__(self, settings: Settings):

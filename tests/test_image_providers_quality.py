@@ -57,6 +57,19 @@ def test_openai_legacy_models_use_standard_sizes(captured):
     assert (1024, 1536) in p.candidate_sizes()
 
 
+
+@pytest.mark.parametrize("model", ["gpt-image-2.6-flare", "gpt-image-2.6-sunburst", "gpt-image-2.5-flare"])
+def test_openai_sunburst_and_flare_get_native_sizes(captured, model):
+    # OpenAI image guide: Sunburst/Flare accept WIDTHxHEIGHT, multiples of 16, 1:3..3:1,
+    # 655,360..8,294,400 pixels (gpt-image-2 shuts down 2027-02-10; these replace it)
+    from adpilot.providers.images import OpenAIImageProvider
+
+    p = OpenAIImageProvider(_settings(openai_image_model=model))
+    p.generate("x", 1200, 628, quality="medium")
+    w, h = (int(v) for v in captured[-1]["payload"]["size"].split("x"))
+    assert w % 16 == 0 and h % 16 == 0 and 655_360 <= w * h <= 8_294_400
+    assert abs(w / h - 1200 / 628) < 0.03
+
 def test_gemini_sends_the_nearest_aspect_ratio(captured):
     from adpilot.providers.images import GoogleImageProvider, nearest_gemini_aspect
 
