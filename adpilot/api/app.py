@@ -2120,13 +2120,18 @@ def launch(req: LaunchRequest, request: Request):
     credit metering (template images are free like the branded fallback; each
     rendered video costs a video's credits)."""
     from .. import accounts, secrets as _secrets
+    from .. import clients as _clients
     from ..autopilot import Autopilot
 
     from .. import entitlements as _ent
     from ..models import Platform
 
     _account_rate_limit(request, "launch")
+    if not req.dry_run:   # tenants go live only through the explicit per-launch flow (PUB-08)
+        raise HTTPException(400, "live launches go through /ads/launch/preview and /ads/launch/confirm")
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    if not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
+        raise HTTPException(404, "unknown brand")
     router = _request_router(req.llm, none_if_absent=True)
     # At most one template video per channel is rendered: reserve that many "draft"
     # spots up front (402 without video in the plan / not enough credits, 503 if the
@@ -2139,7 +2144,7 @@ def launch(req: LaunchRequest, request: Request):
                                meta={"route": "autopilot/launch", "brand": req.brand})
         except _ent.EntitlementError as e:
             raise _ent.http_error(e) from None
-    ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token, llm=router)
+    ap = Autopilot(dry_run=True, llm=router, account_id=acct["id"])
     plan_spec = _ent.plan(acct.get("plan"))
     _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
     try:
@@ -2187,10 +2192,16 @@ def launch(req: LaunchRequest, request: Request):
 
 
 @app.post("/autopilot/optimize")
-def optimize(req: OptimizeRequest):
+def optimize(req: OptimizeRequest, request: Request):
+    """Optimizer recommendations for this account's campaigns (dry run: budgets and
+    statuses are only changed live, through /ads/campaigns/*)."""
+    from .. import accounts
     from ..autopilot import Autopilot
 
-    ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token)
+    if not req.dry_run:
+        raise HTTPException(400, "live changes go through /ads/campaigns/{id}/activate and /pause")
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    ap = Autopilot(dry_run=True, account_id=aid)
     actions = ap.optimize(req.brand, apply=req.apply)
     return {"actions": [a.__dict__ for a in actions]}
 
