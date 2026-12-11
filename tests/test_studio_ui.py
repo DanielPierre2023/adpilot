@@ -212,9 +212,85 @@ const $=id=>'#'+id; const document={getElementById:()=>null};
 const localStorage={setItem(){}};
 let ACTIVE='ext-billing'; function activeView(){ return ACTIVE; }
 ['renderUserMenu','renderBrandMenu','renderObjectives','renderPlats','updateCost','setCrumb','renderBrand','renderSlots',
- 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n'].forEach(n=>{ globalThis[n]=()=>{}; });
+ 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n','layoutNav'].forEach(n=>{ globalThis[n]=()=>{}; });
 """ + _pick("rerenderAll") + "\n" + _pick("setLocale") + r"""
 setLocale('ro');
 console.log(JSON.stringify(log));
 """
     assert json.loads(_run_node(js)) == ["render:#view-ext-billing", "event:ro"]
+
+
+def _mobile_css() -> str:
+    html = _html()
+    i = html.index("@media (max-width:900px){")
+    depth, j = 0, html.index("{", i)
+    for k in range(j, len(html)):
+        depth += {"{": 1, "}": -1}.get(html[k], 0)
+        if depth == 0:
+            return html[j:k]
+    raise AssertionError("unterminated media block")
+
+
+def test_phone_tab_bar_never_clips_labels_and_keeps_44px_targets():
+    """Regression: at 390px the bottom bar scrolled sideways and ellipsised its labels
+    ('mpetitor radar'). Now: first tabs + More, labels wrap, 44px touch targets."""
+    css = _mobile_css()
+    nav_rules = [r for r in re.findall(r"([^{}]+)\{([^{}]*)\}", css) if ".nav" in r[0]]
+    assert nav_rules
+    for sel, body in nav_rules:
+        assert "ellipsis" not in body and "nowrap" not in body and "overflow-x:auto" not in body, sel
+    tab = next(body for sel, body in nav_rules if ".nav a" in sel and ".navmore" in sel and "min-height" in body)
+    assert "min-height:44px" in tab and "min-width:44px" in tab
+    assert any("white-space:normal" in body for _, body in nav_rules)
+    assert re.search(r"\.nav a\.ovf[^{]*\{display:none", css)
+    html = _html()
+    assert 'id="navMore"' in html and 'data-act="openMore"' in html and 'id="moreNav"' in html
+
+
+@needs_node
+def test_layout_nav_moves_extra_views_into_more():
+    fake = Path(__file__).resolve().parent / "studio_fake_dom.js"
+    js = f"const {{makeDom}}=require({json.dumps(str(fake))});\n" + r"""
+const document=makeDom(); global.document=document;
+const P=Object.getPrototypeOf(document.createElement('a'));
+P.removeAttribute=function(k){ delete this.attributes[k]; };
+const _ms=P.matchesSimple; P.matchesSimple=function(x){ return x==='a[data-view]'?(this.tagName==='A'&&'view' in this.dataset):_ms.call(this,x); };
+P.cloneNode=function(){ const c=document.createElement(this.tagName.toLowerCase()); c.className=this.className; return c; };
+let MOBILE=true; const calls=[];
+global.window={matchMedia:()=>({matches:MOBILE})};
+const $=id=>document.querySelector('#'+id);
+function closeDialog(id){ calls.push('close:'+id); }
+function switchView(v){ calls.push('view:'+v); }
+const nav=document.createElement('nav'); nav.className='nav'; document.body.appendChild(nav);
+const views=['dashboard','studio','brandkit','ext-calendar','ext-billing','ext-radar','settings'];
+views.forEach(v=>{ const a=document.createElement('a'); a.dataset.view=v; a.appendChild(document.createElement('svg'));
+  const sp=document.createElement('span'); sp.textContent='L-'+v; a.appendChild(sp); nav.appendChild(a); });
+const admin=document.createElement('a'); admin.setAttribute('id','navAdmin'); nav.appendChild(admin);
+const more=document.createElement('button'); more.setAttribute('id','navMore'); more.hidden=true; nav.appendChild(more);
+const list=document.createElement('nav'); list.setAttribute('id','moreNav'); list.hidden=true; document.body.appendChild(list);
+""" + _pick("layoutNav").replace("function layoutNav", "const NAV_TABS=4;\nfunction layoutNav") + r"""
+const snap=()=>({tabs:[...nav.querySelectorAll('a')].filter(a=>a.dataset.view&&!a.classList.contains('ovf')&&a.style.display!=='none').map(a=>a.dataset.view),
+  moreHidden:more.hidden, moreOn:more.classList.contains('on'), moreCur:more.getAttribute('aria-current'),
+  listed:list.querySelectorAll('a').map(a=>[a.getAttribute('href'),a.textContent,a.className]), listHidden:list.hidden});
+const out={};
+layoutNav(); out.phone=snap();
+nav.querySelectorAll('a').filter(a=>a.dataset.view==='ext-radar')[0].classList.add('on');
+layoutNav(); out.active=snap();
+list.querySelectorAll('a')[1].click(); out.calls=calls.slice();
+MOBILE=false; layoutNav(); out.desktop=snap();
+MOBILE=true; nav.querySelectorAll('a').filter(a=>['ext-radar','settings'].indexOf(a.dataset.view)>=0).forEach(a=>{ a.style.display='none'; });
+layoutNav(); out.five=snap();
+console.log(JSON.stringify(out));
+"""
+    out = json.loads(_run_node(js))
+    p = out["phone"]
+    assert p["tabs"] == ["dashboard", "studio", "brandkit", "ext-calendar"] and p["moreHidden"] is False
+    assert [x[0] for x in p["listed"]] == ["#ext-billing", "#ext-radar", "#settings"]
+    assert [x[1] for x in p["listed"]] == ["L-ext-billing", "L-ext-radar", "L-settings"] and p["listHidden"] is False
+    a = out["active"]
+    assert a["moreOn"] is True and a["moreCur"] == "page" and a["listed"][1][2] == "on"
+    assert out["calls"] == ["close:moreModal", "view:ext-radar"]
+    d = out["desktop"]
+    assert len(d["tabs"]) == 7 and d["moreHidden"] is True and d["listHidden"] is True
+    f = out["five"]                         # five views fit: no More tab at all
+    assert f["tabs"] == ["dashboard", "studio", "brandkit", "ext-calendar", "ext-billing"] and f["moreHidden"] is True

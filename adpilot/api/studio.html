@@ -44,6 +44,12 @@
   .nav a.on{background:rgba(14,125,156,.28);color:#fff}
   .nav a.on svg{color:#7FD0E2}
   .nav a:not(.on):hover{background:rgba(255,255,255,.06)}
+  .navmore{display:none}
+  .morenav{display:flex;flex-direction:column;gap:2px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .morenav[hidden]{display:none}
+  .morenav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 10px;border-radius:10px;color:var(--ink);font-weight:500;text-decoration:none}
+  .morenav a.on{background:var(--accent-soft);color:var(--accent)}
+  .morenav a svg.ic{width:20px;height:20px;flex:none}
   .spacer{flex:1}
   .switcher{width:100%;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:9px 11px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.03);cursor:pointer;text-align:left}
   .switcher .dot{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--accent),var(--clay));flex:none}
@@ -381,11 +387,16 @@
     body{flex-direction:column}
     .side{position:fixed;left:0;right:0;bottom:0;width:auto;height:calc(var(--tab-h) + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);flex-direction:row;align-items:stretch;border-top:1px solid rgba(255,255,255,.08)}
     .side .brandmark,.side .spacer,.side .switcher,.side .langrow,.side .linkbtn,.side .me{display:none}
-    .nav{flex-direction:row;margin:0;gap:0;overflow-x:auto;flex:1;scrollbar-width:none}
-    .nav::-webkit-scrollbar{display:none}
-    .nav a{flex:1 0 72px;flex-direction:column;gap:3px;justify-content:center;padding:6px 4px;font-size:11px;border-radius:10px;margin:6px 2px;min-height:0;text-align:center}
-    .nav a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-    .nav a svg.ic{width:20px;height:20px}
+    /* bottom tab bar: the first tabs plus "More" (layoutNav); every label wraps to at
+       most two lines instead of being clipped; each tab is a >= 44px touch target */
+    .nav{flex-direction:row;margin:0;gap:0;overflow:hidden;flex:1}
+    .nav a,.nav .navmore{flex:1 1 0;min-width:44px;flex-direction:column;gap:3px;justify-content:center;align-items:center;padding:5px 2px;font-size:10.5px;border-radius:10px;margin:5px 1px;min-height:44px;text-align:center}
+    .nav a.ovf,#navAdmin{display:none!important}
+    .nav .navmore{display:flex;background:none;border:0;color:var(--side-ink);font:inherit;font-size:10.5px;font-weight:500;cursor:pointer}
+    .nav .navmore[hidden]{display:none}
+    .nav .navmore.on{background:rgba(14,125,156,.28);color:#fff}
+    .nav a span,.nav .navmore span{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;line-height:1.15;overflow-wrap:anywhere;hyphens:auto}
+    .nav a svg.ic,.nav .navmore svg.ic{width:20px;height:20px;flex:none}
     .main{height:100%;padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom))}
     .top{padding:0 12px;height:56px}
     .topbrand,.topmore{display:inline-flex}
@@ -439,6 +450,7 @@
       <a href="#brandkit" data-view="brandkit" data-order="2"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.6"/><circle cx="12" cy="7.5" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 0-4"/></svg><span data-i18n="nav.brandkit">Brand kit</span></a>
       <a href="#settings" data-view="settings" data-order="90"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span data-i18n="nav.settings">Settings</span></a>
       <a id="navAdmin" href="/admin" style="display:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span data-i18n="nav.admin">Admin console</span></a>
+      <button type="button" class="navmore" id="navMore" data-act="openMore" hidden aria-haspopup="dialog"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span data-i18n="top.more">More</span></button>
     </nav>
     <div class="spacer"></div>
     <button type="button" class="switcher" id="switcher" data-act="brandMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="brandMenu">
@@ -699,6 +711,7 @@
   <div class="modal" id="moreModal" role="dialog" aria-modal="true" aria-labelledby="moreTitle">
     <div class="sheet">
       <div class="sheet-head"><h2 id="moreTitle" data-i18n="top.more">More</h2><button type="button" class="iconbtn" data-close data-i18n-aria="common.close" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <nav class="morenav" id="moreNav" hidden data-i18n-aria="a11y.moreNav" aria-label="More pages"></nav>
       <div class="sub" id="moreWho" style="margin-bottom:10px"></div>
       <label class="k" for="uiLang2" data-i18n="lang.label">Language</label><select class="inp" id="uiLang2" data-change="setLocale"></select>
       <div class="modacts" style="justify-content:flex-start">
@@ -813,7 +826,7 @@ let PLAT_SPECS=null; // GET /platforms (copy limits per network), loaded on dema
 const UI_LANGS=[['en','English'],['ro','Română'],['el','Ελληνικά'],['fr','Français'],['de','Deutsch']];
 const I18N={
 en:{
-'a11y.skip':'Skip to content','a11y.mainNav':'Main',
+'a11y.skip':'Skip to content','a11y.mainNav':'Main','a11y.moreNav':'More pages',
 'nav.dashboard':'Dashboard','nav.studio':'Create','nav.brandkit':'Brand kit','nav.settings':'Settings','nav.admin':'Admin console',
 'brand.loading':'Loading…','brand.switch':'Switch brand','brand.none':'No brands yet','brand.noneYet':'No brand yet',
 'brand.count.one':'{n} brand · switch','brand.count.other':'{n} brands · switch','brand.langs.one':'{n} language','brand.langs.other':'{n} languages',
@@ -1008,7 +1021,7 @@ en:{
 'ed.saved':'Saved. The ad picture is updated.','ed.exported':'PNG downloaded','ed.unsaved':'You have unsaved changes. Close the editor and lose them?','ed.discard':'Discard changes'
 },
 ro:{
-'a11y.skip':'Sari la conținut','a11y.mainNav':'Principal',
+'a11y.skip':'Sari la conținut','a11y.mainNav':'Principal','a11y.moreNav':'Alte pagini',
 'nav.dashboard':'Panou','nav.studio':'Creează','nav.brandkit':'Kit de brand','nav.settings':'Setări','nav.admin':'Consola de administrare',
 'brand.loading':'Se încarcă…','brand.switch':'Schimbă brandul','brand.none':'Niciun brand încă','brand.noneYet':'Niciun brand încă',
 'brand.count.one':'{n} brand · schimbă','brand.count.few':'{n} branduri · schimbă','brand.count.other':'{n} de branduri · schimbă',
@@ -1205,7 +1218,7 @@ ro:{
 'ed.saved':'Salvat. Imaginea reclamei a fost actualizată.','ed.exported':'PNG descărcat','ed.unsaved':'Ai modificări nesalvate. Închizi editorul și le pierzi?','ed.discard':'Renunță la modificări'
 },
 el:{
-'a11y.skip':'Μετάβαση στο περιεχόμενο','a11y.mainNav':'Κύριο μενού',
+'a11y.skip':'Μετάβαση στο περιεχόμενο','a11y.mainNav':'Κύριο μενού','a11y.moreNav':'Περισσότερες σελίδες',
 'nav.dashboard':'Πίνακας','nav.studio':'Δημιουργία','nav.brandkit':'Ταυτότητα μάρκας','nav.settings':'Ρυθμίσεις','nav.admin':'Κονσόλα διαχείρισης',
 'brand.loading':'Φόρτωση…','brand.switch':'Αλλαγή μάρκας','brand.none':'Καμία μάρκα ακόμη','brand.noneYet':'Καμία μάρκα ακόμη',
 'brand.count.one':'{n} μάρκα · αλλαγή','brand.count.other':'{n} μάρκες · αλλαγή','brand.langs.one':'{n} γλώσσα','brand.langs.other':'{n} γλώσσες',
@@ -1400,7 +1413,7 @@ el:{
 'ed.saved':'Αποθηκεύτηκε. Η εικόνα της διαφήμισης ενημερώθηκε.','ed.exported':'Το PNG κατέβηκε','ed.unsaved':'Έχεις μη αποθηκευμένες αλλαγές. Κλείσιμο του επεξεργαστή και απώλειά τους;','ed.discard':'Απόρριψη αλλαγών'
 },
 fr:{
-'a11y.skip':'Aller au contenu','a11y.mainNav':'Navigation principale',
+'a11y.skip':'Aller au contenu','a11y.mainNav':'Navigation principale','a11y.moreNav':'Autres pages',
 'nav.dashboard':'Tableau de bord','nav.studio':'Créer','nav.brandkit':'Kit de marque','nav.settings':'Paramètres','nav.admin':'Console d’administration',
 'brand.loading':'Chargement…','brand.switch':'Changer de marque','brand.none':'Aucune marque pour l’instant','brand.noneYet':'Aucune marque pour l’instant',
 'brand.count.one':'{n} marque · changer','brand.count.other':'{n} marques · changer','brand.langs.one':'{n} langue','brand.langs.other':'{n} langues',
@@ -1595,7 +1608,7 @@ fr:{
 'ed.saved':'Enregistré. L’image de l’annonce a été mise à jour.','ed.exported':'PNG téléchargé','ed.unsaved':'Vous avez des modifications non enregistrées. Fermer l’éditeur et les perdre ?','ed.discard':'Abandonner les modifications'
 },
 de:{
-'a11y.skip':'Zum Inhalt springen','a11y.mainNav':'Hauptnavigation',
+'a11y.skip':'Zum Inhalt springen','a11y.mainNav':'Hauptnavigation','a11y.moreNav':'Weitere Seiten',
 'nav.dashboard':'Übersicht','nav.studio':'Erstellen','nav.brandkit':'Markenkit','nav.settings':'Einstellungen','nav.admin':'Admin-Konsole',
 'brand.loading':'Wird geladen…','brand.switch':'Marke wechseln','brand.none':'Noch keine Marken','brand.noneYet':'Noch keine Marken',
 'brand.count.one':'{n} Marke · wechseln','brand.count.other':'{n} Marken · wechseln','brand.langs.one':'{n} Sprache','brand.langs.other':'{n} Sprachen',
@@ -1837,7 +1850,7 @@ function setLocale(loc){
 // re-render the dynamic parts after a language change
 function rerenderAll(){
   if(!currentUser) { if(document.getElementById('authWrap').classList.contains('on')) renderAuth(); return; }
-  renderUserMenu(); renderBrandMenu(); renderObjectives(); renderPlats(); updateCost(); setCrumb();
+  renderUserMenu(); renderBrandMenu(); renderObjectives(); renderPlats(); updateCost(); setCrumb(); layoutNav();
   if(current) renderBrand({keepResults:true});
   renderSlots();
   const v=activeView();
@@ -2079,6 +2092,7 @@ window.AdPilot=Object.freeze({
     const nav=document.querySelector('.nav'), admin=$('navAdmin');
     const after=[...nav.querySelectorAll('a[data-order]')].find(x=>parseInt(x.dataset.order,10)>(v.order||0));
     nav.insertBefore(a, after||admin||null);
+    layoutNav();
     if(location.hash==='#ext-'+v.id&&currentUser) switchView('ext-'+v.id);
     return true;
   },
@@ -2109,10 +2123,41 @@ document.querySelector('.nav').addEventListener('click',ev=>{
   ev.preventDefault(); switchView(a.dataset.view);
 });
 function activeView(){ const a=document.querySelector('.nav a.on'); return a?a.dataset.view:'dashboard'; }
+// Phones (<= 900px): the bottom tab bar shows the first NAV_TABS views plus "More"; the
+// rest are listed at the top of the More sheet (built with textContent, no markup from
+// data). "More" is highlighted while one of those views is open. Desktop: the full rail.
+const NAV_TABS=4;
+function layoutNav(){
+  const nav=document.querySelector('.nav'); if(!nav) return;
+  const mobile=!!(window.matchMedia&&window.matchMedia('(max-width:900px)').matches);
+  const links=[...nav.querySelectorAll('a[data-view]')].filter(a=>a.style.display!=='none');
+  const over=mobile&&links.length>NAV_TABS+1?links.slice(NAV_TABS):[];
+  links.forEach(a=>a.classList.toggle('ovf',over.indexOf(a)>=0));
+  const more=$('navMore');
+  if(more){
+    more.hidden=!over.length;
+    const on=over.some(a=>a.classList.contains('on'));
+    more.classList.toggle('on',on);
+    if(on) more.setAttribute('aria-current','page'); else more.removeAttribute('aria-current');
+  }
+  const list=$('moreNav'); if(!list) return;
+  list.textContent='';
+  over.forEach(a=>{
+    const item=document.createElement('a'); item.setAttribute('href','#'+a.dataset.view);
+    if(a.classList.contains('on')){ item.className='on'; item.setAttribute('aria-current','page'); }
+    const ic=a.querySelector('svg'); if(ic) item.appendChild(ic.cloneNode(true));
+    const sp=document.createElement('span'); const src=a.querySelector('span'); sp.textContent=src?src.textContent:a.dataset.view; item.appendChild(sp);
+    item.addEventListener('click',ev=>{ ev.preventDefault(); closeDialog('moreModal'); switchView(a.dataset.view); });
+    list.appendChild(item);
+  });
+  list.hidden=!over.length;
+}
+try{ const mq=window.matchMedia&&window.matchMedia('(max-width:900px)'); if(mq){ if(mq.addEventListener) mq.addEventListener('change',layoutNav); else if(mq.addListener) mq.addListener(layoutNav); } }catch(_){}
 function switchView(v){
   if(!currentUser) return;
   if(CORE_VIEWS.indexOf(v)<0&&!(v.indexOf('ext-')===0&&_EXT.views[v.slice(4)])) v='dashboard';
   document.querySelectorAll('.nav a').forEach(a=>{ const on=a.dataset.view===v; a.classList.toggle('on',on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  layoutNav();
   CORE_VIEWS.concat(Object.keys(_EXT.views).map(id=>'ext-'+id)).forEach(name=>{const el=$('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
   try{ if(location.hash!=='#'+v) history.replaceState(null,'','#'+v); }catch(_){}
   setCrumb(v);

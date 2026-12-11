@@ -605,8 +605,15 @@ the site in the background, then generate with `GET /studio/defaults` (objective
 from the site's intent, connected platforms, site language, a variant count the
 balance covers). The page calls `/generate` once per platform, two at a time, and
 fills one slot per expected ad; *Stop* aborts outstanding calls and each failed or
-stopped slot has its own retry (`n_variants=1`). *Publish all / Schedule* calls
-`window.AdPilotPublish.open(...)` when the publish extension is loaded.
+stopped slot has its own retry (`n_variants=1`). *Publish all* is one click: it calls
+`window.AdPilotPublish.publishAll(...)` (spaced schedule + Undo toast, section 8);
+*More options* opens the publish sheet (`window.AdPilotPublish.open(...)`).
+
+**Phones (<= 900px).** The rail becomes a bottom tab bar: `layoutNav()` keeps the first
+`NAV_TABS` (4) views as tabs and moves the rest into the More sheet (`#moreNav`); the
+More tab is highlighted while one of those views is open. Tab labels wrap to two lines
+(never ellipsised) and every tab is at least 44 px. It re-runs on `registerView`,
+`switchView`, a language change and a viewport change.
 
 **Globals other extensions rely on** (keep them):
 
