@@ -559,3 +559,52 @@ def _png() -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", (64, 64), (200, 30, 30)).save(buf, format="PNG")
     return buf.getvalue()
+
+
+def test_long_scene_is_billed_for_the_footage_delivered_not_the_held_frame(env):
+    """A 25 s scene reserves two 15 s blocks, but the provider delivers an 8 s clip (the
+    rest is a held frame): only one block of generated footage is charged."""
+    e, aid, cust = env["e"], env["aid"], env["cust"]
+    out = _create(env)
+    _drain(env)
+    did = out["video_doc_id"]
+    doc = cust.get(f"/videos/{did}").json()["doc"]
+    doc["scenes"] = doc["scenes"][:1]
+    doc["scenes"][0].update(duration=25, prompt="One long slow dolly across the product")
+    doc["captions"] = []
+    r = cust.put(f"/videos/{did}", json=doc)
+    assert r.status_code == 200, r.text
+    assert r.json()["estimate"]["credits"] == 50
+    before = e.available(aid)
+    r = cust.post(f"/videos/{did}/render")
+    assert r.json()["credits_reserved"] == 50
+    _drain(env)
+    job = _job(env, r.json()["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["credits_used"] == 25 and e.available(aid) == before - 25
+
+
+def test_billable_seconds_unit():
+    from adpilot.video.pipeline import _billable_seconds
+
+    assert _billable_seconds({"seconds": 25, "clipSeconds": 8.0}) == 8.25
+    assert _billable_seconds({"seconds": 5, "clipSeconds": 4.96}) == 5
+    assert _billable_seconds({"seconds": 6}) == 6
+
+
+def test_video_list_settles_a_render_whose_job_died(env):
+    """A job that ends 'failed' without its handler finishing (runner lost on the last
+    attempt, wait budget spent) must not leave the spot 'rendering' with credits held."""
+    from adpilot import jobs
+
+    e, aid, cust = env["e"], env["aid"], env["cust"]
+    before = e.available(aid)
+    out = _create(env)
+    assert e.available(aid) == before - 25
+    rec = jobs.get(out["job_id"], aid)
+    jobs._update(rec, status="failed", error="the job runner stopped before the job finished")
+    row = [v for v in cust.get("/videos").json()["videos"] if v["docId"] == out["video_doc_id"]][0]
+    assert row["status"] == "failed"
+    assert e.available(aid) == before                              # reservation released
+    cust.get("/videos")                                             # settling twice refunds once
+    assert e.available(aid) == before
