@@ -128,3 +128,38 @@ def test_restricted_member_lists_only_its_clients_posts_and_history(env, monkeyp
     hist = mem.get("/history").json()["campaigns"]
     assert hist and {h["brand"] for h in hist} == {"acme-shoes"}
     assert {h["brand"] for h in owner.get("/history").json()["campaigns"]} >= {"acme-shoes", "bolt-bikes"}
+
+
+def test_post_item_must_belong_to_the_approval_brand(env):
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme-shoes")
+    _brand(owner, "bolt-bikes")
+    acme = owner.post("/agency/clients", json={"name": "Acme", "brands": ["acme-shoes"]}).json()
+    owner.post("/agency/clients", json={"name": "Bolt", "brands": ["bolt-bikes"]})
+    owner.post("/publish", json={"brand": "bolt-bikes", "platform": "meta", "caption": "secret launch",
+                                 "scheduled_for": "2030-01-01T10:00:00Z"})
+    bolt_post = owner.get("/publish/posts").json()["posts"][0]
+    _, mem = _restricted_member(app, owner, ["campaigns.manage", "campaigns.view"], [acme["id"]])
+    r = mem.post("/approvals", json={"brand": "acme-shoes", "items": [{"kind": "post", "ref": bolt_post["id"]}]})
+    assert r.status_code == 404, r.text
+
+
+def test_an_approval_is_decided_once_even_when_two_decisions_race(env, monkeypatch):
+    from adpilot import approvals
+
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme-shoes")
+    rec = approvals.create(aid, brand="acme-shoes", actor={"kind": "user", "id": "u", "name": "U"},
+                           items=[{"kind": "variant", "headline": "H", "primary_text": "T"}])
+    hooks = []
+    monkeypatch.setattr(approvals, "_APPROVED_HOOKS", [lambda a, r: hooks.append(r["id"])])
+    # both requests read the record while it is still pending
+    stale = approvals.must_get(aid, rec["id"])
+    monkeypatch.setattr(approvals, "must_get", lambda a, i: dict(stale))
+    approvals.decide(aid, rec["id"], "approve", {"kind": "reviewer", "id": "r1", "name": "A"})
+    with pytest.raises(approvals.ApprovalError) as e:
+        approvals.decide(aid, rec["id"], "approve", {"kind": "reviewer", "id": "r2", "name": "B"})
+    assert e.value.status_code == 409
+    assert hooks == [rec["id"]]

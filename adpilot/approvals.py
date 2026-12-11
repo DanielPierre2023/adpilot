@@ -43,6 +43,7 @@ APPROVALS = "approvals"
 EVENTS = "approval_events"
 COMMENTS = "approval_comments"
 LINKS = "review_links"
+DECISIONS = "approval_decisions"     # counters: one decision per version
 STATUSES = ("pending", "approved", "changes_requested", "canceled")
 ITEM_KINDS = ("creative", "image", "video", "post", "variant")
 MAX_ITEMS = 20
@@ -123,8 +124,9 @@ def _owned(media_id: Optional[str], aid: str) -> bool:
     return bool(media_id) and gallery.can_access(media_id, aid)
 
 
-def snapshot_item(account_id: str, item: dict) -> dict:
-    """Validate one requested item and freeze what the reviewer will see."""
+def snapshot_item(account_id: str, item: dict, brand: Optional[str] = None) -> dict:
+    """Validate one requested item and freeze what the reviewer will see. A queued
+    post must belong to ``brand`` (the approval's brand)."""
     aid = _aid(account_id)
     kind = str((item or {}).get("kind") or "")
     if kind not in ITEM_KINDS:
@@ -168,7 +170,7 @@ def snapshot_item(account_id: str, item: dict) -> dict:
         from .publish.scheduler import get_post
 
         post = get_post(ref, aid) if _REF_RE.match(ref) else None
-        if not post:
+        if not post or (brand is not None and post.get("brand") != brand):
             raise ApprovalError("unknown post", 404)
         out.update({"caption": _clip(post.get("caption"), 5000), "link": _clip(post.get("link"), 2048),
                     "platform": _clip(post.get("platform"), 20), "scheduledFor": post.get("scheduled_for")})
@@ -241,7 +243,7 @@ def create(account_id: Optional[str], *, brand: str, items: list, actor: dict, t
         raise ApprovalError("add at least one item to approve")
     if len(items) > MAX_ITEMS:
         raise ApprovalError(f"at most {MAX_ITEMS} items per approval")
-    snaps = [snapshot_item(aid, it if isinstance(it, dict) else {}) for it in items]
+    snaps = [snapshot_item(aid, it if isinstance(it, dict) else {}, brand) for it in items]
     client = clients.client_for_brand(aid, brand)
     apid = "ap_" + secrets.token_hex(8)
     rec = {"title": _clip(title, 160) or f"{brand} — {len(snaps)} item{'s' if len(snaps) != 1 else ''}",
@@ -279,6 +281,10 @@ def decide(account_id: Optional[str], apid: str, decision: str, actor: dict, not
         raise ApprovalError("decision must be approve or request_changes")
     if rec.get("status") != "pending":
         raise ApprovalError(f"this approval is {rec.get('status')} — nothing to decide", 409)
+    # one decision per version, atomically (two reviewers clicking at once: the
+    # second gets 409 and the approved hook runs once)
+    if _store().add_counter(DECISIONS, apid, f"v{int(rec.get('version') or 1)}", 1, aid) > 1:
+        raise ApprovalError("this version was already decided", 409)
     rec["status"] = "approved" if decision == "approve" else "changes_requested"
     rec["decidedAt"], rec["decidedBy"] = _now_iso(), actor
     rec["decisionNote"] = _clip(note, 2000)
@@ -300,11 +306,11 @@ def resubmit(account_id: Optional[str], apid: str, actor: dict, items: Optional[
     if items is not None:
         if not items or len(items) > MAX_ITEMS:
             raise ApprovalError(f"send 1..{MAX_ITEMS} items")
-        rec["items"] = [snapshot_item(aid, it if isinstance(it, dict) else {}) for it in items]
+        rec["items"] = [snapshot_item(aid, it if isinstance(it, dict) else {}, rec.get("brand")) for it in items]
     else:   # re-snapshot the same refs (picks up the edited creative)
         rec["items"] = [snapshot_item(aid, {**it, "ref": it.get("ref"), "image_id": it.get("imageId"),
                                             "primary_text": it.get("primaryText"),
-                                            "video_id": it.get("videoId")})
+                                            "video_id": it.get("videoId")}, rec.get("brand"))
                         for it in rec.get("items") or []]
     rec["version"] = int(rec.get("version") or 1) + 1
     rec["status"] = "pending"
