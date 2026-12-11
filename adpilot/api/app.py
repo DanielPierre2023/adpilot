@@ -387,6 +387,30 @@ async def _entitlement_error(request: Request, exc: Exception):
                         headers={"X-AdPilot-Code": getattr(exc, "code", "")})
 
 
+from starlette.exceptions import HTTPException as _StarletteHTTPException  # noqa: E402
+
+# Codes for user-facing errors raised without one (the studio translates a code via
+# its i18n table, ``err.code.<code>``, and falls back to the English ``detail``).
+_STATUS_CODES = {429: "rate_limited"}
+
+
+@app.exception_handler(_StarletteHTTPException)
+async def _http_error_with_code(request: Request, exc: Exception):
+    """Every error keeps its English ``detail``; when the error has a stable machine
+    code (``detail.code``, the ``X-AdPilot-Code`` header, or a default for the
+    status) it is also returned as a top-level ``code`` and in the header."""
+    from fastapi.exception_handlers import http_exception_handler
+
+    headers = dict(getattr(exc, "headers", None) or {})
+    detail = getattr(exc, "detail", None)
+    code = str(detail.get("code") or "") if isinstance(detail, dict) else ""
+    code = code or headers.get("X-AdPilot-Code", "") or _STATUS_CODES.get(getattr(exc, "status_code", 0), "")
+    if not code:
+        return await http_exception_handler(request, exc)
+    headers["X-AdPilot-Code"] = code
+    return JSONResponse({"detail": detail, "code": code}, status_code=exc.status_code, headers=headers)
+
+
 # --------------------------------------------------------------------------- #
 # Per-request LLM configs and per-account generation rate limits
 # --------------------------------------------------------------------------- #
@@ -1170,7 +1194,7 @@ def generate(req: GenerateRequest, request: Request):
     from .. import clients as _clients
 
     if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
-        raise HTTPException(404, f"unknown brand '{req.brand}'")
+        raise HTTPException(404, f"unknown brand '{req.brand}'", headers={"X-AdPilot-Code": "unknown_brand"})
 
     # Per-account: which image engine, whose keys (BYO), and the credit meter.
     from .. import entitlements as _ent

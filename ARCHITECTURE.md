@@ -211,6 +211,13 @@ All of these subclass `EntitlementError`. `app.py` maps them to JSON
 `{detail, code}` with an `X-AdPilot-Code` header. `http_error(e)` does the same for
 an `HTTPException`.
 
+**Error codes everywhere.** Any `HTTPException` with a machine code (a dict detail
+with `code`, or an `X-AdPilot-Code` header; 429 defaults to `rate_limited`) is
+answered as `{detail, code}` with the header set; `detail` stays the English text.
+User-facing codes on the publish, billing, quota and generation paths have a
+translation `err.code.<code>` in the studio's i18n table (all five languages); a
+code without one falls back to the English detail.
+
 **Other functions:**
 
 - `require_active`, `snapshot`, `available`, `uses_byo(account, provider)`
@@ -482,7 +489,7 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 
 | Member | Contract |
 | --- | --- |
-| `api(path, {method, body, quiet})` | Same-origin JSON fetch with the session cookie. Resolves to parsed JSON. On error it throws `Error(detail)` with `.status` and `.data`, and shows a toast unless `quiet`. |
+| `api(path, {method, body, quiet})` | Same-origin JSON fetch with the session cookie. Resolves to parsed JSON. On error it throws `Error(message)` with `.status`, `.data`, `.code` and `.detail` (the server's English text), and shows a toast unless `quiet`. `message` is the translation of the error's machine code (`err.code.<code>` in the i18n table), else the English detail. |
 | `esc(s)`, `safeUrl(u, kind)` | Escape for HTML / allow only http(s) and same-origin URLs. **Every value rendered into `innerHTML` goes through `esc()`.** |
 | `t(key)` | Translated string for the current UI language. Falls back to English, then to the key. |
 | `i18n.add(lang, dict)` | Add strings for `en`, `ro`, `el`, `fr` or `de`. Ship all five together. |

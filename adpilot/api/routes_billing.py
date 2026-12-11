@@ -71,14 +71,15 @@ def billing_checkout(request: Request, body: Optional[dict] = Body(None),
     if b.get("pack") is not None:
         addon = PACKS.get(str(b.get("pack")).strip())
         if not addon:
-            raise HTTPException(400, "pack must be 100, 500 or 2000")
+            raise HTTPException(400, "pack must be 100, 500 or 2000", headers={"X-AdPilot-Code": "bad_pack"})
     if bool(plan) == bool(addon):
-        raise HTTPException(400, "choose either a plan or an add-on")
+        raise HTTPException(400, "choose either a plan or an add-on", headers={"X-AdPilot-Code": "bad_checkout"})
     perm = "tokens.add" if addon and addon not in sb.RECURRING_ADDONS else "billing.plan"
     if not _can(user, perm):
-        raise HTTPException(403, f"your role isn't allowed to {perm}")
+        raise HTTPException(403, f"your role isn't allowed to {perm}", headers={"X-AdPilot-Code": "no_permission"})
     if not ratelimit.allow(f"checkout:{aid}", 20, 600):
-        raise HTTPException(429, "too many checkout attempts — try again in a few minutes")
+        raise HTTPException(429, "too many checkout attempts — try again in a few minutes",
+                            headers={"X-AdPilot-Code": "rate_limited"})
     interval = str(b.get("interval") or "month").strip().lower()
     interval = {"monthly": "month", "annual": "year", "yearly": "year"}.get(interval, interval)
     try:
@@ -92,7 +93,7 @@ def billing_checkout(request: Request, body: Optional[dict] = Body(None),
 def billing_portal(request: Request, _r=Depends(require_role("viewer")), user: dict = Depends(current_user),
                    aid: str = Depends(current_account_id)):
     if not _can(user, "billing.plan"):
-        raise HTTPException(403, "your role isn't allowed to billing.plan")
+        raise HTTPException(403, "your role isn't allowed to billing.plan", headers={"X-AdPilot-Code": "no_permission"})
     if not sb.configured():
         raise _err(sb.NotConfigured("payments are not configured yet — please try again later"))
     try:

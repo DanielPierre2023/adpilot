@@ -235,7 +235,7 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
     from .. import clients as _clients
 
     if req.brand not in _brands(aid) or not _clients.brand_allowed(user, req.brand):
-        raise HTTPException(404, f"unknown brand '{req.brand}'")
+        raise _bad(404, f"unknown brand '{req.brand}'", "unknown_brand")
     if req.format in _FORMAT_ALIASES:
         req.format = _FORMAT_ALIASES[req.format]
     _options(req)
@@ -388,7 +388,7 @@ def publish_posts(brand: Optional[str] = None, status: Optional[str] = None, sta
     from .. import clients as _clients
 
     if status and status not in _sched.STATUSES:
-        raise HTTPException(400, "unknown status")
+        raise _bad(400, "unknown status", "bad_status")
     rows = _sched.list_posts(brand=brand, status=status, account_id=aid, start=start, end=end)
     allowed = _clients.allowed_brands(user)          # agency: a member limited to some clients
     return {"posts": [_post_view(p) for p in rows if allowed is None or p.get("brand") in allowed]}
@@ -399,7 +399,7 @@ def publish_post_get(pid: str, _r=Depends(require_role("viewer")), user=Depends(
                      aid=Depends(current_account_id)):
     p = _visible_post(pid, aid, user)
     if not p:
-        raise HTTPException(404, "unknown post")
+        raise _bad(404, "unknown post", "unknown_post")
     return _post_view(p)
 
 
@@ -440,12 +440,12 @@ def publish_delete(pid: str, force: bool = False, _p=Depends(require_perm("campa
                    user=Depends(current_user), aid=Depends(current_account_id)):
     p = _visible_post(pid, aid, user)
     if not p:
-        raise HTTPException(404, "unknown post")
+        raise _bad(404, "unknown post", "unknown_post")
     if p.get("status") == "publishing":
         raise _bad(409, "this post is being published right now; try again in a minute", "busy")
     remote = _cancel_remote(p, aid, force=force)
     if not _sched.delete_post(pid, aid):
-        raise HTTPException(404, "unknown post")
+        raise _bad(404, "unknown post", "unknown_post")
     return {"ok": True, "id": pid, **remote}
 
 
@@ -454,7 +454,7 @@ def publish_patch(pid: str, body: PostPatch, _p=Depends(require_perm("campaigns.
                   user=Depends(current_user), aid=Depends(current_account_id)):
     p = _visible_post(pid, aid, user)
     if not p:
-        raise HTTPException(404, "unknown post")
+        raise _bad(404, "unknown post", "unknown_post")
     editable = _sched.QUEUED + ("scheduled_remote", "failed", "needs_reconnect")
     if p.get("status") not in editable:
         raise _bad(409, f"a {p.get('status')} post can't be edited", "not_editable")
@@ -513,7 +513,7 @@ def publish_retry(pid: str, _p=Depends(require_perm("campaigns.manage")), user=D
                   aid=Depends(current_account_id)):
     p = _visible_post(pid, aid, user)
     if not p:
-        raise HTTPException(404, "unknown post")
+        raise _bad(404, "unknown post", "unknown_post")
     if p.get("status") not in ("failed", "needs_reconnect", "retrying"):
         raise _bad(409, f"a {p.get('status')} post can't be retried", "not_retryable")
     _reserve_check(aid, [], n=1)        # it re-enters the queue: one more committed publish
@@ -590,7 +590,7 @@ def publish_connection_update(cid: str, body: ConnectionPatch, _r=Depends(requir
                               aid=Depends(current_account_id)):
     c = _conn.get_by_id(cid, aid)
     if not c:
-        raise HTTPException(404, "unknown connection")
+        raise _bad(404, "unknown connection", "unknown_connection")
     changes: dict = {}
     if body.brands is not None:
         known = _brands(aid)
@@ -606,7 +606,7 @@ def publish_connection_update(cid: str, body: ConnectionPatch, _r=Depends(requir
 @router.delete("/publish/connections/{cid}")
 def publish_connection_delete(cid: str, _r=Depends(require_role("owner")), aid=Depends(current_account_id)):
     if not _conn.get_by_id(cid, aid) or not _conn.delete_by_id(cid, aid):
-        raise HTTPException(404, "unknown connection")
+        raise _bad(404, "unknown connection", "unknown_connection")
     return {"ok": True, "id": cid}
 
 
@@ -649,7 +649,7 @@ def check_connection(c: dict, aid: str) -> dict:
 def publish_connection_check(cid: str, _r=Depends(require_role("owner")), aid=Depends(current_account_id)):
     c = _conn.get_by_id(cid, aid)
     if not c:
-        raise HTTPException(404, "unknown connection")
+        raise _bad(404, "unknown connection", "unknown_connection")
     return check_connection(c, aid)
 
 
