@@ -114,6 +114,8 @@ def test_public_registry_rules():
     for bad in ("", "/", "relative", "/a/../b"):
         with pytest.raises(ValueError):
             deps.register_public_path(bad)
+    deps._PUBLIC_EXACT.discard("/zz-test/hook")
+    deps._PUBLIC_PREFIXES.discard("/zz-static/")
 
 
 def test_app_middleware_consults_registry(monkeypatch, tmp_path):
@@ -149,5 +151,8 @@ def test_app_middleware_consults_registry(monkeypatch, tmp_path):
         assert cust.get("/zz-probe/public").json() == {"user": "c@acme.com"}
         assert cust.get("/zz-probe/private").status_code == 200     # owner of own account
     finally:
+        # FastAPI may keep an included router as one lazy entry: drop that entry too
         app.router.routes[:] = [r for r in app.router.routes
-                                if not getattr(r, "path", "").startswith("/zz-probe")]
+                                if not getattr(r, "path", "").startswith("/zz-probe")
+                                and getattr(r, "original_router", None) is not probe]
+        deps._PUBLIC_EXACT.discard("/zz-probe/public")
