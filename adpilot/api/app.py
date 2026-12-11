@@ -115,6 +115,8 @@ def _required_role(method: str, path: str) -> str:
         return "perm:campaigns.manage"
     if path == "/publish" and method == "POST":
         return "perm:campaigns.manage"
+    if path == "/media/upload" and method == "POST":
+        return "perm:campaigns.manage"
     if path.startswith("/publish") and method == "DELETE":
         return "perm:campaigns.manage"
     if path.startswith("/brands") and method in ("POST", "PUT", "DELETE"):
@@ -1313,18 +1315,21 @@ def video(req: VideoRequest, request: Request):
 
 
 @app.get("/video/file/{video_id}")
-def video_file(video_id: str):
-    """Serve a rendered MP4 spot by id (durable Convex storage, else local disk). The
-    browser only ever sees this same-origin path, never the storage backend."""
+def video_file(video_id: str, request: Request = None):  # type: ignore[assignment]
+    """Serve a rendered MP4 spot by id to its owner account (or the platform admin)
+    only (durable Convex storage, else local disk). The browser only ever sees this
+    same-origin path, never the storage backend."""
     from fastapi.responses import Response
 
     from .. import gallery
 
+    if not _media_access(request, video_id):
+        raise HTTPException(404, "video not found")
     data = gallery.load_video(video_id)
     if data is None:
         raise HTTPException(404, "video not found")
     return Response(content=data, media_type="video/mp4",
-                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+                    headers={"Cache-Control": _PRIVATE_MEDIA_CACHE})
 
 
 # --------------------------------------------------------------------------- #
@@ -1845,38 +1850,96 @@ def history_creatives(brand: str, at: str | None = None):
     return {"brand": chosen.brand, "variants": [v.model_dump(mode="json") for v in chosen.variants]}
 
 
+def _media_access(request: Optional[Request], media_id: str) -> bool:
+    """Whether the caller may read this media id (owner account or platform admin)."""
+    from .. import gallery
+    from ..auth import is_platform_admin
+    from ..request_ctx import get_account
+
+    user = getattr(getattr(request, "state", None), "user", None) if request is not None else None
+    return gallery.can_access(media_id, get_account(), platform_admin=is_platform_admin(user))
+
+
+_PRIVATE_MEDIA_CACHE = "private, max-age=86400"
+
+
 @app.get("/gallery/{image_id}")
-def gallery_image(image_id: str):
-    """Serve a persisted generated image by id (see gallery.py). Durable images live in
-    Convex file storage (survive container recycling); older ones may still be on local
-    disk. The browser only ever sees this same-origin path, never the storage backend."""
+def gallery_image(image_id: str, request: Request = None):  # type: ignore[assignment]
+    """Serve a persisted generated image by id (see gallery.py) — to its owner account
+    (or the platform admin) only, with a private cache header. Durable images live in
+    Convex file storage; older ones may still be on local disk. The browser only ever
+    sees this same-origin path, never the storage backend."""
     from fastapi.responses import FileResponse, Response
 
     from .. import gallery
 
+    if not _media_access(request, image_id):
+        raise HTTPException(404, "image not found")
     # Durable store first (Convex file storage).
     data = gallery.load_durable(image_id)
     if data is not None:
         return Response(content=data, media_type="image/png",
-                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+                        headers={"Cache-Control": _PRIVATE_MEDIA_CACHE})
     # Fallback: local disk (legacy / dev).
     p = gallery.path_for(image_id)
     if not p:
         raise HTTPException(404, "image not found")
-    return FileResponse(str(p), media_type="image/png")
+    return FileResponse(str(p), media_type="image/png", headers={"Cache-Control": _PRIVATE_MEDIA_CACHE})
+
+
+_UPLOAD_MAX_BYTES = 10 * 1024 * 1024
+_UPLOAD_MAX_PIXELS = 40_000_000
+
+
+def _validated_png(data_url: str) -> bytes:
+    """Decode a data: URL, require a real PNG/JPEG/WebP within the size/pixel caps and
+    re-encode it as PNG (drops anything that isn't pixels). Raises HTTPException(400/413)."""
+    import base64 as _b64
+    import io
+
+    from PIL import Image, UnidentifiedImageError
+
+    head, _, body = data_url.partition(",")
+    if not head.startswith("data:image/") or ";base64" not in head:
+        raise HTTPException(400, "expected an image as a base64 data: URL")
+    if len(body) > (_UPLOAD_MAX_BYTES * 4) // 3 + 8:
+        raise HTTPException(413, "image is too large (max 10 MB)")
+    try:
+        raw = _b64.b64decode(body, validate=False)
+    except Exception:
+        raise HTTPException(400, "invalid base64 image data")
+    if len(raw) > _UPLOAD_MAX_BYTES:
+        raise HTTPException(413, "image is too large (max 10 MB)")
+    try:
+        with Image.open(io.BytesIO(raw)) as probe:
+            if probe.format not in ("PNG", "JPEG", "WEBP"):
+                raise HTTPException(400, "only PNG, JPEG or WebP images are accepted")
+            if probe.width * probe.height > _UPLOAD_MAX_PIXELS:
+                raise HTTPException(413, "image dimensions are too large")
+            probe.verify()
+        with Image.open(io.BytesIO(raw)) as im:
+            im.load()
+            out = io.BytesIO()
+            im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB").save(out, format="PNG")
+            return out.getvalue()
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(400, "the file is not a valid image")
 
 
 @app.post("/media/upload")
 def media_upload(payload: dict):
-    """Store an uploaded or edited image (a ``data:`` URL) durably, returning ``{id, url}``.
-    Used by the creative editor (composited images) and by users uploading their own base
-    image. Signed-in users only (middleware-gated)."""
+    """Store an uploaded or edited image (a ``data:`` URL) durably for the caller's
+    account, returning ``{id, url}``. The bytes must decode as a real PNG/JPEG/WebP
+    (max 10 MB, 40 MP) and are re-encoded as PNG. Needs campaigns.manage."""
     from .. import gallery
 
     img = (payload or {}).get("image") or ""
     if not isinstance(img, str) or not img.startswith("data:"):
         raise HTTPException(400, "expected an image as a data: URL")
-    saved = gallery.save(img)
+    png = _validated_png(img)
+    saved = gallery.save(png)
     if not saved:
         raise HTTPException(400, "could not store the image")
     image_id, url = saved
