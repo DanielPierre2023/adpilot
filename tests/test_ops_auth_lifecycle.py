@@ -319,8 +319,13 @@ def test_replacing_an_active_factor_needs_a_current_code(monkeypatch, tmp_path):
     """A session plus the password must not be enough to swap the authenticator."""
     app = _fresh(monkeypatch, tmp_path)
     _, owner, _ = _setup(app)
-    secret, _ = _enrol(owner)
     from adpilot import mfa
+
+    # TOTP steps are single-use per user: remember the ones this test spends so the
+    # last code never reuses one when the run crosses a 30 s boundary
+    lo = time.time()
+    secret, _ = _enrol(owner)
+    used = {int(lo // mfa.STEP_S), int(time.time() // mfa.STEP_S)}
 
     r = owner.post("/auth/mfa/setup", json={"password": "password1"})
     assert r.status_code == 400 and r.headers["x-adpilot-code"] == "mfa_invalid"
@@ -328,10 +333,14 @@ def test_replacing_an_active_factor_needs_a_current_code(monkeypatch, tmp_path):
     assert r.status_code == 400
     assert owner.post("/auth/mfa/activate", json={"code": mfa.totp(secret, at=time.time() + 30)}).status_code == 400
     # with a current code from the enrolled factor, re-enrolment works
-    r = owner.post("/auth/mfa/setup", json={"password": "password1", "code": mfa.totp(secret, at=time.time() + 30)})
+    at = time.time() + 30
+    r = owner.post("/auth/mfa/setup", json={"password": "password1", "code": mfa.totp(secret, at=at)})
     assert r.status_code == 200, r.text
+    used.add(int(at // mfa.STEP_S))
     new = r.json()["secret"]
-    assert owner.post("/auth/mfa/activate", json={"code": mfa.totp(new, at=time.time() - 30)}).status_code == 200
+    now = time.time()
+    at = next(t for t in (now - 30, now, now + 30) if int(t // mfa.STEP_S) not in used)
+    assert owner.post("/auth/mfa/activate", json={"code": mfa.totp(new, at=at)}).status_code == 200
 
 
 def test_router_platform_admin_dependency_requires_mfa_when_enforced(monkeypatch, tmp_path):
