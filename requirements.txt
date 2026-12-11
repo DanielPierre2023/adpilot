@@ -14,3 +14,4 @@ uvicorn[standard]>=0.29
 typer>=0.12
 python-dotenv>=1.0
 cryptography>=42.0        # AES-256-GCM encryption at rest (adpilot/crypto.py)
+resvg-py>=0.5,<0.6       # SVG brand logos -> PNG (self-contained Rust wheel; optional at runtime)
