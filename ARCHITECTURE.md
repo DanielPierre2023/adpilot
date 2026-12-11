@@ -244,6 +244,9 @@ jobs.run_pending(limit=10, deadline=None)   # -> {ran, succeeded, failed, retrie
 - Each attempt is claimed atomically through a counter, so no attempt runs twice.
 - Failures retry with backoff of 30s × 2ⁿ (capped at 1h) until `max_attempts`.
   Raise `jobs.PermanentError` to fail at once.
+- Raise `jobs.Reschedule(delay_s)` to run again later WITHOUT spending an attempt
+  (for work that waits on something external, e.g. polling a provider render).
+  A job may reschedule itself `MAX_TICKS` (1000) times, then it fails.
 - A job whose runner died (lease of 15 minutes) is retried.
 - Runners:
   - `POST /jobs/run` with header `X-Cron-Secret: $ADPILOT_CRON_SECRET`. It fails
@@ -264,6 +267,11 @@ jobs.run_pending(limit=10, deadline=None)   # -> {ran, succeeded, failed, retrie
   - Text and CTA layers also have `font_family`, `font_weight`, `font_size`
     (pixels at the document size), `color` and `align`.
 - `VideoDoc {id, aspect, duration, scenes[{asset_id|url, duration, overlays, transition, prompt}], captions[{start, end, text}], audio{music_url, voiceover_text, voice}, end_card}`.
+  Video editing adds (all optional): `title, language, quality (motion|draft|standard|premium|4k),
+  engine (v1..v4), outputs[aspect], caption_style{enabled, position, font_family, color, background, size}`;
+  per scene `sid, text, voiceover, source (generated|image|color), trim_start, color, regenerate`
+  and the server-owned `clip_id, clip_hash, clip_duration, clip_engine`; `audio.music_track,
+  music_volume`; `end_card.url, background`. See section 10.
 - `parse_doc(dict)` chooses the model by `kind` (`image` or `video`).
 - URLs must be `https://` or same-origin paths.
 
@@ -374,6 +382,55 @@ only stored.
 - Follow the Machine design system: `--accent`, Archivo / Space Mono / Hanken
   Grotesk, and the 44 px grid.
 
+### 10. Video — `adpilot/video/*`, `adpilot/providers/video_router.py`, `adpilot/api/routes_video.py`
+
+**Flow.** `POST /video` directs the spot (`direct_video`: brief -> storyboard -> master
+prompt -> QA), turns the storyboard into a `VideoDoc` (`video/build.py`: beats -> scenes
+with on-screen text, voice-over, shot prompt; end card from `brief.end_card`; language),
+reserves credits and enqueues the `video.render` job; it answers **202** with the spec
+plus `{video_doc_id, job_id, render_id, status_url, credits_reserved, quality}`.
+The job (`video/pipeline.py`) ticks: submit each needed shot to the provider chain ->
+`jobs.Reschedule(10)` while providers render -> download through `video/fetch.py`
+(netguard on every hop, size cap, key only to the provider's own host) -> store the
+clip in the gallery -> assemble every output aspect with ffmpeg (`video/assemble.py`:
+trims, transitions, text overlays, logo/wordmark, burned captions, end card, music
+with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.
+
+**Providers** (`video_router.py`, all HTTP through one `_http` seam): Google Veo 3.1
+(Gemini API long-running operations; model ids per quality via `ADPILOT_VEO_MODEL_<Q>`),
+Kling 3.0 and Seedance 2.0 on the fal.ai queue (`FAL_KEY`), Runway Gen-4.5
+(`RUNWAYML_API_SECRET`). Text-to-video, or image-to-video when scene 1 has an owned
+gallery image. The browser only sees opaque engine ids `v1..v4`.
+
+**Billing.** Generated footage is reserved per started 15 s block of the seconds that
+need generating, at the document's quality (`draft 25 / standard 55 / premium 130 /
+4k 200`). Shots no provider could make fall back to a still/brand-colour scene and are
+not billed; a render that fails releases everything. `motion` (labelled "motion
+graphic": stills + text, no AI footage) costs 2 per 15 s, on creation only. BYO: when
+the plan allows it and the account has its own key for a provider of that quality, the
+render runs only on the account's keys and draws from the BYO cap; otherwise only on
+house keys, with spend recorded against the account and platform ceilings.
+
+**Editing.** `PUT /videos/{id}` saves an edit; server-owned clip fields are taken from
+the stored document by scene id, the duration is recomputed and captions clipped.
+`POST /videos/{id}/render` re-generates only scenes whose shot inputs changed (prompt,
+start image, source, quality, aspect, engine) or that are marked `regenerate`; text,
+captions, order, trims, music, voice and end card re-assemble for free.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `POST /video` | campaigns.manage, active account | Direct + queue a render (202) |
+| `GET /videos`, `GET /videos/{id}` | viewer | List; document + latest render + re-render estimate |
+| `PUT /videos/{id}?expected_version=` | editor | Save an edit (409 on a stale version) |
+| `POST /videos/{id}/render` | campaigns.manage, active account | Re-render changed scenes (202; 409 while rendering) |
+| `GET /videos/{id}/render` | viewer | Latest render status |
+| `GET /video/catalog` | viewer | Qualities + credit prices, engines, music, voices |
+| `GET/HEAD /video/file/{id}` | owner account | MP4 with Range (206/416), ETag, streaming |
+
+Records: `video_renders/<renderId>` (doc snapshot, shot plan, reservation, result),
+`video_meta/<docId>` (latest render pointer and outputs). Studio UI:
+`static/ext/30-video.js` + `static/video-editor.css`.
+
 ---
 
 ## Operational notes
@@ -389,7 +446,11 @@ only stored.
 | `ADPILOT_MONTHLY_CAP` | Platform-wide house-key spend ceiling |
 | `ADPILOT_ACCOUNT_SPEND_CAP_USD`, `ADPILOT_USD_PER_CREDIT_CEILING` | Per-account house-key spend cap |
 | `ADPILOT_SERVE_LEGACY_MEDIA` | Whether unowned legacy media stays readable |
-| `ADPILOT_JOBS_INPROCESS` | In-process job runner (dev only) |
+| `ADPILOT_JOBS_INPROCESS` | In-process job runner (dev; or a single always-on container) |
+| `FAL_KEY`, `GEMINI_API_KEY`, `RUNWAYML_API_SECRET` | House video providers (Kling/Seedance, Veo, Runway) |
+| `ELEVENLABS_API_KEY` (or `OPENAI_API_KEY`) | Voice-over TTS |
+| `ADPILOT_VEO_MODEL_<Q>`, `ADPILOT_KLING_ENDPOINT_<Q>`, `ADPILOT_SEEDANCE_ENDPOINT_<Q>`, `ADPILOT_RUNWAY_MODEL` | Provider model overrides |
+| `ADPILOT_MUSIC_DIR`, `ADPILOT_VIDEO_CACHE_MB` | Licensed music overrides; local cache for ranged video reads |
 
 **After changing `convex/`,** run `npx convex deploy`. The `records` and `counters`
 tables and `convex/records.ts` are required by the records layer.
