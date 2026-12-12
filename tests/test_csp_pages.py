@@ -19,6 +19,7 @@ API = ROOT / "adpilot" / "api"
 
 # every route that answers with an HTML page
 PAGES = ["/", "/app", "/admin", "/docs", "/help", "/review", "/privacy", "/terms",
+         "/legal", "/cookies", "/accessibility", "/withdraw", "/report",
          "/meta/data-deletion/status"]
 
 # an inline handler attribute inside markup a script builds: <tag ... onclick="...">

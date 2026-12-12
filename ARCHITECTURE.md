@@ -50,13 +50,15 @@ authenticate the request itself, for example with a signature or a cron secret.
 Registered public paths: `/publish/run-due`, `/m/`, `/jobs/run`, `/static/`,
 `/app/extensions.js`, `/billing/webhook` (Stripe signature), `/plans` (public catalog),
 `/meta/deauthorize`, `/meta/data-deletion`, `/meta/data-deletion/status` (Meta
-signed_request), `/privacy`, `/terms`, the ops account steps `/auth/consent`,
+signed_request), the public-site legal pages `/privacy`, `/terms`, `/legal`, `/cookies`,
+`/accessibility`, `/withdraw`, `/report` (`routes_public.py`), the ops account steps `/auth/consent`,
 `/auth/invite/accept|preview`, `/auth/password/forgot|reset`, `/ops/maintenance/run`
 and `/ops/readyz` (cron secret), and for the agency track `/review`, `/review/api/`
-(review-link token), `/api/v1/` and `/mcp` (API key).
+(review-link token), `/api/v1/` and `/mcp` (API key), and the crawler files
+`/robots.txt` and `/sitemap.xml` (`routes_seo.py`; built from `public_site.PAGES`).
 
 **Mounted routers** (`ROUTERS`, in order): media, jobs, creatives, connect, publish,
-intel, video, static, billing, networks, render, studio, ops, intelligence (which also
+public, intel, video, static, billing, networks, render, studio, ops, intelligence (which also
 mounts `routes_score`), agency (which mounts clients, approvals, ads and the API).
 
 **Route inventory test.** `tests/test_route_authorization.py` walks every mounted
@@ -746,6 +748,15 @@ More tab is highlighted while one of those views is open. Tab labels wrap to two
 | `#vidOut`, `#videoModal` | Video spec output and dialog. |
 | `#authWrap.on` | Sign-in screen is showing. |
 
+**Corrections.** The dashboard Plan tile shows the plan name (`planLabel`, Free
+for free or trial). First-run step 3 checks `GET /publish/connections`, so any of
+the 10 connectors counts. The old Facebook/Instagram panel in Settings is merged into
+the *Publishing connections* extension panel: a collapsed *Advanced* form there
+pastes a Page / Instagram token (`POST /connections/meta|instagram`). The
+`/connections/facebook/*` OAuth routes and the `?fb=` return toast are unchanged.
+The rail and the More sheet link to Terms, Privacy and the Legal notice in the
+current language (`legalHref`).
+
 **Studio routes** (`routes_studio.py`, all account-scoped):
 
 | Route | Role | Purpose |
@@ -799,6 +810,46 @@ The studio side is `static/ext/60-intelligence.js` plus `.css`.
 - **Shield**:
   - `shield/provenance.py` writes IPTC `DigitalSourceType` into XMP (PNG, JPEG,
     MP4). It also signs C2PA when `c2pa-python` and a certificate are configured.
+  - **AI Act Art 50(2) marking points.** Every AI output is marked where it is
+    stored. Raw backgrounds are marked `trainedAlgorithmicMedia`: from
+    `POST /studio/background`, from `render/pipeline.store_background`, and for
+    video clips in `video/pipeline._store_clip` (this includes the "Animate"
+    clip of `POST /videos/animate`, which renders through the same pipeline).
+    The presenter spot of `video/presenter._store_and_bill` is raw talking-avatar
+    output and is stored `trainedAlgorithmicMedia` too (through `pipeline._mark`,
+    so the MP4 gets the appended XMP `uuid` box). A composite that holds an AI part
+    is marked `compositeSynthetic`: the rendered creative, the product-lock scene
+    (`/intel/product-lock` and every picture of the product photo studio's
+    `product.shots` job) and the assembled MP4 plus its poster. The MP4 and poster
+    are marked only when the script, footage, a still or the voice-over was
+    generated. A motion graphic built from the brand's own media with an offline
+    script is not claimed as AI. Product-lock pictures are marked only when
+    `LockResult.ai_generated` (an accepted edit or a generated scene), never for
+    the brand-colour fallback, even when a paid attempt was rejected.
+    `VideoDoc.script_ai` comes from `spec.source`.
+  - **Provenance record.** `provenance.record()` / `variant_record()` /
+    `media_record()` produce `{ai_generated, digitalSourceType,
+    digitalSourceTypeUri, generator, created, content}` (plus `embedded:
+    "IPTC XMP"` when the file carries the same marking; a variant adds `text` and
+    `media` sub-records; a video adds `ai_elements` from script, footage, image,
+    voice). The record is in `/generate` variants (`extra.provenance`), `/history`
+    (derived from `source` / `image_source` for older campaigns), agency kit jobs
+    and `list_creatives` / `get_job` over MCP, `/video` specs and
+    video results (job result and `GET /videos/{id}` render, Animate included),
+    each picture of a product-studio run (job result and `/product-studio/runs`;
+    runs stored before the marking get a record without `embedded`), and
+    presenter results, whose record lists `ai_elements: [footage, voice]` and
+    `deep_fake: true`. The studio ZIP has `provenance.json` plus three extra
+    `copy.csv` columns, and the GDPR export README carries the same AI note.
+  - **Visible label (Art 50(4), opt-in).** `shield/ai_label.py`: per brand
+    `ai_label` (default off) and `ai_label_text` (≤ 60 chars, default per
+    language). When on, `routes_publish` appends it once to every queued or
+    published caption. The brand-kit hint explains what Art 50(4) requires (deep
+    fakes, and AI text on matters of public interest without human editorial
+    review). Whether to add a visible label is left to the publisher. A presenter
+    spot is a deep fake: the presenter form and the editor (presenter spots, or a
+    render whose record has `deep_fake`) show the Art 50(4) note in the five
+    languages, and the form shows whether the chosen brand has `ai_label` on.
   - `shield/flags.py` maps `PostPayload.ai_generated` to each network's AI flag.
     Connectors call `flags.apply(payload, network)`.
   - `shield/rules.py` holds the regulated-claims packs per EU market and injects
@@ -941,7 +992,7 @@ with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 | --- | --- |
 | `ADPILOT_BACKEND_KEY` | Convex ↔ backend authentication |
 | `ADPILOT_ENCRYPTION_KEY` | Encryption at rest |
-| `ADPILOT_CRON_SECRET` | `/publish/run-due` and `/jobs/run` |
+| `ADPILOT_CRON_SECRET` | `/publish/run-due` (also expires unconfirmed withdrawal links and resends failed order confirmations) and `/jobs/run` |
 | `ADPILOT_PUBLIC_ORIGIN` | Signed media URLs and OAuth redirect URIs |
 | `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` (optional) | Meta login, Graph app token, signed_request checks |
 | `ADPILOT_FB_NATIVE_SCHEDULE` | `0` keeps Facebook posts in AdPilot's queue instead of Facebook's scheduler |
@@ -1018,6 +1069,141 @@ tables and `convex/records.ts` are required by the records layer.
 
 ---
 
+## Public site & EU compliance — `adpilot/public_site.py`, `adpilot/company.py`, `adpilot/vat_rates.py`
+
+The shared pieces every public page and the price display build on. Requirements
+(EU law in force on 2026-12-12) are summarised in the module docstrings; when a page
+and these modules disagree, the modules and their tests decide.
+
+**Company facts — `adpilot/company.py`.** The only place the operator's identity is
+written: `NAME` (ADD Individual Solutions Ltd), the legal form per locale (private
+company limited by shares, Cyprus), `REGISTRATION_NO` (HE 439793), `VAT_NO`
+(CY10439793M), `EMAIL`, `DATA_HOSTING` (Convex, eu-west-1, Ireland).
+`REGISTERED_OFFICE` is the owner-confirmed address ("Sunset Valley, 7081 Pyla,
+Cyprus", 2026-12-12); `office_parts()` splits it for schema.org `PostalAddress`. Set
+to `None`, `registered_office(lang)` returns the localized "to be published" and
+nothing is invented. `legal_notice_lines(lang)` gives the `(label, value)` lines for the footer
+and `/legal` (e-Commerce Directive Art. 5; Cyprus Cap. 113 s. 103(1A)).
+`WITHDRAW_LABEL` / `CONFIRM_WITHDRAWAL_LABEL` hold the Art. 11a labels in the wording
+of each language version of Directive (EU) 2023/2673 (EN "Withdraw from contract
+here", DE "Vertrag widerrufen", FR "Renoncer au contrat ici", RO "Retrageți-vă din
+contract aici", EL "Πατήστε εδώ για υπαναχώρηση"). `GET /plans` publishes
+`contact_email` from here (the studio's Enterprise contact link).
+
+**URL scheme.** One path per page; the language is a query parameter, so every
+language has its own crawlable URL:
+
+| Path | Page | Source |
+| --- | --- | --- |
+| `/` | landing, all five languages | `landing.py` (strings, facts) + `landing.html` (template) + `pricing_html` |
+| `/docs`, `/help` | documentation, help center | `docs.html`, `help.html` |
+| `/legal`, `/terms`, `/privacy`, `/cookies`, `/accessibility` | legal notice, terms, privacy policy, cookie list, accessibility statement | `legal_pages/` (all five languages) |
+| `/withdraw`, `/withdraw/verify` | withdrawal function (CRD Art. 11a) | `routes_public.py` + `withdrawal.py`, forms in `legal_forms.py` |
+| `/report` | notice of illegal content (DSA Art. 16) | `routes_public.py` + `dsa_notices.py`, form in `legal_forms.py` |
+
+**Legal pages (`adpilot/legal_pages/`).** The wording is one module per language
+(`en.py` … `de.py`) with the same pages, section ids and placeholders (a test keeps
+them in step). `render(path, lang, country=)` fills every fact from the code: company
+facts (`company.py`; the registered office shows "to be published" until
+`REGISTERED_OFFICE` is set), plans, allowances, packs and credit weights
+(`entitlements.py`) with VAT-inclusive prices for the visitor's country
+(`vat_rates.visitor_country`), the trial and overage switch, the withdrawal
+instructions and model form (`legal_texts.py`), the processor list (`PROCESSORS`, each
+checked against the code), and the cookie / web-storage list (`storage()`, checked
+against the front-end's `localStorage` / `sessionStorage` keys). Every page shows a
+visible "draft, pending legal review" note until counsel has reviewed it.
+
+**Withdrawal and notices.** `/withdraw` works signed in (the owner picks the
+contracts) or by email: a logged-out request is stored in `withdrawal_requests` and
+answered with a signed, single-use link `/withdraw/verify?r=&s=` valid for 72 hours
+(HMAC keyed from the auth secret; the page is `no-store`, `noindex` and
+Referrer-Policy `same-origin`: never sent to another site, while `no-referrer` would make
+browsers post the form with `Origin: null`, which the CSRF check refuses).
+This is the one deliberate token-in-URL exception: it only confirms a request the
+mailbox owner started. Statements go to `withdrawals` (with a per-contract claim
+counter in `withdrawal_claims`), refunds are pro rata with Stripe idempotency keys: the
+used share of a subscription period is the elapsed share or the share of the period's
+included credits consumed at the statement, whichever is larger. A statement covers
+only contracts concluded before it; a `processing` attempt older than 10 minutes is
+resumable (refunds already made are found by their metadata). The operator is emailed
+for every logged-out statement and again when its link expires unconfirmed (the
+`/publish/run-due` tick runs `withdrawal.sweep_expired_requests`). DSA notices go to
+`dsa_notices` with a reference `N-YYYYMMDD-XXXXXXXX`; the operator gets the notice, the
+notifier a confirmation with only the reference, time and category (at most three per
+address a day). The order confirmation carries the full terms as text; a send the
+email provider refuses is queued in `order_mail_retry` and resent by the same tick.
+
+**Landing page.** `adpilot/landing.py` renders `landing.html`: `{{key}}` tokens are
+escaped strings from `landing.STRINGS` (EN/RO/EL/FR/DE, formatted with `facts()`, every
+number read from code: plans, credit weights, video bounds, networks, markets, approval
+link lifetimes, permissions, publish slots, hosting); `<!--L:name-->` blocks are the
+meta/OG tags, JSON-LD (Organization, SoftwareApplication offers, FAQPage), the pricing
+section, the network list (partner-gated networks labelled until approved), the FAQ and
+the language links. Pricing (`payments/pricing_html.py`) shows VAT-inclusive prices for
+`?country=` (EU-27) or the visitor's `X-Visitor-Country` (else CY), net with `?tax=excl`,
+annual with `?billing=year` — a GET form that works without JavaScript;
+`/static/landing-pricing.js` recomputes in place with the same arithmetic. Behaviour
+(`/static/landing.js`): phone menu sheet and the dismissible cookie notice. Images are
+WebP under `/static/landing/`; the OG image is `/static/landing/og.png`. Tests:
+`tests/test_landing_page.py`, `tests/test_landing_pricing.py`, `tests/test_seo_routes.py`.
+
+`/robots.txt` disallows the app surfaces; `/sitemap.xml` lists every non-stub page in
+each language of `PAGES` with `xhtml:link` alternates (needs `ADPILOT_PUBLIC_ORIGIN`).
+
+`?lang=en|ro|el|fr|de` selects the language; without it, the best `Accept-Language`
+match, else English. An invalid value is ignored (never reflected).
+
+**Serving a public page.** Call `public_site.respond(request, path, html)`:
+
+* `<html lang>` is the language the body is written in. `PAGES[path]` lists the
+  languages a page's body exists in; a language not listed gets the English body with
+  a footer in the chosen language (`<footer lang="xx">`). Add a language to `PAGES`
+  only once the page's content is translated.
+* Head: a canonical link (the URL itself; a `?lang=xx` whose body is English is
+  canonical to `?lang=en`), `hreflang` alternates for each language in `PAGES[path]`
+  and `x-default` = the bare path, all absolute from `ADPILOT_PUBLIC_ORIGIN`
+  (root-relative when unset; the Host header is never used), and
+  `/static/public-site.css`.
+* The shared footer replaces `<!--SITE_FOOTER-->`, or goes right before `</body>`:
+  company block, product links, legal links (Terms, Privacy, Legal notice, Cookies,
+  Accessibility, Report illegal content), the prominent withdrawal link, and a
+  language switcher (links to the same page in each language). Links carry `?lang=`.
+* Response: `csp.page_response` (per-response script nonce), `Content-Language`,
+  `Vary: Accept-Language`, `Cache-Control: no-cache`.
+* New page: add its path to `PAGES` (and `LEGAL_PATHS` / `TITLES` for a legal page),
+  a route that calls `respond` or `stub_response`, a `register_public_path`, and the
+  path to the reviewed list in `tests/test_route_authorization.py`,
+  `tests/test_csp_pages.py` and `tests/test_public_site.py::PUBLIC_PAGES`.
+
+Strings live in `public_site.T` / `TITLES` (EN/RO/EL/FR/DE; formal register in EL and
+DE); every value is escaped. `tests/test_public_site.py` checks the footer on every
+public page, hreflang/canonical, language negotiation, escaping and table
+completeness.
+
+**Prices and VAT.** Catalog prices are NET (ex VAT) in `entitlements.py` and in Stripe
+(`tax_behavior=exclusive`); Stripe Tax computes the VAT actually charged, and a
+business with a valid VAT ID in another Member State pays none (reverse charge).
+Consumers must see VAT-inclusive totals (CRD Art. 6(1)(e), UCPD Art. 7(4)(c)):
+`vat_rates.gross(net_cents, country)` returns the gross amount with the country's
+standard rate (VAT rounded half-up to the cent). Every gross figure is labelled as
+including that country's VAT, with the final amount confirmed at checkout; businesses
+may switch to net prices. `vat_rates.STANDARD_RATES` holds the EU-27 standard rates
+with their sources and check date in the module docstring (re-check every January and
+July). Overage stays off at launch.
+
+**Visitor country.** The Worker (`deploy/cloudflare/worker/index.ts`,
+`toContainerRequest`) sets `X-Visitor-Country` from `request.cf.country`, overwriting
+any client-sent value and removing the header when Cloudflare gives none.
+`vat_rates.visitor_country(request)` accepts only an EU code and otherwise returns
+`DEFAULT_COUNTRY` (`CY`). Use it for display only, never for access, tax or billing
+decisions.
+
+**Origin.** `ADPILOT_PUBLIC_ORIGIN` and `ADPILOT_ALLOWED_ORIGINS` are `vars` in
+`deploy/cloudflare/wrangler.jsonc` (production `https://adpilot.daniel-dobos.workers.dev`,
+staging `https://adpilot-staging.daniel-dobos.workers.dev`), so checkout, OAuth redirects
+and canonical URLs work without dashboard variables. Delete a Secret with the same
+name before deploying.
+
 ## Billing — `adpilot/payments/stripe_billing.py`, `adpilot/api/routes_billing.py`
 
 AdPilot bills on ADD Individual Solutions Ltd's own Stripe account (direct charges,
@@ -1027,7 +1213,7 @@ credits on a client request: every grant comes from a verified webhook event.
 
 | Route | Guard | Does |
 | --- | --- | --- |
-| `GET /plans` | public | Catalog: plans, credit weights, add-ons, currency, trial, and `overage` (`available`, unit prices, cap range). |
+| `GET /plans` | public | Catalog: plans, credit weights, add-ons, currency, trial, and `overage` (`available`, unit prices, cap range). It also carries `vat` (`pricing_html.studio_vat`): the visitor's country from `X-Visitor-Country` (default CY), its rate and the landing-page texts in 5 languages. Each plan has `price_gross_eur`, `price_annual_month_gross_eur` and `price_annual_gross_eur`, and each add-on has `price_gross_eur`. The studio Billing view shows these VAT-inclusive prices by default; a business toggle switches to net. |
 | `POST /billing/checkout` | `billing.plan` (packs: `tokens.add`) | Checkout Session for a plan (`plan`, `interval` month/year), a credit pack (`pack`) or an add-on (`addon`, `quantity`). A plan change on an existing subscription returns a Customer Portal confirm link instead. |
 | `POST /billing/portal` | `billing.plan` | Customer Portal session URL. |
 | `POST /billing/webhook` | public, `Stripe-Signature` | Verifies the signature over the raw body (`STRIPE_WEBHOOK_SECRET`, 300 s tolerance), processes each `event.id` once. |

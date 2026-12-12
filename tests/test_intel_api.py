@@ -331,3 +331,23 @@ def test_intel_works_for_long_brand_slugs(tenants):
     slug = r.json()["slug"]
     assert len(slug) > 64
     assert acme.put(f"/brands/{slug}/intel/settings", json={"homepage_is_action_page": True}).status_code == 200
+
+
+def test_product_lock_marks_ai_scenes_and_not_the_free_composite(tenants, monkeypatch):
+    """EU AI Act Art. 50(2): a Product Lock image whose scene was generated is
+    marked compositeSynthetic; the free path (studio background, no AI) is not."""
+    acme, _ = tenants
+    from adpilot.shield.provenance import digital_source_type
+
+    iid = _upload(acme)
+    free = acme.post("/intel/product-lock", json={"image_id": iid, "scene": "kitchen",
+                                                 "width": 512, "height": 640}).json()
+    assert free["credits_units"] == 0
+    assert digital_source_type(acme.get(free["url"]).content) is None
+
+    _fake_ai(monkeypatch, [])
+    r = acme.post("/intel/product-lock", json={"image_id": iid, "scene": "kitchen",
+                                              "width": 512, "height": 640})
+    assert r.status_code == 200, r.text
+    assert r.json()["credits_units"] == 1
+    assert digital_source_type(acme.get(r.json()["url"]).content) == "compositeSynthetic"

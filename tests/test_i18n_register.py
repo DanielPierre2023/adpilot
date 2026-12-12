@@ -91,10 +91,21 @@ def _dump(root: Path) -> dict:
     return json.loads(out.stdout)
 
 
+# Statutory labels keep the exact wording of the Official Journal in each language,
+# whatever the register of the surrounding table (the CRD Art. 11a withdrawal button).
+def _statutory(lang: str) -> dict:
+    from adpilot import company
+
+    return {"bill.withdraw": company.WITHDRAW_LABEL[lang]}
+
+
 def _offenders(tables: dict, lang: str) -> list:
     bad = []
+    statutory = _statutory(lang)
     for key, entry in tables[lang].items():
         text = entry["v"]
+        if statutory.get(key) == text:
+            continue
         if any(re.search(p, text) for p in INFORMAL[lang]):
             bad.append(f"{entry['src']} {key}: {text}")
     return bad
@@ -126,3 +137,10 @@ def test_formal_address_is_actually_used(tables):
     assert el > 150 and de > 150 and fr > 100
     assert tables["el"]["common.confirm"]["v"] != tables["en"]["common.confirm"]["v"]
     assert tables["de"]["common.confirm"]["v"] == "Sind Sie sicher?"
+
+
+def test_only_the_verbatim_statutory_label_is_exempt(tables):
+    for lang in ("ro", "el", "fr", "de"):
+        for key, label in _statutory(lang).items():
+            assert tables[lang][key]["v"] == label, (lang, key)
+    assert _offenders({"ro": {"bill.withdraw": {"v": "Puteți renunța", "src": "x"}}}, "ro")

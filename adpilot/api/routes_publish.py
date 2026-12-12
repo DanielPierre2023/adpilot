@@ -50,14 +50,14 @@ from pydantic import BaseModel, Field, model_validator
 from ..publish import connections as _conn
 from ..publish import scheduler as _sched
 from ..publish import specs as _specs
+from ..shield import ai_label as _ai_label
 from ..publish.media import MediaError, MediaRef, authorize, inspect, parse
 from .deps import (current_account_id, current_user, new_router, optional_user, register_public_path,
                    require_perm, require_role)
 
 _log = logging.getLogger("adpilot.publish.routes")
 router = new_router(tags=["publish"])
-for _p in ("/publish/run-due", "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status",
-           "/privacy", "/terms"):
+for _p in ("/publish/run-due", "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status"):
     register_public_path(_p)
 
 PREFS = "publish_prefs"
@@ -272,8 +272,10 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
           ) -> tuple[list[dict], list[MediaRef], Optional[str], Optional[str]]:
     from .. import clients as _clients
 
-    if req.brand not in _brands(aid) or not _clients.brand_allowed(user, req.brand):
+    brands = _brands(aid)
+    if req.brand not in brands or not _clients.brand_allowed(user, req.brand):
         raise _bad(404, f"unknown brand '{req.brand}'", "unknown_brand")
+    bprof = brands.get(req.brand)
     if req.format in _FORMAT_ALIASES:
         req.format = _FORMAT_ALIASES[req.format]
     _options(req)
@@ -288,7 +290,7 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
     plan = []
     for c in dests:
         net = c.get("platform") or ""
-        cap = _caption_for(req, c)
+        cap = _ai_label.apply(_caption_for(req, c), bprof)      # opt-in visible label (Art. 50(4))
         issues = _specs.validate(net, req.format, cap, media, link=link)
         gate = _gate_note(net)
         if gate:                        # the root cause first: nothing else can be fixed here
@@ -554,8 +556,10 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
 
     if req.idempotency_key and not _KEY_RE.match(req.idempotency_key):
         raise _bad(400, "idempotency_key may use letters, digits and _.:- only", "bad_key")
-    if req.brand not in _brands(aid) or not _clients.brand_allowed(user, req.brand):
+    brands = _brands(aid)
+    if req.brand not in brands or not _clients.brand_allowed(user, req.brand):
         raise _bad(404, f"unknown brand '{req.brand}'", "unknown_brand")
+    bprof = brands.get(req.brand)
     try:
         req_tz = _sched.check_timezone(req.timezone)
     except _sched.ScheduleError as e:
@@ -595,12 +599,13 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
                 skipped.append({"variant": i, "network": net, "destination": c.get("id"),
                                 "reason": "approval_required", "message": gate})
                 continue
-            issues = _specs.errors(_specs.validate(net, fmt, v.caption, media, link=link))
+            caption = _ai_label.apply(v.caption, bprof)          # opt-in visible label (Art. 50(4))
+            issues = _specs.errors(_specs.validate(net, fmt, caption, media, link=link))
             if issues:
                 skipped.append({"variant": i, "network": net, "destination": c.get("id"),
                                 "reason": issues[0].get("code") or "invalid_post", "message": issues[0]["message"]})
                 continue
-            pairs.append({"i": i, "cid": c["id"], "conn": c, "net": net, "caption": v.caption, "link": link,
+            pairs.append({"i": i, "cid": c["id"], "conn": c, "net": net, "caption": caption, "link": link,
                           "media": [m.to_dict() for m in media], "fmt": _specs.resolve_format(net, fmt, media)})
     if not pairs:
         raise HTTPException(422, {"detail": "none of the variants can be posted to the connected accounts"
@@ -1174,6 +1179,18 @@ def publish_run_due(request: Request, _u=Depends(optional_user)):
         out["connections_checked"] = check_stale_connections()
     except Exception as e:
         _log.warning("connection health check failed: %s", type(e).__name__)
+    try:                    # unconfirmed withdrawal statements whose link expired -> operator
+        from .. import withdrawal
+
+        out["withdrawals_expired"] = withdrawal.sweep_expired_requests()
+    except Exception as e:
+        _log.warning("withdrawal sweep failed: %s", type(e).__name__)
+    try:                    # order confirmations the email provider refused earlier
+        from ..payments import stripe_billing
+
+        out["order_mails_resent"] = stripe_billing.retry_order_confirmations()
+    except Exception as e:
+        _log.warning("order confirmation retry failed: %s", type(e).__name__)
     return out
 
 
@@ -1287,23 +1304,4 @@ def meta_data_deletion_status(code: str = "", _u=Depends(optional_user)):
         + html.escape(msg) + "</p><p><a href='/privacy'>Privacy policy</a></p></body></html>",
         headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
-
-# --------------------------------------------------------------------------- #
-# Legal pages
-# --------------------------------------------------------------------------- #
-def _legal(name: str) -> HTMLResponse:
-    try:
-        body = (_HERE / name).read_text(encoding="utf-8")
-    except Exception:
-        body = "<h1>AdPilot</h1><p>Page missing.</p>"
-    return HTMLResponse(body, headers={"Cache-Control": "public, max-age=3600"})
-
-
-@router.get("/privacy", response_class=HTMLResponse)
-def privacy_page(_u=Depends(optional_user)):
-    return _legal("privacy.html")
-
-
-@router.get("/terms", response_class=HTMLResponse)
-def terms_page(_u=Depends(optional_user)):
-    return _legal("terms.html")
+# The legal pages (/privacy, /terms, /legal, ...) live in routes_public.py.

@@ -181,11 +181,14 @@ def mcp_server():
                                   landing_url: Optional[str] = None) -> dict:
         return await _run(svc.create_campaign_kit, brand, objective, n_variants, None, language, focus, landing_url)
 
-    @srv.tool(description="Status and result of a job started by create_campaign_kit.")
+    @srv.tool(description="Status and result of a job started by create_campaign_kit. Each variant carries a "
+                          "machine-readable 'provenance' record (ai_generated, digitalSourceType, generator, "
+                          "created) marking generated copy and pictures (EU AI Act Art. 50(2)).")
     async def get_job(job_id: str) -> dict:
         return await _run(svc.get_job, job_id)
 
-    @srv.tool(description="Recent generated creatives (copy + image URLs), optionally for one brand.")
+    @srv.tool(description="Recent generated creatives (copy + image URLs), optionally for one brand, each with "
+                          "its machine-readable 'provenance' record (EU AI Act Art. 50(2)).")
     async def list_creatives(brand: Optional[str] = None, limit: int = 12) -> dict:
         return {"creatives": await _run(svc.list_creatives, brand, limit)}
 

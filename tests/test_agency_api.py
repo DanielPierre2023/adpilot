@@ -146,9 +146,14 @@ def test_rest_campaign_kit_job_approval_and_post(env, monkeypatch):
     done = c.get(f"/api/v1/jobs/{job['id']}", headers=_auth(key)).json()
     assert done["status"] == "succeeded", done
     assert done["result"]["variants"][0]["headline"]
+    # EU AI Act Art. 50(2): every variant carries its machine-readable provenance record
+    prov = done["result"]["variants"][0]["provenance"]
+    assert prov["generator"] == "AdPilot" and prov["content"] == "creative"
+    assert set(prov) >= {"ai_generated", "digitalSourceType", "created", "text", "media"}
     assert c.get("/api/v1/jobs/jdeadbeef00000000000000000", headers=_auth(key)).status_code == 404
     cr = c.get("/api/v1/creatives", headers=_auth(key), params={"brand": "acme"}).json()["creatives"]
     assert cr and cr[0]["brand"] == "acme"
+    assert cr[0]["provenance"]["generator"] == "AdPilot"            # the REST/MCP creatives carry it too
     # approval request with an owned image + a signed review link
     img = owner.post("/media/upload", json={"image": "data:image/png;base64," + base64.b64encode(PNG).decode()}).json()
     r = c.post("/api/v1/approvals", headers=_auth(key),

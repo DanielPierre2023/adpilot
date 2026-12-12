@@ -131,8 +131,12 @@ def test_the_public_surface_is_the_reviewed_list():
         "/publish/run-due", "/m/", "/jobs/run", "/static/", "/app/extensions.js",
         "/billing/webhook", "/plans",
         "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status",
-        "/privacy", "/terms",
+        # public site legal pages (routes_public.py; adpilot/public_site.py LEGAL_PATHS)
+        "/privacy", "/terms", "/legal", "/cookies", "/accessibility", "/withdraw", "/report",
+        "/withdraw/verify",   # the emailed single-use confirmation link (signed, adpilot/withdrawal.py)
         "/review", "/review/api/", "/api/v1/", "/mcp",
+        # crawler files (routes_seo.py): static text built from public_site.PAGES
+        "/robots.txt", "/sitemap.xml",
         # ops: account lifecycle steps that run before a session exists, cron, probe
         "/auth/consent", "/auth/invite/accept", "/auth/invite/preview",
         "/auth/password/forgot", "/auth/password/reset", "/ops/maintenance/run", "/ops/readyz",

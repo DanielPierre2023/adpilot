@@ -222,6 +222,11 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
                 credits_reserved=out["credits_reserved"], quality=out["quality"], byo=out["byo"],
                 shots_to_generate=out["shots_to_generate"],
                 mode="motion graphic" if req.quality == "motion" else "ai video")
+    # EU AI Act Art. 50(2): the script/storyboard text carries a machine-readable record;
+    # the rendered MP4 is marked in the file itself (video/pipeline.py)
+    from ..shield import provenance
+
+    spec["provenance"] = provenance.record("text", ai_generated=spec.get("source") == "llm")
     return JSONResponse(spec, status_code=202)
 
 

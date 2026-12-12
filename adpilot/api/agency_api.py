@@ -256,7 +256,9 @@ def _register_job() -> None:
             x = v.ad_copy.extra or {}
             variants.append({"id": v.id, "headline": v.ad_copy.headline, "primary_text": v.ad_copy.primary_text,
                              "cta": v.ad_copy.cta, "angle": v.ad_copy.angle,
-                             "image_id": x.get("image_id"), "image_url": x.get("image_url")})
+                             "image_id": x.get("image_id"), "image_url": x.get("image_url"),
+                             # EU AI Act Art. 50(2): machine-readable marking of the copy
+                             "provenance": x.get("provenance")})
         return {"brand": adset.brand, "created_at": adset.created_at.isoformat(), "variants": variants[:12]}
 
 

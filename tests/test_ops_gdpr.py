@@ -93,6 +93,8 @@ def test_export_zip_contains_data_and_media_but_no_secrets(app):
     names = set(z.namelist())
     assert {"data.json", "README.txt", f"media/{mid}.png"} <= names
     assert z.read(f"media/{mid}.png") == PNG
+    readme = z.read("README.txt").decode()
+    assert "AI-generated content" in readme and "provenance" in readme and "digitalSourceType" in readme
     raw = z.read("data.json").decode()
     data = json.loads(raw)
     assert data["workspace"]["id"] == aid

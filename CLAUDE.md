@@ -42,7 +42,7 @@ Attribution + licenses: `.claude/licenses/` and `.claude/THIRD_PARTY_NOTICES.md`
 ## Engineering standards (non-negotiable)
 
 **Verify, never suppose.** Don't say something works until you've run it and confirmed.
-`python -m pytest -q` must be green before shipping (currently 1457 tests). For anything
+`python -m pytest -q` must be green before shipping (currently 1990 tests). For anything
 user-visible, verify LIVE on the deployed app (`python scripts/live_check.py <origin>`
 and the real endpoint; there is no public `/openapi.json`) — not from a cached GitHub
 listing. Browser check of every Studio view: `scripts/ui_smoke.py`. Deploy status is confirmed by the running service,

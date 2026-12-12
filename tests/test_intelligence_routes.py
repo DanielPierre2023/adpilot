@@ -421,3 +421,37 @@ def test_brand_memory_reaches_the_llm_in_generate_and_autopilot(app_env):
                                           "want_images": False})
     assert r.status_code == 200, r.text
     assert fake.calls and all("Warm and direct." in c["system"] for c in fake.calls)
+
+
+def test_expand_beat_and_autopilot_outputs_carry_ai_provenance(app_env, monkeypatch):
+    """EU AI Act Art. 50(2): every generated text the API returns has a machine-readable record."""
+    _, a, _, _ = app_env
+    r = a.post("/expand/acme", json={"markets": ["DE"], "base": {"headline": "Run further"}})
+    v = r.json()["variants"][0]
+    assert v["source"] == "llm" and v["provenance"]["ai_generated"] is True
+    assert v["provenance"]["digitalSourceType"] == "trainedAlgorithmicMedia" and v["provenance"]["content"] == "text"
+    from adpilot.radar import ad_library as al
+
+    a.put("/memory/acme", json={"competitors": [{"name": "Rival", "page_id": "42"}]})
+    monkeypatch.setattr(al, "configured", lambda: True)
+    monkeypatch.setattr(al, "search", lambda **kw: {"after": None, "ads": [al._norm({
+        "id": "777", "page_id": "42", "page_name": "Rival", "ad_creative_link_titles": ["Save 30%"]})]})
+    assert a.post("/radar/acme/scan", json={"countries": ["DE"], "include_sites": False}).status_code == 200
+    beat = a.post("/radar/acme/beat", json={"ad_id": "777"}).json()
+    assert beat["provenance"]["ai_generated"] is True and beat["counter"]["provenance"] == beat["provenance"]
+    launch = a.post("/autopilot/launch", json={"brand": "acme", "platforms": ["meta"], "n_variants": 1,
+                                               "want_images": False})
+    assert launch.status_code == 200, launch.text
+    for c in launch.json()["campaigns"]:
+        # the fake LLM refuses the copy task, so the copy is the offline template: recorded, not claimed as AI
+        assert c["provenance"]["generator"] == "AdPilot" and c["provenance"]["text"]["ai_generated"] is False
+        assert c["provenance"]["media"]["ai_generated"] is False
+
+
+def test_heuristic_counter_concept_is_not_claimed_as_ai(app_env, monkeypatch):
+    from adpilot.radar import angles
+    from adpilot.shield import provenance
+
+    c = angles.counter_concept({"angle": "offer"}, brand_name="Acme", router=None)
+    assert c["source"] == "heuristic"
+    assert provenance.record("text", ai_generated=c["source"] == "llm")["ai_generated"] is False

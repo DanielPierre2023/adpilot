@@ -759,7 +759,7 @@ def test_privacy_and_terms_pages_are_public(env):
     for path in ("/privacy", "/terms"):
         r = anon.get(path)
         assert r.status_code == 200 and "ADD Individual Solutions Ltd" in r.text
-        assert "LEGAL REVIEW" in r.text
+        assert "pending legal review by counsel" in r.text           # the visible draft note
     assert "/meta/data-deletion" in anon.get("/privacy").text
 
 

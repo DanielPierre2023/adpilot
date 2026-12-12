@@ -32,7 +32,10 @@ def test_plans_endpoint(monkeypatch, tmp_path):
     js = c.get("/plans").json()
     plans = {p["plan"]: p for p in js["plans"]}
     assert plans["free"]["price_net_eur"] == 0.0 and plans["free"]["video"] is False
-    assert all("price_gross_eur" not in p for p in plans.values())   # Stripe Tax computes VAT
+    # gross is a display estimate for the visitor's country (consumers see VAT-inclusive
+    # totals); checkout still sends net prices and Stripe Tax computes the final VAT
+    assert plans["creator"]["price_gross_eur"] == round(plans["creator"]["price_net_eur"] * 1.19, 2)
+    assert js["vat"]["country"] == "CY" and js["vat"]["rate"] == "19"   # display text, as on the landing
     assert plans["free"]["credits"] == 10 and plans["free"]["publishes"] == 3
     assert plans["creator"]["credits"] == 150 and plans["agency"]["publishes"] == 400
     assert "owner" not in plans

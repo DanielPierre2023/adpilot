@@ -372,10 +372,19 @@ def _reveal_key(account: Optional[dict], provider: str, value) -> Optional[str]:
         return None
 
 
+# The only vendors a customer may bring a key for: OpenAI and Gemini ("google") for
+# pictures, ElevenLabs for voice-over, fal.ai for video. Keys stored under any other
+# name (runway, kling, seedance, flux, veo, ... from before this list) are inert: never
+# read for generation and never exported as env overrides.
+BYO_PROVIDERS = frozenset({"openai", "google", "elevenlabs", "fal"})
+
+
 def key_for(account: Optional[dict], provider: str) -> Optional[str]:
     if not account:
         return None
     p = (provider or "").lower()
+    if p not in BYO_PROVIDERS:
+        return None
     return _reveal_key(account, p, _keys(account).get(p))
 
 
@@ -424,6 +433,8 @@ PROVIDER_ENV = {
 def env_key_overrides(account: Optional[dict]) -> dict:
     out: dict = {}
     for provider, stored in _keys(account).items():
+        if (provider or "").lower() not in BYO_PROVIDERS:
+            continue                                  # a legacy key of a vendor no longer offered
         value = _reveal_key(account, provider, stored) if stored else None
         if not value:
             continue

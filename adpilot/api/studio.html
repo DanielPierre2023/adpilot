@@ -62,6 +62,11 @@
   .langrow select option{color:#101423}
   .linkbtn{display:flex;align-items:center;gap:9px;color:var(--side-muted);font-size:13px;cursor:pointer;background:none;border:0;padding:8px 10px;border-radius:8px;width:100%;text-align:left}
   .linkbtn:hover{color:#fff}
+  .legalrow{display:flex;flex-wrap:wrap;gap:2px 12px;padding:4px 10px 8px;font-family:var(--fm);font-size:11px;letter-spacing:.02em}
+  .legalrow a{color:var(--side-muted);text-decoration:none;padding:2px 0}
+  .legalrow a:hover,.legalrow a:focus-visible{color:#fff;text-decoration:underline}
+  .morelegal{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-family:var(--fm);font-size:12px}
+  .morelegal a{color:var(--accent2,var(--accent));text-decoration:underline;min-height:32px;display:inline-flex;align-items:center}
   .me{display:flex;align-items:center;gap:10px;padding:10px 10px 0}
   .me .av{width:28px;height:28px;border-radius:50%;background:#374151;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none}
   .me .nm{font-size:13px;font-weight:500;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -259,7 +264,7 @@
   .lockbar svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;flex:none}
   .owner-only.locked>h2{opacity:.55}
   .owner-only.locked input,.owner-only.locked select,.owner-only.locked textarea,.owner-only.locked button{pointer-events:none;opacity:.5}
-  .tablewrap{overflow-x:auto}
+  .tablewrap{overflow-x:auto;position:relative}  /* containing block: an absolutely positioned child (the .sr-only header text) is clipped by the scroller instead of widening the page (a phone then zoomed the whole view out) */
   .memtab{width:100%;border-collapse:collapse;margin-top:4px;min-width:560px}
   .memtab th{text-align:left;font-size:11px;color:var(--muted);font-weight:600;padding:0 8px 8px;white-space:nowrap}
   .memtab td{padding:9px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:middle}
@@ -383,6 +388,8 @@
   .slot .why{max-width:240px;line-height:1.4}
   .slot.failed .why{color:var(--bad)}
   .kit-sec{margin-bottom:0}
+  .kit-check{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;cursor:pointer;min-height:44px;padding:6px 0}
+  .kit-check input{margin-top:2px;width:18px;height:18px;flex:none;accent-color:var(--accent)}
   .kit-grid>div{display:flex;flex-direction:column;gap:18px;min-width:0}
   .kit-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:4px}
   .dlg-msg{font-size:14px;line-height:1.5;color:var(--ink);margin:6px 0 4px}
@@ -396,7 +403,7 @@
   @media (max-width:900px){
     body{flex-direction:column}
     .side{position:fixed;left:0;right:0;bottom:0;width:auto;height:calc(var(--tab-h) + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);flex-direction:row;align-items:stretch;border-top:1px solid rgba(255,255,255,.08)}
-    .side .brandmark,.side .spacer,.side .switcher,.side .langrow,.side .linkbtn,.side .me{display:none}
+    .side .brandmark,.side .spacer,.side .switcher,.side .langrow,.side .linkbtn,.side .legalrow,.side .me{display:none}
     /* bottom tab bar: the first tabs plus "More" (layoutNav); every label wraps to at
        most two lines instead of being clipped; each tab is a >= 44px touch target */
     .nav{flex-direction:row;margin:0;gap:0;overflow:hidden;flex:1}
@@ -470,6 +477,7 @@
     </button>
     <div class="langrow"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="stroke:var(--side-muted)"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><label for="uiLang" class="sr-only" data-i18n="lang.label">Language</label><select id="uiLang" data-change="setLocale"></select></div>
     <button type="button" class="linkbtn" data-act="openBug"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="8" width="10" height="11" rx="5"/><path d="M12 8V5M7 12H4M20 12h-3M7 16l-3 2M17 16l3 2"/></svg><span data-i18n="bug.link">Report a problem</span></button>
+    <nav class="legalrow" data-i18n-aria="legal.nav" aria-label="Legal"><a href="/terms" data-legal="terms" target="_blank" rel="noopener" data-i18n="legal.terms">Terms</a><a href="/privacy" data-legal="privacy" target="_blank" rel="noopener" data-i18n="legal.privacy">Privacy</a><a href="/legal" data-legal="legal" target="_blank" rel="noopener" data-i18n="legal.notice">Legal notice</a></nav>
     <div class="me" id="meRow">
       <div class="av" id="meAv" aria-hidden="true">?</div>
       <div style="flex:1;min-width:0"><div class="nm" id="meName">—</div><div class="role" id="meRole"></div></div>
@@ -497,7 +505,7 @@
         </div>
         <div class="panel" id="onboard" style="display:none">
           <h2 data-i18n="ob.title">Get your first ads live</h2>
-          <p class="sub" data-i18n="ob.sub">Four steps. Most people finish in under five minutes.</p>
+          <p class="sub" data-i18n="ob.sub">Four steps to your first published ads.</p>
           <div class="checklist" id="obList"></div>
         </div>
         <div class="stats" id="dashStats"></div>
@@ -602,7 +610,7 @@
         </div>
         <div class="panel">
           <h2 data-i18n="set.plan">Plan &amp; credits</h2>
-          <p class="sub" data-i18n="set.planSub">Your plan includes credits for generation and a number of publishes. When credits run out, AdPilot keeps making copy and free branded graphics; you are never billed for overage.</p>
+          <p class="sub" data-i18n="set.planSub">Your plan includes credits for generation and a number of publishes. When credits run out, AdPilot keeps making copy and free branded graphics. Overage is billed only if it is switched on under Billing, up to the monthly cap set there.</p>
           <div id="acctUsage" class="sub"></div>
           <div id="usagePanel" class="usage" aria-live="polite"></div>
           <div class="owner-only row" data-perm="tokens.add" style="margin-top:12px">
@@ -629,10 +637,6 @@
           </div>
           <div id="bizOut" class="sub"></div>
         </div>
-        <div class="panel owner-only" data-perm="members.manage" id="legacyConn">
-          <h2 data-i18n="set.social">Social accounts</h2>
-          <p class="sub" data-i18n="set.socialSub">Connect the pages and profiles AdPilot publishes to.</p>
-          <div id="connBody" class="sub"></div>
         </div>
       </div>
     </section>
@@ -731,6 +735,7 @@
         <a class="btn ghost" id="moreAdmin" href="/admin" style="display:none" data-i18n="nav.admin">Admin console</a>
         <button type="button" class="btn danger" data-act="logout" data-i18n="auth.signOut">Sign out</button>
       </div>
+      <nav class="morelegal" data-i18n-aria="legal.nav" aria-label="Legal"><a href="/terms" data-legal="terms" target="_blank" rel="noopener" data-i18n="legal.terms">Terms</a><a href="/privacy" data-legal="privacy" target="_blank" rel="noopener" data-i18n="legal.privacy">Privacy</a><a href="/legal" data-legal="legal" target="_blank" rel="noopener" data-i18n="legal.notice">Legal notice</a></nav>
     </div>
   </div>
 
@@ -847,14 +852,15 @@ en:{
 'dash.recent':'Recent campaigns','dash.recentSub':'Open one to view, edit or publish its creatives again.',
 'dash.brands':'Brands','dash.inStudio':'in your studio','dash.creditsLeft':'Credits left','dash.creditsUsed':'Credits used','dash.unlimited':'unlimited plan',
 'dash.used':'{n} used','dash.usedPct':'{pct}% of credits used','status.active':'active','status.trial':'trial','status.trialing':'trial','status.past_due':'payment overdue','status.blocked':'blocked','status.canceled':'cancelled',
+'dash.planFree':'Free','legal.nav':'Legal','legal.terms':'Terms','legal.privacy':'Privacy','legal.notice':'Legal notice','kit.aiLabel':'AI label on posts','kit.aiLabelOn':'Add a visible “AI-generated” label to every caption published for this brand','kit.aiLabelText':'Label text (optional)','kit.aiLabelPh':'e.g. AI-generated','kit.aiLabelHint':'AdPilot always marks AI pictures and videos as AI-generated in their file data, sets each network’s own AI flag where it has one, and adds a provenance record to API responses and exports. A visible label is your decision as the publisher. Under the EU AI Act (Art. 50(4)) you must disclose deep fakes (realistic images, video or audio of people, places or events that did not happen) and AI text published to inform the public on matters of public interest, unless a person reviewed it and takes editorial responsibility. Off by default: captions are not changed while it is off. Left empty, the label is in the brand’s first language (up to 60 characters).',
 'dash.plan':'Plan','dash.keys':'Your keys','dash.keysSub':'own engine keys added',
 'dash.noCampaigns':'No campaigns yet. Paste your website in Create to make your first one.','dash.recentFail':'Could not load recent campaigns.',
 'dash.variants.one':'{n} variant','dash.variants.other':'{n} variants','dash.brandGone':'That brand was removed. Add it again to open its campaigns.',
 'dash.noSaved':'No saved creatives found for this campaign.','dash.reopenFail':'Could not reopen this campaign.',
-'ob.title':'Get your first ads live','ob.sub':'Four steps. Most people finish in under five minutes.','ob.done':'done',
+'ob.title':'Get your first ads live','ob.sub':'Four steps to your first published ads.','ob.done':'done',
 'ob.brand':'Add your brand','ob.brandSub':'Paste your website. AdPilot reads your colours, logo and voice.',
 'ob.campaign':'Create your first campaign','ob.campaignSub':'One click writes and designs ads in your language.',
-'ob.connect':'Connect a social account','ob.connectSub':'Link Facebook, Instagram or LinkedIn to publish directly.',
+'ob.connect':'Connect a social account','ob.connectSub':'Link Facebook, Instagram, LinkedIn, TikTok or another network to publish directly.',
 'ob.kit':'Check your brand kit','ob.kitSub':'Add your logo and colours so every ad looks like you.',
 'qc.kicker':'Two clicks to live ads','qc.title':'Paste your website. Get ready-to-post ads.',
 'qc.lede':'AdPilot reads your site, saves your brand kit, and writes and designs a campaign in your language. Review anything you like, then publish everything at once.',
@@ -926,7 +932,7 @@ en:{
 'kit.deleted':'Brand deleted','kit.reset':'Undo changes','kit.save':'Save brand kit','kit.saved':'Brand kit saved','kit.nameRequired':'A name is required.',
 'kit.badColor':'{role} is not a valid colour. Use a hex code like #0E7D9C.','kit.badUrl':'The landing page must start with https://',
 'set.team':'Team','set.teamSub':'Invite teammates and choose exactly what each one can do. Team seats start on the Business plan.',
-'set.plan':'Plan and credits','set.planSub':'Your plan includes credits for AI pictures and video and a number of publishes. When credits run out, AdPilot keeps making copy and free branded graphics; you are never billed for overage.',
+'set.plan':'Plan and credits','set.planSub':'Your plan includes credits for AI pictures and video and a number of publishes. When credits run out, AdPilot keeps making copy and free branded graphics. Overage is billed only if it is switched on under Billing, up to the monthly cap set there.',
 'btn.addCredits':'Add credits','set.engines':'Engines and your own keys',
 'set.enginesSub':'Pick the engine for pictures and video. On plans with your-own-key (BYO) support you can paste your own keys: pictures run on your OpenAI or Gemini key, voice-over on your ElevenLabs key and video on your fal.ai key, instead of using credits.',
 'set.image':'Pictures','set.video':'Video','set.byoNote':'Your own keys still run within your plan’s limits: BYO is available on paid plans, and each plan caps how much BYO generation it allows per month.',
@@ -936,7 +942,6 @@ en:{
 'set.biz':'Business details for platform apps','set.bizSub':'What Meta, TikTok and LinkedIn ask for to register and verify your brand: company name, address, contact, VAT and policy pages. AdPilot reads them from the brand’s website.',
 'btn.pullWebsite':'Pull from website','set.currentBrand':'Brand: {brand}','set.noBrand':'Pick or add a brand first.',
 'set.bizReading':'Reading {site}…','set.bizSaved':'Business details saved','set.bizNone':'No details yet for {brand}. Press “Pull from website”.',
-'set.social':'Social accounts','set.socialSub':'Connect the pages and profiles AdPilot publishes to.',
 'set.ownerOnly':'Only the account owner can change this. Ask your owner to grant you access.',
 'biz.legal':'Legal name','biz.email':'Email','biz.phone':'Phone','biz.address':'Address','biz.vat':'VAT / registration',
 'biz.privacy':'Privacy policy','biz.terms':'Terms','biz.cookies':'Cookie policy','biz.imprint':'Imprint','biz.contact':'Contact page',
@@ -952,14 +957,10 @@ en:{
 'team.removed':'Removed','team.loadFail':'Could not load the team.',
 'perm.campaigns.manage':'Create and edit campaigns','perm.campaigns.view':'View campaigns','perm.tokens.add':'Buy credits','perm.billing.plan':'Change plan','perm.members.manage':'Manage the team','perm.keys.manage':'Manage API keys and engines','perm.ads.spend':'Launch paid ads','perm.clients.manage':'Manage clients and approvals',
 'role.owner':'Owner','role.editor':'Editor','role.viewer':'Viewer','role.admin':'Platform admin','role.member':'Member',
-'conn.connected':'connected','conn.notConnected':'not connected','conn.token':'Access token','conn.tokenReplace':'Token stored: paste a new one to replace',
-'conn.update':'Update','conn.connect':'Connect','conn.disconnect':'Disconnect','conn.loadFail':'Could not load connections.',
-'conn.fbOneClick':'Connect your Page and Instagram in one click; no token to paste.','conn.fbConnect':'Connect with Facebook',
+'conn.token':'Access token',
+'conn.connect':'Connect',
 'conn.advanced':'Advanced: paste a token instead','conn.idFirst':'Enter the ID first.','conn.saved':'Saved',
-'conn.disconnectConfirm':'Disconnect {name}? AdPilot stops publishing there until you reconnect.','conn.disconnected':'Disconnected',
 'conn.pageId':'Facebook Page ID','conn.pageHint':'The numeric Page ID','conn.igId':'Instagram business account ID','conn.igHint':'Linked to the Page',
-'conn.linkedinId':'Organisation URN','conn.linkedinHint':'e.g. urn:li:organization:12345678','conn.tiktokId':'Advertiser or account ID','conn.xId':'Account ID',
-'fb.notReady':'One-click Facebook login is not switched on yet. You can paste a Page token under “Advanced” below.',
 'fb.connected':'Facebook connected','fb.denied':'Facebook connection was cancelled','fb.badstate':'The Facebook login expired. Please try again.',
 'fb.error':'Facebook connection failed. Check the app settings and redirect address.','fb.other':'Facebook connection did not complete.',
 'bug.title':'Report a problem','bug.sub':'Tell us what went wrong. It goes straight to the AdPilot team.','bug.what':'What happened?',
@@ -1044,14 +1045,15 @@ ro:{
 'dash.recent':'Campanii recente','dash.recentSub':'Deschide una ca să vezi, să editezi sau să publici din nou reclamele.',
 'dash.brands':'Branduri','dash.inStudio':'în studioul tău','dash.creditsLeft':'Credite rămase','dash.creditsUsed':'Credite folosite','dash.unlimited':'plan nelimitat',
 'dash.used':'{n} folosite','dash.usedPct':'{pct}% din credite folosite','status.active':'activ','status.trial':'perioadă de probă','status.trialing':'perioadă de probă','status.past_due':'plată restantă','status.blocked':'blocat','status.canceled':'anulat',
+'dash.planFree':'Gratuit','legal.nav':'Juridic','legal.terms':'Termeni și condiții','legal.privacy':'Confidențialitate','legal.notice':'Informații legale','kit.aiLabel':'Eticheta AI pe postări','kit.aiLabelOn':'Adaugă eticheta vizibilă „Generat cu AI” la fiecare text publicat pentru acest brand','kit.aiLabelText':'Textul etichetei (opțional)','kit.aiLabelPh':'ex. Generat cu AI','kit.aiLabelHint':'AdPilot marchează mereu imaginile și videoclipurile AI ca generate cu AI în datele fișierului, activează indicatorul AI al fiecărei rețele acolo unde există și adaugă o înregistrare de proveniență în răspunsurile API și în exporturi. O etichetă vizibilă este decizia ta ca publicator. Conform Regulamentului UE privind IA (art. 50 alin. (4)), trebuie să dezvălui deepfake-urile (imagini, video sau audio realiste cu persoane, locuri sau evenimente care nu au avut loc) și textele generate cu AI publicate pentru a informa publicul despre chestiuni de interes public, cu excepția cazului în care o persoană le-a verificat și își asumă responsabilitatea editorială. Dezactivată implicit: textele nu se schimbă cât timp e dezactivată. Dacă lași câmpul gol, eticheta apare în prima limbă a brandului (maximum 60 de caractere).',
 'dash.plan':'Plan','dash.keys':'Cheile tale','dash.keysSub':'chei proprii adăugate',
 'dash.noCampaigns':'Nicio campanie încă. Lipește adresa site-ului în Creează ca să o faci pe prima.','dash.recentFail':'Campaniile recente nu au putut fi încărcate.',
 'dash.variants.one':'{n} variantă','dash.variants.few':'{n} variante','dash.variants.other':'{n} de variante','dash.brandGone':'Brandul a fost șters. Adaugă-l din nou ca să-i deschizi campaniile.',
 'dash.noSaved':'Nu am găsit reclame salvate pentru această campanie.','dash.reopenFail':'Campania nu a putut fi redeschisă.',
-'ob.title':'Primele tale reclame, live','ob.sub':'Patru pași. Majoritatea termină în mai puțin de cinci minute.','ob.done':'gata',
+'ob.title':'Primele tale reclame, live','ob.sub':'Patru pași până la primele reclame publicate.','ob.done':'gata',
 'ob.brand':'Adaugă brandul','ob.brandSub':'Lipește adresa site-ului. AdPilot îți citește culorile, logoul și tonul.',
 'ob.campaign':'Creează prima campanie','ob.campaignSub':'Un clic scrie și designează reclame în limba ta.',
-'ob.connect':'Conectează un cont social','ob.connectSub':'Leagă Facebook, Instagram sau LinkedIn ca să publici direct.',
+'ob.connect':'Conectează un cont social','ob.connectSub':'Leagă Facebook, Instagram, LinkedIn, TikTok sau altă rețea ca să publici direct.',
 'ob.kit':'Verifică kitul de brand','ob.kitSub':'Adaugă logoul și culorile ca fiecare reclamă să arate ca tine.',
 'qc.kicker':'Două clicuri până la reclame live','qc.title':'Lipește site-ul. Primești reclame gata de postat.',
 'qc.lede':'AdPilot îți citește site-ul, salvează kitul de brand și scrie și designează o campanie în limba ta. Verifici ce vrei, apoi publici totul deodată.',
@@ -1124,7 +1126,7 @@ ro:{
 'kit.deleted':'Brand șters','kit.reset':'Anulează modificările','kit.save':'Salvează kitul de brand','kit.saved':'Kitul de brand a fost salvat','kit.nameRequired':'Numele este obligatoriu.',
 'kit.badColor':'{role} nu este o culoare validă. Folosește un cod hex precum #0E7D9C.','kit.badUrl':'Pagina de destinație trebuie să înceapă cu https://',
 'set.team':'Echipă','set.teamSub':'Invită colegi și alege exact ce poate face fiecare. Locurile de echipă încep de la planul Business.',
-'set.plan':'Plan și credite','set.planSub':'Planul tău include credite pentru imagini și video AI și un număr de publicări. Când se termină creditele, AdPilot continuă cu texte și grafică de brand gratuite; nu plătești niciodată în plus.',
+'set.plan':'Plan și credite','set.planSub':'Planul tău include credite pentru imagini și video AI și un număr de publicări. Când se termină creditele, AdPilot continuă cu texte și grafică de brand gratuite. Plătești depășiri doar dacă le activezi în Facturare, până la plafonul lunar setat acolo.',
 'btn.addCredits':'Adaugă credite','set.engines':'Motoare și cheile tale',
 'set.enginesSub':'Alege motorul pentru imagini și video. Pe planurile cu suport pentru chei proprii (BYO) poți lipi cheile tale: imaginile rulează pe cheia ta OpenAI sau Gemini, vocea pe cheia ElevenLabs și videoclipurile pe cheia ta fal.ai, în loc să consume credite.',
 'set.image':'Imagini','set.video':'Video','set.byoNote':'Cheile tale rulează tot în limitele planului: BYO e disponibil pe planurile plătite, iar fiecare plan limitează câtă generare BYO permite pe lună.',
@@ -1134,7 +1136,6 @@ ro:{
 'set.biz':'Detalii de firmă pentru aplicațiile platformelor','set.bizSub':'Ce cer Meta, TikTok și LinkedIn ca să-ți înregistreze și verifice brandul: numele firmei, adresa, contactul, CUI și paginile de politici. AdPilot le citește de pe site-ul brandului.',
 'btn.pullWebsite':'Preia de pe site','set.currentBrand':'Brand: {brand}','set.noBrand':'Alege sau adaugă mai întâi un brand.',
 'set.bizReading':'Citim {site}…','set.bizSaved':'Detaliile firmei au fost salvate','set.bizNone':'Încă nu avem detalii pentru {brand}. Apasă „Preia de pe site”.',
-'set.social':'Conturi sociale','set.socialSub':'Conectează paginile și profilurile pe care publică AdPilot.',
 'set.ownerOnly':'Doar proprietarul contului poate schimba asta. Cere-i acces.',
 'biz.legal':'Denumire legală','biz.email':'Email','biz.phone':'Telefon','biz.address':'Adresă','biz.vat':'CUI / Nr. înregistrare',
 'biz.privacy':'Politica de confidențialitate','biz.terms':'Termeni','biz.cookies':'Politica de cookie-uri','biz.imprint':'Date de identificare','biz.contact':'Pagina de contact',
@@ -1150,14 +1151,10 @@ ro:{
 'team.removed':'Eliminat','team.loadFail':'Echipa nu a putut fi încărcată.',
 'perm.campaigns.manage':'Creează și editează campanii','perm.campaigns.view':'Vede campaniile','perm.tokens.add':'Cumpără credite','perm.billing.plan':'Schimbă planul','perm.members.manage':'Gestionează echipa','perm.keys.manage':'Gestionează cheile API și motoarele','perm.ads.spend':'Lansează reclame plătite','perm.clients.manage':'Gestionează clienții și aprobările',
 'role.owner':'Proprietar','role.editor':'Editor','role.viewer':'Vizualizator','role.admin':'Administrator platformă','role.member':'Membru',
-'conn.connected':'conectat','conn.notConnected':'neconectat','conn.token':'Token de acces','conn.tokenReplace':'Token salvat: lipește altul ca să-l înlocuiești',
-'conn.update':'Actualizează','conn.connect':'Conectează','conn.disconnect':'Deconectează','conn.loadFail':'Conexiunile nu au putut fi încărcate.',
-'conn.fbOneClick':'Conectează Pagina și Instagramul cu un clic; fără token de lipit.','conn.fbConnect':'Conectează-te cu Facebook',
+'conn.token':'Token de acces',
+'conn.connect':'Conectează',
 'conn.advanced':'Avansat: lipește un token','conn.idFirst':'Introdu mai întâi ID-ul.','conn.saved':'Salvat',
-'conn.disconnectConfirm':'Deconectezi {name}? AdPilot nu mai publică acolo până te reconectezi.','conn.disconnected':'Deconectat',
 'conn.pageId':'ID-ul Paginii de Facebook','conn.pageHint':'ID-ul numeric al Paginii','conn.igId':'ID-ul contului Instagram business','conn.igHint':'Legat de Pagină',
-'conn.linkedinId':'URN-ul organizației','conn.linkedinHint':'ex. urn:li:organization:12345678','conn.tiktokId':'ID de advertiser sau de cont','conn.xId':'ID-ul contului',
-'fb.notReady':'Conectarea Facebook cu un clic nu este încă activă. Poți lipi un token de Pagină mai jos, la „Avansat”.',
 'fb.connected':'Facebook conectat','fb.denied':'Conectarea Facebook a fost anulată','fb.badstate':'Autentificarea Facebook a expirat. Încearcă din nou.',
 'fb.error':'Conectarea Facebook a eșuat. Verifică setările aplicației și adresa de redirecționare.','fb.other':'Conectarea Facebook nu s-a încheiat.',
 'bug.title':'Raportează o problemă','bug.sub':'Spune-ne ce n-a mers. Ajunge direct la echipa AdPilot.','bug.what':'Ce s-a întâmplat?',
@@ -1241,14 +1238,15 @@ el:{
 'dash.recent':'Πρόσφατες καμπάνιες','dash.recentSub':'Ανοίξτε μία για να δείτε, να επεξεργαστείτε ή να δημοσιεύσετε ξανά τις διαφημίσεις της.',
 'dash.brands':'Μάρκες','dash.inStudio':'στο στούντιό σας','dash.creditsLeft':'Υπόλοιπο μονάδων','dash.creditsUsed':'Μονάδες σε χρήση','dash.unlimited':'απεριόριστο πρόγραμμα',
 'dash.used':'{n} χρησιμοποιήθηκαν','dash.usedPct':'Χρησιμοποιήθηκε το {pct}% των μονάδων','status.active':'ενεργό','status.trial':'δοκιμαστική περίοδος','status.trialing':'δοκιμαστική περίοδος','status.past_due':'ληξιπρόθεσμη πληρωμή','status.blocked':'αποκλεισμένο','status.canceled':'ακυρωμένο',
+'dash.planFree':'Δωρεάν','legal.nav':'Νομικά','legal.terms':'Όροι χρήσης','legal.privacy':'Απόρρητο','legal.notice':'Νομικές πληροφορίες','kit.aiLabel':'Ένδειξη AI στις αναρτήσεις','kit.aiLabelOn':'Προσθήκη ορατής ένδειξης «Δημιουργήθηκε με τεχνητή νοημοσύνη» σε κάθε λεζάντα που δημοσιεύεται για αυτή τη μάρκα','kit.aiLabelText':'Κείμενο ένδειξης (προαιρετικό)','kit.aiLabelPh':'π.χ. Δημιουργήθηκε με τεχνητή νοημοσύνη','kit.aiLabelHint':'Το AdPilot επισημαίνει πάντα τις εικόνες και τα βίντεο AI ως παραγόμενα από τεχνητή νοημοσύνη στα δεδομένα του αρχείου, ενεργοποιεί την ένδειξη AI κάθε δικτύου όπου υπάρχει και προσθέτει εγγραφή προέλευσης στις απαντήσεις του API και στις εξαγωγές. Η ορατή ένδειξη είναι δική σας απόφαση ως εκδότη. Σύμφωνα με τον Κανονισμό της ΕΕ για την τεχνητή νοημοσύνη (άρθρο 50 παρ. 4), πρέπει να γνωστοποιείτε τα deepfakes (ρεαλιστικές εικόνες, βίντεο ή ήχο με πρόσωπα, τόπους ή γεγονότα που δεν συνέβησαν) και τα κείμενα AI που δημοσιεύονται για την ενημέρωση του κοινού σε θέματα δημοσίου συμφέροντος, εκτός αν ένα πρόσωπο τα έχει ελέγξει και φέρει τη συντακτική ευθύνη. Απενεργοποιημένη από προεπιλογή: οι λεζάντες δεν αλλάζουν όσο είναι απενεργοποιημένη. Αν το πεδίο μείνει κενό, η ένδειξη εμφανίζεται στην πρώτη γλώσσα της μάρκας (έως 60 χαρακτήρες).',
 'dash.plan':'Πρόγραμμα','dash.keys':'Τα κλειδιά σας','dash.keysSub':'δικά σας κλειδιά μηχανών',
 'dash.noCampaigns':'Καμία καμπάνια ακόμη. Επικολλήστε τον ιστότοπό σας στη Δημιουργία για να φτιάξετε την πρώτη.','dash.recentFail':'Δεν ήταν δυνατή η φόρτωση των πρόσφατων καμπανιών.',
 'dash.variants.one':'{n} παραλλαγή','dash.variants.other':'{n} παραλλαγές','dash.brandGone':'Η μάρκα αυτή αφαιρέθηκε. Προσθέστε την ξανά για να ανοίξετε τις καμπάνιες της.',
 'dash.noSaved':'Δεν βρέθηκαν αποθηκευμένες διαφημίσεις για αυτή την καμπάνια.','dash.reopenFail':'Δεν ήταν δυνατό να ανοίξει ξανά η καμπάνια.',
-'ob.title':'Βγάλτε online τις πρώτες σας διαφημίσεις','ob.sub':'Τέσσερα βήματα. Οι περισσότεροι τελειώνουν σε λιγότερο από πέντε λεπτά.','ob.done':'ολοκληρώθηκε',
+'ob.title':'Βγάλτε online τις πρώτες σας διαφημίσεις','ob.sub':'Τέσσερα βήματα μέχρι τις πρώτες δημοσιευμένες διαφημίσεις σας.','ob.done':'ολοκληρώθηκε',
 'ob.brand':'Προσθέστε τη μάρκα σας','ob.brandSub':'Επικολλήστε τον ιστότοπό σας. Το AdPilot διαβάζει χρώματα, λογότυπο και ύφος.',
 'ob.campaign':'Φτιάξτε την πρώτη καμπάνια','ob.campaignSub':'Με ένα κλικ γράφονται και σχεδιάζονται διαφημίσεις στη γλώσσα σας.',
-'ob.connect':'Συνδέστε έναν λογαριασμό κοινωνικού δικτύου','ob.connectSub':'Συνδέστε Facebook, Instagram ή LinkedIn για άμεση δημοσίευση.',
+'ob.connect':'Συνδέστε έναν λογαριασμό κοινωνικού δικτύου','ob.connectSub':'Συνδέστε Facebook, Instagram, LinkedIn, TikTok ή άλλο δίκτυο για άμεση δημοσίευση.',
 'ob.kit':'Ελέγξτε την ταυτότητα μάρκας','ob.kitSub':'Προσθέστε λογότυπο και χρώματα ώστε κάθε διαφήμιση να σας μοιάζει.',
 'qc.kicker':'Δύο κλικ ως τις διαφημίσεις','qc.title':'Επικολλήστε τον ιστότοπό σας. Πάρτε έτοιμες διαφημίσεις.',
 'qc.lede':'Το AdPilot διαβάζει τον ιστότοπό σας, αποθηκεύει την ταυτότητα της μάρκας και γράφει και σχεδιάζει μια καμπάνια στη γλώσσα σας. Ελέγχετε ό,τι θέλετε και δημοσιεύετε τα πάντα μαζί.',
@@ -1320,7 +1318,7 @@ el:{
 'kit.deleted':'Η μάρκα διαγράφηκε','kit.reset':'Αναίρεση αλλαγών','kit.save':'Αποθήκευση ταυτότητας','kit.saved':'Η ταυτότητα μάρκας αποθηκεύτηκε','kit.nameRequired':'Το όνομα είναι υποχρεωτικό.',
 'kit.badColor':'Το χρώμα «{role}» δεν είναι έγκυρο. Χρησιμοποιήστε κωδικό hex όπως #0E7D9C.','kit.badUrl':'Η σελίδα προορισμού πρέπει να ξεκινά με https://',
 'set.team':'Ομάδα','set.teamSub':'Προσκαλέστε συνεργάτες και ορίστε τι ακριβώς μπορεί να κάνει ο καθένας. Οι θέσεις ομάδας ξεκινούν από το πρόγραμμα Business.',
-'set.plan':'Πρόγραμμα και μονάδες','set.planSub':'Το πρόγραμμά σας περιλαμβάνει μονάδες για εικόνες και βίντεο AI και έναν αριθμό δημοσιεύσεων. Όταν τελειώσουν οι μονάδες, το AdPilot συνεχίζει με κείμενα και δωρεάν γραφικά μάρκας· δεν χρεώνεστε ποτέ επιπλέον.',
+'set.plan':'Πρόγραμμα και μονάδες','set.planSub':'Το πρόγραμμά σας περιλαμβάνει μονάδες για εικόνες και βίντεο AI και έναν αριθμό δημοσιεύσεων. Όταν τελειώσουν οι μονάδες, το AdPilot συνεχίζει με κείμενα και δωρεάν γραφικά μάρκας. Υπέρβαση χρεώνεται μόνο αν ενεργοποιηθεί στη Χρέωση, έως το μηνιαίο όριο που ορίζεται εκεί.',
 'btn.addCredits':'Προσθήκη μονάδων','set.engines':'Μηχανές και δικά σας κλειδιά',
 'set.enginesSub':'Επιλέξτε μηχανή για εικόνες και βίντεο. Σε προγράμματα με υποστήριξη δικών σας κλειδιών (BYO) μπορείτε να επικολλήσετε τα κλειδιά σας: οι εικόνες τρέχουν στο κλειδί OpenAI ή Gemini σας, η εκφώνηση στο κλειδί ElevenLabs και το βίντεο στο κλειδί fal.ai σας, αντί να καταναλώνουν μονάδες.',
 'set.image':'Εικόνες','set.video':'Βίντεο','set.byoNote':'Τα κλειδιά σας λειτουργούν πάντα εντός των ορίων του προγράμματος: το BYO διατίθεται στα επί πληρωμή προγράμματα και κάθε πρόγραμμα ορίζει πόση δημιουργία BYO επιτρέπει τον μήνα.',
@@ -1330,7 +1328,6 @@ el:{
 'set.biz':'Στοιχεία επιχείρησης για τις εφαρμογές πλατφορμών','set.bizSub':'Όσα ζητούν Meta, TikTok και LinkedIn για να καταχωρίσουν και να επαληθεύσουν τη μάρκα: επωνυμία, διεύθυνση, επικοινωνία, ΑΦΜ και σελίδες πολιτικών. Το AdPilot τα διαβάζει από τον ιστότοπο της μάρκας.',
 'btn.pullWebsite':'Άντληση από τον ιστότοπο','set.currentBrand':'Μάρκα: {brand}','set.noBrand':'Επιλέξτε ή προσθέστε πρώτα μια μάρκα.',
 'set.bizReading':'Διαβάζουμε το {site}…','set.bizSaved':'Τα στοιχεία επιχείρησης αποθηκεύτηκαν','set.bizNone':'Δεν υπάρχουν ακόμη στοιχεία για τη μάρκα {brand}. Πατήστε «Άντληση από τον ιστότοπο».',
-'set.social':'Λογαριασμοί κοινωνικών δικτύων','set.socialSub':'Συνδέστε τις σελίδες και τα προφίλ όπου δημοσιεύει το AdPilot.',
 'set.ownerOnly':'Μόνο ο κάτοχος του λογαριασμού μπορεί να το αλλάξει. Ζητήστε πρόσβαση από τον κάτοχο.',
 'biz.legal':'Επωνυμία','biz.email':'Email','biz.phone':'Τηλέφωνο','biz.address':'Διεύθυνση','biz.vat':'ΑΦΜ / αριθμός μητρώου',
 'biz.privacy':'Πολιτική απορρήτου','biz.terms':'Όροι χρήσης','biz.cookies':'Πολιτική cookies','biz.imprint':'Στοιχεία εταιρείας','biz.contact':'Σελίδα επικοινωνίας',
@@ -1346,14 +1343,10 @@ el:{
 'team.removed':'Αφαιρέθηκε','team.loadFail':'Δεν ήταν δυνατή η φόρτωση της ομάδας.',
 'perm.campaigns.manage':'Δημιουργία και επεξεργασία καμπανιών','perm.campaigns.view':'Προβολή καμπανιών','perm.tokens.add':'Αγορά μονάδων','perm.billing.plan':'Αλλαγή προγράμματος','perm.members.manage':'Διαχείριση ομάδας','perm.keys.manage':'Διαχείριση κλειδιών API και μηχανών','perm.ads.spend':'Εκκίνηση πληρωμένων διαφημίσεων','perm.clients.manage':'Διαχείριση πελατών και εγκρίσεων',
 'role.owner':'Κάτοχος','role.editor':'Συντάκτης','role.viewer':'Θεατής','role.admin':'Διαχειριστής πλατφόρμας','role.member':'Μέλος',
-'conn.connected':'συνδεδεμένο','conn.notConnected':'μη συνδεδεμένο','conn.token':'Token πρόσβασης','conn.tokenReplace':'Το token αποθηκεύτηκε: επικολλήστε νέο για αντικατάσταση',
-'conn.update':'Ενημέρωση','conn.connect':'Σύνδεση','conn.disconnect':'Αποσύνδεση','conn.loadFail':'Δεν ήταν δυνατή η φόρτωση των συνδέσεων.',
-'conn.fbOneClick':'Συνδέστε τη Σελίδα και το Instagram με ένα κλικ, χωρίς token.','conn.fbConnect':'Σύνδεση με Facebook',
+'conn.token':'Token πρόσβασης',
+'conn.connect':'Σύνδεση',
 'conn.advanced':'Για προχωρημένους: επικόλληση token','conn.idFirst':'Συμπληρώστε πρώτα το ID.','conn.saved':'Αποθηκεύτηκε',
-'conn.disconnectConfirm':'Αποσύνδεση από {name}; Το AdPilot σταματά να δημοσιεύει εκεί μέχρι να συνδεθείτε ξανά.','conn.disconnected':'Αποσυνδέθηκε',
 'conn.pageId':'ID Σελίδας Facebook','conn.pageHint':'Το αριθμητικό ID της Σελίδας','conn.igId':'ID επαγγελματικού λογαριασμού Instagram','conn.igHint':'Συνδεδεμένο με τη Σελίδα',
-'conn.linkedinId':'URN οργανισμού','conn.linkedinHint':'π.χ. urn:li:organization:12345678','conn.tiktokId':'ID διαφημιζόμενου ή λογαριασμού','conn.xId':'ID λογαριασμού',
-'fb.notReady':'Η σύνδεση Facebook με ένα κλικ δεν είναι ακόμη ενεργή. Μπορείτε να επικολλήσετε ένα token Σελίδας στο «Για προχωρημένους» παρακάτω.',
 'fb.connected':'Το Facebook συνδέθηκε','fb.denied':'Η σύνδεση με το Facebook ακυρώθηκε','fb.badstate':'Η σύνδεση στο Facebook έληξε. Δοκιμάστε ξανά.',
 'fb.error':'Η σύνδεση με το Facebook απέτυχε. Ελέγξτε τις ρυθμίσεις της εφαρμογής και τη διεύθυνση ανακατεύθυνσης.','fb.other':'Η σύνδεση με το Facebook δεν ολοκληρώθηκε.',
 'bug.title':'Αναφορά προβλήματος','bug.sub':'Πείτε μας τι πήγε στραβά. Φτάνει κατευθείαν στην ομάδα του AdPilot.','bug.what':'Τι συνέβη;',
@@ -1437,14 +1430,15 @@ fr:{
 'dash.recent':'Campagnes récentes','dash.recentSub':'Ouvrez-en une pour revoir, modifier ou republier ses annonces.',
 'dash.brands':'Marques','dash.inStudio':'dans votre studio','dash.creditsLeft':'Crédits restants','dash.creditsUsed':'Crédits utilisés','dash.unlimited':'forfait illimité',
 'dash.used':'{n} utilisés','dash.usedPct':'{pct} % des crédits utilisés','status.active':'actif','status.trial':'essai','status.trialing':'essai','status.past_due':'paiement en retard','status.blocked':'bloqué','status.canceled':'résilié',
+'dash.planFree':'Gratuit','legal.nav':'Juridique','legal.terms':'Conditions générales','legal.privacy':'Confidentialité','legal.notice':'Mentions légales','kit.aiLabel':'Mention IA sur les publications','kit.aiLabelOn':'Ajouter la mention visible « Généré par IA » à chaque texte publié pour cette marque','kit.aiLabelText':'Texte de la mention (facultatif)','kit.aiLabelPh':'ex. Généré par IA','kit.aiLabelHint':'AdPilot marque toujours les images et vidéos IA comme générées par IA dans les données du fichier, active le signalement IA propre à chaque réseau lorsqu’il existe et ajoute un enregistrement de provenance aux réponses de l’API et aux exports. Une mention visible relève de votre décision en tant qu’éditeur. Selon le règlement européen sur l’IA (art. 50, par. 4), vous devez signaler les hypertrucages (images, vidéos ou sons réalistes de personnes, de lieux ou d’événements qui n’ont pas eu lieu) et les textes générés par IA publiés pour informer le public sur des questions d’intérêt public, sauf si une personne les a relus et en assume la responsabilité éditoriale. Désactivée par défaut : les textes ne sont pas modifiés tant qu’elle est désactivée. Laissée vide, la mention est rédigée dans la première langue de la marque (60 caractères au maximum).',
 'dash.plan':'Forfait','dash.keys':'Vos clés','dash.keysSub':'vos propres clés de moteur',
 'dash.noCampaigns':'Aucune campagne pour l’instant. Collez votre site dans Créer pour lancer la première.','dash.recentFail':'Impossible de charger les campagnes récentes.',
 'dash.variants.one':'{n} variante','dash.variants.other':'{n} variantes','dash.brandGone':'Cette marque a été supprimée. Ajoutez-la à nouveau pour ouvrir ses campagnes.',
 'dash.noSaved':'Aucune annonce enregistrée pour cette campagne.','dash.reopenFail':'Impossible de rouvrir cette campagne.',
-'ob.title':'Mettez vos premières annonces en ligne','ob.sub':'Quatre étapes. La plupart des gens terminent en moins de cinq minutes.','ob.done':'terminé',
+'ob.title':'Mettez vos premières annonces en ligne','ob.sub':'Quatre étapes jusqu’à vos premières annonces publiées.','ob.done':'terminé',
 'ob.brand':'Ajoutez votre marque','ob.brandSub':'Collez votre site. AdPilot lit vos couleurs, votre logo et votre ton.',
 'ob.campaign':'Créez votre première campagne','ob.campaignSub':'Un clic rédige et conçoit des annonces dans votre langue.',
-'ob.connect':'Connectez un compte social','ob.connectSub':'Reliez Facebook, Instagram ou LinkedIn pour publier directement.',
+'ob.connect':'Connectez un compte social','ob.connectSub':'Reliez Facebook, Instagram, LinkedIn, TikTok ou un autre réseau pour publier directement.',
 'ob.kit':'Vérifiez votre kit de marque','ob.kitSub':'Ajoutez logo et couleurs pour que chaque annonce vous ressemble.',
 'qc.kicker':'Deux clics jusqu’à vos annonces','qc.title':'Collez votre site. Recevez des annonces prêtes à publier.',
 'qc.lede':'AdPilot lit votre site, enregistre votre identité de marque, puis rédige et conçoit une campagne dans votre langue. Relisez ce que vous voulez et publiez tout d’un coup.',
@@ -1516,7 +1510,7 @@ fr:{
 'kit.deleted':'Marque supprimée','kit.reset':'Annuler les modifications','kit.save':'Enregistrer le kit','kit.saved':'Kit de marque enregistré','kit.nameRequired':'Le nom est obligatoire.',
 'kit.badColor':'La couleur « {role} » n’est pas valide. Utilisez un code hexadécimal comme #0E7D9C.','kit.badUrl':'La page de destination doit commencer par https://',
 'set.team':'Équipe','set.teamSub':'Invitez vos collègues et choisissez précisément ce que chacun peut faire. Les places d’équipe commencent avec le forfait Business.',
-'set.plan':'Forfait et crédits','set.planSub':'Votre forfait inclut des crédits pour les images et vidéos IA et un nombre de publications. Sans crédits, AdPilot continue avec des textes et des visuels de marque gratuits ; vous n’êtes jamais facturé en plus.',
+'set.plan':'Forfait et crédits','set.planSub':'Votre forfait inclut des crédits pour les images et vidéos IA et un nombre de publications. Sans crédits, AdPilot continue avec des textes et des visuels de marque gratuits. Le dépassement n’est facturé que s’il est activé dans Facturation, dans la limite du plafond mensuel qui y est fixé.',
 'btn.addCredits':'Ajouter des crédits','set.engines':'Moteurs et vos propres clés',
 'set.enginesSub':'Choisissez le moteur pour les images et la vidéo. Sur les forfaits avec clés personnelles (BYO), collez vos propres clés : les images utilisent votre clé OpenAI ou Gemini, la voix off votre clé ElevenLabs et la vidéo votre clé fal.ai, au lieu de consommer des crédits.',
 'set.image':'Images','set.video':'Vidéo','set.byoNote':'Vos clés restent toujours dans les limites de votre forfait : le BYO est réservé aux forfaits payants et chaque forfait fixe le volume BYO autorisé par mois.',
@@ -1526,7 +1520,6 @@ fr:{
 'set.biz':'Informations d’entreprise pour les apps des plateformes','set.bizSub':'Ce que Meta, TikTok et LinkedIn demandent pour enregistrer et vérifier la marque : raison sociale, adresse, contact, numéro de TVA et pages légales. AdPilot les lit sur le site de la marque.',
 'btn.pullWebsite':'Récupérer depuis le site','set.currentBrand':'Marque : {brand}','set.noBrand':'Choisissez ou ajoutez d’abord une marque.',
 'set.bizReading':'Lecture de {site}…','set.bizSaved':'Informations d’entreprise enregistrées','set.bizNone':'Aucune information pour {brand} pour l’instant. Appuyez sur « Récupérer depuis le site ».',
-'set.social':'Comptes sociaux','set.socialSub':'Connectez les pages et profils sur lesquels AdPilot publie.',
 'set.ownerOnly':'Seul le propriétaire du compte peut modifier ceci. Demandez-lui l’accès.',
 'biz.legal':'Raison sociale','biz.email':'E-mail','biz.phone':'Téléphone','biz.address':'Adresse','biz.vat':'N° de TVA / d’immatriculation',
 'biz.privacy':'Politique de confidentialité','biz.terms':'Conditions d’utilisation','biz.cookies':'Politique cookies','biz.imprint':'Mentions légales','biz.contact':'Page de contact',
@@ -1542,14 +1535,10 @@ fr:{
 'team.removed':'Retiré','team.loadFail':'Impossible de charger l’équipe.',
 'perm.campaigns.manage':'Créer et modifier des campagnes','perm.campaigns.view':'Voir les campagnes','perm.tokens.add':'Acheter des crédits','perm.billing.plan':'Changer de forfait','perm.members.manage':'Gérer l’équipe','perm.keys.manage':'Gérer les clés API et les moteurs','perm.ads.spend':'Lancer des publicités payantes','perm.clients.manage':'Gérer les clients et les validations',
 'role.owner':'Propriétaire','role.editor':'Éditeur','role.viewer':'Lecteur','role.admin':'Administrateur de la plateforme','role.member':'Membre',
-'conn.connected':'connecté','conn.notConnected':'non connecté','conn.token':'Jeton d’accès','conn.tokenReplace':'Jeton enregistré : collez-en un nouveau pour le remplacer',
-'conn.update':'Mettre à jour','conn.connect':'Connecter','conn.disconnect':'Déconnecter','conn.loadFail':'Impossible de charger les connexions.',
-'conn.fbOneClick':'Connectez votre Page et Instagram en un clic, sans jeton.','conn.fbConnect':'Connecter avec Facebook',
+'conn.token':'Jeton d’accès',
+'conn.connect':'Connecter',
 'conn.advanced':'Avancé : coller un jeton','conn.idFirst':'Renseignez d’abord l’identifiant.','conn.saved':'Enregistré',
-'conn.disconnectConfirm':'Se déconnecter de {name} ? AdPilot cessera d’y publier jusqu’à une nouvelle connexion.','conn.disconnected':'Déconnecté',
 'conn.pageId':'ID de la Page Facebook','conn.pageHint':'L’identifiant numérique de la Page','conn.igId':'ID du compte professionnel Instagram','conn.igHint':'Lié à votre Page',
-'conn.linkedinId':'URN de l’organisation','conn.linkedinHint':'ex. urn:li:organization:12345678','conn.tiktokId':'ID annonceur ou compte','conn.xId':'ID du compte',
-'fb.notReady':'La connexion Facebook en un clic n’est pas encore activée. Vous pouvez coller un jeton de Page dans « Avancé » ci-dessous.',
 'fb.connected':'Facebook connecté','fb.denied':'Connexion Facebook annulée','fb.badstate':'La connexion Facebook a expiré. Réessayez.',
 'fb.error':'La connexion à Facebook a échoué. Vérifiez les réglages de l’app et l’adresse de redirection.','fb.other':'La connexion Facebook n’a pas abouti.',
 'bug.title':'Signaler un problème','bug.sub':'Dites-nous ce qui ne va pas. Le message arrive directement à l’équipe AdPilot.','bug.what':'Que s’est-il passé ?',
@@ -1633,14 +1622,15 @@ de:{
 'dash.recent':'Aktuelle Kampagnen','dash.recentSub':'Öffnen Sie eine Kampagne, um ihre Anzeigen zu prüfen, zu bearbeiten oder erneut zu veröffentlichen.',
 'dash.brands':'Marken','dash.inStudio':'in Ihrem Studio','dash.creditsLeft':'Verbleibende Credits','dash.creditsUsed':'Verbrauchte Credits','dash.unlimited':'unbegrenzter Tarif',
 'dash.used':'{n} verbraucht','dash.usedPct':'{pct} % der Credits verbraucht','status.active':'aktiv','status.trial':'Testphase','status.trialing':'Testphase','status.past_due':'Zahlung überfällig','status.blocked':'gesperrt','status.canceled':'gekündigt',
+'dash.planFree':'Kostenlos','legal.nav':'Rechtliches','legal.terms':'AGB','legal.privacy':'Datenschutz','legal.notice':'Impressum','kit.aiLabel':'KI-Hinweis in Beiträgen','kit.aiLabelOn':'Jedem für diese Marke veröffentlichten Beitragstext den sichtbaren Hinweis „KI-generiert“ hinzufügen','kit.aiLabelText':'Text des Hinweises (optional)','kit.aiLabelPh':'z. B. KI-generiert','kit.aiLabelHint':'AdPilot kennzeichnet KI-Bilder und -Videos immer in den Dateidaten als KI-generiert, setzt die KI-Kennzeichnung des jeweiligen Netzwerks, wo es eine gibt, und fügt API-Antworten und Exporten einen Herkunftsnachweis hinzu. Ein sichtbarer Hinweis ist Ihre Entscheidung als Veröffentlicher. Nach der KI-Verordnung der EU (Art. 50 Abs. 4) müssen Sie Deepfakes offenlegen (realistische Bilder, Videos oder Audioinhalte von Personen, Orten oder Ereignissen, die es so nicht gab) sowie KI-Texte, die veröffentlicht werden, um die Öffentlichkeit über Angelegenheiten von öffentlichem Interesse zu informieren, es sei denn, ein Mensch hat sie geprüft und trägt die redaktionelle Verantwortung. Standardmäßig aus: Solange er aus ist, werden Beitragstexte nicht verändert. Bleibt das Feld leer, erscheint der Hinweis in der ersten Sprache der Marke (höchstens 60 Zeichen).',
 'dash.plan':'Tarif','dash.keys':'Eigene Schlüssel','dash.keysSub':'Ihre eigenen Engine-Schlüssel',
 'dash.noCampaigns':'Noch keine Kampagnen. Fügen Sie unter „Erstellen“ Ihre Website ein, um die erste zu starten.','dash.recentFail':'Aktuelle Kampagnen konnten nicht geladen werden.',
 'dash.variants.one':'{n} Variante','dash.variants.other':'{n} Varianten','dash.brandGone':'Diese Marke wurde entfernt. Fügen Sie sie erneut hinzu, um ihre Kampagnen zu öffnen.',
 'dash.noSaved':'Für diese Kampagne wurden keine gespeicherten Anzeigen gefunden.','dash.reopenFail':'Die Kampagne konnte nicht erneut geöffnet werden.',
-'ob.title':'Bringen Sie Ihre ersten Anzeigen online','ob.sub':'Vier Schritte. Die meisten sind in unter fünf Minuten fertig.','ob.done':'erledigt',
+'ob.title':'Bringen Sie Ihre ersten Anzeigen online','ob.sub':'Vier Schritte bis zu Ihren ersten veröffentlichten Anzeigen.','ob.done':'erledigt',
 'ob.brand':'Marke hinzufügen','ob.brandSub':'Fügen Sie Ihre Website ein. AdPilot erkennt Farben, Logo und Tonalität.',
 'ob.campaign':'Erste Kampagne erstellen','ob.campaignSub':'Ein Klick schreibt und gestaltet Anzeigen in Ihrer Sprache.',
-'ob.connect':'Social-Media-Konto verbinden','ob.connectSub':'Verbinden Sie Facebook, Instagram oder LinkedIn, um direkt zu veröffentlichen.',
+'ob.connect':'Social-Media-Konto verbinden','ob.connectSub':'Verbinden Sie Facebook, Instagram, LinkedIn, TikTok oder ein anderes Netzwerk, um direkt zu veröffentlichen.',
 'ob.kit':'Markenkit prüfen','ob.kitSub':'Ergänzen Sie Logo und Farben, damit jede Anzeige nach Ihrer Marke aussieht.',
 'qc.kicker':'In zwei Klicks zu Ihren Anzeigen','qc.title':'Website einfügen. Fertige Anzeigen erhalten.',
 'qc.lede':'AdPilot liest Ihre Website, speichert Ihre Markenidentität und schreibt und gestaltet eine Kampagne in Ihrer Sprache. Prüfen Sie, was Sie möchten, und veröffentlichen Sie alles auf einmal.',
@@ -1712,7 +1702,7 @@ de:{
 'kit.deleted':'Marke gelöscht','kit.reset':'Änderungen verwerfen','kit.save':'Markenkit speichern','kit.saved':'Markenkit gespeichert','kit.nameRequired':'Ein Name ist erforderlich.',
 'kit.badColor':'Die Farbe „{role}“ ist ungültig. Verwenden Sie einen Hex-Code wie #0E7D9C.','kit.badUrl':'Die Zielseite muss mit https:// beginnen',
 'set.team':'Team','set.teamSub':'Laden Sie Kolleginnen und Kollegen ein und legen Sie genau fest, was jede Person darf. Team-Plätze gibt es ab dem Business-Tarif.',
-'set.plan':'Tarif und Credits','set.planSub':'Ihr Tarif enthält Credits für KI-Bilder und -Videos sowie eine Anzahl an Veröffentlichungen. Sind die Credits aufgebraucht, arbeitet AdPilot mit Texten und kostenlosen Markengrafiken weiter; es fallen nie Zusatzkosten an.',
+'set.plan':'Tarif und Credits','set.planSub':'Ihr Tarif enthält Credits für KI-Bilder und -Videos sowie eine Anzahl an Veröffentlichungen. Sind die Credits aufgebraucht, arbeitet AdPilot mit Texten und kostenlosen Markengrafiken weiter. Mehrverbrauch wird nur berechnet, wenn er unter Abrechnung eingeschaltet ist, höchstens bis zum dort festgelegten Monatslimit.',
 'btn.addCredits':'Credits hinzufügen','set.engines':'Engines und eigene Schlüssel',
 'set.enginesSub':'Wählen Sie die Engine für Bilder und Video. In Tarifen mit eigenen Schlüsseln (BYO) können Sie Ihre Schlüssel einfügen: Bilder laufen über Ihren OpenAI- oder Gemini-Schlüssel, Sprecherstimmen über ElevenLabs und Video über Ihren fal.ai-Schlüssel, statt Credits zu verbrauchen.',
 'set.image':'Bilder','set.video':'Video','set.byoNote':'Ihre Schlüssel gelten immer innerhalb Ihres Tarifs: BYO gibt es in bezahlten Tarifen, und jeder Tarif legt fest, wie viel BYO-Generierung pro Monat möglich ist.',
@@ -1722,7 +1712,6 @@ de:{
 'set.biz':'Unternehmensangaben für Plattform-Apps','set.bizSub':'Was Meta, TikTok und LinkedIn zur Registrierung und Verifizierung der Marke verlangen: Firmenname, Adresse, Kontakt, USt-IdNr. und Rechtsseiten. AdPilot liest sie von der Website der Marke.',
 'btn.pullWebsite':'Von der Website übernehmen','set.currentBrand':'Marke: {brand}','set.noBrand':'Wählen oder ergänzen Sie zuerst eine Marke.',
 'set.bizReading':'{site} wird gelesen…','set.bizSaved':'Unternehmensangaben gespeichert','set.bizNone':'Noch keine Angaben für {brand}. Klicken Sie auf „Von der Website übernehmen“.',
-'set.social':'Social-Media-Konten','set.socialSub':'Verbinden Sie die Seiten und Profile, auf denen AdPilot veröffentlicht.',
 'set.ownerOnly':'Nur der Kontoinhaber kann dies ändern. Bitten Sie ihn um Zugriff.',
 'biz.legal':'Firmenname','biz.email':'E-Mail','biz.phone':'Telefon','biz.address':'Adresse','biz.vat':'USt-IdNr. / Registernummer',
 'biz.privacy':'Datenschutzerklärung','biz.terms':'Nutzungsbedingungen','biz.cookies':'Cookie-Richtlinie','biz.imprint':'Impressum','biz.contact':'Kontaktseite',
@@ -1738,14 +1727,10 @@ de:{
 'team.removed':'Entfernt','team.loadFail':'Das Team konnte nicht geladen werden.',
 'perm.campaigns.manage':'Kampagnen erstellen und bearbeiten','perm.campaigns.view':'Kampagnen ansehen','perm.tokens.add':'Credits kaufen','perm.billing.plan':'Tarif ändern','perm.members.manage':'Team verwalten','perm.keys.manage':'API-Schlüssel und Engines verwalten','perm.ads.spend':'Bezahlte Anzeigen starten','perm.clients.manage':'Kunden und Freigaben verwalten',
 'role.owner':'Inhaber','role.editor':'Bearbeiter','role.viewer':'Betrachter','role.admin':'Plattform-Admin','role.member':'Mitglied',
-'conn.connected':'verbunden','conn.notConnected':'nicht verbunden','conn.token':'Zugriffstoken','conn.tokenReplace':'Token gespeichert: zum Ersetzen ein neues einfügen',
-'conn.update':'Aktualisieren','conn.connect':'Verbinden','conn.disconnect':'Trennen','conn.loadFail':'Verbindungen konnten nicht geladen werden.',
-'conn.fbOneClick':'Verbinden Sie Ihre Seite und Instagram mit einem Klick, ohne Token.','conn.fbConnect':'Mit Facebook verbinden',
+'conn.token':'Zugriffstoken',
+'conn.connect':'Verbinden',
 'conn.advanced':'Erweitert: Token einfügen','conn.idFirst':'Geben Sie zuerst die ID ein.','conn.saved':'Gespeichert',
-'conn.disconnectConfirm':'Verbindung zu {name} trennen? AdPilot veröffentlicht dort nicht mehr, bis Sie sich erneut verbinden.','conn.disconnected':'Getrennt',
 'conn.pageId':'Facebook-Seiten-ID','conn.pageHint':'Die numerische ID der Seite','conn.igId':'ID des Instagram-Business-Kontos','conn.igHint':'Mit Ihrer Seite verknüpft',
-'conn.linkedinId':'Organisations-URN','conn.linkedinHint':'z. B. urn:li:organization:12345678','conn.tiktokId':'Werbetreibenden- oder Konto-ID','conn.xId':'Konto-ID',
-'fb.notReady':'Die Facebook-Verbindung mit einem Klick ist noch nicht aktiviert. Sie können unten unter „Erweitert“ ein Seiten-Token einfügen.',
 'fb.connected':'Facebook verbunden','fb.denied':'Facebook-Verbindung abgebrochen','fb.badstate':'Die Facebook-Anmeldung ist abgelaufen. Versuchen Sie es erneut.',
 'fb.error':'Die Verbindung zu Facebook ist fehlgeschlagen. Prüfen Sie die App-Einstellungen und die Weiterleitungsadresse.','fb.other':'Die Facebook-Verbindung wurde nicht abgeschlossen.',
 'bug.title':'Problem melden','bug.sub':'Sagen Sie uns, was schiefgelaufen ist. Die Meldung geht direkt an das AdPilot-Team.','bug.what':'Was ist passiert?',
@@ -1853,8 +1838,12 @@ function applyI18n(root){
   r.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
   r.querySelectorAll('[data-i18n-aria]').forEach(el=>{ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
   r.querySelectorAll('[data-i18n-title]').forEach(el=>{ el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });
+  r.querySelectorAll('a[data-legal]').forEach(el=>{ el.setAttribute('href', legalHref(el.getAttribute('data-legal'))); });
   if(!root) document.documentElement.setAttribute('lang', LOCALE);
 }
+// The public legal pages in the studio language (the site's ?lang= scheme, public_site.py).
+const LEGAL_PATHS={terms:'/terms',privacy:'/privacy',legal:'/legal'};
+function legalHref(k){ const p=LEGAL_PATHS[k]||'/legal'; return ['en','ro','el','fr','de'].indexOf(LOCALE)>=0?p+'?lang='+encodeURIComponent(LOCALE):p; }
 function setLocale(loc){
   LOCALE=I18N[loc]?loc:'en';
   try{ localStorage.setItem('adpilot_locale', LOCALE); }catch(_){}
@@ -2784,21 +2773,40 @@ async function imageBytes(u){
   if(/^data:image\//i.test(u)){ const b=atob(u.split(',')[1]||''); const a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return a; }
   const r=await fetch(u,{credentials:'same-origin'}); if(!r.ok) throw new Error('HTTP '+r.status); return new Uint8Array(await r.arrayBuffer());
 }
+// The machine-readable AI marking of one creative in the download (EU AI Act Art. 50(2)):
+// the server's provenance record (shield/provenance.py variant_record) when the variant
+// has one, else read from the copy and picture sources of an older campaign.
+const ZIP_AI_NOTE='AI-generated content: made with AdPilot using generative AI. "ai_generated_copy" and "ai_generated_image" in copy.csv, and "provenance" here, say what a generative model made (digitalSourceType from the IPTC vocabulary, http://cv.iptc.org/newscodes/digitalsourcetype/). Generated pictures also carry this marking in their embedded XMP metadata.';
+function zipProvenance(x){
+  x=x||{};
+  const r=(x.provenance&&typeof x.provenance==='object')?x.provenance:null;
+  const copy=r?!!(r.text&&r.text.ai_generated):x.source==='llm';
+  const image=r?!!(r.media&&r.media.ai_generated):['branded','none','upload','user','',undefined,null].indexOf(x.image_source)<0;
+  const dst=r?(r.digitalSourceType||''):(copy?'trainedAlgorithmicMedia':(image?'compositeSynthetic':''));
+  return {copy:copy?'yes':'no',image:image?'yes':'no',dst,
+    record:r||{ai_generated:copy||image,digitalSourceType:dst||null,generator:'AdPilot',content:'creative'}};
+}
 ACT.downloadAll=async(el)=>{
   const vs=window.__variants||[]; if(!vs.length) return;
   el.disabled=true; const old=el.querySelector('span').textContent; el.querySelector('span').textContent=t('res.zipping');
   try{
-    const files=[], rows=[['file','platform','variant','headline','primary_text','description','cta','link','hashtags','language']];
+    const files=[], rows=[['file','platform','variant','headline','primary_text','description','cta','link','hashtags','language','ai_generated_copy','ai_generated_image','digital_source_type']];
+    const manifest=[];
     for(let i=0;i<vs.length;i++){
       const v=vs[i], c=v.ad_copy||{}, x=c.extra||{}, d=(window.__imgs||{})[i]||{};
       const base=String(d.name||('creative-'+(i+1))).replace(/[^A-Za-z0-9_.-]+/g,'-').slice(0,80);
       let fname='';
       const u=d.img&&safeUrl(d.img,'img');
       if(u){ try{ files.push({name:base+'.png',data:await imageBytes(u)}); fname=base+'.png'; }catch(_){ fname=''; } }
-      rows.push([fname,v.platform,c.variant,c.headline,c.primary_text,c.description,c.cta,x.link,(x.hashtags||[]).join(' '),x.language]);
+      const pv=zipProvenance(x);
+      rows.push([fname,v.platform,c.variant,c.headline,c.primary_text,c.description,c.cta,x.link,(x.hashtags||[]).join(' '),x.language,
+        pv.copy,pv.image,pv.dst]);
+      manifest.push({file:fname||null,variant:c.variant||null,platform:v.platform||null,provenance:pv.record});
     }
     const csv='﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
     files.push({name:'copy.csv',data:new TextEncoder().encode(csv)});
+    // EU AI Act Art. 50(2): the export says, machine-readably, what is AI-generated
+    files.push({name:'provenance.json',data:new TextEncoder().encode(JSON.stringify({note:ZIP_AI_NOTE,creatives:manifest},null,2)+'\n')});
     const blob=makeZip(files);
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
     a.download='adpilot-'+((current&&current.slug)||'campaign')+'-'+new Date().toISOString().slice(0,10)+'.zip';
@@ -2964,7 +2972,7 @@ async function loadDashboard(){
   $('dashStats').innerHTML=`
     <div class="stat"><div class="stat-k">${esc(t('dash.brands'))}</div><div class="stat-v">${esc(fmtNum(brands.length))}</div><div class="stat-s">${esc(t('dash.inStudio'))}</div></div>
     ${credStat}
-    <div class="stat"><div class="stat-k">${esc(t('dash.plan'))}</div><div class="stat-v" style="text-transform:capitalize">${esc((acct&&acct.plan)||'—')}</div><div class="stat-s">${esc(acct&&acct.status?tk('status.',acct.status):'')}</div></div>
+    <div class="stat"><div class="stat-k">${esc(t('dash.plan'))}</div><div class="stat-v">${esc(planLabel(acct))}</div><div class="stat-s">${esc(acct&&acct.status?tk('status.',acct.status):'')}</div></div>
     <div class="stat"><div class="stat-k">${esc(t('dash.keys'))}</div><div class="stat-v">${esc(fmtNum(keysSet))}</div><div class="stat-s">${esc(t('dash.keysSub'))}</div></div>`;
   const rc=$('dashRecent'); let rows=[];
   try{
@@ -2988,12 +2996,24 @@ async function loadDashboard(){
   }catch(e){ rc.innerHTML=`<div class="empty">${esc(t('dash.recentFail'))}</div>`; }
   renderOnboarding(rows.length>0);
 }
+// The plan's display name (GET /account plan_name, from entitlements), never the raw id;
+// Free is translated, paid plan names are product names.
+function planLabel(acct){
+  const id=String((acct&&acct.plan)||'');
+  if(!id) return '—';
+  if(id==='free'||id==='trial') return t('dash.planFree');
+  return String(acct.plan_name||id.replace(/_/g,' '));
+}
+// Any connected account on any of the networks (GET /publish/connections lists every
+// connector: Facebook, Instagram, LinkedIn, TikTok, X, Pinterest, YouTube, Threads,
+// Google Business Profile, Reddit, Snapchat), not only the legacy /connections five.
+function anyConnected(r){ return ((r&&r.connections)||[]).some(c=>c&&c.connected); }
 // First-run checklist: brand -> first campaign -> social account -> brand kit.
 async function renderOnboarding(hasCampaign){
   const box=$('onboard'), list=$('obList');
   let dismissed=false; try{ dismissed=localStorage.getItem('adpilot_ob_done')==='1'; }catch(_){}
   let connected=false;
-  try{ const r=await api('/connections'); connected=(r.platforms||[]).some(p=>p.connected); }catch(_){}
+  try{ connected=anyConnected(await api('/publish/connections')); }catch(_){}
   const kitDone=!!(current&&(current.colors||[]).length&&current.logo_url);
   const steps=[
     {k:'brand',done:brands.length>0,act:'newCampaign'},
@@ -3804,6 +3824,11 @@ function renderKit(){
       ${ln('k_langs','kit.languages',(b.languages||[]).join(', '),'kit.languagesPh')}
       ${ln('k_cur','kit.currency',b.currency)}
     </div>
+    <div class="panel kit-sec"><h2>${esc(t('kit.aiLabel'))}</h2>
+      <label class="kit-check"><input type="checkbox" id="k_ailabel"${b.ai_label?' checked':''} aria-describedby="k_ailabel_h"><span>${esc(t('kit.aiLabelOn'))}</span></label>
+      ${ln('k_ailabelText','kit.aiLabelText',b.ai_label_text,'kit.aiLabelPh')}
+      <div class="sub" id="k_ailabel_h" style="margin-top:6px">${esc(t('kit.aiLabelHint'))}</div>
+    </div>
    </div>
   </div>
   <div class="kit-actions">
@@ -3812,7 +3837,7 @@ function renderKit(){
   </div>`;
   renderBans();
   $('k_logoFile').addEventListener('change',kitLogoFile);
-  if(document.body.dataset.role==='viewer') host.querySelectorAll('input,textarea').forEach(i=>i.setAttribute('readonly',''));
+  if(document.body.dataset.role==='viewer') host.querySelectorAll('input,textarea').forEach(i=>{ i.setAttribute('readonly',''); if(i.type==='checkbox') i.disabled=true; });
 }
 function renderBans(){ const h=$('k_bans'); if(!h) return;
   h.innerHTML=KIT_BANNED.length?KIT_BANNED.map((w,i)=>`<span class="pillx bad">${esc(w)}<button type="button" data-act="kitDelBan" data-i="${i}" aria-label="${esc(t('kit.removeWord',{w}))}">×</button></span>`).join(''):`<span class="sub">${esc(t('kit.noBanned'))}</span>`; }
@@ -3842,7 +3867,8 @@ ACT.kitSave=async(el)=>{
   const body={name,tagline:g('k_tag'),description:g('k_desc'),audience:g('k_aud'),
     tone:g('k_tone').split(',').map(s=>s.trim()).filter(Boolean),value_props:lines('k_vp'),products:lines('k_prod'),
     colors,fonts:[g('k_f1'),g('k_f2')].filter(Boolean),default_cta:g('k_cta')||undefined,default_landing_url:land,
-    languages:langs.length?langs:undefined,currency:g('k_cur')||undefined,notes};
+    languages:langs.length?langs:undefined,currency:g('k_cur')||undefined,notes,
+    ai_label:!!($('k_ailabel')&&$('k_ailabel').checked),ai_label_text:g('k_ailabelText').slice(0,60)};
   el.disabled=true;
   try{ current=await api('/brands/'+encodeURIComponent(current.slug),'PUT',body);
     const i=brands.findIndex(x=>x.slug===current.slug); if(i>=0) brands[i]=Object.assign({},brands[i],{name:current.name});
@@ -3859,7 +3885,7 @@ ACT.kitDelete=async()=>{
 
 // ---- settings ----------------------------------------------------------------------------
 function loadSettings(){
-  _extRenderSettings(); loadAccount(); loadMembers(); loadConnections(); applyPermissions();
+  _extRenderSettings(); loadAccount(); loadMembers(); applyPermissions();
   $('bizBrand').textContent=current?t('set.currentBrand',{brand:current.name}):t('set.noBrand');
   renderBusiness(current&&current.business&&Object.keys(current.business).length?current.business:null);
 }
@@ -4135,66 +4161,11 @@ ACT.removeMember=async(el)=>{ const mid=el.dataset.mid, name=el.dataset.name;
   try{ await api('/account/members/'+encodeURIComponent(mid),'DELETE'); toast(t('team.removed')); loadMembers(); }catch(e){ toast(e,true); } };
 
 // ---- social publishing connections (Settings) ----
-// LinkedIn, TikTok, X and the other networks connect through OAuth in the
-// "Social networks" panel (static/ext/30-networks.js); no token pasting.
-const CONN_DEFS=[];
-function connRowHtml(d,c){
-  const on=!!c.connected;
-  const badge=on?`<span class="pillx ok2">✓ ${esc(t('conn.connected'))}</span>`:`<span class="pillx">${esc(t('conn.notConnected'))}</span>`;
-  return `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-bottom:10px">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px"><div style="font-weight:600">${esc(d.label)}</div>${badge}</div>
-    <div class="grid2"><div><label class="sr-only" for="conn_${d.key}_target">${esc(t(d.idLabel))}</label><input class="inp" id="conn_${d.key}_target" value="${esc(c.target||'')}" placeholder="${esc(t(d.idLabel))}"></div>
-      <div><label class="sr-only" for="conn_${d.key}_token">${esc(t('conn.token'))}</label><input class="inp" id="conn_${d.key}_token" type="password" placeholder="${esc(on?t('conn.tokenReplace'):t('conn.token'))}" autocomplete="off"></div></div>
-    ${d.idHint?`<div class="sub" style="font-size:11.5px;margin-top:5px">${esc(t(d.idHint))}</div>`:''}
-    <div class="row" style="margin-top:10px">
-      <button type="button" class="btn pri sm" data-act="saveConn" data-p="${esc(d.key)}">${esc(t(on?'conn.update':'conn.connect'))}</button>
-      ${on?`<button type="button" class="btn ghost sm" data-act="disconnect" data-p="${esc(d.key)}" data-label="${esc(d.label)}">${esc(t('conn.disconnect'))}</button>`:''}
-    </div></div>`;
-}
-async function loadConnections(){
-  const el=$('connBody'); if(!el) return;
-  const byP={}; let fbReady=false;
-  try{
-    const r=await api('/connections'); (r.platforms||[]).forEach(p=>byP[p.platform]=p);
-    fbReady=!!(r.facebook_oauth&&r.facebook_oauth.configured);
-  }catch(e){ el.textContent=t('conn.loadFail'); return; }
-  const meta=byP['meta']||{}, ig=byP['instagram']||{};
-  const metaOn=!!meta.connected, igOn=!!ig.connected;
-  let html=`<div style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;flex-wrap:wrap">
-      <div style="font-weight:600">Facebook &amp; Instagram</div>
-      <div>${metaOn?'<span class="pillx ok2">✓ Facebook</span> ':''}${igOn?'<span class="pillx ok2">✓ Instagram</span>':''}${(!metaOn&&!igOn)?`<span class="pillx">${esc(t('conn.notConnected'))}</span>`:''}</div>
-    </div>`;
-  if(fbReady){
-    html+=`<p class="sub" style="margin:2px 0 10px">${esc(t('conn.fbOneClick'))}</p>
-      <button type="button" class="btn pri" data-act="fbConnect">${esc(t('conn.fbConnect'))}</button>
-      ${metaOn?`<button type="button" class="btn ghost" style="margin-left:8px" data-act="disconnect" data-p="meta" data-label="Facebook">${esc(t('conn.disconnect'))}</button>`:''}`;
-  } else html+=`<p class="sub" style="margin:2px 0 10px">${esc(t('fb.notReady'))}</p>`;
-  html+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--muted)">${esc(t('conn.advanced'))}</summary>
-    <div style="margin-top:10px">
-      ${connRowHtml({key:'meta',label:'Facebook Page',idLabel:'conn.pageId',idHint:'conn.pageHint'},meta)}
-      ${connRowHtml({key:'instagram',label:'Instagram',idLabel:'conn.igId',idHint:'conn.igHint'},ig)}
-    </div></details></div>`;
-  html+=CONN_DEFS.map(d=>connRowHtml(d,byP[d.key]||{})).join('');
-  el.innerHTML=html;
-}
-ACT.fbConnect=async()=>{
-  try{ const r=await api('/connections/facebook/oauth/start'); if(r&&r.url&&/^https:\/\/www\.facebook\.com\//.test(r.url)){ location.href=r.url; } }
-  catch(e){ toast(e,true); }
-};
-ACT.saveConn=async(el)=>{
-  const platform=el.dataset.p;
-  const target=(($('conn_'+platform+'_target')||{}).value||'').trim();
-  const token=(($('conn_'+platform+'_token')||{}).value||'').trim();
-  if(!target){ toast(t('conn.idFirst'),true); const i=$('conn_'+platform+'_target'); if(i) i.focus(); return; }
-  try{ await api('/connections/'+encodeURIComponent(platform),'POST',{target,token:token||undefined}); toast(t('conn.saved')); loadConnections(); }
-  catch(e){ toast(e,true); }
-};
-ACT.disconnect=async(el)=>{
-  const ok=await confirmDlg(t('conn.disconnectConfirm',{name:el.dataset.label}),t('conn.disconnect')); if(!ok) return;
-  try{ await api('/connections/'+encodeURIComponent(el.dataset.p),'DELETE'); toast(t('conn.disconnected')); loadConnections(); }
-  catch(e){ toast(e,true); }
-};
+// Every network connects in one place: Facebook and Instagram in "Publishing connections"
+// (static/ext/40-publish.js, which also holds the advanced Page-ID-and-token form), the
+// other networks in "Social networks" (static/ext/30-networks.js). The older Facebook
+// login (/connections/facebook/oauth/start -> /callback -> /app?fb=...) still ends in the
+// boot() toast below.
 
 // ---- report a problem ----
 ACT.openBug=()=>openBug();

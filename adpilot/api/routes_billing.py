@@ -3,7 +3,7 @@
 | Route | Who | What |
 | --- | --- | --- |
 | ``POST /billing/checkout`` | ``billing.plan`` (plans, extra brand/seat) or ``tokens.add`` (packs) | ``{url, id, mode}`` — a Checkout Session, or a portal "confirm update" session for an existing subscriber |
-| ``POST /billing/portal`` | ``billing.plan`` | ``{url}`` — Stripe Customer Portal |
+| ``POST /billing/portal`` | ``billing.plan`` | ``{url}`` — Stripe Customer Portal (``{"flow": "cancel"}``: straight to cancelling) |
 | ``POST /billing/webhook`` | public, ``Stripe-Signature`` | Stripe events (see adpilot/payments/stripe_billing.py) |
 | ``GET /billing/summary`` | viewer | plan, status, period, meters, overage; invoices for ``billing.plan`` holders |
 | ``GET /billing/overage`` | viewer | this account's overage setting, prices, this period's overage usage and cost |
@@ -87,19 +87,24 @@ def billing_checkout(request: Request, body: Optional[dict] = Body(None),
     interval = {"monthly": "month", "annual": "year", "yearly": "year"}.get(interval, interval)
     try:
         return sb.create_checkout(aid, user, _origin(request), plan=plan, interval=interval, addon=addon,
-                                  quantity=b.get("quantity", 1))
+                                  quantity=b.get("quantity", 1), locale=b.get("locale"))
     except sb.BillingError as e:
         raise _err(e) from None
 
 
 @router.post("/billing/portal")
-def billing_portal(request: Request, _r=Depends(require_role("viewer")), user: dict = Depends(current_user),
-                   aid: str = Depends(current_account_id)):
+def billing_portal(request: Request, body: Optional[dict] = Body(None), _r=Depends(require_role("viewer")),
+                   user: dict = Depends(current_user), aid: str = Depends(current_account_id)):
+    """Body (optional) ``{"flow": "cancel"}`` opens the portal straight on cancelling the
+    plan subscription (at the end of the paid period, as the portal is configured)."""
     if not _can(user, "billing.plan"):
         raise HTTPException(403, "your role isn't allowed to billing.plan", headers={"X-AdPilot-Code": "no_permission"})
     if not sb.configured():
         raise _err(sb.NotConfigured("payments are not configured yet — please try again later"))
+    flow = str((body or {}).get("flow") or "").strip().lower()
     try:
+        if flow == "cancel":
+            return sb.create_cancel_portal(aid, _origin(request))
         return sb.create_portal(aid, _origin(request))
     except sb.BillingError as e:
         raise _err(e) from None

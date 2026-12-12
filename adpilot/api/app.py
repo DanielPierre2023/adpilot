@@ -1027,6 +1027,12 @@ def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
         data["url"] = req.url
     if req.colors is not None:
         data["colors"] = [BrandColor(**c) for c in req.colors]
+    if req.ai_label is not None:
+        data["ai_label"] = bool(req.ai_label)
+    if req.ai_label_text is not None:
+        from ..shield.ai_label import clean_text
+
+        data["ai_label_text"] = clean_text(req.ai_label_text) or None
     if not data.get("languages"):           # a brand is never saved without a language
         data["languages"] = ["en"]
     return BrandProfile(**data)
@@ -1441,6 +1447,11 @@ def generate(req: GenerateRequest, request: Request):
                     _saved = gallery.save(c.extra["image"])
                     if _saved:
                         c.extra["image_id"], c.extra["image_url"] = _saved
+                # EU AI Act Art. 50(2): generated copy has no file to embed a marking in,
+                # so the variant carries a machine-readable provenance record (the API,
+                # MCP and the studio's ZIP export pass it on; captions stay unchanged)
+                c.extra["provenance"] = _provenance.variant_record(
+                    text_ai=concept["source"] == "llm", image_ai=made_ai, created=adset.created_at)
                 adset.variants.append(v)
     except BaseException:
         _ent.release(res, note="generation failed")
@@ -1715,9 +1726,17 @@ def set_usage_cap(payload: dict):
 @app.get("/plans")
 def plans(request: Request):
     """The public pricing catalogue (no session needed — see routes_billing): plans
-    with monthly and annual prices, credit weights and add-ons. Prices are net of
-    VAT; Stripe Tax computes VAT at checkout for the buyer's country. Our cost per
-    credit and the margins are internal: only the platform admin sees them."""
+    with monthly and annual prices, credit weights and add-ons. Our cost per credit
+    and the margins are internal: only the platform admin sees them.
+
+    ``prices_exclude_vat: true`` means every amount here is the NET price, the
+    ``unit_amount`` of the Stripe Price (``tax_behavior=exclusive``). Stripe Tax adds
+    the buyer's VAT at checkout (reverse charge for a valid EU VAT ID). A page that
+    shows these prices to consumers must display the GROSS amount for the visitor's
+    country (``adpilot.vat_rates.gross(net_cents, country)``, the
+    ``X-Visitor-Country`` header) and label it "incl. VAT"; net amounts may be shown
+    only as the labelled business view ("excl. VAT"). Consumer Rights Directive
+    Art. 6(1)(e), UCPD Art. 7(4)(c)."""
     from .. import billing, entitlements as _ent
     from ..auth import is_platform_admin
     from ..payments import stripe_billing as _sb
@@ -1730,8 +1749,26 @@ def plans(request: Request):
            "trial_days": _sb._trial_days(), "trial_plans": list(_sb.TRIAL_PLANS),
            "payments_configured": _sb.configured()}
     from .. import billing_overage as _ov
+    from .. import company as _company
+
+    out["contact_email"] = _company.EMAIL          # Enterprise / sales contact (adpilot/company.py)
 
     out["overage"] = _ov.public_offer()
+    # VAT-inclusive amounts for the visitor's country (X-Visitor-Country), computed here
+    # with the landing page's rounding so the studio's Billing view shows the same gross
+    # prices; Stripe Tax still computes the charge at checkout.
+    from .. import vat_rates as _vat
+    from ..payments import pricing_html as _ph
+
+    country = _vat.visitor_country(request)
+    out["vat"] = _ph.studio_vat(country)
+    for p in out["plans"]:
+        p["price_gross_eur"] = _ph.gross_eur(p.get("price_net_eur"), country)
+        am = p.get("price_annual_month_eur")
+        p["price_annual_month_gross_eur"] = _ph.gross_eur(am, country)
+        p["price_annual_gross_eur"] = _ph.gross_eur(am * 12, country) if am is not None else None
+    for a in out["addons"]:
+        a["price_gross_eur"] = _ph.gross_eur(a.get("price_eur"), country)
     if is_platform_admin(getattr(request.state, "user", None)):
         out["credit_cost_eur"] = billing.COST_PER_CREDIT_EUR
         out["margins"] = {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS}
@@ -1816,7 +1853,7 @@ def account_set_provider(payload: dict, request: Request):
 # The only vendors a customer may bring a key for: OpenAI and Gemini for pictures,
 # ElevenLabs for voice-over, fal.ai for video. Video on the house side runs on the
 # platform's own aggregator too, which customers never see or key.
-BYO_KEY_PROVIDERS = frozenset({"openai", "google", "elevenlabs", "fal"})
+from ..accounts import BYO_PROVIDERS as BYO_KEY_PROVIDERS  # noqa: E402  (one list, read and write)
 
 
 @app.post("/account/keys")
@@ -2067,9 +2104,27 @@ def history(request: Request, brand: str | None = None, limit: int = 12):
             "images": images[:6],
             "created_at": a.created_at.isoformat() if a.created_at else None,
             "headline": a.variants[0].ad_copy.headline if a.variants else "",
+            "provenance": _campaign_provenance(a),
         })
     rows.sort(key=lambda r: r["created_at"] or "", reverse=True)
     return {"campaigns": rows[: max(1, limit)]}
+
+
+def _campaign_provenance(adset) -> dict:
+    """The Art. 50(2) provenance record of a saved campaign: generated when any of its
+    variants has generated copy or a generated picture. Campaigns saved before the
+    per-variant record existed are read from the copy source and image source."""
+    text_ai = image_ai = False
+    for v in adset.variants:
+        x = v.ad_copy.extra or {}
+        rec = x.get("provenance") if isinstance(x.get("provenance"), dict) else None
+        if rec:
+            text_ai = text_ai or bool((rec.get("text") or {}).get("ai_generated"))
+            image_ai = image_ai or bool((rec.get("media") or {}).get("ai_generated"))
+        else:
+            text_ai = text_ai or x.get("source") == "llm"
+            image_ai = image_ai or (x.get("image_source") not in (None, "", "branded", "none", "upload", "user"))
+    return _provenance.variant_record(text_ai=text_ai, image_ai=image_ai, created=adset.created_at)
 
 
 @app.get("/history/creatives")
@@ -2271,6 +2326,8 @@ def launch(req: LaunchRequest, request: Request):
                 "status": r["campaign"].status.value,
                 "result": r["result"].message,
                 "payload": r["result"].payload,
+                # EU AI Act Art. 50(2): the campaign's generated copy / pictures, machine-readable
+                "provenance": _campaign_provenance(r["adset"]),
             }
             for r in results
         ],
@@ -2531,8 +2588,6 @@ from fastapi.responses import HTMLResponse as _HTMLResponse
 _STUDIO_HTML = _Path(__file__).parent / "studio.html"
 _LANDING_HTML = _Path(__file__).parent / "landing.html"
 _ADMIN_HTML = _Path(__file__).parent / "admin.html"
-_DOCS_HTML = _Path(__file__).parent / "docs.html"
-_HELP_HTML = _Path(__file__).parent / "help.html"
 
 
 def _csp_page(path: "_Path"):
@@ -2550,13 +2605,14 @@ def _page(path: "_Path") -> str:
 
 
 @app.get("/", response_class=_HTMLResponse)
-def landing_page():
-    """Public marketing landing page (pricing rows filled from the plan catalog),
-    served with per-response script nonces."""
-    from .. import csp as _csp
-    from ..payments.pricing_html import render as _pricing
+def landing_page(request: Request):
+    """Public marketing landing page in five languages (adpilot/landing.py): every
+    number comes from the plan catalog / entitlements, prices are VAT-inclusive for
+    the visitor's country, served through adpilot/public_site.py (canonical,
+    hreflang, shared footer, per-response script nonces)."""
+    from .. import landing as _landing
 
-    return _csp.page_response(_pricing(_page(_LANDING_HTML)), _LANDING_HTML.name)
+    return _landing.respond(request)
 
 
 @app.get("/app", response_class=_HTMLResponse)
@@ -2573,15 +2629,21 @@ def admin_page():
 
 
 @app.get("/docs", response_class=_HTMLResponse)
-def docs_page():
-    """Product documentation."""
-    return _csp_page(_DOCS_HTML)
+def docs_page(request: Request):
+    """Technical documentation, English (adpilot/docs_page.py): plans, networks, roles,
+    API routes and limits are rendered from the code; served through public_site."""
+    from .. import docs_page as _docs
+
+    return _docs.respond(request)
 
 
 @app.get("/help", response_class=_HTMLResponse)
-def help_page():
-    """Knowledge base / help center."""
-    return _csp_page(_HELP_HTML)
+def help_page(request: Request):
+    """Help center in EN/RO/EL/FR/DE (adpilot/help_center): facts from the code, button
+    names from the studio string tables; served through public_site."""
+    from .. import help_center as _help
+
+    return _help.respond(request)
 
 
 # --------------------------------------------------------------------------- #

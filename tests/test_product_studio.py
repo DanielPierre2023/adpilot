@@ -209,3 +209,147 @@ def test_product_studio_stylesheet_is_served(studio):
     # the icon + hint centred, or the dashed rectangle breaks into pieces (seen live)
     drop = r.text[r.text.index(".px-drop{"):r.text.index("}", r.text.index(".px-drop{"))]
     assert "display:flex" in drop and "flex-direction:column" in drop and "min-height:" in drop
+
+
+def test_a_run_whose_runner_died_releases_its_credits_on_read(studio):
+    """The job has one attempt: when the runner dies mid-run, the stale lease marks the job
+    failed without calling the handler again. Reading the runs then releases the held
+    credits (once) and shows the run as failed, not 'working' forever."""
+    from adpilot import entitlements as ent
+    from adpilot import jobs
+    from adpilot.api import routes_product as rp
+
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot", "luxury"]}).json()
+    assert ent.available(aid) == before - 2
+    # the runner picked the job up, marked the run running, then the container went away
+    job = jobs.get(out["job_id"], aid)
+    jobs._update(job, status="running", attempts=1, leaseUntil=1.0)
+    rec = rp._store().get_record(rp.RUNS, out["run_id"], aid)
+    rp._store().put_record(rp.RUNS, out["run_id"], {**rec, "status": "running"}, aid)
+    _run_jobs()
+    assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "failed"
+    assert studio["calls"]["run"] == []                                # the handler never ran again
+    run = acme.get("/product-studio/runs").json()["runs"][0]
+    assert run["status"] == "failed" and run["credits_used"] == 0
+    assert ent.available(aid) == before                                # the 2 credits came back
+    acme.get("/product-studio/runs")
+    assert ent.available(aid) == before                                # ... exactly once
+
+
+def test_an_error_outside_the_scene_loop_releases_the_credits(studio, monkeypatch):
+    from adpilot import accounts
+    from adpilot import entitlements as ent
+
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"]}).json()
+    assert ent.available(aid) == before - 1
+    real = accounts.get_or_create
+
+    def boom(a, *k, **kw):
+        if a == aid:
+            raise RuntimeError("account store down")
+        return real(a, *k, **kw)
+
+    monkeypatch.setattr(accounts, "get_or_create", boom)
+    _run_jobs()
+    monkeypatch.setattr(accounts, "get_or_create", real)
+    assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "failed"
+    run = acme.get("/product-studio/runs").json()["runs"][0]
+    assert run["status"] == "failed" and run["error"]
+    assert ent.available(aid) == before
+
+
+def test_commit_and_release_settle_a_run_only_once(studio, monkeypatch):
+    """A put_record failure after the scenes (post-loop) must not leave credits held,
+    and a release after the job already settled must not refund the billed credits."""
+    from adpilot import entitlements as ent
+    from adpilot.api import routes_product as rp
+
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"]}).json()
+    _run_jobs()
+    assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "succeeded"
+    assert ent.available(aid) == before - 1
+    rp._fail_run(out["run_id"], aid, "late failure")                   # e.g. a racing reconcile
+    assert ent.available(aid) == before - 1
+    assert acme.get("/product-studio/runs").json()["runs"][0]["status"] == "succeeded"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_cost_note_matches_what_the_server_reserves(studio, tmp_path):
+    """The studio's cost note multiplies the units by the quality's credit weight (Premium
+    pictures are the premium tier) and follows quality changes; the weights come from the
+    server, so the note equals the reservation."""
+    from pathlib import Path
+
+    acme = studio["acme"]
+    assert studio["admin"].post(f"/admin/api/accounts/{studio['acme_id']}/plan",
+                                json={"plan": "business"}).status_code == 200
+    table = acme.get("/product-studio/runs").json()["credits_per_image"]
+    assert table == {"low": 1, "medium": 1, "high": 3}
+    iid = _upload(acme)
+    src = Path("adpilot/api/static/ext/35-product.js").read_text(encoding="utf-8")
+    assert "quality.addEventListener('change', costNote)" in src
+    fn = re.search(r"function reserveCredits\(.*?\n  \}\n", src, re.S).group(0)
+    cases = [(2, "composite", "high"), (4, "edit", "high"), (3, "composite", "medium"), (1, "edit", "low")]
+    js = fn + "process.stdout.write(JSON.stringify(%s.map(function(c){return reserveCredits(c[0],c[1],c[2],%s);})));" % (
+        json.dumps(cases), json.dumps(table))
+    f = tmp_path / "cost.js"
+    f.write_text(js)
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    shown = json.loads(out.stdout)
+    assert shown == [6, 24, 3, 2]
+    for (n, mode, q), want in zip(cases, shown):
+        scenes = ["packshot", "lifestyle", "outdoor", "flatlay"][:n]
+        r = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": scenes, "mode": mode, "quality": q})
+        assert r.status_code == 202, r.text
+        assert r.json()["credits_reserved"] == want, (n, mode, q)
+
+
+def test_a_rejected_edit_is_charged_as_one_picture_plus_its_fallback_and_the_help_says_so(studio, monkeypatch):
+    """Edit mode: an edit rejected for drift is followed by a generated-scene fallback,
+    and both AI pictures are billed (the reserved two units). The help (every language),
+    the docs and the studio note say so rather than 'one picture per scene'."""
+    from pathlib import Path
+
+    from adpilot import docs_page
+    from adpilot import entitlements as ent
+    from adpilot.generate import product_lock
+    from adpilot.help_center import CONTENT
+
+    def fake_lock(product, prompt, **kw):
+        return product_lock.LockResult(png=_scene_png(64, 80), mode="composite", provider="fal", usd=0.06,
+                                       fidelity={"verdict": "pass"}, cutout_method="alpha",
+                                       flags=["original_product_pixels", "ai_generated_scene"],
+                                       attempts=[{"provider": "openai", "ok": True, "rejected": "drift"},
+                                                 {"provider": "fal", "ok": True}])
+
+    monkeypatch.setattr(product_lock, "lock", fake_lock)
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"], "mode": "edit"}).json()
+    _run_jobs()
+    res = acme.get(f"/jobs/{out['job_id']}").json()["result"]
+    assert res["credits_used"] == 2 and len(res["images"]) == 1 and ent.available(aid) == before - 2
+    for lang, c in CONTENT.items():
+        note = next(v for k, v in _walk(c) if k == "product" and "notes" in v)["notes"][0]
+        assert "[[px.modeEdit]]" in note, lang                   # the edit-mode charge is spelled out
+    assert "rejected edit counts as one picture plus" in Path(docs_page.__file__).read_text(encoding="utf-8")
+    src = Path("adpilot/api/static/ext/35-product.js").read_text(encoding="utf-8")
+    assert "mode.value === 'edit' ? ' ' + T('px.costEdit')" in src
+
+
+def _walk(d):
+    for k, v in d.items():
+        if isinstance(v, dict):
+            yield k, v
+            yield from _walk(v)

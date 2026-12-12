@@ -32,7 +32,19 @@
     // How many container instances stateless API calls are spread over (getRandom).
     // 1 = a single instance (the previous behaviour). Raise to 2-3 once the store-backed
     // rate limiter and session versions are live (they are: adpilot/ratelimit.py, auth.py).
-    "ADPILOT_API_INSTANCES": "1"
+    "ADPILOT_API_INSTANCES": "1",
+    // The public origin: Stripe success/cancel/portal URLs and every OAuth redirect URI
+    // are built from it (checkout answers 503 in production without it), and CORS allows
+    // it. Plain values live here, not in the dashboard: wrangler.jsonc has no keep_vars,
+    // so dashboard "Text" variables are replaced on every deploy. A Secret with the same
+    // name conflicts with a var: delete such a Secret before deploying. Change both lines
+    // (and the Stripe webhook and network redirect URIs) when a custom domain is added.
+    "ADPILOT_PUBLIC_ORIGIN": "https://adpilot.daniel-dobos.workers.dev",
+    "ADPILOT_ALLOWED_ORIGINS": "https://adpilot.daniel-dobos.workers.dev",
+    // The AdPilot customer-portal configuration in the live Stripe account (not a secret).
+    // The account is shared with other products, so AdPilot uses its own non-default
+    // configuration: only the AdPilot plans, AdPilot terms/privacy links, return to /app.
+    "STRIPE_PORTAL_CONFIGURATION": "bpc_1UlqhSG0WrhMtD2EeiPOIfZs"
   },
   // Scheduler: every minute the Worker's scheduled() handler POSTs the container's
   // /publish/run-due and /jobs/run; once a day (03:17 UTC) /ops/maintenance/run
@@ -67,7 +79,12 @@
       "ratelimits": [
         { "name": "AUTH_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
       ],
-      "vars": { "ADPILOT_API_INSTANCES": "1" },
+      // the staging Worker's workers.dev URL (Worker name "adpilot-staging")
+      "vars": {
+        "ADPILOT_API_INSTANCES": "1",
+        "ADPILOT_PUBLIC_ORIGIN": "https://adpilot-staging.daniel-dobos.workers.dev",
+        "ADPILOT_ALLOWED_ORIGINS": "https://adpilot-staging.daniel-dobos.workers.dev"
+      },
       "triggers": { "crons": ["*/5 * * * *", "17 3 * * *"] }
     }
   }

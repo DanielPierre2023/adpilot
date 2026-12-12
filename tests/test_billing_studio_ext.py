@@ -105,10 +105,10 @@ def catalog(monkeypatch, tmp_path):
     return TestClient(app).get("/plans").json()
 
 
-def _run(tmp_path, catalog, publishes=None):
+def _run(tmp_path, catalog, publishes=None, subscription=None, run=None):
     summary = {
         "plan": "free", "plan_name": "Free", "status": "trial", "periodEnd": None,
-        "subscription": None, "has_customer": True, "payments_configured": True,
+        "subscription": subscription, "has_customer": True, "payments_configured": True,
         "trial_available": True, "trial_days": 14,
         "email": {"required": True, "verified": False},
         "meters": {"credits": {"allowance": 10, "includedRemaining": 4, "purchasedRemaining": 0, "remaining": 4},
@@ -125,7 +125,7 @@ def _run(tmp_path, catalog, publishes=None):
     fixtures = {"/plans": catalog, "/billing/summary": summary,
                 "/auth/me": {"role": "owner", "permissions": []},
                 "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_1"}
-    src = DOM_STUB.replace("__FIXTURES__", json.dumps(fixtures)) + EXT.read_text(encoding="utf-8") + RUN
+    src = DOM_STUB.replace("__FIXTURES__", json.dumps(fixtures)) + EXT.read_text(encoding="utf-8") + (run or RUN)
     f = tmp_path / "billing_ext.js"
     f.write_text(src, encoding="utf-8")
     out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
@@ -141,17 +141,20 @@ def test_billing_view_renders_plans_meters_and_safe_links(tmp_path, catalog):
     assert res["errors"] == []
     text = " | ".join(res["texts"])
     for s in ("Free", "Creator", "Business", "Agency", "Agency Pro", "Manage billing", "Verify your email",
-              "Prices exclude VAT"):
+              "Prices include 19% VAT (Cyprus)."):
         assert s in text, s
     assert res["trialBtns"] == 2                       # Business + Agency carry the 14-day trial
     # the invoice number is text, never markup; only the https invoice link is rendered
     assert "<img src=x onerror=alert(1)>" in res["texts"]
-    assert res["links"] == ["https://invoice.stripe.com/i/acct_1/test"]
+    mail = "mailto:contact@add-individual-solutions.com?subject=AdPilot%20Enterprise"
+    assert sorted(res["links"]) == sorted(["https://invoice.stripe.com/i/acct_1/test", mail, "/withdraw?lang=en"])
+    assert "Withdraw from contract here" in text           # Art. 11a: always reachable from Billing
+    assert "Cancel subscription" not in text               # nothing to cancel without a subscription
 
 
 def test_billing_view_checkout_portal_and_verify(tmp_path, catalog):
     res = _run(tmp_path, catalog)
-    assert res["checkoutCall"][1] == {"method": "POST", "body": {"plan": "creator", "interval": "year"}}
+    assert res["checkoutCall"][1] == {"method": "POST", "body": {"locale": "en", "plan": "creator", "interval": "year"}}
     assert res["assigned1"] == "https://checkout.stripe.com/c/pay/cs_test_1"
     assert res["assigned2"] == "https://billing.stripe.com/p/session/test_1"
     assert res["assigned3"] is None                    # a non-https redirect target is refused
@@ -173,16 +176,18 @@ def test_billing_view_i18n_in_sync_and_csp_friendly(tmp_path, catalog):
     counted = {k for pair in counted for k in pair if k}
     assert used and used <= set(en)
     # counted phrases carry their plural forms in every language
-    assert {"bill.brandsN", "bill.seatsN", "bill.creditsMo", "bill.publishesOnce", "bill.pack", "bill.trial"} <= counted
+    assert {"bill.brandsN", "bill.seatsN", "bill.creditsMo", "bill.publishesMo", "bill.pack", "bill.trial"} <= counted
     for k in counted:
         assert {k + ".one", k + ".few", k + ".other"} <= set(en), k
 
 
 def test_billing_view_review_fixes(tmp_path, catalog):
-    """Free's publishes are one-time like its credits; the interval toggle exposes its
-    state; a 402 that isn't a plan limit doesn't show the upgrade prompt."""
+    """Free's credits are one-time but its publishes renew monthly (regression: the card
+    said "3 publishes, one-time"); the interval toggle exposes its state; a 402 that
+    isn't a plan limit doesn't show the upgrade prompt."""
     res = _run(tmp_path, catalog)
-    assert "3 publishes, one-time" in res["texts"]
+    assert "10 credits, one-time" in res["texts"] and "3 publishes / month" in res["texts"]
+    assert not any("publishes, one-time" in x for x in res["texts"])
     assert res["pressed"] == ["Annual · save ~17%"]
     assert res["prompt0"] is None and res["prompt"]
 
@@ -340,3 +345,97 @@ def test_overage_panel_is_hidden_when_not_offered_and_read_only_without_rights(t
                        me={"role": "member", "permissions": ["tokens.add"]})
     assert res["before"]["checked"] is True and res["before"]["cap"] == "50" and res["before"]["disabled"] is True
     assert "€2 of €50" in " | ".join(res["texts"])
+
+
+def test_enterprise_card_has_no_sso_claim_and_a_contact_link(tmp_path, catalog):
+    assert catalog["contact_email"] == "contact@add-individual-solutions.com"
+    res = _run(tmp_path, catalog)
+    text = " | ".join(res["texts"])
+    assert "SSO" not in text and "SSO" not in EXT.read_text(encoding="utf-8")
+    assert "Custom price" in res["texts"] and "Custom price and limits, set by contract." in res["texts"]
+    assert "Contact us" in res["texts"]
+    assert any(u.startswith("mailto:contact@add-individual-solutions.com") for u in res["links"])
+
+
+def test_enterprise_contact_link_is_skipped_for_a_malformed_address(tmp_path, catalog):
+    res = _run(tmp_path, {**catalog, "contact_email": "x@y.zz?bcc=evil@example.com"})
+    assert not any(u.startswith("mailto:") for u in res["links"])
+
+
+RUN_CANCEL = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const v=rec.views[0]; const el=new El('div');
+  v.render(el); await tick(); await tick();
+  const btn=label=>all(el).filter(e=>e.tagName==='BUTTON'&&e.textContent===label);
+  const texts=all(el).map(e=>e._t).filter(Boolean);
+  const cancel=btn('Cancel subscription');
+  if(cancel.length){cancel[0].click(); await tick(); await tick();}
+  const portalCall=rec.calls.find(c=>c[0]==='/billing/portal')||null;
+  process.stdout.write(JSON.stringify({texts,n:cancel.length,portalCall,assigned:rec.assigned,errors:rec.errors}),
+    ()=>process.exit(0));
+})().catch(e=>{process.stdout.write(JSON.stringify({fatal:String(e&&e.stack||e)}),()=>process.exit(0));});
+"""
+
+
+def test_cancel_subscription_button_opens_the_cancel_flow(tmp_path, catalog):
+    live = {"status": "active", "interval": "month", "cancelAtPeriodEnd": False, "currentPeriodEnd": 1800000000}
+    res = _run(tmp_path, catalog, subscription=live, run=RUN_CANCEL)
+    assert res["errors"] == [] and res["n"] == 1
+    assert res["portalCall"][1] == {"method": "POST", "body": {"flow": "cancel"}}
+    assert res["assigned"] == "https://billing.stripe.com/p/session/test_1"
+    # already cancelled at period end: no second cancel button
+    res = _run(tmp_path, catalog, subscription={**live, "cancelAtPeriodEnd": True}, run=RUN_CANCEL)
+    assert res["n"] == 0 and res["portalCall"] is None
+
+
+def test_studio_labels_match_the_legal_labels():
+    """The withdrawal link uses the statutory label; the cancel button keeps the
+    wording the confirmation emails point to."""
+    from adpilot import company, legal_mail
+
+    src = EXT.read_text(encoding="utf-8")
+    for lang, label in company.WITHDRAW_LABEL.items():
+        assert label.replace("'", "\\'") in src, lang
+    for lang in ("en", "ro", "el", "fr", "de"):
+        assert lang in legal_mail._T
+    for label in ("Cancel subscription", "Anulează abonamentul", "Ακύρωση συνδρομής",
+                  "Résilier l\\'abonnement", "Abonnement kündigen"):
+        assert label in src
+
+
+RUN_VAT = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const v=rec.views[0]; const el=new El('div');
+  v.render(el); await tick(); await tick();
+  const texts=()=>all(el).map(e=>e._t).filter(Boolean);
+  const gross=texts();
+  const cb=all(el).find(e=>e.tagName==='INPUT'&&e.type==='checkbox');
+  cb.checked=true; (cb.listeners.change||[]).forEach(f=>f({}));
+  await tick();
+  const net=texts();
+  process.stdout.write(JSON.stringify({gross,net,errors:rec.errors}),()=>process.exit(0));
+})().catch(e=>{process.stdout.write(JSON.stringify({fatal:String(e&&e.stack||e)}),()=>process.exit(0));});
+"""
+
+
+def test_billing_view_shows_vat_inclusive_prices_like_the_landing(tmp_path, catalog):
+    """Consumers see the gross price for their country with the landing's own sentence;
+    the business switch (the landing's label) shows net prices and the reverse-charge
+    sentence. Regression: the Billing view showed only net prices."""
+    res = _run(tmp_path, catalog, run=RUN_VAT)
+    assert res["errors"] == []
+    gross, net = " | ".join(res["gross"]), " | ".join(res["net"])
+    assert "€34.51 " in res["gross"] and "incl. VAT" in res["gross"]          # Creator 29 x 1.19
+    assert "Business customer: show prices excl. VAT" in res["gross"]
+    assert "Prices include 19% VAT (Cyprus)." in gross and "calculated at checkout" in gross
+    assert "€29 " in res["net"] and "excl. VAT" in res["net"] and "€34.51 " not in res["net"]
+    assert "Prices exclude VAT. With a valid VAT ID" in net
+
+
+def test_billing_view_falls_back_to_the_net_note_without_vat_data(tmp_path, catalog):
+    old = {k: v for k, v in catalog.items() if k != "vat"}
+    res = _run(tmp_path, old)
+    assert "Prices exclude VAT; VAT is added at checkout for your country." in res["texts"]
+    assert "€29 " in res["texts"]

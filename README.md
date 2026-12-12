@@ -349,7 +349,10 @@ the suite is green on `main` and then polls `/ops/readyz` until the new build an
 ## Limitations (honest)
 
 - Offline copy is good, not great — plug in an LLM key for production quality and non-English languages.
-- Google & LinkedIn live-publish are payload-complete but need their auth clients wired (see table).
+- Paid ads on Google Ads and LinkedIn Ads exist only as payload builders (see the table above); tenants can launch
+  paid campaigns on Meta only. Organic posting to LinkedIn, Google Business Profile and the other registry networks
+  works through each network's OAuth once the operator has registered the platform app (Reddit and Snapchat also
+  need the network's partner approval: `REDDIT_API_APPROVED`, `SNAPCHAT_PUBLIC_PROFILE_APPROVED`).
 - Without a video provider key, spots are still scenes (Ken Burns + crossfade), not generative footage.
 - The creative score is a pre-flight heuristic + LLM review, not a trained performance model; the optimiser acts on real metrics once campaigns run.
 - Paid-ad connections exist for Meta; TikTok, Google Ads and LinkedIn have the record structure but no OAuth yet.

@@ -47,8 +47,10 @@ Configuration (environment only — never the data store)
                             ``scripts/stripe_bootstrap.py`` sets.
 ``STRIPE_PORTAL_CONFIGURATION``  optional ``bpc_...`` portal configuration
 ``STRIPE_TRIAL_DAYS``       trial length for Business / Agency (default 14, 0 = off)
-``STRIPE_REQUIRE_TOS``      ``1`` = Checkout requires accepting the terms (needs a
-                            terms-of-service URL in the Stripe dashboard)
+``STRIPE_REQUIRE_TOS``      default on: Checkout requires ticking the terms box (with
+                            a link to /terms in the buyer's language). Needs a
+                            terms-of-service URL under Stripe Settings > Public details
+                            (https://<origin>/terms), else Checkout errors. ``0`` = off.
 ``ADPILOT_PUBLIC_ORIGIN``   success / cancel / return URLs
 
 Storage (tenant records, adpilot/store/records.py)
@@ -95,6 +97,7 @@ PROCESSING_LEASE_S = 300          # a webhook claim older than this is taken ove
 BILLING, BILLING_RID = "billing", "stripe"
 SUBS = "stripe_subscriptions"
 PAYMENTS = "stripe_payments"
+INVOICES = "stripe_invoices"        # paid subscription invoices (amount + period), for withdrawals
 CUSTOMERS = "stripe_customers"
 EVENTS = "stripe_events"
 EVENT_CLAIMS = "stripe_event_claims"
@@ -523,18 +526,43 @@ def plan_subscription(account_id: str) -> Optional[dict]:
     return None
 
 
-def _withdrawal_text() -> str:
-    return ("By subscribing you ask ADD Individual Solutions Ltd to start supplying AdPilot "
-            "immediately and acknowledge that you lose your right of withdrawal once supply has "
-            "started. Prices exclude VAT, which is calculated at checkout.")
+def _withdrawal_text(lang: Optional[str] = None) -> str:
+    """The Checkout submit-button message in the customer's language (English when it is
+    unknown): the express request to start at once and what withdrawing within 14 days
+    costs (only the period used / credits consumed), plus the VAT sentence. The text
+    lives in adpilot/legal_texts.py, shared with the terms and the emails."""
+    from .. import legal_texts
+
+    return legal_texts.checkout_submit(lang)
+
+
+def require_tos() -> bool:
+    """Checkout requires ticking the terms box unless ``STRIPE_REQUIRE_TOS`` is 0/false/no.
+    Stripe needs a terms-of-service URL under Settings > Public details for this."""
+    return _env("STRIPE_REQUIRE_TOS").lower() not in ("0", "false", "no", "off")
+
+
+def checkout_locale(lang: Optional[str]) -> Optional[str]:
+    """One of our five UI languages from a client-supplied tag, or None."""
+    from .. import legal_texts
+
+    raw = str(lang or "").strip()
+    if not raw:
+        return None
+    code = legal_texts.norm_lang(raw)
+    return code if raw.lower().startswith(code) else None
 
 
 def create_checkout(account_id: str, user: Optional[dict], origin: str, *, plan: Optional[str] = None,
-                    interval: str = "month", addon: Optional[str] = None, quantity: int = 1) -> dict:
+                    interval: str = "month", addon: Optional[str] = None, quantity: int = 1,
+                    locale: Optional[str] = None) -> dict:
     """A Stripe Checkout Session (or, for a plan change on an existing subscription, a
-    Customer Portal "confirm update" session). Returns ``{url, id, mode}``."""
+    Customer Portal "confirm update" session). Returns ``{url, id, mode}``. ``locale``
+    is the studio's UI language: Checkout, its consent text and the confirmation email
+    use it (and it is kept as the account's billing language)."""
     ent = _ent()
     aid = _norm(account_id)
+    locale = checkout_locale(locale)
     if aid == "default":
         raise BillingError("the house workspace isn't billed", status_code=400, code="not_billable")
     if not configured():
@@ -608,11 +636,16 @@ def create_checkout(account_id: str, user: Optional[dict], origin: str, *, plan:
         "billing_address_collection": "required",
         "customer_update": {"address": "auto", "name": "auto"},
         "allow_promotion_codes": True,
-        "locale": "auto",
-        "custom_text": {"submit": {"message": _withdrawal_text()}},
+        "locale": locale or "auto",
+        "custom_text": {"submit": {"message": _withdrawal_text(locale)}},
     })
-    if _env("STRIPE_REQUIRE_TOS") in ("1", "true", "yes"):
+    if require_tos():
+        from .. import legal_texts
+
         params["consent_collection"] = {"terms_of_service": "required"}
+        params["custom_text"]["terms_of_service_acceptance"] = {"message": legal_texts.checkout_tos(origin, locale)}
+    if locale and billing_record(aid).get("locale") != locale:
+        _save_billing(aid, locale=locale)
     # one session per (account, item, user) per minute: a double click reuses it
     who = ((user or {}).get("id") or "anon")[:32]
     idem = f"adpilot-checkout-{aid}-{who}-{mode_key}-{int(time.time() // 60)}"
@@ -668,6 +701,19 @@ def create_portal(account_id: str, origin: str, *, flow: Optional[dict] = None) 
         params["flow_data"] = flow
     sess = _call(_client().v1.billing_portal.sessions.create, params=params)
     return {"url": sess.get("url"), "id": sess.get("id")}
+
+
+def create_cancel_portal(account_id: str, origin: str) -> dict:
+    """The portal opened on "cancel subscription" for the account's plan subscription
+    (the visible cancel path, e.g. Germany's BGB s. 312k). 404 without one."""
+    aid = _norm(account_id)
+    sub = plan_subscription(aid)
+    if not sub or not _ID_RE.match(str(sub.get("id") or "")):
+        raise BillingError("there's no subscription to cancel", status_code=404, code="no_subscription")
+    flow = {"type": "subscription_cancel", "subscription_cancel": {"subscription": sub["id"]},
+            "after_completion": {"type": "redirect",
+                                 "redirect": {"return_url": f"{origin.rstrip('/')}/app?billing=updated#billing"}}}
+    return create_portal(aid, origin, flow=flow)
 
 
 # --------------------------------------------------------------------------- #
@@ -974,7 +1020,8 @@ def _on_checkout_completed(event: dict, sess: dict):
         if meta.get("kind") == "plan" and meta.get("plan") in TRIAL_PLANS:
             changes["trialUsed"] = True          # a trial can be started once per account
         _save_billing(aid, **changes)
-        return "done", "subscription checkout linked", aid
+        sent = send_order_confirmation(aid, sess)
+        return "done", "subscription checkout linked" + ("; confirmation emailed" if sent else ""), aid
     if sess.get("mode") != "payment":
         return "ignored", "unsupported checkout mode", aid
     if sess.get("payment_status") not in ("paid", "no_payment_required"):
@@ -997,8 +1044,131 @@ def _on_checkout_completed(event: dict, sess: dict):
         _store().put_record(PAYMENTS, pi, {"session": sess.get("id"), "addon": addon, "quantity": qty,
                                            "grants": spec["grants"], "units": units,
                                            "amountTotal": sess.get("amount_total"),
+                                           "created": int(sess.get("created") or time.time()),
                                            "clawedBack": 0}, aid)
-    return "done", f"granted {units} {spec['grants']}", aid
+    sent = send_order_confirmation(aid, sess)
+    return "done", f"granted {units} {spec['grants']}" + ("; confirmation emailed" if sent else ""), aid
+
+
+ORDER_MAILS = "order_confirmations"
+
+
+def _session_email(aid: str, sess: dict) -> str:
+    cd = sess.get("customer_details") or {}
+    em = str(cd.get("email") or sess.get("customer_email") or "").strip()
+    if "@" in em:
+        return em
+    try:
+        from .. import accounts
+        from ..users import get_user_by_id
+
+        owner = get_user_by_id((accounts.get_tenant(aid) or {}).get("ownerUserId")) or {}
+        return str(owner.get("email") or "")
+    except Exception:
+        return ""
+
+
+def send_order_confirmation(aid: str, sess: dict) -> bool:
+    """The order confirmation on a durable medium (Consumer Rights Directive Art. 8(7)),
+    sent ONCE per Checkout Session (a store counter claims it; the email provider gets an
+    idempotency key too), in the account's billing language. Never fails the webhook."""
+    sid = str(sess.get("id") or "")
+    if not _ID_RE.match(sid):
+        return False
+    try:
+        if int(_store().add_counter(ORDER_MAILS, sid, "n", 1, aid)) != 1:
+            return False
+    except Exception as e:
+        _log.warning("order confirmation claim failed: %s", type(e).__name__)
+        return False
+    try:
+        from .. import consent, email, legal_mail
+        from ..media_urls import public_origin
+
+        ent = _ent()
+        meta = sess.get("metadata") or {}
+        lang = billing_record(aid).get("locale") or sess.get("locale")
+        kind = meta.get("kind")
+        try:
+            qty = max(1, int(meta.get("quantity") or 1))
+        except ValueError:
+            qty = 1
+        interval = meta.get("interval") or "month"
+        net = None
+        if kind == "plan" and meta.get("plan") in ent.PLANS:
+            p = ent.PLANS[meta["plan"]]
+            item = legal_mail.item_label(lang, kind="plan", plan_name=p["name"], interval=interval)
+            spec = catalog_items().get(plan_item(meta["plan"], interval)) or {}
+            net, recurring = spec.get("amount"), True
+        elif meta.get("addon") in ent.ADDONS:
+            a = ent.ADDONS[meta["addon"]]
+            item = legal_mail.item_label(lang, kind="addon", grants=a["grants"], units=a["qty"] * qty, quantity=qty)
+            recurring, interval = meta["addon"] in RECURRING_ADDONS, "month"
+        else:
+            return False
+        trial = _trial_days() if (kind == "plan" and meta.get("plan") in TRIAL_PLANS
+                                  and not int(sess.get("amount_total") or 0)) else 0
+        subject, text = legal_mail.order_confirmation(
+            lang, item=item, recurring=recurring, interval=interval, amount_total=sess.get("amount_total"),
+            amount_tax=((sess.get("total_details") or {}).get("amount_tax")), currency=sess.get("currency") or CURRENCY,
+            trial_days=trial, net_cents=net, origin=public_origin(), terms_version=consent.versions()["terms"])
+        to = _session_email(aid, sess)
+        if not to:
+            return False
+        sent = bool(email.send(to, subject, text, idempotency_key=f"adpilot-order-{sid}"))
+    except Exception as e:
+        _log.warning("order confirmation for %s failed: %s", sid, type(e).__name__)
+        sent = False
+    if sent:
+        _order_retry_done(sid)
+    else:
+        _order_retry_later(aid, sid, sess)
+    return sent
+
+
+ORDER_RETRY = "order_mail_retry"
+ORDER_RETRY_MAX = 8
+
+
+def _order_retry_later(aid: str, sid: str, sess: dict) -> None:
+    """The confirmation could not be sent (provider outage): give the claim back and
+    queue it for :func:`retry_order_confirmations` (the scheduler tick), since the
+    webhook itself is already done and Stripe will not send it again."""
+    try:
+        s = _store()
+        s.set_counter(ORDER_MAILS, sid, "n", 0, aid)
+        prev = s.get_record(ORDER_RETRY, sid, _platform()) or {}
+        keep = {k: sess.get(k) for k in ("id", "metadata", "locale", "amount_total", "total_details", "currency",
+                                         "customer_details", "customer_email") if sess.get(k) is not None}
+        n = int(prev.get("attempts") or 0) + 1
+        s.put_record(ORDER_RETRY, sid, {"account": aid, "session": keep, "attempts": n,
+                                        "status": "pending" if n < ORDER_RETRY_MAX else "gave_up",
+                                        "lastTry": time.time()}, _platform())
+        if n >= ORDER_RETRY_MAX:
+            _log.error("order confirmation for %s not sent after %d attempts", sid, n)
+    except Exception as e:
+        _log.warning("order confirmation retry not queued: %s", type(e).__name__)
+
+
+def _order_retry_done(sid: str) -> None:
+    try:
+        s = _store()
+        prev = s.get_record(ORDER_RETRY, sid, _platform())
+        if prev and prev.get("status") != "sent":
+            body = {k: v for k, v in prev.items() if k not in ("id", "accountId", "updatedAt")}
+            s.put_record(ORDER_RETRY, sid, {**body, "status": "sent", "sentAt": time.time()}, _platform())
+    except Exception as e:
+        _log.warning("order confirmation retry not cleared: %s", type(e).__name__)
+
+
+def retry_order_confirmations(limit: int = 50) -> int:
+    """Send the order confirmations that failed earlier. Returns how many went out."""
+    n = 0
+    for rec in _store().list_records(ORDER_RETRY, _platform(), where={"status": "pending"}, limit=limit):
+        sess, aid = rec.get("session") or {}, rec.get("account") or ""
+        if sess.get("id") and aid and send_order_confirmation(aid, sess):
+            n += 1
+    return n
 
 
 def _period(sub: dict) -> tuple[Optional[int], Optional[int]]:
@@ -1056,6 +1226,9 @@ def _on_subscription(event: dict, sub: dict):
         "cancelAtPeriodEnd": bool(sub.get("cancel_at_period_end")),
         "trialEnd": _now_iso(sub["trial_end"]) if sub.get("trial_end") else None,
         "lastEventCreated": created,
+        # when the contract was concluded (the withdrawal period runs from here)
+        "created": int(sub.get("created") or prev.get("created") or 0) or None,
+        "firstSeen": prev.get("firstSeen") or int(time.time()),
         "appliedBrands": int(prev.get("appliedBrands") or 0), "appliedSeats": int(prev.get("appliedSeats") or 0),
     }
     notes = []
@@ -1193,6 +1366,7 @@ def _on_invoice_paid(event: dict, inv: dict):
     if not sid:
         return "ignored", "not a subscription invoice", aid
     reason = inv.get("billing_reason")
+    _record_invoice(aid, sid, inv)
     acct = accounts.get_or_create(aid)
     if acct.get("status") == "past_due":
         accounts.set_billing_status(aid, "active")
@@ -1223,6 +1397,46 @@ def _on_invoice_paid(event: dict, inv: dict):
                       allowancePeriodStart=_now_iso(start) if start else None, lastInvoice=inv.get("id"))
         return "done", f"period started on {plan}", aid
     return "done", f"invoice paid ({reason}); no period change", aid
+
+
+def _invoice_payment_intent(inv: dict) -> Optional[str]:
+    """The PaymentIntent that paid an invoice, when the payload carries it (the
+    ``payments`` list since 2025-03-31.basil, ``payment_intent`` before)."""
+    for p in (((inv.get("payments") or {}).get("data")) or []):
+        pi = ((p or {}).get("payment") or {}).get("payment_intent")
+        if isinstance(pi, dict):
+            pi = pi.get("id")
+        if pi and _ID_RE.match(str(pi)) and (p.get("status") in (None, "paid")):
+            return pi
+    pi = inv.get("payment_intent")
+    if isinstance(pi, dict):
+        pi = pi.get("id")
+    return pi if pi and _ID_RE.match(str(pi)) else None
+
+
+def _record_invoice(aid: str, sid: str, inv: dict) -> None:
+    """Keep what a paid subscription invoice charged and for which period, so a consumer
+    who withdraws within 14 days is refunded the unused share (adpilot/withdrawal.py).
+    Best-effort: never fails the webhook."""
+    iid = inv.get("id")
+    if not iid or not _ID_RE.match(str(iid)):
+        return
+    start = end = None
+    lines = ((inv.get("lines") or {}).get("data")) or []
+    for line in sorted(lines, key=_is_proration):          # the plan line before prorations
+        per = line.get("period") or {}
+        if per.get("start") and per.get("end"):
+            start, end = per["start"], per["end"]
+            break
+    try:
+        _store().put_record(INVOICES, iid, {
+            "subscription": sid, "amountPaid": int(inv.get("amount_paid", inv.get("total")) or 0),
+            "tax": _invoice_tax(inv), "currency": inv.get("currency") or CURRENCY,
+            "periodStart": start or inv.get("period_start"), "periodEnd": end or inv.get("period_end"),
+            "paymentIntent": _invoice_payment_intent(inv), "billingReason": inv.get("billing_reason"),
+            "created": int(inv.get("created") or time.time())}, aid)
+    except Exception as e:
+        _log.warning("could not record invoice %s: %s", iid, type(e).__name__)
 
 
 def _is_proration(line: dict) -> bool:
