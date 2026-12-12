@@ -62,9 +62,12 @@ Nothing else goes into Convex. All provider keys stay in Cloudflare.
 
 1. Go to <https://developers.facebook.com/apps> → **Create app** → type **Business**.
 2. In the app, add the product **Facebook Login for Business**.
-3. **Facebook Login → Settings → Valid OAuth Redirect URIs**: add
-   `https://adpilot.daniel-dobos.workers.dev/connections/facebook/callback`
-   (replace the host with your `ADPILOT_PUBLIC_ORIGIN`).
+3. **Facebook Login for Business → Settings → Valid OAuth Redirect URIs**: add **both**
+   `https://adpilot.daniel-dobos.workers.dev/connect/meta/callback` (the "Connect
+   Facebook & Instagram" button in Publishing connections) and
+   `https://adpilot.daniel-dobos.workers.dev/connections/facebook/callback` (the
+   "Connect with Facebook" button in Social accounts). Replace the host with your
+   `ADPILOT_PUBLIC_ORIGIN`. Missing one of them shows Meta's "URL blocked" dialog.
 4. **App settings → Basic**: copy **App ID** and **App Secret** (click *Show*).
 5. In Cloudflare add `META_APP_ID` (Text) and `META_APP_SECRET` (Secret), press **Deploy**.
 6. Verify: Studio → **Settings → Social accounts** shows **Connect with Facebook** to every
