@@ -1115,10 +1115,60 @@ def send_order_confirmation(aid: str, sess: dict) -> bool:
         to = _session_email(aid, sess)
         if not to:
             return False
-        return bool(email.send(to, subject, text, idempotency_key=f"adpilot-order-{sid}"))
+        sent = bool(email.send(to, subject, text, idempotency_key=f"adpilot-order-{sid}"))
     except Exception as e:
         _log.warning("order confirmation for %s failed: %s", sid, type(e).__name__)
-        return False
+        sent = False
+    if sent:
+        _order_retry_done(sid)
+    else:
+        _order_retry_later(aid, sid, sess)
+    return sent
+
+
+ORDER_RETRY = "order_mail_retry"
+ORDER_RETRY_MAX = 8
+
+
+def _order_retry_later(aid: str, sid: str, sess: dict) -> None:
+    """The confirmation could not be sent (provider outage): give the claim back and
+    queue it for :func:`retry_order_confirmations` (the scheduler tick), since the
+    webhook itself is already done and Stripe will not send it again."""
+    try:
+        s = _store()
+        s.set_counter(ORDER_MAILS, sid, "n", 0, aid)
+        prev = s.get_record(ORDER_RETRY, sid, _platform()) or {}
+        keep = {k: sess.get(k) for k in ("id", "metadata", "locale", "amount_total", "total_details", "currency",
+                                         "customer_details", "customer_email") if sess.get(k) is not None}
+        n = int(prev.get("attempts") or 0) + 1
+        s.put_record(ORDER_RETRY, sid, {"account": aid, "session": keep, "attempts": n,
+                                        "status": "pending" if n < ORDER_RETRY_MAX else "gave_up",
+                                        "lastTry": time.time()}, _platform())
+        if n >= ORDER_RETRY_MAX:
+            _log.error("order confirmation for %s not sent after %d attempts", sid, n)
+    except Exception as e:
+        _log.warning("order confirmation retry not queued: %s", type(e).__name__)
+
+
+def _order_retry_done(sid: str) -> None:
+    try:
+        s = _store()
+        prev = s.get_record(ORDER_RETRY, sid, _platform())
+        if prev and prev.get("status") != "sent":
+            body = {k: v for k, v in prev.items() if k not in ("id", "accountId", "updatedAt")}
+            s.put_record(ORDER_RETRY, sid, {**body, "status": "sent", "sentAt": time.time()}, _platform())
+    except Exception as e:
+        _log.warning("order confirmation retry not cleared: %s", type(e).__name__)
+
+
+def retry_order_confirmations(limit: int = 50) -> int:
+    """Send the order confirmations that failed earlier. Returns how many went out."""
+    n = 0
+    for rec in _store().list_records(ORDER_RETRY, _platform(), where={"status": "pending"}, limit=limit):
+        sess, aid = rec.get("session") or {}, rec.get("account") or ""
+        if sess.get("id") and aid and send_order_confirmation(aid, sess):
+            n += 1
+    return n
 
 
 def _period(sub: dict) -> tuple[Optional[int], Optional[int]]:

@@ -121,6 +121,43 @@ def test_order_confirmation_is_sent_once_with_the_legal_information(monkeypatch,
     assert len(mails) == 1
 
 
+def test_order_confirmation_carries_the_terms_and_the_express_request(monkeypatch, tmp_path, mails):
+    """Art. 8(7): the terms on a durable medium (not only a link) and the express request."""
+    monkeypatch.setenv("ADPILOT_TERMS_VERSION", "2026-12-12")
+    fake, _admin, cust, aid = _customer(monkeypatch, tmp_path)
+    _link(aid)
+    assert _post(cust, _event("checkout.session.completed", _pack_session(aid))).status_code == 200
+    (m,) = mails
+    t = m["text"]
+    assert "You expressly asked us to start providing AdPilot immediately" in t
+    assert "The terms of service you accepted (version 2026-12-12), for your records:" in t
+    from adpilot import legal_pages
+
+    terms = legal_pages.plain_text("/terms", "en")
+    assert terms in t and "Right of withdrawal for consumers" in terms and "<" not in terms
+
+
+def test_failed_order_confirmation_is_retried_by_the_scheduler(monkeypatch, tmp_path, mails):
+    import adpilot.email as em
+
+    fake, _admin, cust, aid = _customer(monkeypatch, tmp_path)
+    _link(aid)
+    from adpilot.payments import stripe_billing as sb
+    from adpilot.store import get_store
+
+    monkeypatch.setattr(em, "send", lambda *a, **k: False)           # provider outage
+    assert _post(cust, _event("checkout.session.completed", _pack_session(aid))).status_code == 200
+    assert mails == []
+    assert int(get_store().get_counters(sb.ORDER_MAILS, "cs_pack_1", aid).get("n", 0)) == 0   # claim given back
+    sent = []
+    monkeypatch.setattr(em, "send", lambda to, subj, text, **k: sent.append((to, subj)) or True)
+    assert sb.retry_order_confirmations() == 1
+    assert sent == [("buyer@x.com", "Your AdPilot order confirmation")]
+    assert sb.retry_order_confirmations() == 0                       # once only
+    assert _post(cust, _event("checkout.session.async_payment_succeeded", _pack_session(aid))).status_code == 200
+    assert len(sent) == 1
+
+
 def test_trial_confirmation_states_the_price_after_the_trial(monkeypatch, tmp_path, mails):
     fake, _admin, cust, aid = _customer(monkeypatch, tmp_path)
     _link(aid)

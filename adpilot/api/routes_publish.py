@@ -1185,6 +1185,12 @@ def publish_run_due(request: Request, _u=Depends(optional_user)):
         out["withdrawals_expired"] = withdrawal.sweep_expired_requests()
     except Exception as e:
         _log.warning("withdrawal sweep failed: %s", type(e).__name__)
+    try:                    # order confirmations the email provider refused earlier
+        from ..payments import stripe_billing
+
+        out["order_mails_resent"] = stripe_billing.retry_order_confirmations()
+    except Exception as e:
+        _log.warning("order confirmation retry failed: %s", type(e).__name__)
     return out
 
 

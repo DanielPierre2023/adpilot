@@ -40,6 +40,10 @@ _T = {
         "order.withdraw": "Withdraw from the contract online: {url}",
         "order.terms": "Terms of service (version {version}): {url}",
         "order.privacy": "Privacy policy: {url}",
+        "order.express": ("You expressly asked us to start providing AdPilot immediately. If you are a consumer, "
+                          "you keep your 14-day right of withdrawal: if you withdraw, you pay only for the period "
+                          "used and the credits consumed, and the rest is refunded."),
+        "order.terms_text": "The terms of service you accepted (version {version}), for your records:",
         "period.month": "month", "period.year": "year",
         "item.plan.month": "AdPilot {plan}, monthly subscription",
         "item.plan.year": "AdPilot {plan}, annual subscription",
@@ -87,6 +91,10 @@ _T = {
         "order.withdraw": "Retragerea online din contract: {url}",
         "order.terms": "Termeni și condiții (versiunea {version}): {url}",
         "order.privacy": "Politica de confidențialitate: {url}",
+        "order.express": ("Ați solicitat în mod expres să începem imediat furnizarea AdPilot. Dacă sunteți "
+                          "consumator, vă păstrați dreptul de retragere de 14 zile: dacă vă retrageți, plătiți doar "
+                          "perioada utilizată și creditele consumate, iar restul vă este rambursat."),
+        "order.terms_text": "Termenii și condițiile pe care le-ați acceptat (versiunea {version}), pentru evidența dumneavoastră:",
         "period.month": "lună", "period.year": "an",
         "item.plan.month": "AdPilot {plan}, abonament lunar",
         "item.plan.year": "AdPilot {plan}, abonament anual",
@@ -136,6 +144,11 @@ _T = {
         "order.withdraw": "Ηλεκτρονική υπαναχώρηση από τη σύμβαση: {url}",
         "order.terms": "Όροι χρήσης (έκδοση {version}): {url}",
         "order.privacy": "Πολιτική απορρήτου: {url}",
+        "order.express": ("Ζητήσατε ρητά να ξεκινήσει αμέσως η παροχή του AdPilot. Αν είστε καταναλωτής, "
+                          "διατηρείτε το δικαίωμα υπαναχώρησης 14 ημερών: αν υπαναχωρήσετε, πληρώνετε μόνο το "
+                          "διάστημα που χρησιμοποιήσατε και τις μονάδες που καταναλώσατε, και το υπόλοιπο σας "
+                          "επιστρέφεται."),
+        "order.terms_text": "Οι όροι χρήσης που αποδεχθήκατε (έκδοση {version}), για το αρχείο σας:",
         "period.month": "μήνα", "period.year": "έτος",
         "item.plan.month": "AdPilot {plan}, μηνιαία συνδρομή",
         "item.plan.year": "AdPilot {plan}, ετήσια συνδρομή",
@@ -186,6 +199,11 @@ _T = {
         "order.withdraw": "Se rétracter du contrat en ligne : {url}",
         "order.terms": "Conditions générales (version {version}) : {url}",
         "order.privacy": "Politique de confidentialité : {url}",
+        "order.express": ("Vous avez expressément demandé que la fourniture d'AdPilot commence immédiatement. Si "
+                          "vous êtes un consommateur, vous conservez votre droit de rétractation de 14 jours : si "
+                          "vous vous rétractez, vous ne payez que la période utilisée et les crédits consommés, et "
+                          "le reste vous est remboursé."),
+        "order.terms_text": "Les conditions générales que vous avez acceptées (version {version}), pour vos archives :",
         "period.month": "mois", "period.year": "an",
         "item.plan.month": "AdPilot {plan}, abonnement mensuel",
         "item.plan.year": "AdPilot {plan}, abonnement annuel",
@@ -237,6 +255,11 @@ _T = {
         "order.withdraw": "Vertrag online widerrufen: {url}",
         "order.terms": "AGB (Fassung {version}): {url}",
         "order.privacy": "Datenschutzerklärung: {url}",
+        "order.express": ("Sie haben ausdrücklich verlangt, dass wir sofort mit der Bereitstellung von AdPilot "
+                          "beginnen. Wenn Sie Verbraucher sind, behalten Sie Ihr 14-tägiges Widerrufsrecht: Wenn Sie "
+                          "widerrufen, zahlen Sie nur den genutzten Zeitraum und die verbrauchten Credits; der Rest "
+                          "wird Ihnen erstattet."),
+        "order.terms_text": "Die von Ihnen akzeptierten AGB (Fassung {version}) für Ihre Unterlagen:",
         "period.month": "Monat", "period.year": "Jahr",
         "item.plan.month": "AdPilot {plan}, Monatsabonnement",
         "item.plan.year": "AdPilot {plan}, Jahresabonnement",
@@ -331,11 +354,18 @@ def order_confirmation(lang: Optional[str], *, item: str, recurring: bool, inter
                        tax=money(amount_tax, lang, currency)))
     every = t(lang, "every.year" if interval == "year" else "every.month")
     parts.append(t(lang, "order.renews", every=every) if recurring else t(lang, "order.oneoff"))
+    if not (trial_days and not amount_total):
+        parts.append(t(lang, "order.express"))          # Art. 8(7)(b): the express request to start
     wurl = f"{o}/withdraw?lang={lang}"
     parts.append(t(lang, "order.withdraw", url=wurl))
     parts.append(instructions_text(lang, url=wurl))
     parts.append(t(lang, "order.terms", version=terms_version, url=f"{o}/terms?lang={lang}&v={terms_version}"))
     parts.append(t(lang, "order.privacy", url=f"{o}/privacy?lang={lang}"))
+    # Art. 8(7): the contract terms themselves on a durable medium, not only a link to a
+    # page that can change (CJEU C-49/11)
+    from . import legal_pages
+
+    parts.append(t(lang, "order.terms_text", version=terms_version) + "\n\n" + legal_pages.plain_text("/terms", lang))
     parts += _foot(lang)
     return t(lang, "order.subject"), "\n\n".join(parts)
 

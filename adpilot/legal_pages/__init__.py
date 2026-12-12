@@ -344,3 +344,32 @@ def render(path: str, lang: str, *, country: Optional[str] = None) -> str:
         out += [_block(b, lang, f, country) for b in blocks]
         out.append("</section>")
     return "".join(out)
+
+
+def plain_text(path: str, lang: str) -> str:
+    """Legal page ``path`` as plain text (for emails: the terms on a durable medium).
+    Headings, paragraphs, list items and table rows each start a line; the table of
+    contents is left out (it only repeats the headings)."""
+    import html as _html
+    import re
+
+    h = render(path, lang)
+    h = re.sub(r'<nav class="ps-toc".*?</nav>', "", h, flags=re.S)
+    h = re.sub(r"<(script|style)\b.*?</\1>", "", h, flags=re.S | re.I)
+    h = re.sub(r"<li\b[^>]*>", "\n- ", h)
+    h = re.sub(r"</t[dh]>\s*<t[dh]\b[^>]*>", " | ", h)
+    h = re.sub(r"</(p|h2|h3|tr|ul|ol|table|section|dt|dd|caption)>", "\n", h)
+    h = re.sub(r"<h2\b[^>]*>", "\n", h)
+    h = re.sub(r"<br\s*/?>", "\n", h)
+    h = _html.unescape(re.sub(r"<[^>]+>", "", h))
+    lines = [" ".join(x.split()) for x in h.split("\n")]
+    out, blank = [], False
+    for ln in lines:
+        if not ln:
+            if not blank and out:
+                out.append("")
+            blank = True
+            continue
+        out.append(ln)
+        blank = False
+    return "\n".join(out).strip()
