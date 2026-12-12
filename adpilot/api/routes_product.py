@@ -13,6 +13,9 @@
   from the own-key allowance. Runs as the ``product.shots`` job. **202**
   ``{run_id, job_id, status_url, credits_reserved, byo, scenes}`` — editor+, active.
 * ``GET  /product-studio/runs``    — this account's recent runs with their pictures — viewer+.
+  A run whose single-attempt job failed without finishing (its runner died) is
+  reconciled on read: the reservation is released and the run reads failed. An atomic
+  settle claim lets exactly one of commit / release happen per run.
 
 EU AI Act Art. 50(2): a picture whose scene an AI engine made is stored with the IPTC
 ``compositeSynthetic`` digital source type in its XMP (as ``/intel/product-lock`` does),
@@ -207,7 +210,65 @@ def product_shots(req: ShotsRequest, request: Request, _r=Depends(require_role("
 def product_runs(limit: int = 20, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     rows = _store().list_records(RUNS, aid, limit=max(1, min(100, int(limit))))
     rows.sort(key=lambda r: float(r.get("createdAt") or 0), reverse=True)
+    rows = [reconcile(r, aid) for r in rows]
     return {"runs": [_public_result(r) for r in rows], "presets": list(SCENES)}
+
+
+# --------------------------------------------------------------------------- #
+# settlement: exactly one of {commit, release} per run
+# --------------------------------------------------------------------------- #
+def _claim_settlement(rid: str, aid: str) -> Optional[bool]:
+    """Exactly one caller may settle a run's reservation, even when the job and a status
+    read (reconcile) race. An atomic counter decides: True = this caller settles; False =
+    already settled; None = the store is unreachable (settle nothing now)."""
+    try:
+        return int(_store().add_counter(RUNS, rid, "settled", 1, aid)) == 1
+    except Exception as e:
+        _log.error("settlement claim for product run %s failed: %s", rid, e)
+        return None
+
+
+def _fail_run(rid: str, aid: str, error: str, rec: Optional[dict] = None, *,
+              note: str = "product shots failed") -> Optional[dict]:
+    """Release the run's reservation (once) and mark it failed. Pictures already stored
+    stay listed; nothing is billed for a run that did not finish."""
+    from .. import entitlements as ent
+
+    try:
+        rec = _store().get_record(RUNS, rid, aid) or rec
+    except Exception:
+        pass
+    if not rec or rec.get("status") == "succeeded":
+        return rec
+    claim = _claim_settlement(rid, aid)
+    if claim is None:
+        return rec
+    if claim:
+        try:
+            res = ent.get_reservation(aid, rec.get("reservationId") or "")
+            if res:
+                ent.release(res, note=note)
+        except Exception as e:
+            _log.error("releasing the reservation of product run %s failed: %s", rid, e)
+    rec = {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")}
+    rec.update(status="failed", error=str(error)[:300], creditsUsed=0 if claim else rec.get("creditsUsed"))
+    try:
+        _store().put_record(RUNS, rid, rec, aid)
+    except Exception as e:
+        _log.error("product run %s could not be marked failed: %s", rid, e)
+    return {**rec, "id": rid}
+
+
+def reconcile(rec: dict, aid: str) -> dict:
+    """A run whose job ended as failed without the handler finishing (the runner died
+    mid-run; the job has a single attempt) releases its reservation and reads failed."""
+    if not rec or rec.get("status") in ("succeeded", "failed") or not rec.get("jobId"):
+        return rec
+    job = jobs.get(rec["jobId"], aid)
+    if job and job.get("status") == "failed":
+        return _fail_run(rec["id"], aid, "the run stopped before it finished", rec,
+                         note="product shots stopped") or rec
+    return rec
 
 
 # --------------------------------------------------------------------------- #
@@ -215,12 +276,6 @@ def product_runs(limit: int = 20, _r=Depends(require_role("viewer")), aid=Depend
 # --------------------------------------------------------------------------- #
 @jobs.register(JOB_KIND)
 def run_shots(ctx: jobs.JobContext) -> dict:
-    from .. import accounts, gallery
-    from .. import entitlements as ent
-    from ..generate.product_lock import lock
-    from ..providers import router as R
-    from .routes_intel import _add_platform_usage, _brand_colors
-
     aid = ctx.account_id
     rid = str((ctx.payload or {}).get("run_id") or "")
     rec = _store().get_record(RUNS, rid, aid) if re.fullmatch(r"p[0-9a-f]{20}", rid) else None
@@ -228,21 +283,32 @@ def run_shots(ctx: jobs.JobContext) -> dict:
         raise jobs.PermanentError("unknown product run")
     if rec.get("status") in ("succeeded", "failed"):
         return _public_result(rec)
-    res = ent.get_reservation(aid, rec.get("reservationId") or "")
+    try:
+        return _run(ctx, rec, rid, aid)
+    except jobs.PermanentError as e:
+        _fail_run(rid, aid, str(e), rec)
+        raise
+    except Exception as e:                     # one attempt only: never leave the credits held
+        _log.warning("product run %s failed: %s", rid, type(e).__name__)
+        _fail_run(rid, aid, f"the run failed ({type(e).__name__})", rec)
+        raise jobs.PermanentError(f"the run failed ({type(e).__name__})") from None
+
+
+def _run(ctx: jobs.JobContext, rec: dict, rid: str, aid: str) -> dict:
+    from .. import accounts, gallery
+    from .. import entitlements as ent
+    from ..generate.product_lock import lock
+    from ..providers import router as R
+    from .routes_intel import _add_platform_usage, _brand_colors
+
     acct = accounts.get_or_create(aid)
     byo = bool(rec.get("byo"))
     adapters = _byo_adapters(acct) if byo else None
     if byo and not adapters:                              # the key went away since the run was queued
-        ent.release(res, note="own picture key removed")
-        rec.update(status="failed", error="your own picture key was removed before the run started")
-        _store().put_record(RUNS, rid, rec, aid)
-        raise jobs.PermanentError(rec["error"])
+        raise jobs.PermanentError("your own picture key was removed before the run started")
     product = gallery.load_image(rec["imageId"])
     if not product:
-        ent.release(res, note="product picture missing")
-        rec.update(status="failed", error="the product picture is no longer available")
-        _store().put_record(RUNS, rid, rec, aid)
-        raise jobs.PermanentError(rec["error"])
+        raise jobs.PermanentError("the product picture is no longer available")
     colors = ("#e8eef2", "#ffffff")
     if rec.get("brand"):
         try:
@@ -290,8 +356,15 @@ def run_shots(ctx: jobs.JobContext) -> dict:
             results.append({"scene": scene, "error": f"{type(e).__name__}"[:80]})
         rec["results"] = results
         _store().put_record(RUNS, rid, rec, aid)
+    made = [r for r in results if r.get("imageId")]
+    if not made:
+        raise jobs.PermanentError("no picture could be made")
+    res = ent.get_reservation(aid, rec.get("reservationId") or "")
+    claim = _claim_settlement(rid, aid)
+    if claim is None:
+        raise RuntimeError("the billing store is unavailable")
     credits = 0
-    if res is not None:
+    if res is not None and claim:
         used = min(used, res.units)
         if used:
             ent.commit(res, used_units=used, ref=f"product-studio:{rid}")
@@ -299,13 +372,12 @@ def run_shots(ctx: jobs.JobContext) -> dict:
         else:
             ent.release(res, note="no AI image made")
     if used and usd and not byo:
-        _add_platform_usage(usd, used)
-        ent.record_house_spend(aid, usd)
-    made = [r for r in results if r.get("imageId")]
-    rec.update(status="succeeded" if made else "failed", creditsUsed=credits,
-               error=None if made else "no picture could be made")
+        try:                                  # billed already: a counter hiccup must not fail the run
+            _add_platform_usage(usd, used)
+            ent.record_house_spend(aid, usd)
+        except Exception as e:
+            _log.error("house spend of product run %s not recorded: %s", rid, e)
+    rec.update(status="succeeded", creditsUsed=credits, error=None)
     _store().put_record(RUNS, rid, rec, aid)
-    if not made:
-        raise jobs.PermanentError(rec["error"])
     ctx.progress(100, "done")
     return _public_result(rec)

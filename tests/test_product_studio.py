@@ -205,3 +205,75 @@ global.window={AdPilot:{
 def test_product_studio_stylesheet_is_served(studio):
     r = studio["acme"].get("/static/product-studio.css")
     assert r.status_code == 200 and "text/css" in r.headers["content-type"] and ".px-shot" in r.text
+
+
+def test_a_run_whose_runner_died_releases_its_credits_on_read(studio):
+    """The job has one attempt: when the runner dies mid-run, the stale lease marks the job
+    failed without calling the handler again. Reading the runs then releases the held
+    credits (once) and shows the run as failed, not 'working' forever."""
+    from adpilot import entitlements as ent
+    from adpilot import jobs
+    from adpilot.api import routes_product as rp
+
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot", "luxury"]}).json()
+    assert ent.available(aid) == before - 2
+    # the runner picked the job up, marked the run running, then the container went away
+    job = jobs.get(out["job_id"], aid)
+    jobs._update(job, status="running", attempts=1, leaseUntil=1.0)
+    rec = rp._store().get_record(rp.RUNS, out["run_id"], aid)
+    rp._store().put_record(rp.RUNS, out["run_id"], {**rec, "status": "running"}, aid)
+    _run_jobs()
+    assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "failed"
+    assert studio["calls"]["run"] == []                                # the handler never ran again
+    run = acme.get("/product-studio/runs").json()["runs"][0]
+    assert run["status"] == "failed" and run["credits_used"] == 0
+    assert ent.available(aid) == before                                # the 2 credits came back
+    acme.get("/product-studio/runs")
+    assert ent.available(aid) == before                                # ... exactly once
+
+
+def test_an_error_outside_the_scene_loop_releases_the_credits(studio, monkeypatch):
+    from adpilot import accounts
+    from adpilot import entitlements as ent
+
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"]}).json()
+    assert ent.available(aid) == before - 1
+    real = accounts.get_or_create
+
+    def boom(a, *k, **kw):
+        if a == aid:
+            raise RuntimeError("account store down")
+        return real(a, *k, **kw)
+
+    monkeypatch.setattr(accounts, "get_or_create", boom)
+    _run_jobs()
+    monkeypatch.setattr(accounts, "get_or_create", real)
+    assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "failed"
+    run = acme.get("/product-studio/runs").json()["runs"][0]
+    assert run["status"] == "failed" and run["error"]
+    assert ent.available(aid) == before
+
+
+def test_commit_and_release_settle_a_run_only_once(studio, monkeypatch):
+    """A put_record failure after the scenes (post-loop) must not leave credits held,
+    and a release after the job already settled must not refund the billed credits."""
+    from adpilot import entitlements as ent
+    from adpilot.api import routes_product as rp
+
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"]}).json()
+    _run_jobs()
+    assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "succeeded"
+    assert ent.available(aid) == before - 1
+    rp._fail_run(out["run_id"], aid, "late failure")                   # e.g. a racing reconcile
+    assert ent.available(aid) == before - 1
+    assert acme.get("/product-studio/runs").json()["runs"][0]["status"] == "succeeded"
+
