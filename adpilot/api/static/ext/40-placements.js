@@ -68,10 +68,10 @@
       'xpl.hashtags': 'Hashtags', 'xpl.apply': 'Auf alle Formate anwenden', 'xpl.applying': 'Alle Formate werden aktualisiert…',
       'xpl.applied': 'Alle Formate aktualisiert', 'xpl.nochange': 'Noch nichts geändert', 'xpl.close': 'Schließen',
       'xpl.download': 'Herunterladen', 'xpl.usePrimary': 'Zum Veröffentlichen verwenden', 'xpl.isPrimary': 'Wird veröffentlicht',
-      'xpl.safe': 'Sicheren Bereich zeigen', 'xpl.none': 'Dieses Motiv entstand vor den verknüpften Formaten. Erzeuge es neu, um alle Formate zu bearbeiten.',
+      'xpl.safe': 'Sicheren Bereich zeigen', 'xpl.none': 'Dieses Motiv entstand vor den verknüpften Formaten. Erzeugen Sie es neu, um alle Formate zu bearbeiten.',
       'xpl.blocked': 'Gespeichert, aber die Compliance-Prüfung blockiert es:', 'xpl.review': 'Zu prüfen:',
-      'xpl.stale': 'Dieses Motiv wurde in einem anderen Fenster geändert. Schließe und öffne es neu für die aktuelle Version.',
-      'xpl.truncated': 'Ein Teil des Textes wurde gekürzt. Versuche es mit weniger Wörtern.', 'xpl.loading': 'Wird geladen…'
+      'xpl.stale': 'Dieses Motiv wurde in einem anderen Fenster geändert. Schließen und öffnen Sie es neu für die aktuelle Version.',
+      'xpl.truncated': 'Ein Teil des Textes wurde gekürzt. Versuchen Sie es mit weniger Wörtern.', 'xpl.loading': 'Wird geladen…'
     }
   };
   Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });

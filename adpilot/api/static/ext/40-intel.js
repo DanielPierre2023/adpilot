@@ -65,7 +65,7 @@
     'intel.engines': 'Μοντέλα εικόνας και χρήση AI', 'intel.keyOn': 'κλειδί ορίστηκε', 'intel.keyOff': 'χωρίς κλειδί',
     'eng.i4': 'Μηχανή εικόνων για κείμενο', 'eng.i5': 'Μηχανή διανυσματικών εικόνων',
     'intel.llmMonth': 'Κείμενο AI αυτόν τον μήνα', 'intel.calls': 'κλήσεις', 'intel.tokens': 'tokens',
-    'intel.task.draft': 'Πρόχειρα', 'intel.task.photoreal': 'Φωτογραφικές σκηνές', 'intel.task.typography': 'Κείμενο μέσα στην εικόνα', 'intel.task.vector': 'Διανυσματικά γραφικά', 'intel.task.edit': 'Επεξεργασία της εικόνας σου'
+    'intel.task.draft': 'Πρόχειρα', 'intel.task.photoreal': 'Φωτογραφικές σκηνές', 'intel.task.typography': 'Κείμενο μέσα στην εικόνα', 'intel.task.vector': 'Διανυσματικά γραφικά', 'intel.task.edit': 'Επεξεργασία της εικόνας σας'
   });
   AP.i18n.add('fr', {
     'intel.view': 'Infos du site', 'intel.noBrand': 'Choisissez d’abord une marque dans le Studio.',
@@ -107,7 +107,7 @@
     'intel.engines': 'Bildmodelle & KI-Nutzung', 'intel.keyOn': 'Schlüssel gesetzt', 'intel.keyOff': 'kein Schlüssel',
     'eng.i4': 'Typografie-Bild-Engine', 'eng.i5': 'Vektor-Bild-Engine',
     'intel.llmMonth': 'KI-Text diesen Monat', 'intel.calls': 'Aufrufe', 'intel.tokens': 'Tokens',
-    'intel.task.draft': 'Entwürfe', 'intel.task.photoreal': 'Fotografische Szenen', 'intel.task.typography': 'Text im Bild', 'intel.task.vector': 'Vektorgrafik', 'intel.task.edit': 'Bearbeitung deines Bildes'
+    'intel.task.draft': 'Entwürfe', 'intel.task.photoreal': 'Fotografische Szenen', 'intel.task.typography': 'Text im Bild', 'intel.task.vector': 'Vektorgrafik', 'intel.task.edit': 'Bearbeitung Ihres Bildes'
   });
 
   var css = document.createElement('style');
