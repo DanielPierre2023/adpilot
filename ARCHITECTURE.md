@@ -950,7 +950,7 @@ with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 | --- | --- |
 | `ADPILOT_BACKEND_KEY` | Convex ↔ backend authentication |
 | `ADPILOT_ENCRYPTION_KEY` | Encryption at rest |
-| `ADPILOT_CRON_SECRET` | `/publish/run-due` and `/jobs/run` |
+| `ADPILOT_CRON_SECRET` | `/publish/run-due` (also expires unconfirmed withdrawal links and resends failed order confirmations) and `/jobs/run` |
 | `ADPILOT_PUBLIC_ORIGIN` | Signed media URLs and OAuth redirect URIs |
 | `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` (optional) | Meta login, Graph app token, signed_request checks |
 | `ADPILOT_FB_NATIVE_SCHEDULE` | `0` keeps Facebook posts in AdPilot's queue instead of Facebook's scheduler |
@@ -1074,9 +1074,17 @@ answered with a signed, single-use link `/withdraw/verify?r=&s=` valid for 72 ho
 (HMAC keyed from the auth secret; the page is `no-store`, `no-referrer`, `noindex`).
 This is the one deliberate token-in-URL exception: it only confirms a request the
 mailbox owner started. Statements go to `withdrawals` (with a per-contract claim
-counter in `withdrawal_claims`), refunds are pro rata with Stripe idempotency keys.
-DSA notices go to `dsa_notices` with a reference `N-YYYYMMDD-XXXXXXXX`; both the
-operator and the notifier get an email.
+counter in `withdrawal_claims`), refunds are pro rata with Stripe idempotency keys: the
+used share of a subscription period is the elapsed share or the share of the period's
+included credits consumed at the statement, whichever is larger. A statement covers
+only contracts concluded before it; a `processing` attempt older than 10 minutes is
+resumable (refunds already made are found by their metadata). The operator is emailed
+for every logged-out statement and again when its link expires unconfirmed (the
+`/publish/run-due` tick runs `withdrawal.sweep_expired_requests`). DSA notices go to
+`dsa_notices` with a reference `N-YYYYMMDD-XXXXXXXX`; the operator gets the notice, the
+notifier a confirmation with only the reference, time and category (at most three per
+address a day). The order confirmation carries the full terms as text; a send the
+email provider refuses is queued in `order_mail_retry` and resent by the same tick.
 
 **Landing page.** `adpilot/landing.py` renders `landing.html`: `{{key}}` tokens are
 escaped strings from `landing.STRINGS` (EN/RO/EL/FR/DE, formatted with `facts()`, every
