@@ -3971,7 +3971,9 @@ async function showAuth(){
   authMode=_authCfg.needs_setup?'setup':'login';
   renderAuth();
   $('authWrap').classList.add('on');
-  setTimeout(()=>$('auth_email').focus(),50);
+  // focus the email field only if the user has not already clicked into the card:
+  // a late focus() would move their typing (e.g. the password) into the email field
+  setTimeout(()=>{ const a=document.activeElement; if(!a||a===document.body||!$('authWrap').contains(a)) $('auth_email').focus(); },50);
 }
 function renderAuth(){
   const setup=authMode==='setup', signup=authMode==='signup'||setup;

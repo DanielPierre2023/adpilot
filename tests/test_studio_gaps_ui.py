@@ -3,6 +3,7 @@
 * "Publish all" / "More options" wait while a generation is still running (they used to
   publish only the variants that happened to be finished);
 * open toasts follow a language change (red error toasts stayed in the old language);
+* the sign-in card no longer moves focus away from a field the user is already typing in.
 """
 from __future__ import annotations
 
@@ -158,3 +159,31 @@ def test_set_locale_retranslates_toasts_and_errors_keep_their_code():
     assert "retranslateToasts();" in _pick("setLocale")
     assert "toast(errText(e),true)" not in s                    # errors reach toast() with their code
     assert "if(!opts.quiet) toast(err,true);" in s               # extension api() errors too
+
+
+@needs_node
+def test_the_sign_in_card_does_not_steal_focus_from_a_field_the_user_is_typing_in():
+    """Regression: showAuth() focused the email field 50 ms after opening the card, even when
+    the user had already clicked into the name or password field, so the rest of their
+    typing (often the password) landed in the email field."""
+    js = _DOM + _pick("showAuth") + r"""
+let _authCfg=null, authMode='', timers=[];
+const setTimeout=(fn)=>timers.push(fn);
+async function api(){ return {open_signup:true,needs_setup:true}; }
+function renderAuth(){}
+const wrap=mk('div','authWrap'); const email=mk('input','auth_email',wrap); const pw=mk('input','auth_pw',wrap);
+const outside=mk('input','search');
+(async()=>{
+  const out={};
+  await showAuth(); timers.splice(0).forEach(f=>f()); out.fresh=document.activeElement&&document.activeElement.getAttribute('id');
+  await showAuth(); pw.focus(); timers.splice(0).forEach(f=>f()); out.typing=document.activeElement.getAttribute('id');
+  await showAuth(); outside.focus(); timers.splice(0).forEach(f=>f()); out.outside=document.activeElement.getAttribute('id');
+  out.mode=authMode; out.wrapOn=wrap.classList.contains('on');
+  console.log(JSON.stringify(out));
+})();
+"""
+    o = _run(js)
+    assert o["fresh"] == "auth_email", "an untouched card still focuses the email field"
+    assert o["typing"] == "auth_pw", "focus stays where the user is typing"
+    assert o["outside"] == "auth_email"
+    assert o["mode"] == "setup" and o["wrapOn"]
