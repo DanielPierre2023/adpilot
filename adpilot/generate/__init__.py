@@ -44,10 +44,28 @@ def _creative_for(brand, platform, fmt, copy, renderer, out_dir) -> Creative:
         brand, fmt, headline=copy.headline, subhead=subhead, cta=copy.cta,
         out_path=str(path), hero_uri=hero, platform=platform,
     )
+    if hero:
+        _mark_file(path)
+        copy.extra["image_source"] = "ai"
     return Creative(
         format=fmt, width=w, height=h, headline=copy.headline,
         subhead=subhead, cta=copy.cta, image_path=str(path), template="gradient",
     )
+
+
+def _mark_file(path) -> None:
+    """EU AI Act Art. 50(2): a creative rendered on an AI-generated hero image carries
+    the IPTC digital source type (compositeSynthetic) in its XMP."""
+    from ..shield import provenance
+
+    try:
+        p = Path(path)
+        data = p.read_bytes()
+        marked = provenance.mark_bytes(data, source="compositeSynthetic")
+        if marked != data:
+            p.write_bytes(marked)
+    except OSError:
+        pass
 
 
 def generate_adset(
@@ -101,6 +119,11 @@ def generate_adset(
                         )
                     except Exception as e:  # video is best-effort; never fail the whole batch
                         variant.ad_copy.extra["video_error"] = str(e)[:200]
+                from ..shield import provenance
+
+                variant.ad_copy.extra["provenance"] = provenance.variant_record(
+                    text_ai=copy.extra.get("source") == "llm", image_ai=copy.extra.get("image_source") == "ai",
+                    created=adset.created_at)
                 adset.variants.append(variant)
     finally:
         if owns_renderer:

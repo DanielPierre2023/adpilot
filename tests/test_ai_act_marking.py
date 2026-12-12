@@ -237,3 +237,36 @@ def test_ai_label_is_off_by_default_and_never_doubled():
     assert len(ai_label.clean_text("x" * 200)) == ai_label.MAX_TEXT
     for lang in ("en", "ro", "el", "fr", "de"):
         assert ai_label.DEFAULT_TEXT[lang]
+
+
+def test_adset_creative_on_an_ai_hero_is_marked(tmp_path, monkeypatch):
+    """generate_adset (autopilot, CLI): a PNG rendered on an AI hero image carries the XMP."""
+    import adpilot.generate as g
+    from adpilot.models import AdRequest, BrandProfile, Objective, Platform
+    from adpilot.shield import provenance as pv
+
+    png = io.BytesIO()
+    Image.new("RGB", (8, 8), "white").save(png, "PNG")
+
+    class _R:
+        def render(self, brand, fmt, *, out_path, hero_uri=None, **kw):
+            open(out_path, "wb").write(png.getvalue())
+
+    monkeypatch.setattr(g, "maybe_hero", lambda *a, **k: "data:image/png;base64,AAAA")
+    from adpilot.config import Settings
+
+    st = Settings()
+    st.out_dir = str(tmp_path)
+    brand = BrandProfile(slug="acme", name="Acme", url="https://acme.example")
+    adset = g.generate_adset(brand, AdRequest(brand="acme", platforms=[Platform.meta], objective=Objective.traffic,
+                                              n_variants=1, want_images=True), renderer=_R(), settings=st, llm=None)
+    v = adset.variants[0]
+    data = open(v.creatives[0].image_path, "rb").read()
+    assert pv.digital_source_type(data) == "compositeSynthetic"
+    rec = v.ad_copy.extra["provenance"]
+    assert rec["media"]["ai_generated"] is True and rec["text"]["ai_generated"] is False   # offline copy
+    # no AI hero: the file is left unmarked
+    monkeypatch.setattr(g, "maybe_hero", lambda *a, **k: None)
+    adset = g.generate_adset(brand, AdRequest(brand="acme", platforms=[Platform.meta], objective=Objective.traffic,
+                                              n_variants=1, want_images=True), renderer=_R(), settings=st, llm=None)
+    assert pv.digital_source_type(open(adset.variants[0].creatives[0].image_path, "rb").read()) is None

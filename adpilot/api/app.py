@@ -2322,6 +2322,8 @@ def launch(req: LaunchRequest, request: Request):
                 "status": r["campaign"].status.value,
                 "result": r["result"].message,
                 "payload": r["result"].payload,
+                # EU AI Act Art. 50(2): the campaign's generated copy / pictures, machine-readable
+                "provenance": _campaign_provenance(r["adset"]),
             }
             for r in results
         ],

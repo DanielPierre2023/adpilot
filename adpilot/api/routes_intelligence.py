@@ -276,7 +276,12 @@ def radar_beat(brand: str, body: BeatIn, _r=Depends(require_role("editor")), aid
     brief = bm.save_brief(aid, brand, "beat", angles.brief_text(counter, ad),
                           meta={"ad_id": body.ad_id[:260], "page_name": str(ad.get("page_name") or "")[:200],
                                 "angle": counter["angle"]})
-    return {"counter": counter, "brief_id": brief["id"], "brief": brief["text"]}
+    from ..shield import provenance
+
+    # EU AI Act Art. 50(2): the counter-concept and brief are text; machine-readable record
+    counter["provenance"] = provenance.record("text", ai_generated=counter.get("source") == "llm")
+    return {"counter": counter, "brief_id": brief["id"], "brief": brief["text"],
+            "provenance": counter["provenance"]}
 
 
 # --------------------------------------------------------------------------- #
@@ -323,6 +328,7 @@ def expand_holidays(market: str, days: int = 120, _r=Depends(require_role("viewe
 def expand_brand(brand: str, body: ExpandIn, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
     from ..expand import locales, transcreate
     from ..score.policy import market_disclaimers
+    from ..shield import provenance
 
     brand_or_404(brand, aid, _r)
     currency = body.price_currency.upper()
@@ -347,5 +353,7 @@ def expand_brand(brand: str, body: ExpandIn, _r=Depends(require_role("editor")),
                                      brand_disclaimers=market_disclaimers(mem, m))
             brief = bm.save_brief(aid, brand, "market", transcreate.brief_for(r), meta={"market": m})
             r["brief_id"] = brief["id"]
+            # EU AI Act Art. 50(2): the transcreated copy carries its machine-readable record
+            r["provenance"] = provenance.record("text", ai_generated=r.get("source") == "llm")
             out.append(r)
     return {"brand": brand, "variants": out}
