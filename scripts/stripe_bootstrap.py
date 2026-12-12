@@ -17,9 +17,11 @@ What it does (idempotent — safe to run again):
   with the lookup key AdPilot resolves (``adpilot_plan_creator_monthly`` ...). An
   existing Price with that lookup key and the same amount / interval is reused; a
   changed amount creates a new Price and moves the lookup key to it;
-* a Customer Portal configuration: switch plan (prorated, downgrades at period end),
-  cancel at period end with a reason, update payment method / billing details /
-  tax ID, invoice history;
+* a Customer Portal configuration: switch plan (prorated, downgrades at period end,
+  a trialing subscription keeps its trial), cancel at period end with a reason,
+  update payment method / billing details / tax ID, invoice history; the terms and
+  privacy links default to the app's /terms and /privacy (origin from
+  ADPILOT_PUBLIC_ORIGIN or --webhook-url; --terms-url / --privacy-url override);
 * metered overage (opt-in, ``adpilot/billing_overage.py``): for each overage unit
   price set in the environment (``ADPILOT_OVERAGE_CREDIT_PRICE_EUR``,
   ``ADPILOT_OVERAGE_PUBLISH_PRICE_EUR``) a Billing Meter (sum of ``value`` per
@@ -175,6 +177,20 @@ def overage(client, dry: bool) -> dict:
     return env
 
 
+def app_origin(args) -> str | None:
+    """The app's https origin for the default terms / privacy URLs: ADPILOT_PUBLIC_ORIGIN,
+    else the origin of --webhook-url. None when neither is known."""
+    from urllib.parse import urlsplit
+
+    for cand in ((os.environ.get("ADPILOT_PUBLIC_ORIGIN") or "").strip(), getattr(args, "webhook_url", None) or ""):
+        if not cand:
+            continue
+        u = urlsplit(cand if "://" in cand else "https://" + cand)
+        if u.scheme == "https" and u.netloc:
+            return f"https://{u.netloc}"
+    return None
+
+
 def portal_config(client, plan_prices: dict, args, dry: bool) -> str | None:
     products = [{"product": prod, "prices": prices} for prod, prices in plan_prices.items()]
     params = {
@@ -189,16 +205,23 @@ def portal_config(client, plan_prices: dict, args, dry: bool) -> str | None:
                                         "other"]}},
             "subscription_update": {"enabled": True, "default_allowed_updates": ["price"],
                                     "proration_behavior": "always_invoice", "products": products,
+                                    # a plan switch during the free trial keeps the trial (Stripe's
+                                    # default ends it and invoices at once); supported by the
+                                    # pinned API version (changelog 2025-09-30.clover)
+                                    "trial_update_behavior": "continue_trial",
                                     "schedule_at_period_end": {"conditions": [
                                         {"type": "decreasing_item_amount"}, {"type": "shortening_interval"}]}},
         },
         "metadata": {"adpilot": "portal"},
     }
     bp = {}
-    if args.terms_url:
-        bp["terms_of_service_url"] = args.terms_url
-    if args.privacy_url:
-        bp["privacy_policy_url"] = args.privacy_url
+    origin = app_origin(args)
+    terms = args.terms_url or (f"{origin}/terms" if origin else None)
+    privacy = args.privacy_url or (f"{origin}/privacy" if origin else None)
+    if terms:
+        bp["terms_of_service_url"] = terms
+    if privacy:
+        bp["privacy_policy_url"] = privacy
     if bp:
         params["business_profile"] = bp
     if dry:
@@ -250,6 +273,8 @@ def run(argv=None, client=None) -> dict:
         print("# webhook signing secret — shown once; put it in your secret manager, not in git:")
         print(f"STRIPE_WEBHOOK_SECRET={secret}")
     print("# Also: Settings > Tax: enable Stripe Tax with ADD's origin address and OSS registration;")
+    print("# Settings > Public details: Terms of service URL (Checkout requires the terms box unless")
+    print("# STRIPE_REQUIRE_TOS=0) and Privacy policy URL;")
     print("# Settings > Billing > Subscriptions: Smart Retries + failed-payment emails.")
     return env
 

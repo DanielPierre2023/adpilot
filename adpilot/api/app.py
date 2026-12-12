@@ -1723,9 +1723,17 @@ def set_usage_cap(payload: dict):
 @app.get("/plans")
 def plans(request: Request):
     """The public pricing catalogue (no session needed — see routes_billing): plans
-    with monthly and annual prices, credit weights and add-ons. Prices are net of
-    VAT; Stripe Tax computes VAT at checkout for the buyer's country. Our cost per
-    credit and the margins are internal: only the platform admin sees them."""
+    with monthly and annual prices, credit weights and add-ons. Our cost per credit
+    and the margins are internal: only the platform admin sees them.
+
+    ``prices_exclude_vat: true`` means every amount here is the NET price, the
+    ``unit_amount`` of the Stripe Price (``tax_behavior=exclusive``). Stripe Tax adds
+    the buyer's VAT at checkout (reverse charge for a valid EU VAT ID). A page that
+    shows these prices to consumers must display the GROSS amount for the visitor's
+    country (``adpilot.vat_rates.gross(net_cents, country)``, the
+    ``X-Visitor-Country`` header) and label it "incl. VAT"; net amounts may be shown
+    only as the labelled business view ("excl. VAT"). Consumer Rights Directive
+    Art. 6(1)(e), UCPD Art. 7(4)(c)."""
     from .. import billing, entitlements as _ent
     from ..auth import is_platform_admin
     from ..payments import stripe_billing as _sb
