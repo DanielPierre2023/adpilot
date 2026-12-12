@@ -58,18 +58,27 @@ class AdPublisher(ABC):
         dry_run: bool = True,
         confirm_token: str = "",
         expected_token: str = "",
+        options: Optional[dict] = None,
+        live_authorized: bool = False,
     ) -> None:
         self.credentials = credentials or {}
         self.spend_guard = spend_guard or SpendGuard()
         self.dry_run = dry_run
         self._confirm_token = confirm_token
         self._expected_token = expected_token
+        self.options = dict(options or {})       # launch options (targeting, events ...)
+        # set ONLY by the per-tenant launch flow after the user's explicit confirmation
+        # (adpilot/ads/launch.py: typed phrase + password re-auth + spend caps)
+        self._live_authorized = bool(live_authorized)
 
     # -- safety ------------------------------------------------------------- #
     def _live_ok(self) -> bool:
-        """Live actions require dry_run=False and a matching confirmation token."""
+        """Live actions require dry_run=False and either the per-launch authorization
+        of the tenant flow or (house / CLI only) a matching confirmation token."""
         if self.dry_run:
             return False
+        if self._live_authorized:
+            return True
         if not self.spend_guard.require_confirmation:
             return True
         return bool(self._expected_token) and self._confirm_token == self._expected_token
@@ -120,9 +129,10 @@ class AdPublisher(ABC):
         return self._send_pause(campaign)
 
     def metrics(self, campaign: Campaign) -> Metrics:
-        if not self._live_ok() or not campaign.external_id:
-            return Metrics()  # no live data in dry-run
-        self._require_credentials(*self.required_credentials)
+        """Read-only insights. Reads are decoupled from the live-WRITE confirmation:
+        they need only credentials and a platform campaign id (PUB-13)."""
+        if not campaign.external_id or any(not self.credentials.get(k) for k in self.required_credentials):
+            return Metrics()  # nothing launched / no credentials
         return self._fetch_metrics(campaign)
 
     # -- to implement in subclasses ---------------------------------------- #

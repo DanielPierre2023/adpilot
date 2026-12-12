@@ -22,6 +22,7 @@ import httpx
 
 from ..config import get_settings
 from ..models import AdSet, BrandProfile, Campaign
+from . import records as _rec
 from .base import Store
 
 
@@ -55,7 +56,8 @@ class ConvexStore(Store):
         # verify it against their ADPILOT_BACKEND_KEY env var (see CONVEX_SECURITY.md).
         # Env-only on purpose: reading it from the store would be circular.
         self.backend_key = os.environ.get("ADPILOT_BACKEND_KEY", "")
-        self._client = httpx.Client(timeout=30.0)
+        # Bounded timeouts: a slow Convex must not pin a worker thread for long.
+        self._client = httpx.Client(timeout=httpx.Timeout(10.0, connect=5.0))
         # Fail-fast signal: a Convex deployment URL is "<name>.convex.cloud" (one label
         # before convex.cloud). An extra label (e.g. a region segment) will not resolve
         # and every call will fail — log it loudly at construction so it's obvious in the
@@ -114,6 +116,12 @@ class ConvexStore(Store):
         out = {"backend": "convex", "ready": False,
                "url_configured": bool(self.url),
                "backend_key_configured": bool(self.backend_key)}
+        if not self.backend_key:
+            # The Convex functions fail closed without the shared key, and running
+            # against an open store would be worse: never report ready without it.
+            out.update(status="misconfigured",
+                       message="ADPILOT_BACKEND_KEY is not set on the backend")
+            return out
         try:
             self._query("settings:getSetting", {"key": "__healthcheck__"})
             out.update(ready=True, status="ok")
@@ -150,7 +158,8 @@ class ConvexStore(Store):
         if self.backend_key:
             headers["x-adpilot-key"] = self.backend_key
         try:
-            r = self._client.post(f"{site}/storeImage", content=data, headers=headers, timeout=30.0)
+            r = self._client.post(f"{site}/storeImage", content=data, headers=headers,
+                                  timeout=httpx.Timeout(30.0, connect=5.0))
             if r.status_code != 200:
                 return None
             if not r.headers.get("content-type", "").startswith("application/json"):
@@ -169,7 +178,8 @@ class ConvexStore(Store):
         if self.backend_key:
             headers["x-adpilot-key"] = self.backend_key
         try:
-            r = self._client.get(f"{site}/getImage", params={"id": image_id}, headers=headers, timeout=30.0)
+            r = self._client.get(f"{site}/getImage", params={"id": image_id}, headers=headers,
+                                 timeout=httpx.Timeout(30.0, connect=5.0))
             if r.status_code != 200:
                 return None
             return r.content or None
@@ -285,6 +295,19 @@ class ConvexStore(Store):
     def get_user_by_id(self, uid: str) -> Optional[dict]:
         return self._user_from_row(self._query("users:getUserById", {"userId": uid}))
 
+    def cache_key(self) -> tuple:
+        return ("convex", self.url)
+
+    def has_any_user(self) -> bool:
+        """One indexed read (users:hasAnyUser) instead of listing every user; falls
+        back to listUsers while the Convex functions are older than this backend."""
+        try:
+            return bool(self._query("users:hasAnyUser", {}))
+        except ConvexError as e:
+            if getattr(e, "kind", "") != "function_missing":
+                raise
+        return bool(self.list_users())
+
     def list_users(self, account_id: Optional[str] = None) -> list[dict]:
         args = {} if account_id is None else {"accountId": account_id}
         rows = self._query("users:listUsers", args) or []
@@ -338,6 +361,8 @@ class ConvexStore(Store):
             "stripeCustomerId": row.get("stripeCustomerId"),
             "currentPeriodEnd": row.get("currentPeriodEnd"),
             "discountPct": row.get("discountPct"),
+            "adminHold": bool(row.get("adminHold")),
+            "pastDueSince": row.get("pastDueSince"),
             "created_at": row.get("createdAt"),
             "updated_at": row.get("updatedAt"),
         }
@@ -349,10 +374,12 @@ class ConvexStore(Store):
             "plan": rec.get("plan") or "trial",
             "status": rec.get("status") or "trial",
             "credits": rec.get("credits") or {},
+            "adminHold": bool(rec.get("adminHold")),   # always sent: patch must be able to clear it
             "createdAt": rec.get("created_at") or "",
         }
         for k_py, k_cx in (("providers", "providers"), ("stripeCustomerId", "stripeCustomerId"),
                            ("currentPeriodEnd", "currentPeriodEnd"), ("discountPct", "discountPct"),
+                           ("pastDueSince", "pastDueSince"),
                            ("updated_at", "updatedAt")):
             if rec.get(k_py) is not None:
                 args[k_cx] = rec[k_py]
@@ -367,3 +394,105 @@ class ConvexStore(Store):
 
     def delete_subscription(self, account_id: str) -> None:
         self._mutation("subscriptions:deleteSubscription", {"accountId": account_id})
+
+    # -- generic tenant-scoped records + atomic counters (convex/records.ts) -- #
+    # Names are validated here (records.py) AND in the Convex functions. Counter
+    # changes are single Convex mutations (serializable transactions).
+    @staticmethod
+    def _insufficient(e: "ConvexError") -> bool:
+        return "insufficient balance" in str(e).lower()
+
+    def put_record(self, collection, rid, data, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        rec = _rec.stamp(data, r, a)
+        self._mutation("records:putRecord", {"accountId": a, "collection": c, "rid": r,
+                                              "data": rec, "updatedAt": rec["updatedAt"]})
+        return rec
+
+    def get_record(self, collection, rid, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        row = self._query("records:getRecord", {"accountId": a, "collection": c, "rid": r})
+        return row if isinstance(row, dict) else None
+
+    def list_records(self, collection, account_id, where=None, limit=_rec.DEFAULT_LIMIT):
+        a, c = _rec.norm_account(account_id), _rec.check_collection(collection)
+        args: dict = {"accountId": a, "collection": c, "limit": _rec.clamp_limit(limit)}
+        if where:
+            args["where"] = where
+        return [r for r in (self._query("records:listRecords", args) or []) if isinstance(r, dict)]
+
+    def list_all_records(self, collection, where=None, limit=_rec.DEFAULT_LIMIT):
+        c = _rec.check_collection(collection)
+        args: dict = {"collection": c, "limit": _rec.clamp_limit(limit)}
+        if where:
+            args["where"] = where
+        return [r for r in (self._query("records:listAllRecords", args) or []) if isinstance(r, dict)]
+
+    def delete_record(self, collection, rid, account_id):
+        a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
+        return bool(self._mutation("records:deleteRecord", {"accountId": a, "collection": c, "rid": r}))
+
+    def _ckey(self, collection, rid, account_id) -> dict:
+        return {"accountId": _rec.norm_account(account_id), "collection": _rec.check_collection(collection),
+                "rid": _rec.check_rid(rid)}
+
+    def get_counters(self, collection, rid, account_id):
+        v = self._query("records:getCounters", self._ckey(collection, rid, account_id))
+        return v if isinstance(v, dict) else {}
+
+    def add_counter(self, collection, rid, field, delta, account_id, floor=None):
+        import time as _t
+
+        args = {**self._ckey(collection, rid, account_id), "field": _rec.check_field(field),
+                "delta": delta, "now": _t.time()}
+        if floor is not None:
+            args["floor"] = floor
+        try:
+            return self._mutation("records:addCounter", args)
+        except ConvexError as e:
+            if self._insufficient(e):
+                raise _rec.InsufficientBalance(str(e)) from None
+            raise
+
+    def set_counter(self, collection, rid, field, value, account_id, only_if_absent=False):
+        import time as _t
+
+        return self._mutation("records:setCounter", {
+            **self._ckey(collection, rid, account_id), "field": _rec.check_field(field),
+            "value": value, "onlyIfAbsent": bool(only_if_absent), "now": _t.time()})
+
+    def draw_down(self, collection, rid, fields, amount, account_id):
+        import time as _t
+
+        args = {**self._ckey(collection, rid, account_id),
+                "fields": [_rec.check_field(f) for f in fields], "amount": amount, "now": _t.time()}
+        try:
+            return self._mutation("records:drawDown", args) or {}
+        except ConvexError as e:
+            if self._insufficient(e):
+                raise _rec.InsufficientBalance(str(e)) from None
+            raise
+
+
+    # -- GDPR erasure (convex/gdpr.ts) ---------------------------------------- #
+    def purge_account(self, account_id: str) -> dict:
+        a = _rec.norm_account(account_id)
+        if a in (_rec.HOUSE, _rec.PLATFORM):
+            raise ValueError("refusing to purge the house workspace or platform data")
+        out = {}
+        for table in ("brands", "adCampaigns", "adSets", "records", "counters"):
+            total = 0
+            for _ in range(10000):          # 200 rows per mutation; stops at 0
+                n = int(self._mutation("gdpr:purgeAccount", {"accountId": a, "table": table, "limit": 200}) or 0)
+                total += n
+                if n == 0:
+                    break
+            out[table] = total
+        return out
+
+    def delete_media(self, media_ids: list) -> int:
+        ids = [str(i) for i in (media_ids or []) if i]
+        done = 0
+        for i in range(0, len(ids), 200):
+            done += int(self._mutation("gdpr:deleteMedia", {"ids": ids[i:i + 200]}) or 0)
+        return done

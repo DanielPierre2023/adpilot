@@ -1,0 +1,575 @@
+// Agency studio extension: Clients & approvals, Ads & analytics (paid launches with
+// explicit confirmation, campaign controls, creative report with charts), and settings
+// panels for ad accounts / spend caps, white-label + review domains, and API keys.
+// DOM is built with createElement/textContent only (no innerHTML with data, no inline
+// handlers, no eval). Uses only the window.AdPilot API.
+(function (AP) {
+  if (!AP || typeof AP.registerView !== 'function' || typeof AP.registerSettingsPanel !== 'function' ||
+      typeof AP.api !== 'function' || !AP.i18n) return;
+
+  // ---- i18n (EN/RO/EL/FR/DE kept in sync) -----------------------------------------
+  var S = {
+    en: {
+      'ag.clients': 'Clients', 'ag.ads': 'Ads & analytics', 'ag.newClient': 'New client', 'ag.name': 'Name',
+      'ag.needsApproval': 'Posts need client approval', 'ag.add': 'Add', 'ag.save': 'Save', 'ag.remove': 'Remove',
+      'ag.brands': 'Brands', 'ag.addBrand': 'Add brand…', 'ag.usageCsv': 'Usage CSV', 'ag.month': 'Month',
+      'ag.approvals': 'Approvals', 'ag.status': 'Status', 'ag.all': 'All', 'ag.pending': 'Pending',
+      'ag.approved': 'Approved', 'ag.changes': 'Changes requested', 'ag.canceled': 'Canceled',
+      'ag.reviewLink': 'Review link', 'ag.approve': 'Approve', 'ag.requestChanges': 'Request changes',
+      'ag.linkReady': 'Review link created — copied', 'ag.none': 'Nothing here yet.',
+      'ag.agencyOnly': 'Client workspaces are part of the Agency plans.',
+      'ag.launch': 'Launch a paid campaign', 'ag.brand': 'Brand', 'ag.objective': 'Objective',
+      'ag.budget': 'Daily budget', 'ag.countries': 'Countries (e.g. RO, DE)', 'ag.landing': 'Landing URL',
+      'ag.headline': 'Headline', 'ag.primary': 'Primary text', 'ag.imageId': 'Image id (optional)',
+      'ag.preview': 'Preview', 'ag.problems': 'Fix before launching', 'ag.typePhrase': 'Type to confirm',
+      'ag.password': 'Your password', 'ag.confirmLaunch': 'Create (paused)', 'ag.launched': 'Created — paused until you activate it',
+      'ag.campaigns': 'Campaigns', 'ag.activate': 'Activate', 'ag.pause': 'Pause', 'ag.sync': 'Sync',
+      'ag.spend': 'Spend', 'ag.impr': 'Impressions', 'ag.ctr': 'CTR', 'ag.conv': 'Conversions', 'ag.roas': 'ROAS',
+      'ag.creatives': 'Creatives', 'ag.fatigue': 'Fatigue', 'ag.daily': 'Daily spend and clicks',
+      'ag.clicks': 'Clicks', 'ag.passwordPrompt': 'Confirm with your password to start spending',
+      'ag.adAccounts': 'Ad accounts & spend caps', 'ag.connect': 'Connect', 'ag.connected': 'Connected',
+      'ag.notAvailable': 'Not available yet', 'ag.notInPlan': 'Not in your plan', 'ag.adAccount': 'Ad account',
+      'ag.page': 'Facebook Page', 'ag.pixel': 'Pixel', 'ag.currency': 'Currency', 'ag.capLaunch': 'Max per launch / day',
+      'ag.capDay': 'Max all campaigns / day', 'ag.capMonth': 'Max per month', 'ag.mode': 'Fresh variants when ads fatigue',
+      'ag.modeOff': 'Off', 'ag.modeAsk': 'Ask (queue for approval)', 'ag.modeAuto': 'Autopilot (swap automatically)',
+      'ag.saved': 'Saved', 'ag.disconnect': 'Disconnect',
+      'ag.whitelabel': 'White-label & review domains', 'ag.wlName': 'Agency name', 'ag.accent': 'Accent colour',
+      'ag.ink': 'Text colour', 'ag.logoId': 'Logo image id', 'ag.hidePowered': 'Hide "Powered by AdPilot"',
+      'ag.support': 'Support email', 'ag.domain': 'Custom review domain', 'ag.refresh': 'Refresh',
+      'ag.dns': 'Add these DNS records at your DNS provider:',
+      'ag.domainPending': 'Not live yet: review links open on this domain once it is verified.',
+      'ag.apiKeys': 'API keys & MCP', 'ag.keyName': 'Key name', 'ag.scopes': 'Scopes', 'ag.create': 'Create key',
+      'ag.keyOnce': 'Copy this key now — it is shown only once:', 'ag.revoke': 'Revoke', 'ag.lastUsed': 'Last used',
+      'ag.mcpHelp': 'MCP endpoint (Streamable HTTP), header Authorization: Bearer <key>:'
+    },
+    ro: {
+      'ag.clients': 'Clienți', 'ag.ads': 'Reclame și analiză', 'ag.newClient': 'Client nou', 'ag.name': 'Nume',
+      'ag.needsApproval': 'Postările necesită aprobarea clientului', 'ag.add': 'Adaugă', 'ag.save': 'Salvează', 'ag.remove': 'Elimină',
+      'ag.brands': 'Branduri', 'ag.addBrand': 'Adaugă brand…', 'ag.usageCsv': 'Consum CSV', 'ag.month': 'Luna',
+      'ag.approvals': 'Aprobări', 'ag.status': 'Stare', 'ag.all': 'Toate', 'ag.pending': 'În așteptare',
+      'ag.approved': 'Aprobat', 'ag.changes': 'Modificări cerute', 'ag.canceled': 'Anulat',
+      'ag.reviewLink': 'Link de revizuire', 'ag.approve': 'Aprobă', 'ag.requestChanges': 'Cere modificări',
+      'ag.linkReady': 'Link creat — copiat', 'ag.none': 'Nimic aici încă.',
+      'ag.agencyOnly': 'Spațiile pentru clienți fac parte din planurile Agency.',
+      'ag.launch': 'Lansează o campanie plătită', 'ag.brand': 'Brand', 'ag.objective': 'Obiectiv',
+      'ag.budget': 'Buget zilnic', 'ag.countries': 'Țări (ex. RO, DE)', 'ag.landing': 'URL destinație',
+      'ag.headline': 'Titlu', 'ag.primary': 'Text principal', 'ag.imageId': 'ID imagine (opțional)',
+      'ag.preview': 'Previzualizare', 'ag.problems': 'De rezolvat înainte de lansare', 'ag.typePhrase': 'Tastează pentru confirmare',
+      'ag.password': 'Parola ta', 'ag.confirmLaunch': 'Creează (pe pauză)', 'ag.launched': 'Creată — pe pauză până o activezi',
+      'ag.campaigns': 'Campanii', 'ag.activate': 'Activează', 'ag.pause': 'Pauză', 'ag.sync': 'Sincronizează',
+      'ag.spend': 'Cheltuieli', 'ag.impr': 'Afișări', 'ag.ctr': 'CTR', 'ag.conv': 'Conversii', 'ag.roas': 'ROAS',
+      'ag.creatives': 'Creații', 'ag.fatigue': 'Oboseală', 'ag.daily': 'Cheltuieli și clicuri zilnice',
+      'ag.clicks': 'Clicuri', 'ag.passwordPrompt': 'Confirmă cu parola pentru a începe cheltuielile',
+      'ag.adAccounts': 'Conturi de reclame și limite', 'ag.connect': 'Conectează', 'ag.connected': 'Conectat',
+      'ag.notAvailable': 'Indisponibil încă', 'ag.notInPlan': 'Nu e în planul tău', 'ag.adAccount': 'Cont de reclame',
+      'ag.page': 'Pagină Facebook', 'ag.pixel': 'Pixel', 'ag.currency': 'Monedă', 'ag.capLaunch': 'Max. pe lansare / zi',
+      'ag.capDay': 'Max. toate campaniile / zi', 'ag.capMonth': 'Max. pe lună', 'ag.mode': 'Variante noi când reclamele obosesc',
+      'ag.modeOff': 'Oprit', 'ag.modeAsk': 'Întreabă (spre aprobare)', 'ag.modeAuto': 'Autopilot (înlocuiește automat)',
+      'ag.saved': 'Salvat', 'ag.disconnect': 'Deconectează',
+      'ag.whitelabel': 'White-label și domenii de revizuire', 'ag.wlName': 'Numele agenției', 'ag.accent': 'Culoare accent',
+      'ag.ink': 'Culoare text', 'ag.logoId': 'ID imagine logo', 'ag.hidePowered': 'Ascunde „Powered by AdPilot”',
+      'ag.support': 'Email suport', 'ag.domain': 'Domeniu propriu de revizuire', 'ag.refresh': 'Reîmprospătează',
+      'ag.dns': 'Adaugă aceste înregistrări DNS la furnizorul tău:',
+      'ag.domainPending': 'Încă inactiv: linkurile de revizuire se deschid pe acest domeniu după verificare.',
+      'ag.apiKeys': 'Chei API și MCP', 'ag.keyName': 'Numele cheii', 'ag.scopes': 'Permisiuni', 'ag.create': 'Creează cheia',
+      'ag.keyOnce': 'Copiază cheia acum — apare o singură dată:', 'ag.revoke': 'Revocă', 'ag.lastUsed': 'Ultima folosire',
+      'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), antet Authorization: Bearer <cheie>:'
+    },
+    el: {
+      'ag.clients': 'Πελάτες', 'ag.ads': 'Διαφημίσεις & αναλύσεις', 'ag.newClient': 'Νέος πελάτης', 'ag.name': 'Όνομα',
+      'ag.needsApproval': 'Οι αναρτήσεις χρειάζονται έγκριση πελάτη', 'ag.add': 'Προσθήκη', 'ag.save': 'Αποθήκευση', 'ag.remove': 'Αφαίρεση',
+      'ag.brands': 'Μάρκες', 'ag.addBrand': 'Προσθήκη μάρκας…', 'ag.usageCsv': 'Χρήση CSV', 'ag.month': 'Μήνας',
+      'ag.approvals': 'Εγκρίσεις', 'ag.status': 'Κατάσταση', 'ag.all': 'Όλες', 'ag.pending': 'Σε αναμονή',
+      'ag.approved': 'Εγκρίθηκε', 'ag.changes': 'Ζητήθηκαν αλλαγές', 'ag.canceled': 'Ακυρώθηκε',
+      'ag.reviewLink': 'Σύνδεσμος αξιολόγησης', 'ag.approve': 'Έγκριση', 'ag.requestChanges': 'Αίτημα αλλαγών',
+      'ag.linkReady': 'Ο σύνδεσμος δημιουργήθηκε — αντιγράφηκε', 'ag.none': 'Τίποτα ακόμη.',
+      'ag.agencyOnly': 'Οι χώροι πελατών ανήκουν στα προγράμματα Agency.',
+      'ag.launch': 'Έναρξη πληρωμένης καμπάνιας', 'ag.brand': 'Μάρκα', 'ag.objective': 'Στόχος',
+      'ag.budget': 'Ημερήσιος προϋπολογισμός', 'ag.countries': 'Χώρες (π.χ. GR, CY)', 'ag.landing': 'URL προορισμού',
+      'ag.headline': 'Τίτλος', 'ag.primary': 'Κύριο κείμενο', 'ag.imageId': 'ID εικόνας (προαιρετικό)',
+      'ag.preview': 'Προεπισκόπηση', 'ag.problems': 'Διορθώστε πριν την έναρξη', 'ag.typePhrase': 'Πληκτρολογήστε για επιβεβαίωση',
+      'ag.password': 'Ο κωδικός σας', 'ag.confirmLaunch': 'Δημιουργία (σε παύση)', 'ag.launched': 'Δημιουργήθηκε — σε παύση μέχρι να την ενεργοποιήσετε',
+      'ag.campaigns': 'Καμπάνιες', 'ag.activate': 'Ενεργοποίηση', 'ag.pause': 'Παύση', 'ag.sync': 'Συγχρονισμός',
+      'ag.spend': 'Δαπάνη', 'ag.impr': 'Εμφανίσεις', 'ag.ctr': 'CTR', 'ag.conv': 'Μετατροπές', 'ag.roas': 'ROAS',
+      'ag.creatives': 'Δημιουργικά', 'ag.fatigue': 'Κόπωση', 'ag.daily': 'Ημερήσια δαπάνη και κλικ',
+      'ag.clicks': 'Κλικ', 'ag.passwordPrompt': 'Επιβεβαιώστε με τον κωδικό σας για να ξεκινήσει η δαπάνη',
+      'ag.adAccounts': 'Λογαριασμοί διαφημίσεων & όρια', 'ag.connect': 'Σύνδεση', 'ag.connected': 'Συνδεδεμένο',
+      'ag.notAvailable': 'Μη διαθέσιμο ακόμη', 'ag.notInPlan': 'Εκτός προγράμματος', 'ag.adAccount': 'Λογαριασμός διαφημίσεων',
+      'ag.page': 'Σελίδα Facebook', 'ag.pixel': 'Pixel', 'ag.currency': 'Νόμισμα', 'ag.capLaunch': 'Μέγ. ανά έναρξη / ημέρα',
+      'ag.capDay': 'Μέγ. όλες οι καμπάνιες / ημέρα', 'ag.capMonth': 'Μέγ. ανά μήνα', 'ag.mode': 'Νέες παραλλαγές όταν κουράζονται οι διαφημίσεις',
+      'ag.modeOff': 'Ανενεργό', 'ag.modeAsk': 'Ερώτηση (για έγκριση)', 'ag.modeAuto': 'Autopilot (αυτόματη αλλαγή)',
+      'ag.saved': 'Αποθηκεύτηκε', 'ag.disconnect': 'Αποσύνδεση',
+      'ag.whitelabel': 'White-label & τομείς αξιολόγησης', 'ag.wlName': 'Όνομα εταιρείας', 'ag.accent': 'Χρώμα έμφασης',
+      'ag.ink': 'Χρώμα κειμένου', 'ag.logoId': 'ID εικόνας λογότυπου', 'ag.hidePowered': 'Απόκρυψη «Powered by AdPilot»',
+      'ag.support': 'Email υποστήριξης', 'ag.domain': 'Δικός σας τομέας αξιολόγησης', 'ag.refresh': 'Ανανέωση',
+      'ag.dns': 'Προσθέστε αυτές τις εγγραφές DNS στον πάροχό σας:',
+      'ag.domainPending': 'Δεν είναι ακόμη ενεργό: οι σύνδεσμοι αξιολόγησης ανοίγουν σε αυτόν τον τομέα μετά την επαλήθευση.',
+      'ag.apiKeys': 'Κλειδιά API & MCP', 'ag.keyName': 'Όνομα κλειδιού', 'ag.scopes': 'Δικαιώματα', 'ag.create': 'Δημιουργία κλειδιού',
+      'ag.keyOnce': 'Αντιγράψτε το κλειδί τώρα — εμφανίζεται μόνο μία φορά:', 'ag.revoke': 'Ανάκληση', 'ag.lastUsed': 'Τελευταία χρήση',
+      'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), κεφαλίδα Authorization: Bearer <κλειδί>:'
+    },
+    fr: {
+      'ag.clients': 'Clients', 'ag.ads': 'Publicités et analyses', 'ag.newClient': 'Nouveau client', 'ag.name': 'Nom',
+      'ag.needsApproval': 'Les posts exigent la validation du client', 'ag.add': 'Ajouter', 'ag.save': 'Enregistrer', 'ag.remove': 'Retirer',
+      'ag.brands': 'Marques', 'ag.addBrand': 'Ajouter une marque…', 'ag.usageCsv': 'Consommation CSV', 'ag.month': 'Mois',
+      'ag.approvals': 'Validations', 'ag.status': 'Statut', 'ag.all': 'Toutes', 'ag.pending': 'En attente',
+      'ag.approved': 'Validé', 'ag.changes': 'Modifications demandées', 'ag.canceled': 'Annulé',
+      'ag.reviewLink': 'Lien de relecture', 'ag.approve': 'Valider', 'ag.requestChanges': 'Demander des modifications',
+      'ag.linkReady': 'Lien créé — copié', 'ag.none': 'Rien pour le moment.',
+      'ag.agencyOnly': 'Les espaces clients font partie des offres Agency.',
+      'ag.launch': 'Lancer une campagne payante', 'ag.brand': 'Marque', 'ag.objective': 'Objectif',
+      'ag.budget': 'Budget quotidien', 'ag.countries': 'Pays (ex. FR, BE)', 'ag.landing': 'URL de destination',
+      'ag.headline': 'Titre', 'ag.primary': 'Texte principal', 'ag.imageId': 'ID image (facultatif)',
+      'ag.preview': 'Aperçu', 'ag.problems': 'À corriger avant le lancement', 'ag.typePhrase': 'Saisissez pour confirmer',
+      'ag.password': 'Votre mot de passe', 'ag.confirmLaunch': 'Créer (en pause)', 'ag.launched': 'Créée — en pause jusqu’à activation',
+      'ag.campaigns': 'Campagnes', 'ag.activate': 'Activer', 'ag.pause': 'Pause', 'ag.sync': 'Synchroniser',
+      'ag.spend': 'Dépense', 'ag.impr': 'Impressions', 'ag.ctr': 'CTR', 'ag.conv': 'Conversions', 'ag.roas': 'ROAS',
+      'ag.creatives': 'Créations', 'ag.fatigue': 'Usure', 'ag.daily': 'Dépense et clics par jour',
+      'ag.clicks': 'Clics', 'ag.passwordPrompt': 'Confirmez avec votre mot de passe pour commencer à dépenser',
+      'ag.adAccounts': 'Comptes publicitaires et plafonds', 'ag.connect': 'Connecter', 'ag.connected': 'Connecté',
+      'ag.notAvailable': 'Pas encore disponible', 'ag.notInPlan': 'Hors de votre offre', 'ag.adAccount': 'Compte publicitaire',
+      'ag.page': 'Page Facebook', 'ag.pixel': 'Pixel', 'ag.currency': 'Devise', 'ag.capLaunch': 'Max. par lancement / jour',
+      'ag.capDay': 'Max. toutes campagnes / jour', 'ag.capMonth': 'Max. par mois', 'ag.mode': 'Nouvelles variantes quand les pubs s’usent',
+      'ag.modeOff': 'Désactivé', 'ag.modeAsk': 'Demander (à valider)', 'ag.modeAuto': 'Autopilote (remplacement auto)',
+      'ag.saved': 'Enregistré', 'ag.disconnect': 'Déconnecter',
+      'ag.whitelabel': 'Marque blanche et domaines de relecture', 'ag.wlName': 'Nom de l’agence', 'ag.accent': 'Couleur d’accent',
+      'ag.ink': 'Couleur du texte', 'ag.logoId': 'ID image du logo', 'ag.hidePowered': 'Masquer « Powered by AdPilot »',
+      'ag.support': 'Email de support', 'ag.domain': 'Domaine de relecture personnalisé', 'ag.refresh': 'Actualiser',
+      'ag.dns': 'Ajoutez ces enregistrements DNS chez votre fournisseur :',
+      'ag.domainPending': 'Pas encore actif : les liens de relecture s’ouvrent sur ce domaine une fois vérifié.',
+      'ag.apiKeys': 'Clés API et MCP', 'ag.keyName': 'Nom de la clé', 'ag.scopes': 'Portées', 'ag.create': 'Créer la clé',
+      'ag.keyOnce': 'Copiez cette clé maintenant — elle n’est affichée qu’une fois :', 'ag.revoke': 'Révoquer', 'ag.lastUsed': 'Dernière utilisation',
+      'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), en-tête Authorization: Bearer <clé> :'
+    },
+    de: {
+      'ag.clients': 'Kunden', 'ag.ads': 'Anzeigen & Analysen', 'ag.newClient': 'Neuer Kunde', 'ag.name': 'Name',
+      'ag.needsApproval': 'Beiträge brauchen Kundenfreigabe', 'ag.add': 'Hinzufügen', 'ag.save': 'Speichern', 'ag.remove': 'Entfernen',
+      'ag.brands': 'Marken', 'ag.addBrand': 'Marke hinzufügen…', 'ag.usageCsv': 'Verbrauch CSV', 'ag.month': 'Monat',
+      'ag.approvals': 'Freigaben', 'ag.status': 'Status', 'ag.all': 'Alle', 'ag.pending': 'Offen',
+      'ag.approved': 'Freigegeben', 'ag.changes': 'Änderungen angefragt', 'ag.canceled': 'Abgebrochen',
+      'ag.reviewLink': 'Review-Link', 'ag.approve': 'Freigeben', 'ag.requestChanges': 'Änderungen anfragen',
+      'ag.linkReady': 'Link erstellt — kopiert', 'ag.none': 'Noch nichts hier.',
+      'ag.agencyOnly': 'Kunden-Workspaces gehören zu den Agency-Tarifen.',
+      'ag.launch': 'Bezahlte Kampagne starten', 'ag.brand': 'Marke', 'ag.objective': 'Ziel',
+      'ag.budget': 'Tagesbudget', 'ag.countries': 'Länder (z. B. DE, AT)', 'ag.landing': 'Ziel-URL',
+      'ag.headline': 'Überschrift', 'ag.primary': 'Haupttext', 'ag.imageId': 'Bild-ID (optional)',
+      'ag.preview': 'Vorschau', 'ag.problems': 'Vor dem Start beheben', 'ag.typePhrase': 'Zur Bestätigung eintippen',
+      'ag.password': 'Ihr Passwort', 'ag.confirmLaunch': 'Erstellen (pausiert)', 'ag.launched': 'Erstellt — pausiert bis zur Aktivierung',
+      'ag.campaigns': 'Kampagnen', 'ag.activate': 'Aktivieren', 'ag.pause': 'Pausieren', 'ag.sync': 'Synchronisieren',
+      'ag.spend': 'Ausgaben', 'ag.impr': 'Impressionen', 'ag.ctr': 'CTR', 'ag.conv': 'Conversions', 'ag.roas': 'ROAS',
+      'ag.creatives': 'Creatives', 'ag.fatigue': 'Ermüdung', 'ag.daily': 'Tägliche Ausgaben und Klicks',
+      'ag.clicks': 'Klicks', 'ag.passwordPrompt': 'Mit Passwort bestätigen, um Ausgaben zu starten',
+      'ag.adAccounts': 'Werbekonten & Ausgabenlimits', 'ag.connect': 'Verbinden', 'ag.connected': 'Verbunden',
+      'ag.notAvailable': 'Noch nicht verfügbar', 'ag.notInPlan': 'Nicht in Ihrem Tarif', 'ag.adAccount': 'Werbekonto',
+      'ag.page': 'Facebook-Seite', 'ag.pixel': 'Pixel', 'ag.currency': 'Währung', 'ag.capLaunch': 'Max. pro Start / Tag',
+      'ag.capDay': 'Max. alle Kampagnen / Tag', 'ag.capMonth': 'Max. pro Monat', 'ag.mode': 'Neue Varianten bei Anzeigenermüdung',
+      'ag.modeOff': 'Aus', 'ag.modeAsk': 'Fragen (zur Freigabe)', 'ag.modeAuto': 'Autopilot (automatisch tauschen)',
+      'ag.saved': 'Gespeichert', 'ag.disconnect': 'Trennen',
+      'ag.whitelabel': 'White-Label & Review-Domains', 'ag.wlName': 'Agenturname', 'ag.accent': 'Akzentfarbe',
+      'ag.ink': 'Textfarbe', 'ag.logoId': 'Logo-Bild-ID', 'ag.hidePowered': '„Powered by AdPilot“ ausblenden',
+      'ag.support': 'Support-E-Mail', 'ag.domain': 'Eigene Review-Domain', 'ag.refresh': 'Aktualisieren',
+      'ag.dns': 'Fügen Sie diese DNS-Einträge bei Ihrem Anbieter hinzu:',
+      'ag.domainPending': 'Noch nicht aktiv: Review-Links öffnen sich auf dieser Domain, sobald sie verifiziert ist.',
+      'ag.apiKeys': 'API-Schlüssel & MCP', 'ag.keyName': 'Schlüsselname', 'ag.scopes': 'Berechtigungen', 'ag.create': 'Schlüssel erstellen',
+      'ag.keyOnce': 'Kopieren Sie den Schlüssel jetzt — er wird nur einmal angezeigt:', 'ag.revoke': 'Widerrufen', 'ag.lastUsed': 'Zuletzt genutzt',
+      'ag.mcpHelp': 'MCP-Endpunkt (Streamable HTTP), Header Authorization: Bearer <Schlüssel>:'
+    }
+  };
+  Object.keys(S).forEach(function (l) { AP.i18n.add(l, S[l]); });
+  var t = AP.t;
+
+  // ---- tiny DOM helpers ------------------------------------------------------------
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'text') el.textContent = String(v);
+      else if (k === 'cls') el.className = v;
+      else if (k === 'on') Object.keys(v).forEach(function (ev) { el.addEventListener(ev, v[ev]); });
+      else if (k === 'value') el.value = v;
+      else if (k === 'checked') el.checked = !!v;
+      else el.setAttribute(k, v === true ? '' : String(v));
+    });
+    (kids || []).forEach(function (c) { if (c != null) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+  function fld(label, input) { return h('label', { cls: 'fld ag-fld' }, [h('span', { cls: 'k', text: t(label) }), input]); }
+  function inp(attrs) { return h('input', Object.assign({ cls: 'inp' }, attrs || {})); }
+  function btn(label, onClick, pri) { return h('button', { cls: 'btn ' + (pri ? 'pri' : 'ghost'), type: 'button', text: t(label), on: { click: onClick } }); }
+  function sel(options, value) {
+    var s = h('select', { cls: 'inp' });
+    options.forEach(function (o) { var op = h('option', { value: o[0], text: o[1] }); if (String(o[0]) === String(value || '')) op.selected = true; s.appendChild(op); });
+    return s;
+  }
+  function panel(title, sub) {
+    var p = h('div', { cls: 'panel ag-panel' }, [h('h2', { text: t(title) })]);
+    if (sub) p.appendChild(h('p', { cls: 'sub', text: sub }));
+    return p;
+  }
+  function num(v, d) { var n = Number(v); return isFinite(n) ? n.toFixed(d == null ? 0 : d) : '—'; }
+  function money(v, cur) { return v == null ? '—' : num(v, 2) + ' ' + (cur || ''); }
+  function copy(text) { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text); }
+  function when(ts) { if (!ts) return '—'; var d = new Date(typeof ts === 'number' ? ts * 1000 : ts); return isNaN(d) ? '—' : d.toLocaleString(AP.i18n.locale ? AP.i18n.locale() : undefined); }
+  function table(head, rows) {
+    var tb = h('table', { cls: 'memtab' }, [h('tr', {}, head.map(function (x) { return h('th', { text: x }); }))]);
+    rows.forEach(function (r) { tb.appendChild(h('tr', {}, r.map(function (c) { return h('td', {}, [c == null ? '—' : (typeof c === 'object' ? c : String(c))]); }))); });
+    return h('div', { cls: 'ag-scroll' }, [tb]);
+  }
+
+  var css = '.ag-scroll{overflow-x:auto;max-width:100%}.ag-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}' +
+    '.ag-row .ag-fld{flex:1 1 160px;min-width:0}.ag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;margin:12px 0}' +
+    '.ag-wide .inp,.ag-wide select,.ag-panel .inp,.ag-panel select{max-width:100%;min-width:0;box-sizing:border-box}.ag-row>*{max-width:100%;min-width:0}' +
+    '.ag-badge{display:inline-block;font-family:var(--fm);font-size:10px;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin:2px 4px 2px 0;color:var(--muted)}' +
+    '.ag-badge.ok{color:var(--ok);border-color:var(--ok)}.ag-badge.bad{color:var(--bad);border-color:var(--bad)}.ag-badge.acc{color:var(--accent);border-color:var(--accent)}' +
+    '.ag-chart{width:100%;height:auto;display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px}' +
+    '.ag-key{font-family:var(--fm);font-size:12px;word-break:break-all;background:var(--accent-soft);padding:10px;border-radius:8px;margin:8px 0}' +
+    '.ag-panel{max-width:960px}.ag-list>div{border-top:1px solid var(--line);padding:10px 0}.ag-list>div:first-child{border-top:0}' +
+    '.ag-mono{font-family:var(--fm);font-size:11px;color:var(--muted)}.ag-wide{padding:24px;max-width:1000px}' +
+    '@media (max-width:480px){.ag-panel{padding:16px 14px}.ag-row .ag-fld{flex-basis:100%}.ag-wide{padding:14px}}';
+  document.head.appendChild(h('style', { text: css }));
+
+  // ---- shared data -----------------------------------------------------------------
+  function brandsList() { return AP.api('/brands', { quiet: true }).then(function (b) { return Array.isArray(b) ? b : (b && b.brands) || []; }).catch(function () { return []; }); }
+
+  // ======================================================================== Clients
+  function renderClients(host) {
+    clear(host); host.classList.add('ag-wide');
+    var cp = panel('ag.clients'), ap = panel('ag.approvals');
+    host.appendChild(cp); host.appendChild(ap);
+    Promise.all([AP.api('/agency/clients', { quiet: true }).catch(function (e) { return { error: e }; }), brandsList()]).then(function (res) {
+      var data = res[0], brands = res[1];
+      if (data.error || !data.enabled) { cp.appendChild(h('p', { cls: 'sub', text: t('ag.agencyOnly') })); }
+      else drawClients(cp, data.clients || [], brands);
+    });
+    drawApprovals(ap, '');
+  }
+
+  function drawClients(cp, clients, brands) {
+    var name = inp({ placeholder: t('ag.name'), maxlength: 120 });
+    var req = h('input', { type: 'checkbox' });
+    cp.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.newClient', name),
+      h('label', { cls: 'ag-mono' }, [req, ' ' + t('ag.needsApproval')]),
+      btn('ag.add', function () {
+        AP.api('/agency/clients', { method: 'POST', body: { name: name.value, requireApproval: req.checked } })
+          .then(function () { AP.toast(t('ag.saved')); renderClients(cp.parentNode); });
+      }, true)]));
+    var month = inp({ type: 'month', value: new Date().toISOString().slice(0, 7) });
+    cp.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.month', month),
+      btn('ag.usageCsv', function () {
+        var m = /^\d{4}-\d{2}$/.test(month.value) ? month.value : '';
+        window.location.assign('/agency/usage.csv' + (m ? '?month=' + encodeURIComponent(m) : ''));
+      })]));
+    var list = h('div', { cls: 'ag-list' });
+    if (!clients.length) list.appendChild(h('p', { cls: 'empty', text: t('ag.none') }));
+    clients.forEach(function (c) {
+      var chips = h('div', {}, (c.brands || []).map(function (b) {
+        return h('button', { cls: 'chip on', type: 'button', title: t('ag.remove'), 'aria-label': t('ag.remove') + ': ' + b, text: b + ' ×', on: { click: function () {
+          AP.api('/agency/clients/' + encodeURIComponent(c.id) + '/brands/' + encodeURIComponent(b), { method: 'DELETE' })
+            .then(function () { renderClients(document.getElementById('view-ext-ag-clients')); });
+        } } });
+      }));
+      var pick = sel([['', t('ag.addBrand')]].concat(brands.map(function (b) { return [b.slug, b.name || b.slug]; })), '');
+      pick.addEventListener('change', function () {
+        if (!pick.value) return;
+        AP.api('/agency/clients/' + encodeURIComponent(c.id) + '/brands', { method: 'POST', body: { brand: pick.value } })
+          .then(function () { renderClients(document.getElementById('view-ext-ag-clients')); });
+      });
+      list.appendChild(h('div', {}, [
+        h('strong', { text: c.name }), ' ',
+        c.requireApproval ? h('span', { cls: 'ag-badge acc', text: t('ag.needsApproval') }) : null,
+        h('div', { cls: 'ag-row' }, [chips, pick])]));
+    });
+    cp.appendChild(list);
+  }
+
+  var STATUS = { pending: 'ag.pending', approved: 'ag.approved', changes_requested: 'ag.changes', canceled: 'ag.canceled' };
+  function drawApprovals(ap, status) {
+    var box = ap.querySelector('.ag-box') || ap.appendChild(h('div', { cls: 'ag-box' }));
+    clear(box);
+    var filter = sel([['', t('ag.all')], ['pending', t('ag.pending')], ['approved', t('ag.approved')],
+      ['changes_requested', t('ag.changes')], ['canceled', t('ag.canceled')]], status);
+    filter.addEventListener('change', function () { drawApprovals(ap, filter.value); });
+    box.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.status', filter)]));
+    AP.api('/approvals' + (status ? '?status=' + encodeURIComponent(status) : ''), { quiet: true }).then(function (d) {
+      var rows = (d && d.approvals) || [];
+      if (!rows.length) { box.appendChild(h('p', { cls: 'empty', text: t('ag.none') })); return; }
+      var list = h('div', { cls: 'ag-list' });
+      rows.forEach(function (a) {
+        var acts = h('div', { cls: 'ag-row' }, [
+          btn('ag.reviewLink', function () {
+            AP.api('/approvals/' + encodeURIComponent(a.id) + '/links', { method: 'POST', body: { label: a.brand } })
+              .then(function (l) { if (l && l.url) { copy(l.url); AP.toast(t('ag.linkReady')); } });
+          })]);
+        if (a.status === 'pending') {
+          acts.appendChild(btn('ag.approve', function () { decide(a.id, 'approve'); }, true));
+          acts.appendChild(btn('ag.requestChanges', function () { decide(a.id, 'request_changes'); }));
+        }
+        list.appendChild(h('div', {}, [h('strong', { text: a.title || a.id }), ' ',
+          h('span', { cls: 'ag-badge' + (a.status === 'approved' ? ' ok' : a.status === 'changes_requested' ? ' bad' : ''), text: t(STATUS[a.status] || a.status) }),
+          h('span', { cls: 'ag-mono', text: ' ' + (a.brand || '') + ' · v' + (a.version || 1) + ' · ' + (a.items || 0) + ' · ' + when(a.createdAt) }), acts]));
+      });
+      box.appendChild(list);
+    }).catch(function () {});
+    function decide(id, d) {
+      AP.api('/approvals/' + encodeURIComponent(id) + '/decision', { method: 'POST', body: { decision: d } })
+        .then(function () { AP.toast(t('ag.saved')); drawApprovals(ap, status); });
+    }
+  }
+
+  // ===================================================================== Ads & analytics
+  function renderAds(host) {
+    clear(host); host.classList.add('ag-wide');
+    var rp = panel('ag.ads'), lp = panel('ag.launch'), cp = panel('ag.campaigns');
+    host.appendChild(rp); host.appendChild(cp); host.appendChild(lp);
+    AP.api('/ads/report', { quiet: true }).then(function (r) { drawReport(rp, r || {}); drawCampaigns(cp, (r && r.campaigns) || []); })
+      .catch(function (e) { rp.appendChild(h('p', { cls: 'sub', text: e.message })); });
+    brandsList().then(function (b) { drawLaunch(lp, b); });
+  }
+
+  function drawReport(rp, r) {
+    var totals = r.totals || {};
+    var curs = Object.keys(totals);
+    var grid = h('div', { cls: 'stats' });
+    curs.forEach(function (c) {
+      var x = totals[c];
+      var ctr = x.impressions ? (100 * x.clicks / x.impressions) : 0;
+      [['ag.spend', money(x.spend, c)], ['ag.impr', num(x.impressions)], ['ag.ctr', num(ctr, 2) + '%'],
+       ['ag.conv', num(x.conversions, 1)], ['ag.roas', x.spend ? num(x.revenue / x.spend, 2) + '×' : '—']].forEach(function (k) {
+        grid.appendChild(h('div', { cls: 'stat' }, [h('div', { cls: 'stat-k', text: t(k[0]) }), h('div', { cls: 'stat-v', text: k[1] })]));
+      });
+    });
+    if (!curs.length) rp.appendChild(h('p', { cls: 'empty', text: t('ag.none') }));
+    rp.appendChild(grid);
+    if ((r.series || []).length) { rp.appendChild(h('div', { cls: 'stat-k', text: t('ag.daily') })); rp.appendChild(chart(r.series)); }
+    var cr = (r.creatives || []).slice(0, 50);
+    if (cr.length) {
+      rp.appendChild(h('h2', { text: t('ag.creatives') }));
+      rp.appendChild(table([t('ag.headline'), t('ag.status'), t('ag.impr'), t('ag.ctr'), t('ag.spend'), 'CPA', t('ag.fatigue')],
+        cr.map(function (c) {
+          var m = c.metrics || {};
+          var fat = h('span', {}, (c.fatigue || []).map(function (f) { return h('span', { cls: 'ag-badge bad', text: f.replace('_', ' ') }); }));
+          return [c.headline || c.adId, c.status, num(m.impressions), num(100 * (m.ctr || 0), 2) + '%', money(m.spend, c.currency),
+            m.cpa == null ? '—' : money(m.cpa, c.currency), fat];
+        })));
+    }
+  }
+
+  // two-series line chart (spend left axis, clicks right axis) as SVG built with DOM calls
+  function chart(series) {
+    var NS = 'http://www.w3.org/2000/svg', W = 640, H = 220, P = 34;
+    var cur = series[0].currency, pts = series.filter(function (s) { return s.currency === cur; });
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('class', 'ag-chart'); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', t('ag.daily'));
+    function el(n, a) { var e = document.createElementNS(NS, n); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); svg.appendChild(e); return e; }
+    var maxS = Math.max.apply(null, pts.map(function (p) { return p.spend; }).concat([1]));
+    var maxC = Math.max.apply(null, pts.map(function (p) { return p.clicks; }).concat([1]));
+    var n = Math.max(pts.length - 1, 1);
+    for (var g = 0; g <= 4; g++) { var y = P + (H - 2 * P) * g / 4; el('line', { x1: P, x2: W - P, y1: y, y2: y, stroke: '#EAEDF3', 'stroke-width': 1 }); }
+    function line(key, max, color, dash) {
+      var d = pts.map(function (p, i) { var x = P + (W - 2 * P) * i / n, y = H - P - (H - 2 * P) * (p[key] / max); return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }).join(' ');
+      el('path', { d: d, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-dasharray': dash || 'none', 'stroke-linejoin': 'round' });
+    }
+    line('spend', maxS, '#0E7D9C'); line('clicks', maxC, '#C2905A', '6 4');
+    [[pts[0], 'start'], [pts[pts.length - 1], 'end']].forEach(function (q, i) {
+      var tx = el('text', { x: i ? W - P : P, y: H - 10, 'font-size': 11, fill: '#5C6473', 'text-anchor': q[1], 'font-family': 'Space Mono, monospace' });
+      tx.textContent = q[0].date.slice(5);
+    });
+    var l1 = el('text', { x: P, y: 18, 'font-size': 11, fill: '#0E7D9C', 'font-family': 'Space Mono, monospace' }); l1.textContent = t('ag.spend') + ' (' + cur + ') max ' + num(maxS, 2);
+    var l2 = el('text', { x: W - P, y: 18, 'font-size': 11, fill: '#A0703A', 'text-anchor': 'end', 'font-family': 'Space Mono, monospace' }); l2.textContent = t('ag.clicks') + ' max ' + num(maxC);
+    return svg;
+  }
+
+  function askPassword(cb) {
+    var pw = inp({ type: 'password', autocomplete: 'current-password' });
+    var wrap = h('div', { cls: 'ag-row' }, [fld('ag.password', pw), btn('ag.activate', function () { var v = pw.value; wrap.remove(); cb(v); }, true)]);
+    return wrap;
+  }
+
+  function drawCampaigns(cp, rows) {
+    if (!rows.length) { cp.appendChild(h('p', { cls: 'empty', text: t('ag.none') })); return; }
+    var list = h('div', { cls: 'ag-list' });
+    rows.forEach(function (c) {
+      var line = h('div', {});
+      var acts = h('div', { cls: 'ag-row' });
+      function reload() { renderAds(document.getElementById('view-ext-ag-ads')); }
+      if (c.status !== 'active') acts.appendChild(btn('ag.activate', function () {
+        line.appendChild(h('p', { cls: 'sub', text: t('ag.passwordPrompt') }));
+        line.appendChild(askPassword(function (pw) {
+          AP.api('/ads/campaigns/' + encodeURIComponent(c.id) + '/activate', { method: 'POST', body: { password: pw } }).then(reload);
+        }));
+      }, true));
+      else acts.appendChild(btn('ag.pause', function () { AP.api('/ads/campaigns/' + encodeURIComponent(c.id) + '/pause', { method: 'POST' }).then(reload); }));
+      acts.appendChild(btn('ag.sync', function () { AP.api('/ads/campaigns/' + encodeURIComponent(c.id) + '/sync', { method: 'POST' }).then(reload); }));
+      var tot = c.totals || {};
+      line.appendChild(h('strong', { text: (c.brand || '') + ' · ' + (c.objective || '') }));
+      line.appendChild(h('span', { cls: 'ag-badge' + (c.status === 'active' ? ' ok' : ''), text: c.status }));
+      (c.fatigue || []).forEach(function (f) { line.appendChild(h('span', { cls: 'ag-badge bad', text: f.replace('_', ' ') })); });
+      line.appendChild(h('div', { cls: 'ag-mono', text: money(c.dailyBudget, c.currency) + '/day · ' + t('ag.spend') + ' ' + money(tot.spend, c.currency) + ' · ' + (c.platform || '') + ' ' + (c.externalId || '') }));
+      line.appendChild(acts);
+      list.appendChild(line);
+    });
+    cp.appendChild(list);
+  }
+
+  function drawLaunch(lp, brands) {
+    var brand = sel(brands.map(function (b) { return [b.slug, b.name || b.slug]; }), '');
+    var obj = sel([['traffic', 'traffic'], ['awareness', 'awareness'], ['engagement', 'engagement'], ['leads', 'leads'], ['sales', 'sales']], 'traffic');
+    var budget = inp({ type: 'number', min: '1', step: '0.01', value: '10' });
+    var countries = inp({ placeholder: 'RO, DE', maxlength: 200 });
+    var landing = inp({ type: 'url', placeholder: 'https://', maxlength: 2048 });
+    var head = inp({ maxlength: 255 }), prim = h('textarea', { cls: 'inp', rows: '3', maxlength: 2000 }), img = inp({ maxlength: 128 });
+    var out = h('div', {});
+    lp.appendChild(h('div', { cls: 'ag-grid' }, [fld('ag.brand', brand), fld('ag.objective', obj), fld('ag.budget', budget),
+      fld('ag.countries', countries), fld('ag.landing', landing), fld('ag.headline', head), fld('ag.primary', prim), fld('ag.imageId', img)]));
+    lp.appendChild(h('div', { cls: 'ag-row' }, [btn('ag.preview', function () {
+      var body = { brand: brand.value, objective: obj.value, daily_budget: Number(budget.value), platforms: ['meta'],
+        countries: countries.value.split(/[\s,;]+/).filter(Boolean), landing_url: landing.value,
+        ads: [{ headline: head.value, primary_text: prim.value, image_id: img.value || undefined }] };
+      AP.api('/ads/launch/preview', { method: 'POST', body: body }).then(function (pv) { drawPreview(out, pv); });
+    }, true)]));
+    lp.appendChild(out);
+  }
+
+  function drawPreview(out, pv) {
+    clear(out);
+    var s = pv.summary || {};
+    out.appendChild(h('p', { cls: 'ag-mono', text: [s.brand, s.objective, money(s.daily_budget, s.currency) + '/day', (s.countries || []).join(' '), s.starts].join(' · ') }));
+    if (!pv.ready) {
+      out.appendChild(h('h2', { text: t('ag.problems') }));
+      out.appendChild(h('ul', {}, (pv.problems || []).map(function (p) { return h('li', { text: p }); })));
+      return;
+    }
+    var phrase = inp({ placeholder: pv.phrase, autocomplete: 'off' }), pw = inp({ type: 'password', autocomplete: 'current-password' });
+    out.appendChild(h('p', { cls: 'ag-key', text: pv.phrase }));
+    out.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.typePhrase', phrase), fld('ag.password', pw),
+      btn('ag.confirmLaunch', function () {
+        AP.api('/ads/launch/confirm', { method: 'POST', body: { intent_id: pv.intent_id, phrase: phrase.value, password: pw.value } })
+          .then(function (r) {
+            var bad = ((r && r.results) || []).filter(function (x) { return !x.ok; });
+            if (bad.length) AP.toast(bad.map(function (x) { return x.platform + ': ' + x.error; }).join(' · '), true);
+            else { AP.toast(t('ag.launched')); renderAds(document.getElementById('view-ext-ag-ads')); }
+          });
+      }, true)]));
+  }
+
+  AP.registerView({ id: 'ag-clients', label: 'ag.clients', icon: 'users', order: 60, render: renderClients });
+  AP.registerView({ id: 'ag-ads', label: 'ag.ads', icon: 'chart', order: 61, render: renderAds });
+
+  // ===================================================================== Settings panels
+  AP.registerSettingsPanel({ id: 'ag-adaccounts', title: 'ag.adAccounts', order: 60, render: renderAdAccounts });
+  function renderAdAccounts(el) {
+    clear(el);
+    Promise.all([AP.api('/ads/accounts', { quiet: true }), AP.api('/ads/settings', { quiet: true })]).then(function (r) {
+      var nets = (r[0] && r[0].networks) || [], st = r[1] || {};
+      nets.forEach(function (n) {
+        var c = n.connection;
+        var row = h('div', { cls: 'ag-row' }, [h('strong', { text: n.display }),
+          h('span', { cls: 'ag-badge' + (c && c.ready ? ' ok' : ''), text: c ? t('ag.connected') : (!n.available ? t('ag.notAvailable') : (!n.in_plan ? t('ag.notInPlan') : '')) })]);
+        if (n.available && n.in_plan && n.connect) row.appendChild(h('a', { cls: 'btn ghost', href: n.connect, text: t('ag.connect') }));
+        if (c) row.appendChild(btn('ag.disconnect', function () { AP.api('/ads/accounts/' + encodeURIComponent(n.network), { method: 'DELETE' }).then(function () { _rerender(el); }); }));
+        el.appendChild(row);
+        if (c && n.network === 'meta') {
+          var sl = c.selected || {};
+          var acct = sel([['', '—']].concat((c.adAccounts || []).map(function (a) { return [a.id, a.name + ' (' + (a.currency || '') + ')']; })), sl.ad_account_id);
+          var page = sel([['', '—']].concat((c.pages || []).map(function (p) { return [p.id, p.name]; })), sl.page_id);
+          var pix = sel([['', '—']].concat((c.pixels || []).map(function (p) { return [p.id, p.name || p.id]; })), sl.pixel_id);
+          el.appendChild(h('div', { cls: 'ag-grid' }, [fld('ag.adAccount', acct), fld('ag.page', page), fld('ag.pixel', pix)]));
+          el.appendChild(btn('ag.save', function () {
+            AP.api('/ads/accounts/meta', { method: 'PUT', body: { ad_account_id: acct.value, page_id: page.value, pixel_id: pix.value } })
+              .then(function () { AP.toast(t('ag.saved')); _rerender(el); });
+          }, true));
+        }
+      });
+      var cur = inp({ maxlength: 3, value: st.currency || '', placeholder: 'EUR' });
+      var c1 = inp({ type: 'number', min: '0', step: '0.01', value: st.maxDailyPerLaunch == null ? '' : st.maxDailyPerLaunch });
+      var c2 = inp({ type: 'number', min: '0', step: '0.01', value: st.maxDailyTotal == null ? '' : st.maxDailyTotal });
+      var c3 = inp({ type: 'number', min: '0', step: '0.01', value: st.maxMonthly == null ? '' : st.maxMonthly });
+      var mode = sel([['off', t('ag.modeOff')], ['ask', t('ag.modeAsk')], ['auto', t('ag.modeAuto')]], st.mode || 'off');
+      var pw = inp({ type: 'password', autocomplete: 'current-password', placeholder: t('ag.password') });
+      el.appendChild(h('div', { cls: 'ag-grid' }, [fld('ag.currency', cur), fld('ag.capLaunch', c1), fld('ag.capDay', c2), fld('ag.capMonth', c3), fld('ag.mode', mode), fld('ag.password', pw)]));
+      el.appendChild(btn('ag.save', function () {
+        var body = { currency: cur.value.toUpperCase(), maxDailyPerLaunch: c1.value === '' ? null : Number(c1.value),
+          maxDailyTotal: c2.value === '' ? null : Number(c2.value), maxMonthly: c3.value === '' ? null : Number(c3.value), mode: mode.value };
+        if (mode.value === 'auto' && st.mode !== 'auto') body.password = pw.value;
+        if (mode.value === st.mode) delete body.mode;
+        AP.api('/ads/settings', { method: 'PUT', body: body }).then(function () { AP.toast(t('ag.saved')); _rerender(el); });
+      }, true));
+    }).catch(function () {});
+  }
+
+  AP.registerSettingsPanel({ id: 'ag-whitelabel', title: 'ag.whitelabel', order: 61, render: renderWhitelabel });
+  function renderWhitelabel(el) {
+    clear(el);
+    AP.api('/agency/whitelabel', { quiet: true }).then(function (w) {
+      w = w || {}; var b = w.branding || {};
+      var name = inp({ maxlength: 80, value: b.name || '' }), acc = inp({ type: 'color', value: /^#[0-9a-fA-F]{6}$/.test(b.accent || '') ? b.accent : '#0E7D9C' });
+      var ink = inp({ type: 'color', value: /^#[0-9a-fA-F]{6}$/.test(b.ink || '') ? b.ink : '#13172A' });
+      var logo = inp({ maxlength: 128, value: b.logoId || '' }), sup = inp({ type: 'email', maxlength: 200, value: b.supportEmail || '' });
+      var hide = h('input', { type: 'checkbox', checked: !!b.hidePoweredBy });
+      el.appendChild(h('div', { cls: 'ag-grid' }, [fld('ag.wlName', name), fld('ag.accent', acc), fld('ag.ink', ink), fld('ag.logoId', logo), fld('ag.support', sup)]));
+      el.appendChild(h('label', { cls: 'ag-mono' }, [hide, ' ' + t('ag.hidePowered')]));
+      el.appendChild(h('div', { cls: 'ag-row' }, [btn('ag.save', function () {
+        AP.api('/agency/whitelabel', { method: 'PUT', body: { name: name.value, accent: acc.value, ink: ink.value, logoId: logo.value, supportEmail: sup.value, hidePoweredBy: hide.checked } })
+          .then(function () { AP.toast(t('ag.saved')); });
+      }, true)]));
+    }).catch(function (e) { el.appendChild(h('p', { cls: 'sub', text: e.message })); });
+    var dom = inp({ maxlength: 253, placeholder: 'review.youragency.com' }), dl = h('div', { cls: 'ag-list' });
+    el.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.domain', dom), btn('ag.add', function () {
+      AP.api('/agency/domains', { method: 'POST', body: { hostname: dom.value } }).then(function () { _rerender(el); });
+    })]));
+    el.appendChild(dl);
+    AP.api('/agency/domains', { quiet: true }).then(function (d) {
+      ((d && d.domains) || []).forEach(function (x) {
+        var v = x.verification || {}, recs = [];
+        if (x.status !== 'active') recs.push(h('div', { cls: 'ag-mono', text: 'CNAME  ' + x.hostname + '  →  ' + window.location.hostname }));
+        if (v.txt_name) recs.push(h('div', { cls: 'ag-mono', text: 'TXT  ' + v.txt_name + '  →  ' + (v.txt_value || '') }));
+        (x.errors || []).forEach(function (e) { recs.push(h('div', { cls: 'ag-mono', text: e })); });
+        dl.appendChild(h('div', {}, [h('strong', { text: x.hostname }), ' ', h('span', { cls: 'ag-badge' + (x.verified ? ' ok' : ''), text: x.status }),
+          x.verified ? null : h('p', { cls: 'sub', text: t('ag.domainPending') }),
+          recs.length ? h('p', { cls: 'sub', text: t('ag.dns') }) : null].concat(recs).concat([h('div', { cls: 'ag-row' }, [
+          btn('ag.refresh', function () { AP.api('/agency/domains/' + encodeURIComponent(x.hostname) + '/refresh', { method: 'POST' }).then(function () { _rerender(el); }); }),
+          btn('ag.remove', function () { AP.api('/agency/domains/' + encodeURIComponent(x.hostname), { method: 'DELETE' }).then(function () { _rerender(el); }); })])])));
+      });
+    }).catch(function () {});
+  }
+
+  AP.registerSettingsPanel({ id: 'ag-apikeys', title: 'ag.apiKeys', order: 62, render: renderApiKeys });
+  function renderApiKeys(el) {
+    clear(el);
+    AP.api('/account/api-keys', { quiet: true }).then(function (d) {
+      var scopes = (d && d.scopes) || [];
+      var name = inp({ maxlength: 80, placeholder: t('ag.keyName') });
+      var boxes = scopes.map(function (s) { return [s, h('input', { type: 'checkbox', checked: s === 'read' })]; });
+      var shown = h('div', {});
+      el.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.keyName', name)].concat(boxes.map(function (b) { return h('label', { cls: 'ag-mono' }, [b[1], ' ' + b[0]]); }))
+        .concat([btn('ag.create', function () {
+          var sc = boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; });
+          AP.api('/account/api-keys', { method: 'POST', body: { name: name.value, scopes: sc } }).then(function (k) {
+            clear(shown); shown.appendChild(h('p', { cls: 'sub', text: t('ag.keyOnce') }));
+            shown.appendChild(h('div', { cls: 'ag-key', text: k.key }));
+            copy(k.key);
+          });
+        }, true)])));
+      el.appendChild(shown);
+      el.appendChild(table([t('ag.keyName'), t('ag.scopes'), t('ag.lastUsed'), ''], ((d && d.keys) || []).map(function (k) {
+        return [k.name + ' (' + k.prefix + '…)', (k.scopes || []).join(', '), when(k.lastUsedAt),
+          k.revoked ? h('span', { cls: 'ag-badge bad', text: 'revoked' }) : btn('ag.revoke', function () {
+            AP.api('/account/api-keys/' + encodeURIComponent(k.id), { method: 'DELETE' }).then(function () { _rerender(el); });
+          })];
+      })));
+      el.appendChild(h('p', { cls: 'sub', text: t('ag.mcpHelp') }));
+      el.appendChild(h('div', { cls: 'ag-key', text: window.location.origin + '/mcp' }));
+    }).catch(function (e) { el.appendChild(h('p', { cls: 'sub', text: e.message })); });
+  }
+
+  // re-render a settings panel body after a change
+  function _rerender(el) {
+    var id = el && el.parentNode && el.parentNode.id;
+    var fn = { 'ext-set-ag-adaccounts': renderAdAccounts, 'ext-set-ag-whitelabel': renderWhitelabel,
+      'ext-set-ag-apikeys': renderApiKeys }[id];
+    if (fn) fn(el);
+  }
+})(window.AdPilot);

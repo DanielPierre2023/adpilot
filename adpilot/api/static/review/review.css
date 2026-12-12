@@ -1,0 +1,70 @@
+/* Client review page — Machine design system (cool blueprint light). The agency's
+   white-label accent replaces --accent at runtime. */
+:root{
+  --bg:#F7F8FB; --panel:#FFFFFF; --ink:#13172A; --muted:#5C6473; --line:#E6E9F0;
+  --side:#14182A; --accent:#0E7D9C; --accent-soft:#E2F0F4; --ok:#2FA36B; --bad:#C2410C; --grid:#EAEDF3;
+  --fd:'Archivo',system-ui,sans-serif; --fb:'Hanken Grotesk',system-ui,sans-serif; --fm:'Space Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--fb);color:var(--ink);background:var(--bg);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:44px 44px;background-position:-1px -1px;min-height:100vh}
+.rv-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:var(--side);color:#fff}
+.rv-brand{display:flex;align-items:center;gap:10px;font-family:var(--fd);font-weight:700;font-size:17px;min-width:0}
+.rv-brand img{height:32px;max-width:140px;object-fit:contain;background:#fff;border-radius:6px;padding:2px}
+.rv-brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-lang{display:flex;align-items:center;gap:6px}
+.rv-lang select{font-family:var(--fm);font-size:12px;border-radius:6px;border:1px solid #39405a;background:#1e2338;color:#fff;padding:4px 6px}
+.rv-label{font-family:var(--fm);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.rv-top .rv-label{color:#9aa1b4}
+.rv-main{max-width:1080px;margin:0 auto;padding:22px 16px 60px}
+.rv-head h1{font-family:var(--fd);font-weight:800;font-size:26px;margin:4px 0 6px;line-height:1.15;word-break:break-word}
+.rv-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.rv-pill{font-family:var(--fm);font-size:11px;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--line);
+  background:#fff;border-radius:999px;padding:4px 10px;color:var(--muted)}
+.rv-pill.st-approved{background:#E7F7F0;color:var(--ok);border-color:#b9e3cf}
+.rv-pill.st-changes_requested{background:#FFF1E8;color:var(--bad);border-color:#f3cdb4}
+.rv-pill.st-pending{background:var(--accent-soft);color:var(--accent);border-color:#bcdbe4}
+.rv-note{color:var(--muted);margin:6px 0 16px;white-space:pre-wrap;word-break:break-word}
+.rv-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.rv-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(16,20,35,.04);display:flex;flex-direction:column}
+.rv-media{position:relative;background:#0b0f1c;cursor:crosshair}
+.rv-media img,.rv-media video{display:block;width:100%;height:auto}
+.rv-media video{cursor:auto}
+.rv-pin{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--accent);color:#fff;
+  font-family:var(--fm);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;
+  box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none}
+.rv-pin.draft{background:#fff;color:var(--accent);border-color:var(--accent)}
+.rv-body{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.rv-body h3{font-family:var(--fd);font-size:16px;margin:0;word-break:break-word}
+.rv-body p{margin:0;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5}
+.rv-kind{font-family:var(--fm);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.rv-comments{border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.rv-c{font-size:13.5px;line-height:1.45;word-break:break-word}
+.rv-c b{font-weight:600}
+.rv-c .rv-at{font-family:var(--fm);font-size:11px;color:var(--muted);margin-left:6px}
+.rv-form{display:flex;flex-direction:column;gap:8px}
+.rv-form textarea,.rv-form input{width:100%;font-family:var(--fb);font-size:14px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;color:var(--ink)}
+.rv-form textarea{min-height:64px;resize:vertical}
+.rv-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rv-btn{font-family:var(--fb);font-weight:600;font-size:14px;border-radius:9px;padding:10px 16px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;min-height:44px}
+.rv-btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.rv-btn.warn{background:#fff;border-color:var(--bad);color:var(--bad)}
+.rv-btn:disabled{opacity:.55;cursor:default}
+.rv-hint{font-size:12.5px;color:var(--muted)}
+.rv-decide{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.rv-decide h2,.rv-trail h2{font-family:var(--fd);font-size:18px;margin:0 0 10px}
+.rv-trail{margin-top:22px}
+.rv-trail ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.rv-trail li{padding:6px 0 6px 14px;font-size:13px;position:relative}
+.rv-trail li::before{content:"";position:absolute;left:-6px;top:12px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.rv-trail .rv-at{font-family:var(--fm);font-size:11px;color:var(--muted);margin-right:8px}
+.rv-error{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;max-width:520px;margin:40px auto;text-align:center}
+.rv-foot{text-align:center;padding:16px;font-family:var(--fm);font-size:11px;color:var(--muted)}
+.rv-loading{font-family:var(--fm);color:var(--muted)}
+@media (max-width:480px){
+  .rv-items{grid-template-columns:1fr}
+  .rv-head h1{font-size:22px}
+  .rv-top{padding:10px 12px}
+  .rv-row .rv-btn{flex:1}
+}

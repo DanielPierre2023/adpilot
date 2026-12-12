@@ -1,0 +1,212 @@
+"""Brand logo ingestion: fetch once (SSRF-guarded), rasterise SVG, store as a gallery asset.
+
+``logo_asset(url, account_id) -> asset_id | None``
+
+* The URL is fetched through :func:`adpilot.netguard.safe_get` (public hosts only,
+  redirects re-checked), at most 3 MB.
+* SVG logos are rasterised with resvg (``resvg-py``) when it is installed. Before
+  rasterising, the SVG is sanitised: no DOCTYPE/ENTITY declarations, and every
+  ``<image>`` / external ``href`` that is not an inline ``data:image`` is removed, so a
+  hostile SVG cannot make the renderer read local files.
+* Raster logos are decoded with Pillow (pixel bound), transparent margins trimmed,
+  small logos (favicons) upscaled to a usable size; anything under 40 px is rejected
+  (the layout then uses the brand-name wordmark instead of a blurry favicon).
+* The result is saved to the account's gallery as PNG and cached per account+URL in
+  the ``logo_assets`` records collection, so a logo is fetched once, not per creative.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import logging
+import re
+import time
+from typing import Optional
+
+_log = logging.getLogger("adpilot.render.logo")
+
+MAX_BYTES = 3 * 1024 * 1024
+MIN_SIDE = 40
+TARGET_LONG = 800
+CACHE = "logo_assets"
+_UA = "Mozilla/5.0 (compatible; AdPilotBrandBot/1.0)"
+
+
+def sanitize_svg(svg: str) -> str:
+    s = re.sub(r"<!--[\s\S]*?-->", "", svg)          # comments carry nothing a logo needs
+    s = re.sub(r"<!DOCTYPE[^\[>]*(\[[\s\S]*?\])?\s*>", "", s, flags=re.I)
+    s = re.sub(r"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)[A-Za-z_][\w.-]*;", "", s)
+    s = re.sub(r"<!ENTITY[^>]*>", "", s, flags=re.I)
+    s = re.sub(r"<\?xml-stylesheet[^>]*\?>", "", s, flags=re.I)
+
+    def _img(m: "re.Match") -> str:
+        tag = m.group(0)
+        href = re.search(r"""(?:xlink:)?href\s*=\s*["']([^"']*)["']""", tag, flags=re.I)
+        if href and href.group(1).strip().lower().startswith("data:image/") \
+                and not href.group(1).strip().lower().startswith("data:image/svg"):
+            return tag
+        return ""
+
+    s = re.sub(r"<image\b[^>]*?(/>|>[\s\S]*?</image\s*>)", _img, s, flags=re.I)
+    # external references in <use>, <feImage>, style url(...) to non-fragment targets
+    s = re.sub(r"""((?:xlink:)?href\s*=\s*["'])(?!#)[^"']*(["'])""", r"\1#\2", s, flags=re.I)
+    s = re.sub(r"url\(\s*['\"]?(?!#)[^)'\"]*['\"]?\s*\)", "none", s, flags=re.I)
+    s = re.sub(r"@import[^;]*;", "", s, flags=re.I)
+    return s
+
+
+def svg_available() -> bool:
+    try:
+        import resvg_py  # noqa: F401
+
+        return True
+    except Exception:
+        return False
+
+
+def rasterize_svg(data: bytes, long_side: int = TARGET_LONG) -> Optional[bytes]:
+    """PNG bytes for an SVG logo, or None (resvg missing, invalid SVG)."""
+    if not svg_available():
+        return None
+    try:
+        import resvg_py
+
+        svg = sanitize_svg(data.decode("utf-8", "replace"))
+        # Render ONCE, fitted into a long_side x long_side box: resvg scales the SVG's
+        # own size (whatever it declares) into that box, so the canvas is bounded by
+        # construction. A zoom computed from our own reading of the size is not safe:
+        # a decoy "<svg width=1>" in a comment or a nested <svg> made us compute a huge
+        # zoom, and resvg aborts the whole process when an allocation fails.
+        side = max(1, int(long_side))
+        png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True, width=side, height=side)
+        return bytes(png)
+    except Exception as e:
+        _log.info("svg logo could not be rasterised: %s", type(e).__name__)
+        return None
+
+
+_UNITS = {"": 1.0, "px": 1.0, "pt": 96 / 72, "pc": 16.0, "mm": 96 / 25.4, "cm": 96 / 2.54, "in": 96.0,
+          "em": 16.0, "ex": 8.0}
+
+
+def _length(v: Optional[str]) -> Optional[float]:
+    m = re.match(r"^\s*([0-9]*\.?[0-9]+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$", v or "", flags=re.I)
+    if not m or m.group(2).lower() not in _UNITS:
+        return None                               # missing, percentage or unknown unit
+    n = float(m.group(1)) * _UNITS[m.group(2).lower()]
+    return n if n > 0 else None
+
+
+def svg_intrinsic_size(svg: str) -> tuple[float, float]:
+    """The size resvg would render the root ``<svg>`` at (width/height, else the
+    viewBox, else the CSS default 300x150)."""
+    root = re.search(r"<svg\b[^>]*>", svg or "", flags=re.I)
+    tag = root.group(0) if root else ""
+
+    def attr(name: str) -> Optional[str]:
+        m = re.search(r"""\s%s\s*=\s*["']([^"']*)["']""" % name, tag, flags=re.I)
+        return m.group(1) if m else None
+
+    w, h = _length(attr("width")), _length(attr("height"))
+    vb = [float(x) for x in re.findall(r"-?[0-9]*\.?[0-9]+(?:e[+-]?\d+)?", attr("viewBox") or "")][:4]
+    vw, vh = (vb[2], vb[3]) if len(vb) == 4 and vb[2] > 0 and vb[3] > 0 else (None, None)
+    if w and h:
+        return w, h
+    if vw and vh:
+        if w:
+            return w, w * vh / vw
+        if h:
+            return h * vw / vh, h
+        return vw, vh
+    return (w or 300.0), (h or 150.0)
+
+
+def is_svg(data: bytes, content_type: str = "") -> bool:
+    head = data[:512].lstrip().lower()
+    return "svg" in (content_type or "").lower() or head.startswith(b"<svg") or (
+        head.startswith(b"<?xml") and b"<svg" in data[:4096].lower())
+
+
+def normalize(data: bytes, content_type: str = "") -> Optional[bytes]:
+    """Any supported logo file -> trimmed RGBA PNG, or None when unusable."""
+    from PIL import Image
+
+    if is_svg(data, content_type):
+        data = rasterize_svg(data) or b""
+        if not data:
+            return None
+    try:
+        im = Image.open(io.BytesIO(data))
+        if im.width * im.height > 25_000_000:
+            return None
+        if getattr(im, "n_frames", 1) > 1:
+            im.seek(0)
+        im = im.convert("RGBA")
+    except Exception:
+        return None
+    bbox = im.getchannel("A").getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    if min(im.size) < 8 or max(im.size) < MIN_SIDE:
+        return None
+    if max(im.size) < 320:                        # small raster/favicons: upscale, gently
+        scale = min(4.0, 320 / max(im.size))
+        im = im.resize((max(1, int(im.width * scale)), max(1, int(im.height * scale))), Image.LANCZOS)
+    elif max(im.size) > 1600:
+        im.thumbnail((1600, 1600), Image.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def fetch(url: str) -> tuple[bytes, str]:
+    from ..netguard import safe_get
+
+    r = safe_get(url, headers={"User-Agent": _UA, "Accept": "image/*,*/*;q=0.5"}, timeout=10, stream=True)
+    try:
+        if r.status_code != 200:
+            return b"", ""
+        data = r.raw.read(MAX_BYTES + 1, decode_content=True)
+        if len(data) > MAX_BYTES:
+            return b"", ""
+        return data, r.headers.get("content-type", "")
+    finally:
+        try:
+            r.close()
+        except Exception:
+            pass
+
+
+def logo_asset(url: Optional[str], account_id: str) -> Optional[str]:
+    """Gallery asset id of the brand logo for this account (cached), or None."""
+    if not url or not isinstance(url, str) or not url.startswith(("http://", "https://")):
+        return None
+    from .. import gallery
+    from ..store import get_store
+
+    key = hashlib.sha256(url.encode()).hexdigest()[:40]
+    store = get_store()
+    try:
+        cached = store.get_record(CACHE, key, account_id)
+    except Exception:
+        cached = None
+    if cached:
+        aid = cached.get("asset_id")
+        if aid is None and time.time() - float(cached.get("updatedAt") or 0) < 86400:
+            return None                              # remembered failure (retried after a day)
+        if aid and gallery.can_access(aid, account_id):
+            return aid
+    asset = None
+    try:
+        data, ctype = fetch(url)
+        png = normalize(data, ctype) if data else None
+        if png:
+            saved = gallery.save(png, account_id=account_id)
+            asset = saved[0] if saved else None
+    except Exception as e:
+        _log.info("logo fetch failed: %s", type(e).__name__)
+    try:
+        store.put_record(CACHE, key, {"asset_id": asset, "url": url[:2048]}, account_id)
+    except Exception:
+        pass
+    return asset

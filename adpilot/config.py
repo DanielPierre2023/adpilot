@@ -51,11 +51,15 @@ class Settings:
 
     # model names (used when a real provider is selected) ------------------- #
     openai_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_MODEL", "gpt-6-luna"))
-    anthropic_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_MODEL", "claude-haiku-5-5"))
-    gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-flash-latest"))
+    # Creative direction runs on Claude Sonnet 5.5; cheap extraction (brand analysis,
+    # section reading) on Claude Haiku 5.5. Both verified against Anthropic's model list.
+    anthropic_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_MODEL", "claude-sonnet-5-5"))
+    anthropic_fast_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_FAST_MODEL", "claude-haiku-5-5"))
+    # Gemini: the stable 3.8 Flash text model and Nano Banana 2 (3.1 Flash Image).
+    gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-3.8-flash"))
     openrouter_model: str = field(default_factory=lambda: _env("ADPILOT_OPENROUTER_MODEL", "openai/gpt-6-luna"))
     openai_image_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_IMAGE_MODEL", "gpt-image-2"))
-    gemini_image_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_IMAGE_MODEL", "gemini-3-flash-image"))
+    gemini_image_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image"))
 
     # keys (read lazily by providers; kept here only for presence checks) ---- #
     openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY"))
@@ -102,15 +106,24 @@ def _brand_from_dict(slug: str, raw: dict) -> BrandProfile:
 
 def load_brands(path: Optional[Path] = None, include_store: bool = True,
                 account_id: Optional[str] = None) -> dict[str, BrandProfile]:
-    """All brands for one account: the ``brands.yaml`` seed (shared, read-only
-    templates) overlaid with the brands this account added at runtime. Store brands are
-    tenant-scoped by ``account_id`` so one subscriber never sees another's. Stored brands
-    win on slug conflict. Store access is best-effort: if the DB is unavailable, the yaml
-    seed is still returned."""
+    """All brands for one account: the ``brands.yaml`` seed overlaid with the brands
+    this account added at runtime. The seed belongs to the house workspace (``default``,
+    also what the CLI and tests without a request see); a customer tenant starts with
+    no brands, so its studio opens on the onboarding flow and never on the operator's
+    own brands. Store brands are tenant-scoped by ``account_id`` so one subscriber never
+    sees another's. Stored brands win on slug conflict. Store access is best-effort: if
+    the DB is unavailable, the yaml seed is still returned (house workspace only)."""
     settings = get_settings()
     path = path or settings.brands_file
     out: dict[str, BrandProfile] = {}
-    if path.exists():
+    if account_id is None:
+        from .request_ctx import get_account
+
+        effective = get_account()
+    else:
+        effective = account_id
+    house = (effective or "default").strip().lower() == "default"
+    if house and path.exists():
         with open(path, "r", encoding="utf-8") as f:
             raw = yaml.safe_load(f) or {}
         brands = raw.get("brands", raw)

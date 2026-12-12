@@ -10,6 +10,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 test("saveCampaign persists to adCampaigns and listCampaigns/getCampaign return it", async () => {
   vi.stubEnv("NODE_ENV", "production");          // Convex injects this in prod
+  vi.stubEnv("ADPILOT_ALLOW_OPEN_STORE", "1");     // dev opt-in: this test is about the table, not auth
   const t = convexTest(schema, modules);
   const acc = "acc_1";
   const campaign = { id: "demo-awareness-abc123", brand: "demo", platform: "meta",

@@ -31,10 +31,14 @@ def test_plans_endpoint(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     js = c.get("/plans").json()
     plans = {p["plan"]: p for p in js["plans"]}
-    assert plans["trial"]["price_gross_eur"] == 0.0 and plans["trial"]["video"] is False
-    assert plans["starter"]["images"] == 100 and plans["pro"]["videos"] == 20
-    assert js["margins"]["plan_min"] == 0.5 and js["margins"]["credits"] == 0.7
-    assert js["video_credits"] == 50
+    assert plans["free"]["price_net_eur"] == 0.0 and plans["free"]["video"] is False
+    assert all("price_gross_eur" not in p for p in plans.values())   # Stripe Tax computes VAT
+    assert plans["free"]["credits"] == 10 and plans["free"]["publishes"] == 3
+    assert plans["creator"]["credits"] == 150 and plans["agency"]["publishes"] == 400
+    assert "owner" not in plans
+    assert "margins" not in js and "credit_cost_eur" not in js     # internal: admin only
+    assert all("margin_at_full_use" not in p for p in js["plans"])
+    assert js["video_credits"] == 55              # a standard 15s video
 
 
 def test_account_default_owner_unlimited(monkeypatch, tmp_path):
@@ -44,6 +48,16 @@ def test_account_default_owner_unlimited(monkeypatch, tmp_path):
     assert a["video_allowed"] is True
     assert a["providers"] == {"image": "i1", "video": "v1"}   # engine ids are aliased for the browser
     assert a["keys_set"] == []
+    assert a["plan_name"] == "Owner"                           # the plan's display name, not its id
+
+
+def test_account_shows_the_plan_display_name(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    c.post("/auth/signup", json={"email": "admin@x.com", "password": "password1"})
+    cust = TestClient(c.app)
+    cust.post("/auth/signup", json={"email": "c@x.com", "password": "password1"})
+    a = cust.get("/account").json()
+    assert a["plan"] == "free" and a["plan_name"] == "Free"
 
 
 def test_set_provider(monkeypatch, tmp_path):
@@ -53,11 +67,16 @@ def test_set_provider(monkeypatch, tmp_path):
     assert c.post("/account/providers", json={"media": "audio", "engine": "x"}).status_code == 400
 
 
-def test_set_plan(monkeypatch, tmp_path):
+def test_set_plan_requires_checkout(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    a = c.post("/account/plan", json={"plan": "pro"}).json()
-    assert a["plan"] == "pro" and a["credits"]["remaining"] == 1000
-    assert c.post("/account/plan", json={"plan": "enterprise"}).status_code == 400
+    for plan in ("pro", "owner", "enterprise"):
+        r = c.post("/account/plan", json={"plan": plan})
+        assert r.status_code == 402 and r.json()["checkout"] is True and "url" not in r.json()
+    assert c.get("/account").json()["plan"] == "owner"        # unchanged
+    from adpilot import accounts
+
+    a = accounts.public(accounts.set_plan("default", "pro"))   # the server-side lever still works
+    assert a["plan"] == "agency" and a["credits"]["remaining"] == 1400     # "pro" is the old name
 
 
 def test_byo_key_write_only(monkeypatch, tmp_path):
@@ -68,11 +87,14 @@ def test_byo_key_write_only(monkeypatch, tmp_path):
     assert "i1" not in c.delete("/account/keys/i1").json()["keys_set"]
 
 
-def test_topup_credits(monkeypatch, tmp_path):
+def test_topup_requires_checkout(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    u = c.post("/account/topup", json={"credits": 500}).json()
-    assert u["purchased"] == 500
-    assert c.post("/account/topup", json={"credits": 0}).status_code == 400
+    r = c.post("/account/topup", json={"credits": 500})
+    assert r.status_code == 402 and r.json()["checkout"] is True
+    from adpilot import accounts
+
+    assert accounts.usage("default")["purchased"] == 0
+    assert accounts.topup("default", 500)["purchased"] == 500   # server-side lever
 
 
 # --------------------------------------------------------------------------- #
@@ -93,12 +115,15 @@ def test_generate_meters_credits(monkeypatch, tmp_path):
 def test_video_blocked_on_trial(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     _brand(c)
-    c.post("/account/plan", json={"plan": "trial"})           # force the workspace onto trial
+    from adpilot import accounts
+
+    accounts.set_plan("default", "trial")                     # force the workspace onto trial
     r = c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15})
-    assert r.status_code == 402 and "trial" in r.json()["detail"].lower()
+    assert r.status_code == 402 and "free plan" in r.json()["detail"].lower()
+    assert r.headers["X-AdPilot-Code"] == "not_in_plan"
     # back on a paid plan, video works
-    c.post("/account/plan", json={"plan": "starter"})
-    assert c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15}).status_code == 200
+    accounts.set_plan("default", "starter")
+    assert c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 15}).status_code == 202
 
 
 # --------------------------------------------------------------------------- #

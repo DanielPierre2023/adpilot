@@ -15,6 +15,8 @@ const subArgs = {
   stripeCustomerId: v.optional(v.string()),
   currentPeriodEnd: v.optional(v.string()),
   discountPct: v.optional(v.number()),
+  adminHold: v.optional(v.boolean()),
+  pastDueSince: v.optional(v.string()),
   createdAt: v.string(),
   updatedAt: v.optional(v.string()),
 };

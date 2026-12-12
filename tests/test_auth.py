@@ -84,7 +84,7 @@ def test_signup_first_admin_then_account_owner(store):
     owner = auth.signup("cust@x.com", "password2", "Cust")
     assert owner["platformAdmin"] is False and owner["role"] == "owner" and owner["accountId"]
     assert accounts.get_tenant(owner["accountId"])["ownerUserId"] == owner["id"]
-    assert accounts.get_or_create(owner["accountId"])["plan"] == "trial"
+    assert accounts.get_or_create(owner["accountId"])["plan"] == "free"
     with pytest.raises(auth.AuthError):
         auth.signup("admin@x.com", "password3")        # duplicate email
     with pytest.raises(auth.AuthError):
@@ -118,7 +118,8 @@ def test_api_auth_flow_and_role_gating(store):
     c2 = TestClient(app)
     owner = c2.post("/auth/signup", json={"email": "cust@x.com", "password": "password1"}).json()
     assert owner["platformAdmin"] is False and owner["role"] == "owner" and owner["accountId"]
-    assert c2.get("/usage").status_code == 200                      # may use their own account
+    assert c2.get("/account/usage").status_code == 200              # may use their own account
+    assert c2.get("/usage").status_code == 403                      # platform meter is admin-only
 
     # TENANT / PLATFORM boundary: an account owner must NOT reach the platform admin
     # console or diagnostics; only the platform admin can.

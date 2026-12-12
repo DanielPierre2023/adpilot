@@ -34,11 +34,177 @@ All findings have been addressed in code. Status after the enterprise‑hardenin
   to the gallery, the campaign keeps its `image_url`, `/gallery/<id>.png` serves it, and
   `/history` returns the pictures (the studio shows thumbnails). For a multi-node deploy
   point `ADPILOT_GALLERY_DIR` at a shared volume, or swap the `save`/`path_for` pair for R2.
-- **Still needs an operator action:** #8 — set `ADPILOT_BILLING_SECRET` and wire the Stripe
-  webhook before opening public signups; #21 — switch to gpt‑image‑2.6
+- **Still needs an operator action:** #8 — superseded (2026‑12‑11, billing track): the
+  `ADPILOT_BILLING_SECRET` header path is removed. Plans and credits are granted only by
+  the Stripe webhook `POST /billing/webhook`, which verifies `Stripe-Signature` over the raw
+  body with `STRIPE_WEBHOOK_SECRET` (5‑minute tolerance) and processes each event id once;
+  set `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` before opening public signups; #21 — switch to gpt‑image‑2.6
   (`ADPILOT_OPENAI_IMAGE_MODEL`) when its API name is confirmed.
 
 ---
+
+## Phase 0 — emergency hardening (2026‑12‑11)
+
+A third audit (dims: security, billing, ops, publishing, engineering, UX) found that
+several items marked FIXED above had regressed or were never effective in production
+(the container received no secrets, so every env-gated control was off). Fixed in code
+with regression tests (`tests/test_p0_*.py`, `tests/convex/*`, `tests/worker/*`):
+
+| Finding | Now |
+| --- | --- |
+| OPS-01 secrets never reached the container | Worker passes an allow-list of env names (`CONTAINER_ENV_KEYS`) to the container; `ADPILOT_ENV=production` by default; scheduler cron added. |
+| SEC1-01 / SEC2-02 / OPS-02 open Convex store | `assertBackend` and the HTTP actions **fail closed** without `ADPILOT_BACKEND_KEY` (supersedes the opt-in note in the Resolution above); `/readyz` is 503 when the key is missing. |
+| SEC1-02 JWT secret stored in the DB | `ADPILOT_AUTH_SECRET` from env only (≥32 chars in production; sign-in refused otherwise); tokens carry `iss`/`aud`; `alg`/`typ` are checked. |
+| SEC1-10 / SEC2-13 / OPS-14 no Secure cookie / HSTS | https detected from `X-Forwarded-Proto` / `ADPILOT_PUBLIC_ORIGIN`. |
+| SEC1-03 / SEC1-04 / SEC2-01 / BIL-09 / UX-01 / OPS-04 / PUB-02 (regression of #2) | `/settings`, `/usage`, `/costs`, `/providers`, `/diag`, `/admin/api`, `/auth/users*`, Meta app config are **platform-admin only** and never bootstrap-open; tenant owners can't touch platform admins; last-owner rule per account; house-key panel removed from the studio. |
+| SEC2-01 (tenant data in the global settings table) | Social connections, queued posts and the OAuth state are scoped to the account; the scheduler publishes each post with its own account's connection. |
+| BIL-02 / SEC1-06 / SEC1-07 / BIL-05 / BIL-07 | Plans and credits only via checkout (402 for customers); `adminHold` + `assert_active` on every paid route (403 held, 402 inactive, past-due grace); a store read error is a 503, never a reset to trial. |
+| SEC2-10 / ENG-22 / SEC2-11 / BIL-11 | Request bounds on generate/video/autopilot; per-request LLM configs: house keys run allow-listed models only; per-account rate limits; autopilot metered. |
+| SEC2-03 / UX-04 / SEC2-04 / SEC2-06 | Studio `safeUrl()` for every URL sink, angle clamped server-side, creative templates autoescaped. |
+| SEC1-17 | `/auth/config` no user count; `/readyz` minimal; cost per credit and margins admin-only. |
+| ENG-08 | Claude requests follow current-model rules (no sampling params, effort, refusal handling); defaults `claude-sonnet-5-5` / `claude-haiku-5-5`. |
+| PUB-09 | One Meta API version (`META_GRAPH_VERSION`, default v27.0) with a sunset warning; `instagram_user_id`. |
+| OPS-09 / SEC1-15 | Bootstrap state cached (one indexed Convex read until the first user exists, then none); an emptied users table no longer re-opens the API; auth-guard store calls run in the thread pool. |
+
+Still open (not done in Phase 0): tenant scoping of the remaining global settings keys
+(bug reports, house config is intentionally global); Stripe checkout itself; the
+OAuth token exchange still sends `client_secret` as a query parameter (Meta's documented
+GET form); rate limits are per process; the official Anthropic SDK and structured outputs.
+
+---
+
+## Final security review (2026‑12‑11)
+
+Scope: `git diff 107f34d..HEAD` on `claude/peaceful-gauss-fynw4c`, read against the taxonomy below
+(input validation and path traversal, authn/authz and tenant isolation, crypto and secrets,
+injection/XSS, data exposure and SSRF, webhook signatures, OAuth state and PKCE, open redirects,
+CSRF, rate limits, MCP and API-key scoping). The reviewer is not the author of the reviewed code.
+Statuses are from reading the current code and running the test suite locally; nothing was
+checked against the live deployment.
+
+### Changes made in this review
+
+| Area | What the code now does | Where | Regression test |
+| --- | --- | --- | --- |
+| Media ownership | An absolute `https://` URL on `ADPILOT_PUBLIC_ORIGIN` that points at `/gallery`, `/m/...` or `/video/file` is parsed as the app's own media, so `authorize` applies the ownership check to it as it does for relative paths. | `adpilot/publish/media.py` (`_is_own_origin`, `parse`) | `tests/test_security_cross_tenant.py::test_a_post_cannot_name_another_tenants_media_by_absolute_url` |
+| Agency client access | Routes keyed by a record id (creative docs, versions, render, score, video docs and renders, render concepts, jobs, `/api/v1` jobs) check the record's brand against the member's allowed clients and answer 404 otherwise; a doc cannot be moved into or out of an allowed client. `/videos` lists only allowed brands. | `adpilot/api/deps.py` (`check_brand_access`), `routes_creatives.py`, `routes_score.py`, `routes_studio.py`, `routes_render.py`, `routes_video.py`, `routes_jobs.py`, `agency_api.py` | `test_record_id_routes_apply_client_access` |
+| Saved copy edits | `PUT /studio/copy/{key}` stores the brand a copy edit was first saved under and checks it on later saves; `GET /studio/copy` skips records outside the caller's clients. | `adpilot/api/routes_studio.py` | `test_saved_copy_edits_keep_their_brand_and_apply_client_access` |
+| Review page | Fonts load from the self-hosted `/static/fonts/fonts.css` (matches `font-src 'self'`). | `adpilot/api/review.html` | `tests/test_agency_portal.py` (review link test) |
+
+New cross-tenant suite (`tests/test_security_cross_tenant.py`): two tenants on the agency plan; every
+registered route and method is called by tenant B with tenant A's ids (brands, creatives, media,
+connections, posts, jobs, approvals, review links, ad accounts, clients, invites, memory, API keys).
+It asserts that no tenant-A marker or token appears in any response and that tenant A's records are
+unchanged afterwards. It also covers tenant B's API key against the REST API and every MCP tool,
+review-token binding (a token opens only its own approval; a forged payload gets 401), platform
+routes refusing a tenant owner, and a client-restricted agency member sweeping all routes with
+another client's ids.
+
+### Audit findings (critical and high, plus the two medium XSS items)
+
+Fixed: the finding is addressed in code; the file is where to look. Partial or remaining: the reason is given.
+
+| Id | Status | Reference / reason |
+| --- | --- | --- |
+| SEC1-01, SEC2-02, BIL-08, OPS-02 | Fixed in code; **owner action** | `convex/lib.ts` `assertBackend` and `convex/http.ts` fail closed without `ADPILOT_BACKEND_KEY` (unless `ADPILOT_ALLOW_OPEN_STORE=1`); every public query/mutation calls it; constant-time key compare. The key must be set on Convex and the container in production, and values stored while the store was open must be rotated. |
+| SEC1-02 | Fixed | `adpilot/auth.py`: signing secret from env only (≥32 chars in production), `alg`/`iss`/`aud` checked, session-version revocation. |
+| SEC1-03 | Fixed | `adpilot/api/app.py` `_required_role`: `/auth/users*` is platform-admin only; tenants use `/account/members*`. Test: `test_admin_and_user_routes_refuse_a_tenant_owner`. |
+| SEC1-04, BIL-09, UX-01, OPS-04 | Fixed | `/settings`, `/usage/cap` and `/connections/facebook/config` are platform-admin only (`app.py` `_required_role`); per-account spend lives on the subscription (`adpilot/entitlements.py`). |
+| SEC1-05, SEC2-01, PUB-01, OPS-03 | Fixed | Connections and posts are tenant records keyed by account (`adpilot/publish/connections.py`, `scheduler.py`, `adpilot/store/records.py`); `process_due` resolves connections by the post's account. Covered by the cross-tenant sweep. |
+| PUB-02 | Fixed | `adpilot/publish/oauth.py`: the Meta app comes from `META_APP_ID`/`META_APP_SECRET` (admin-only fallback). |
+| SEC1-06, BIL-01, BIL-02, BIL-03, OPS-05, UX-16 | Fixed in code; **owner action** | `adpilot/payments/stripe_billing.py`, `adpilot/api/routes_billing.py`: plans and credits change only from a signature-verified Stripe webhook (300 s tolerance, event-id dedupe, account from the customer mapping) or platform admin; `/account/plan` and `/account/topup` return a Checkout session; `owner`/`enterprise` are not purchasable. Studio checkout in `adpilot/api/static/ext/40-billing.js`. Needs Stripe keys, Price IDs and webhook endpoint configured. |
+| SEC1-07, BIL-05 | Fixed | `app.py` `_check_account_active` on paid routes; admin hold stored separately from plan status (`adpilot/accounts.py`); `entitlements.require_active` in the scheduler and autopilot. |
+| SEC1-08, BIL-04, BIL-12 | Fixed | `adpilot/entitlements.py`: per-plan quotas (generation, publish, channels, brands, seats, video) enforced with 402. Opt-in metered overage (`adpilot/billing_overage.py`): off by default, owner/admin only (`billing.plan`), paid plans only, required monthly cap 10–1000 EUR enforced atomically (402 `overage_cap_reached`), unit prices from env only; usage reported idempotently to Stripe Billing Meters from the durable job runner. Tests: `tests/test_billing_overage.py`. |
+| SEC2-03, UX-04 | Fixed | Studio card values, including the angle label and image `src`, go through `esc()` (`adpilot/api/studio.html` card template); the director normalises angles (`adpilot/generate/director.py` `_norm_angle`). |
+| SEC2-10 | Fixed | `adpilot/api/schemas.py`: `n_variants` bounded (`MAX_VARIANTS`), platforms de-duplicated and capped; generation is credit-reserved. |
+| BIL-06 | Fixed | Reservations use `drawDown`/`addCounter` Convex mutations (`convex/records.ts`), so check and debit are one transaction. |
+| BIL-07 | Fixed | `adpilot/accounts.py` `_read_account` raises `AccountStoreError` on store failure; no blank record is written over a real one. |
+| BIL-11, ENG-19 | Fixed | `/autopilot/launch` reserves and commits credits through `entitlements` and works without Playwright (`adpilot/autopilot/orchestrator.py`). |
+| BIL-13, ENG-02, OPS-08 | Fixed | Video renders run as async jobs; credits are reserved and released on failure (`adpilot/video/pipeline.py`), priced by quality (`adpilot/billing.py`). |
+| BIL-14 | Fixed | Billing periods (`periodStart`/`periodEnd`, included vs purchased credits) in `accounts.py`/`entitlements.py`, renewed from Stripe invoices. |
+| BIL-17 | Fixed in code; **owner action** | `automatic_tax` and `tax_id_collection` on Checkout (`stripe_billing.py`). Stripe Tax registrations (OSS, home VAT) and invoice settings must be configured in the Stripe dashboard. |
+| BIL-18 | Fixed in code; **owner action** | Customer Portal session and `invoice.payment_failed` / subscription lifecycle handling in `stripe_billing.py`. Portal configuration and dunning settings live in the Stripe dashboard. |
+| ENG-21 | Fixed | House-key spend is recorded per account (`entitlements.record_house_spend`); BYO spend is excluded from the platform cap (`app.py` generate path). |
+| ENG-01 | Fixed in code; **owner action** | `adpilot/providers/video_router.py`: generative video providers with failover. Needs provider keys. |
+| ENG-03 | Fixed | `adpilot/video/assemble.py` renders storyboard beats and the end card. |
+| ENG-04 | Fixed | `adpilot/render/fonts.py`: per-script Noto fallback chain, RAQM layout where available. |
+| ENG-05, UX-08 | Fixed | `adpilot/render/placements.py`: one composition per placement. |
+| ENG-07, UX-05, UX-06 | Fixed | `adpilot/creative_doc.py`: layered creative documents with versions; the editor edits the document. |
+| ENG-08 | Fixed | `adpilot/providers/llm.py`: no `temperature` for models that reject it, `output_config` effort and JSON schema, `stop_reason` checked. |
+| ENG-12 | Fixed | `adpilot/generate/product_lock.py`. |
+| ENG-13 | Fixed | `adpilot/brand/structured.py` (JSON-LD/OpenGraph/platform feeds); fetches go through `adpilot/netguard.py`. |
+| PUB-03, UX-02 | Fixed | Studio Publish/Schedule buttons call the publish API (`adpilot/api/studio.html`). |
+| PUB-04, OPS-06 | Fixed in code; **owner action** | `deploy/cloudflare/wrangler.jsonc` cron triggers; the Worker sends `X-Cron-Secret` to `/publish/run-due` and `/jobs/run`. `ADPILOT_CRON_SECRET` must be set on the Worker and container. |
+| OPS-01 | Fixed in code; **owner action** | `deploy/cloudflare/worker/index.ts` passes an allow-listed set of Worker secrets to the container. The secrets themselves must be created. |
+| PUB-05 | Fixed | `adpilot/publish/meta.py` only uses native scheduling 10 minutes to 30 days ahead; a past time is never sent. |
+| PUB-06 | Fixed in code; **owner action** | Instagram publishing in `adpilot/publish/meta.py`/`publishers.py`. Needs Meta app review for the publishing permissions. |
+| PUB-07 | Partial | LinkedIn, TikTok, X, Pinterest, YouTube, Threads and Google Business Profile publishers exist (`adpilot/publish/networks/`). Snapchat and Reddit publishers are not implemented. Each network needs its own app credentials and app review. |
+| PUB-08 | Fixed | `adpilot/ads/launch.py`, `adpilot/ads/accounts.py`: per-tenant ad accounts; launch needs a typed phrase and the password. |
+| PUB-09 | Fixed | `adpilot/meta_graph.py`: default Graph API `v27.0` with a deprecation table. |
+| UX-03 | Not re-verified | Click count was not measured in a browser during this review. |
+| UX-07 | Fixed | Video documents are editable and re-renderable (`adpilot/api/routes_video.py`). |
+| UX-09 | Fixed | `studio.html` has a ≤900 px layout. Not checked in a browser during this review. |
+| UX-10 | Fixed | Interactive controls are `<button>` elements. Not checked with a keyboard during this review. |
+| OPS-07 | Fixed | `wrangler.jsonc`: `standard-1`, `max_instances: 4`. |
+| OPS-09 | Fixed | The auth middleware runs store calls in the thread pool and caches bootstrap state (`app.py`). |
+| OPS-10 | Fixed | Dedicated `records` and `counters` tables with account indexes (`convex/schema.ts`, `convex/records.ts`). |
+
+### Remaining hardening notes (not exploitable as found; recorded for follow-up)
+
+1. **Legacy unowned media** — fixed (2026-12-12): `adpilot/media_migrate.py` (run with
+   `scripts/migrate_legacy_media.py` or `POST /ops/legacy-media/migrate`, cron secret) binds every
+   legacy media id a tenant's stored data refers to, to that tenant; idempotent and resumable;
+   ids referred to by several tenants are listed as conflicts for the operator, and so are ids
+   one tenant refers to only from user-written records (posts, brands, creative docs: anyone
+   signed in could paste a legacy id there), which are `unverified` until the operator accepts
+   them; only data the server wrote (generated ad sets and campaigns, the media index) is proof
+   of ownership. `/ops/readyz` reports `legacy_media.remaining` and `truncated` (collections cut
+   off at the 1000-row page). `gallery.legacy_media_served()` stops serving unowned media once a
+   complete run reports 0 remaining and 0 truncated, or when `ADPILOT_SERVE_LEGACY_MEDIA=0`;
+   until then the default `1` keeps old media loading. Also fixed on the way: a failed owner-index read made
+   `owner_of()` return None, so `can_access` treated owned media as legacy; it now fails closed
+   (`tests/test_legacy_media_migration.py`). Stored references are not rewritten into signed
+   URLs, because those expire after at most 7 days; signed URLs are still minted at publish time.
+   Runbook: `deploy/cloudflare/README.md`, "Legacy media migration".
+2. **Client IP fallback** — fixed: `request_ctx.client_ip` uses `CF-Connecting-IP`, then the last
+   `X-Forwarded-For` entry only with `ADPILOT_TRUST_XFF=1`, else the socket peer.
+3. **Provider-returned video URLs** — fixed: `adpilot/video/fetch.py` downloads through
+   `netguard.safe_get` (resolve once, connect to the vetted IP with Host/SNI kept), hop by hop, under
+   a byte cap and a 10-minute deadline.
+4. **White-label hosts** — fixed: `whitelabel.tenant_for_host` serves a host only once it is verified
+   (Cloudflare `active`, or marked by a platform admin for a manual host); an unverified claim binds
+   nothing. The first claimant still holds the name until it removes it.
+5. **Inline handlers / `'unsafe-inline'`** — fixed (2026-12-12): `admin.html`'s inline handlers
+   are replaced by event delegation on `data-act` / `data-change` attributes, and every rendered
+   page (studio, admin, landing, docs, help) enforces the nonce policy: `script-src 'self'
+   'nonce-…'`, `script-src-attr 'none'`, no Report-Only fallback. Every other response
+   (review portal, legal pages, JSON, static files) gets `csp.DEFAULT`: `script-src 'self';
+   script-src-attr 'none'`. `tests/test_csp_pages.py` loads every served page, parses its policy,
+   checks each inline script against the nonce or a hash in the policy and scans every page and
+   studio script for inline handlers; `tests/e2e/test_csp_console.py` loads the studio and the
+   admin console in Chromium and asserts no CSP violation. Residual: `style-src` keeps
+   `'unsafe-inline'` because the studio and its generated markup use many `style=""`
+   attributes; inline style cannot run script.
+6. **Queued API jobs** — fixed: the job records its key id and re-checks the key when it starts
+   (`apikeys.inactive_reason`: revoked, expired, plan, scope); otherwise it fails with that reason
+   before any credits are reserved.
+7. **Store-down tokens**: when the store is unreachable, `make_token` issues a token with session
+   version 0; `authenticate_token` accepts it only while the stored version is also 0.
+8. **Copy edits saved before this review** carry no brand — fixed: client-restricted members neither
+   read nor edit brandless copy edits (owners and admins still do).
+
+### Owner actions (cannot be done from the repository)
+
+- Set `ADPILOT_BACKEND_KEY` on Convex and as a container secret; rotate every key and token that was
+  stored while the store was open.
+- Set `ADPILOT_AUTH_SECRET` (≥32 random characters), `ADPILOT_CRON_SECRET` (Worker and container),
+  and `ADPILOT_PUBLIC_ORIGIN`.
+- Stripe: `STRIPE_SECRET_KEY` (restricted key), `STRIPE_WEBHOOK_SECRET`, Price IDs; register the
+  webhook endpoint; configure Stripe Tax, invoices, Customer Portal and dunning.
+- Social and ad platforms: app credentials per network and the platform app reviews (Meta publishing
+  and ads permissions, LinkedIn, TikTok, X, Pinterest, Google/YouTube, Threads).
+- Run the legacy media migration (`deploy/cloudflare/README.md`) until `/ops/readyz` shows
+  `legacy_media.remaining: 0` and `truncated: 0`; resolve the conflicts and unverified ids it lists.
 
 ## Second pass — external methodology (2026‑12‑09)
 
@@ -184,9 +350,9 @@ Test status: **125 passing** (incl. the image-gallery persistence + traversal-gu
 ## What's sound (verified, not just assumed)
 
 - **Auth crypto** — PBKDF2‑HMAC‑SHA256, 210k iters, random per‑user salt, constant‑time compares;
-  HS256 tokens whose verifier **ignores the header `alg`** (no `none`/alg‑confusion), with an `exp`
-  check and the current role re‑read from the store each request.
-- **Secret handling** — `/settings` returns only masked values for 4 known keys (never a raw dump);
+  HS256 tokens whose verifier requires header `alg`=HS256 / `typ`=JWT (no `none`/alg‑confusion), with
+  `iss`/`aud`/`exp` checks and the current role re‑read from the store each request.
+- **Secret handling** — `/settings` (platform admin only) returns only masked values for known keys (never a raw dump);
   `/diag` and `/providers` leak nothing; LLM/provider errors include provider+model but never the key;
   per‑request BYO‑key override is a `contextvar` (no cross‑request bleed).
 - **No dangerous execution** — no `eval`/`exec`/`os.system`/`pickle`; `yaml.safe_load` only;
@@ -197,3 +363,7 @@ Test status: **125 passing** (incl. the image-gallery persistence + traversal-gu
 
 ## Test status
 `112 passing` after this pass (new: SSRF guard, access‑control regression, trial cap, XSS payload check).
+After Phase 0 (2026‑12‑11): `303 passed` (pytest), Convex functions 14 passed (`tests/convex/run.sh`),
+Worker 11 passed (`tests/worker/run.sh`), studio inline JS passes `node --check`.
+After the final security review (2026‑12‑11): `1237 passed` (pytest, local, external HTTP mocked);
+studio and admin inline JS and the `static/ext` and `static/review` scripts pass `node --check`.

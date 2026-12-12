@@ -68,12 +68,20 @@ def test_video_endpoint(monkeypatch, tmp_path):
     r = c.post("/video", json={"brand": "tt", "focus": "Buletin informativ",
                                "platform": "meta", "language": "ro", "duration": 15,
                                "user_brief": {"message": "Ediția de weekend"}})
-    assert r.status_code == 200
+    assert r.status_code == 202                         # rendering is an async job
     spec = r.json()
     assert spec["brief"]["end_card"]["destination_url"].endswith("/newsletter")
     assert spec["storyboard"]["beats"]
     assert spec["master_prompt"]["shots"]
     assert spec["qa"]["verdict"] in ("pass", "block", "revise")
+    assert spec["job_id"] and spec["status_url"] == f"/jobs/{spec['job_id']}"
+    # the editable video follows the storyboard: on-screen text, language, end card
+    doc = c.get(f"/videos/{spec['video_doc_id']}").json()["doc"]
+    beats = spec["storyboard"]["beats"]
+    assert [s["text"] for s in doc["scenes"]] == [b["on_screen_text"][:300] for b in beats[:-1]]
+    assert doc["language"] == "ro"
+    assert doc["end_card"]["url"].endswith("/newsletter")
+    assert doc["end_card"]["cta"] == spec["brief"]["end_card"]["cta_label"]
 
 
 def test_generate_without_map_still_works(monkeypatch, tmp_path):

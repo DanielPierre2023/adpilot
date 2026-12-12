@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AdPilot — Admin</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='5 4 54 54'><defs><linearGradient id='t' x1='16' y1='4' x2='22' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%231AA8CE'/><stop offset='1' stop-color='%230B6378'/></linearGradient><linearGradient id='c' x1='42' y1='4' x2='48' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E0B079'/><stop offset='1' stop-color='%23B6814B'/></linearGradient></defs><polygon points='32,4 9,58 32,45.5' fill='url(%23t)'/><polygon points='32,4 55,58 32,45.5' fill='url(%23c)'/></svg>">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/fonts/fonts.css">
 <style>
   :root{
     --bg:#F6F7F9;--panel:#fff;--ink:#101423;--muted:#6B7280;--line:#E8EAEF;
@@ -98,6 +97,13 @@
   .st-sel.st-blocked{color:var(--bad)}.st-sel.st-canceled{color:var(--muted)}.st-sel.st-active{color:var(--ok)}.st-sel.st-trial{color:var(--warn)}
   .bug-detail{font-size:13px;color:#374151;margin-top:4px;max-width:560px}
   .empty{color:var(--muted);font-size:14px;padding:30px 0;text-align:center}
+  .dom-panel{margin-top:18px}
+  .dom-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .dom-form label{display:flex;flex-direction:column;gap:6px;flex:1 1 240px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .dom-form input{border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;min-width:0;text-transform:none;letter-spacing:0}
+  .dom-form .btn:disabled{opacity:.55;cursor:default}
+  .dom-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px;font-size:13.5px}
+  .dom-row .sub{color:var(--muted);font-size:12.5px}
   .block{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
   .block .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:34px;max-width:420px;text-align:center;box-shadow:0 10px 40px rgba(16,20,35,.1)}
   .block svg{width:40px;height:40px;margin:0 auto 14px}
@@ -129,7 +135,7 @@
   <div class="spacer"></div>
   <div class="foot">
     <a href="/app"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8"><path d="M5 3l14 9-14 9z"/></svg>Open the Studio</a>
-    <a onclick="logout()"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8"><path d="M16 17l5-5-5-5M21 12H9M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7"/></svg>Sign out</a>
+    <a href="/app" data-act="logout"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8"><path d="M16 17l5-5-5-5M21 12H9M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7"/></svg>Sign out</a>
   </div>
 </aside>
 
@@ -155,6 +161,13 @@
     <div class="kpis" id="acctKpis"></div>
     <div class="panel"><h2>Accounts</h2><div class="psub">Every tenant on the platform. Grant goodwill credits, set a discount, change the plan, block / renew / cancel a subscription, or delete an account.</div>
       <div id="accountsTable"></div>
+    </div>
+    <div class="panel dom-panel"><h2>Custom domains</h2><div class="psub">Mark a client's custom review domain as verified once its hostname, DNS and SSL are set up in the Cloudflare dashboard and you have checked that the client owns it. Review links are served on it from then on.</div>
+      <form class="dom-form" id="domForm" novalidate>
+        <label for="domHost">Hostname<input id="domHost" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" placeholder="review.youragency.com"></label>
+        <button class="btn" type="submit" id="domVerifyBtn">Mark verified</button>
+      </form>
+      <div id="domResult" aria-live="polite"></div>
     </div>
   </div>
 
@@ -228,7 +241,7 @@ function kpi(k,v,s,cls){return `<div class="kpi ${cls||''}"><div class="k">${esc
 async function loadOverview(){
   OV=await api('/admin/api/overview');
   const u=OV.users,a=OV.accounts,r=OV.revenue,b=OV.bugs;
-  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
+  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','free','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
   document.getElementById('kpis').innerHTML=
     kpi('Monthly revenue',eur(r.mrr_eur),'MRR, net of VAT')
    +kpi('Active subscriptions',paid,(a.total||0)+' workspaces total')
@@ -240,9 +253,11 @@ async function loadOverview(){
   try{const bl=await api('/admin/api/bugs');renderRecentBugs((bl.bugs||[]).slice(0,5));}catch(e){}
 }
 function renderRevBars(id,a){
-  const prices=OV.plan_prices||{};
-  const rows=Object.entries(a.by_plan||{}).map(([plan,n])=>({plan,n,mrr:(prices[plan]||0)*n}))
-    .filter(x=>x.mrr>0).sort((x,y)=>y.mrr-x.mrr);
+  // MRR per plan from the Stripe subscriptions the webhook stored (net of VAT, annual / 12)
+  const by=(OV.revenue&&OV.revenue.mrr_by_plan_eur)||{};
+  let rows=Object.entries(by).map(([plan,mrr])=>({plan,mrr:Number(mrr)||0}));
+  if(OV.revenue&&OV.revenue.addons_mrr_eur) rows.push({plan:'add-ons',mrr:Number(OV.revenue.addons_mrr_eur)||0});
+  rows=rows.filter(x=>x.mrr>0).sort((x,y)=>y.mrr-x.mrr);
   const max=Math.max(1,...rows.map(x=>x.mrr));
   const el=document.getElementById(id); if(!el)return;
   el.innerHTML=rows.length?rows.map(x=>`<div class="barrow"><span class="nm">${esc(x.plan)}</span><div class="bartrack"><div class="barfill" style="width:${Math.round(x.mrr/max*100)}%;background:linear-gradient(90deg,${PLAN_COLORS[x.plan]||'#0E7490'},${PLAN_COLORS[x.plan]||'#1AA8CE'})"></div></div><span class="amt">${eur(x.mrr)}</span></div>`).join('')
@@ -253,7 +268,7 @@ function renderDonut(byPlan){
   const total=entries.reduce((s,[,n])=>s+n,0)||1;
   const R=52,C=2*Math.PI*R; let off=0;
   const segs=entries.map(([plan,n])=>{const len=n/total*C;const s=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${PLAN_COLORS[plan]||'#0E7490'}" stroke-width="20" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;off+=len;return s;}).join('');
-  document.getElementById('donut').innerHTML=`<svg width="140" height="140" viewBox="0 0 140 140">${segs||`<circle r="52" cx="70" cy="70" fill="none" stroke="#EEF0F3" stroke-width="20"/>`}<text x="70" y="66" text-anchor="middle" font-family="Space Grotesk" font-size="26" font-weight="700" fill="#101423">${total}</text><text x="70" y="84" text-anchor="middle" font-size="11" fill="#6B7280">workspaces</text></svg>`;
+  document.getElementById('donut').innerHTML=`<svg width="140" height="140" viewBox="0 0 140 140">${segs||`<circle r="52" cx="70" cy="70" fill="none" stroke="#EEF0F3" stroke-width="20"/>`}<text x="70" y="66" text-anchor="middle" font-family="Archivo" font-size="26" font-weight="700" fill="#101423">${total}</text><text x="70" y="84" text-anchor="middle" font-size="11" fill="#6B7280">workspaces</text></svg>`;
   document.getElementById('planLegend').innerHTML=entries.map(([plan,n])=>`<div class="li"><span class="dot" style="background:${PLAN_COLORS[plan]||'#0E7490'}"></span><b style="text-transform:capitalize">${esc(plan)}</b><span class="c">${n}</span></div>`).join('')||'<div class="empty">No accounts.</div>';
 }
 function renderBugDot(open){
@@ -276,10 +291,10 @@ async function loadUsers(){
     el.innerHTML='<table><thead><tr><th>User</th><th>Role</th><th>Plan</th><th>Joined</th><th></th></tr></thead><tbody>'+
       us.map(u=>`<tr>
         <td><div class="uname"><span class="ava">${esc(initials(u.name||u.email))}</span><div><div><b>${esc(u.name||u.email)}</b>${u.id===(ME&&ME.id)?' <span class="pill owner" style="margin-left:4px">you</span>':''}</div><div class="sub">${esc(u.email)}</div></div></div></td>
-        <td><select class="sel" onchange="setRole('${esc(u.id)}',this.value)">${['viewer','editor','owner'].map(x=>`<option value="${x}"${u.role===x?' selected':''}>${x}</option>`).join('')}</select></td>
+        <td><select class="sel" data-change="setRole" data-id="${esc(u.id)}">${['viewer','editor','owner'].map(x=>`<option value="${x}"${u.role===x?' selected':''}>${x}</option>`).join('')}</select></td>
         <td>${u.plan?`<span class="pill plan">${esc(u.plan)}</span>`:'<span class="sub">—</span>'}</td>
         <td class="sub">${fmtDate(u.created_at)}</td>
-        <td style="text-align:right">${u.id===(ME&&ME.id)?'':`<button class="linkbtn" onclick="removeUser('${esc(u.id)}','${esc((u.name||u.email).replace(/'/g,''))}')">Remove</button>`}</td>
+        <td style="text-align:right">${u.id===(ME&&ME.id)?'':`<button class="linkbtn" data-act="removeUser" data-id="${esc(u.id)}" data-name="${esc(u.name||u.email)}">Remove</button>`}</td>
       </tr>`).join('')+'</tbody></table>';
   }catch(e){el.innerHTML='<div class="empty">Could not load users.</div>';}
 }
@@ -311,13 +326,13 @@ async function loadAccounts(){
         return `<tr>
           <td><div><b>${esc(a.name||a.id)}</b></div><div class="sub">${fmtDate(a.created_at)}</div></td>
           <td><div>${esc(owner.name||owner.email||'—')}</div><div class="sub">${esc(owner.email||'')}</div></td>
-          <td><select class="sel" onchange="setAcctPlan('${esc(a.id)}',this.value)">${ACCT_PLANS.map(p=>`<option value="${esc(p)}"${a.plan===p?' selected':''}>${esc(p)}</option>`).join('')}</select></td>
-          <td><select class="sel st-sel st-${esc(a.status)}" onchange="setAcctStatus('${esc(a.id)}',this.value)">${statuses.map(s=>`<option value="${s}"${a.status===s?' selected':''}>${s}</option>`).join('')}</select></td>
+          <td><select class="sel" data-change="setAcctPlan" data-id="${esc(a.id)}">${ACCT_PLANS.map(p=>`<option value="${esc(p)}"${a.plan===p?' selected':''}>${esc(p)}</option>`).join('')}</select></td>
+          <td><select class="sel st-sel st-${esc(a.status)}" data-change="setAcctStatus" data-id="${esc(a.id)}">${statuses.map(s=>`<option value="${s}"${a.status===s?' selected':''}>${s}</option>`).join('')}</select></td>
           <td>${credits}<div class="sub">${rem}</div></td>
           <td>${a.members||0}</td>
-          <td><button class="linkbtn disc-btn" onclick="setDiscount('${esc(a.id)}',${a.discount_pct||0})">${a.discount_pct||0}%</button></td>
-          <td><button class="linkbtn tok-btn" onclick="grantTokens('${esc(a.id)}')">+ credits</button></td>
-          <td style="text-align:right"><button class="linkbtn" onclick="deleteAccount('${esc(a.id)}','${esc((a.name||a.id).replace(/'/g,String.fromCharCode(8217)))}')">Delete</button></td>
+          <td><button class="linkbtn disc-btn" data-act="setDiscount" data-id="${esc(a.id)}" data-cur="${esc(a.discount_pct||0)}">${a.discount_pct||0}%</button></td>
+          <td><button class="linkbtn tok-btn" data-act="grantTokens" data-id="${esc(a.id)}">+ credits</button></td>
+          <td style="text-align:right"><button class="linkbtn" data-act="deleteAccount" data-id="${esc(a.id)}" data-name="${esc(a.name||a.id)}">Delete</button></td>
         </tr>`;}).join('')+'</tbody></table>';
   }catch(e){el.innerHTML='<div class="empty">Could not load accounts.</div>';}
 }
@@ -345,18 +360,18 @@ async function deleteAccount(aid,name){
 async function loadSubs(){
   if(!OV)OV=await api('/admin/api/overview');
   const a=OV.accounts;
-  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
+  const paid=Object.entries(a.by_plan||{}).filter(([k])=>!['trial','free','owner'].includes(k)).reduce((s,[,n])=>s+n,0);
   document.getElementById('subKpis').innerHTML=
     kpi('Workspaces',a.total,'across all plans')
    +kpi('Paying',paid,'on a paid plan')
-   +kpi('Trial',(a.by_plan||{}).trial||0,'on the free trial')
+   +kpi('Free',((a.by_plan||{}).free||0)+((a.by_plan||{}).trial||0),'on the Free plan')
    +kpi('MRR',eur(OV.revenue.mrr_eur),'net of VAT','clay');
   try{
     const p=await api('/plans');const rows=p.plans||[];
     document.getElementById('plansTable').innerHTML='<table><thead><tr><th>Plan</th><th>Price / mo</th><th>Credits</th><th>Images</th><th>Videos</th><th>Brands</th><th>On this plan</th></tr></thead><tbody>'+
       rows.map(pl=>`<tr>
         <td><b style="text-transform:capitalize">${esc(pl.plan)}</b></td>
-        <td><b class="dsp">€${esc(pl.price_net_eur)}</b> <span class="sub" style="color:var(--muted)">(€${esc(pl.price_gross_eur)} incl.)</span></td>
+        <td><b class="dsp">€${esc(pl.price_net_eur)}</b> <span class="sub" style="color:var(--muted)">ex VAT · €${esc(pl.price_annual_month_eur)}/mo annual</span></td>
         <td>${esc(pl.credits)}</td><td>${esc(pl.images)}</td><td>${pl.videos<0?'∞':esc(pl.videos)}</td>
         <td>${pl.brands<0?'∞':esc(pl.brands)}</td>
         <td><span class="pill plan">${(a.by_plan||{})[pl.plan]||0}</span></td>
@@ -395,7 +410,7 @@ async function loadBugs(){
         <td style="max-width:360px"><b>${esc(b.title)}</b>${b.detail?`<div class="bug-detail">${esc(b.detail)}</div>`:''}</td>
         <td class="sub" style="color:var(--muted)">${esc(b.area||'—')}</td>
         <td><span class="pill ${esc(b.severity)}">${esc(b.severity)}</span></td>
-        <td><select class="sel" onchange="setBug('${esc(b.id)}',this.value)">${['open','in_progress','resolved','closed'].map(x=>`<option value="${x}"${b.status===x?' selected':''}>${x.replace('_',' ')}</option>`).join('')}</select></td>
+        <td><select class="sel" data-change="setBug" data-id="${esc(b.id)}">${['open','in_progress','resolved','closed'].map(x=>`<option value="${x}"${b.status===x?' selected':''}>${x.replace('_',' ')}</option>`).join('')}</select></td>
         <td>${esc(b.reporter_name||b.reporter_email||'—')}</td>
         <td class="sub" style="color:var(--muted)">${fmtDate(b.created_at)}</td>
       </tr>`).join('')+'</tbody></table>';
@@ -404,6 +419,43 @@ async function loadBugs(){
 async function setBug(id,status){try{await api('/admin/api/bugs/'+id,'POST',{status});toast('Status updated');loadBugs();loadOverview();}catch(e){toast(e.message,true);}}
 
 async function logout(){try{await api('/auth/logout','POST',{});}catch(e){}location.href='/app';}
+
+// Event delegation: the markup carries data-act / data-change (no inline handlers, so the
+// page runs under a CSP without 'unsafe-inline' and with script-src-attr 'none').
+const ACTS={logout:()=>logout(),removeUser:d=>removeUser(d.id,d.name),setDiscount:d=>setDiscount(d.id,Number(d.cur)||0),
+  grantTokens:d=>grantTokens(d.id),deleteAccount:d=>deleteAccount(d.id,d.name)};
+const CHANGES={setRole,setAcctPlan,setAcctStatus,setBug};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||!Object.prototype.hasOwnProperty.call(ACTS,el.dataset.act))return;e.preventDefault();ACTS[el.dataset.act](el.dataset);});
+document.addEventListener('change',e=>{const el=e.target.closest('[data-change]');if(!el||!Object.prototype.hasOwnProperty.call(CHANGES,el.dataset.change))return;CHANGES[el.dataset.change](el.dataset.id,el.value);});
+
+// Custom domains: the platform admin marks a manually set-up hostname as verified.
+// Same shape check as whitelabel.clean_hostname; the server validates again.
+const DOMAIN_RE=/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+function cleanDomain(v){
+  let h=String(v||'').trim().toLowerCase();
+  if(/^https?:\/\//.test(h)){try{h=new URL(h).hostname;}catch(_){h='';}}
+  h=h.replace(/\.$/,'');
+  return DOMAIN_RE.test(h)?h:'';
+}
+function domainRow(d){
+  const ok=!!(d&&d.verified), extra=[d&&d.status?'status '+d.status:'',d&&d.sslStatus?'SSL '+d.sslStatus:''].filter(Boolean).join(' · ');
+  return `<div class="dom-row"><b>${esc(d&&d.hostname)}</b><span class="pill ${ok?'st-resolved':'st-open'}">${ok?'verified':'not verified'}</span>${extra?`<span class="sub">${esc(extra)}</span>`:''}</div>`;
+}
+async function markDomainVerified(e){
+  if(e&&e.preventDefault)e.preventDefault();
+  const inp=document.getElementById('domHost'), out=document.getElementById('domResult'), btn=document.getElementById('domVerifyBtn');
+  const host=cleanDomain(inp.value);
+  if(!host){toast('Enter a hostname like review.youragency.com',true);inp.focus();return;}
+  if(!confirm('Mark '+host+' as verified?\n\nReview links will be served on it from now on. Only confirm once its DNS and SSL are set up in the Cloudflare dashboard and the client\'s ownership is checked.'))return;
+  btn.disabled=true;
+  try{
+    const d=await api('/admin/api/domains/'+encodeURIComponent(host)+'/verify','POST',{});
+    out.innerHTML=domainRow(d&&typeof d==='object'?d:{hostname:host,verified:true});
+    toast(host+' marked verified');inp.value='';
+  }catch(err){toast(err.message,true);}
+  finally{btn.disabled=false;}
+}
+document.getElementById('domForm').addEventListener('submit',markDomainVerified);
 
 async function boot(){
   try{ME=await api('/auth/me');}catch(e){ME=null;}

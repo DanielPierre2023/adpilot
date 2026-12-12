@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def _utcnow() -> datetime:
@@ -132,6 +132,14 @@ class BrandProfile(BaseModel):
     targets: list[dict[str, Any]] = Field(default_factory=list)
     # When the brand map was last built, ISO-8601 (None = never mapped).
     mapped_at: Optional[str] = None
+    # The site's homepage IS where people act (single-page sites): conversion ads
+    # may link to it without a compliance warning.
+    homepage_is_action_page: bool = False
+    # Compact site intelligence (platform, currency, featured products with real
+    # prices, offers, USPs, guarantees, testimonials, FAQs, rating, trust signals);
+    # the full catalogue lives in the ``brand_intel`` records collection. See
+    # brand.structured.compact_intel().
+    site_intel: dict[str, Any] = Field(default_factory=dict)
 
     # -- colour helpers (with sensible fallbacks so templates never break) --- #
     def _by_role(self, role: str, fallback: str) -> str:
@@ -198,18 +206,56 @@ class AdVariant(BaseModel):
     creatives: list[Creative] = Field(default_factory=list)
 
 
+# Request bounds: one request can never fan out into an unbounded amount of paid work.
+MAX_VARIANTS = 6
+MAX_PLATFORMS = 6
+
+
+def _dedupe(items):
+    """Order-preserving de-duplication."""
+    if items is None:
+        return None
+    seen, out = set(), []
+    for x in items:
+        if x not in seen:
+            seen.add(x)
+            out.append(x)
+    return out
+
+
+def bounded_list(items, limit: int, what: str):
+    """De-duplicate, then refuse more than ``limit`` distinct entries."""
+    items = _dedupe(items)
+    if items is not None and len(items) > limit:
+        raise ValueError(f"at most {limit} {what}")
+    return items
+
+
 class AdRequest(BaseModel):
     """A request to generate one batch of ads for a brand."""
-    brand: str                       # brand slug
+    brand: str = Field(max_length=200)                       # brand slug
     platforms: list[Platform] = Field(default_factory=lambda: [Platform.meta])
     objective: Objective = Objective.traffic
     formats: list[CreativeFormat] = Field(default_factory=lambda: [CreativeFormat.square])
-    n_variants: int = 2
-    language: str = "en"
-    landing_url: Optional[str] = None
+    n_variants: int = Field(2, ge=1, le=MAX_VARIANTS)
+    language: str = Field("en", max_length=20)
+    landing_url: Optional[str] = Field(None, max_length=2048)
     want_images: bool = True
     want_video: bool = False
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=4000)
+
+    @field_validator("platforms")
+    @classmethod
+    def _platforms_bounded(cls, v):
+        v = bounded_list(v, MAX_PLATFORMS, "platforms")
+        if not v:
+            raise ValueError("at least one platform")
+        return v
+
+    @field_validator("formats")
+    @classmethod
+    def _formats_bounded(cls, v):
+        return bounded_list(v, len(CreativeFormat), "formats")
 
 
 class AdSet(BaseModel):
@@ -267,6 +313,8 @@ class Campaign(BaseModel):
     status: CampaignStatus = CampaignStatus.draft
     variant_ids: list[str] = Field(default_factory=list)
     external_id: Optional[str] = None       # id assigned by the ad platform
+    adset_ids: list[str] = Field(default_factory=list)   # platform ad set / ad group ids (budgets live here)
+    ad_ids: list[str] = Field(default_factory=list)      # platform ad ids
     landing_url: Optional[str] = None
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)

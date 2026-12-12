@@ -2,7 +2,7 @@
   "name": "adpilot-capabilities",
   "owner": { "name": "Everphone / AdPilot" },
   "metadata": {
-    "description": "External Claude capabilities wired into the AdPilot project — security, design/frontend, workflow, memory, stack tooling and the SuperCMO marketing-production skills. Add this marketplace (`/plugin marketplace add .`) then install what you need. The lightweight skill packs are also vendored directly under .claude/skills/ so they work with no install."
+    "description": "External Claude capabilities wired into the AdPilot project — security, design/frontend, workflow, memory and stack tooling. Add this marketplace (`/plugin marketplace add .`) then install what you need. The lightweight skill packs are also vendored directly under .claude/skills/ so they work with no install."
   },
   "plugins": [
     { "name": "superpowers", "source": { "source": "github", "repo": "obra/superpowers" },

@@ -46,6 +46,8 @@ export default defineSchema({
     stripeCustomerId: v.optional(v.string()),
     currentPeriodEnd: v.optional(v.string()),
     discountPct: v.optional(v.number()),    // admin-granted discount (0–100)
+    adminHold: v.optional(v.boolean()),     // admin block, independent of the billing status
+    pastDueSince: v.optional(v.string()),   // when status became past_due (grace period)
     createdAt: v.string(),
     updatedAt: v.optional(v.string()),
   }).index("by_account", ["accountId"]),
@@ -64,7 +66,8 @@ export default defineSchema({
     data: v.any(),
   })
     .index("by_slug", ["slug"])
-    .index("by_account", ["accountId"]),
+    .index("by_account", ["accountId"])
+    .index("by_account_slug", ["accountId", "slug"]),
 
   adCampaigns: defineTable({
     accountId: v.optional(v.string()),
@@ -74,7 +77,9 @@ export default defineSchema({
   })
     .index("by_campaignId", ["campaignId"])
     .index("by_brand", ["brand"])
-    .index("by_account", ["accountId"]),
+    .index("by_account", ["accountId"])
+    .index("by_account_campaignId", ["accountId", "campaignId"])
+    .index("by_account_brand", ["accountId", "brand"]),
 
   adSets: defineTable({
     accountId: v.optional(v.string()),
@@ -82,5 +87,31 @@ export default defineSchema({
     data: v.any(),
   })
     .index("by_brand", ["brand"])
-    .index("by_account", ["accountId"]),
+    .index("by_account", ["accountId"])
+    .index("by_account_brand", ["accountId", "brand"]),
+
+  // Generic tenant-scoped records (see convex/records.ts and adpilot/store/records.py).
+  // One row per (accountId, collection, rid). accountId is always set: a tenant id,
+  // "default" (the house workspace) or "__platform__" (platform-global collections).
+  records: defineTable({
+    accountId: v.string(),
+    collection: v.string(),
+    rid: v.string(),
+    data: v.any(),
+    updatedAt: v.number(),                  // epoch seconds (as sent by the backend)
+  })
+    .index("by_account_collection", ["accountId", "collection", "updatedAt"])
+    .index("by_collection_rid", ["collection", "rid", "accountId"])
+    .index("by_collection_updated", ["collection", "updatedAt"]),
+
+  // Atomic numeric counters, one row per (accountId, collection, rid); `values` holds
+  // { field: number }. Every change runs inside one mutation (a serializable
+  // transaction), so a balance check and its debit can never interleave.
+  counters: defineTable({
+    accountId: v.string(),
+    collection: v.string(),
+    rid: v.string(),
+    values: v.any(),
+    updatedAt: v.number(),
+  }).index("by_key", ["accountId", "collection", "rid"]),
 });

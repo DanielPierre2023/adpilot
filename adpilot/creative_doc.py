@@ -1,0 +1,427 @@
+"""Editable creative documents — the contract between generation, the editor and rendering.
+
+A generated creative is no longer just a flat PNG: it is a :class:`CreativeDoc` (a
+background plus positioned layers) or a :class:`VideoDoc` (scenes, captions, audio,
+end card). Editors change the document; renderers turn it into pixels.
+
+Coordinates are NORMALISED to the canvas (``x, y, w, h`` in 0..1, origin top-left),
+so one document renders at any size. ``font_size`` is in pixels at the document's
+own ``width x height``. Colours are ``#rgb``, ``#rrggbb`` or ``#rrggbbaa``.
+
+Storage (tenant records, adpilot/store/records.py):
+
+* ``creative_docs/<id>`` — the current document (``kind`` image|video), owned by the
+  account that saved it; ``accountId`` is always set server-side, never from input.
+* ``creative_doc_versions/<id>.v<n>`` — every saved version (history). Version
+  numbers come from an atomic counter, so concurrent saves never share a number;
+  ``save_doc(..., expected_version=n)`` rejects a stale editor with VersionConflict.
+
+API::
+
+    doc = CreativeDoc(id="c1", brand="acme", placement="meta_feed", width=1080, height=1350,
+                      layers=[TextLayer(id="h", text="Hello", x=.1, y=.1, w=.8, h=.2)])
+    saved = save_doc(doc, account_id)            # -> dict with version 1
+    get_doc("c1", account_id); list_versions("c1", account_id)
+    png = render_png(parse_doc(saved), account_id)  # bytes (adpilot/render/engine.py)
+
+Security: URLs in documents are only ever ``https://`` or same-origin paths (never
+``javascript:``/``data:``); the renderer NEVER fetches a URL (no SSRF) — it draws
+only gallery assets referenced by ``asset_id`` that the account may access.
+"""
+from __future__ import annotations
+
+import io
+import logging
+import re
+from typing import Annotated, Literal, Optional, Union
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+
+_log = logging.getLogger("adpilot.creative_doc")
+
+DOCS = "creative_docs"
+VERSIONS = "creative_doc_versions"
+SEQ = "creative_doc_seq"
+
+_ID = r"^[A-Za-z0-9_-]{1,64}$"
+_ASSET = r"^[A-Za-z0-9_-]{8,128}$"
+_COLOR = r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+_FONT = r"^[A-Za-z0-9 _-]{1,64}$"
+_ROLE = r"^[a-z][a-z0-9_]{0,31}$"
+_LANG = r"^$|^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$"
+MAX_LAYERS = 100
+MAX_SCENES = 60
+MAX_CAPTIONS = 500
+MAX_SIDE = 4096
+MAX_PIXELS = 4096 * 4096        # render memory bound (RGBA ~ 64 MB)
+
+
+class VersionConflict(Exception):
+    """The document changed since the editor loaded it (HTTP 409)."""
+
+    def __init__(self, current: int):
+        super().__init__(f"document is at version {current}")
+        self.current = current
+
+
+def _safe_url(v: Optional[str]) -> Optional[str]:
+    if v in (None, ""):
+        return None
+    v = str(v).strip()
+    if len(v) > 2048 or any(ch in v for ch in "\r\n\t\\ \"'<>"):
+        raise ValueError("invalid url")
+    if v.startswith("https://") or (v.startswith("/") and not v.startswith("//")):
+        return v
+    raise ValueError("url must be https:// or a same-origin path")
+
+
+SafeUrl = Annotated[Optional[str], AfterValidator(_safe_url)]
+
+
+class _M(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_max_length=4000)
+
+
+Norm = Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class Crop(_M):
+    x: Norm = 0.0
+    y: Norm = 0.0
+    w: Norm = 1.0
+    h: Norm = 1.0
+
+
+class Background(_M):
+    asset_id: Optional[str] = Field(None, pattern=_ASSET)
+    url: SafeUrl = None
+    prompt: str = Field("", max_length=4000)
+    provider: str = Field("", max_length=64)
+    seed: Optional[int] = None
+    crop: Optional[Crop] = None
+    color: Optional[str] = Field(None, pattern=_COLOR)
+
+
+class _Layer(_M):
+    id: str = Field(pattern=_ID)
+    x: Norm = 0.0
+    y: Norm = 0.0
+    w: Norm = 1.0
+    h: Norm = 1.0
+    rotation: float = Field(0.0, ge=-360.0, le=360.0)
+    z: int = Field(0, ge=-1000, le=1000)
+    opacity: Norm = 1.0
+    locked: bool = False
+    # What the layer IS in the concept (headline, subhead, cta, logo, scrim, ...): an
+    # edit to a role applies to every linked placement (POST /creatives/{concept}/apply).
+    role: Optional[str] = Field(None, pattern=_ROLE)
+    # True: the layout engine may move/resize this layer when the text changes. The
+    # editor sets False when a user positions the layer by hand.
+    auto_layout: bool = True
+
+
+class _Typo(_M):
+    font_family: str = Field("Inter", pattern=_FONT)
+    font_weight: int = Field(400, ge=100, le=900)
+    font_size: float = Field(48.0, ge=4.0, le=1000.0)
+    color: str = Field("#111111", pattern=_COLOR)
+    align: Literal["left", "center", "right"] = "left"
+    # Auto-fit: shrink from font_size down to min_font_size until the text fits its box
+    # in at most max_lines lines (0 = any); below that it is ellipsised AND reported.
+    auto_fit: bool = True
+    min_font_size: float = Field(10.0, ge=4.0, le=1000.0)
+    max_lines: int = Field(0, ge=0, le=50)
+    line_height: float = Field(1.15, ge=0.7, le=3.0)
+    letter_case: Literal["none", "upper"] = "none"
+    valign: Literal["top", "middle", "bottom"] = "top"
+    direction: Literal["auto", "ltr", "rtl"] = "auto"
+
+
+class TextLayer(_Layer, _Typo):
+    type: Literal["text"] = "text"
+    text: str = Field("", max_length=1000)
+
+
+class ImageLayer(_Layer):
+    type: Literal["image"] = "image"
+    asset_id: Optional[str] = Field(None, pattern=_ASSET)
+    url: SafeUrl = None
+    fit: Literal["cover", "contain"] = "cover"
+
+
+class LogoLayer(_Layer):
+    type: Literal["logo"] = "logo"
+    asset_id: Optional[str] = Field(None, pattern=_ASSET)
+    url: SafeUrl = None
+    # auto: measure contrast against what is underneath; recolour a one-colour logo or
+    # put it on a light/dark plate when it would not be legible.
+    plate: Literal["auto", "none", "light", "dark"] = "auto"
+    align: Literal["left", "center", "right"] = "center"
+
+
+class CtaLayer(_Layer, _Typo):
+    type: Literal["cta"] = "cta"
+    text: str = Field("Learn more", max_length=80)
+    background: str = Field("#0f766e", pattern=_COLOR)
+    radius: Norm = 0.25
+    href: SafeUrl = None
+
+
+class ShapeLayer(_Layer):
+    type: Literal["shape"] = "shape"
+    shape: Literal["rect", "ellipse"] = "rect"
+    fill: str = Field("#000000", pattern=_COLOR)
+    radius: Norm = 0.0
+    # Gradient from ``fill`` to ``fill_end`` (vertical: top->bottom, horizontal:
+    # left->right, radial: centre->edge); ``ease`` > 1 keeps the start colour longer.
+    fill_end: Optional[str] = Field(None, pattern=_COLOR)
+    gradient: Literal["none", "vertical", "horizontal", "radial"] = "none"
+    ease: float = Field(1.0, ge=0.2, le=5.0)
+    blur: Norm = 0.0                      # Gaussian blur radius, fraction of min(w, h)
+
+
+Layer = Annotated[Union[TextLayer, ImageLayer, LogoLayer, CtaLayer, ShapeLayer], Field(discriminator="type")]
+
+
+class SafeZone(_M):
+    top: Norm = 0.0
+    right: Norm = 0.0
+    bottom: Norm = 0.0
+    left: Norm = 0.0
+
+
+class _DocBase(_M):
+    id: str = Field(pattern=_ID)
+    accountId: Optional[str] = Field(None, max_length=64)    # set by the server on save
+    brand: str = Field("", max_length=80)
+    version: int = Field(0, ge=0)
+    parent_id: Optional[str] = Field(None, pattern=_ID)
+
+
+class CreativeDoc(_DocBase):
+    kind: Literal["image"] = "image"
+    placement: str = Field("", max_length=64)
+    concept_id: Optional[str] = Field(None, pattern=_ID)     # docs of one concept are linked
+    language: str = Field("", pattern=_LANG)
+    width: int = Field(1080, ge=16, le=MAX_SIDE)
+    height: int = Field(1350, ge=16, le=MAX_SIDE)
+    background: Background = Field(default_factory=Background)
+    layers: list[Layer] = Field(default_factory=list, max_length=MAX_LAYERS)
+    safe_zone: SafeZone = Field(default_factory=SafeZone)
+
+    @model_validator(mode="after")
+    def _unique_layer_ids(self):
+        if self.width * self.height > MAX_PIXELS:
+            raise ValueError("canvas too large")
+        ids = [layer.id for layer in self.layers]
+        if len(ids) != len(set(ids)):
+            raise ValueError("layer ids must be unique")
+        return self
+
+
+class Scene(_M):
+    asset_id: Optional[str] = Field(None, pattern=_ASSET)
+    url: SafeUrl = None
+    duration: float = Field(3.0, gt=0.0, le=60.0)
+    overlays: list[Layer] = Field(default_factory=list, max_length=20)
+    transition: Literal["cut", "fade", "slide", "zoom"] = "cut"
+    prompt: str = Field("", max_length=4000)
+    # --- video editing (adpilot/video): all optional, older documents stay valid ---
+    sid: Optional[str] = Field(None, pattern=_ID)              # stable scene id (reorder-safe)
+    text: str = Field("", max_length=300)                     # on-screen text, native language
+    voiceover: str = Field("", max_length=600)                # this scene's voice-over line
+    source: Literal["generated", "image", "color"] = "generated"   # AI shot | still (asset_id) | brand colour
+    trim_start: float = Field(0.0, ge=0.0, le=60.0)           # seconds into the source clip
+    color: Optional[str] = Field(None, pattern=_COLOR)
+    regenerate: bool = False                                   # editor asks for a fresh shot
+    # server-owned (set by the renderer; ignored from the editor)
+    clip_id: Optional[str] = Field(None, pattern=_ASSET)
+    clip_hash: Optional[str] = Field(None, max_length=64)
+    clip_duration: Optional[float] = Field(None, ge=0.0, le=120.0)
+    clip_engine: str = Field("", max_length=32)
+
+
+class Caption(_M):
+    start: float = Field(ge=0.0, le=600.0)
+    end: float = Field(gt=0.0, le=600.0)
+    text: str = Field(max_length=300)
+
+    @model_validator(mode="after")
+    def _order(self):
+        if self.end <= self.start:
+            raise ValueError("caption end must be after start")
+        return self
+
+
+class Audio(_M):
+    music_url: SafeUrl = None
+    voiceover_text: str = Field("", max_length=4000)
+    voice: str = Field("", max_length=64)
+    music_track: str = Field("", pattern=r"^[a-z0-9_-]{0,32}$")   # bundled track id; "" = none
+    music_volume: float = Field(0.22, ge=0.0, le=1.0)
+
+
+class EndCard(_M):
+    headline: str = Field("", max_length=200)
+    cta: str = Field("", max_length=80)
+    logo_asset_id: Optional[str] = Field(None, pattern=_ASSET)
+    duration: float = Field(2.0, ge=0.0, le=10.0)
+    url: SafeUrl = None                                        # shown on the card (display only)
+    background: Optional[str] = Field(None, pattern=_COLOR)
+
+
+class CaptionStyle(_M):
+    enabled: bool = True
+    position: Literal["top", "center", "bottom"] = "bottom"
+    font_family: str = Field("Inter", pattern=_FONT)
+    color: str = Field("#ffffff", pattern=_COLOR)
+    background: str = Field("#000000b3", pattern=_COLOR)
+    size: float = Field(1.0, ge=0.5, le=2.0)                  # relative to the default size
+
+
+class VideoDoc(_DocBase):
+    kind: Literal["video"] = "video"
+    aspect: Literal["9:16", "1:1", "4:5", "16:9"] = "9:16"
+    duration: float = Field(15.0, gt=0.0, le=180.0)
+    scenes: list[Scene] = Field(default_factory=list, max_length=MAX_SCENES)
+    captions: list[Caption] = Field(default_factory=list, max_length=MAX_CAPTIONS)
+    audio: Audio = Field(default_factory=Audio)
+    end_card: Optional[EndCard] = None
+    # --- video editing (adpilot/video) ---
+    language: str = Field("en", pattern=r"^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$")
+    quality: Literal["motion", "draft", "standard", "premium", "4k"] = "standard"
+    engine: str = Field("", pattern=r"^[a-z0-9_-]{0,32}$")    # preferred provider ("" = account default)
+    outputs: list[Literal["9:16", "1:1", "4:5", "16:9"]] = Field(default_factory=list, max_length=4)
+    caption_style: CaptionStyle = Field(default_factory=CaptionStyle)
+    title: str = Field("", max_length=120)
+
+    @model_validator(mode="after")
+    def _fits(self):
+        if sum(s.duration for s in self.scenes) > self.duration + 0.01:
+            raise ValueError("scenes are longer than the video")
+        if any(c.end > self.duration + 0.01 for c in self.captions):
+            raise ValueError("a caption ends after the video")
+        return self
+
+
+AnyDoc = Annotated[Union[CreativeDoc, VideoDoc], Field(discriminator="kind")]
+
+
+class _Envelope(BaseModel):
+    doc: AnyDoc
+
+
+def parse_doc(data: dict) -> Union[CreativeDoc, VideoDoc]:
+    """Validate a stored or submitted document (``kind`` picks the model; default image)."""
+    data = {k: v for k, v in dict(data or {}).items() if k != "updatedAt"}
+    data.setdefault("kind", "image")
+    return _Envelope.model_validate({"doc": data}).doc
+
+
+# --------------------------------------------------------------------------- #
+# Storage with version history
+# --------------------------------------------------------------------------- #
+def _store():
+    from .store import get_store
+
+    return get_store()
+
+
+def _acct(account_id: Optional[str]) -> str:
+    from .store.records import norm_account
+
+    return norm_account(account_id)
+
+
+def get_doc(doc_id: str, account_id: Optional[str]) -> Optional[dict]:
+    from .store.records import RecordError
+
+    if not re.match(_ID, doc_id or ""):
+        return None
+    try:
+        return _store().get_record(DOCS, doc_id, _acct(account_id))
+    except RecordError:
+        return None
+
+
+def save_doc(doc: Union[CreativeDoc, VideoDoc], account_id: Optional[str], *,
+             expected_version: Optional[int] = None) -> dict:
+    """Save a new version of ``doc`` for ``account_id``; returns the stored dict."""
+    aid = _acct(account_id)
+    s = _store()
+    current = s.get_record(DOCS, doc.id, aid)
+    cur_v = int((current or {}).get("version") or 0)
+    if expected_version is not None and int(expected_version) != cur_v:
+        raise VersionConflict(cur_v)
+    if current and current.get("kind", "image") != doc.kind:
+        raise ValueError(f"document {doc.id!r} is a {current.get('kind', 'image')} document")
+    version = int(s.add_counter(SEQ, doc.id, "version", 1, aid))
+    if version <= cur_v:                     # counter lost/reset: never reuse a number
+        version = int(s.add_counter(SEQ, doc.id, "version", cur_v + 1 - version, aid))
+    data = doc.model_dump(mode="json")
+    data.update(version=version, accountId=aid)
+    s.put_record(VERSIONS, f"{doc.id}.v{version}", {**data, "docId": doc.id}, aid)
+    return s.put_record(DOCS, doc.id, data, aid)
+
+
+def list_versions(doc_id: str, account_id: Optional[str], limit: int = 50) -> list[dict]:
+    """Version summaries (newest first): ``{version, updatedAt, parent_id}``."""
+    if not re.match(_ID, doc_id or ""):
+        return []
+    rows = _store().list_records(VERSIONS, _acct(account_id), where={"docId": doc_id}, limit=500)
+    rows.sort(key=lambda r: int(r.get("version") or 0), reverse=True)
+    return [{"version": r.get("version"), "updatedAt": r.get("updatedAt"), "parent_id": r.get("parent_id")}
+            for r in rows[:max(1, min(500, limit))]]
+
+
+def get_version(doc_id: str, version: int, account_id: Optional[str]) -> Optional[dict]:
+    if not re.match(_ID, doc_id or ""):
+        return None
+    return _store().get_record(VERSIONS, f"{doc_id}.v{int(version)}", _acct(account_id))
+
+
+# --------------------------------------------------------------------------- #
+# Rendering — adpilot/render/engine.py (multi-script text, auto-fit, gradients, logos)
+# --------------------------------------------------------------------------- #
+def _editor_font_files() -> dict:
+    """``(family, bold) -> file`` for the faces the studio editor previews (Inter,
+    Poppins; ``ED_FONTS`` in studio.html). The files are the renderer's own
+    (``render.fonts.BUNDLED``), so the preview matches the export; ``GET
+    /studio/fonts/{name}`` serves exactly these names."""
+    from .render.fonts import BUNDLED
+
+    return {(fam, bold): BUNDLED[fam][1 if bold else 0] for fam in ("inter", "poppins") for bold in (False, True)}
+
+
+_FONT_FILES = _editor_font_files()
+
+
+def render(doc: CreativeDoc, account_id: Optional[str] = None, *, watermark: Optional[bool] = None):
+    """Render with diagnostics: a ``RenderResult`` (png, warnings, layer boxes, ms).
+
+    ``watermark=None`` follows the account's plan (Free renders carry a small
+    "Made with AdPilot" mark that is drawn at render time, so editing cannot remove it)."""
+    from .render.engine import render as _render
+    from .render.pipeline import watermark_for
+
+    aid = _acct(account_id or doc.accountId)
+    wm = watermark_for(aid) if watermark is None else watermark
+    res = _render(doc, aid, watermark=wm)
+    bg = getattr(doc, "background", None)
+    if bg is not None and (bg.asset_id or bg.url) and (bg.provider or "").lower() not in ("", "upload", "user"):
+        # EU AI Act Art. 50: a creative composed on an AI-generated background carries a
+        # machine-readable AI marking (IPTC XMP digital source type; C2PA when set up)
+        from .shield.provenance import mark_media
+
+        try:
+            res.png = mark_media(res.png, source="compositeSynthetic")
+        except Exception as e:
+            _log.warning("AI provenance marking failed: %s", type(e).__name__)
+    return res
+
+
+def render_png(doc: CreativeDoc, account_id: Optional[str] = None, *, watermark: Optional[bool] = None) -> bytes:
+    """Render an image document to PNG bytes at ``doc.width x doc.height``. Layers draw
+    in ``z`` order (ties keep list order); only gallery assets the account may access
+    are drawn (never a URL). See adpilot/render/engine.py for what each layer does."""
+    return render(doc, account_id, watermark=watermark).png

@@ -21,6 +21,43 @@ properties from one engine:
 
 ---
 
+## Features
+
+The studio (`/app`) is a multi-tenant SaaS: accounts, members and plans, every record
+scoped to its account. What a signed-in team can do:
+
+- **Brands** — add a brand by URL; the site is mapped, each product/section understood,
+  and a brand profile (colours, fonts, voice) built. **Brand memory** keeps the voice,
+  rules and feedback, versioned, and leads every copy prompt.
+- **Creatives** — agency-grade copy, AI or composed images in every placement
+  (`/render/placements`), editable creative documents with versions, and a
+  pre-flight **creative score** with fixes.
+- **Video** — async render jobs: storyboard, AI footage (Kling / Seedance via fal.ai,
+  Veo, Runway) or still scenes, voice-over, an editable timeline and Range streaming.
+- **Publishing** — one composer for Facebook, Instagram, LinkedIn, TikTok, X,
+  Pinterest, YouTube, Threads and Google Business: several destinations per post,
+  per-network previews and spec checks, a calendar, retries with back-off and a
+  dead-letter state, and Facebook-native scheduling.
+- **Compliance and provenance** — the shield checks claims per market; AI media is
+  marked (IPTC/XMP digital source type, optional C2PA signing) for EU AI Act Art. 50.
+- **Competitor radar and market expansion** — Meta Ad Library scans, beats, and
+  localised plans per market and holiday calendar.
+- **Billing** — Stripe Checkout and Customer Portal, plans, credit packs and add-ons,
+  granted only by the signed webhook; credits are reserved before work and refunded
+  on failure.
+- **Agency** — client workspaces with per-member client access, approval requests
+  with signed review links and pinned comments (posts wait for sign-off when a client
+  requires it), white-label review pages and custom domains, paid-ad launches with
+  spend caps and typed confirmation, a usage CSV per client, and a public REST API
+  (`/api/v1`) plus an MCP server (`/mcp`) on scoped API keys.
+- **Operations** — password reset, invites, admin 2FA, consent, GDPR export and erase,
+  nonce CSP, structured logs, metrics, store-backed rate limits and a maintenance cron.
+
+Engineering contracts (authorization, tenant records, encryption, entitlements, jobs,
+connectors, studio extensions) are documented in `ARCHITECTURE.md`.
+
+---
+
 ## What this replaces (and the honest cost picture)
 
 Playad bundles five jobs. Decomposed, they are very different in difficulty:
@@ -29,7 +66,7 @@ Playad bundles five jobs. Decomposed, they are very different in difficulty:
 |---|---|---|
 | Brand extraction from a URL | `adpilot/brand/extractor.py` | Trivial. Free. |
 | Ad **copy** generation | `adpilot/generate/copy.py` | Cheap — cents per batch with an LLM key, free offline. |
-| **Image** creatives | `adpilot/generate/creative.py` | Free (HTML template → Chromium render). |
+| **Image** creatives | `adpilot/render/` (Pillow layout engine, every placement) | Free to render; the AI background costs credits. |
 | **Video** creatives | `adpilot/generate/video.py` | Free (ffmpeg), or paid AI video via API. |
 | **Autopilot** media buying + optimisation | `adpilot/platforms/*`, `adpilot/autopilot/*` | **This is the hard part** — each ad platform needs a developer app, OAuth, review, and real-money budget logic. |
 
@@ -73,6 +110,31 @@ adpilot serve                        # run the HTTP API on :8000
 ```
 
 (If you didn't `pip install -e .`, use `python -m adpilot.cli ...`.)
+
+### Run the studio locally
+
+```bash
+pip install -r requirements.txt
+ADPILOT_STORE=json ADPILOT_AUTH_SECRET=$(python -c "import secrets;print(secrets.token_urlsafe(48))") \
+  uvicorn adpilot.api.app:app --port 8000
+# open http://127.0.0.1:8000/app — the first account created is the owner
+```
+
+### Production setup (summary)
+
+Copy `.env.example` to `.env` (or set the same names as Worker secrets) and see
+`deploy/cloudflare/README.md` for the full owner runbook. The minimum for a public
+deployment:
+
+- `ADPILOT_BACKEND_KEY` on Convex **and** the backend, `ADPILOT_AUTH_SECRET`,
+  `ADPILOT_ENCRYPTION_KEY`, `ADPILOT_PUBLIC_ORIGIN`, `ADPILOT_SETUP_TOKEN` for the
+  first (owner) account;
+- `ADPILOT_CRON_SECRET` plus cron calls to `/publish/run-due`, `/jobs/run` and
+  `/ops/maintenance/run`;
+- an email provider (`RESEND_API_KEY` or SMTP) for verification, reset and invites;
+- Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; `scripts/stripe_bootstrap.py`
+  creates the products) before paid plans are sold;
+- the Meta app and the other network apps you want to publish to.
 
 ---
 
@@ -118,7 +180,7 @@ Pick per capability; everything defaults to offline/free.
 |---|---|---|
 | Copywriter | `ADPILOT_LLM_CHAIN` | ordered failover chain of `openai` · `anthropic` · `gemini` · `openrouter` (default offline `echo`) |
 | Hero images | `ADPILOT_IMAGE_PROVIDER` | `none` (gradient, default) · `openai` |
-| Video | `ADPILOT_VIDEO_PROVIDER` | `template` (ffmpeg, default) · `replicate` (Seedance/Veo/Kling/Runway) |
+| Video | `FAL_KEY` · `GEMINI_API_KEY` · `RUNWAYML_API_SECRET` | async render jobs: Kling 3.0 / Seedance 2.0 (fal.ai), Runway Gen-4.5, Veo (only with `ADPILOT_VEO_MODEL_<Q>`) with failover; no key = motion graphic (ffmpeg) |
 
 **LLM failover + backend-pluggable keys.** The copywriter is a *chain*: it tries
 each provider in order and automatically switches to the next on any failure —
@@ -173,17 +235,14 @@ POST /generate         AdRequest → AdSet (copy always; creatives if renderer a
 POST /autopilot/launch LaunchRequest  (dry-run unless dry_run=false + confirm_token)
 POST /autopilot/optimize
 GET  /campaigns
-GET  /skills  ·  GET /skills/{name}  # the ad-production playbooks (skills/)
-POST /skills/run       {produce|skill, brand, brief, inputs, attachments, dry_run, auto_approve, max_credits}
-GET  /skills/jobs  ·  GET /skills/jobs/{id}  ·  POST /skills/jobs/{id}/reply  ·  POST /skills/jobs/{id}/cancel
-GET  /skills/jobs/{id}/files/{path}  # what a job made (media/…, files/…)
-GET  /media/status  ·  GET /media/models  ·  POST /media/tools/{name}   # the media tool layer
 ```
 
-**Ad production (skills).** `POST /skills/run` starts a producer playbook — image ad, product
-photos, UGC / commercial / cartoon video, campaign plan, competitor research, ad copy — for a
-brand. The job pauses at the playbook's approval points (`status: awaiting_input`); answer with
-`/reply`. `dry_run: true` walks the whole playbook with free previews. See `skills/README.md`.
+The feature routers (`adpilot/api/routers.py`) add, among others: `/creatives/*`,
+`/render/*`, `/studio/*`, `/video`, `/videos/*`, `/publish*`, `/networks*`,
+`/connect/{network}/*`, `/jobs/*`, `/billing/*`, `/score/*`, `/memory/*`, `/shield/*`,
+`/radar/*`, `/expand/*`, `/agency/*`, `/approvals/*`, `/ads/*`, `/api/v1/*` and `/mcp`.
+Every route needs a session and a role unless it is on the reviewed public list
+(`tests/test_route_authorization.py`).
 
 Run locally: `adpilot serve` → http://127.0.0.1:8000/docs (interactive Swagger).
 
@@ -191,26 +250,32 @@ Run locally: `adpilot serve` → http://127.0.0.1:8000/docs (interactive Swagger
 
 ## Deployment (Cloudflare + Convex)
 
-AdPilot runs as a **Cloudflare Container** (FastAPI + Chromium + ffmpeg, so it does
-copy *and* rendering) behind a **Worker** that routes `/api/adpilot/*` to it. State
-lives in **Convex**.
+AdPilot runs as a **Cloudflare Container** (the slim root `Dockerfile`: FastAPI +
+Pillow renderer + bundled Noto fonts; no Chromium, no ffmpeg) behind a **Worker** that
+routes `/api/adpilot/*` to it. State lives in **Convex**.
 
 ```
-Cloudflare Worker  ──►  Cloudflare Container (FastAPI + Chromium + ffmpeg)
+Cloudflare Worker  ──►  Cloudflare Container (FastAPI + Pillow renderer)
   /api/adpilot/*            copy · creatives · autopilot
                                      │
                                      ▼
                               Convex (campaigns, ad sets)
 ```
 
-- **Cloudflare** — `deploy/cloudflare/` has the `Dockerfile`, `wrangler.jsonc`, and
-  the Worker. `wrangler secret put ANTHROPIC_API_KEY` (etc.), then `wrangler deploy`.
+- **Cloudflare** — `deploy/cloudflare/` has `wrangler.jsonc` (which builds the root
+  `Dockerfile`) and the Worker. `deploy/cloudflare/Dockerfile` is an optional, larger
+  image with Chromium + ffmpeg that wrangler does not use. `wrangler secret put ANTHROPIC_API_KEY` (etc.), then `wrangler deploy`.
   Full steps in `deploy/cloudflare/README.md`.
 - **Convex** — set `ADPILOT_STORE=convex` + `CONVEX_URL`. The `convex/` folder has
   the schema + functions; `convex/README.md` has setup (`npx convex dev`).
-- **Rendering** lives in the same container (it has Chromium + ffmpeg), so unlike a
-  serverless target there's no separate render worker to run. `/generate` still
-  degrades to copy-only if rendering is ever unavailable.
+- **Rendering** lives in the same container: image creatives are laid out and drawn
+  by `adpilot/render/` with Pillow (multi-script fonts, RTL shaping via libraqm +
+  libfribidi, SVG logos via resvg), so no browser is needed. Chromium-only features
+  (HTML templates, section screenshots) are off in this image; `GET /diag` reports
+  them under `renderer` (`html_templates: false`).
+- **Operations** — sizing, rate limits, staging, observability, backups and the
+  restore drill are in `deploy/cloudflare/README.md`; the env switches are in
+  `.env.example` ("Operations") and `ARCHITECTURE.md` ("Operational notes").
 
 **Database seam.** AdPilot persists through the `Store` interface
 (`adpilot/store/base.py`). Default is a JSON file store; `ConvexStore`
@@ -221,7 +286,11 @@ Cloudflare Worker  ──►  Cloudflare Container (FastAPI + Chromium + ffmpeg)
 
 ## Going live (real campaigns)
 
-Live publishing is **off by default and gated three ways**:
+Tenants launch paid ads from the studio through `/ads/launch/preview` and
+`/ads/launch/confirm`: their own connected ad account, spend caps set first, a typed
+confirmation and the password, campaigns created **PAUSED**. `/autopilot/launch` and
+`/autopilot/optimize` are dry-run only over HTTP. For the CLI / house workspace with
+operator credentials, live publishing is **off by default and gated three ways**:
 
 1. `dry_run=false` **and** a `confirm_token` matching `ADPILOT_LIVE_CONFIRM`.
 2. Daily budget must be within `ADPILOT_MAX_DAILY_BUDGET` (the spend guard rejects the call otherwise).
@@ -259,15 +328,25 @@ Until then the standalone package runs end-to-end on its own.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # specs, copy limits, strategy, optimiser, dry-run safety
+python -m pytest -q                 # the whole Python suite (unit, API, security, ops)
+python scripts/check_js.py          # node --check on the studio + extension JS
+python scripts/check_lock.py        # requirements.lock is in step with requirements.txt
+bash tests/worker/run.sh            # the Cloudflare Worker (vitest, offline)
+bash scripts/convex_typecheck.sh    # offline tsc over convex/
+bash tests/convex/run.sh            # Convex functions against convex-test (offline after npm install)
+python -m pytest -q tests/e2e       # Playwright at 390px (needs `playwright install chromium`)
 ```
+
+CI (`.github/workflows/ci.yml`) runs all of these; `deploy.yml` deploys only after
+the suite is green on `main` and then polls `/ops/readyz` until the new build answers.
 
 ## Limitations (honest)
 
 - Offline copy is good, not great — plug in an LLM key for production quality and non-English languages.
 - Google & LinkedIn live-publish are payload-complete but need their auth clients wired (see table).
-- Template video is design-motion (Ken Burns + crossfade), not generative footage — use `replicate` for AI video.
-- No creative *performance prediction* yet; the optimiser acts on real metrics once campaigns run.
+- Without a video provider key, spots are still scenes (Ken Burns + crossfade), not generative footage.
+- The creative score is a pre-flight heuristic + LLM review, not a trained performance model; the optimiser acts on real metrics once campaigns run.
+- Paid-ad connections exist for Meta; TikTok, Google Ads and LinkedIn have the record structure but no OAuth yet.
 
 ## License
 

@@ -1,20 +1,74 @@
 {
-  // Cloudflare Worker + Container. The Worker routes /api/adpilot/* to the
-  // container running the FastAPI app (which also renders image/video).
+  // Cloudflare Worker + Container. The Worker forwards every request to the
+  // container running the FastAPI app and passes it its secrets as envVars.
+  // Production: `npx wrangler deploy`. Staging: `npx wrangler deploy --env staging`
+  // (its own Worker "adpilot-staging", container and Convex deployment — see README.md).
   "name": "adpilot",
   "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
+  // Worker + container logs and traces in the dashboard (Workers > adpilot > Observability)
+  "observability": { "enabled": true },
   "containers": [
     {
       "class_name": "AdPilotContainer",
       "image": "../../Dockerfile",         // or build & push to a registry, then set image to that ref
-      "max_instances": 2,
+      // standard-1 = 1/2 vCPU, 4 GiB RAM: room for uvicorn workers, Pillow compositing and
+      // PDF/zip exports. The default ("lite", 1/16 vCPU, 256 MiB) is too small for generation.
+      "instance_type": "standard-1",
+      "max_instances": 4,
       "name": "adpilot-api"
     }
   ],
   "durable_objects": {
     "bindings": [{ "class_name": "AdPilotContainer", "name": "ADPILOT_CONTAINER" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AdPilotContainer"] }]
-  // Set secrets with: wrangler secret put ANTHROPIC_API_KEY  (etc.)
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AdPilotContainer"] }],
+  // Edge rate limit for sign-in / sign-up / password reset (worker/index.ts). Counted per
+  // Cloudflare location, per client IP + path. Requires Wrangler >= 4.36.
+  "ratelimits": [
+    { "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  ],
+  "vars": {
+    // How many container instances stateless API calls are spread over (getRandom).
+    // 1 = a single instance (the previous behaviour). Raise to 2-3 once the store-backed
+    // rate limiter and session versions are live (they are: adpilot/ratelimit.py, auth.py).
+    "ADPILOT_API_INSTANCES": "1"
+  },
+  // Scheduler: every minute the Worker's scheduled() handler POSTs the container's
+  // /publish/run-due and /jobs/run; once a day (03:17 UTC) /ops/maintenance/run
+  // (retention, metrics flush). All with the X-Cron-Secret header (ADPILOT_CRON_SECRET).
+  "triggers": { "crons": ["* * * * *", "17 3 * * *"] },
+  // Secrets: `npx wrangler secret put <NAME>` (see README.md). The Worker passes the
+  // allow-listed names in worker/index.ts::CONTAINER_ENV_KEYS into the container.
+  // Custom domain: add under "routes" once the zone is on Cloudflare, e.g.
+  //   "routes": [{ "pattern": "app.example.com", "custom_domain": true }]
+  // and set ADPILOT_PUBLIC_ORIGIN / ADPILOT_ALLOWED_ORIGINS to it.
+
+  "env": {
+    "staging": {
+      // Bindings, vars and containers are not inherited: everything is repeated here.
+      // Secrets are per environment too: `npx wrangler secret put <NAME> --env staging`,
+      // pointing CONVEX_URL / ADPILOT_BACKEND_KEY at the STAGING Convex deployment.
+      "name": "adpilot-staging",
+      "observability": { "enabled": true },
+      "containers": [
+        {
+          "class_name": "AdPilotContainer",
+          "image": "../../Dockerfile",
+          "instance_type": "basic",
+          "max_instances": 1,
+          "name": "adpilot-api-staging"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [{ "class_name": "AdPilotContainer", "name": "ADPILOT_CONTAINER" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AdPilotContainer"] }],
+      "ratelimits": [
+        { "name": "AUTH_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+      ],
+      "vars": { "ADPILOT_API_INSTANCES": "1" },
+      "triggers": { "crons": ["*/5 * * * *", "17 3 * * *"] }
+    }
+  }
 }

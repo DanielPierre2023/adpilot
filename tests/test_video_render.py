@@ -62,16 +62,41 @@ def test_render_brand_video_unit():
 
 
 def test_video_endpoint_renders_and_serves(monkeypatch, tmp_path):
+    """POST /video queues a render job; once it ran the spot is a real, playable MP4."""
+    for k in ("FAL_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "RUNWAYML_API_SECRET", "RUNWAY_API_KEY"):
+        monkeypatch.delenv(k, raising=False)          # no provider: brand-colour scenes, no spend
     c = _client(monkeypatch, tmp_path)
     _brand(c)
     r = c.post("/video", json={"brand": "demo", "platform": "meta", "duration": 4, "aspect": "9:16"})
-    assert r.status_code == 200, r.text
-    spec = r.json()
-    assert spec.get("video_url"), spec.get("render_error")   # a real spot was produced
-    assert spec["video_url"].startswith("/video/file/")
+    assert r.status_code == 202, r.text
+    job_id = r.json()["job_id"]
+    from adpilot import jobs
 
-    rf = c.get(spec["video_url"])
+    jobs.run_pending()
+    job = c.get(f"/jobs/{job_id}").json()
+    assert job["status"] == "succeeded", job
+    url = job["result"]["video_url"]
+    assert url.startswith("/video/file/")
+
+    rf = c.get(url)
     assert rf.status_code == 200
     assert rf.headers["content-type"] == "video/mp4"
     assert len(rf.content) > 2000
     assert _is_real_mp4(rf.content) > 10                     # a genuine, playable MP4
+
+
+def test_template_scenes_follow_the_directors_storyboard():
+    """ENG-03 regression: the storyboard is {"beats": [...]} with on_screen_text in the
+    spot's language and the end card under brief.end_card — not the English tagline."""
+    from adpilot.generate.video_render import _scenes
+    from adpilot.models import BrandProfile
+
+    brand = BrandProfile(slug="cy", name="Cyprus Mag", url="https://x", tagline="Live Cyprus",
+                         value_props=["Fresh every week"], default_cta="Read the magazine")
+    spec = {"brief": {"end_card": {"cta_label": "Διαβάστε τώρα", "destination_url": "https://x/gr"}},
+            "storyboard": {"beats": [{"on_screen_text": "Ζήστε την Κύπρο"},
+                                     {"on_screen_text": "Κάθε εβδομάδα"},
+                                     {"on_screen_text": "Διαβάστε τώρα"}]}}
+    sc = _scenes(brand, spec)
+    assert [s["text"] for s in sc] == ["Ζήστε την Κύπρο", "Κάθε εβδομάδα", "Διαβάστε τώρα"]
+    assert sc[-1]["cta"] is True and not any("Live Cyprus" in s["text"] for s in sc)

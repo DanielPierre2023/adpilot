@@ -16,6 +16,7 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 from ..models import AdSet, BrandProfile, Campaign, Metrics
+from .records import PLATFORM, InsufficientBalance, KVRecordsMixin, RecordError  # noqa: F401
 
 # Key prefixes for the KV-backed default implementations of the identity tables.
 # ConvexStore overrides these to use real `users` / `accounts` / `subscriptions`
@@ -25,7 +26,11 @@ _ACCT_PREFIX = "__acct__"
 _SUB_PREFIX = "__sub__"
 
 
-class Store(ABC):
+class Store(KVRecordsMixin, ABC):
+    # Generic tenant-scoped records + atomic counters (put_record, get_record,
+    # list_records, delete_record, list_all_records, add_counter, set_counter,
+    # get_counters, draw_down): see adpilot/store/records.py for the contract. The
+    # mixin's default is built on the settings KV; JSONStore/ConvexStore override it.
     # Tenant isolation: every content method takes an ``account_id``. Content is
     # stored and read within one account, so one subscriber can never see another's
     # brands, campaigns or ad sets. ``account_id=None`` means the default workspace
@@ -124,6 +129,9 @@ class Store(ABC):
                 return r
         return None
 
+    def has_any_user(self) -> bool:
+        return bool(self._kv_list(_USER_PREFIX))
+
     def list_users(self, account_id: Optional[str] = None) -> list[dict]:
         us = self._kv_list(_USER_PREFIX)
         if account_id is not None:
@@ -171,6 +179,17 @@ class Store(ABC):
         except Exception as e:
             return {"backend": "json", "ready": False, "status": "error",
                     "detail": type(e).__name__}
+
+    # -- GDPR erasure (adpilot/gdpr.py) ------------------------------------ #
+    def purge_account(self, account_id: str) -> dict:
+        """Delete every brand, campaign, ad set, record and counter of one tenant.
+        Returns ``{table: rows_deleted}``. Never touches another account, the house
+        workspace ("default") or platform-global data. Stores override this."""
+        raise NotImplementedError("this store cannot purge an account")
+
+    def delete_media(self, media_ids: list) -> int:
+        """Delete durable media blobs by id (best effort). Returns how many went."""
+        return 0
 
     # -- metrics ----------------------------------------------------------- #
     def record_metrics(self, campaign_id: str, metrics: Metrics) -> None:

@@ -7,14 +7,19 @@ reset, a test that creates users can make a later test see a non-empty store
 autouse fixture clears those caches around every test, so order never matters.
 """
 import importlib
+import os
 
 import pytest
+
+# Metrics are flushed explicitly in tests (no background writer racing tmp stores).
+os.environ.setdefault("ADPILOT_METRICS_FLUSH", "0")
 
 _CACHED = [
     ("adpilot.users", "invalidate"),
     ("adpilot.accounts", "invalidate"),
     ("adpilot.publish.connections", "invalidate"),
     ("adpilot.ratelimit", "reset"),     # one test's sign-ups must not exhaust another's budget
+    ("adpilot.auth", "_reset_session_cache"),
 ]
 
 

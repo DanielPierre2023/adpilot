@@ -1,8 +1,9 @@
 """Credit economics — the money model behind subscriptions and consumption.
 
-The customer-facing unit is a **credit**. One credit = one AI ad image. A 15s
-video costs ``VIDEO_CREDITS`` credits, because a 15s 1080p+audio spot costs us
-about 50× what one image does. Copy is bundled (free) — the credit is for the
+The customer-facing unit is a **credit**. One credit = one standard AI ad image. A
+standard 15s video costs ``VIDEO_CREDITS`` (55) credits; the full weight table
+(image standard/premium/4K = 1/3/5, video draft/standard/premium/4K = 25/55/130/200
+per 15 s) and the approved plan catalog live in ``entitlements.py``. Copy is bundled (free) — the credit is for the
 visual, the expensive part. This matches how the market sells (Playad, Creatify,
 AdCreative all meter in credits/generations).
 
@@ -10,90 +11,52 @@ Verified cost basis (Dec 2026, so margins are real, not guessed):
   * image  — GPT Image 2 medium, 1024×1536: ~$0.041/image + prompt overhead
              -> budget $0.05 = €0.046 per credit.
   * video  — Kling 3.0, 1080p + audio, 15s: $0.168/s -> $2.52 = €2.32
-             -> 50 credits (≈ 50 × the image cost). 720p is cheaper, so this is
+             -> priced at 55 credits (standard). 720p is cheaper, so this is
              the conservative basis; real margin runs higher.
   (Note: gpt-image-2 is deprecated with shutdown ~Feb 2027; move to gpt-image-2.6
    before then — expected to be priced similarly. FX: $1 = €0.92.)
 
 Margins (gross, share of revenue): ``sell = cost / (1 - margin)``.
-  * plans          — at least 50% after VAT (the allowance is sized to hold it)
+  * plans          — at least 50% of the net price (the allowance is sized to hold it)
   * top-up credits — 70%
 
-All functions are pure (no store, no I/O).
+All functions are pure (no store, no I/O); metering is in entitlements.py.
 """
 from __future__ import annotations
 
 # --- cost basis (verified Dec 2026) ------------------------------------- #
 COST_PER_CREDIT_EUR = 0.046      # our cost for 1 credit = 1 GPT Image 2 image
-VIDEO_CREDITS = 50               # a 15s 1080p+audio Kling spot, in credits
 USD_TO_EUR = 0.92
 
 # --- margins / tax ------------------------------------------------------ #
-MARGIN_PLAN = 0.50               # floor margin on plans (after VAT)
+MARGIN_PLAN = 0.50               # floor margin on plans (share of the net price)
 MARGIN_CREDITS = 0.70            # margin on purchased top-up credits
-VAT = 0.19                       # DE VAT, for the gross sticker price
+# No VAT here: prices are net and Stripe Tax computes VAT per buyer at checkout (BIL-17).
 
 # house default engines (an account may override with its own key)
 DEFAULT_IMAGE_ENGINE = "openai"  # GPT Image 2
 DEFAULT_VIDEO_ENGINE = "kling"   # Kling 3.0
 
-# --- the plan ladder (Daniel's numbers, Dec 2026) ----------------------- #
-# price_net_eur = monthly, ex-VAT; credits = monthly allowance (1 credit = 1
-# image; video = VIDEO_CREDITS). brands/seats: -1 = unlimited. video=False blocks
-# video generation entirely (the trial guard).
-PLANS: dict[str, dict] = {
-    "trial":   {"name": "Trial",   "price_net_eur": 0.0,   "credits": 3,    "brands": 1,  "seats": 1,  "video": False},
-    "starter": {"name": "Starter", "price_net_eur": 19.0,  "credits": 100,  "brands": 1,  "seats": 1,  "video": True},
-    "growth":  {"name": "Growth",  "price_net_eur": 49.0,  "credits": 400,  "brands": 3,  "seats": 3,  "video": True},
-    "pro":     {"name": "Pro",     "price_net_eur": 99.0,  "credits": 1000, "brands": 10, "seats": 10, "video": True},
-    "scale":   {"name": "Scale",   "price_net_eur": 199.0, "credits": 2000, "brands": -1, "seats": 10, "video": True},
-    # the house/owner workspace — unlimited, uses house keys
-    "owner":   {"name": "Owner",   "price_net_eur": 0.0,   "credits": -1,   "brands": -1, "seats": -1, "video": True},
-}
-DEFAULT_PLAN = "trial"           # a new signup starts on the trial
+# --- the plan ladder: the APPROVED catalog lives in entitlements.py ------- #
+# Re-exported so existing callers keep working. Plan keys: free, creator, business,
+# agency, agency_pro, enterprise (+ the internal "owner" house plan). Old names
+# (trial/starter/growth/pro/scale) are accepted via entitlements.canonical_plan.
+from .entitlements import (  # noqa: E402,F401  (re-exported for callers of billing)
+    CREDIT_WEIGHTS, DEFAULT_PLAN, PLAN_ALIASES, PLANS, PURCHASABLE_PLANS, canonical_plan,
+    credits_for, is_purchasable,
+)
+
+VIDEO_CREDITS = CREDIT_WEIGHTS["video"]["standard"]   # a standard 15s video, in credits
 
 
 # --- credits an operation consumes -------------------------------------- #
 def op_credits(kind: str, n: int = 1) -> int:
-    """Credits one operation consumes. image=1 each, video=VIDEO_CREDITS each,
-    copy=0 (bundled)."""
-    if kind == "image":
-        return max(0, int(n))
-    if kind == "video":
-        return VIDEO_CREDITS * max(0, int(n))
-    return 0
-
-
-# --- the media tool layer (skills/) ------------------------------------- #
-# What one call of each media tool consumes, in credits. Video is priced per
-# started 15 seconds of clip (a 15s spot = VIDEO_CREDITS, like /video). Small
-# paid reads (vision analysis, page extraction, ad-library pulls, speech) are
-# metered at a flat token each so research runs stay visible on the meter;
-# local post-production (stitch / captions / overlays) is free.
-VIDEO_SECONDS_PER_UNIT = 15
-MEDIA_CREDITS: dict[str, int] = {
-    "image_generate": 1,          # per image produced
-    "audio_generate": 2,          # per clip
-    "image_analysis": 1,          # per image read
-    "video_analysis": 2,          # per video watched
-    "url_extraction": 1,          # per page
-    "social_research": 1,         # per pull
-    "transcribe": 1,              # per file
-    "video_stitch": 0, "caption_video": 0, "video_overlay": 0,
-    "list_image_models": 0, "list_video_models": 0, "list_audio_models": 0,
-    "list_voices": 0, "list_research_sources": 0, "setup_status": 0, "job_status": 0,
-}
-
-
-def media_credits(tool: str, n: int = 1, *, seconds: float | None = None) -> int:
-    """Credits ``n`` results of a media tool consume. ``video_generate`` is priced by
-    clip length: every started 15 seconds costs ``VIDEO_CREDITS``."""
-    n = max(0, int(n))
-    if tool == "video_generate":
-        secs = float(seconds or VIDEO_SECONDS_PER_UNIT)
-        units = max(1, -(-int(round(secs)) // VIDEO_SECONDS_PER_UNIT))   # ceil
-        return VIDEO_CREDITS * units * n
-    return MEDIA_CREDITS.get(tool, 0) * n
+    """Credits one operation consumes at standard quality: image=1 each, a 15s video =
+    VIDEO_CREDITS each, copy=0 (bundled). Use entitlements.credits_for for quality /
+    duration variants."""
+    if kind not in CREDIT_WEIGHTS:
+        return 0
+    return credits_for(kind, max(0, int(n)))
 
 
 # --- credits <-> EUR ---------------------------------------------------- #
@@ -110,34 +73,37 @@ def topup_price_eur(credits: int) -> float:
 
 
 # --- plan pricing / margin ---------------------------------------------- #
-def plan_gross_eur(net_eur: float) -> float:
-    return round(net_eur * (1 + VAT), 2)
-
-
 def plan_margin(plan_key: str) -> float:
-    """Gross margin on a plan at FULL credit consumption (our worst case). Unlimited
-    plans and free plans return 0.0 here (not meaningful)."""
-    p = PLANS.get(plan_key)
-    if not p or p["price_net_eur"] <= 0 or p["credits"] < 0:
+    """Gross margin on a plan at FULL credit consumption (our worst case). Unlimited,
+    free and custom-priced plans return 0.0 (not meaningful)."""
+    p = PLANS.get(canonical_plan(plan_key))
+    if not p or not p.get("price_net_eur") or p["credits"] < 0:
         return 0.0
     cost = p["credits"] * COST_PER_CREDIT_EUR
     return round(1 - cost / p["price_net_eur"], 3)
 
 
 def plans() -> list[dict]:
-    """The plan catalogue for the pricing page / API."""
+    """The plan catalogue for the pricing page / API (internal plans excluded)."""
     out = []
     for key, p in PLANS.items():
-        if key == "owner":
+        if p.get("internal"):
             continue
+        net = p.get("price_net_eur")
         out.append({
             "plan": key, "name": p["name"],
-            "price_net_eur": p["price_net_eur"],
-            "price_gross_eur": plan_gross_eur(p["price_net_eur"]),
+            "price_net_eur": net,
+            "price_annual_month_eur": p.get("price_annual_month_eur"),
             "credits": p["credits"],
-            "images": p["credits"],                                  # 1 credit = 1 image
+            "credits_one_time": bool(p.get("credits_one_time")),
+            "images": p["credits"],                                  # 1 credit = 1 standard image
             "videos": (p["credits"] // VIDEO_CREDITS) if p["credits"] >= 0 else -1,
+            "publishes": p["publishes"],
             "brands": p["brands"], "seats": p["seats"], "video": p["video"],
+            "byo": p["byo"], "byo_gen_cap": p["byo_gen_cap"],
+            "paid_networks": list(p["paid_networks"]), "watermark": p["watermark"],
+            "custom": bool(p.get("custom")),
             "margin_at_full_use": plan_margin(key),
+            "purchasable": is_purchasable(key),
         })
     return out

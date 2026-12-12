@@ -1,3 +1,5 @@
+# NOT USED BY wrangler.jsonc, which builds the slim root ../../Dockerfile.
+# Optional larger image with Chromium + ffmpeg for HTML templates and screenshots.
 # Build context = project root:
 #   docker build -f deploy/cloudflare/Dockerfile -t adpilot .
 FROM python:3.11-slim
@@ -12,7 +14,6 @@ RUN pip install --no-cache-dir -r requirements-render.txt && pip install --no-ca
 RUN python -m playwright install --with-deps chromium
 
 COPY adpilot ./adpilot
-COPY skills ./skills
 COPY brands.yaml ./brands.yaml
 
 ENV ADPILOT_STORE=convex

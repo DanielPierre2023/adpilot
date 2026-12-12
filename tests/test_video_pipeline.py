@@ -1,0 +1,679 @@
+"""Async video: POST /video -> 202 + job; the ``video.render`` job submits the storyboard's
+shots to a (mocked) provider, polls, downloads, assembles and bills only what was
+generated; edits re-render only changed scenes; /video/file serves byte ranges.
+
+All provider HTTP is mocked (video_router._http + fetch_media): no real API is called."""
+from __future__ import annotations
+
+import os
+import subprocess
+
+import pytest
+from fastapi.testclient import TestClient
+
+_CLIP: dict = {}
+
+
+def _clip() -> bytes:
+    """A tiny real H.264 clip (what a provider would return)."""
+    if "b" not in _CLIP:
+        from adpilot.video.assemble import ffmpeg_exe
+
+        out = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"adpilot-test-clip-{os.getpid()}.mp4")
+        subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "testsrc2=size=360x640:rate=24:duration=8", "-c:v", "libx264", "-preset", "ultrafast",
+                        "-pix_fmt", "yuv420p", out], check=True, timeout=120)
+        with open(out, "rb") as f:
+            _CLIP["b"] = f.read()
+        os.unlink(out)
+    return _CLIP["b"]
+
+
+class FakeFal:
+    """fal.ai queue emulation: submit -> IN_PROGRESS once -> COMPLETED -> video url."""
+
+    def __init__(self, fail: bool = False):
+        self.fail = fail
+        self.calls: list[tuple[str, str, dict]] = []
+        self.polls: dict[str, int] = {}
+        self.n = 0
+
+    def __call__(self, method, url, *, headers, json_body=None, timeout=60):
+        self.calls.append((method, url, json_body or {}))
+        assert url.startswith("https://queue.fal.run/"), url
+        assert headers.get("Authorization") == "Key test-fal-key"
+        if self.fail:
+            return 500, {"detail": "upstream overloaded"}
+        if method == "POST":
+            self.n += 1
+            rid = f"req-{self.n:08d}"
+            app = "/".join(url[len("https://queue.fal.run/"):].split("/")[:2])
+            return 200, {"request_id": rid,
+                         "status_url": f"https://queue.fal.run/{app}/requests/{rid}/status",
+                         "response_url": f"https://queue.fal.run/{app}/requests/{rid}"}
+        rid = url.split("/requests/")[1].split("/")[0]
+        if url.endswith("/status"):
+            self.polls[rid] = self.polls.get(rid, 0) + 1
+            return 200, {"status": "IN_PROGRESS" if self.polls[rid] < 2 else "COMPLETED"}
+        return 200, {"video": {"url": f"https://v3.fal.media/files/{rid}.mp4"}}
+
+    def submits(self):
+        return [c for c in self.calls if c[0] == "POST"]
+
+
+class Clock:
+    def __init__(self):
+        import time
+
+        self.t = time.time()
+
+    def __call__(self):
+        return self.t
+
+
+@pytest.fixture
+def env(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ADPILOT_GALLERY_DIR", str(tmp_path / "gallery"))
+    for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY",
+              "RUNWAYML_API_SECRET", "RUNWAY_API_KEY", "ELEVENLABS_API_KEY", "ADPILOT_ACCOUNT_SPEND_CAP_USD",
+              "ADPILOT_MONTHLY_CAP", "REPLICATE_API_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("FAL_KEY", "test-fal-key")
+    monkeypatch.setenv("ADPILOT_RATE_VIDEO_PER_MIN", "1000")
+    import adpilot.config as cfg
+
+    cfg._settings = cfg.Settings()
+    from adpilot import accounts, jobs, users
+    from adpilot.providers import video_router as vr
+
+    users.invalidate()
+    accounts.invalidate()
+    fal = FakeFal()
+    monkeypatch.setattr(vr, "_http", fal)
+    fetched: list[str] = []
+
+    def fake_fetch(url, **kw):
+        fetched.append(url)
+        return _clip()
+
+    monkeypatch.setattr("adpilot.video.fetch.fetch_media", fake_fetch)
+    clock = Clock()
+    monkeypatch.setattr(jobs, "_now", clock)
+    from adpilot.api.app import app
+
+    admin, cust, other = TestClient(app), TestClient(app), TestClient(app)
+    admin.post("/auth/signup", json={"email": "admin@x.com", "password": "password1"})
+    aid = cust.post("/auth/signup", json={"email": "c@x.com", "password": "password1"}).json()["accountId"]
+    oid = other.post("/auth/signup", json={"email": "o@x.com", "password": "password1"}).json()["accountId"]
+    for a in (aid, oid):
+        assert admin.post(f"/admin/api/accounts/{a}/plan", json={"plan": "business"}).status_code == 200
+    assert cust.post("/brands", json={"name": "Demo", "slug": "demo", "url": "https://demo.example"}).status_code == 200
+    from adpilot import entitlements as e
+
+    return {"cust": cust, "other": other, "aid": aid, "oid": oid, "fal": fal, "clock": clock,
+            "e": e, "fetched": fetched, "vr": vr}
+
+
+def _drain(env, max_ticks=40):
+    from adpilot import jobs
+
+    for _ in range(max_ticks):
+        env["clock"].t += 30
+        out = jobs.run_pending(limit=20)
+        if out["ran"] == 0 and not jobs._due(env["clock"].t + 3600, 1):
+            return
+    raise AssertionError("jobs did not finish")
+
+
+def _job(env, job_id):
+    r = env["cust"].get(f"/jobs/{job_id}")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _create(env, **kw):
+    body = {"brand": "demo", "platform": "meta", "duration": 8, "aspect": "9:16", "quality": "draft", **kw}
+    r = env["cust"].post("/video", json=body)
+    assert r.status_code == 202, r.text
+    return r.json()
+
+
+# --------------------------------------------------------------------------- #
+# lifecycle + billing
+# --------------------------------------------------------------------------- #
+def test_post_video_is_async_and_bills_only_generated_seconds(env):
+    e, aid = env["e"], env["aid"]
+    before = e.available(aid)
+    out = _create(env)
+    assert out["job_id"] and out["status_url"] == f"/jobs/{out['job_id']}"
+    assert out["quality"] == "draft" and out["credits_reserved"] == 25 and out["shots_to_generate"] >= 2
+    assert out["engine"] in ("", "v1", "v2", "v3", "v4") and "kling" not in str(out)
+    assert e.available(aid) == before - 25                       # reserved up front
+    assert _job(env, out["job_id"])["status"] == "queued"
+
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded", job
+    res = job["result"]
+    assert res["credits_used"] == 25 and res["degraded_scenes"] == []
+    assert e.available(aid) == before - 25
+    # every shot went to the fal queue (Kling first for draft? chain order) and was polled
+    assert len(env["fal"].submits()) == out["shots_to_generate"]
+    assert all("/requests/" not in c[1] for c in env["fal"].submits())
+    assert len(env["fetched"]) == out["shots_to_generate"]
+    assert all(u.startswith("https://v3.fal.media/") for u in env["fetched"])
+    # the spot is a real MP4 at the asked aspect
+    o = res["outputs"]["9:16"]
+    assert o["width"] < o["height"] and o["duration"] > 4
+    f = env["cust"].get(res["video_url"])
+    assert f.status_code == 200 and f.headers["content-type"] == "video/mp4"
+    assert f.content[4:8] == b"ftyp" and len(f.content) > 5000
+    # the document now records the generated clips (server-owned)
+    doc = env["cust"].get(f"/videos/{out['video_doc_id']}").json()
+    assert all(s["clip_id"] for s in doc["doc"]["scenes"])
+    assert doc["meta"]["status"] == "ready" and doc["render"]["status"] == "succeeded"
+    assert doc["estimate"] == {"generate_seconds": 0, "credits": 0}
+
+
+def test_provider_failure_degrades_and_refunds(env):
+    e, aid = env["e"], env["aid"]
+    env["fal"].fail = True
+    before = e.available(aid)
+    out = _create(env)
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded"                      # brand-colour scenes instead of footage
+    assert job["result"]["credits_used"] == 0
+    assert len(job["result"]["degraded_scenes"]) == out["shots_to_generate"]
+    assert e.available(aid) == before                        # nothing billed
+    assert env["fetched"] == []
+
+
+def test_no_provider_key_means_no_footage_and_no_charge(env, monkeypatch):
+    monkeypatch.delenv("FAL_KEY")
+    e, aid = env["e"], env["aid"]
+    before = e.available(aid)
+    out = _create(env)
+    _drain(env)
+    assert _job(env, out["job_id"])["result"]["credits_used"] == 0
+    assert e.available(aid) == before and env["fal"].calls == []
+
+
+def test_render_failure_releases_the_reservation(env, monkeypatch):
+    e, aid = env["e"], env["aid"]
+    before = e.available(aid)
+    import adpilot.video.pipeline as pl
+
+    def boom(*a, **k):
+        raise RuntimeError("ffmpeg exploded")
+
+    monkeypatch.setattr(pl, "_assemble_and_store", boom)
+    out = _create(env)
+    _drain(env, max_ticks=80)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "failed"
+    assert e.available(aid) == before
+    doc = env["cust"].get(f"/videos/{out['video_doc_id']}").json()
+    assert doc["render"]["status"] == "failed" and doc["meta"]["status"] == "failed"
+
+
+def test_motion_graphic_costs_two_credits_and_calls_no_provider(env):
+    e, aid = env["e"], env["aid"]
+    before = e.available(aid)
+    out = _create(env, quality="motion", duration=15)
+    assert out["credits_reserved"] == 2 and out["mode"] == "motion graphic" and out["shots_to_generate"] == 0
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded" and job["result"]["credits_used"] == 2
+    assert e.available(aid) == before - 2 and env["fal"].calls == []
+
+
+def test_free_plan_gets_402_before_any_work(env):
+    from adpilot.api.app import app
+
+    c = TestClient(app)
+    c.post("/auth/signup", json={"email": "free@x.com", "password": "password1"})
+    c.post("/brands", json={"name": "F", "slug": "f"})
+    r = c.post("/video", json={"brand": "f", "platform": "meta", "duration": 8})
+    assert r.status_code == 402 and r.headers["X-AdPilot-Code"] == "not_in_plan"
+
+
+# --------------------------------------------------------------------------- #
+# editing + re-render
+# --------------------------------------------------------------------------- #
+def test_edit_rerenders_only_changed_scenes(env):
+    e, aid, cust = env["e"], env["aid"], env["cust"]
+    out = _create(env)
+    _drain(env)
+    did = out["video_doc_id"]
+    doc = cust.get(f"/videos/{did}").json()["doc"]
+    n_submits = len(env["fal"].submits())
+    clip0 = doc["scenes"][0]["clip_id"]
+
+    # text / order / captions / music edits: no new footage, no charge
+    doc["scenes"] = list(reversed(doc["scenes"]))
+    doc["scenes"][0]["text"] = "Νέα προσφορά"                 # non-Latin on-screen text
+    doc["captions"] = [{"start": 0.2, "end": 1.8, "text": "Hello"}, {"start": 50, "end": 60, "text": "dropped"}]
+    doc["audio"]["music_track"] = "calm"
+    doc["scenes"][1]["clip_id"] = "forgedclip0001"            # server-owned: ignored
+    r = cust.put(f"/videos/{did}", params={"expected_version": doc["version"]}, json=doc)
+    assert r.status_code == 200, r.text
+    saved = r.json()
+    assert saved["estimate"] == {"generate_seconds": 0, "credits": 0}
+    assert len(saved["doc"]["captions"]) == 1
+    assert saved["doc"]["scenes"][-1]["clip_id"] == clip0 and "forgedclip0001" not in str(saved)
+    before = e.available(aid)
+    r = cust.post(f"/videos/{did}/render")
+    assert r.status_code == 202 and r.json()["credits_reserved"] == 0 and r.json()["shots_to_generate"] == 0
+    _drain(env)
+    assert _job(env, r.json()["job_id"])["status"] == "succeeded"
+    assert len(env["fal"].submits()) == n_submits and e.available(aid) == before
+
+    # a stale editor version is refused
+    assert cust.put(f"/videos/{did}", params={"expected_version": doc["version"]}, json=doc).status_code == 409
+
+    # change ONE scene's prompt -> exactly one new shot, billed one block
+    cur = cust.get(f"/videos/{did}").json()["doc"]
+    cur["scenes"][1]["prompt"] = "A different shot of the product on a marble table"
+    r = cust.put(f"/videos/{did}", json=cur)
+    assert r.json()["estimate"]["credits"] == 25
+    r = cust.post(f"/videos/{did}/render")
+    assert r.json()["shots_to_generate"] == 1 and r.json()["credits_reserved"] == 25
+    assert cust.post(f"/videos/{did}/render").status_code == 409          # already rendering
+    _drain(env)
+    assert _job(env, r.json()["job_id"])["result"]["credits_used"] == 25
+    assert len(env["fal"].submits()) == n_submits + 1
+    assert e.available(aid) == before - 25
+
+
+def test_videos_are_private_to_their_account(env):
+    out = _create(env)
+    _drain(env)
+    did = out["video_doc_id"]
+    other = env["other"]
+    url = _job(env, out["job_id"])["result"]["video_url"]
+    assert other.get(f"/videos/{did}").status_code == 404
+    assert other.put(f"/videos/{did}", json={"scenes": []}).status_code == 404
+    assert other.post(f"/videos/{did}/render").status_code == 404
+    assert other.get(url).status_code == 404
+    assert other.get("/videos").json()["videos"] == []
+    assert [v["docId"] for v in env["cust"].get("/videos").json()["videos"]] == [did]
+
+
+def test_catalog_lists_qualities_with_prices_and_aliases(env):
+    r = env["cust"].get("/video/catalog")
+    assert r.status_code == 200
+    q = {x["id"]: x for x in r.json()["qualities"]}
+    assert [q[k]["credits_per_15s"] for k in ("motion", "draft", "standard", "premium", "4k")] == [2, 25, 55, 130, 200]
+    assert q["draft"]["engines"] and set(q["draft"]["engines"]) <= {"v1", "v2"}      # fal key only
+    assert "kling" not in r.text and "seedance" not in r.text
+    assert {m["id"] for m in r.json()["music"]} >= {"", "uplift"}
+
+
+# --------------------------------------------------------------------------- #
+# HTTP Range on /video/file
+# --------------------------------------------------------------------------- #
+def test_video_file_supports_ranges(env):
+    from adpilot import gallery, request_ctx
+
+    request_ctx.set_account(env["aid"])
+    try:
+        data = bytes(range(256)) * 400
+        vid, url = gallery.save_video(data)
+    finally:
+        request_ctx.set_account(None)
+    c = env["cust"]
+    full = c.get(url)
+    assert full.status_code == 200 and full.content == data
+    assert full.headers["accept-ranges"] == "bytes" and full.headers["content-length"] == str(len(data))
+    r = c.get(url, headers={"Range": "bytes=100-199"})
+    assert r.status_code == 206 and r.content == data[100:200]
+    assert r.headers["content-range"] == f"bytes 100-199/{len(data)}"
+    r = c.get(url, headers={"Range": "bytes=-10"})
+    assert r.status_code == 206 and r.content == data[-10:]
+    r = c.get(url, headers={"Range": f"bytes={len(data) - 5}-"})
+    assert r.status_code == 206 and r.content == data[-5:]
+    r = c.get(url, headers={"Range": f"bytes={len(data)}-"})
+    assert r.status_code == 416 and r.headers["content-range"] == f"bytes */{len(data)}"
+    r = c.get(url, headers={"Range": "bytes=0-1,5-6"})                  # multi-range: whole file
+    assert r.status_code == 200 and r.content == data
+    h = c.head(url)
+    assert h.status_code == 200 and h.headers["content-length"] == str(len(data)) and h.content == b""
+    etag = full.headers["etag"]
+    assert c.get(url, headers={"If-None-Match": etag}).status_code == 304
+    r = c.get(url, headers={"Range": "bytes=0-9", "If-Range": '"stale"'})
+    assert r.status_code == 200                                             # changed: whole file
+    assert env["other"].get(url, headers={"Range": "bytes=0-9"}).status_code == 404
+    assert c.get("/video/file/..%2F..%2Fetc%2Fpasswd").status_code == 404
+
+
+def test_parse_range_unit():
+    from adpilot.video.serve import parse_range
+
+    assert parse_range(None, 100) is None
+    assert parse_range("bytes=0-0", 100) == (0, 0)
+    assert parse_range("bytes=90-500", 100) == (90, 99)
+    assert parse_range("bytes=-500", 100) == (0, 99)
+    assert parse_range("bytes=-0", 100) == "unsatisfiable"
+    assert parse_range("bytes=5-2", 100) == "unsatisfiable"
+    assert parse_range("items=0-5", 100) is None
+    assert parse_range("bytes=abc", 100) is None
+
+
+def test_rerender_is_rate_limited(env, monkeypatch):
+    from adpilot import ratelimit
+
+    out = _create(env)
+    _drain(env)
+    monkeypatch.setenv("ADPILOT_RATE_VIDEO_PER_MIN", "2")
+    monkeypatch.setattr(ratelimit, "_hits", {})
+    did = out["video_doc_id"]
+    assert env["cust"].post(f"/videos/{did}/render").status_code == 202
+    assert env["cust"].post(f"/videos/{did}/render").status_code == 409      # still rendering
+    assert env["cust"].post(f"/videos/{did}/render").status_code == 429
+
+
+def test_byo_key_renders_on_the_accounts_key_and_draws_the_byo_cap(env, monkeypatch):
+    from adpilot import accounts
+
+    monkeypatch.delenv("FAL_KEY")                                  # no house key at all
+    e, aid, fal = env["e"], env["aid"], env["fal"]
+    accounts.set_key(aid, "fal", "byo-fal-key")
+    accounts.invalidate()
+    seen = []
+    inner = fal.__call__
+
+    def spy(method, url, *, headers, json_body=None, timeout=60):
+        seen.append(headers.get("Authorization"))
+        return inner(method, url, headers={"Authorization": "Key test-fal-key"}, json_body=json_body, timeout=timeout)
+
+    monkeypatch.setattr(env["vr"], "_http", spy)
+    credits0, byo0 = e.available(aid), e.available(aid, byo=True)
+    out = _create(env)
+    assert out["byo"] is True and out["credits_reserved"] == 25
+    assert e.available(aid) == credits0 and e.available(aid, byo=True) == byo0 - 25
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded" and job["result"]["byo"] is True and job["result"]["credits_used"] == 25
+    assert seen and set(seen) == {"Key byo-fal-key"}               # only the account's own key was used
+    assert e.available(aid) == credits0                             # house credits untouched
+
+
+def _mp3() -> bytes:
+    from adpilot.video.assemble import ffmpeg_exe
+
+    out = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"adpilot-test-vo-{os.getpid()}.mp3")
+    subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5",
+                    "-c:a", "libmp3lame", out], check=True, timeout=60)
+    with open(out, "rb") as f:
+        data = f.read()
+    os.unlink(out)
+    return data
+
+
+def test_voiceover_is_synthesised_per_scene_in_the_spot_language(env, monkeypatch):
+    """Regression: the TTS step ran with an undefined name; a scene voice-over line now
+    reaches the TTS provider (mocked) with the document's language and lands in the mix."""
+    from adpilot.video import tts
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "el-house-key")
+    calls = []
+    mp3 = _mp3()
+
+    def fake_post(url, headers, body, timeout=60):
+        calls.append((url, headers.get("xi-api-key"), body))
+        return mp3
+
+    monkeypatch.setattr(tts, "_post", fake_post)
+    out = _create(env, quality="motion", voice="warm")
+    _drain(env)
+    did = out["video_doc_id"]
+    doc = env["cust"].get(f"/videos/{did}").json()["doc"]
+    doc["language"] = "el"
+    doc["scenes"][0]["voiceover"] = "Ζήστε την Κύπρο"
+    assert env["cust"].put(f"/videos/{did}", json=doc).status_code == 200
+    r = env["cust"].post(f"/videos/{did}/render")
+    _drain(env)
+    job = _job(env, r.json()["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["voiceover"] == "on"
+    assert calls and calls[-1][1] == "el-house-key" and calls[-1][2]["text"] == "Ζήστε την Κύπρο"
+    assert calls[-1][2]["language_code"] == "el" and calls[-1][0].startswith("https://api.elevenlabs.io/")
+
+
+# --------------------------------------------------------------------------- #
+# review fixes (regressions)
+# --------------------------------------------------------------------------- #
+def test_byo_render_never_falls_back_to_house_tts(env, monkeypatch):
+    """A render on the account's own keys draws the BYO cap, not credits: it must not
+    spend the house TTS key when the account has no TTS key of its own."""
+    from adpilot import accounts
+    from adpilot.video import tts
+
+    monkeypatch.delenv("FAL_KEY")
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "el-house-key")
+    accounts.set_key(env["aid"], "fal", "byo-fal-key")
+    accounts.invalidate()
+    inner = env["fal"].__call__
+    monkeypatch.setattr(env["vr"], "_http", lambda m, u, *, headers, json_body=None, timeout=60:
+                        inner(m, u, headers={"Authorization": "Key test-fal-key"}, json_body=json_body))
+    calls = []
+    monkeypatch.setattr(tts, "_post", lambda url, headers, body, timeout=60: calls.append(url) or _mp3())
+    out = _create(env, voice="warm")
+    assert out["byo"] is True
+    _drain(env)
+    job = _rerender_with_voiceover(env, out["video_doc_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["byo"] is True
+    assert calls == [] and job["result"]["voiceover"] == "skipped"
+
+
+def _rerender_with_voiceover(env, did):
+    doc = env["cust"].get(f"/videos/{did}").json()["doc"]
+    doc["scenes"][0]["voiceover"] = "Taste the coast"
+    assert env["cust"].put(f"/videos/{did}", json=doc).status_code == 200
+    r = env["cust"].post(f"/videos/{did}/render")
+    assert r.status_code == 202, r.text
+    _drain(env)
+    return _job(env, r.json()["job_id"])
+
+
+def test_house_render_still_uses_house_tts(env, monkeypatch):
+    from adpilot.video import tts
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "el-house-key")
+    keys = []
+    monkeypatch.setattr(tts, "_post", lambda url, headers, body, timeout=60:
+                        keys.append(headers.get("xi-api-key")) or _mp3())
+    out = _create(env, voice="warm")
+    assert out["byo"] is False
+    _drain(env)
+    job = _rerender_with_voiceover(env, out["video_doc_id"])
+    assert job["status"] == "succeeded" and job["result"]["voiceover"] == "on"
+    assert keys and set(keys) == {"el-house-key"}
+
+
+def test_assemble_heartbeats_between_ffmpeg_passes(tmp_path):
+    """The render job's lease (15 min) is renewed between ffmpeg passes, so a long
+    spot is not presumed dead and run twice by another runner."""
+    from adpilot.video.assemble import BrandKit, SceneInput, SpotInput, assemble
+
+    beats = []
+    spot = SpotInput(scenes=[SceneInput(duration=0.6, text="A"), SceneInput(duration=0.6, text="B")],
+                     kit=BrandKit(name="Demo"), aspect="1:1", quality="draft",
+                     end_card={"headline": "Hi", "cta": "Go", "duration": 0.6})
+    info = assemble(spot, str(tmp_path / "w"), str(tmp_path / "o.mp4"), on_step=lambda: beats.append(1))
+    assert info["duration"] > 1.5 and len(beats) >= 5          # 2 scenes + end card + concat + final
+
+
+def test_other_accounts_assets_are_never_used(env, monkeypatch):
+    """Scene stills, start frames and the end-card logo are drawn only from the
+    account's own gallery: another tenant's media id is ignored."""
+    from adpilot import gallery
+    from adpilot.video import pipeline as pl
+
+    png = _png()
+    foreign = gallery.save(png, account_id=env["oid"])[0]
+    out = _create(env, quality="motion")
+    _drain(env)
+    did = out["video_doc_id"]
+    doc = env["cust"].get(f"/videos/{did}").json()["doc"]
+    doc["scenes"][0]["source"] = "image"
+    doc["scenes"][0]["asset_id"] = foreign
+    doc["end_card"] = {**(doc.get("end_card") or {}), "logo_asset_id": foreign, "duration": 1.0}
+    assert env["cust"].put(f"/videos/{did}", json=doc).status_code == 200
+    loaded = []
+    real = gallery.load_image
+    monkeypatch.setattr(gallery, "load_image", lambda i: loaded.append(i) or real(i))
+    r = env["cust"].post(f"/videos/{did}/render")
+    _drain(env)
+    assert _job(env, r.json()["job_id"])["status"] == "succeeded"
+    assert foreign not in loaded
+    assert pl._start_image({"asset_id": foreign}, env["aid"]) == (None, "image/png")
+
+
+def test_insufficient_credits_refused_before_any_llm_work(env, monkeypatch):
+    from adpilot.api import routes_video  # noqa: F401
+    from adpilot.generate import video_director
+
+    e, aid = env["e"], env["aid"]
+    left = e.available(aid)
+    e.consume_unchecked(aid, left - 10, note="test: leave 10 credits")
+    assert e.available(aid) == 10
+    called = []
+    monkeypatch.setattr(video_director, "direct_video", lambda *a, **k: called.append(1) or {})
+    r = env["cust"].post("/video", json={"brand": "demo", "platform": "meta", "duration": 8, "quality": "standard"})
+    assert r.status_code == 402 and r.headers["X-AdPilot-Code"] == "quota_exceeded"
+    assert called == [] and e.available(aid) == 10
+    # a motion graphic (2 credits) still fits
+    assert env["cust"].post("/video", json={"brand": "demo", "platform": "meta", "duration": 8,
+                                            "quality": "motion"}).status_code == 202
+
+
+def _png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (200, 30, 30)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_long_scene_is_billed_for_the_footage_delivered_not_the_held_frame(env):
+    """A 25 s scene reserves two 15 s blocks, but the provider delivers an 8 s clip (the
+    rest is a held frame): only one block of generated footage is charged."""
+    e, aid, cust = env["e"], env["aid"], env["cust"]
+    out = _create(env)
+    _drain(env)
+    did = out["video_doc_id"]
+    doc = cust.get(f"/videos/{did}").json()["doc"]
+    doc["scenes"] = doc["scenes"][:1]
+    doc["scenes"][0].update(duration=25, prompt="One long slow dolly across the product")
+    doc["captions"] = []
+    r = cust.put(f"/videos/{did}", json=doc)
+    assert r.status_code == 200, r.text
+    assert r.json()["estimate"]["credits"] == 50
+    before = e.available(aid)
+    r = cust.post(f"/videos/{did}/render")
+    assert r.json()["credits_reserved"] == 50
+    _drain(env)
+    job = _job(env, r.json()["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["credits_used"] == 25 and e.available(aid) == before - 25
+
+
+def test_billable_seconds_unit():
+    from adpilot.video.pipeline import _billable_seconds
+
+    assert _billable_seconds({"seconds": 25, "clipSeconds": 8.0}) == 8.25
+    assert _billable_seconds({"seconds": 5, "clipSeconds": 4.96}) == 5
+    assert _billable_seconds({"seconds": 6}) == 6
+
+
+def test_video_list_settles_a_render_whose_job_died(env):
+    """A job that ends 'failed' without its handler finishing (runner lost on the last
+    attempt, wait budget spent) must not leave the spot 'rendering' with credits held."""
+    from adpilot import jobs
+
+    e, aid, cust = env["e"], env["aid"], env["cust"]
+    before = e.available(aid)
+    out = _create(env)
+    assert e.available(aid) == before - 25
+    rec = jobs.get(out["job_id"], aid)
+    jobs._update(rec, status="failed", error="the job runner stopped before the job finished")
+    row = [v for v in cust.get("/videos").json()["videos"] if v["docId"] == out["video_doc_id"]][0]
+    assert row["status"] == "failed"
+    assert e.available(aid) == before                              # reservation released
+    cust.get("/videos")                                             # settling twice refunds once
+    assert e.available(aid) == before
+
+
+def test_brand_logo_url_is_used_on_the_spot_through_netguard(monkeypatch, tmp_path):
+    """The spot shows the brand's own logo (its logo_url, fetched by the composer's
+    netguard-guarded loader), not just the wordmark; a failed fetch falls back."""
+    from types import SimpleNamespace
+
+    from PIL import Image
+
+    import adpilot.config as cfg
+    from adpilot.generate import compose
+    from adpilot.video import pipeline as pl
+
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path))
+    brand = SimpleNamespace(name="Demo", primary_color="#112233", accent_color="#445566",
+                            logo_url="https://cdn.example/logo.png")
+    monkeypatch.setattr(cfg, "load_brands", lambda **kw: {"demo": brand})
+    asked = []
+    monkeypatch.setattr(compose, "_load_logo",
+                        lambda url, px: asked.append(url) or Image.new("RGBA", (40, 20), (255, 0, 0, 255)))
+    kit = pl._brand_kit({"brand": "demo"}, {}, "house")
+    assert asked == ["https://cdn.example/logo.png"]
+    assert kit.logo_image() is not None and kit.logo_image().size == (40, 20)
+    monkeypatch.setattr(compose, "_load_logo", lambda url, px: None)
+    assert pl._brand_kit({"brand": "demo"}, {}, "house").logo_png is None
+
+
+def test_a_provider_whose_status_polls_keep_failing_is_abandoned(env, monkeypatch):
+    """Polls that keep erroring (5xx) no longer hold the render for the whole wait
+    budget: after MAX_POLL_ERRORS the shot falls back (unbilled) and the spot finishes."""
+    from adpilot.video import pipeline as pl
+
+    monkeypatch.setattr(pl, "MAX_POLL_ERRORS", 3)
+    fal = env["fal"]
+
+    def flaky(method, url, *, headers, json_body=None, timeout=60):
+        if method == "GET":
+            return 502, "bad gateway"
+        return fal(method, url, headers=headers, json_body=json_body, timeout=timeout)
+
+    monkeypatch.setattr(env["vr"], "_http", flaky)
+    e, aid = env["e"], env["aid"]
+    before = e.available(aid)
+    out = _create(env)
+    _drain(env, max_ticks=12)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["credits_used"] == 0 and job["result"]["degraded_scenes"]
+    assert e.available(aid) == before
+
+
+def test_concurrent_settlements_refund_a_failed_render_once(env, monkeypatch):
+    """Two status reads (or a read and the job) that both see a dead render and both
+    read the reservation as 'reserved' before either writes must not both refund it."""
+    import copy
+
+    from adpilot import entitlements as ent
+    from adpilot.video import pipeline as pl
+
+    e, aid = env["e"], env["aid"]
+    before = e.available(aid)
+    out = _create(env)
+    assert e.available(aid) == before - 25
+    rec = pl.get_render(out["render_id"], aid)
+    snap = ent.get_reservation(aid, rec["reservationId"])
+    monkeypatch.setattr(ent, "get_reservation", lambda a, r: copy.deepcopy(snap))   # both read 'reserved'
+    pl._fail(dict(rec), aid, "runner lost")
+    pl._fail(dict(rec), aid, "runner lost")
+    assert e.available(aid) == before

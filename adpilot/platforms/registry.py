@@ -63,7 +63,12 @@ def get_publisher(
     spend_guard: Optional[SpendGuard] = None,
     credentials: Optional[dict] = None,
     settings: Optional[Settings] = None,
+    options: Optional[dict] = None,
+    live_authorized: bool = False,
 ) -> AdPublisher:
+    """A configured publisher. ``credentials`` should be the TENANT's own ad account
+    (adpilot/ads/accounts.py::publisher_credentials); env credentials are only loaded
+    when none are passed (house workspace / CLI)."""
     settings = settings or get_settings()
     if platform not in _PUBLISHERS:
         raise NotImplementedError(
@@ -81,4 +86,6 @@ def get_publisher(
         dry_run=dry_run,
         confirm_token=confirm_token,
         expected_token=settings.live_confirmation_token,
+        options=options,
+        live_authorized=live_authorized,
     )

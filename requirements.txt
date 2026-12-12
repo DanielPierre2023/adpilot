@@ -13,6 +13,7 @@ fastapi>=0.110
 uvicorn[standard]>=0.29
 typer>=0.12
 python-dotenv>=1.0
-
-# Media tool layer (skills/): image, video, audio, vision, extraction, research — see adpilot/media
-supercmo-skills==0.1.27
+cryptography>=42.0        # AES-256-GCM encryption at rest (adpilot/crypto.py)
+stripe==17.1.0            # Stripe billing (adpilot/payments/stripe_billing.py); pinned: API 2026-11-18.endive
+resvg-py>=0.5,<0.6       # SVG brand logos -> PNG (self-contained Rust wheel; optional at runtime)
+mcp>=2.3,<3              # MCP server at /mcp (official Python SDK, MCPServer + Streamable HTTP)

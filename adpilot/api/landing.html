@@ -3,8 +3,7 @@
 <title>AdPilot — the campaign engine</title>
 <meta name="description" content="One brief in, a whole campaign out. AdPilot is the pipeline — brief, brand, copy, art, video, publish — with an agency's judgement, running in software.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='5 4 54 54'><defs><linearGradient id='t' x1='16' y1='4' x2='22' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%231AA8CE'/><stop offset='1' stop-color='%230B6378'/></linearGradient><linearGradient id='c' x1='42' y1='4' x2='48' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E0B079'/><stop offset='1' stop-color='%23B6814B'/></linearGradient></defs><polygon points='32,4 9,58 32,45.5' fill='url(%23t)'/><polygon points='32,4 55,58 32,45.5' fill='url(%23c)'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/fonts/fonts.css">
 <style>
 /* AdPilot landing · THE MACHINE design system — cool blueprint, Archivo + Space Mono + Hanken. */
 *{margin:0;box-sizing:border-box}
@@ -141,6 +140,10 @@ svg{display:block}
 .pnote{margin-top:20px;color:var(--ink2);font-family:var(--fm);font-size:.86rem}
 .pnote b{color:var(--ink)}
 @media(max-width:62rem){.sec.scroll .ptable{min-width:640px}}
+.ptable td.n{white-space:nowrap}
+.ptog{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--rule);border-radius:999px;background:var(--paper);margin-bottom:16px}
+.ptog button{font-family:var(--fm);font-size:.8rem;border:0;background:transparent;color:var(--ink2);padding:7px 14px;border-radius:999px;cursor:pointer}
+.ptog button.on{background:var(--ink);color:var(--paper)}
 
 /* close */
 .close{background:var(--slate);color:var(--on-slate);border-radius:20px;padding:clamp(44px,7vh,86px) var(--gut);text-align:center;position:relative;overflow:hidden}
@@ -208,7 +211,7 @@ svg{display:block}
     <span class="tag">The campaign engine</span>
     <h1>One brief in. A whole campaign out.</h1>
     <p class="sub">AdPilot is not a prompt box. It is the whole pipeline, brief to publish, with an agency's judgement, running in software.</p>
-    <div class="cta"><a class="big" href="/app">Start free, 3 campaigns</a><a class="gl" href="#how">inspect the pipeline ↓</a></div>
+    <div class="cta"><a class="big" href="/app">Start free, 10 credits</a><a class="gl" href="#how">inspect the pipeline ↓</a></div>
 
     <div class="pipe-wrap" id="how">
       <div class="pipe-head"><div class="t"><b>adpilot.pipeline</b> — one brief, resolved end to end</div><div class="t">avg. run <b>~90s</b></div></div>
@@ -310,20 +313,23 @@ svg{display:block}
   </section>
 
   <section class="sec scroll wrap" id="pricing">
-    <div class="sec-head rise"><span class="tag">Metered by the campaign</span><h2>Start free. Scale when you're ready.</h2><p>One credit is one campaign — with or without a picture, images and videos included. Simple monthly plans; you'll see them in the app.</p></div>
-    <div class="caps rise">
-      <div class="cap"><div class="ic"><svg viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></svg></div><h3>Start free</h3><p>Open the studio and run your first campaigns — no card, no commitment.</p><span class="k">free · to begin</span></div>
-      <div class="cap"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></div><h3>One credit, one campaign</h3><p>A whole campaign is a single credit — whether or not it includes a generated picture.</p><span class="k">metered · per campaign</span></div>
-      <div class="cap"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><h3>Top up any time</h3><p>Reach your limit and keep going. Plans and top-ups live inside the studio.</p><span class="k">plans · in-app</span></div>
-    </div>
-    <p class="pnote">// pricing is shown in the app — <b>start free</b>, no card to begin.</p>
+    <div class="sec-head rise"><span class="tag">Plans · EUR · ex VAT</span><h2>Start free. Scale when you're ready.</h2><p>Credits pay for pictures and video; copy is free. A standard image is 1 credit (premium 3, 4K 5) and a 15-second video 25&ndash;200 credits depending on quality. Plan credits renew each month; purchased packs carry over.</p></div>
+    <div class="ptog" role="group" aria-label="Billing period"><button type="button" class="on" data-int="month" aria-pressed="true">Monthly</button><button type="button" data-int="year" aria-pressed="false">Annual &middot; save ~17%</button></div>
+    <table class="ptable" id="ptable">
+      <thead><tr><th>Plan</th><th class="n">Price / month</th><th class="n">Credits / month</th><th class="n">Publishes / month</th><th class="n">Brands</th><th class="n">Seats</th><th>Video</th><th></th></tr></thead>
+      <tbody>
+<!--PRICING_ROWS-->
+      </tbody>
+    </table>
+    <p class="pnote" id="pyear" hidden>// annual plans are billed once a year at 12&times; the monthly rate shown.</p>
+    <p class="pnote">// prices exclude VAT &mdash; VAT for your country is added at checkout. Business and Agency start with a 14-day trial (card required, cancel any time). <!--PRICING_ADDONS--></p>
   </section>
 
   <section class="sec wrap">
     <div class="close rise">
       <h2>Point it at a brief. Watch it resolve.</h2>
-      <p>Three free campaigns. Keep the ones that work. Bring your team, or your clients, when you're ready.</p>
-      <a class="big" href="/app">Start free, 3 campaigns</a>
+      <p>Ten free credits, no card. Keep the ones that work. Bring your team, or your clients, when you're ready.</p>
+      <a class="big" href="/app">Start free, 10 credits</a>
     </div>
   </section>
 </main>
@@ -353,4 +359,5 @@ try{
  document.getElementById('cookieok').addEventListener('click',function(){try{localStorage.setItem('ap_cookie_ack','1');}catch(e){}ck.hidden=true;});
 }catch(e){}
 </script>
+<script src="/static/landing-pricing.js" defer></script>
 </body></html>

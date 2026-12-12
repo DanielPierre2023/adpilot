@@ -1,12 +1,10 @@
-# secrets — never commit (media vendor keys go in Settings → API keys or the deploy env)
-.env
-.env.*
-!.env.example
-
-# runtime data: skill job workspaces, gallery, JSON store (ADPILOT_DATA_DIR, default ./data)
-data/
-
-# python
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
+.coverage
+htmlcov/
+.venv/
+node_modules/
+.env
+.claude/worktrees/
+backups/

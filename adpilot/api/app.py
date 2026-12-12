@@ -15,9 +15,12 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from .. import __version__
 from .. import auth
+from .. import brand_memory as _brand_memory
+from ..shield import provenance as _provenance
 from ..config import get_settings, load_brands
 from ..generate import generate_adset
 from ..generate.copy import generate_copy
@@ -35,7 +38,6 @@ from .schemas import (
     MapBuildRequest,
     MapSaveRequest,
     OptimizeRequest,
-    PublishRequest,
     VideoRequest,
 )
 
@@ -53,10 +55,27 @@ import logging as _logging
 
 _log = _logging.getLogger("adpilot")
 
+try:  # warn at startup when the pinned Meta API version is near (or past) retirement
+    from ..meta_graph import log_version_warning as _meta_version_warning
+
+    _meta_version_warning()
+except Exception:  # pragma: no cover - a warning must never stop the app
+    pass
+
 _PUBLIC_PATHS = {"/", "/app", "/admin", "/docs", "/help", "/health", "/readyz", "/favicon.ico"}
 # ONLY these auth endpoints are public. /auth/users* are admin (owner-only) and must
 # NOT be exempted — otherwise anyone could list users, change roles or delete them.
 _AUTH_PUBLIC = {"/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/auth/logout"}
+
+
+from .deps import register_public_path as _register_public_path  # noqa: E402
+
+# The scheduler runner (a cron) has no session cookie; it authenticates with a shared
+# secret checked inside the endpoint.
+_register_public_path("/publish/run-due")
+
+_PLATFORM_ADMIN_PATHS = {"/providers", "/settings", "/costs", "/connections/facebook/config"}
+_PLATFORM_ADMIN_PREFIXES = ("/diag", "/admin/api", "/auth/users", "/usage")
 
 
 def _required_role(method: str, path: str) -> str:
@@ -66,24 +85,26 @@ def _required_role(method: str, path: str) -> str:
     gate; a member satisfies it only if granted that permission."""
     # The platform operator's console + diagnostics are platform-admin only — an
     # account owner must never reach another tenant's data or platform-wide controls.
-    if path.startswith("/diag") or path.startswith("/admin/api") or path == "/providers":
+    # That includes the HOUSE configuration: platform API keys (/settings), the
+    # platform-wide spend meter and cap (/usage*), cost/margin data (/costs), the
+    # provider chain, the platform Meta app, and the global user list (/auth/users*).
+    if path in _PLATFORM_ADMIN_PATHS or path.startswith(_PLATFORM_ADMIN_PREFIXES):
         return "platform_admin"
-    if path.startswith("/auth/users"):
-        return "owner"
-    if method == "POST" and path in ("/settings", "/usage/cap"):
-        return "owner"
     # --- account-owner actions that can be delegated to a member (capability gates) --- #
-    if path.startswith("/account/members"):
+    if path.startswith("/account/members") or path.startswith("/account/invites"):
         return "viewer" if method == "GET" else "perm:members.manage"   # view team / manage it
-    if (path.startswith("/account/keys") or path.startswith("/account/providers")) \
-            and method in ("POST", "DELETE"):
-        return "perm:members.manage"                 # owner-only settings: API keys / engines
+    if (path.startswith("/account/keys") or path.startswith("/account/providers")
+            or path.startswith("/account/api-keys")) and method in ("POST", "DELETE"):
+        return "perm:keys.manage"                    # BYO API keys / engines (owner unless granted)
     if path == "/account/topup" and method == "POST":
         return "perm:tokens.add"                      # buy / top up credits
     if path == "/account/plan" and method == "POST":
         return "perm:billing.plan"                    # upgrade / downgrade
-    # connecting/disconnecting a social account is an account-owner action
+    # connecting/disconnecting a social account is an account-owner action — the OAuth
+    # start and callback GETs included (they replace the publishing connection)
     if path.startswith("/connections") and method in ("POST", "DELETE"):
+        return "owner"
+    if path in ("/connections/facebook/oauth/start", "/connections/facebook/callback"):
         return "owner"
     # any other account config change stays owner-level
     if path.startswith("/account/") and method in ("POST", "DELETE"):
@@ -91,18 +112,84 @@ def _required_role(method: str, path: str) -> str:
     # creating / editing campaigns, brands, autopilot, publishing → campaigns.manage
     if method == "POST" and path in ("/generate", "/video"):
         return "perm:campaigns.manage"
-    # running a skill (ad production job), answering it, or calling a media tool spends credits
-    if method == "POST" and (path.startswith("/skills/") or path.startswith("/media/tools/")):
-        return "perm:campaigns.manage"
     if path.startswith("/autopilot/"):
         return "perm:campaigns.manage"
     if path == "/publish" and method == "POST":
+        return "perm:campaigns.manage"
+    if path == "/media/upload" and method == "POST":
         return "perm:campaigns.manage"
     if path.startswith("/publish") and method == "DELETE":
         return "perm:campaigns.manage"
     if path.startswith("/brands") and method in ("POST", "PUT", "DELETE"):
         return "perm:campaigns.manage"
     return "viewer"
+
+
+import re as _re
+
+# Paid / mutating work that an inactive subscription (canceled, past-due beyond the
+# grace period, or on admin hold) may not start. Checked for every non-platform-admin.
+_PAID_EXACT = {"/generate", "/video", "/publish", "/brands/extract", "/brands/extract-business",
+               "/media/upload"}
+_PAID_BRAND_SUB = _re.compile(r"^/brands/[^/]+/(map|business|analyze-link|languages)$")
+
+
+def _is_paid_route(method: str, path: str) -> bool:
+    if method != "POST":
+        return False
+    return path in _PAID_EXACT or path.startswith("/autopilot/") or bool(_PAID_BRAND_SUB.match(path))
+
+
+async def _check_account_active(user: dict):
+    """None when the user's account may proceed, else the JSON refusal."""
+    from starlette.concurrency import run_in_threadpool
+    from .. import accounts as _accounts
+
+    try:
+        acct = await run_in_threadpool(_accounts.get_or_create, _accounts.current_account_id(user))
+        _accounts.assert_active(acct)
+    except _accounts.AccountInactive as e:
+        return JSONResponse({"detail": e.detail, "code": "account_inactive"}, status_code=e.status_code)
+    except _accounts.AccountStoreError as e:
+        _log.error("account check failed: %s", e)
+        return JSONResponse({"detail": "the service is temporarily unavailable — please try again shortly",
+                             "code": "store_unavailable"}, status_code=503)
+    return None
+
+
+# Paths whose first segment after the prefix is a brand slug (agency client access).
+_BRAND_PATH = _re.compile(r"^/(?:brands|memory|radar|expand)/([^/]+)")
+_NOT_BRAND_SEGMENTS = frozenset({"extract", "extract-business", "markets", "holidays"})
+_BRAND_BODY_MAX = 1_000_000          # JSON bodies larger than this are not inspected here
+
+
+async def _brand_refs(request: Request, path: str, method: str) -> list[str]:
+    """The brand slugs a request names: a ``/brands|memory|radar|expand/{slug}`` path,
+    a ``?brand=`` query parameter, and a top-level ``brand`` in a JSON body (bodies up
+    to 1 MB; the route still checks its own brand as the second layer)."""
+    import json as _json
+
+    out: list[str] = []
+    m = _BRAND_PATH.match(path)
+    if m and m.group(1) not in _NOT_BRAND_SEGMENTS:
+        out.append(m.group(1))
+    q = request.query_params.get("brand")
+    if q:
+        out.append(q)
+    if method in ("POST", "PUT", "PATCH") and \
+            (request.headers.get("content-type") or "").split(";")[0].strip() == "application/json":
+        try:
+            size = int(request.headers.get("content-length") or "0")
+        except ValueError:
+            size = 0
+        if 0 < size <= _BRAND_BODY_MAX:
+            try:
+                body = _json.loads(await request.body() or b"null")
+            except (ValueError, UnicodeDecodeError):
+                body = None
+            if isinstance(body, dict) and isinstance(body.get("brand"), str) and body["brand"]:
+                out.append(body["brand"])
+    return out
 
 
 @app.middleware("http")
@@ -137,31 +224,68 @@ async def _auth_guard(request: Request, call_next):
                     allowed.add(_urlparse(a if "//" in a else "//" + a).netloc.lower() or a)
             if o and o not in allowed:
                 return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
+            if not o:   # "Origin: null" (sandboxed frame, opaque redirect) is never same-origin
+                return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
+        # Fetch metadata: a browser marks a cross-site request; refuse it even when no
+        # Origin header was sent. Non-browser callers send no Sec-Fetch-Site.
+        if (request.headers.get("sec-fetch-site") or "").lower() == "cross-site":
+            return JSONResponse({"detail": "cross-origin request blocked"}, status_code=403)
     if method == "OPTIONS" or path in _PUBLIC_PATHS or path in _AUTH_PUBLIC:
         return await call_next(request)
-    # The scheduler runner (a cron) has no session cookie; it authenticates with a
-    # shared secret checked inside the endpoint, so let it past the cookie guard.
-    if path == "/publish/run-due":
+    # Paths registered public by a router (deps.register_public_path): cron runners,
+    # webhooks, OAuth callbacks, static assets. No session is required, but a valid
+    # one is attached (optional auth) so the endpoint can bind work to the caller.
+    from .deps import is_public_path as _is_public_path
+
+    if _is_public_path(path):
+        from ..auth import COOKIE_NAME as _CK, authenticate_token as _auth_tok
+
+        tok = request.cookies.get(_CK)
+        if tok:
+            try:
+                u = await run_in_threadpool(_auth_tok, tok)
+            except Exception:
+                u = None
+            if u:
+                from .. import accounts as _acc
+
+                request.state.user = u
+                request_ctx.set_account(_acc.current_account_id(u))
         return await call_next(request)
-    from ..users import count_users
+    from ..users import bootstrap_state
 
     try:
-        _n_users = count_users()
+        # store calls are blocking: run them off the event loop. After the first user
+        # exists the state is cached in-process, so this is no longer a store read.
+        _state = await run_in_threadpool(bootstrap_state)
     except Exception as e:  # the data store is down — fail CLEARLY, not with an opaque 500
         _log.error("auth guard: data store unreachable: %s", e, exc_info=True)
         return JSONResponse({"detail": "the service is temporarily unavailable (data store unreachable)",
                              "code": "store_unavailable"}, status_code=503)
-    if _n_users == 0:
-        return await call_next(request)  # bootstrap-open until the first owner signs up
+    need = _required_role(method, path)
+    if _state == "open" and need != "platform_admin":
+        # bootstrap-open until the first owner signs up — but never for the platform
+        # configuration (house keys, Meta app, diagnostics): those need a real admin.
+        return await call_next(request)
     from ..auth import COOKIE_NAME, authenticate_token, role_at_least, is_platform_admin, has_permission
 
-    user = authenticate_token(request.cookies.get(COOKIE_NAME))
+    try:
+        user = await run_in_threadpool(authenticate_token, request.cookies.get(COOKIE_NAME))
+    except Exception as e:
+        _log.error("auth guard: user lookup failed: %s", e, exc_info=True)
+        return JSONResponse({"detail": "the service is temporarily unavailable (data store unreachable)",
+                             "code": "store_unavailable"}, status_code=503)
     if not user:
         return JSONResponse({"detail": "sign in required"}, status_code=401)
-    need = _required_role(method, path)
     if need == "platform_admin":
         if not is_platform_admin(user):
             return JSONResponse({"detail": "platform admin only"}, status_code=403)
+        from ..mfa import enforced_for_admins as _mfa_enforced
+
+        if not user.get("mfa") and _mfa_enforced():
+            return JSONResponse({"detail": "sign in with two-factor authentication to use the admin console "
+                                           "(set it up under Settings > Security)", "code": "mfa_required"},
+                                status_code=403, headers={"X-AdPilot-Code": "mfa_required"})
     elif need.startswith("perm:"):
         cap = need[5:]
         # owner has every capability; a member needs it granted; platform admin oversees all
@@ -173,24 +297,32 @@ async def _auth_guard(request: Request, call_next):
     request.state.user = user
     from .. import accounts as _accounts
     request_ctx.set_account(_accounts.current_account_id(user))   # scope content to this tenant
+    if user.get("role") != "owner" and not is_platform_admin(user):
+        # agency: a member limited to some clients only reaches those clients' brands —
+        # whether the brand is in the path, the query string or a JSON body
+        slugs = await _brand_refs(request, path, method)
+        if slugs:
+            from .. import clients as _clients
+
+            for _slug in slugs:
+                if not await run_in_threadpool(_clients.brand_allowed, user, _slug):
+                    return JSONResponse({"detail": f"unknown brand '{_slug[:60]}'"}, status_code=404)
+    if _is_paid_route(method, path) and not is_platform_admin(user):
+        refusal = await _check_account_active(user)
+        if refusal is not None:
+            return refusal
     return await call_next(request)
 
 
 # --------------------------------------------------------------------------- #
 # Security headers — applied to every response (defense-in-depth).
-# CSP permits inline <script>/<style> because the studio UI uses inline event
-# handlers and inline styles; that gap is mitigated by universal output escaping
-# (esc()) and the absence of eval(). Moving to per-request nonces is a tracked
-# hardening item. Everything else (framing, plugins, base-uri, form targets) is
-# locked down. See SECURITY_AUDIT.md.
+# No response allows inline script: rendered pages (studio, admin, landing, docs,
+# help) carry a per-response nonce policy set by adpilot/csp.py, and everything else
+# gets csp.DEFAULT (same-origin external scripts only, script-src-attr 'none').
+# style-src keeps 'unsafe-inline' (inline style attributes; cannot run script).
+# Framing, plugins, base-uri and form targets are locked down. See SECURITY_AUDIT.md.
 # --------------------------------------------------------------------------- #
-_CSP = (
-    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
-    "form-action 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; "
-    "font-src 'self' https://fonts.gstatic.com; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "script-src 'self' 'unsafe-inline'; connect-src 'self'"
-)
+from ..csp import DEFAULT as _CSP  # noqa: E402
 
 
 @app.middleware("http")
@@ -203,9 +335,114 @@ async def _security_headers(request: Request, call_next):
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), browsing-topics=()")
     h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-    if request.url.scheme == "https":
+    if _request_is_https(request):
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+
+def _request_is_https(request: Request) -> bool:
+    """Whether the browser reached us over https: the request scheme itself, the edge's
+    X-Forwarded-Proto (the Cloudflare Worker sets it from the public URL), or an https
+    ADPILOT_PUBLIC_ORIGIN. Used for the Secure cookie flag and HSTS."""
+    import os as _os
+
+    if request.url.scheme == "https":
+        return True
+    xfp = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    if xfp == "https":
+        return True
+    return (_os.environ.get("ADPILOT_PUBLIC_ORIGIN", "") or "").strip().lower().startswith("https://")
+
+
+from ..accounts import AccountStoreError as _AccountStoreError  # noqa: E402
+from ..observability import action_error as _action_error, fetch_error as _fetch_error  # noqa: E402
+
+
+@app.exception_handler(_AccountStoreError)
+async def _account_store_error(request: Request, exc: Exception):
+    """A subscription read/write failed: answer 503 — never fall back to a blank record."""
+    _log.error("account store error on %s: %s", request.url.path, exc)
+    return JSONResponse({"detail": "the service is temporarily unavailable — please try again shortly",
+                         "code": "store_unavailable"}, status_code=503)
+
+
+from ..entitlements import EntitlementError as _EntitlementError  # noqa: E402
+
+
+@app.exception_handler(_EntitlementError)
+async def _entitlement_error(request: Request, exc: Exception):
+    """Plan / quota / store failures from entitlements.py: 402 (not in plan, quota
+    exhausted), 402/403 (inactive account) or 503 (billing store unavailable). The
+    machine-readable reason is in ``code``."""
+    if getattr(exc, "status_code", 500) >= 500:
+        _log.error("entitlements store error on %s: %s", request.url.path, exc)
+    return JSONResponse({"detail": getattr(exc, "detail", "not allowed"), "code": getattr(exc, "code", "")},
+                        status_code=getattr(exc, "status_code", 402),
+                        headers={"X-AdPilot-Code": getattr(exc, "code", "")})
+
+
+from starlette.exceptions import HTTPException as _StarletteHTTPException  # noqa: E402
+
+# Codes for user-facing errors raised without one (the studio translates a code via
+# its i18n table, ``err.code.<code>``, and falls back to the English ``detail``).
+_STATUS_CODES = {429: "rate_limited"}
+
+
+@app.exception_handler(_StarletteHTTPException)
+async def _http_error_with_code(request: Request, exc: Exception):
+    """Every error keeps its English ``detail``; when the error has a stable machine
+    code (``detail.code``, the ``X-AdPilot-Code`` header, or a default for the
+    status) it is also returned as a top-level ``code`` and in the header."""
+    from fastapi.exception_handlers import http_exception_handler
+
+    headers = dict(getattr(exc, "headers", None) or {})
+    detail = getattr(exc, "detail", None)
+    code = str(detail.get("code") or "") if isinstance(detail, dict) else ""
+    code = code or headers.get("X-AdPilot-Code", "") or _STATUS_CODES.get(getattr(exc, "status_code", 0), "")
+    if not code:
+        return await http_exception_handler(request, exc)
+    headers["X-AdPilot-Code"] = code
+    return JSONResponse({"detail": detail, "code": code}, status_code=exc.status_code, headers=headers)
+
+
+# --------------------------------------------------------------------------- #
+# Per-request LLM configs and per-account generation rate limits
+# --------------------------------------------------------------------------- #
+def _request_router(llm_list, *, none_if_absent: bool = False):
+    """The LLM router for a request. A caller-supplied chain is validated first
+    (house keys only run the allow-listed default models; BYO keys bring their own)."""
+    from ..providers.llm import LLMConfigRejected, check_request_configs
+
+    if not llm_list:
+        return None if none_if_absent else get_llm()
+    try:
+        cfgs = check_request_configs(llm_list)
+    except LLMConfigRejected as e:
+        raise HTTPException(400, str(e))
+    return get_llm(configs=cfgs)
+
+
+_GEN_RATE = {"generate": ("ADPILOT_RATE_GENERATE_PER_MIN", 10),
+             "video": ("ADPILOT_RATE_VIDEO_PER_MIN", 4),
+             "launch": ("ADPILOT_RATE_LAUNCH_PER_MIN", 4),
+             # site reads (extract, map, analyse a link, languages, business details)
+             "scrape": ("ADPILOT_RATE_SCRAPE_PER_MIN", 8)}
+
+
+def _account_rate_limit(request: Request, kind: str) -> None:
+    """Per-account (tenant) sliding-window limit on the expensive endpoints."""
+    import os as _os
+
+    from .. import accounts, ratelimit
+
+    env, default = _GEN_RATE[kind]
+    try:
+        limit = max(1, int(_os.environ.get(env, "") or default))
+    except ValueError:
+        limit = default
+    aid = accounts.current_account_id(getattr(request.state, "user", None))
+    if not ratelimit.allow(f"{kind}:{aid}", limit):
+        raise HTTPException(429, "too many requests for this account — try again in a minute")
 
 
 @app.get("/health")
@@ -216,66 +453,66 @@ def health():
 @app.get("/readyz")
 def readyz():
     """Readiness probe (PUBLIC, no secrets): is the data store actually reachable and
-    usable? Lets an operator diagnose a store outage WITHOUT signing in — which itself
-    needs the store. ``status`` ∈ ok | unreachable | unauthorized | misconfigured |
-    function_missing | error. Returns 200 when ready, 503 otherwise."""
+    usable? ``status`` ∈ ok | unreachable | unauthorized | misconfigured |
+    function_missing | error. Returns 200 when ready, 503 otherwise. The public view is
+    deliberately minimal (no raw error text); the full detail is on the platform-admin
+    ``/diag`` endpoint and in the logs."""
     from ..store import get_store
 
     try:
         h = get_store().health()
     except Exception as e:  # e.g. CONVEX_URL unset
         h = {"backend": "unknown", "ready": False, "status": "error", "detail": type(e).__name__}
-    return JSONResponse(h, status_code=200 if h.get("ready") else 503)
+    if not h.get("ready"):
+        _log.warning("readyz: store not ready: %s", {k: v for k, v in h.items() if k != "ready"})
+    public = {"ready": bool(h.get("ready")), "status": h.get("status") or ("ok" if h.get("ready") else "error"),
+              "backend": h.get("backend")}
+    return JSONResponse(public, status_code=200 if public["ready"] else 503)
 
 
 # --------------------------------------------------------------------------- #
 # Auth endpoints (login / signup / session / team management)
 # --------------------------------------------------------------------------- #
-def _require_billing_auth(request: Request) -> None:
-    """Granting plan/credits must come from the billing backend (Stripe webhook),
-    not a customer self-serving. When ADPILOT_BILLING_SECRET is set, the caller must
-    present it in X-Billing-Secret; when it is unset (dev / single workspace) the
-    owner role gate is the only control. Set it before opening public signups."""
-    import hmac as _hmac
-    import os as _os
-
-    want = _os.environ.get("ADPILOT_BILLING_SECRET", "").strip()
-    if not want:
-        return
-    got = (request.headers.get("x-billing-secret") or "").strip()
-    if not got or not _hmac.compare_digest(got, want):
-        raise HTTPException(403, "plan/credit changes must come from the billing provider")
-
-
 def _client_ip(request: Request) -> str:
-    """Caller IP, honouring the edge proxy headers (Cloudflare / X-Forwarded-For)."""
-    h = request.headers
-    return (h.get("cf-connecting-ip") or (h.get("x-forwarded-for", "").split(",")[0].strip())
-            or (request.client.host if request.client else "") or "unknown")
+    """Caller IP: CF-Connecting-IP, X-Forwarded-For only with ADPILOT_TRUST_XFF=1, else
+    the socket peer (``request_ctx.client_ip``)."""
+    from ..request_ctx import client_ip
+
+    return client_ip(request.headers, request.client.host if request.client else None)
 
 
-def _set_session(request: Request, response: Response, user: dict) -> None:
+def _set_session(request: Request, response: Response, user: dict, *, mfa: bool = False) -> None:
     from ..auth import COOKIE_NAME, _TOKEN_TTL, make_token
 
     response.set_cookie(
-        COOKIE_NAME, make_token(user), max_age=_TOKEN_TTL, httponly=True,
-        samesite="lax", secure=(request.url.scheme == "https"), path="/",
+        COOKIE_NAME, make_token(user, mfa=mfa), max_age=_TOKEN_TTL, httponly=True,
+        samesite="lax", secure=_request_is_https(request), path="/",
     )
+
+
+def _require_sessions_available() -> None:
+    """Refuse sign-up / sign-in up front (before any account is created) when the server
+    can't sign sessions — production without ADPILOT_AUTH_SECRET."""
+    from ..auth import sessions_available
+
+    if not sessions_available():
+        _log.error("sessions disabled: ADPILOT_AUTH_SECRET is not configured for production")
+        raise HTTPException(503, "sign-in is temporarily unavailable (server not fully configured)")
 
 
 @app.get("/auth/config")
 def auth_config():
     """Public: whether the app needs first-run owner setup, and if signup is open."""
     from ..auth import signup_open
-    from ..users import count_users
+    from ..users import bootstrap_state
 
     try:
-        n = count_users()
+        state = bootstrap_state()
     except Exception as e:  # store down — report it instead of guessing "no setup needed"
         _log.error("auth/config: data store unreachable: %s", e, exc_info=True)
         return JSONResponse({"store_unavailable": True, "needs_setup": False, "open_signup": signup_open()},
                             status_code=503)
-    return {"user_count": n, "needs_setup": n == 0, "open_signup": signup_open()}
+    return {"needs_setup": state == "open", "open_signup": signup_open()}
 
 
 @app.get("/auth/me")
@@ -296,15 +533,28 @@ def auth_signup(payload: dict, request: Request, response: Response):
 
     if not ratelimit.allow(f"signup:{_client_ip(request)}", 5):
         raise HTTPException(429, "too many sign-up attempts — try again in a minute")
+    _require_sessions_available()
+    from .. import consent as _consent
+    from ..users import bootstrap_state as _bs
+
+    given = _consent.from_signup(payload, request.cookies.get(_consent.COOKIE))
+    try:
+        first_run = _bs() == "open"
+    except Exception:
+        first_run = False
+    if not given and _consent.required() and not first_run:
+        raise HTTPException(400, "accept the terms of service and privacy policy to create an account",
+                            headers={"X-AdPilot-Code": "consent_required"})
     try:
         rec = signup(payload.get("email", ""), payload.get("password", ""), payload.get("name"),
-                     setup_token=payload.get("setup_token", ""))
+                     setup_token=payload.get("setup_token", ""), consent=given)
     except AuthError as e:
         raise HTTPException(400, str(e))
     except Exception as e:  # store down — clear 503; the real cause goes to the logs + /readyz
         _log.error("signup failed (data store error): %s", e, exc_info=True)
         raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
     _set_session(request, response, rec)
+    response.delete_cookie(_consent.COOKIE, path="/auth/")
     return public(rec)
 
 
@@ -315,18 +565,44 @@ def auth_login(payload: dict, request: Request, response: Response):
     from ..users import public
 
     ip, email = _client_ip(request), (payload.get("email", "") or "").strip().lower()
-    # brute-force guard: cap attempts per IP and per targeted account
-    if not ratelimit.allow(f"login-ip:{ip}", 10) or not ratelimit.allow(f"login-acct:{email}", 5):
+    # Brute-force guard (adpilot/ratelimit.py): a request cap per IP, and progressive
+    # delays per (email, IP) pair and per IP after failures. Never a hard per-email
+    # lock, so nobody can keep a known user locked out from elsewhere.
+    if not ratelimit.allow(f"login-ip:{ip}", 10):
         raise HTTPException(429, "too many attempts — try again in a minute")
+    wait = ratelimit.login_wait(email, ip)
+    if wait:
+        raise HTTPException(429, f"too many failed attempts — try again in {wait} seconds",
+                            headers={"Retry-After": str(wait)})
+    _require_sessions_available()
     try:
         rec = login(email, payload.get("password", ""))
     except AuthError as e:
+        ratelimit.login_failed(email, ip)
         raise HTTPException(401, str(e))
     except Exception as e:  # store down — clear 503; the real cause goes to the logs + /readyz
         _log.error("login failed (data store error): %s", e, exc_info=True)
         raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
-    _set_session(request, response, rec)
+    from .. import mfa as _mfa
+
+    try:
+        has_mfa = _mfa.is_enabled(rec["id"])
+    except Exception as e:
+        _log.error("login failed (MFA store error): %s", e)
+        raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
+    if has_mfa:
+        code = str(payload.get("totp") or payload.get("code") or "").strip()
+        if not code:
+            raise HTTPException(401, MFA_PROMPT, headers={"X-AdPilot-Code": "mfa_required"})
+        if not _mfa.verify(rec["id"], code):
+            ratelimit.login_failed(email, ip)
+            raise HTTPException(401, "that authenticator code isn't right", headers={"X-AdPilot-Code": "mfa_invalid"})
+    ratelimit.login_succeeded(email, ip)
+    _set_session(request, response, rec, mfa=has_mfa)
     return public(rec)
+
+
+MFA_PROMPT = "Enter the 6-digit code from your authenticator app."
 
 
 @app.post("/auth/logout")
@@ -337,18 +613,35 @@ def auth_logout(response: Response):
     return {"ok": True}
 
 
+def _owners_in_account(account_id) -> int:
+    from ..users import list_users
+
+    return len([u for u in list_users()
+                if u.get("role") == "owner" and u.get("accountId") == account_id])
+
+
+def _guard_user_change(request: Request, rec: dict) -> None:
+    """Only a platform admin may change or remove a platform-admin user (the route is
+    already platform-admin only; this keeps the rule if the gate ever changes)."""
+    from ..auth import is_platform_admin
+
+    me = getattr(request.state, "user", None)
+    if rec.get("platformAdmin") and not (me and is_platform_admin(me)):
+        raise HTTPException(403, "only a platform admin can change a platform admin")
+
+
 @app.get("/auth/users")
 def auth_users():
-    """Owner-only (enforced by the middleware): list team members."""
+    """Platform-admin only (enforced by the middleware): list every user."""
     from ..users import list_users, public
 
     return {"users": [public(u) for u in list_users()]}
 
 
 @app.post("/auth/users/{uid}/role")
-def auth_set_role(uid: str, payload: dict):
+def auth_set_role(uid: str, payload: dict, request: Request):
     from ..auth import ROLES
-    from ..users import get_user_by_id, list_users, public, set_role
+    from ..users import get_user_by_id, public, set_role
 
     role = (payload or {}).get("role")
     if role not in ROLES:
@@ -356,15 +649,15 @@ def auth_set_role(uid: str, payload: dict):
     rec = get_user_by_id(uid)
     if not rec:
         raise HTTPException(404, "user not found")
-    if rec.get("role") == "owner" and role != "owner":
-        if len([u for u in list_users() if u.get("role") == "owner"]) <= 1:
-            raise HTTPException(400, "can't change the last owner's role")
+    _guard_user_change(request, rec)
+    if rec.get("role") == "owner" and role != "owner" and _owners_in_account(rec.get("accountId")) <= 1:
+        raise HTTPException(400, "can't change the last owner's role in this account")
     return public(set_role(rec["email"], role))
 
 
 @app.delete("/auth/users/{uid}")
 def auth_delete_user(uid: str, request: Request):
-    from ..users import delete_user, get_user_by_id, list_users
+    from ..users import delete_user, get_user_by_id
 
     rec = get_user_by_id(uid)
     if not rec:
@@ -372,8 +665,9 @@ def auth_delete_user(uid: str, request: Request):
     me = getattr(request.state, "user", None)
     if me and me.get("id") == uid:
         raise HTTPException(400, "you can't remove your own account")
-    if rec.get("role") == "owner" and len([u for u in list_users() if u.get("role") == "owner"]) <= 1:
-        raise HTTPException(400, "can't remove the last owner")
+    _guard_user_change(request, rec)
+    if rec.get("role") == "owner" and _owners_in_account(rec.get("accountId")) <= 1:
+        raise HTTPException(400, "can't remove the last owner of this account")
     delete_user(rec["email"])
     return {"deleted": uid}
 
@@ -465,9 +759,18 @@ def diag():
         "store_backend": s.store_backend,
         "convex_url_present": bool(s.convex_url or _os.environ.get("CONVEX_URL")),
     }
+    from ..meta_graph import graph_version, graph_version_warning, sunset
+
+    _sun = sunset()
+    out["meta_graph"] = {"version": graph_version(), "sunset": _sun.isoformat() if _sun else None,
+                         "warning": graph_version_warning()}
     try:
         store = get_store()
         out["store_init"] = "ok"
+        try:
+            out["store_health"] = store.health()
+        except Exception as e:
+            out["store_health"] = {"ready": False, "status": "error", "detail": type(e).__name__}
         try:
             n = len(store.list_settings() or {})
             out["convex_query"] = "ok"
@@ -476,6 +779,12 @@ def diag():
             out["convex_query"] = f"{type(e).__name__}: {str(e)[:220]}"
     except Exception as e:
         out["store_init"] = f"{type(e).__name__}: {str(e)[:220]}"
+    try:  # what the creative renderer can do in this image (no Chromium in the slim one)
+        from ..render.engine import capabilities as _render_caps
+
+        out["renderer"] = _render_caps()
+    except Exception as e:
+        out["renderer"] = {"error": type(e).__name__}
     return out
 
 
@@ -498,7 +807,7 @@ def diag_llm():
         for cfg in chain:
             row = {"provider": cfg.provider, "model": cfg.model}
             try:
-                data = build_client(cfg).chat_json("Return JSON.", 'Reply with {"ok":true}.', max_tokens=40)
+                data = build_client(cfg).chat_json("Return JSON.", 'Reply with {"ok":true}.', max_tokens=40, fast=True)
                 row["ok"] = isinstance(data, (dict, list))
                 if row["ok"] and working is None:
                     working = cfg.provider
@@ -538,8 +847,12 @@ def platforms():
 
 
 @app.get("/brands")
-def brands():
-    return [{"slug": b.slug, "name": b.name, "url": b.url} for b in load_brands().values()]
+def brands(request: Request):
+    from .. import clients as _clients
+
+    allowed = _clients.allowed_brands(getattr(request.state, "user", None))   # agency client access
+    return [{"slug": b.slug, "name": b.name, "url": b.url} for b in load_brands().values()
+            if allowed is None or b.slug in allowed]
 
 
 @app.get("/brands/{slug}", response_model=BrandProfile)
@@ -551,31 +864,33 @@ def brand(slug: str):
 
 
 @app.post("/brands/extract", response_model=BrandProfile)
-def extract(req: ExtractRequest):
+def extract(req: ExtractRequest, request: Request):
     from ..brand.extractor import extract_brand
 
+    _account_rate_limit(request, "scrape")
     try:
         return extract_brand(req.url, sample_image=req.sample_image)
     except Exception as e:
-        raise HTTPException(400, f"extraction failed: {e}")
+        raise _fetch_error("read the site", e)
 
 
 @app.post("/brands/extract-business")
-def extract_business_ep(req: ExtractRequest):
+def extract_business_ep(req: ExtractRequest, request: Request):
     """Pull legal/business details from a site — company (legal) name, address,
     contact email/phone, VAT/registration, social profiles, and the privacy /
     terms / cookie / imprint URLs. This is what Meta, TikTok and LinkedIn ask for
     when you register and verify the brand's developer app. Read-only (no save)."""
     from ..brand.extractor import extract_business
 
+    _account_rate_limit(request, "scrape")
     try:
         return extract_business(req.url)
     except Exception as e:
-        raise HTTPException(400, f"could not read {req.url}: {e}")
+        raise _fetch_error("read the site", e)
 
 
 @app.post("/brands/{slug}/business", response_model=BrandProfile)
-def refresh_business(slug: str):
+def refresh_business(slug: str, request: Request):
     """Extract the brand's legal/business details from its own site and SAVE them
     onto the brand (brand.business), ready for platform app registration."""
     b = load_brands().get(slug)
@@ -583,18 +898,19 @@ def refresh_business(slug: str):
         raise HTTPException(404, f"unknown brand '{slug}'")
     if not b.url:
         raise HTTPException(400, "this brand has no website to read")
+    _account_rate_limit(request, "scrape")
     from ..brand.extractor import extract_business
 
     try:
         b.business = extract_business(b.url)
     except Exception as e:
-        raise HTTPException(400, f"could not read {b.url}: {e}")
+        raise _fetch_error("read the site", e)
     get_store().save_brand(b)
     return b
 
 
 @app.post("/brands/{slug}/languages", response_model=BrandProfile)
-def redetect_languages(slug: str):
+def redetect_languages(slug: str, request: Request):
     """Re-read the brand's site and detect EVERY language it publishes (hreflang
     in the page + sitemap.xml), then save them. Fixes brands whose language list
     never loaded or came back incomplete."""
@@ -607,6 +923,7 @@ def redetect_languages(slug: str):
         raise HTTPException(404, f"unknown brand '{slug}'")
     if not b.url:
         raise HTTPException(400, "this brand has no website to read")
+    _account_rate_limit(request, "scrape")
     try:
         resp = _get(b.url)
         resp.raise_for_status()
@@ -619,7 +936,7 @@ def redetect_languages(slug: str):
         existing = [l for l in (b.languages or []) if l]
         b.languages = existing + [l for l in detected if l not in existing]
     except Exception as e:
-        raise HTTPException(400, f"could not read {b.url}: {e}")
+        raise _fetch_error("read the site", e)
     get_store().save_brand(b)
     return b
 
@@ -629,7 +946,7 @@ def redetect_languages(slug: str):
 # once, add any link, then every target is one-click.
 # --------------------------------------------------------------------------- #
 @app.post("/brands/{slug}/map", response_model=BrandProfile)
-def build_map(slug: str, req: MapBuildRequest = MapBuildRequest()):
+def build_map(request: Request, slug: str, req: MapBuildRequest = MapBuildRequest()):
     """Deep-map the brand's site into targets (each wired with its own destination,
     objective, CTA, voice, proof and language) and SAVE them onto the brand."""
     from ..brand.intelligence import build_brand_map
@@ -640,7 +957,8 @@ def build_map(slug: str, req: MapBuildRequest = MapBuildRequest()):
         raise HTTPException(404, f"unknown brand '{slug}'")
     if not b.url:
         raise HTTPException(400, "this brand has no website to map")
-    router = get_llm(configs=req.llm)
+    _account_rate_limit(request, "scrape")
+    router = _request_router(req.llm)
     try:
         b.targets = build_brand_map(
             b, router=router, depth=req.depth, max_targets=req.max_targets,
@@ -648,7 +966,7 @@ def build_map(slug: str, req: MapBuildRequest = MapBuildRequest()):
         )
         b.mapped_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     except Exception as e:
-        raise HTTPException(400, f"could not map {b.url}: {e}")
+        raise _fetch_error("map the site", e)
     get_store().save_brand(b)
     return b
 
@@ -681,7 +999,7 @@ def save_map(slug: str, req: MapSaveRequest):
 
 
 @app.post("/brands/{slug}/analyze-link")
-def analyze_link_ep(slug: str, req: LinkAnalyzeRequest):
+def analyze_link_ep(slug: str, req: LinkAnalyzeRequest, request: Request):
     """Analyse any pasted URL into a target (purpose, objective, CTA, voice,
     destination) and, by default, add it to the brand's map."""
     from ..brand.intelligence import analyze_link
@@ -689,11 +1007,12 @@ def analyze_link_ep(slug: str, req: LinkAnalyzeRequest):
     b = load_brands().get(slug)
     if not b:
         raise HTTPException(404, f"unknown brand '{slug}'")
-    router = get_llm(configs=req.llm)
+    _account_rate_limit(request, "scrape")
+    router = _request_router(req.llm)
     try:
         target = analyze_link(b, req.url, router=router)
     except Exception as e:
-        raise HTTPException(400, f"could not analyse {req.url}: {e}")
+        raise _fetch_error("analyse the link", e)
     if req.save:
         keys = {t.get("key") for t in b.targets}
         if target["key"] in keys:
@@ -720,18 +1039,48 @@ def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
     return BrandProfile(**data)
 
 
+def _check_brand_limit(request: Optional[Request], slug: Optional[str]) -> None:
+    """402 when adding a NEW brand would exceed the plan's brand count (plus any
+    extra-brand add-ons). Re-saving an existing slug is always allowed."""
+    from .. import accounts, entitlements as _ent
+
+    aid = accounts.current_account_id(getattr(getattr(request, "state", None), "user", None))
+    try:
+        own = {b.slug for b in get_store().list_brands(account_id=aid)}   # yaml seeds don't count
+    except Exception as e:
+        _log.error("brand count failed for %s: %s", aid, e)
+        raise HTTPException(503, "the service is temporarily unavailable — please try again shortly")
+    if slug and slug in own:
+        return
+    try:
+        _ent.check_brand_limit(aid, len(own))
+    except _ent.EntitlementError as e:
+        raise _ent.http_error(e) from None
+
+
 @app.post("/brands", response_model=BrandProfile)
-def create_brand(req: BrandUpsert):
+def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[assignment]
     """Add a project — from a URL (set extract=true to auto-fill) or fully manual
-    for projects without a website. Persists to the store."""
+    for projects without a website. Persists to the store. A new brand counts
+    against the plan's brand limit (checked before the site is fetched)."""
+    _check_brand_limit(request, slugify(req.slug) if req.slug else None)
+    if req.slug and request is not None and slugify(req.slug) in load_brands():
+        # re-adding merges onto the saved brand: only for members who may reach it
+        # (checked again below once an extract has picked the slug)
+        from .deps import check_brand_access
+
+        check_brand_access(getattr(request.state, "user", None), slugify(req.slug), "brand")
     base = None
     if req.url and req.extract:
         from ..brand.extractor import extract_brand
 
+        if request is not None:
+            _account_rate_limit(request, "scrape")      # a site read, like /brands/extract
+
         try:
             base = extract_brand(req.url)
         except Exception as e:
-            raise HTTPException(400, f"could not read {req.url}: {e}")
+            raise _fetch_error("read the site", e)
     name = req.name or (base.name if base else None)
     if not name:
         raise HTTPException(400, "provide a name, or a url with extract=true")
@@ -746,6 +1095,13 @@ def create_brand(req: BrandUpsert):
     # Re-adding an existing slug must NOT wipe its brand map / business details:
     # a fresh extract has empty targets, so carry the mapped data over.
     existing = load_brands().get(slug)
+    if existing and request is not None:
+        # re-adding merges onto the saved brand: only for members who may reach it
+        from .deps import check_brand_access
+
+        check_brand_access(getattr(request.state, "user", None), slug, "brand")
+    if not existing:
+        _check_brand_limit(request, slug)
     if existing:
         if not base.targets:
             base.targets = existing.targets
@@ -753,6 +1109,9 @@ def create_brand(req: BrandUpsert):
             base.mapped_at = existing.mapped_at
         if not base.business:
             base.business = existing.business
+        if not base.site_intel:
+            base.site_intel = existing.site_intel
+        base.homepage_is_action_page = base.homepage_is_action_page or existing.homepage_is_action_page
     brand = _apply_upsert(base, req)
     get_store().save_brand(brand)
     return brand
@@ -778,6 +1137,15 @@ def delete_brand(slug: str):
     get_store().delete_brand(slug)
     still_seeded = slug in load_brands(include_store=False)
     return {"deleted": slug, "note": "seed brand remains in brands.yaml" if still_seeded else "removed"}
+
+
+def _rp_logo_asset(url, account_id):
+    from ..render.logo import logo_asset
+
+    try:
+        return logo_asset(url, account_id)
+    except Exception:
+        return None
 
 
 def _image_prompt(brand: BrandProfile, copy, focus: Optional[str] = None) -> str:
@@ -824,17 +1192,29 @@ def generate(req: GenerateRequest, request: Request):
     from ..generate.compliance import gate, summarize
     from ..generate.director import direct_campaign
     from ..models import AdCopy, AdVariant
+
+    _account_rate_limit(request, "generate")
     from ..providers.images import estimate_image_cost, get_image_providers
 
     b = load_brands().get(req.brand)
-    if not b:
-        raise HTTPException(404, f"unknown brand '{req.brand}'")
+    from .. import clients as _clients
 
-    # Per-account: which image engine, whose keys (BYO), and the token meter.
+    if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
+        raise HTTPException(404, f"unknown brand '{req.brand}'", headers={"X-AdPilot-Code": "unknown_brand"})
+
+    # Per-account: which image engine, whose keys (BYO), and the credit meter.
+    from .. import entitlements as _ent
+
     acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
     img_engine = accounts.provider_for(acct, "image")           # house default: openai (GPT Image 2)
-    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
-    router = get_llm(configs=req.llm)  # per-request keys, else account/stored/env chain
+    # BYO keys only count on plans that include BYO; otherwise the house keys run and
+    # the account pays credits (a saved key is ignored, not silently free).
+    byo = _ent.uses_byo(acct, img_engine)
+    plan_spec = _ent.plan(acct.get("plan"))
+    router = _request_router(req.llm)  # per-request keys (validated), else account/stored/env chain
+    # Brand Memory (+ optional campaign brief) leads every system prompt of this run
+    router = _brand_memory.wrap_router(router, b.slug, acct.get("id"), brief_id=req.brief_id, market=req.market or "")
+    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
 
     # Prefer the BRAND MAP: a reviewed target already carries its own destination
     # URL, objective, voice, proof and language — so the ad links exactly where it
@@ -873,147 +1253,228 @@ def generate(req: GenerateRequest, request: Request):
     if not lang:
         lang = b.languages[0] if b.languages else "en"
 
-    # Finished creative: the AI photo with the branded layer (headline, logo, CTA,
-    # link) composed ON TOP — "AI scene + designed type" — at the platform size.
+    # Finished creatives: ONE AI background per concept (no text in it), laid out as an
+    # editable CreativeDoc for every requested placement (feed, story/reel, landscape,
+    # Pinterest...) and rendered — see adpilot/render/. The legacy flat composer stays as
+    # a last-resort fallback if the layout engine fails.
     from ..generate.compose import render_creative
+    from ..providers.images import QUALITY_FOR_TIER, candidate_sizes, generate_with
+    from ..render import pipeline as _rp
+    from ..render import placements as _pl
 
     CREATIVE_SIZE = (1080, 1350)
+    img_quality = QUALITY_FOR_TIER["standard"]          # what the reserved credit buys
+    max_pl = _pl.max_per_concept()
+    _explicit_formats = req.formats if "formats" in req.model_fields_set else None
+    _logo = {}                                           # brand logo asset, fetched once
 
     # Real AI photos — multi-provider failover (GPT Image 2 -> Google Nano Banana),
     # one bespoke scene per variant. Images-first: a real photo per variant up to a
     # per-run ceiling (cost + ~15s each); extra variants get the branded graphic.
     from ..usage import add_usage, budget_images
 
+    from ..usage import NOMINAL_IMAGE_COST
+
     providers = []
     ai_budget = 0
-    cap_limited = False
+    cap_limited = False          # a spend ceiling (platform or account) stopped AI images
+    quota_limited = False        # the account ran out of credits / BYO allowance
+    res = None                   # the credit reservation for this run
     if req.want_images:
         try:
             providers = [p for p in get_image_providers(engine=img_engine) if p.name != "none"]
-            if providers:
-                want = max(1, req.n_variants) * max(1, len(req.platforms))
-                run_cap = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "6")))
-                ai_budget = min(want, run_cap)
-                monthly = budget_images(ai_budget)     # also cap by remaining monthly budget
-                if monthly < ai_budget:
-                    cap_limited = True
-                    ai_budget = monthly
-                # Trial accounts are HARD-capped at their remaining credits (3 images,
-                # no overage) — paid plans are unlimited and bill overage instead.
-                if accounts.hard_capped(acct):
-                    rem = accounts.remaining_credits(acct)
-                    if rem is not None and rem < ai_budget:
-                        cap_limited = True
-                        ai_budget = rem
         except Exception:
             providers = []
-
-    adset = AdSet(brand=b.slug, objective=objective)
-    tgt_label = target.get("label") if target else None
-    tgt_obj = target.get("objective") if target else objective.value
-    ai_made, ai_cost = 0, 0.0
-    for platform in req.platforms:
-        concepts = direct_campaign(
-            b, platform, objective, req.n_variants, lang,
-            category=cat, category_brief=cat_brief, target=target, router=router,
-        )
-        for concept in concepts:
-            extra = {
-                "source": concept["source"],
-                "angle": concept["angle"],
-                "funnel_role": concept["funnel_role"],
-                "format": concept.get("format"),
-                "overlay_lines": concept.get("overlay_lines"),
-                "scene": concept["scene"],
-                "language": lang,
-            }
-            if tgt_label:
-                extra["target"] = tgt_label
-            if cat:
-                extra["category"] = cat
-            if link:
-                extra["link"] = link
-            if concept.get("hashtags"):
-                extra["hashtags"] = concept["hashtags"]
-            if concept.get("llm_provider"):
-                extra["llm_provider"] = concept["llm_provider"]
-            c = AdCopy(
-                platform=platform, headline=concept["headline"],
-                primary_text=concept["primary_text"], description=concept["description"],
-                cta=concept["cta"], angle=concept["angle"], variant=concept["variant"],
-                language=lang, extra=extra,
-            )
-            # The gate: a wrong destination or wrong language is an automatic block.
-            verdict = gate(b, c, objective=tgt_obj, link=link, language=lang)
-            c.extra["qa"] = verdict["verdict"]
-            blocked = bool(verdict["blocks"])
-            if blocked:
-                c.extra["blocked"] = True
-                c.extra["blocks"] = verdict["blocks"]
-                c.extra["compliance_summary"] = "BLOCKED — " + "; ".join(verdict["blocks"])
-                # the offline writer only speaks English — tell the user why a
-                # non-English campaign got blocked and how to fix it.
-                if concept["source"] == "offline" and any("English" in x for x in verdict["blocks"]):
-                    c.extra["block_hint"] = (
-                        f"offline fallback writes English; add an LLM key to generate native '{lang}' copy")
-            elif verdict["issues"]:
-                c.extra["compliance"] = verdict["issues"]
-                c.extra["compliance_summary"] = summarize(verdict["issues"])
-            v = AdVariant(id=f"{b.slug}-{platform.value}-{concept['variant']}",
-                          platform=platform, objective=objective, ad_copy=c)
-            made_ai = False
-            # don't spend an AI image on a blocked creative — show it, flagged.
-            if providers and ai_budget > 0 and not blocked:
-                prompt = concept["image_prompt"]      # the director's bespoke scene
-                errs = []
-                for prov in providers:                # try each engine; first success wins
+        if providers:
+            want = max(1, req.n_variants) * max(1, len(req.platforms))
+            run_cap = max(0, int(_os.environ.get("ADPILOT_MAX_AI_IMAGES", "6")))
+            ai_budget = min(want, run_cap)
+            try:
+                if not byo:
+                    # house-key money: the platform ceiling AND this account's spend cap
+                    ceiling = min(budget_images(ai_budget),
+                                  _ent.house_budget_units(acct["id"], ai_budget, NOMINAL_IMAGE_COST))
+                    if ceiling < ai_budget:
+                        cap_limited, ai_budget = True, ceiling
+                # Reserve BEFORE any provider is called (hard cap, fails closed). If the
+                # balance can't cover the whole run, take what is left; at zero the run
+                # still returns copy + free branded graphics.
+                if ai_budget > 0:
                     try:
-                        raw = prov.generate(prompt, 1024, 1536)      # portrait 4:5 scene
-                        if raw:
-                            # compose the branded layer (headline/logo/CTA/link) ONTO the photo
-                            c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
-                            c.extra["image_source"] = prov.name
-                            c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, "medium"), 3)
-                            made_ai = True
-                            ai_made += 1
-                            ai_cost += c.extra["image_cost_usd"]
-                            ai_budget -= 1
-                            break
-                    except Exception as e:
-                        errs.append(f"{prov.name}: {type(e).__name__}: {str(e)[:110]}")
-                if not made_ai and errs:
-                    c.extra["image_error"] = " | ".join(errs)
-            if not made_ai:
-                try:
-                    c.extra["image"] = render_creative(b, c, photo_bytes=None, size=CREATIVE_SIZE, link=link)
+                        res = _ent.reserve(acct["id"], "image", ai_budget, byo=byo,
+                                           meta={"route": "generate", "brand": b.slug})
+                    except _ent.QuotaExceeded:
+                        quota_limited = True
+                        left = _ent.available(acct["id"], byo=byo) or 0
+                        ai_budget = min(ai_budget, left)
+                        res = None
+                        if ai_budget > 0:
+                            try:
+                                res = _ent.reserve(acct["id"], "image", ai_budget, byo=byo,
+                                                   meta={"route": "generate", "brand": b.slug})
+                            except _ent.QuotaExceeded:
+                                ai_budget = 0
+            except _ent.EntitlementError as e:
+                _secrets.reset_key_overrides(_ov_token)
+                raise _ent.http_error(e) from None
+
+    try:
+        adset = AdSet(brand=b.slug, objective=objective)
+        tgt_label = target.get("label") if target else None
+        tgt_obj = target.get("objective") if target else objective.value
+        ai_made, ai_cost = 0, 0.0
+        for platform in req.platforms:
+            plist = _pl.for_request(platform, placements=req.placements, formats=_explicit_formats,
+                                    limit=max_pl)
+            concepts = direct_campaign(
+                b, platform, objective, req.n_variants, lang,
+                category=cat, category_brief=cat_brief, target=target, router=router,
+            )
+            for concept in concepts:
+                extra = {
+                    "source": concept["source"],
+                    "angle": concept["angle"],
+                    "funnel_role": concept["funnel_role"],
+                    "format": concept.get("format"),
+                    "overlay_lines": concept.get("overlay_lines"),
+                    "scene": concept["scene"],
+                    "language": lang,
+                }
+                if tgt_label:
+                    extra["target"] = tgt_label
+                if cat:
+                    extra["category"] = cat
+                if link:
+                    extra["link"] = link
+                if concept.get("hashtags"):
+                    extra["hashtags"] = concept["hashtags"]
+                if concept.get("llm_provider"):
+                    extra["llm_provider"] = concept["llm_provider"]
+                c = AdCopy(
+                    platform=platform, headline=concept["headline"],
+                    primary_text=concept["primary_text"], description=concept["description"],
+                    cta=concept["cta"], angle=concept["angle"], variant=concept["variant"],
+                    language=lang, extra=extra,
+                )
+                # The gate: a wrong destination or wrong language is an automatic block.
+                verdict = gate(b, c, objective=tgt_obj, link=link, language=lang)
+                c.extra["qa"] = verdict["verdict"]
+                blocked = bool(verdict["blocks"])
+                if blocked:
+                    c.extra["blocked"] = True
+                    c.extra["blocks"] = verdict["blocks"]
+                    c.extra["compliance_summary"] = "BLOCKED — " + "; ".join(verdict["blocks"])
+                    # the offline writer only speaks English — tell the user why a
+                    # non-English campaign got blocked and how to fix it.
+                    if concept["source"] == "offline" and any("English" in x for x in verdict["blocks"]):
+                        c.extra["block_hint"] = (
+                            f"offline fallback writes English; add an LLM key to generate native '{lang}' copy")
+                elif verdict["issues"]:
+                    c.extra["compliance"] = verdict["issues"]
+                    c.extra["compliance_summary"] = summarize(verdict["issues"])
+                v = AdVariant(id=f"{b.slug}-{platform.value}-{concept['variant']}",
+                              platform=platform, objective=objective, ad_copy=c)
+                made_ai = False
+                raw, prompt, img_meta = None, "", {}
+                cplist = _pl.for_concept(plist, platform, concept.get("format"), limit=max_pl,
+                                         explicit=bool(req.placements) or bool(_explicit_formats))
+                # don't spend an AI image on a blocked creative — show it, flagged.
+                if providers and ai_budget > 0 and not blocked:
+                    # the director's bespoke scene; text is never baked into the photo
+                    prompt = _rp.no_text_prompt(concept["image_prompt"])
+                    errs = []
+                    for prov in providers:                # try each engine; first success wins
+                        try:
+                            mw, mh = _pl.best_master_aspect([p.aspect for p in cplist], candidate_sizes(prov))
+                            raw = generate_with(prov, prompt, mw, mh, quality=img_quality)
+                            if raw:
+                                # EU AI Act Art. 50: the rendered placements carry a machine-readable
+                                # AI marking (creative_doc.render marks docs with an AI background)
+                                c.extra["ai_generated"] = True
+                                c.extra["image_source"] = prov.name
+                                c.extra["image_cost_usd"] = round(estimate_image_cost(prov.name, img_quality), 3)
+                                img_meta = {"provider": prov.name, "quality": img_quality,
+                                            **{k: v for k, v in (getattr(prov, "last", None) or {}).items()
+                                               if k in ("model", "size", "aspect", "quality")}}
+                                made_ai = True
+                                ai_made += 1
+                                ai_cost += c.extra["image_cost_usd"]
+                                ai_budget -= 1
+                                break
+                        except Exception as e:
+                            errs.append(f"{prov.name}: {type(e).__name__}: {str(e)[:110]}")
+                    if not made_ai and errs:
+                        c.extra["image_error"] = " | ".join(errs)
+                if not made_ai:
                     c.extra.setdefault("image_source", "branded")
                     c.extra.setdefault("image_cost_usd", 0.0)
-                    if cap_limited and providers:
-                        c.extra["image_note"] = "monthly spend cap reached — branded graphic used"
+                    if quota_limited and providers:
+                        c.extra["image_note"] = "out of credits — branded graphic used"
+                    elif cap_limited and providers:
+                        c.extra["image_note"] = "spend cap reached — branded graphic used"
+                try:
+                    if "id" not in _logo:
+                        _logo["id"] = _rp_logo_asset(b.logo_url, acct["id"])
+                    cid = _rp.new_concept_id()
+                    bg_id = _rp.store_background(raw, acct["id"]) if raw else None
+                    concept_obj = _rp.build_concept(
+                        b, c, concept_id=cid, language=lang, link=link, background_id=bg_id,
+                        logo_id=_logo["id"], prompt=prompt if bg_id else "",
+                        provider=img_meta.get("provider", "") if bg_id else "")
+                    rendered = _rp.render_placements(concept_obj, cplist, acct["id"])
+                    primary = rendered[0]
+                    c.extra["image"] = _rp.data_uri(primary["png"])
+                    c.extra["image_id"], c.extra["image_url"] = primary["image_id"], primary["image_url"]
+                    c.extra.update(concept_id=cid, creative_doc_id=primary["creative_doc_id"],
+                                   placement=primary["placement"])
+                    if bg_id:
+                        c.extra["background_id"] = bg_id
+                    c.extra["creatives"] = [{k: r[k] for k in r if k != "png"} for r in rendered]
+                    _rp.save_concept(acct["id"], concept_obj, creatives=rendered, copy=c,
+                                     platform=platform.value, variant_id=v.id,
+                                     objective=str(getattr(tgt_obj, "value", tgt_obj) or ""),
+                                     link=link, image_meta=img_meta)
                 except Exception as e:
-                    c.extra["image_error"] = str(e)[:150]
-            # persist the composed image so the campaign keeps its picture in history
-            if c.extra.get("image"):
-                _saved = gallery.save(c.extra["image"])
-                if _saved:
-                    c.extra["image_id"], c.extra["image_url"] = _saved
-            adset.variants.append(v)
+                    _log.warning("layout render failed, using the flat composer: %s", e, exc_info=True)
+                    c.extra["render_error"] = f"{type(e).__name__}"[:80]
+                    try:
+                        c.extra["image"] = render_creative(b, c, photo_bytes=raw, size=CREATIVE_SIZE, link=link)
+                        if raw:      # EU AI Act Art. 50: machine-readable AI marking (IPTC XMP, C2PA if set up)
+                            c.extra["image"] = _provenance.mark_media(c.extra["image"], source="compositeSynthetic")
+                    except Exception as e2:
+                        c.extra["image_error"] = str(e2)[:150]
+                # persist the composed image so the campaign keeps its picture in history
+                if c.extra.get("image") and not c.extra.get("image_id"):
+                    _saved = gallery.save(c.extra["image"])
+                    if _saved:
+                        c.extra["image_id"], c.extra["image_url"] = _saved
+                adset.variants.append(v)
+    except BaseException:
+        _ent.release(res, note="generation failed")
+        _secrets.reset_key_overrides(_ov_token)
+        raise
 
-    # Record this month's AI spend, and persist a light copy of the campaign
-    # (image data stripped so the record stays small) for the dashboard history.
-    if ai_made:
+    # Bill what was produced: commit the reservation for the AI photos actually made
+    # (the unused part is refunded; copy and branded graphics are free). House-key
+    # spend counts against the platform ceiling and the account's spend cap; BYO
+    # spend is the customer's own and counts against neither.
+    adset_credits = 0
+    if res is not None:
+        try:
+            _ent.commit(res, used_units=ai_made, ref=f"generate:{b.slug}")
+            adset_credits = 0 if res.byo else int(round(res.per_unit * ai_made))
+        except Exception as e:
+            _log.error("credit commit failed for %s: %s", acct["id"], e)
+    if ai_made and not byo:
         try:
             add_usage(ai_cost, ai_made)
         except Exception:
             pass
-    # Meter credits against the account: 1 credit per AI photo actually produced
-    # (copy is bundled/free). A branded-graphic fallback made no AI image -> 0.
+        _ent.record_house_spend(acct["id"], ai_cost)
     try:
-        credits = billing.op_credits("image", n=ai_made)
-        acct_usage = accounts.meter(acct["id"], credits, note=f"generate {b.slug}")
-        adset_credits = credits
+        acct_usage = accounts.usage(acct["id"])
     except Exception:
-        acct_usage, adset_credits = None, 0
+        acct_usage = None
     try:
         light = adset.model_copy(deep=True)
         for _v in light.variants:
@@ -1047,106 +1508,18 @@ def generate(req: GenerateRequest, request: Request):
     if acct_usage is not None:
         adset.meta = {**(getattr(adset, "meta", None) or {}),
                       "credits_used": adset_credits,
+                      "byo": byo,
                       "credits_eur": billing.credits_to_eur(adset_credits, billed=True),
                       "account_usage": _alias_account(acct_usage)}
-    # keep real engine names out of the response the browser receives
+    # keep real engine names out of the response the browser receives, and send the
+    # stored image's URL rather than a second base64 copy of it (lighter payload)
     for _v in adset.variants:
-        _src = (_v.ad_copy.extra or {}).get("image_source")
-        if _src:
-            _v.ad_copy.extra["image_source"] = _engine_to_alias(_src)
+        _public_extra(_v.ad_copy.extra)
     return adset
 
 
-@app.post("/video")
-def video(req: VideoRequest, request: Request):
-    """Produce a high-end video spot for a brand (optionally one of its targets):
-    the four-prompt chain — brief (brand/voice/section + your own input) ->
-    storyboard -> master generation prompt -> QA. Returns the full spec; set
-    render=true to also render a fallback template MP4 from the storyboard."""
-    from .. import accounts, billing, secrets as _secrets
-    from ..generate.video_director import direct_video
-
-    b = load_brands().get(req.brand)
-    if not b:
-        raise HTTPException(404, f"unknown brand '{req.brand}'")
-
-    acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
-    # Trial accounts can't generate video (3 images, no video) — hard block.
-    if not accounts.video_allowed(acct):
-        raise HTTPException(402, "Video isn't available on the trial — upgrade to a paid plan to generate video spots.")
-    vid_engine = accounts.provider_for(acct, "video")           # house default: kling
-    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct))
-    router = get_llm(configs=req.llm)
-
-    from ..brand.intelligence import find_target
-
-    target = find_target(b, req.focus)
-    try:
-        spec = direct_video(
-            b, target=target, platform=req.platform, objective=req.objective,
-            language=req.language, user_brief=req.user_brief,
-            duration=req.duration, aspect=req.aspect, router=router,
-        )
-    except Exception as e:
-        _secrets.reset_key_overrides(_ov_token)
-        raise HTTPException(400, f"video direction failed: {e}")
-    # meter the spot against the account: a 15s video = billing.VIDEO_CREDITS credits
-    try:
-        vcr = billing.op_credits("video", n=1)
-        usage = accounts.meter(acct["id"], vcr, note=f"video {b.slug}")
-        spec["engine"] = vid_engine
-        spec["credits_used"] = vcr
-        spec["credits_eur"] = billing.credits_to_eur(vcr, billed=True)
-        spec["account_usage"] = usage
-    except Exception:
-        pass
-    _secrets.reset_key_overrides(_ov_token)
-
-    # Render a REAL MP4 spot — Pillow scenes + bundled ffmpeg (no browser), fast and
-    # synchronous — store it durably, and hand back a same-origin URL the studio plays.
-    try:
-        import os as _os
-        import tempfile as _tmp
-
-        from .. import gallery
-        from ..generate.video_render import render_brand_video
-
-        fd, tmp_path = _tmp.mkstemp(suffix=".mp4")
-        _os.close(fd)
-        made = render_brand_video(b, spec, aspect=(req.aspect or "9:16"),
-                                  duration=(req.duration or 15), out_path=tmp_path)
-        if made and _os.path.exists(tmp_path) and _os.path.getsize(tmp_path) > 0:
-            with open(tmp_path, "rb") as vf:
-                saved = gallery.save_video(vf.read())
-            if saved:
-                spec["video_id"], spec["video_url"] = saved
-            else:
-                spec["render_error"] = "could not store the rendered video"
-        else:
-            spec["render_error"] = "video rendering is unavailable in this environment"
-        try:
-            _os.unlink(tmp_path)
-        except Exception:
-            pass
-    except Exception as e:
-        _log.warning("video render failed: %s", e, exc_info=True)
-        spec["render_error"] = str(e)[:200]
-    return spec
-
-
-@app.get("/video/file/{video_id}")
-def video_file(video_id: str):
-    """Serve a rendered MP4 spot by id (durable Convex storage, else local disk). The
-    browser only ever sees this same-origin path, never the storage backend."""
-    from fastapi.responses import Response
-
-    from .. import gallery
-
-    data = gallery.load_video(video_id)
-    if data is None:
-        raise HTTPException(404, "video not found")
-    return Response(content=data, media_type="video/mp4",
-                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+# POST /video and GET /video/file/{id} live in routes_video.py (async render jobs,
+# editable video documents, HTTP Range streaming).
 
 
 # --------------------------------------------------------------------------- #
@@ -1160,8 +1533,14 @@ def list_connections():
     can prompt the user to connect what's missing."""
     from ..publish import connections as _conn
 
-    live = {c["platform"]: _conn.public(c) for c in _conn.list_connections()}
-    return {"platforms": [
+    from ..publish import oauth as _oauth
+
+    live = {p: _conn.public(_conn.get_connection(p)) for p in _conn.PLATFORMS}   # primary per platform
+    try:
+        fb_ready = bool(_oauth.public_config().get("configured"))
+    except Exception:
+        fb_ready = False
+    return {"facebook_oauth": {"configured": fb_ready}, "platforms": [
         live.get(p) or {"platform": p, "status": "disconnected", "connected": False}
         for p in _conn.PLATFORMS
     ]}
@@ -1177,6 +1556,12 @@ def connect_platform(platform: str, req: ConnectRequest):
 
     if _conn._norm(platform) not in _conn.PLATFORMS:
         raise HTTPException(400, f"unknown platform '{platform}'")
+    from ..publish.networks import NETWORKS as _OAUTH_NETWORKS
+
+    if _conn._norm(platform) in _OAUTH_NETWORKS:
+        # these sign in through their own OAuth (Settings -> Social networks); a pasted
+        # token or target would skip the target check and token refresh
+        raise HTTPException(400, f"connect {platform} with its Connect button in Settings → Social networks")
     # Preserve already-stored fields when the caller omits them — so a user can update
     # just the target (Page / IG id) from Settings without re-pasting the token, and the
     # token they typed once is never cleared by a later edit.
@@ -1187,7 +1572,7 @@ def connect_platform(platform: str, req: ConnectRequest):
     rec = _conn.save_connection({
         "platform": platform, "token": token, "target": target,
         "name": name, **({"status": req.status} if req.status else {}),
-    })
+    }, cid=existing.get("id"))
     return _conn.public(rec)
 
 
@@ -1203,9 +1588,13 @@ def disconnect_platform(platform: str):
 # --- one-click Facebook / Instagram connect (Meta OAuth) ------------------- #
 def _public_origin(request: Request) -> str:
     """The public https origin the browser uses — for building OAuth redirect URIs.
-    Prefers the first ADPILOT_ALLOWED_ORIGINS entry, else the request base URL."""
+    Prefers ADPILOT_PUBLIC_ORIGIN, then the first ADPILOT_ALLOWED_ORIGINS entry, else the
+    request base URL."""
     import os as _os
 
+    po = (_os.environ.get("ADPILOT_PUBLIC_ORIGIN", "") or "").strip()
+    if po:
+        return (po if "://" in po else "https://" + po).rstrip("/")
     for a in (_os.environ.get("ADPILOT_ALLOWED_ORIGINS", "") or "").split(","):
         a = a.strip()
         if a:
@@ -1219,7 +1608,8 @@ def _fb_redirect_uri(request: Request) -> str:
 
 @app.get("/connections/facebook/config")
 def fb_config_get():
-    """Whether the owner's Meta app is configured. The App Secret is never returned."""
+    """Platform admin: whether the platform Meta app is configured (and from where).
+    The App Secret is never returned."""
     from ..publish import oauth
 
     return oauth.public_config()
@@ -1227,7 +1617,8 @@ def fb_config_get():
 
 @app.post("/connections/facebook/config")
 def fb_config_set(payload: dict):
-    """Store the owner's Meta App ID + App Secret (the secret is write-only)."""
+    """Platform admin: store a fallback Meta App ID + App Secret (write-only secret).
+    META_APP_ID / META_APP_SECRET in the environment take precedence."""
     from ..publish import oauth
 
     return oauth.set_config((payload or {}).get("app_id"), (payload or {}).get("app_secret"))
@@ -1239,7 +1630,8 @@ def fb_oauth_start(request: Request):
     from ..publish import oauth
 
     try:
-        return {"url": oauth.auth_url(_fb_redirect_uri(request))}
+        uid = (getattr(request.state, "user", None) or {}).get("id")
+        return {"url": oauth.auth_url(_fb_redirect_uri(request), user_id=uid)}
     except Exception as e:
         raise HTTPException(400, str(e))
 
@@ -1253,79 +1645,31 @@ def fb_oauth_callback(request: Request, code: str = "", state: str = "", error: 
 
     if error:
         return RedirectResponse(url="/app?fb=denied", status_code=303)
-    if not oauth.check_state(state):
+    from ..publish.connections import scope as _conn_scope
+
+    uid = (getattr(request.state, "user", None) or {}).get("id")
+    acct = oauth.consume_state(state, user_id=uid)
+    # the state is bound to the account that started the flow; a different signed-in
+    # account can't complete it (and the connection is stored for the state's account)
+    if acct is None or acct != _conn_scope():
         return RedirectResponse(url="/app?fb=badstate", status_code=303)
     try:
-        oauth.exchange_and_connect(code, _fb_redirect_uri(request))
+        oauth.exchange_and_connect(code, _fb_redirect_uri(request), account_id=acct)
     except Exception as e:
         _log.error("facebook oauth failed: %s", e, exc_info=True)
         return RedirectResponse(url="/app?fb=error", status_code=303)
     return RedirectResponse(url="/app?fb=connected", status_code=303)
 
 
-@app.post("/publish")
-def publish(req: PublishRequest):
-    """Queue a post: publish now (no ``scheduled_for``) or schedule for later.
-    Returns the queued record; it posts on the next scheduler run (or, for Meta,
-    Facebook holds a scheduled post natively)."""
-    if req.brand not in load_brands():
-        raise HTTPException(404, f"unknown brand '{req.brand}'")
-    from ..publish import connections as _conn
-    from ..publish.scheduler import enqueue
-
-    if _conn._norm(req.platform) not in _conn.PLATFORMS:
-        raise HTTPException(400, f"unknown platform '{req.platform}'")
-    rec = enqueue(
-        req.brand, req.platform, req.caption,
-        link=req.link, image=req.image, scheduled_for=req.scheduled_for,
-    )
-    return rec
-
-
-@app.get("/publish/posts")
-def publish_posts(brand: str | None = None, status: str | None = None):
-    """Queued/scheduled/published posts, newest first — the content calendar."""
-    from ..publish.scheduler import list_posts
-
-    return {"posts": list_posts(brand=brand, status=status)}
-
-
-@app.delete("/publish/posts/{pid}")
-def publish_delete(pid: str):
-    """Cancel/remove a queued or scheduled post."""
-    from ..publish.scheduler import delete_post, get_post
-
-    if not get_post(pid):
-        raise HTTPException(404, "unknown post")
-    delete_post(pid)
-    return {"ok": True, "id": pid}
-
-
-@app.post("/publish/run-due")
-def publish_run_due(request: Request):
-    """Publish every post whose time has come. This is the scheduler runner — a
-    cron hits it once a minute. It carries no session; it authenticates with the
-    ``X-Cron-Secret`` header matching ``ADPILOT_CRON_SECRET``. Fails closed: if no
-    secret is configured, the runner is disabled."""
-    import os as _os
-
-    want = _os.environ.get("ADPILOT_CRON_SECRET", "").strip()
-    got = (request.headers.get("x-cron-secret") or "").strip()
-    if not want:
-        raise HTTPException(503, "scheduler disabled: ADPILOT_CRON_SECRET not set")
-    import hmac as _hmac
-    if not got or not _hmac.compare_digest(got, want):   # constant-time compare
-        raise HTTPException(401, "bad cron secret")
-    from ..publish.publishers import publish_post
-    from ..publish.scheduler import process_due
-
-    return process_due(publisher=publish_post)
+# POST /publish, the calendar (/publish/posts*), /publish/run-due and the rest of
+# publishing live in adpilot/api/routes_publish.py.
 
 
 @app.get("/costs")
 def costs():
     """What a picture and a video cost — in credits and EUR. The credit price is
-    what drives billing (1 credit = 1 image, a 15s video = 50 credits); raw
+    what drives billing (entitlements.CREDIT_WEIGHTS: a standard image = 1 credit,
+    a standard 15s video = 55, a draft/template 15s video = 25, copy is free); raw
     provider list prices are shown for reference."""
     from .. import billing
     from ..providers.images import IMAGE_COSTS
@@ -1341,6 +1685,7 @@ def costs():
                           "our_cost_eur": round(billing.credits_to_eur(vid_c, billed=False), 2),
                           "customer_eur": round(billing.credits_to_eur(vid_c, billed=True), 2)},
             "credit_cost_eur": billing.COST_PER_CREDIT_EUR,
+            "weights": billing.CREDIT_WEIGHTS,
         },
         "image_per_image_usd": {k: v for k, v in IMAGE_COSTS.items() if k != "none"},
         "video_per_15s_clip_usd": {"kling-3.0-1080p-audio": 2.52, "kling-3.0-720p-audio": 1.89, "seedance-2.5": 5.18},
@@ -1371,21 +1716,37 @@ def set_usage_cap(payload: dict):
 
 
 # --------------------------------------------------------------------------- #
-# Account: plan, token balance (+ EUR), per-account image/video engine, BYO keys.
-# Consumption isn't capped — users top up and spend freely; we meter and price it.
+# Account: plan, credit balance, per-account image/video engine, BYO keys.
+# Every metered plan is hard-capped (entitlements.py); plans and packs are bought
+# through Stripe (routes_billing.py).
 # --------------------------------------------------------------------------- #
 @app.get("/plans")
-def plans():
-    """Subscription plans (credits = ad images; a 15s video = 50 credits), their
-    EUR prices (net + gross) and the margin each holds at full use. Plus the top-up
-    credit price (70% margin)."""
-    from .. import billing
+def plans(request: Request):
+    """The public pricing catalogue (no session needed — see routes_billing): plans
+    with monthly and annual prices, credit weights and add-ons. Prices are net of
+    VAT; Stripe Tax computes VAT at checkout for the buyer's country. Our cost per
+    credit and the margins are internal: only the platform admin sees them."""
+    from .. import billing, entitlements as _ent
+    from ..auth import is_platform_admin
+    from ..payments import stripe_billing as _sb
 
-    return {"plans": billing.plans(),
-            "credit_cost_eur": billing.COST_PER_CREDIT_EUR,
-            "video_credits": billing.VIDEO_CREDITS,
-            "topup_eur_per_credit": round(billing.topup_price_eur(1), 4),
-            "margins": {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS, "vat": billing.VAT}}
+    out = {"plans": billing.plans(),
+           "video_credits": billing.VIDEO_CREDITS,
+           "credit_weights": _ent.CREDIT_WEIGHTS,
+           "addons": [{"addon": k, **v} for k, v in _ent.ADDONS.items()],
+           "currency": "EUR", "prices_exclude_vat": True,
+           "trial_days": _sb._trial_days(), "trial_plans": list(_sb.TRIAL_PLANS),
+           "payments_configured": _sb.configured()}
+    from .. import billing_overage as _ov
+
+    out["overage"] = _ov.public_offer()
+    if is_platform_admin(getattr(request.state, "user", None)):
+        out["credit_cost_eur"] = billing.COST_PER_CREDIT_EUR
+        out["margins"] = {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS}
+    else:
+        for p in out["plans"]:
+            p.pop("margin_at_full_use", None)
+    return out
 
 
 # --- engine aliasing: the browser only ever sees opaque ids (i1/i2/i3, v1..v4). The real
@@ -1404,6 +1765,19 @@ def _engine_to_real(v):
 
 def _engine_to_alias(v):
     return _ENGINE_R2A.get((v or "").strip().lower(), v)
+
+
+def _public_extra(extra):
+    """Make a variant's ``ad_copy.extra`` safe to send to the browser, in place: engine
+    names become their opaque aliases, and the inline base64 image is dropped when the
+    stored copy (``image_url``) exists."""
+    if not isinstance(extra, dict):
+        return extra
+    if extra.get("image_source"):
+        extra["image_source"] = _engine_to_alias(extra["image_source"])
+    if extra.get("image_url") and isinstance(extra.get("image"), str) and extra["image"].startswith("data:"):
+        extra.pop("image", None)
+    return extra
 
 
 def _alias_account(view):
@@ -1473,33 +1847,46 @@ def account_delete_key(provider: str, request: Request):
 
 @app.post("/account/plan")
 def account_set_plan(payload: dict, request: Request):
-    """Move the account to a plan (trial/starter/growth/pro/scale). Resets the
-    included credit allowance and video access to that plan."""
-    from .. import accounts, billing
-
-    _require_billing_auth(request)
-    plan = (payload or {}).get("plan")
-    if plan not in billing.PLANS:
-        raise HTTPException(400, f"unknown plan '{plan}'")
-    aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return _alias_account(accounts.public(accounts.set_plan(aid, plan)))
+    """Customers change plan through Stripe only: this returns a checkout (or portal)
+    URL — ``{"checkout": true, "url": ...}`` — and never grants a plan itself. Body:
+    ``{"plan": "business", "interval": "month"|"year"}``. 503 until Stripe is
+    configured. Admins use /admin/api/accounts/{id}/plan."""
+    return _checkout_url(request, {"plan": (payload or {}).get("plan"),
+                                   "interval": (payload or {}).get("interval") or "month"})
 
 
 @app.post("/account/topup")
 def account_topup(payload: dict, request: Request):
-    """Credit purchased credits to the balance. Payment is handled by the billing
-    provider (Stripe) — this records the credits once paid. Body: {"credits": 1000}."""
-    from .. import accounts
+    """Customers buy credits through Stripe only: returns a checkout URL for the
+    smallest credit pack (100 / 500 / 2000) that covers ``credits`` (or ``pack``).
+    Never grants credits itself. Admins grant with /admin/api/accounts/{id}/tokens."""
+    p = payload or {}
+    pack = p.get("pack")
+    if pack is None:
+        try:
+            want = int(p.get("credits") or 100)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "credits must be a number")
+        pack = next((n for n in (100, 500, 2000) if want <= n), 2000)
+    return _checkout_url(request, {"pack": pack})
 
-    _require_billing_auth(request)
+
+def _checkout_url(request: Request, body: dict) -> JSONResponse:
+    from ..payments import stripe_billing as _sb
+    from .routes_billing import billing_checkout
+
+    user = getattr(request.state, "user", None) or {}
+    from .. import accounts as _acc
+
     try:
-        credits = int((payload or {}).get("credits", (payload or {}).get("tokens")))
-    except (TypeError, ValueError):
-        raise HTTPException(400, "credits must be an integer")
-    if credits <= 0:
-        raise HTTPException(400, "credits must be positive")
-    aid = accounts.current_account_id(getattr(request.state, "user", None))
-    return _alias_account(accounts.topup(aid, credits))
+        out = billing_checkout(request, body, None, user, _acc.current_account_id(user))
+    except HTTPException as e:
+        # 402 "payment required — use checkout" (the legacy contract of these routes);
+        # the reason is in detail / code. Nothing is ever granted here.
+        code = (getattr(e, "headers", None) or {}).get("X-AdPilot-Code", "checkout_unavailable")
+        return JSONResponse({"detail": e.detail, "checkout": True, "code": code},
+                            status_code=429 if e.status_code == 429 else 402)
+    return JSONResponse({"checkout": True, **out})
 
 
 # --------------------------------------------------------------------------- #
@@ -1511,13 +1898,15 @@ def account_topup(payload: dict, request: Request):
 def account_members(request: Request):
     """This account's team (owner + members) with roles & permissions, plus the plan's
     seat budget. Viewable by any signed-in account user; only members.manage changes it."""
-    from .. import accounts, billing
+    from .. import accounts
     from ..users import list_users, public as _pub
 
     aid = accounts.current_account_id(getattr(request.state, "user", None))
     members = [_pub(u) for u in list_users(account_id=aid)]
-    plan = (accounts.get_or_create(aid) or {}).get("plan")
-    seats = int((billing.PLANS.get(plan) or {}).get("seats", 1))
+    from .. import entitlements as _ent
+
+    plan = _ent.canonical_plan((accounts.get_or_create(aid) or {}).get("plan"))
+    seats = _ent.seat_limit(aid)
     return {"account": aid, "plan": plan, "seats": seats, "seats_used": len(members),
             "team_enabled": seats != 1, "permissions": list(auth.PERMISSIONS), "members": members}
 
@@ -1529,16 +1918,19 @@ def account_add_member(payload: dict, request: Request):
     import time
     import uuid
 
-    from .. import accounts, billing
+    from .. import accounts
     from ..users import get_user, list_users, public as _pub, save_user
 
+    from .. import entitlements as _ent
+
     aid = accounts.current_account_id(getattr(request.state, "user", None))
-    plan = (accounts.get_or_create(aid) or {}).get("plan")
-    seats = int((billing.PLANS.get(plan) or {}).get("seats", 1))
-    if seats == 1:
-        raise HTTPException(402, "team members need a Growth plan or higher — upgrade to add seats")
-    if seats != -1 and len(list_users(account_id=aid)) >= seats:
-        raise HTTPException(402, f"your plan allows {seats} seats — upgrade to add more")
+    try:
+        seats = _ent.seat_limit(aid)
+        if seats == 1:
+            raise HTTPException(402, "team members need a Business plan or higher, or an extra seat")
+        _ent.check_seat_limit(aid, len(list_users(account_id=aid)))
+    except _ent.EntitlementError as e:
+        raise _ent.http_error(e) from None
     email = ((payload or {}).get("email") or "").strip().lower()
     if "@" not in email or len(email) < 5:
         raise HTTPException(400, "enter a valid email")
@@ -1547,7 +1939,13 @@ def account_add_member(payload: dict, request: Request):
         raise HTTPException(400, "set an initial password of at least 8 characters")
     if get_user(email):
         raise HTTPException(400, "a user with that email already exists")
-    perms = [p for p in ((payload or {}).get("permissions") or []) if p in auth.PERMISSIONS]
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:   # a grantor only grants what it holds; members.manage is owner-only (SEC1-09)
+        perms = _team.check_grant(actor, None, (payload or {}).get("permissions") or [])
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
     rec = {
         "id": uuid.uuid4().hex[:16], "email": email,
         "name": ((payload or {}).get("name") or email.split("@")[0]).strip(),
@@ -1555,7 +1953,14 @@ def account_add_member(payload: dict, request: Request):
         "password": auth.hash_password(password),
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
-    return _pub(save_user(rec))
+    from .. import clients as _clients
+
+    limited = _clients.allowed_brands(actor) if not _team.is_owner(actor) else None
+    saved = _pub(save_user(rec))
+    if limited is not None:   # agency: a member limited to some clients adds members limited the same way
+        _clients.inherit_access(aid, actor, rec["id"])
+    _team.audit(aid, actor, "member.add", target=rec["id"], after=perms, detail=email)
+    return saved
 
 
 @app.put("/account/members/{uid}/permissions")
@@ -1570,10 +1975,23 @@ def account_set_member_permissions(uid: str, payload: dict, request: Request):
         raise HTTPException(404, "member not found in this account")
     if rec.get("role") == "owner":
         raise HTTPException(400, "the account owner already has every permission")
-    perms = [p for p in ((payload or {}).get("permissions") or []) if p in auth.PERMISSIONS]
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:   # no self-edits, no grants beyond the caller's own permissions (SEC1-09)
+        perms = _team.check_grant(actor, rec, (payload or {}).get("permissions") or [])
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
+    from .. import clients as _clients
+
+    if not _clients.can_manage_member(actor, rec):
+        raise HTTPException(403, "this member works on clients you don't have; ask the account owner")
+    before = list(rec.get("permissions") or [])
     rec = dict(rec)
     rec["permissions"] = perms
-    return _pub(save_user(rec))
+    saved = _pub(save_user(rec))
+    _team.audit(aid, actor, "member.permissions", target=uid, before=before, after=perms)
+    return saved
 
 
 @app.delete("/account/members/{uid}")
@@ -1588,17 +2006,32 @@ def account_remove_member(uid: str, request: Request):
         raise HTTPException(404, "member not found in this account")
     if rec.get("role") == "owner":
         raise HTTPException(400, "can't remove the account owner")
+    from .. import team as _team
+
+    actor = getattr(request.state, "user", None) or {"bootstrap": True}   # bootstrap-open only
+    try:
+        _team.check_remove(actor, rec)
+    except _team.TeamError as e:
+        raise HTTPException(e.status_code, e.detail) from None
+    from .. import clients as _clients
+
+    if not _clients.can_manage_member(actor, rec):
+        raise HTTPException(403, "this member works on clients you don't have; ask the account owner")
     delete_user(rec.get("email"))
+    _team.audit(aid, actor, "member.remove", target=uid, before=list(rec.get("permissions") or []))
     return {"removed": uid}
 
 
 @app.get("/history")
-def history(brand: str | None = None, limit: int = 12):
+def history(request: Request, brand: str | None = None, limit: int = 12):
     """Recent generated campaigns, newest first. Images are persisted (see
     gallery.py), so each row carries its picture URLs and the credits it used.
     Powers the dashboard's recent-campaigns list."""
+    from .. import clients as _clients
+
+    allowed = _clients.allowed_brands(getattr(request.state, "user", None))   # agency client access
     try:
-        adsets = get_store().list_adsets(brand)
+        adsets = [a for a in get_store().list_adsets(brand) if allowed is None or a.brand in allowed]
     except Exception:
         adsets = []
     rows = []
@@ -1655,41 +2088,105 @@ def history_creatives(brand: str, at: str | None = None):
         chosen = next((a for a in adsets if _iso(a) == at), None)
     if chosen is None:
         chosen = max(adsets, key=_iso)   # most recent
-    return {"brand": chosen.brand, "variants": [v.model_dump(mode="json") for v in chosen.variants]}
+    from ..render.pipeline import refresh_variant   # edits applied to linked creatives
+    from ..request_ctx import get_account as _ctx_account
+
+    variants = [refresh_variant(v.model_dump(mode="json"), _ctx_account()) for v in chosen.variants]
+    for v in variants:
+        _public_extra((v.get("ad_copy") or {}).get("extra"))
+    return {"brand": chosen.brand, "variants": variants}
+
+
+def _media_access(request: Optional[Request], media_id: str) -> bool:
+    """Whether the caller may read this media id (owner account or platform admin)."""
+    from .. import gallery
+    from ..auth import is_platform_admin
+    from ..request_ctx import get_account
+
+    user = getattr(getattr(request, "state", None), "user", None) if request is not None else None
+    return gallery.can_access(media_id, get_account(), platform_admin=is_platform_admin(user))
+
+
+_PRIVATE_MEDIA_CACHE = "private, max-age=86400"
 
 
 @app.get("/gallery/{image_id}")
-def gallery_image(image_id: str):
-    """Serve a persisted generated image by id (see gallery.py). Durable images live in
-    Convex file storage (survive container recycling); older ones may still be on local
-    disk. The browser only ever sees this same-origin path, never the storage backend."""
+def gallery_image(image_id: str, request: Request = None):  # type: ignore[assignment]
+    """Serve a persisted generated image by id (see gallery.py) — to its owner account
+    (or the platform admin) only, with a private cache header. Durable images live in
+    Convex file storage; older ones may still be on local disk. The browser only ever
+    sees this same-origin path, never the storage backend."""
     from fastapi.responses import FileResponse, Response
 
     from .. import gallery
 
+    if not _media_access(request, image_id):
+        raise HTTPException(404, "image not found")
     # Durable store first (Convex file storage).
     data = gallery.load_durable(image_id)
     if data is not None:
         return Response(content=data, media_type="image/png",
-                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+                        headers={"Cache-Control": _PRIVATE_MEDIA_CACHE})
     # Fallback: local disk (legacy / dev).
     p = gallery.path_for(image_id)
     if not p:
         raise HTTPException(404, "image not found")
-    return FileResponse(str(p), media_type="image/png")
+    return FileResponse(str(p), media_type="image/png", headers={"Cache-Control": _PRIVATE_MEDIA_CACHE})
+
+
+_UPLOAD_MAX_BYTES = 10 * 1024 * 1024
+_UPLOAD_MAX_PIXELS = 40_000_000
+
+
+def _validated_png(data_url: str) -> bytes:
+    """Decode a data: URL, require a real PNG/JPEG/WebP within the size/pixel caps and
+    re-encode it as PNG (drops anything that isn't pixels). Raises HTTPException(400/413)."""
+    import base64 as _b64
+    import io
+
+    from PIL import Image, UnidentifiedImageError
+
+    head, _, body = data_url.partition(",")
+    if not head.startswith("data:image/") or ";base64" not in head:
+        raise HTTPException(400, "expected an image as a base64 data: URL")
+    if len(body) > (_UPLOAD_MAX_BYTES * 4) // 3 + 8:
+        raise HTTPException(413, "image is too large (max 10 MB)")
+    try:
+        raw = _b64.b64decode(body, validate=False)
+    except Exception:
+        raise HTTPException(400, "invalid base64 image data")
+    if len(raw) > _UPLOAD_MAX_BYTES:
+        raise HTTPException(413, "image is too large (max 10 MB)")
+    try:
+        with Image.open(io.BytesIO(raw)) as probe:
+            if probe.format not in ("PNG", "JPEG", "WEBP"):
+                raise HTTPException(400, "only PNG, JPEG or WebP images are accepted")
+            if probe.width * probe.height > _UPLOAD_MAX_PIXELS:
+                raise HTTPException(413, "image dimensions are too large")
+            probe.verify()
+        with Image.open(io.BytesIO(raw)) as im:
+            im.load()
+            out = io.BytesIO()
+            im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB").save(out, format="PNG")
+            return out.getvalue()
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(400, "the file is not a valid image")
 
 
 @app.post("/media/upload")
 def media_upload(payload: dict):
-    """Store an uploaded or edited image (a ``data:`` URL) durably, returning ``{id, url}``.
-    Used by the creative editor (composited images) and by users uploading their own base
-    image. Signed-in users only (middleware-gated)."""
+    """Store an uploaded or edited image (a ``data:`` URL) durably for the caller's
+    account, returning ``{id, url}``. The bytes must decode as a real PNG/JPEG/WebP
+    (max 10 MB, 40 MP) and are re-encoded as PNG. Needs campaigns.manage."""
     from .. import gallery
 
     img = (payload or {}).get("image") or ""
     if not isinstance(img, str) or not img.startswith("data:"):
         raise HTTPException(400, "expected an image as a data: URL")
-    saved = gallery.save(img)
+    png = _validated_png(img)
+    saved = gallery.save(png)
     if not saved:
         raise HTTPException(400, "could not store the image")
     image_id, url = saved
@@ -1697,11 +2194,41 @@ def media_upload(payload: dict):
 
 
 @app.post("/autopilot/launch")
-def launch(req: LaunchRequest):
+def launch(req: LaunchRequest, request: Request):
+    """Plan + create campaigns per channel. Goes through the same account rules as
+    /generate and /video: rate limit, the trial's no-video rule, BYO key overrides and
+    credit metering (template images are free like the branded fallback; each
+    rendered video costs a video's credits)."""
+    from .. import accounts, secrets as _secrets
+    from .. import clients as _clients
     from ..autopilot import Autopilot
 
-    router = get_llm(configs=req.llm) if req.llm else None
-    ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token, llm=router)
+    from .. import entitlements as _ent
+    from ..models import Platform
+
+    _account_rate_limit(request, "launch")
+    if not req.dry_run:   # tenants go live only through the explicit per-launch flow (PUB-08)
+        raise HTTPException(400, "live launches go through /ads/launch/preview and /ads/launch/confirm")
+    acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    if not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
+        raise HTTPException(404, "unknown brand")
+    router = _request_router(req.llm, none_if_absent=True)
+    # At most one template video per channel is rendered: reserve that many "motion"
+    # (motion graphic: template slideshow, no AI footage) spots up front (402 without video in the plan / not enough credits, 503 if the
+    # billing store is down), commit the number actually rendered, release on failure.
+    res = None
+    if req.want_video:
+        n_channels = len(req.platforms) if req.platforms else len(list(Platform))
+        try:
+            res = _ent.reserve(acct["id"], "video", n_channels, quality="motion",
+                               meta={"route": "autopilot/launch", "brand": req.brand})
+        except _ent.EntitlementError as e:
+            raise _ent.http_error(e) from None
+    ap = Autopilot(dry_run=True, llm=router, account_id=acct["id"])
+    plan_spec = _ent.plan(acct.get("plan"))
+    _ov_token = _secrets.set_key_overrides(accounts.env_key_overrides(acct) if plan_spec["byo"] else {})
+    # Brand Memory leads every copy prompt of the launch too (as in /generate and /video)
+    ap.llm = _brand_memory.wrap_router(router if router is not None else get_llm(), req.brand, acct.get("id"))
     try:
         results = ap.launch(
             req.brand, req.objective, req.daily_budget, platforms=req.platforms,
@@ -1709,10 +2236,28 @@ def launch(req: LaunchRequest):
             want_images=req.want_images, want_video=req.want_video,
         )
     except Exception as e:
-        raise HTTPException(400, str(e))
+        _ent.release(res, note="autopilot launch failed")
+        raise _action_error("launch", e, "launch_failed")
+    except BaseException:
+        _ent.release(res, note="autopilot launch failed")
+        raise
+    finally:
+        _secrets.reset_key_overrides(_ov_token)
+    videos = sum(1 for r in results for v in r["adset"].variants
+                 for cr in (v.creatives or []) if getattr(cr, "video_path", None))
+    credits = 0
+    if res is not None:
+        _ent.commit(res, used_units=min(videos, res.units), ref=f"autopilot:{req.brand}")
+        credits = int(round(res.per_unit * min(videos, res.units)))
+    try:
+        usage = accounts.usage(acct["id"]) if res is not None else None
+    except Exception:
+        usage = None
     return {
         "brand": req.brand,
         "dry_run": req.dry_run,
+        "credits_used": credits,
+        "account_usage": usage,
         "campaigns": [
             {
                 "platform": r["plan"].platform.value,
@@ -1729,10 +2274,24 @@ def launch(req: LaunchRequest):
 
 
 @app.post("/autopilot/optimize")
-def optimize(req: OptimizeRequest):
+def optimize(req: OptimizeRequest, request: Request):
+    """Optimizer recommendations for this account's campaigns (dry run: budgets and
+    statuses are only changed live, through /ads/campaigns/*)."""
+    from .. import accounts
     from ..autopilot import Autopilot
 
-    ap = Autopilot(dry_run=req.dry_run, confirm_token=req.confirm_token)
+    if not req.dry_run:
+        raise HTTPException(400, "live changes go through /ads/campaigns/{id}/activate and /pause")
+    from .. import clients as _clients
+    from .deps import check_brand_access
+
+    user = getattr(request.state, "user", None)
+    if req.brand:
+        check_brand_access(user, req.brand, "brand")
+    elif _clients.allowed_brands(user) is not None:      # a client-restricted member: one brand at a time
+        raise HTTPException(400, "choose a brand to optimize")
+    aid = accounts.current_account_id(user)
+    ap = Autopilot(dry_run=True, account_id=aid)
     actions = ap.optimize(req.brand, apply=req.apply)
     return {"actions": [a.__dict__ for a in actions]}
 
@@ -1757,11 +2316,16 @@ def report_bug(payload: dict, request: Request):
     """Any signed-in user can report a problem; it lands in the owner's admin console."""
     from .. import bugs as _bugs
 
+    from .. import accounts as _acc, ratelimit as _rl
+
     user = getattr(request.state, "user", None) or {}
+    if not _rl.allow(f"bugs:{user.get('id') or _client_ip(request)}", 10, 3600.0):
+        raise HTTPException(429, "too many reports — please try again later")
     title = (payload or {}).get("title")
     if not title or not str(title).strip():
         raise HTTPException(400, "a short title is required")
     b = _bugs.report(
+        account_id=_acc.current_account_id(user),
         title=str(title), detail=str((payload or {}).get("detail", "")),
         area=str((payload or {}).get("area", "")),
         severity=str((payload or {}).get("severity", "medium")),
@@ -1788,12 +2352,14 @@ def admin_overview(request: Request):
 
     accts = _acc.list_accounts() or []
     plan_dist: dict = {}
-    mrr = 0.0
     inc = used = purch = 0
+    from ..payments import stripe_billing as _sb
+
+    stripe_mrr = _sb.mrr_summary()          # from Stripe subscription data, not plan labels
+    mrr = float(stripe_mrr.get("mrr_eur") or 0)
     for a in accts:
         plan = a.get("plan", "trial")
         plan_dist[plan] = plan_dist.get(plan, 0) + 1
-        mrr += float((_bill.PLANS.get(plan) or {}).get("price_net_eur", 0) or 0)
         c = a.get("credits") or {}
         inc += max(0, int(c.get("included", 0)))
         used += int(c.get("used", 0))
@@ -1804,7 +2370,9 @@ def admin_overview(request: Request):
                   "account_owners": roles.get("owner", 0), "by_role": roles},
         "accounts": {"total": len(accts), "by_plan": plan_dist},
         "revenue": {
-            "mrr_eur": round(mrr, 2), "arr_eur": round(mrr * 12, 2),
+            "mrr_eur": round(mrr, 2), "arr_eur": round(mrr * 12, 2), "mrr_source": "stripe",
+            "mrr_by_plan_eur": stripe_mrr.get("by_plan_eur", {}), "addons_mrr_eur": stripe_mrr.get("addons_eur", 0),
+            "subscriptions": stripe_mrr.get("subscriptions", {}),
             "topup_eur": _bill.topup_price_eur(purch),
             "consumed_value_eur": _bill.credits_to_eur(used, billed=True),
         },
@@ -1867,7 +2435,10 @@ def admin_accounts(request: Request):
         out.append({
             "id": aid, "name": t.get("name"), "created_at": t.get("created_at"),
             "owner": {"id": owner.get("id"), "email": owner.get("email"), "name": owner.get("name")},
-            "plan": sub.get("plan"), "status": sub.get("status"),
+            "plan": sub.get("plan"),
+            # the console shows an admin hold as "blocked"; billing_status is the real one
+            "status": "blocked" if sub.get("adminHold") else sub.get("status"),
+            "billing_status": sub.get("status"), "on_hold": bool(sub.get("adminHold")),
             "discount_pct": sub.get("discountPct") or 0,
             "members": len(list_users(account_id=aid)),
             "credits": {"included": u["included"], "purchased": u["purchased"], "used": u["used"],
@@ -1912,8 +2483,8 @@ def admin_set_status(aid: str, payload: dict, request: Request):
     from .. import accounts as _acc
 
     status = ((payload or {}).get("status") or "").strip().lower()
-    if status not in ("active", "blocked", "canceled", "trial"):
-        raise HTTPException(400, "status must be active, blocked, canceled or trial")
+    if status not in ("active", "blocked", "canceled", "trial", "past_due"):
+        raise HTTPException(400, "status must be active, blocked, canceled, trial or past_due")
     if not _acc.get_tenant(aid):
         raise HTTPException(404, "account not found")
     return {"ok": True, "account": _acc.public(_acc.set_status(aid, status))}
@@ -1924,9 +2495,12 @@ def admin_set_account_plan(aid: str, payload: dict, request: Request):
     """Admin override of an account's plan (renew / move tier)."""
     from .. import accounts as _acc, billing
 
-    plan = (payload or {}).get("plan")
-    if plan not in billing.PLANS:
-        raise HTTPException(400, f"unknown plan '{plan}'")
+    from .. import entitlements as _ent
+
+    raw = str((payload or {}).get("plan") or "").strip().lower()
+    plan = _ent.canonical_plan(raw) if (raw in billing.PLANS or raw in _ent.PLAN_ALIASES) else None
+    if not plan:
+        raise HTTPException(400, f"unknown plan '{raw[:40]}'")
     if not _acc.get_tenant(aid):
         raise HTTPException(404, "account not found")
     return {"ok": True, "account": _acc.public(_acc.set_plan(aid, plan))}
@@ -1934,21 +2508,18 @@ def admin_set_account_plan(aid: str, payload: dict, request: Request):
 
 @app.delete("/admin/api/accounts/{aid}")
 def admin_delete_account(aid: str, request: Request):
-    """Delete an account: its subscription, tenant record and all of its users."""
+    """Delete an account and everything in it (adpilot/gdpr.py erase_account)."""
     from .. import accounts as _acc
-    from ..store import get_store
-    from ..users import delete_user, list_users
 
     if not _acc.get_tenant(aid):
         raise HTTPException(404, "account not found")
-    for u in list_users(account_id=aid):
-        delete_user(u.get("email"))
-    try:
-        get_store().delete_subscription(aid)
-        get_store().delete_account(aid)
-    except Exception:
-        pass
-    return {"deleted": aid}
+    from .. import gdpr as _gdpr
+
+    try:   # full erasure: Stripe hook, connections, media, every tenant table, users, workspace
+        report = _gdpr.erase_account(aid, actor=(getattr(request.state, "user", None) or {}).get("id") or "admin")
+    except _gdpr.GdprError as e:
+        raise HTTPException(e.status_code, e.detail)
+    return {"deleted": aid, "report": report}
 
 
 from fastapi.responses import HTMLResponse as _HTMLResponse
@@ -1960,6 +2531,13 @@ _DOCS_HTML = _Path(__file__).parent / "docs.html"
 _HELP_HTML = _Path(__file__).parent / "help.html"
 
 
+def _csp_page(path: "_Path"):
+    """Serve a page with per-response script nonces (adpilot/csp.py)."""
+    from .. import csp as _csp
+
+    return _csp.page_response(_page(path), path.name)
+
+
 def _page(path: "_Path") -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -1969,39 +2547,51 @@ def _page(path: "_Path") -> str:
 
 @app.get("/", response_class=_HTMLResponse)
 def landing_page():
-    """Public marketing landing page."""
-    return _page(_LANDING_HTML)
+    """Public marketing landing page (pricing rows filled from the plan catalog),
+    served with per-response script nonces."""
+    from .. import csp as _csp
+    from ..payments.pricing_html import render as _pricing
+
+    return _csp.page_response(_pricing(_page(_LANDING_HTML)), _LANDING_HTML.name)
 
 
 @app.get("/app", response_class=_HTMLResponse)
 def studio_page():
     """The product — the multi-brand studio (gates content client-side via /auth/me)."""
-    return _page(_STUDIO_HTML)
+    return _csp_page(_STUDIO_HTML)
 
 
 @app.get("/admin", response_class=_HTMLResponse)
 def admin_page():
     """The platform admin console. Public HTML that checks the owner role client-side;
     every /admin/api/* endpoint is owner-gated server-side."""
-    return _page(_ADMIN_HTML)
+    return _csp_page(_ADMIN_HTML)
 
 
 @app.get("/docs", response_class=_HTMLResponse)
 def docs_page():
     """Product documentation."""
-    return _page(_DOCS_HTML)
+    return _csp_page(_DOCS_HTML)
 
 
 @app.get("/help", response_class=_HTMLResponse)
 def help_page():
     """Knowledge base / help center."""
-    return _page(_HELP_HTML)
+    return _csp_page(_HELP_HTML)
 
 
 # --------------------------------------------------------------------------- #
-# Skills: the ad-production playbooks (skills/) run by the agent runtime, plus the
-# media tool layer (image / video / audio / vision / research). See api/skills_api.py.
+# Feature routers. Each lives in adpilot/api/routes_<name>.py and is listed ONCE in
+# adpilot/api/routers.py :: ROUTERS (see ARCHITECTURE.md > Extension contracts).
 # --------------------------------------------------------------------------- #
-from .skills_api import router as _skills_router  # noqa: E402
+from .routers import ROUTERS as _ROUTERS  # noqa: E402
 
-app.include_router(_skills_router)
+for _r in _ROUTERS:
+    app.include_router(_r)
+
+
+# Observability (adpilot/observability.py): request ids, JSON logs with secret
+# redaction, metrics and sanitised 500s. Installed last so it wraps everything.
+from ..observability import install as _install_observability  # noqa: E402
+
+_install_observability(app)

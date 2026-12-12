@@ -24,7 +24,7 @@ def test_members_plan_gating_and_permissions(monkeypatch, tmp_path):
     admin = TestClient(app)
     owner = TestClient(app)
     admin.post("/auth/signup", json={"email": "admin@x.com", "password": "password1", "name": "Admin"})
-    owner.post("/auth/signup", json={"email": "o@acme.com", "password": "password1", "name": "Owner"})
+    aid = owner.post("/auth/signup", json={"email": "o@acme.com", "password": "password1", "name": "Owner"}).json()["accountId"]
 
     # on the trial (1 seat) the owner cannot add members
     r = owner.post("/account/members", json={"email": "m@acme.com", "password": "memberpass1",
@@ -32,7 +32,8 @@ def test_members_plan_gating_and_permissions(monkeypatch, tmp_path):
     assert r.status_code == 402
 
     # upgrade to a team plan (growth = 3 seats), then add a member with ONLY campaigns.manage
-    assert owner.post("/account/plan", json={"plan": "growth"}).status_code == 200
+    assert owner.post("/account/plan", json={"plan": "growth"}).status_code == 402   # checkout only
+    assert admin.post(f"/admin/api/accounts/{aid}/plan", json={"plan": "growth"}).status_code == 200
     r = owner.post("/account/members", json={"email": "m@acme.com", "password": "memberpass1",
                                              "name": "Mem", "permissions": ["campaigns.manage"]})
     assert r.status_code == 200
@@ -55,7 +56,7 @@ def test_members_plan_gating_and_permissions(monkeypatch, tmp_path):
     assert "mem-brand" in {b["slug"] for b in owner.get("/brands").json()}
 
     # the owner has every capability
-    assert owner.post("/account/plan", json={"plan": "pro"}).status_code == 200
+    assert owner.post("/account/plan", json={"plan": "pro"}).status_code == 402      # allowed, but checkout
     assert owner.post("/account/keys", json={"provider": "openai", "key": "sk-owner"}).status_code == 200
 
 
@@ -65,9 +66,9 @@ def test_members_cannot_cross_accounts(monkeypatch, tmp_path):
     acme = TestClient(app)
     globex = TestClient(app)
     admin.post("/auth/signup", json={"email": "admin@x.com", "password": "password1", "name": "Admin"})
-    acme.post("/auth/signup", json={"email": "a@acme.com", "password": "password1", "name": "Acme"})
+    acme_aid = acme.post("/auth/signup", json={"email": "a@acme.com", "password": "password1", "name": "Acme"}).json()["accountId"]
     globex.post("/auth/signup", json={"email": "b@globex.com", "password": "password1", "name": "Globex"})
-    acme.post("/account/plan", json={"plan": "growth"})
+    admin.post(f"/admin/api/accounts/{acme_aid}/plan", json={"plan": "growth"})
     mid = acme.post("/account/members", json={"email": "m@acme.com", "password": "memberpass1",
                                               "permissions": ["members.manage"]}).json()["id"]
     # Globex (a different account) can never see or remove Acme's member

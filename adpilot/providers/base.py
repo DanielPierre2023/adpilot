@@ -19,30 +19,71 @@ def _host(url: str) -> str:
         return url
 
 
-def _raise_with_body(status: int, body: str, url: str) -> None:
+class ProviderHTTPError(RuntimeError):
+    """An HTTP error answer from a provider API. ``status`` and ``retry_after``
+    (seconds, from the Retry-After header when sent) let callers tell a
+    transient failure (429/5xx) from one that will not change on retry."""
+
+    def __init__(self, message: str, *, status: int, retry_after: Optional[float] = None,
+                 body: str = ""):
+        super().__init__(message)
+        self.status = int(status)
+        self.retry_after = retry_after
+        self.body = body
+
+    @property
+    def transient(self) -> bool:
+        return self.status in (408, 409, 425, 429, 500, 502, 503, 504, 529)
+
+
+class ProviderTimeout(RuntimeError):
+    """The provider did not answer in time. The work may still have been done
+    (and billed) on the provider side, so callers must not blindly repeat a
+    paid call after this."""
+
+
+def _retry_after(headers) -> Optional[float]:
+    try:
+        v = (headers or {}).get("retry-after") or (headers or {}).get("Retry-After")
+        if v is None:
+            return None
+        return max(0.0, min(float(v), 120.0))
+    except (TypeError, ValueError):
+        return None
+
+
+def _raise_with_body(status: int, body: str, url: str, headers=None) -> None:
     """Raise an error that INCLUDES the API's own message. raise_for_status()
     hides the response body, so a 400 shows only 'Bad Request' with no reason —
     useless for diagnosing which parameter a provider rejected. We surface it
     (truncated) so the admin's 'Test my keys' tells you exactly what to fix."""
     snippet = re.sub(r"\s+", " ", (body or "")).strip()[:400]
-    raise RuntimeError(f"HTTP {status} from {_host(url)}: {snippet}")
+    raise ProviderHTTPError(f"HTTP {status} from {_host(url)}: {snippet}", status=status,
+                            retry_after=_retry_after(headers), body=snippet)
 
 
 def _http_post(url: str, headers: dict, payload: dict, timeout: int = 60) -> dict:
     try:
         import httpx
-
-        r = httpx.post(url, headers=headers, json=payload, timeout=timeout)
-        if r.status_code >= 400:
-            _raise_with_body(r.status_code, r.text, url)
-        return r.json()
     except ImportError:
-        import requests
-
-        r = requests.post(url, headers=headers, json=payload, timeout=timeout)
+        httpx = None
+    if httpx is not None:
+        try:
+            r = httpx.post(url, headers=headers, json=payload, timeout=timeout)
+        except httpx.TimeoutException as e:
+            raise ProviderTimeout(f"timed out after {timeout}s waiting for {_host(url)}") from e
         if r.status_code >= 400:
-            _raise_with_body(r.status_code, r.text, url)
+            _raise_with_body(r.status_code, r.text, url, r.headers)
         return r.json()
+    import requests
+
+    try:
+        r = requests.post(url, headers=headers, json=payload, timeout=timeout)
+    except requests.Timeout as e:
+        raise ProviderTimeout(f"timed out after {timeout}s waiting for {_host(url)}") from e
+    if r.status_code >= 400:
+        _raise_with_body(r.status_code, r.text, url, r.headers)
+    return r.json()
 
 
 def extract_json(text: str) -> Any:

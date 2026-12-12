@@ -11,6 +11,18 @@ keeps the ``image_url`` (only the heavy base64 blob is dropped).
 Location: ``ADPILOT_GALLERY_DIR`` if set, else ``<ADPILOT_DATA_DIR or ./data>/gallery``.
 For a horizontally-scaled / stateless deploy, point that at a shared volume, or swap
 the ``save``/``path_for`` pair for an R2 (S3) client — the call sites only use those two.
+
+Ownership (tenant isolation): every saved image/video gets a ``media`` record under
+the owning account (``{kind, mime, bytes, createdAt}``) and a platform-level
+``media_owner`` index record (``{owner}``) so the serve routes can answer "whose is
+this id?" in one read. ``can_access(media_id, account_id)`` is what /gallery/<id> and
+/video/file/<id> enforce: the owner (and the platform admin) only. Media saved before
+ownership existed has no owner record; it stays readable by signed-in users until
+``scripts/migrate_legacy_media.py`` (``adpilot/media_migrate.py``) has bound it to its
+tenant and reports 0 remaining from a scan that read every row (none truncated), or
+``ADPILOT_SERVE_LEGACY_MEDIA=0``. Social
+platforms that must fetch a file without a session get an HMAC-signed expiring URL
+from ``adpilot/media_urls.py`` instead.
 """
 from __future__ import annotations
 
@@ -22,6 +34,112 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
+# a media id as it appears in URLs: our 32-hex disk ids or a Convex storage id
+MEDIA_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+MEDIA_COLLECTION = "media"
+OWNER_COLLECTION = "media_owner"
+
+
+def clean_id(media_id: object) -> Optional[str]:
+    """The bare id (no .png/.mp4 suffix) if it is a well-formed media id, else None."""
+    m = str(media_id or "")
+    for ext in (".png", ".mp4"):
+        if m.endswith(ext):
+            m = m[: -len(ext)]
+    return m if MEDIA_ID_RE.match(m) else None
+
+
+def _account(account_id: Optional[str]) -> str:
+    if account_id is None:
+        from .request_ctx import get_account
+
+        account_id = get_account()
+    return (account_id or "").strip().lower() or "default"
+
+
+def record_owner(media_id: str, kind: str, account_id: Optional[str], size: int = 0) -> None:
+    """Record who owns a media id. Best effort: never raises (the bytes are saved)."""
+    mid = clean_id(media_id)
+    if not mid:
+        return
+    try:
+        from datetime import datetime, timezone
+
+        from .store import get_store
+        from .store.records import PLATFORM
+
+        acct = _account(account_id)
+        s = get_store()
+        s.put_record(MEDIA_COLLECTION, mid, {"kind": kind, "bytes": int(size),
+                     "mime": "video/mp4" if kind == "video" else "image/png",
+                     "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds")}, acct)
+        s.put_record(OWNER_COLLECTION, mid, {"owner": acct, "kind": kind}, PLATFORM)
+    except Exception:
+        pass
+
+
+class OwnerLookupError(RuntimeError):
+    """The owner index could not be read (store unavailable)."""
+
+
+def owner_lookup(media_id: str) -> Tuple[bool, Optional[str]]:
+    """``(True, owner)`` for owned media, ``(False, None)`` for legacy (unrecorded)
+    media. Raises :class:`OwnerLookupError` when the index cannot be read — a failed
+    read is never mistaken for "legacy"."""
+    mid = clean_id(media_id)
+    if not mid:
+        return False, None
+    try:
+        from .store import get_store
+        from .store.records import PLATFORM
+
+        rec = get_store().get_record(OWNER_COLLECTION, mid, PLATFORM)
+    except Exception as e:
+        raise OwnerLookupError(type(e).__name__) from None
+    owner = (rec or {}).get("owner")
+    return (True, owner) if owner else (False, None)
+
+
+def owner_of(media_id: str) -> Optional[str]:
+    """The owning account of a media id, or None for legacy (unrecorded) media or
+    when the index cannot be read."""
+    try:
+        return owner_lookup(media_id)[1]
+    except OwnerLookupError:
+        return None
+
+
+def legacy_media_served() -> bool:
+    """Whether media with no owner record is still served to signed-in users.
+
+    Off when ``ADPILOT_SERVE_LEGACY_MEDIA`` is ``0``, and off automatically once the
+    legacy media migration (``adpilot/media_migrate.py``) has completed with no
+    legacy reference remaining and no collection cut off at the row cap. Otherwise on (the default ``1``), so media saved
+    before ownership existed keeps loading until it has been migrated."""
+    if os.environ.get("ADPILOT_SERVE_LEGACY_MEDIA", "1").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    try:
+        from . import media_migrate
+
+        st = media_migrate.status(cached=True) or {}
+    except Exception:
+        return True          # status unreadable: keep the configured behaviour
+    # off only after a complete run left nothing AND read every row (no truncated scan)
+    return not media_migrate.safe_to_stop_serving(st)
+
+
+def can_access(media_id: str, account_id: Optional[str], *, platform_admin: bool = False) -> bool:
+    if not clean_id(media_id):
+        return False
+    if platform_admin:
+        return True
+    try:
+        found, owner = owner_lookup(media_id)
+    except OwnerLookupError:
+        return False         # fail closed: an unreadable index must not make media "legacy"
+    if not found:
+        return legacy_media_served()
+    return owner == _account(account_id)
 
 
 def _dir() -> Path:
@@ -45,7 +163,7 @@ def _decode(image: object) -> Optional[bytes]:
     return None
 
 
-def save(image: object) -> Optional[Tuple[str, str]]:
+def save(image: object, account_id: Optional[str] = None) -> Optional[Tuple[str, str]]:
     """Persist an image (``data:`` URL or bytes). Returns ``(image_id, url)`` or None
     if the input isn't a usable image or the write fails (never raises).
 
@@ -58,12 +176,14 @@ def save(image: object) -> Optional[Tuple[str, str]]:
         return None
     sid = _save_durable(data)
     if sid:
+        record_owner(sid, "image", account_id, len(data))
         return sid, f"/gallery/{sid}"
     image_id = _secrets.token_hex(16)
     try:
         (_dir() / f"{image_id}.png").write_bytes(data)
     except Exception:
         return None
+    record_owner(image_id, "image", account_id, len(data))
     return image_id, f"/gallery/{image_id}.png"
 
 
@@ -82,9 +202,7 @@ def _save_durable(data: bytes) -> Optional[str]:
 def load_durable(image_id: str) -> Optional[bytes]:
     """Bytes for a durably-stored image id (Convex file storage), or None when this id is
     not a durable one or the store has no durable storage. Never raises."""
-    image_id = (image_id or "")
-    if image_id.endswith(".png"):
-        image_id = image_id[:-4]
+    image_id = clean_id(image_id)
     if not image_id:
         return None
     try:
@@ -96,27 +214,27 @@ def load_durable(image_id: str) -> Optional[bytes]:
         return None
 
 
-def save_video(data: bytes) -> Optional[Tuple[str, str]]:
+def save_video(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[str, str]]:
     """Persist MP4 bytes durably (Convex file storage) and return ``(id, url)`` where url
     is the same-origin ``/video/file/<id>``. Falls back to local disk. Never raises."""
     if not data:
         return None
     sid = _save_durable(data)
     if sid:
+        record_owner(sid, "video", account_id, len(data))
         return sid, f"/video/file/{sid}"
     vid = _secrets.token_hex(16)
     try:
         (_dir() / f"{vid}.mp4").write_bytes(data)
     except Exception:
         return None
+    record_owner(vid, "video", account_id, len(data))
     return vid, f"/video/file/{vid}"
 
 
 def load_video(video_id: str) -> Optional[bytes]:
     """MP4 bytes for a video id — durable store first, then local disk. Never raises."""
-    vid = (video_id or "")
-    if vid.endswith(".mp4"):
-        vid = vid[:-4]
+    vid = clean_id(video_id)
     if not vid:
         return None
     d = load_durable(vid)
@@ -145,3 +263,34 @@ def path_for(image_id: str) -> Optional[Path]:
     except Exception:
         return None
     return p if p.is_file() else None
+
+
+def load_image(image_id: str) -> Optional[bytes]:
+    """PNG bytes for an image id — durable store first, then local disk. Never raises."""
+    d = load_durable(image_id)
+    if d is not None:
+        return d
+    p = path_for(image_id)
+    try:
+        return p.read_bytes() if p else None
+    except Exception:
+        return None
+
+
+def delete_local(media_id: str) -> bool:
+    """Delete a locally stored image/video file for ``media_id`` (GDPR erasure,
+    retention). False when there is no local file (e.g. the media is durable)."""
+    mid = clean_id(media_id)
+    if not mid:
+        return False
+    d = _dir()
+    removed = False
+    for ext in (".png", ".mp4"):
+        p = d / f"{mid}{ext}"
+        try:
+            if p.resolve().parent == d.resolve() and p.is_file():
+                p.unlink()
+                removed = True
+        except Exception:
+            pass
+    return removed

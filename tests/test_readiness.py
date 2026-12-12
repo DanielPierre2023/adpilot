@@ -45,7 +45,7 @@ def test_readyz_503_and_classified_when_store_unreachable(monkeypatch, tmp_path)
 def test_auth_config_503_on_store_outage(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     import adpilot.users as users
-    monkeypatch.setattr(users, "count_users", _raise)
+    monkeypatch.setattr(users, "bootstrap_state", _raise)
     r = c.get("/auth/config")
     assert r.status_code == 503
     assert r.json().get("store_unavailable") is True

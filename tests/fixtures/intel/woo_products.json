@@ -1,0 +1,5 @@
+[{"id":1,"name":"Monstera Deliciosa","permalink":"https://casaverde.test/product/monstera/",
+  "prices":{"price":"3499","regular_price":"3999","currency_code":"RON","currency_minor_unit":2},
+  "images":[{"src":"https://casaverde.test/wp-content/uploads/monstera.jpg"}],
+  "average_rating":"4.50","review_count":18,"is_in_stock":true,"short_description":"<p>Easy care.</p>"},
+ {"id":2,"name":"Elsewhere","permalink":"https://other.test/product/x/","prices":{"price":"100","currency_code":"RON","currency_minor_unit":2}}]

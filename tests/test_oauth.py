@@ -8,24 +8,30 @@ from fastapi.testclient import TestClient
 def _client(monkeypatch, tmp_path):
     monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("ADPILOT_ALLOWED_ORIGINS", "adpilot.daniel-dobos.workers.dev")
+    monkeypatch.delenv("META_APP_ID", raising=False)
+    monkeypatch.delenv("META_APP_SECRET", raising=False)
     import adpilot.config as cfg
 
     cfg._settings = cfg.Settings()
-    from adpilot import accounts
+    from adpilot import accounts, users
     from adpilot.publish import connections
 
+    users.invalidate()
     accounts.invalidate()
     connections.invalidate()
     from adpilot.api.app import app
 
-    return TestClient(app)
+    c = TestClient(app)
+    # the Meta app config is platform-admin only: the first sign-up is the platform admin
+    assert c.post("/auth/signup", json={"email": "admin@x.com", "password": "password1"}).status_code == 200
+    return c
 
 
 def test_config_secret_write_only(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     r = c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
     body = r.json()
-    assert body["configured"] is True and body["app_id"] == "123"
+    assert body["configured"] is True and body["app_id"] == "123" and body["source"] == "store"
     assert "app_secret" not in body
     g = c.get("/connections/facebook/config").json()
     assert g["configured"] is True and g["app_id"] == "123" and "app_secret" not in g
@@ -89,7 +95,40 @@ def test_callback_success_redirects_connected(monkeypatch, tmp_path):
     c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
     from adpilot.publish import oauth
 
-    st = oauth.new_state()
-    monkeypatch.setattr(oauth, "exchange_and_connect", lambda code, redir: {"facebook": {"page_id": "P"}})
+    st = oauth.new_state(user_id=c.get("/auth/me").json()["id"])   # bound to this user
+    monkeypatch.setattr(oauth, "exchange_and_connect", lambda code, redir, account_id=None: {"facebook": {"page_id": "P"}})
     r = c.get(f"/connections/facebook/callback?code=CODE&state={st}", follow_redirects=False)
     assert r.status_code == 303 and "fb=connected" in r.headers["location"]
+
+
+def test_callback_rejects_state_minted_for_another_user(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    from adpilot.publish import oauth
+
+    st = oauth.new_state(user_id="someone-else")              # same account, other user
+    monkeypatch.setattr(oauth, "exchange_and_connect", lambda *a, **k: {})
+    r = c.get(f"/connections/facebook/callback?code=CODE&state={st}", follow_redirects=False)
+    assert "fb=badstate" in r.headers["location"]
+
+
+def test_env_meta_app_takes_precedence(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
+    monkeypatch.setenv("META_APP_ID", "999")
+    monkeypatch.setenv("META_APP_SECRET", "envsecret")
+    g = c.get("/connections/facebook/config").json()
+    assert g == {"configured": True, "app_id": "999", "source": "env"}
+    url = c.get("/connections/facebook/oauth/start").json()["url"]
+    assert "client_id=999" in url
+    # customers only learn whether one-click login is available
+    assert c.get("/connections").json()["facebook_oauth"] == {"configured": True}
+
+
+def test_customer_cannot_touch_meta_app(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    from adpilot.api.app import app
+
+    cust = TestClient(app)
+    assert cust.post("/auth/signup", json={"email": "c@x.com", "password": "password1"}).status_code == 200
+    assert cust.post("/connections/facebook/config", json={"app_id": "1", "app_secret": "x"}).status_code == 403
+    assert cust.get("/connections/facebook/config").status_code == 403

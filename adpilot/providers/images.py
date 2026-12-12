@@ -36,6 +36,59 @@ def estimate_image_cost(provider_name: str, quality: str = "medium") -> float:
     return row.get(quality, row.get("medium", 0.0))
 
 
+# Credit tier (entitlements: standard 1, premium 3, 4K 5 credits) -> provider quality.
+# The quality is SENT to the provider and the cost is booked at the same quality.
+QUALITY_FOR_TIER = {"standard": "medium", "premium": "high", "4k": "high"}
+
+# Aspect ratios Gemini image models accept (imageConfig.aspectRatio).
+GEMINI_ASPECTS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]
+# Aspects a master background may be requested at (w, h ratios).
+COMMON_ASPECTS = [(1, 1), (4, 5), (2, 3), (9, 16), (191, 100), (16, 9), (3, 4), (4, 3), (3, 2)]
+
+
+def _ratio(a: str) -> float:
+    w, h = a.split(":")
+    return float(w) / float(h)
+
+
+def nearest_gemini_aspect(width: int, height: int) -> str:
+    import math
+
+    r = width / height if height else 1.0
+    return min(GEMINI_ASPECTS, key=lambda a: abs(math.log(_ratio(a) / r)))
+
+
+def _rejected_request(err: Exception) -> bool:
+    """True when the provider rejected the request's parameters (HTTP 400/422), the
+    only case where retrying with fewer parameters can help (see base._raise_with_body)."""
+    return str(err).startswith(("HTTP 400 ", "HTTP 422 "))
+
+
+def generate_with(provider, prompt: str, width: int, height: int, quality: str = "medium") -> Optional[bytes]:
+    """Call ``provider.generate`` with the quality when it accepts one (third-party or
+    test providers may implement the older 3-argument signature)."""
+    import inspect
+
+    try:
+        params = inspect.signature(provider.generate).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if "quality" in params or any(p.kind == p.VAR_KEYWORD for p in params.values()):
+        return provider.generate(prompt, width, height, quality=quality)
+    return provider.generate(prompt, width, height)
+
+
+def candidate_sizes(provider) -> list[tuple[int, int]]:
+    """Native (w, h) the provider can return, for choosing a master background aspect."""
+    fn = getattr(provider, "candidate_sizes", None)
+    if callable(fn):
+        try:
+            return list(fn())
+        except Exception:
+            pass
+    return [(1024, 1024), (1024, 1536), (1536, 1024)]
+
+
 def _key(settings: Settings, *names: str) -> str:
     """Resolve an API key from the Convex settings store first, then env."""
     try:
@@ -56,13 +109,13 @@ def _key(settings: Settings, *names: str) -> str:
 class ImageProvider(Protocol):
     name: str
 
-    def generate(self, prompt: str, width: int, height: int) -> Optional[bytes]: ...
+    def generate(self, prompt: str, width: int, height: int, quality: str = "medium") -> Optional[bytes]: ...
 
 
 class NullImageProvider:
     name = "none"
 
-    def generate(self, prompt: str, width: int, height: int) -> Optional[bytes]:
+    def generate(self, prompt: str, width: int, height: int, quality: str = "medium") -> Optional[bytes]:
         return None
 
 
@@ -70,19 +123,46 @@ class OpenAIImageProvider:
     name = "openai"
     _SIZES = {"square": "1024x1024", "portrait": "1024x1536", "landscape": "1536x1024"}
 
+    # Models that accept any WIDTHxHEIGHT (multiples of 16, aspect 1:3..3:1).
+    _FREE_SIZE = ("gpt-image-2", "gpt-image-2-2026-04-21")
+    _FREE_SIZE_PREFIX = ("gpt-image-2.5", "gpt-image-2.6")    # Sunburst / Flare: WxH, 1:3..3:1
+    _PIXELS = 1536 * 1024                          # keep cost/latency of the standard sizes
+
     def __init__(self, settings: Settings):
         self.model = settings.openai_image_model      # gpt-image-2
         self.key = _key(settings, "OPENAI_API_KEY")
         if not self.key:
             raise RuntimeError("OPENAI_API_KEY is not set")
+        self.last: dict = {}
+
+    def free_size(self) -> bool:
+        m = (self.model or "").lower()
+        return m in self._FREE_SIZE or m.startswith(self._FREE_SIZE_PREFIX)
+
+    def candidate_sizes(self) -> list[tuple[int, int]]:
+        if self.free_size():
+            return [(w * 100, h * 100) for w, h in COMMON_ASPECTS]
+        return [(1024, 1024), (1024, 1536), (1536, 1024)]
 
     def _size_for(self, width: int, height: int) -> str:
+        import math
+
         ratio = width / height if height else 1.0
+        if self.free_size():
+            ratio = max(1 / 3, min(3.0, ratio))
+            w = math.sqrt(self._PIXELS * ratio)
+            h = w / ratio
+            w16, h16 = max(256, int(round(w / 16)) * 16), max(256, int(round(h / 16)) * 16)
+            return f"{min(2560, w16)}x{min(2560, h16)}"
         if ratio > 1.2:
             return self._SIZES["landscape"]
         if ratio < 0.85:
             return self._SIZES["portrait"]
         return self._SIZES["square"]
+
+    def _std_size(self, width: int, height: int) -> str:
+        ratio = width / height if height else 1.0
+        return self._SIZES["landscape" if ratio > 1.2 else "portrait" if ratio < 0.85 else "square"]
 
     def _extract(self, data: dict) -> Optional[bytes]:
         d0 = (data.get("data") or [{}])[0]
@@ -99,21 +179,28 @@ class OpenAIImageProvider:
                 return None
         return None
 
-    def generate(self, prompt: str, width: int, height: int) -> Optional[bytes]:
+    def generate(self, prompt: str, width: int, height: int, quality: str = "medium") -> Optional[bytes]:
         headers = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
         url = "https://api.openai.com/v1/images/generations"
         size = self._size_for(width, height)
+        quality = quality if quality in ("low", "medium", "high") else "medium"
+        std = self._size_for(width, height) if not self.free_size() else self._std_size(width, height)
         variants = [
-            {"model": self.model, "prompt": prompt, "size": size, "n": 1},
-            {"model": self.model, "prompt": prompt, "size": size},
-            {"model": self.model, "prompt": prompt},
+            {"model": self.model, "prompt": prompt, "size": size, "quality": quality, "n": 1},
+            {"model": self.model, "prompt": prompt, "size": std, "quality": quality},
+            {"model": self.model, "prompt": prompt, "size": std},
         ]
         last_err: Optional[Exception] = None
         for payload in variants:
             try:
-                return self._extract(_http_post(url, headers, payload, timeout=120))
+                out = self._extract(_http_post(url, headers, payload, timeout=120))
+                self.last = {"model": self.model, "size": payload.get("size"),
+                             "quality": payload.get("quality", "auto")}
+                return out
             except Exception as e:
                 last_err = e
+                if not _rejected_request(e):     # timeout / 5xx / 429: no paid retry
+                    break
         if last_err:
             raise last_err
         return None
@@ -131,6 +218,10 @@ class GoogleImageProvider:
         self.key = _key(settings, "GEMINI_API_KEY", "GOOGLE_API_KEY")
         if not self.key:
             raise RuntimeError("GEMINI_API_KEY is not set")
+        self.last: dict = {}
+
+    def candidate_sizes(self) -> list[tuple[int, int]]:
+        return [(int(_ratio(a) * 1000), 1000) for a in GEMINI_ASPECTS]
 
     def _extract(self, data: dict) -> Optional[bytes]:
         for cand in data.get("candidates", []) or []:
@@ -140,14 +231,28 @@ class GoogleImageProvider:
                     return base64.b64decode(inline["data"])
         return None
 
-    def generate(self, prompt: str, width: int, height: int) -> Optional[bytes]:
+    def generate(self, prompt: str, width: int, height: int, quality: str = "medium") -> Optional[bytes]:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
         headers = {"x-goog-api-key": self.key, "Content-Type": "application/json"}
+        aspect = nearest_gemini_aspect(width, height)
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"responseModalities": ["IMAGE"]},
+            "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": aspect}},
         }
-        return self._extract(_http_post(url, headers, payload, timeout=120))
+        try:
+            out = self._extract(_http_post(url, headers, payload, timeout=120))
+            self.last = {"model": self.model, "aspect": aspect, "quality": quality}
+            return out
+        except Exception as e:
+            # an older model may reject imageConfig (HTTP 400): retry once without it
+            # (square). Timeouts, rate limits and server errors are not retried here —
+            # the caller fails over to the next provider.
+            if not _rejected_request(e):
+                raise
+            payload["generationConfig"] = {"responseModalities": ["IMAGE"]}
+            out = self._extract(_http_post(url, headers, payload, timeout=120))
+            self.last = {"model": self.model, "aspect": "1:1", "quality": quality}
+            return out
 
 
 # Order of preference for the failover chain.
