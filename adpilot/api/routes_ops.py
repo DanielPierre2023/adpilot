@@ -29,7 +29,9 @@ Signed in:
                                    while MFA is enforced).
 * ``GET|POST /account/invites``, ``DELETE /account/invites/{id}`` — team invites
   (owner / ``members.manage``).
-* ``GET  /account/export``         owner: ZIP of the workspace's data and media.
+* ``POST /account/export``         owner: prepare a ZIP of the workspace's data and media
+                                   in the background (202 + job); 3 an hour.
+* ``GET  /account/export/{id}``    owner: download the prepared ZIP (24 h).
 * ``DELETE /account``              owner: ``{"password", "confirm": "DELETE", "code"?}``
                                    erases the workspace (GDPR art. 17).
 * ``GET  /admin/api/ops/metrics``  platform admin: counters per day + this instance.
@@ -314,21 +316,45 @@ def invite_accept(request: Request, response: Response, body: dict = Body(...), 
 # --------------------------------------------------------------------------- #
 # GDPR
 # --------------------------------------------------------------------------- #
-@router.get("/account/export")
-def account_export(user=Depends(require_role("owner")), aid: str = Depends(current_account_id)):
+@router.post("/account/export", status_code=202)
+def account_export_start(user=Depends(require_role("owner")), aid: str = Depends(current_account_id)):
+    """Prepare a workspace export in the background. Returns the export id and the job
+    to poll (``GET /jobs/{job_id}``); when the job succeeds its result carries the
+    ``downloadUrl``. Owners only, 3 exports an hour."""
     from .. import gdpr, ratelimit
 
     _real_user(user)
     if not ratelimit.allow(f"export:{aid}", 3, 3600):
         raise HTTPException(429, "you can export 3 times an hour — try again later")
     try:
-        blob = gdpr.export_zip(aid)
+        rec = gdpr.start_export(aid)
     except gdpr.GdprError as e:
         raise HTTPException(e.status_code, e.detail)
     metrics.incr("gdpr_export")
-    name = f"adpilot-export-{time.strftime('%Y%m%d')}.zip"
-    return Response(blob, media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+    out = gdpr.public_export(rec)
+    out["statusUrl"] = f"/jobs/{rec['jobId']}"
+    return out
+
+
+@router.get("/account/export/{export_id}")
+@router.head("/account/export/{export_id}", include_in_schema=False)
+def account_export_download(export_id: str, user=Depends(require_role("owner")),
+                            aid: str = Depends(current_account_id)):
+    """The prepared ZIP (owner of that workspace only). 404 unknown / another
+    workspace's export, 409 still being prepared, 410 expired. HEAD lets the studio
+    confirm the file is there before it starts a browser download, so an error is
+    never saved to disk as a file."""
+    from fastapi.responses import FileResponse
+
+    from .. import gdpr
+
+    _real_user(user)
+    try:
+        path, name = gdpr.export_file(aid, export_id)
+    except gdpr.GdprError as e:
+        raise HTTPException(e.status_code, e.detail)
+    return FileResponse(str(path), media_type="application/zip", filename=name,
+                        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.delete("/account")

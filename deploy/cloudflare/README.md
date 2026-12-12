@@ -13,7 +13,14 @@ allow-list `CONTAINER_ENV_KEYS` in `worker/index.ts`, so anything you set with
 handed to the container when it starts. Names not on the list are never copied.
 
 A running container keeps the env it was started with. **After adding or rotating a
-secret, run `npx wrangler deploy`** so new container instances start with it.
+secret, run `npx wrangler deploy`** (or press **Deploy** in the dashboard) so new
+container instances start with it.
+
+Keys are **environment-only**: the admin console no longer accepts pasted keys
+(`POST /settings`, `POST /connections/facebook/config` → 410) and the settings store is
+ignored for every name in `adpilot/secrets.py::ENV_ONLY`. The dashboard-only walkthrough
+for every key — Cloudflare, the single Convex value, the Meta app and the Meta Ad
+Library token — is [`docs/OPERATOR_KEYS.md`](../../docs/OPERATOR_KEYS.md).
 
 The Worker also sets `X-Forwarded-Proto` / `X-Forwarded-Host` from the public URL, so
 the app marks the session cookie `Secure` and sends HSTS. `ADPILOT_ENV` defaults to

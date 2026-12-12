@@ -60,14 +60,35 @@ def app(monkeypatch, tmp_path):
     return _fresh(monkeypatch, tmp_path)
 
 
+def _export(client) -> dict:
+    """Start an export, run the queue, return the finished job record."""
+    from adpilot import jobs
+
+    r = client.post("/account/export")
+    assert r.status_code == 202, r.text
+    st = r.json()
+    assert st["status"] == "queued" and st["downloadUrl"] is None and st["statusUrl"].startswith("/jobs/")
+    assert jobs.run_pending(limit=5)["ran"] >= 1
+    j = client.get(st["statusUrl"]).json()
+    return j
+
+
 def test_export_zip_contains_data_and_media_but_no_secrets(app):
     _admin, _ = _tenant(app, "admin@x.com")
     owner, aid = _tenant(app, "o@acme.com")
     mid = _seed(aid)
-    r = owner.get("/account/export")
+    j = _export(owner)
+    assert j["status"] == "succeeded", j
+    res = j["result"]
+    assert res["files"] == 1 and res["truncated"] is False and res["downloadUrl"].startswith("/account/export/x")
+    h = owner.head(res["downloadUrl"])
+    assert h.status_code == 200 and h.headers["content-type"] == "application/zip" and h.content == b""
+    r = owner.get(res["downloadUrl"])
     assert r.status_code == 200, r.text
     assert r.headers["content-type"] == "application/zip"
     assert "no-store" in r.headers["cache-control"]
+    assert r.headers["content-disposition"].startswith('attachment; filename="adpilot-export-')
+    assert r.headers["x-content-type-options"] == "nosniff"
     z = zipfile.ZipFile(io.BytesIO(r.content))
     names = set(z.namelist())
     assert {"data.json", "README.txt", f"media/{mid}.png"} <= names
@@ -85,15 +106,72 @@ def test_export_zip_contains_data_and_media_but_no_secrets(app):
     assert data["records"]["connections"][0]["accessToken"] == "[withheld]"
     assert data["records"]["creative_docs"][0]["apiKey"] == "[encrypted, withheld]"
     assert "password" not in data["users"][0]
+    # the export is not visible to another workspace, and never served before it is ready
+    other, _oid = _tenant(app, "o@globex.com")
+    assert other.get(res["downloadUrl"]).status_code == 404
+    assert owner.get("/account/export/x" + "0" * 24).status_code == 404
+    assert owner.get("/account/export/../etc/passwd").status_code in (404, 422)
 
 
 def test_export_is_owner_only_and_rate_limited(app):
     _tenant(app, "admin@x.com")
     owner, aid = _tenant(app, "o@acme.com")
-    assert TestClient(app).get("/account/export").status_code == 401
+    assert TestClient(app).post("/account/export").status_code == 401
+    assert TestClient(app).get("/account/export/x" + "a" * 24).status_code == 401
     for _ in range(3):
-        assert owner.get("/account/export").status_code == 200
-    assert owner.get("/account/export").status_code == 429
+        assert owner.post("/account/export").status_code == 202
+    assert owner.post("/account/export").status_code == 429
+
+
+def test_export_not_ready_expired_and_purged(app, monkeypatch):
+    from adpilot import gdpr
+
+    _tenant(app, "admin@x.com")
+    owner, aid = _tenant(app, "o@acme.com")
+    _seed(aid)
+    st = owner.post("/account/export").json()
+    assert owner.get(st["downloadUrl"] or f"/account/export/{st['id']}").status_code == 409   # queued, not ready
+    j = _export(owner)                                                   # runs both queued exports
+    url = j["result"]["downloadUrl"]
+    assert owner.get(url).status_code == 200
+    # the spool file disappears (another container instance served the download): it is
+    # restored from durable storage when the store has one, otherwise reported gone
+    path = gdpr._spool() / (url.rsplit("/", 1)[1] + ".zip")
+    path.unlink()
+    rec = gdpr.get_export(aid, url.rsplit("/", 1)[1])
+    expect = 200 if rec.get("storageId") else 410
+    assert owner.get(url).status_code == expect
+    # past its day the export is gone and the purge removes the record
+    monkeypatch.setattr(gdpr.time, "time", lambda: rec["createdAt"] + gdpr.EXPORT_TTL_S + 5)
+    assert owner.get(url).status_code == 410
+    assert gdpr.purge_exports() >= 1
+    assert owner.get(url).status_code == 404
+
+
+def test_house_workspace_can_export_but_not_erase(app):
+    from adpilot import gdpr
+
+    from adpilot.store.records import HOUSE
+
+    admin, _ = _tenant(app, "admin@x.com")           # the first signup is the operator's (house) workspace
+    j = _export(admin)
+    assert j["status"] == "succeeded"
+    r = admin.get(j["result"]["downloadUrl"])
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    data = json.loads(zipfile.ZipFile(io.BytesIO(r.content)).read("data.json"))
+    assert data["workspace"]["id"] == HOUSE
+    with pytest.raises(gdpr.GdprError):
+        gdpr.erase_account(HOUSE)
+
+
+def test_export_zip_helper_still_builds_in_memory(app):
+    from adpilot import gdpr
+
+    _tenant(app, "admin@x.com")
+    _owner, aid = _tenant(app, "o@acme.com")
+    mid = _seed(aid)
+    z = zipfile.ZipFile(io.BytesIO(gdpr.export_zip(aid)))
+    assert f"media/{mid}.png" in z.namelist()
 
 
 def test_erase_removes_only_that_tenant(app):

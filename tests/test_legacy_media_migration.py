@@ -110,7 +110,7 @@ def test_migration_claims_reports_and_turns_legacy_serving_off(env):
     # the stored reference now goes through the owner check
     assert acme.get(f"/gallery/{ids['img_a']}.png").status_code == 200
     assert globex.get(f"/gallery/{ids['img_a']}.png").status_code == 404
-    assert acme.get("/account/export").status_code == 200
+    assert acme.post("/account/export").status_code == 202
     rz = anon.get("/ops/readyz", headers=hdr).json()["legacy_media"]
     assert rz["remaining"] == 1 and rz["serving"] is True                 # one left: still served
     assert globex.get(f"/gallery/{ids['orphan']}.png").status_code == 200

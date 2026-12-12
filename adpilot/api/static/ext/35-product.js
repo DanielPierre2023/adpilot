@@ -164,6 +164,18 @@
 
   var S = { root: null, file: null, dataUrl: '', imageId: '', uploadedFrom: '' };
 
+  function uploadIcon() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.6'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+    ['M12 16V5', 'M7.5 9.5 12 5l4.5 4.5', 'M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2'].forEach(function (d) {
+      var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.appendChild(p);
+    });
+    return svg;
+  }
+
   function readFile(file) {
     return new Promise(function (resolve, reject) {
       if (!file) { reject(new Error(T('px.needPhoto'))); return; }
@@ -231,14 +243,26 @@
     var input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
     var preview = h('img', { alt: '' }); preview.style.display = 'none';
     var hint = h('div', { cls: 'px-sub', text: T('px.pick') });
-    var drop = h('label', { cls: 'px-drop', tabindex: 0 }, [preview, hint, input]);
-    input.addEventListener('change', async function () {
-      var f = input.files && input.files[0];
+    var icon = uploadIcon();
+    var drop = h('label', { cls: 'px-drop', tabindex: 0 }, [preview, icon, hint, input]);
+    async function take(f) {
       try {
         S.dataUrl = await readFile(f); S.file = f; S.imageId = ''; S.uploadedFrom = '';
-        preview.src = S.dataUrl; preview.style.display = 'block'; hint.textContent = T('px.replace');
+        preview.src = S.dataUrl; preview.style.display = 'block'; icon.style.display = 'none'; hint.textContent = T('px.replace');
       } catch (e) { AP.toast(e.message || T('px.badFile'), true); input.value = ''; }
+    }
+    input.addEventListener('change', function () { take(input.files && input.files[0]); });
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
     });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+    });
+    drop.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) take(f);
+    });
+    drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
     // options
     var brand = select([{ id: '', label: T('px.noBrand') }].concat(brands.map(function (b) { return { id: b.slug, label: b.name || b.slug }; })), brands[0] ? brands[0].slug : '');
     var chips = h('div', { cls: 'px-chips' });

@@ -1,6 +1,7 @@
 """One-click Facebook / Instagram connect (Meta OAuth).
 
-The platform's Meta app (META_APP_ID / META_APP_SECRET env, or an admin-stored fallback).
+The platform's Meta app comes from the environment only (META_APP_ID / META_APP_SECRET,
+set as Cloudflare secrets).
 The user then clicks "Connect with Facebook", authorises on Facebook, and AdPilot
 exchanges the returned code for a long-lived **Page access token + Page id** and stores
 it as a connection — exactly what ``publishers.py`` posts with. If the Page has a linked
@@ -36,45 +37,35 @@ def _store():
 # -- app config (the platform's Meta app) ---------------------------------- #
 # The Meta app belongs to the PLATFORM, not to a customer: META_APP_ID / META_APP_SECRET
 # from the environment are authoritative. A value stored via the platform-admin-only
-# /connections/facebook/config route is a fallback for deployments without the env vars.
+# (kept so public_config can report that an old pasted config is now ignored).
 _SECRET_AAD = "__platform__:meta_app_secret"
 
 
 def get_config() -> dict:
+    """The platform Meta app from the environment (the Cloudflare secrets META_APP_ID /
+    META_APP_SECRET). Nothing is read from the settings store any more: a value an older
+    build saved there is ignored (keys live in Cloudflare only)."""
     import os
 
     env_id = (os.environ.get("META_APP_ID") or "").strip()
     env_secret = (os.environ.get("META_APP_SECRET") or "").strip()
     if env_id and env_secret:
         return {"app_id": env_id, "app_secret": env_secret, "source": "env"}
-    from .. import crypto
-
-    s = _store()
-    stored = s.get_setting(_APP_SECRET_KEY) or ""
-    try:
-        secret = crypto.reveal(stored, _SECRET_AAD) or ""   # legacy plaintext passes through
-    except crypto.CryptoError:
-        secret = ""
-    return {"app_id": (s.get_setting(_APP_ID_KEY) or ""), "app_secret": secret, "source": "store"}
-
-
-def set_config(app_id: Optional[str], app_secret: Optional[str]) -> dict:
-    """Store the fallback Meta app config. The App Secret is sealed (AES-256-GCM)."""
-    from .. import crypto
-
-    s = _store()
-    if app_id is not None:
-        s.set_setting(_APP_ID_KEY, (app_id or "").strip())
-    if app_secret:  # only overwrite the secret when a new one is actually provided
-        s.set_setting(_APP_SECRET_KEY, crypto.seal(app_secret.strip(), _SECRET_AAD))
-    return public_config()
+    return {"app_id": "", "app_secret": "", "source": "none"}
 
 
 def public_config() -> dict:
     """Safe view (platform admin) — the App Secret is never included."""
     cfg = get_config()
-    return {"configured": bool(cfg["app_id"] and cfg["app_secret"]),
-            "app_id": cfg["app_id"] or None, "source": cfg["source"]}
+    out = {"configured": bool(cfg["app_id"] and cfg["app_secret"]),
+           "app_id": cfg["app_id"] or None, "source": cfg["source"]}
+    try:                                     # tell the operator an old pasted config is being ignored
+        s = _store()
+        if s.get_setting(_APP_ID_KEY) or s.get_setting(_APP_SECRET_KEY):
+            out["legacy_stored_ignored"] = True
+    except Exception:
+        pass
+    return out
 
 
 # -- CSRF state ------------------------------------------------------------- #

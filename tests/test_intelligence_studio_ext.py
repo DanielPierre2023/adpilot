@@ -31,6 +31,9 @@ def client(monkeypatch, tmp_path):
 def test_assets_are_served_and_bundled(client):
     css = client.get("/static/ext/60-intelligence.css")
     assert css.status_code == 200 and css.headers["content-type"].startswith("text/css")
+    # tone sliders: teal accent, a centre tick, a compact width and a value line per row
+    assert ".ip-tone input[type=range]" in css.text and "accent-color:var(--accent)" in css.text
+    assert ".ip-tones{max-width:560px}" in css.text and ".ip-tone .ip-tone-v" in css.text
     js = client.get("/static/ext/60-intelligence.js")
     assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
     bundle = client.get("/app/extensions.js").text

@@ -27,20 +27,43 @@ def _client(monkeypatch, tmp_path):
     return c
 
 
-def test_config_secret_write_only(monkeypatch, tmp_path):
+def _meta_app(monkeypatch, app_id="123", secret="shh"):
+    """The Meta app is configured with Cloudflare secrets, i.e. the environment."""
+    monkeypatch.setenv("META_APP_ID", app_id)
+    monkeypatch.setenv("META_APP_SECRET", secret)
+
+
+def test_config_is_env_only_and_the_secret_never_leaves_the_server(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    r = c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
-    body = r.json()
-    assert body["configured"] is True and body["app_id"] == "123" and body["source"] == "store"
-    assert "app_secret" not in body
     g = c.get("/connections/facebook/config").json()
-    assert g["configured"] is True and g["app_id"] == "123" and "app_secret" not in g
+    assert g["configured"] is False and g["source"] == "none" and "legacy_stored_ignored" not in g
+    # pasting an app id/secret into the console is retired: keys live in Cloudflare only
+    r = c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
+    assert r.status_code == 410 and "META_APP_SECRET" in r.json()["detail"] and "shh" not in r.text
+    assert c.get("/connections/facebook/config").json()["configured"] is False
+    _meta_app(monkeypatch)
+    g = c.get("/connections/facebook/config").json()
+    assert g["configured"] is True and g["app_id"] == "123" and g["source"] == "env"
+    assert "app_secret" not in g and "shh" not in c.get("/connections/facebook/config").text
+
+
+def test_a_legacy_stored_meta_app_is_ignored_but_reported(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    from adpilot.publish import oauth
+    from adpilot.store import get_store
+
+    get_store().set_setting(oauth._APP_ID_KEY, "old")
+    get_store().set_setting(oauth._APP_SECRET_KEY, "old-secret")
+    assert oauth.get_config() == {"app_id": "", "app_secret": "", "source": "none"}
+    g = c.get("/connections/facebook/config").json()
+    assert g["configured"] is False and g["legacy_stored_ignored"] is True
+    assert c.get("/connections/facebook/oauth/start").status_code == 400
 
 
 def test_oauth_start_requires_config_then_builds_url(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     assert c.get("/connections/facebook/oauth/start").status_code == 400  # not configured yet
-    c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
+    _meta_app(monkeypatch)
     r = c.get("/connections/facebook/oauth/start")
     assert r.status_code == 200
     url = r.json()["url"]
@@ -61,7 +84,7 @@ def test_state_is_single_use(monkeypatch, tmp_path):
 
 def test_exchange_and_connect_stores_page_and_ig(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
+    _meta_app(monkeypatch)
     from adpilot.publish import connections as conn
     from adpilot.publish import oauth
 
@@ -92,7 +115,7 @@ def test_callback_bad_state_redirects(monkeypatch, tmp_path):
 
 def test_callback_success_redirects_connected(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
+    _meta_app(monkeypatch)
     from adpilot.publish import oauth
 
     st = oauth.new_state(user_id=c.get("/auth/me").json()["id"])   # bound to this user
@@ -111,9 +134,8 @@ def test_callback_rejects_state_minted_for_another_user(monkeypatch, tmp_path):
     assert "fb=badstate" in r.headers["location"]
 
 
-def test_env_meta_app_takes_precedence(monkeypatch, tmp_path):
+def test_env_meta_app_is_what_customers_and_oauth_see(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    c.post("/connections/facebook/config", json={"app_id": "123", "app_secret": "shh"})
     monkeypatch.setenv("META_APP_ID", "999")
     monkeypatch.setenv("META_APP_SECRET", "envsecret")
     g = c.get("/connections/facebook/config").json()

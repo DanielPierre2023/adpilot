@@ -352,7 +352,9 @@ Test status: **125 passing** (incl. the image-gallery persistence + traversal-gu
 - **Auth crypto** — PBKDF2‑HMAC‑SHA256, 210k iters, random per‑user salt, constant‑time compares;
   HS256 tokens whose verifier requires header `alg`=HS256 / `typ`=JWT (no `none`/alg‑confusion), with
   `iss`/`aud`/`exp` checks and the current role re‑read from the store each request.
-- **Secret handling** — `/settings` (platform admin only) returns only masked values for known keys (never a raw dump);
+- **Secret handling** — keys are environment-only (`adpilot/secrets.py::ENV_ONLY`; Cloudflare secrets → container env):
+  the admin console cannot store them (`POST /settings`, `POST /connections/facebook/config` → 410) and a value an old
+  build left in the settings store is ignored and only *listed* by `/settings`, which reports set/not-set, never values;
   `/diag` and `/providers` leak nothing; LLM/provider errors include provider+model but never the key;
   per‑request BYO‑key override is a `contextvar` (no cross‑request bleed).
 - **No dangerous execution** — no `eval`/`exec`/`os.system`/`pickle`; `yaml.safe_load` only;

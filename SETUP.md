@@ -55,9 +55,12 @@ deploys itself.
 In the **Cloudflare dashboard** → **Workers & Pages** → open **adpilot** →
 **Settings** → **Variables and Secrets** → add:
 
-- Secrets (click "Encrypt"): `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
+- Secrets (Type **Secret**): `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
   `OPENROUTER_API_KEY` (add whichever you have — the engine uses them in order and
-  switches automatically when one runs out).
+  switches automatically when one runs out). This is the **only** place keys live: the
+  admin console does not accept them. Every other key (WaveSpeed video, the Meta app,
+  the Meta Ad Library token, Stripe) is listed step by step in
+  [`docs/OPERATOR_KEYS.md`](docs/OPERATOR_KEYS.md).
 - Plain variables: `ADPILOT_LLM_CHAIN` = `anthropic,openai,gemini,openrouter`,
   `CONVEX_URL` = your Convex URL (Convex dashboard → Settings; looks like
   `https://valuable-mallard-288.convex.cloud`), and `ADPILOT_STORE` = `convex`.

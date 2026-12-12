@@ -1,10 +1,13 @@
 """A radar scan for one brand: gather competitor ads, classify, store, compare."""
 from __future__ import annotations
 
+import logging
 import time
 from typing import Iterable, Optional
 
 from . import ad_library, angles, sites
+
+_log = logging.getLogger("adpilot.radar")
 
 SCANS = "radar_scans"
 MAX_SITES = 5
@@ -51,7 +54,9 @@ def collect(memory, *, countries: Iterable[str], extra_terms: str = "", include_
                 if e.status in (400, 429, 503) or e.code == 190:
                     break
     elif not ad_library.configured():
-        errors.append("Meta Ad Library is not configured (owner: set ADPILOT_META_AD_LIBRARY_TOKEN)")
+        # a platform state, not a fault of this scan: the studio shows its own banner from
+        # the ``ad_library`` flag; the variable name belongs in the operator log only
+        _log.info("radar: Meta Ad Library scan skipped — %s is not set on this platform", ad_library.TOKEN_ENV)
     if include_sites:
         for c in [c for c in comps if c.domain][:MAX_SITES]:
             try:
@@ -66,7 +71,7 @@ def collect(memory, *, countries: Iterable[str], extra_terms: str = "", include_
         if a.get("id") and a["id"] not in seen:
             seen.add(a["id"])
             uniq.append(a)
-    return {"ads": uniq[:max_ads + MAX_SITES], "errors": errors[:10]}
+    return {"ads": uniq[:max_ads + MAX_SITES], "errors": errors[:10], "ad_library": ad_library.configured()}
 
 
 def scan(account_id: Optional[str], brand: str, memory, *, countries: Iterable[str], router=None,

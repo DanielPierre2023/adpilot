@@ -213,6 +213,24 @@ def test_shield_routes(app_env):
     assert a.get("/shield/provenance/..%2F..%2Fetc").status_code == 404
 
 
+def test_radar_scan_without_the_platform_token_never_tells_owners_to_set_it(app_env, monkeypatch):
+    """The Ad Library token is the operator's. An owner who scans without it gets the
+    ``ad_library: false`` flag (the studio's banner), no error line and no variable name."""
+    _, a, _b, _ = app_env
+    from adpilot.radar import ad_library as al, sites
+
+    monkeypatch.delenv(al.TOKEN_ENV, raising=False)
+    monkeypatch.setattr(sites, "safe_scan", lambda domain, name="": None)
+    a.put("/memory/acme", json={"competitors": [{"name": "Rival", "page_id": "42", "domain": "rival.example"}]})
+    r = a.post("/radar/acme/scan", json={"countries": ["DE"]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["ad_library"] is False and body["scan"]["errors"] == []
+    assert "ADPILOT_" not in r.text and "not configured" not in r.text
+    got = a.get("/radar/acme")
+    assert got.json()["ad_library"] is False and "ADPILOT_" not in got.text
+
+
 def test_radar_routes(app_env, monkeypatch):
     _, a, b, _ = app_env
     from adpilot.radar import ad_library as al

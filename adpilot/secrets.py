@@ -4,14 +4,18 @@ This is what lets you paste API keys in the admin UI instead of redeploying with
 new environment variables. Any provider (LLM copy, images, video, screenshots,
 storage) resolves its key through :func:`get_secret`, which checks:
 
-    1. the settings store (Convex / JSON) — keys saved from the admin panel
-    2. the process environment — keys set as container secrets / .env
+    1. a per-request override (a workspace's own key, set by the request handler)
+    2. the process environment — Cloudflare Worker secrets copied into the container
 
-Stored settings are cached briefly so a burst of provider calls doesn't hammer
-the database. Call :func:`invalidate_secrets_cache` right after saving settings.
+Provider keys and app secrets (:data:`ENV_ONLY`) are **environment-only**: they are
+set in the Cloudflare dashboard (Variables and Secrets) or Convex, never pasted into
+the admin console, and a value that an older build stored in the settings store is
+ignored. Plain settings (the usage cap, bootstrap markers) still come from the store,
+cached briefly so a burst of reads doesn't hammer the database; call
+:func:`invalidate_secrets_cache` right after saving one.
 
-Keys are never logged and never returned to the browser in full (see the
-``/settings`` endpoint, which masks them).
+Keys are never logged and never returned to the browser in full (``/settings`` only
+says whether a key is set).
 """
 from __future__ import annotations
 
@@ -22,6 +26,17 @@ from typing import Optional
 
 _TTL = 20.0  # seconds
 _cache: dict = {"at": 0.0, "data": {}}
+
+# Names that are read from the environment only (docs/OPERATOR_KEYS.md): a value stored
+# in the settings store under one of these names is ignored.
+ENV_ONLY = frozenset({
+    "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY",
+    "WAVESPEED_API_KEY", "FAL_KEY", "FAL_API_KEY", "IDEOGRAM_API_KEY", "RECRAFT_API_KEY", "ELEVENLABS_API_KEY",
+    "RUNWAYML_API_SECRET", "RUNWAY_API_KEY", "REPLICATE_API_TOKEN", "ADPILOT_CF_ACCOUNT_ID", "ADPILOT_CF_BROWSER_TOKEN",
+    "META_APP_ID", "META_APP_SECRET", "ADPILOT_META_AD_LIBRARY_TOKEN", "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET", "RESEND_API_KEY", "ADPILOT_BACKEND_KEY", "ADPILOT_AUTH_SECRET",
+    "ADPILOT_ENCRYPTION_KEY", "ADPILOT_CRON_SECRET", "ADPILOT_SETUP_TOKEN",
+})
 
 # Per-request key overrides (an account's OWN "bring your own key" values), keyed
 # by the same env-var names providers look up. Set at the top of a request and
@@ -72,11 +87,14 @@ def get_secret(*names: str) -> str:
             v = ov.get(n)
             if v:
                 return str(v).strip()
-    stored = _stored()
-    for n in names:
-        v = stored.get(n)
-        if v:
-            return str(v).strip()
+    if any(n not in ENV_ONLY for n in names):
+        stored = _stored()
+        for n in names:
+            if n in ENV_ONLY:
+                continue
+            v = stored.get(n)
+            if v:
+                return str(v).strip()
     for n in names:
         v = os.environ.get(n)
         if v:

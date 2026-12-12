@@ -50,8 +50,15 @@
   border-radius:9px;padding:10px 11px;font:14px var(--fb);background:#fff;color:var(--ink);min-height:44px}
 .ip-field textarea{min-height:84px;resize:vertical}
 .ip-field input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}
-.ip-tone{display:grid;grid-template-columns:90px 1fr 90px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
-.ip-tone span:last-child{text-align:right}
+.ip-tones{max-width:560px}
+.ip-tone{display:grid;grid-template-columns:88px minmax(0,1fr) 88px;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.ip-tone:last-child{border-bottom:0}
+.ip-tone .ip-tone-l,.ip-tone .ip-tone-r{font-family:var(--fm);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.ip-tone .ip-tone-l{text-align:right}.ip-tone .ip-tone-r{text-align:left}
+.ip-tone input[type=range]{width:100%;min-height:28px;margin:0;accent-color:var(--accent);
+  background:linear-gradient(var(--line),var(--line)) center/2px 14px no-repeat}
+.ip-tone .ip-tone-v{grid-column:2;text-align:center;font-size:12px;color:var(--ink);min-height:16px}
+.ip-tone .ip-tone-v.mid{color:var(--muted)}
 .ip-checks{display:flex;flex-wrap:wrap;gap:6px}
 .ip-checks label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;
   font-size:13px;min-height:44px;cursor:pointer;background:#fff}
@@ -69,7 +76,11 @@
 @media (max-width:640px){
   .ip-drawer{width:100%;padding:16px 14px 40px}
   .ip-bar{grid-template-columns:92px 1fr 30px}
-  .ip-tone{grid-template-columns:70px 1fr 70px}
+  .ip-tone{grid-template-columns:1fr 1fr;gap:4px 8px}
+  .ip-tone .ip-tone-l{grid-row:1;grid-column:1;text-align:left}
+  .ip-tone .ip-tone-r{grid-row:1;grid-column:2;text-align:right}
+  .ip-tone input[type=range]{grid-row:2;grid-column:1/-1}
+  .ip-tone .ip-tone-v{grid-row:3;grid-column:1/-1}
   .ip-panel{padding:14px}
   .ip-grid{grid-template-columns:1fr}
 }

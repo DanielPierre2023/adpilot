@@ -709,42 +709,35 @@ def _mask(v: str) -> str:
     return ("…" + v[-4:]) if len(v) > 4 else "set"
 
 
+RETIRED_KEY_ENTRY = ("API keys are no longer stored from the admin console. Set them as Cloudflare Worker "
+                     "secrets (Workers & Pages → adpilot → Settings → Variables and Secrets) and press Deploy; "
+                     "see Help → Operator guide.")
+
+
 @app.get("/settings")
 def get_settings_status():
-    """Which keys are set (masked only — full secrets are never sent to the browser)."""
+    """Which provider keys are set (true/false only — values are never sent). Keys are
+    read from the environment (Cloudflare secrets); a value an older build stored in the
+    settings store is listed under ``legacy_stored`` and ignored."""
+    from ..secrets import get_secret
+
+    keys = {}
+    for k, lbl in SETTING_KEYS.items():
+        present = bool(get_secret(k))
+        keys[k] = {"label": lbl, "set": present, "source": "env" if present else None}
     try:
         raw = get_store().list_settings() or {}
     except Exception:
         raw = {}
-    keys = {
-        k: {"label": lbl, "set": bool(raw.get(k)), "hint": _mask(raw.get(k, ""))}
-        for k, lbl in SETTING_KEYS.items()
-    }
-    return {"keys": keys, "has_ai_key": any(raw.get(k) for k in SETTING_KEYS)}
+    legacy = sorted(k for k in SETTING_KEYS if raw.get(k))
+    return {"keys": keys, "has_ai_key": any(v["set"] for v in keys.values()), "legacy_stored": legacy,
+            "where": RETIRED_KEY_ENTRY}
 
 
 @app.post("/settings")
 def save_settings(payload: dict):
-    """Save pasted API keys. Blank or masked values are ignored, so re-saving the
-    form never wipes a key you didn't retype. Send '__clear__' to remove one."""
-    store = get_store()
-    saved, cleared = [], []
-    for k, v in (payload or {}).items():
-        if k not in SETTING_KEYS:
-            continue
-        v = v.strip() if isinstance(v, str) else ""
-        if not v or v.startswith("…"):
-            continue  # untouched / masked placeholder
-        if v == "__clear__":
-            store.delete_setting(k)
-            cleared.append(k)
-            continue
-        store.set_setting(k, v)
-        saved.append(k)
-    from ..secrets import invalidate_secrets_cache
-
-    invalidate_secrets_cache()
-    return {"saved": saved, "cleared": cleared}
+    """Retired: keys live in Cloudflare / Convex only (docs/OPERATOR_KEYS.md)."""
+    raise HTTPException(410, RETIRED_KEY_ENTRY)
 
 
 @app.get("/diag")
@@ -1628,11 +1621,10 @@ def fb_config_get():
 
 @app.post("/connections/facebook/config")
 def fb_config_set(payload: dict):
-    """Platform admin: store a fallback Meta App ID + App Secret (write-only secret).
-    META_APP_ID / META_APP_SECRET in the environment take precedence."""
-    from ..publish import oauth
-
-    return oauth.set_config((payload or {}).get("app_id"), (payload or {}).get("app_secret"))
+    """Retired: the Meta app is configured with the Cloudflare secrets META_APP_ID and
+    META_APP_SECRET only (docs/OPERATOR_KEYS.md)."""
+    raise HTTPException(410, "The Meta app is configured with the Cloudflare secrets META_APP_ID and META_APP_SECRET "
+                             "(Workers & Pages → adpilot → Settings → Variables and Secrets), then Deploy.")
 
 
 @app.get("/connections/facebook/oauth/start")

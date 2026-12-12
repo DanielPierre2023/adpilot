@@ -45,10 +45,13 @@ import io
 import json
 import logging
 import os
+import re
+import secrets
 import time
 import zipfile
+from pathlib import Path
 from datetime import datetime, timezone
-from typing import Callable
+from typing import Callable, Optional
 
 _log = logging.getLogger("adpilot.gdpr")
 
@@ -102,12 +105,14 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _norm(aid: str) -> str:
+def _norm(aid: str, *, erase: bool = False) -> str:
+    """The normalised account id. The house workspace (the operator's own) may be
+    exported like any other, but it is never erased through the self-service path."""
     from .store.records import HOUSE, PLATFORM, norm_account
 
     a = norm_account(aid)
-    if a in (HOUSE, PLATFORM):
-        raise GdprError("the house workspace cannot be exported or erased this way", 400)
+    if a == PLATFORM or (erase and a == HOUSE):
+        raise GdprError("the house workspace cannot be erased this way", 400)
     return a
 
 
@@ -178,16 +183,24 @@ AI_NOTE = ("AI-generated content: AdPilot makes ad copy, pictures and videos wit
            "source type in embedded XMP metadata. Files you uploaded yourself are not marked.\n")
 
 
-def export_zip(account_id: str) -> bytes:
+def _write_zip(account_id: str, fileobj, progress: Optional[Callable[[int, str], None]] = None) -> dict:
+    """Write the export ZIP for ``account_id`` to ``fileobj`` (any seekable binary file),
+    one media blob at a time so memory stays flat. Returns the media summary."""
     from . import gallery
 
+    def tick(pct: int, msg: str) -> None:
+        if progress:
+            try:
+                progress(pct, msg)
+            except Exception:
+                pass
+
+    tick(2, "collecting records")
     data = export_data(account_id)
-    buf = io.BytesIO()
+    media = [m for m in (data["records"].get("media") or []) if isinstance(m, dict)]
     total, n, truncated = 0, 0, False
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for m in data["records"].get("media") or []:
-            if not isinstance(m, dict):
-                continue
+    with zipfile.ZipFile(fileobj, "w", zipfile.ZIP_DEFLATED) as z:
+        for i, m in enumerate(media):
             mid = gallery.clean_id(m.get("id"))
             if not mid:
                 continue
@@ -201,13 +214,189 @@ def export_zip(account_id: str) -> bytes:
             z.writestr(f"media/{mid}.{'mp4' if video else 'png'}", blob, compress_type=zipfile.ZIP_STORED)
             total += len(blob)
             n += 1
-        data["media"] = {"files": n, "bytes": total, "truncated": truncated}
+            if i % 10 == 0:
+                tick(5 + int(85 * (i + 1) / max(1, len(media))), f"packing media {n}")
+        summary = {"files": n, "bytes": total, "truncated": truncated}
+        data["media"] = summary
         z.writestr("data.json", json.dumps(data, indent=2, ensure_ascii=False, default=str))
         z.writestr("README.txt", "AdPilot data export.\n\ndata.json  - your workspace data (JSON)\n"
                                  "media/     - images and videos generated in this workspace\n\n"
                                  "Secrets (social tokens, API keys, two-factor secrets) are not included.\n\n"
                                  + AI_NOTE)
+    tick(95, "finishing")
+    return summary
+
+
+def export_zip(account_id: str) -> bytes:
+    """The whole export in memory (small workspaces, tests, scripts). The studio uses
+    :func:`start_export` + :func:`export_file` instead so a large workspace never holds a
+    request open."""
+    buf = io.BytesIO()
+    _write_zip(account_id, buf)
     return buf.getvalue()
+
+
+# --- exports as a background job ------------------------------------------- #
+EXPORTS = "exports"                   # per-account records: one per prepared export
+EXPORT_JOB = "account.export"
+EXPORT_TTL_S = 24 * 3600              # a prepared ZIP can be downloaded for a day
+EXPORT_DURABLE_MAX = 15 * 1024 * 1024  # smaller ZIPs are also kept in durable storage
+_EXPORT_ID = re.compile(r"^x[0-9a-f]{24}$")
+
+
+def _spool() -> Path:
+    d = Path(os.environ.get("ADPILOT_DATA_DIR", "data")) / "exports"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _export_filename(created: float) -> str:
+    return f"adpilot-export-{time.strftime('%Y%m%d', time.gmtime(created))}.zip"
+
+
+def clean_export_id(export_id: str) -> Optional[str]:
+    e = (export_id or "").strip()
+    return e if _EXPORT_ID.match(e) else None
+
+
+def start_export(account_id: str) -> dict:
+    """Queue the export of ``account_id`` as a background job. Returns the export
+    record (``id``, ``jobId``, ``status``)."""
+    from . import jobs
+
+    aid = _norm(account_id)
+    xid = "x" + secrets.token_hex(12)
+    now = time.time()
+    s = _store()
+    rec = s.put_record(EXPORTS, xid, {"status": "queued", "createdAt": now, "expiresAt": now + EXPORT_TTL_S,
+                                      "filename": _export_filename(now), "bytes": 0, "files": 0,
+                                      "truncated": False, "storageId": None, "jobId": None}, aid)
+    job = jobs.enqueue(EXPORT_JOB, {"export_id": xid}, aid, max_attempts=1, idempotency_key=f"export:{xid}")
+    rec = s.put_record(EXPORTS, xid, {**rec, "jobId": job["id"]}, aid)
+    return rec
+
+
+def get_export(account_id: str, export_id: str) -> Optional[dict]:
+    xid = clean_export_id(export_id)
+    if not xid:
+        return None
+    try:
+        return _store().get_record(EXPORTS, xid, _norm(account_id))
+    except Exception:
+        return None
+
+
+def public_export(rec: Optional[dict]) -> Optional[dict]:
+    if not rec:
+        return None
+    return {"id": rec["id"], "status": rec.get("status"), "bytes": rec.get("bytes") or 0,
+            "files": rec.get("files") or 0, "truncated": bool(rec.get("truncated")),
+            "filename": rec.get("filename"), "expiresAt": rec.get("expiresAt"), "jobId": rec.get("jobId"),
+            "downloadUrl": f"/account/export/{rec['id']}" if rec.get("status") == "ready" else None,
+            "error": rec.get("error")}
+
+
+def build_export(account_id: str, export_id: str, progress: Optional[Callable[[int, str], None]] = None) -> dict:
+    """Write the ZIP for a queued export to the spool (and to durable storage when it is
+    small enough), then mark the record ready. Runs inside the job."""
+    from . import gallery
+
+    aid = _norm(account_id)
+    xid = clean_export_id(export_id)
+    s = _store()
+    rec = s.get_record(EXPORTS, xid, aid) if xid else None
+    if not rec:
+        raise GdprError("unknown export", 404)
+    if rec.get("status") == "ready":
+        return rec
+    path = _spool() / f"{xid}.zip"
+    try:
+        with open(path, "wb") as fh:
+            summary = _write_zip(aid, fh, progress)
+        size = path.stat().st_size
+        sid = None
+        if size <= EXPORT_DURABLE_MAX:
+            sid = gallery._save_durable(path.read_bytes())
+        rec = s.put_record(EXPORTS, xid, {**rec, "status": "ready", "bytes": size, "files": summary["files"],
+                                          "truncated": summary["truncated"], "storageId": sid,
+                                          "readyAt": time.time(), "error": None}, aid)
+    except Exception as e:
+        _log.error("export %s failed: %s", xid, type(e).__name__)
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        s.put_record(EXPORTS, xid, {**rec, "status": "failed", "error": "the export could not be prepared"}, aid)
+        raise
+    return rec
+
+
+def export_file(account_id: str, export_id: str) -> tuple:
+    """``(path, filename)`` for a ready, unexpired export the account owns. The file
+    comes from the local spool, or is restored from durable storage when another
+    container instance prepared it. 404 unknown, 409 not ready yet, 410 expired."""
+    from . import gallery
+
+    rec = get_export(account_id, export_id)
+    if not rec:
+        raise GdprError("unknown export", 404)
+    if rec.get("status") != "ready":
+        raise GdprError("this export is not ready yet", 409)
+    if float(rec.get("expiresAt") or 0) < time.time():
+        raise GdprError("this export has expired — prepare a new one", 410)
+    path = _spool() / f"{rec['id']}.zip"
+    if not path.is_file() and rec.get("storageId"):
+        data = gallery.load_durable(rec["storageId"])
+        if data:
+            tmp = path.with_suffix(".part")
+            tmp.write_bytes(data)
+            os.replace(tmp, path)
+    if not path.is_file():
+        raise GdprError("this export is no longer available — prepare a new one", 410)
+    return path, rec.get("filename") or _export_filename(float(rec.get("createdAt") or time.time()))
+
+
+def purge_exports(limit: int = 500) -> int:
+    """Delete expired export files (spool + durable) and their records. Idempotent."""
+    s = _store()
+    now = time.time()
+    n = 0
+    try:
+        rows = s.list_all_records(EXPORTS, limit=limit)
+    except Exception as e:
+        _log.warning("export purge: list failed: %s", type(e).__name__)
+        rows = []
+    durable = []
+    for r in rows:
+        if float(r.get("expiresAt") or 0) >= now:
+            continue
+        xid = clean_export_id(r.get("id") or "")
+        if not xid:
+            continue
+        try:
+            (_spool() / f"{xid}.zip").unlink()
+        except OSError:
+            pass
+        if r.get("storageId"):
+            durable.append(r["storageId"])
+        try:
+            s.delete_record(EXPORTS, xid, r.get("accountId"))
+        except Exception:
+            pass
+        n += 1
+    if durable:
+        try:
+            s.delete_media(durable)
+        except Exception as e:
+            _log.warning("export purge: blob delete failed: %s", type(e).__name__)
+    # spool files nobody references any more (a record deleted with its workspace)
+    try:
+        for f in _spool().glob("*.zip"):
+            if f.stat().st_mtime < now - EXPORT_TTL_S:
+                f.unlink()
+    except OSError:
+        pass
+    return n
 
 
 # --------------------------------------------------------------------------- #
@@ -250,7 +439,7 @@ def erase_account(account_id: str, *, actor: str = "self") -> dict:
     from .publish import connections
     from .store.records import PLATFORM
 
-    aid = _norm(account_id)
+    aid = _norm(account_id, erase=True)
     s = _store()
     report: dict = {"account": hashlib.sha256(aid.encode()).hexdigest()[:16]}
     for name, fn in [("stripe", _stripe_hook)] + list(_DELETION_HOOKS):
@@ -390,7 +579,11 @@ def run_retention(limit: int = 500) -> dict:
     from .store.records import PLATFORM
 
     s = _store()
-    out = {"media_deleted": 0, "tokens_pruned": 0, "states_pruned": 0}
+    out = {"media_deleted": 0, "tokens_pruned": 0, "states_pruned": 0, "exports_purged": 0}
+    try:
+        out["exports_purged"] = purge_exports(limit)
+    except Exception as e:
+        _log.warning("retention: export purge failed: %s", type(e).__name__)
     days = retention_days()
     if days:
         cutoff = time.time() - days * 86400
@@ -435,5 +628,14 @@ try:  # also runnable through the job queue
     @_jobs.register("ops.retention")
     def _retention_job(ctx):
         return run_retention()
+
+    @_jobs.register(EXPORT_JOB)
+    def _export_job(ctx):
+        xid = str((ctx.payload or {}).get("export_id") or "")
+        try:
+            rec = build_export(ctx.account_id, xid, ctx.progress)
+        except GdprError as e:
+            raise _jobs.PermanentError(e.detail)
+        return public_export(rec)
 except Exception:  # pragma: no cover
     pass
