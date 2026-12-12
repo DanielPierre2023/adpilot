@@ -859,6 +859,8 @@ def summary(account_id: str, *, include_invoices: bool = True) -> dict:
         "trial_available": bool(not rec.get("trialUsed") and not rec.get("hadSubscription") and _trial_days()),
         "trial_days": _trial_days(),
         "payments_configured": configured(),
+        # the platform operator's own (house) workspace is never billed: no checkout there
+        "billable": aid != "default",
         "overage": _overage_view(aid),
         "email": _ev_status(aid),
         "invoices": inv, "invoices_error": inv_error,

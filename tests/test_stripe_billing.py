@@ -968,3 +968,27 @@ def test_plans_carry_gross_prices_for_the_visitors_country(monkeypatch, tmp_path
     us = anon.get("/plans", headers={"X-Visitor-Country": "US"}).json()
     assert us["vat"]["country"] == "CY"
     assert {p["plan"]: p for p in us["plans"]}["business"]["price_gross_eur"] == 94.01   # 79 x 1.19
+
+
+# --------------------------------------------------------------------------- #
+# the house (platform operator) workspace is not billed
+# --------------------------------------------------------------------------- #
+def test_house_workspace_summary_says_not_billable_and_the_studio_explains_it(monkeypatch, tmp_path):
+    """The operator's own workspace refuses checkout (not_billable). The summary says so,
+    so the studio disables the buy buttons and explains, in five languages, instead of
+    showing the raw English error after a click (seen live)."""
+    import re
+    from pathlib import Path
+
+    _fake, admin, cust, aid = _customer(monkeypatch, tmp_path)
+    house = admin.get("/billing/summary").json()
+    assert house["account"] == "default" and house["billable"] is False
+    r = admin.post("/billing/checkout", json={"plan": "creator", "interval": "month"})
+    assert r.status_code == 400 and r.headers.get("X-AdPilot-Code") == "not_billable"
+    assert cust.get("/billing/summary").json()["billable"] is True
+
+    src = Path("adpilot/api/static/ext/40-billing.js").read_text(encoding="utf-8")
+    assert len(re.findall(r"'bill\.house': '", src)) == 5                    # EN RO EL FR DE
+    assert "s.billable === false ? t('bill.house')" in src                    # plan buttons
+    assert "var allowed = s.billable !== false &&" in src                     # add-on buttons
+    assert "if (s.billable === false) p.appendChild(h('div', 'bl-note', t('bill.house')))" in src
