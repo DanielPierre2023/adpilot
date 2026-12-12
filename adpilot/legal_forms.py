@@ -579,12 +579,14 @@ def withdraw_sent(lang: str, *, when: str, email: str, hours: int) -> str:
 
 
 def withdraw_verify(lang: str, *, name: str, when: str, rid: str, sig: str, contracts: list,
-                    error: Optional[str] = None) -> str:
+                    error: Optional[str] = None, checked: Iterable[str] = ()) -> str:
+    """The confirmation page of an emailed link. Only ``checked`` (the contracts the
+    statement's reference names) are pre-ticked, never every contract of the account."""
     lang = norm_lang(lang)
     body = [_alert(error)]
     if contracts:
         body.append(_p(w(lang, "verify_p", name=name, when=when)))
-        inner = _contract_list(lang, contracts, [c["id"] for c in contracts])
+        inner = _contract_list(lang, contracts, checked)
     else:
         body.append(_p(w(lang, "verify_none")))
         inner = ""

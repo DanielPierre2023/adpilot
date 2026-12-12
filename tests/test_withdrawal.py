@@ -54,7 +54,20 @@ def _stripe(monkeypatch, tmp_path, *, refund_fails=False):
         return {"data": [{"status": "paid", "payment": {"type": "payment_intent",
                                                         "payment_intent": "pi_from_" + params["invoice"]}}]}
 
-    fake.v1.refunds = SimpleNamespace(create=_refund)
+    made = []
+
+    def _refund_rec(params=None, options=None):
+        r = _refund(params, options)
+        made.append({"id": r["id"], "payment_intent": (params or {}).get("payment_intent"), "status": "succeeded",
+                     "metadata": dict((params or {}).get("metadata") or {})})
+        return r
+
+    def _refund_list(params=None, options=None):
+        fake.calls.append(("refunds.list", params or {}, options or {}))
+        return {"data": [m for m in made if m["payment_intent"] == (params or {}).get("payment_intent")]}
+
+    fake.refunds_made = made
+    fake.v1.refunds = SimpleNamespace(create=_refund_rec, list=_refund_list)
     fake.v1.invoice_payments = SimpleNamespace(list=_inv_payments)
     _link(aid)
     return fake, admin, cust, aid
@@ -411,3 +424,156 @@ def test_user_input_is_escaped_on_the_pages(monkeypatch, tmp_path, mails):
     assert r.status_code == 400
     assert "<script>alert(1)" not in r.text and "<img src=x" not in r.text
     assert "&lt;script&gt;" in r.text
+
+
+# --------------------------------------------------------------------------- #
+# review regressions
+# --------------------------------------------------------------------------- #
+def _anon():
+    from adpilot.api.app import app
+
+    return TestClient(app, base_url=BASE)
+
+
+def test_statement_never_covers_a_contract_concluded_after_it(monkeypatch, tmp_path, mails):
+    """A signed-out statement sent BEFORE subscribing must not refund the later plan."""
+    from adpilot import withdrawal
+    from adpilot.store import get_store
+
+    fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    rec = withdrawal.start_request(name="A", email="c@x.com", reference="dummy", lang="en",
+                                   origin="https://app.example.test")
+    # the statement was made an hour ago; the subscription was concluded after it
+    st = get_store().get_record(withdrawal.REQUESTS, rec["id"], withdrawal._platform())
+    st["submittedEpoch"] = time.time() - 3600
+    for k in ("id", "accountId", "updatedAt"):
+        st.pop(k, None)
+    get_store().put_record(withdrawal.REQUESTS, rec["id"], st, withdrawal._platform())
+    _plan(cust, aid, days_ago=0.01)
+    st = withdrawal.load_request(rec["id"], withdrawal.sign(rec["id"]))
+    assert withdrawal.request_contracts(st) == []
+    out = withdrawal.confirm_request(rec["id"], withdrawal.sign(rec["id"]), ["sub_w"])
+    assert out["needs_review"] and out["results"] == []
+    assert fake.named("refunds.create") == [] and fake.named("subscriptions.cancel") == []
+    # and the low-level check refuses it too
+    with pytest.raises(withdrawal.WithdrawalError) as e:
+        withdrawal.execute(aid, ["sub_w"], name="A", email="c@x.com", submitted_at=time.time() - 3600,
+                           via="email_link")
+    assert e.value.code == "not_eligible"
+    assert withdrawal._unused_share(1000, 2000, 500) == 1.0
+
+
+def test_stalled_processing_resumes_without_a_second_refund(monkeypatch, tmp_path, mails):
+    """The process died after the refund but before saving its id and cancelling."""
+    from adpilot import withdrawal
+    from adpilot.store import get_store
+
+    fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    _plan(cust, aid, days_ago=3)
+    s = get_store()
+    at = time.time() - 2 * 3600
+    plan = withdrawal.plan_subscription_refund(aid, "sub_w", at)
+    # the refund went through in Stripe; the record still says processing, no refund id
+    withdrawal._refund(aid, "sub_w", plan[0]["paymentIntent"], plan[0]["refund"], "k-old", invoice=plan[0]["invoice"])
+    s.add_counter(withdrawal.CLAIMS, "sub_w", "n", 1, aid)
+    withdrawal._save(aid, "sub_w", {"contract": "sub_w", "type": "subscription", "status": "processing",
+                                    "submittedEpoch": at, "startedAt": at, "plan": plan, "name": "A",
+                                    "email": "c@x.com"})
+    c = {x["id"]: x for x in withdrawal.list_contracts(aid)}["sub_w"]
+    assert c["withdrawn"] is False and c["eligible"] is True                # resumable, not "already withdrawn"
+    out = withdrawal.execute(aid, ["sub_w"], name="A", email="c@x.com", submitted_at=time.time())
+    assert out["errors"] == [] and len(out["results"]) == 1
+    assert len(fake.named("refunds.create")) == 1                           # only the original one
+    assert len(fake.named("subscriptions.cancel")) == 1
+    rec = s.get_record("withdrawals", "sub_w", aid)
+    assert rec["status"] == "done" and rec["submittedEpoch"] == at and rec["plan"][0]["refundId"] == "re_1"
+
+
+def test_fresh_processing_is_still_reported_as_in_progress(monkeypatch, tmp_path, mails):
+    from adpilot import withdrawal
+
+    _fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    _plan(cust, aid)
+    withdrawal._save(aid, "sub_w", {"status": "processing", "submittedEpoch": time.time(),
+                                    "startedAt": time.time()})
+    withdrawal._store().add_counter(withdrawal.CLAIMS, "sub_w", "n", 1, aid)
+    c = {x["id"]: x for x in withdrawal.list_contracts(aid)}["sub_w"]
+    assert c["withdrawn"] is True and c["eligible"] is False
+    with pytest.raises(withdrawal.WithdrawalError) as e:
+        withdrawal.execute(aid, ["sub_w"], name="A", email="c@x.com", submitted_at=time.time())
+    assert e.value.code == "already_withdrawn"
+
+
+def test_unconfirmed_statement_reaches_the_operator(monkeypatch, tmp_path, mails):
+    """Art. 11a(5): the statement counts when submitted, even if the link is never used."""
+    from adpilot import withdrawal
+    from adpilot.store import get_store
+
+    _stripe(monkeypatch, tmp_path)
+    r = _anon().post("/withdraw", data={"mode": "email", "name": "Ana", "email": "c@x.com", "reference": "plan"})
+    assert r.status_code == 200
+    op = [m for m in mails if m["to"] == "contact@add-individual-solutions.com"]
+    assert len(op) == 1 and "received" in op[0]["subject"] and "c@x.com" in op[0]["text"]
+    _url, q = _link_from(mails, "c@x.com")
+    # the link expires unused: the scheduler sweep forwards the statement, once
+    real = time.time
+    monkeypatch.setattr(withdrawal, "time", SimpleNamespace(time=lambda: real() + 73 * 3600))
+    assert withdrawal.sweep_expired_requests() == 1
+    assert withdrawal.sweep_expired_requests() == 0
+    rec = get_store().get_record(withdrawal.REQUESTS, q["r"], withdrawal._platform())
+    assert rec["status"] == "needs_review"
+    late = [m for m in mails if m["to"] == "contact@add-individual-solutions.com" and "not confirmed" in m["subject"]]
+    assert len(late) == 1
+
+
+def test_expired_link_opened_late_also_goes_to_the_operator(monkeypatch, tmp_path, mails):
+    from adpilot import withdrawal
+
+    _stripe(monkeypatch, tmp_path)
+    rec = withdrawal.start_request(name="A", email="c@x.com", reference="plan", lang="en",
+                                   origin="https://app.example.test")
+    real = time.time
+    monkeypatch.setattr(withdrawal, "time", SimpleNamespace(time=lambda: real() + 73 * 3600))
+    with pytest.raises(withdrawal.WithdrawalError):
+        withdrawal.load_request(rec["id"], withdrawal.sign(rec["id"]))
+    assert any("not confirmed" in m["subject"] for m in mails if m["to"] == "contact@add-individual-solutions.com")
+
+
+def test_failed_link_email_sends_the_statement_to_review(monkeypatch, tmp_path, mails):
+    import adpilot.email
+    from adpilot import withdrawal
+
+    _stripe(monkeypatch, tmp_path)
+    monkeypatch.setattr(adpilot.email, "send", lambda to, *a, **k: to == "contact@add-individual-solutions.com"
+                        and not mails.append({"to": to, "subject": a[0], "text": a[1], "key": None}))
+    rec = withdrawal.start_request(name="A", email="c@x.com", reference="plan", lang="en",
+                                   origin="https://app.example.test")
+    assert rec["status"] == "needs_review"
+    assert any("by hand" in m["subject"] for m in mails)
+
+
+def test_verify_page_ticks_only_the_named_contract_and_needs_one(monkeypatch, tmp_path, mails):
+    fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    _plan(cust, aid)
+    _pack(cust, aid)
+    anon = _anon()
+    anon.post("/withdraw", data={"mode": "email", "name": "Ana", "email": "c@x.com", "reference": "pi_pack"})
+    _url, q = _link_from(mails, "c@x.com")
+    page = _main(anon.get(f"/withdraw/verify?r={q['r']}&s={q['s']}").text)
+    assert 'value="sub_w">' in page and 'value="pi_pack" checked>' in page and page.count(" checked") == 1
+    # nothing ticked: asked again, nothing done, the link still works
+    r = anon.post("/withdraw/verify", data={"r": q["r"], "s": q["s"]})
+    assert r.status_code == 400 and "Select at least one contract." in r.text
+    assert fake.named("refunds.create") == [] and fake.named("subscriptions.cancel") == []
+    ok = anon.post("/withdraw/verify", data={"r": q["r"], "s": q["s"], "contract": "pi_pack"})
+    assert ok.status_code == 200 and "Withdrawal received" in ok.text
+    assert fake.named("subscriptions.cancel") == []                         # the plan was not touched
+
+
+def test_vague_reference_ticks_nothing(monkeypatch, tmp_path, mails):
+    from adpilot import withdrawal
+
+    cs = [{"id": "sub_1", "label": "Creator plan (monthly)"}, {"id": "pi_2", "label": "500 credits"}]
+    assert withdrawal.preselected("my subscription", cs) == []
+    assert withdrawal.preselected("Creator plan (monthly)", cs) == ["sub_1"]
+    assert withdrawal.preselected("", cs) == []

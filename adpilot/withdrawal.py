@@ -38,7 +38,15 @@ single-use link (72 hours) to the address given. Opening it and confirming carri
 the withdrawal for the account whose OWNER has that email address; without such an
 account, or without an eligible contract, the statement is forwarded to the operator
 (``company.EMAIL``) to handle by hand. This keeps someone who only knows an email
-address from cancelling another person's subscription.
+address from cancelling another person's subscription. The operator is told of every
+such statement when it arrives, and again if its link expires unconfirmed
+(:func:`sweep_expired_requests`, run by the scheduler tick): the statement stays valid
+either way (Art. 11a(5)). A statement only covers contracts concluded before it, and the
+confirmation page pre-ticks only the contracts its reference names.
+
+An attempt that stalls in ``processing`` (the process died between Stripe calls) can be
+resumed after :data:`PROCESSING_LEASE_S`; before refunding a step again, the refunds
+already made for the withdrawal are looked up by their metadata.
 """
 from __future__ import annotations
 
@@ -58,6 +66,12 @@ _log = logging.getLogger("adpilot.withdrawal")
 WINDOW_DAYS = 14
 WINDOW_S = WINDOW_DAYS * 86400
 VERIFY_HOURS = 72
+# A withdrawal left "processing" longer than this (the process died between the Stripe
+# calls) is resumable like a failed one: same plan, same idempotency keys.
+PROCESSING_LEASE_S = 600
+# Tolerance between Stripe's clock (a contract's ``created``) and ours for a statement
+# made while signed in, which can only name contracts that already exist.
+SIGNED_IN_SKEW_S = 120
 WITHDRAWALS = "withdrawals"
 CLAIMS = "withdrawal_claims"
 REQUESTS = "withdrawal_requests"
@@ -132,23 +146,47 @@ def withdrawal_record(aid: str, contract_id: str) -> Optional[dict]:
     return _store().get_record(WITHDRAWALS, contract_id, aid) or None
 
 
-def _state(aid: str, cid: str, at: float, deadline: int) -> tuple[bool, bool]:
+def _stale(rec: dict, now: Optional[float] = None) -> bool:
+    """A "processing" record whose attempt is older than the lease: the process that
+    started it is gone (restart, timeout) and it may be resumed."""
+    started = max(float(rec.get("startedAt") or 0), float(rec.get("retriedAt") or 0))
+    if rec.get("status") != "processing" or not started:       # no attempt time recorded: never guess
+        return False
+    return (now or time.time()) - started > PROCESSING_LEASE_S
+
+
+def _resumable(rec: dict) -> bool:
+    return rec.get("status") == "failed" or _stale(rec)
+
+
+def _in_window(at: float, concluded: float, skew: float = 0.0) -> bool:
+    """A statement made at ``at`` covers a contract concluded at ``concluded`` only if
+    the contract already existed then and the 14 days had not run out (Art. 9). A
+    statement can never cover a contract concluded after it."""
+    return concluded - skew <= at <= concluded + WINDOW_S
+
+
+def _state(aid: str, cid: str, at: float, concluded: int, skew: float = 0.0) -> tuple[bool, bool]:
     """``(withdrawn, timely)``: a statement already recorded (done or in progress), and
     whether a statement made at ``at`` is in time. A statement whose processing failed
-    stays timely by its own submission time, so carrying it out can be retried."""
+    (or stalled past the lease) stays timely by its own submission time, so carrying it
+    out can be retried."""
     rec = withdrawal_record(aid, cid) or {}
     st = rec.get("status")
-    if st in ("done", "processing"):
+    if st == "done" or (st == "processing" and not _stale(rec)):
         return True, False
-    if st == "failed":
-        return False, float(rec.get("submittedEpoch") or at) <= deadline
-    return False, at <= deadline
+    if _resumable(rec):
+        return False, _in_window(float(rec.get("submittedEpoch") or at), concluded, SIGNED_IN_SKEW_S)
+    return False, _in_window(at, concluded, skew)
 
 
-def list_contracts(account_id: str, *, at: Optional[float] = None, lang: str = "en") -> list[dict]:
+def list_contracts(account_id: str, *, at: Optional[float] = None, lang: str = "en",
+                   skew: float = 0.0) -> list[dict]:
     """The account's Stripe contracts, newest first: ``{id, type, label, concluded,
     deadline, eligible, withdrawn}`` (epoch seconds). ``eligible`` is judged at ``at``
-    (the statement's submission time; now by default)."""
+    (the statement's submission time; now by default): the contract must have been
+    concluded by then (``skew`` seconds of clock tolerance) and no more than 14 days
+    before."""
     sb = _sb()
     aid = sb._norm(account_id)
     at = float(at if at is not None else time.time())
@@ -160,7 +198,7 @@ def list_contracts(account_id: str, *, at: Optional[float] = None, lang: str = "
         if not _ID_RE.match(sid) or not concluded:
             continue
         kind = "plan" if r.get("kind") == "plan" else "addon_sub"
-        w, timely = _state(aid, sid, at, concluded + WINDOW_S)
+        w, timely = _state(aid, sid, at, concluded, skew)
         live = r.get("status") in sb.LIVE_STATUSES
         out.append({"id": sid, "type": "subscription", "label": _label(lang, r, kind), "concluded": concluded,
                     "deadline": concluded + WINDOW_S, "withdrawn": w, "eligible": bool(live and not w and timely)})
@@ -169,10 +207,10 @@ def list_contracts(account_id: str, *, at: Optional[float] = None, lang: str = "
         concluded = int(r.get("created") or 0)
         if not _ID_RE.match(pi) or not concluded:
             continue
-        w, timely = _state(aid, pi, at, concluded + WINDOW_S)
+        w, timely = _state(aid, pi, at, concluded, skew)
         rec = withdrawal_record(aid, pi) or {}
         left = int(r.get("units") or 0) - int(r.get("clawedBack") or 0)
-        resumable = rec.get("status") == "failed" and rec.get("clawedBack")      # units taken, refund pending
+        resumable = _resumable(rec) and rec.get("clawedBack")                  # units taken, refund pending
         out.append({"id": pi, "type": "purchase", "label": _label(lang, r, "pack"), "concluded": concluded,
                     "deadline": concluded + WINDOW_S, "withdrawn": w,
                     "eligible": bool((left > 0 or resumable) and not w and timely)})
@@ -180,8 +218,9 @@ def list_contracts(account_id: str, *, at: Optional[float] = None, lang: str = "
     return out
 
 
-def eligible_contracts(account_id: str, *, at: Optional[float] = None, lang: str = "en") -> list[dict]:
-    return [c for c in list_contracts(account_id, at=at, lang=lang) if c["eligible"]]
+def eligible_contracts(account_id: str, *, at: Optional[float] = None, lang: str = "en",
+                       skew: float = 0.0) -> list[dict]:
+    return [c for c in list_contracts(account_id, at=at, lang=lang, skew=skew) if c["eligible"]]
 
 
 # --------------------------------------------------------------------------- #
@@ -194,6 +233,7 @@ def _unused_share(start, end, at: float) -> float:
         return 1.0                              # period unknown: refund in full (in the consumer's favour)
     if end <= start:
         return 1.0
+    at = min(max(float(at), start), end)        # a statement before the period: nothing of it used
     return max(0.0, min(1.0, (end - at) / (end - start)))
 
 
@@ -248,13 +288,31 @@ def _payment_intent_for(inv_id: str) -> Optional[str]:
     return None
 
 
-def _refund(aid: str, cid: str, pi: str, amount: int, key: str) -> str:
+def _refund(aid: str, cid: str, pi: str, amount: int, key: str, invoice: str = "") -> str:
     sb = _sb()
+    meta = {"accountId": aid, "withdrawal": cid, **({"invoice": invoice} if invoice else {})}
     r = sb._call(sb._client().v1.refunds.create,
                  params={"payment_intent": pi, "amount": int(amount), "reason": "requested_by_customer",
-                         "metadata": {"accountId": aid, "withdrawal": cid}},
+                         "metadata": meta},
                  options={"idempotency_key": key})
     return str((r or {}).get("id") or "")
+
+
+def _existing_refund(cid: str, pi: str, invoice: str = "") -> str:
+    """The id of a refund this withdrawal already made on ``pi`` (found by its
+    metadata), or "". Used before refunding again when resuming an attempt whose refund
+    id was never saved: Stripe idempotency keys expire after 24 hours, the metadata
+    does not."""
+    sb = _sb()
+    res = sb._call(sb._client().v1.refunds.list, params={"payment_intent": pi, "limit": 100})
+    for r in (res or {}).get("data") or []:
+        md = r.get("metadata") or {}
+        if md.get("withdrawal") != cid or r.get("status") in ("failed", "canceled"):
+            continue
+        if invoice and md.get("invoice") not in (None, "", invoice):
+            continue
+        return str(r.get("id") or "")
+    return ""
 
 
 def _save(aid: str, cid: str, rec: dict) -> dict:
@@ -262,8 +320,9 @@ def _save(aid: str, cid: str, rec: dict) -> dict:
     return _store().put_record(WITHDRAWALS, cid, data, aid)
 
 
-def _carry_out(aid: str, contract: dict, rec: dict) -> dict:
-    """Refund and cancel one contract, resuming from ``rec`` (a previous attempt)."""
+def _carry_out(aid: str, contract: dict, rec: dict, *, resume: bool = False) -> dict:
+    """Refund and cancel one contract, resuming from ``rec`` (a previous attempt; with
+    ``resume`` a refund whose id was not saved is first looked up in Stripe)."""
     sb = _sb()
     if not sb.configured():
         raise sb.NotConfigured("payments are not configured")
@@ -281,7 +340,9 @@ def _carry_out(aid: str, contract: dict, rec: dict) -> dict:
             if not pi:
                 raise sb.ProviderError(f"no payment found for invoice {step['invoice']}")
             step["paymentIntent"] = pi
-            step["refundId"] = _refund(aid, cid, pi, step["refund"], f"adpilot-withdraw-{cid}-{step['invoice']}")
+            step["refundId"] = ((resume and _existing_refund(cid, pi, step["invoice"]))
+                                or _refund(aid, cid, pi, step["refund"], f"adpilot-withdraw-{cid}-{step['invoice']}",
+                                           invoice=step["invoice"]))
             _save(aid, cid, rec)
         if not rec.get("cancelled"):
             sb._call(sb._client().v1.subscriptions.cancel, cid, params={"prorate": False},
@@ -309,7 +370,8 @@ def _carry_out(aid: str, contract: dict, rec: dict) -> dict:
         rec["clawedBack"] = True
         _save(aid, cid, rec)
     if plan["refund"] > 0 and not rec.get("refundId"):
-        rec["refundId"] = _refund(aid, cid, cid, plan["refund"], f"adpilot-withdraw-{cid}")
+        rec["refundId"] = ((resume and _existing_refund(cid, cid))
+                           or _refund(aid, cid, cid, plan["refund"], f"adpilot-withdraw-{cid}"))
     rec["cancelled"] = True
     rec["refundCents"] = int(plan["refund"])
     rec["currency"] = plan.get("currency") or "eur"
@@ -330,7 +392,10 @@ def execute(account_id: str, contract_ids: Iterable[str], *, name: str, email: s
     ids = [str(c) for c in contract_ids if c]
     if not ids:
         raise WithdrawalError("no_contract", 400)
-    known = {c["id"]: c for c in list_contracts(aid, at=submitted_at, lang=lang)}
+    # Signed in, the statement can only name contracts that exist now: a little clock
+    # tolerance. Through the emailed link it is judged strictly at its submission time.
+    skew = SIGNED_IN_SKEW_S if via == "account" else 0.0
+    known = {c["id"]: c for c in list_contracts(aid, at=submitted_at, lang=lang, skew=skew)}
     chosen = []
     for cid in dict.fromkeys(ids):
         c = known.get(cid)
@@ -347,17 +412,18 @@ def execute(account_id: str, contract_ids: Iterable[str], *, name: str, email: s
         n = int(s.add_counter(CLAIMS, c["id"], "n", 1, aid))
         if n != 1:
             prev = s.get_record(WITHDRAWALS, c["id"], aid) or {}
-            if prev.get("status") != "failed":
+            if not _resumable(prev):
                 for cc in claimed:              # give back what this call claimed
                     s.set_counter(CLAIMS, cc["id"], "n", 0, aid)
                 raise WithdrawalError("already_withdrawn", 409)
         claimed.append(c)
     iso = legal_mail.when(submitted_at)
-    recs = {}
+    recs, resumed = {}, set()
     for c in claimed:
         prev = s.get_record(WITHDRAWALS, c["id"], aid) or {}
         rec = {k: v for k, v in prev.items() if k not in ("id", "accountId", "updatedAt")}
-        if prev.get("status") == "failed":          # a retry: the first statement's time stands
+        if _resumable(prev):                        # a retry: the first statement's time stands
+            resumed.add(c["id"])
             rec.update({"status": "processing", "retriedAt": time.time()})
         else:
             rec.update({"contract": c["id"], "type": c["type"], "label": c["label"], "name": name,
@@ -373,7 +439,7 @@ def execute(account_id: str, contract_ids: Iterable[str], *, name: str, email: s
     for c in claimed:
         rec = recs[c["id"]]
         try:
-            rec = _carry_out(aid, c, rec)
+            rec = _carry_out(aid, c, rec, resume=c["id"] in resumed)
             rec.update({"status": "done", "completedAt": time.time()})
             _save(aid, c["id"], rec)
             results.append({"contract": c["label"], "id": c["id"], "refund_cents": rec.get("refundCents", 0),
@@ -445,14 +511,57 @@ def start_request(*, name: str, email: str, reference: str, lang: str, origin: s
     url = f"{origin}/withdraw/verify?r={rid}&s={sign(rid)}&lang={lang}" if origin else ""
     subj, text = legal_mail.withdrawal_ack(lang, name=name, email=email, contracts=[], submitted_at=now,
                                            reference=reference, verify_url=url, verify_hours=VERIFY_HOURS)
-    _mail(email, subj, text, f"adpilot-withdraw-req-{rid}")
-    if not origin:
+    sent = _mail(email, subj, text, f"adpilot-withdraw-req-{rid}")
+    if origin and not sent:         # the link never went out: the operator handles it by hand
+        rec["status"] = "needs_review"
+        _store().put_record(REQUESTS, rid, rec, _platform())
+    facts = (f"Submitted {rec['submittedAt']} by {name} <{email}> (language {lang}). Contract reference: "
+             f"{reference or '-'}. Request {rid}.")
+    if rec["status"] == "needs_review":
+        why = ("ADPILOT_PUBLIC_ORIGIN is not set, so no confirmation link could be sent" if not origin
+               else "the confirmation email could not be sent")
         _notify_operator("withdrawal statement to handle by hand",
-                         f"Submitted {rec['submittedAt']} by {name} <{email}> (language {lang}). Contract "
-                         f"reference: {reference or '-'}. ADPILOT_PUBLIC_ORIGIN is not set, so no confirmation "
-                         "link could be sent: verify the sender and carry out the withdrawal in Stripe.")
+                         f"{facts} {why}: verify the sender and carry out the withdrawal in Stripe.")
+    else:
+        # Art. 11a(5): the statement is timely when submitted, whether or not the link is
+        # ever opened. The operator always learns of it, so it cannot be lost in a spam folder.
+        _notify_operator("withdrawal statement received (awaiting the consumer's confirmation)",
+                         f"{facts} A confirmation link valid for {VERIFY_HOURS} hours was emailed. If it is not "
+                         "confirmed by then you will be told again; the statement stays valid and must then "
+                         "be carried out by hand.")
     rec["id"] = rid
     return rec
+
+
+def _expire(rid: str, rec: dict) -> bool:
+    """A statement whose link ran out unconfirmed: still a timely statement, so it
+    goes to the operator (``needs_review``), once. True if this call moved it."""
+    s = _store()
+    if rec.get("status") != "pending_email":
+        return False
+    if int(s.add_counter(CLAIMS, f"exp:{rid}", "n", 1, _platform())) != 1:
+        return False
+    base = {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")}
+    base.update({"status": "needs_review", "expiredAt": time.time()})
+    s.put_record(REQUESTS, rid, base, _platform())
+    _notify_operator("withdrawal statement to handle by hand (link not confirmed)",
+                     f"Submitted {rec.get('submittedAt')} by {rec.get('name')} <{rec.get('email')}> (language "
+                     f"{rec.get('lang')}). Contract reference: {rec.get('reference') or '-'}. Request {rid}. The "
+                     f"confirmation link expired after {VERIFY_HOURS} hours without being used. The statement "
+                     "was timely if submitted within 14 days of the contract: verify the sender, carry it out "
+                     "in Stripe and reply on a durable medium.")
+    return True
+
+
+def sweep_expired_requests(now: Optional[float] = None, limit: int = 200) -> int:
+    """Move every unconfirmed statement whose link has expired to the operator. Run by
+    the scheduler tick; :func:`load_request` does the same for a link opened late."""
+    now = float(now if now is not None else time.time())
+    n = 0
+    for rec in _store().list_records(REQUESTS, _platform(), where={"status": "pending_email"}, limit=limit):
+        if now > float(rec.get("expires") or 0) and _expire(str(rec.get("id") or ""), rec):
+            n += 1
+    return n
 
 
 def load_request(rid: str, sig: str) -> dict:
@@ -466,6 +575,7 @@ def load_request(rid: str, sig: str) -> dict:
     if rec.get("status") != "pending_email":
         raise WithdrawalError("link_used", 410)
     if time.time() > float(rec.get("expires") or 0):
+        _expire(rid, rec)
         raise WithdrawalError("link_expired", 410)
     return rec
 
@@ -478,6 +588,21 @@ def account_for_email(email: str) -> Optional[str]:
     if u.get("role") != "owner" or not u.get("accountId"):
         return None
     return str(u["accountId"]).strip().lower()
+
+
+def preselected(reference: str, contracts: list[dict]) -> list[str]:
+    """The contracts a statement's free-text ``reference`` names (by id, or by label
+    words), pre-ticked on the confirmation page. Nothing is ticked when it names none:
+    the consumer chooses, so a confirmation never covers more than they meant."""
+    ref = " ".join(str(reference or "").lower().split())
+    if not ref:
+        return []
+    out = []
+    for c in contracts:
+        cid, label = str(c["id"]).lower(), str(c.get("label") or "").lower()
+        if cid in ref or (label and (label in ref or ref in label)):
+            out.append(c["id"])
+    return out
 
 
 def request_contracts(rec: dict) -> list[dict]:
@@ -501,6 +626,10 @@ def confirm_request(rid: str, sig: str, contract_ids: Iterable[str]) -> dict:
     aid = account_for_email(rec["email"])
     eligible = {c["id"] for c in request_contracts(rec)}
     ids = [c for c in contract_ids if c in eligible]
+    if eligible and not ids:
+        # contracts were offered but none ticked: ask again, the link stays usable
+        s.set_counter(CLAIMS, f"req:{rid}", "n", 0, _platform())
+        raise WithdrawalError("need_one", 400)
     base = {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")}
     if not aid or not ids:
         base.update({"status": "needs_review", "confirmedAt": time.time(), "account": aid})

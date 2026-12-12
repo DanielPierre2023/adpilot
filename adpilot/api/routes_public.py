@@ -251,7 +251,8 @@ def withdraw_verify_page(request: Request, r: str = "", s: str = "", _u=Depends(
     lang = rec.get("lang") if rec.get("lang") in public_site.LOCALES else lang
     contracts = withdrawal.request_contracts(rec)
     body = legal_forms.withdraw_verify(lang, name=rec["name"], when=rec["submittedAt"], rid=r, sig=s,
-                                       contracts=contracts)
+                                       contracts=contracts,
+                                       checked=withdrawal.preselected(rec.get("reference") or "", contracts))
     return _page(request, "/withdraw", lang, body, title=title, private=True)
 
 
@@ -270,6 +271,13 @@ async def withdraw_verify_submit(request: Request, _u=Depends(optional_user)):
     try:
         out = await run_in_threadpool(lambda: withdrawal.confirm_request(rid, sig, ids))
     except withdrawal.WithdrawalError as e:
+        if e.code == "need_one":            # nothing ticked: the same page again, with the reason
+            rec = await run_in_threadpool(lambda: withdrawal.load_request(rid, sig))
+            lang = rec.get("lang") if rec.get("lang") in public_site.LOCALES else lang
+            contracts = await run_in_threadpool(lambda: withdrawal.request_contracts(rec))
+            body = legal_forms.withdraw_verify(lang, name=rec["name"], when=rec["submittedAt"], rid=rid, sig=sig,
+                                               contracts=contracts, error=legal_forms.w(lang, "need_one"))
+            return _page(request, "/withdraw", lang, body, status=400, title=title, private=True)
         return _page(request, "/withdraw", lang, legal_forms.withdraw_message(lang, _W_ERRORS.get(e.code, "bad_link")),
                      status=e.status_code, title=title, private=True)
     if out.get("needs_review"):

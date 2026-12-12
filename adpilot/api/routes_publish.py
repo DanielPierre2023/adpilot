@@ -1179,6 +1179,12 @@ def publish_run_due(request: Request, _u=Depends(optional_user)):
         out["connections_checked"] = check_stale_connections()
     except Exception as e:
         _log.warning("connection health check failed: %s", type(e).__name__)
+    try:                    # unconfirmed withdrawal statements whose link expired -> operator
+        from .. import withdrawal
+
+        out["withdrawals_expired"] = withdrawal.sweep_expired_requests()
+    except Exception as e:
+        _log.warning("withdrawal sweep failed: %s", type(e).__name__)
     return out
 
 
