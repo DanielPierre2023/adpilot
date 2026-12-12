@@ -170,3 +170,51 @@ def test_panel_shows_state_only_to_non_owners(tmp_path):
     res = json.loads(out.stdout)
     assert res["buttons"] == [] and res["rows"] == ["x", "pinterest", "threads", "youtube"]
     assert res["owner"] in res["notes"]
+
+
+APPROVAL = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const p=rec.panels[0]; const host=new El('div');
+  p.render(host); await tick(); await tick();
+  const by={}; host.all().filter(e=>e.className==='net-row').forEach(r=>by[r.attrs['data-network']]=r);
+  const row=(n)=>({buttons:by[n].all().filter(e=>e.tagName==='button').map(b=>b.textContent),
+    state:by[n].querySelector('.net-state').textContent,
+    color:by[n].querySelector('.net-badge').style.color||null});
+  process.stdout.write(JSON.stringify({snapchat:row('snapchat'),reddit:row('reddit'),other:row('other'),
+    x:row('x'),langs:Object.keys(rec.i18n).sort(),
+    notes:Object.keys(rec.i18n).sort().map(l=>rec.i18n[l]['net.approval.snapchat']||null),
+    innerHTML:rec.innerHTML}));
+})();
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_partner_gated_networks_show_the_approval_note_instead_of_connect(tmp_path):
+    """Snapchat / Reddit before the network approved the platform app: the row says
+    "Needs Snap partner approval" (in every language) and offers no Connect button; a
+    light brand colour (Snapchat yellow) gets dark badge text."""
+    resp = dict(RESP)
+    resp["GET /networks"] = {"networks": [
+        {"name": "snapchat", "display": "Snapchat", "glyph": "S", "brand_color": "#FFFC00", "configured": True,
+         "availability": "approval_required", "connection": None},
+        {"name": "reddit", "display": "Reddit", "glyph": "r/", "brand_color": "#FF4500", "configured": True,
+         "availability": "approval_required", "connection": None},
+        {"name": "other", "display": "Other", "glyph": "O", "brand_color": "#FFF", "configured": True,
+         "availability": "approval_required", "connection": None},
+        {"name": "x", "display": "X", "glyph": "X", "brand_color": "#000000", "configured": True,
+         "availability": "available", "connection": None},
+    ]}
+    js = SHIM.replace("__RESP__", json.dumps(resp)) + EXT.read_text(encoding="utf-8") + APPROVAL
+    f = tmp_path / "run.js"
+    f.write_text(js)
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    res = json.loads(out.stdout)
+    assert res["snapchat"] == {"buttons": [], "state": "Needs Snap partner approval", "color": "#0F172A"}
+    assert res["reddit"]["buttons"] == [] and res["reddit"]["state"] == "Needs Reddit API approval"
+    assert res["reddit"]["color"] is None                            # white text stays on Reddit orange
+    assert res["other"]["state"] == "Needs partner approval from the network" and res["other"]["color"]
+    assert res["x"]["buttons"] == ["Connect"] and res["x"]["color"] is None
+    assert all(res["notes"]) and len(set(res["notes"])) == 5         # translated in all five languages
+    assert res["innerHTML"] == 0
