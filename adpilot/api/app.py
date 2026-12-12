@@ -2550,13 +2550,13 @@ def _page(path: "_Path") -> str:
 
 @app.get("/", response_class=_HTMLResponse)
 def landing_page(request: Request):
-    """Public marketing landing page (pricing rows filled from the plan catalog),
-    served through adpilot/public_site.py: language, canonical/hreflang, shared
-    footer and per-response script nonces."""
-    from .. import public_site as _site
-    from ..payments.pricing_html import render as _pricing
+    """Public marketing landing page in five languages (adpilot/landing.py): every
+    number comes from the plan catalog / entitlements, prices are VAT-inclusive for
+    the visitor's country, served through adpilot/public_site.py (canonical,
+    hreflang, shared footer, per-response script nonces)."""
+    from .. import landing as _landing
 
-    return _site.respond(request, "/", _pricing(_page(_LANDING_HTML)))
+    return _landing.respond(request)
 
 
 @app.get("/app", response_class=_HTMLResponse)
