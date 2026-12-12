@@ -356,6 +356,14 @@ def rate_label(rate: Decimal, lang: str = "en") -> str:
     return s.replace(".", _DEC[_lang(lang)])
 
 
+# the percent sign as each language's status text ("incl") writes it: 19% / 19 % (no-break space)
+_PCT = {"en": "{r}%", "ro": "{r}%", "el": "{r}%", "fr": "{r}\u00a0%", "de": "{r}\u00a0%"}
+
+
+def pct_label(rate: Decimal, lang: str = "en") -> str:
+    return _PCT[_lang(lang)].format(r=rate_label(rate, lang))
+
+
 def country_name(code: str, lang: str = "en") -> str:
     return COUNTRY_NAMES[_lang(lang)].get(vat_rates.normalize(code), code)
 
@@ -478,7 +486,7 @@ def controls(lang: str, country: str, tax: str, interval: str, cat: dict) -> str
         sel = " selected" if code == country else ""
         opts.append(f'<option value="{code}" data-bp="{int(r * 100)}" data-rate="{_e(rate_label(r, lang))}" '
                     f'data-name="{_e(names[code])}"'
-                    f'{sel}>{_e(names[code])} ({_e(rate_label(r, lang))} %)</option>')
+                    f'{sel}>{_e(names[code])} ({_e(pct_label(r, lang))})</option>')
     radios = []
     for iv in INTERVALS:
         chk = " checked" if iv == interval else ""

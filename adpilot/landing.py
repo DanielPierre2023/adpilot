@@ -66,8 +66,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "s2_text": ("Copy and images for each product, plus video on paid plans, in four formats. Change any text, "
                     "layer or picture before publishing."),
         "s3_label": "Publish all",
-        "s3_text": ("Posts go into the next free slots between {win_start} and {win_end} in your audience's time "
-                    "zone, {spacing} hours apart per account and at least {lead} minutes ahead, so you can still "
+        "s3_text": ("Posts go into the next free slots between {win_start} and {win_end} in your brand's time zone "
+                    "(or your browser's), {spacing} hours apart per account and at least {lead} minutes ahead, so you can still "
                     "undo."),
         "s3_undo": "Undo",
         "fig_caption": "Illustrative example. example.com is a fictitious brand.",
@@ -112,7 +112,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "f8_p": ("On {api_plans}: a REST API and an MCP server for AI assistants, with API keys scoped to what "
                  "each integration may do."),
         "f9_h": "Team roles and permissions",
-        "f9_p": ("Invite teammates as owner, member or viewer and grant {perm_count} permissions one by one: "
+        "f9_p": ("Invite teammates as {invite_roles} (an account has one owner) and grant {perm_count} permissions one by one: "
                  "campaigns, connections, billing, members, API keys, ad spend and clients. Every change is "
                  "recorded in an audit log."),
         "trust_h": "Security and data protection",
@@ -219,7 +219,7 @@ STRINGS: dict[str, dict[str, str]] = {
                     "Puteți schimba orice text, strat sau imagine înainte de publicare."),
         "s3_label": "Publică tot",
         "s3_text": ("Postările intră în următoarele intervale libere, între {win_start} și {win_end}, în fusul orar "
-                    "al publicului, la {spacing} ore distanță pe fiecare cont și cu cel puțin {lead} minute "
+                    "al mărcii (sau al browserului), la {spacing} ore distanță pe fiecare cont și cu cel puțin {lead} minute "
                     "înainte, ca să puteți anula."),
         "s3_undo": "Anulează",
         "fig_caption": "Exemplu ilustrativ. example.com este un brand fictiv.",
@@ -265,7 +265,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "f8_p": ("Pe {api_plans}: un API REST și un server MCP pentru asistenți AI, cu chei API limitate la ce "
                  "are voie să facă fiecare integrare."),
         "f9_h": "Roluri și permisiuni în echipă",
-        "f9_p": ("Invitați colegi ca proprietar, membru sau observator și acordați {perm_count} permisiuni una câte "
+        "f9_p": ("Invitați colegi ca {invite_roles} (un cont are un singur proprietar) și acordați {perm_count} permisiuni una câte "
                  "una: campanii, conexiuni, facturare, membri, chei API, buget publicitar și clienți. Fiecare "
                  "modificare este înregistrată într-un jurnal de audit."),
         "trust_h": "Securitate și protecția datelor",
@@ -378,7 +378,7 @@ STRINGS: dict[str, dict[str, str]] = {
                     "μορφές. Αλλάξτε οποιοδήποτε κείμενο, επίπεδο ή εικόνα πριν από τη δημοσίευση."),
         "s3_label": "Δημοσίευση όλων",
         "s3_text": ("Οι αναρτήσεις μπαίνουν στις επόμενες ελεύθερες θέσεις μεταξύ {win_start} και {win_end} στη "
-                    "ζώνη ώρας του κοινού σας, με απόσταση {spacing} ωρών ανά λογαριασμό και τουλάχιστον {lead} "
+                    "ζώνη ώρας της μάρκας σας (ή του προγράμματος περιήγησης), με απόσταση {spacing} ωρών ανά λογαριασμό και τουλάχιστον {lead} "
                     "λεπτά νωρίτερα, ώστε να μπορείτε να τις αναιρέσετε."),
         "s3_undo": "Αναίρεση",
         "fig_caption": "Ενδεικτικό παράδειγμα. Το example.com είναι φανταστική μάρκα.",
@@ -425,7 +425,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "f8_p": ("Στα {api_plans}: REST API και διακομιστής MCP για βοηθούς AI, με κλειδιά API περιορισμένα σε όσα "
                  "επιτρέπεται να κάνει κάθε ενσωμάτωση."),
         "f9_h": "Ρόλοι και δικαιώματα ομάδας",
-        "f9_p": ("Προσκαλέστε συνεργάτες ως κάτοχο, μέλος ή θεατή και δώστε {perm_count} δικαιώματα ένα προς ένα: "
+        "f9_p": ("Προσκαλέστε συνεργάτες ως {invite_roles} (κάθε λογαριασμός έχει έναν μόνο κάτοχο) και δώστε {perm_count} δικαιώματα ένα προς ένα: "
                  "καμπάνιες, συνδέσεις, χρέωση, μέλη, κλειδιά API, διαφημιστική δαπάνη και πελάτες. Κάθε αλλαγή "
                  "καταγράφεται σε αρχείο ελέγχου."),
         "trust_h": "Ασφάλεια και προστασία δεδομένων",
@@ -541,7 +541,7 @@ STRINGS: dict[str, dict[str, str]] = {
                     "Modifiez n'importe quel texte, calque ou image avant de publier."),
         "s3_label": "Tout publier",
         "s3_text": ("Les publications prennent les prochains créneaux libres entre {win_start} et {win_end} dans le "
-                    "fuseau horaire de votre audience, à {spacing} heures d'intervalle par compte et au moins "
+                    "fuseau horaire de votre marque (ou de votre navigateur), à {spacing} heures d'intervalle par compte et au moins "
                     "{lead} minutes à l'avance, pour que vous puissiez encore annuler."),
         "s3_undo": "Annuler",
         "fig_caption": "Exemple illustratif. example.com est une marque fictive.",
@@ -588,7 +588,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "f8_p": ("Avec {api_plans} : une API REST et un serveur MCP pour assistants IA, avec des clés API limitées "
                  "à ce que chaque intégration a le droit de faire."),
         "f9_h": "Rôles et autorisations d'équipe",
-        "f9_p": ("Invitez vos collègues comme propriétaire, membre ou lecteur et accordez {perm_count} autorisations "
+        "f9_p": ("Invitez vos collègues comme {invite_roles} (un compte a un seul propriétaire) et accordez {perm_count} autorisations "
                  "une à une : campagnes, connexions, facturation, membres, clés API, dépenses publicitaires et "
                  "clients. Chaque modification est consignée dans un journal d'audit."),
         "trust_h": "Sécurité et protection des données",
@@ -704,7 +704,7 @@ STRINGS: dict[str, dict[str, str]] = {
                     "Jeder Text, jede Ebene und jedes Bild lässt sich vor dem Veröffentlichen ändern."),
         "s3_label": "Alle veröffentlichen",
         "s3_text": ("Die Beiträge kommen in die nächsten freien Termine zwischen {win_start} und {win_end} Uhr in "
-                    "der Zeitzone Ihres Publikums, {spacing} Stunden Abstand pro Konto und mindestens {lead} "
+                    "der Zeitzone Ihrer Marke (oder Ihres Browsers), {spacing} Stunden Abstand pro Konto und mindestens {lead} "
                     "Minuten im Voraus, damit Sie noch rückgängig machen können."),
         "s3_undo": "Rückgängig",
         "fig_caption": "Beispiel zur Veranschaulichung. example.com ist eine fiktive Marke.",
@@ -750,7 +750,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "f8_p": ("In {api_plans}: eine REST-API und ein MCP-Server für KI-Assistenten, mit API-Schlüsseln, die auf "
                  "das beschränkt sind, was eine Integration darf."),
         "f9_h": "Teamrollen und Berechtigungen",
-        "f9_p": ("Laden Sie Kolleginnen und Kollegen als Inhaber, Mitglied oder Betrachter ein und vergeben Sie "
+        "f9_p": ("Laden Sie Kolleginnen und Kollegen als {invite_roles} ein (ein Konto hat genau einen Inhaber) und "
+                 "vergeben Sie "
                  "{perm_count} Berechtigungen einzeln: Kampagnen, Verbindungen, Abrechnung, Mitglieder, "
                  "API-Schlüssel, Werbeausgaben und Kunden. Jede Änderung wird im Audit-Log festgehalten."),
         "trust_h": "Sicherheit und Datenschutz",
@@ -845,6 +846,27 @@ FAQ_KEYS = ("vat", "withdraw", "cancel", "credits", "byo", "export", "lang", "fr
 # ----------------------------------------------------------------------------- #
 # facts (every number on the page)
 # ----------------------------------------------------------------------------- #
+# The roles a teammate can be invited with (auth_lifecycle.INVITE_ROLES), as the
+# landing text names them after "as" in each language.
+ROLE_NAMES = {
+    "en": {"member": "member", "viewer": "viewer"},
+    "ro": {"member": "membru", "viewer": "observator"},
+    "el": {"member": "μέλος", "viewer": "θεατή"},
+    "fr": {"member": "membre", "viewer": "lecteur"},
+    "de": {"member": "Mitglied", "viewer": "Betrachter"},
+}
+_OR = {"en": "or", "ro": "sau", "el": "ή", "fr": "ou", "de": "oder"}
+
+
+def invite_roles(lang: str) -> str:
+    from .auth_lifecycle import INVITE_ROLES
+
+    names = [ROLE_NAMES.get(lang, ROLE_NAMES["en"]).get(r, r) for r in INVITE_ROLES]
+    if len(names) <= 1:
+        return "".join(names)
+    return ", ".join(names[:-1]) + f" {_OR.get(lang, 'or')} " + names[-1]
+
+
 def _join(names: list[str], lang: str) -> str:
     if len(names) <= 1:
         return "".join(names)
@@ -875,7 +897,10 @@ def facts(lang: str, cat: Optional[dict] = None) -> dict:
         "img_std": w["image"]["standard"], "img_prem": w["image"]["premium"], "img_4k": w["image"]["4k"],
         "w_motion": w["video"]["motion"], "w_draft": w["video"]["draft"], "w_standard": w["video"]["standard"],
         "w_premium": w["video"]["premium"], "w_4k": fi(w["video"]["4k"]),
-        "networks": 1 + len(NETWORKS),                      # Meta (Facebook + Instagram) + the connectors
+        # networks a customer can connect today (Meta = Facebook + Instagram, one connector);
+        # those still waiting for partner approval are listed, marked, but not counted
+        "networks": sum(1 for _n, gated in networks() if not gated),
+        "invite_roles": invite_roles(lang),
         "markets": len(markets.LOCALES), "languages": len(markets.LANGUAGE_NAMES),
         "agency_plans": _join([names[k] for k in order if k in clients.AGENCY_PLANS], lang),
         "api_plans": _join([names[k] for k in order if k in apikeys.API_PLANS], lang),

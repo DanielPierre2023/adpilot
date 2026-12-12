@@ -380,7 +380,8 @@ def test_numbers_on_the_page_come_from_code(client):
     w = ent.CREDIT_WEIGHTS["video"]
     assert f"motion graphic {w['motion']}, draft {w['draft']}, standard {w['standard']}" in text
     assert f"premium {w['premium']}, 4K {w['4k']} credits" in text
-    assert f"{1 + len(NETWORKS)} networks" in text
+    live = sum(1 for _n, gated in landing.networks() if not gated)
+    assert f"{live} networks" in text and live <= 1 + len(NETWORKS)
     assert f"{len(locales.LOCALES)} European markets" in text
     assert f"{len(locales.LANGUAGE_NAMES)} languages" in text
     assert f"grant {len(auth.PERMISSIONS)} permissions" in text or f"{len(auth.PERMISSIONS)} permissions" in text
@@ -396,12 +397,15 @@ def test_network_list_matches_connectors_and_partner_gates(client, monkeypatch):
     monkeypatch.delenv("REDDIT_API_APPROVED", raising=False)
     monkeypatch.delenv("SNAPCHAT_PUBLIC_PROFILE_APPROVED", raising=False)
     nets = landing.networks()
-    assert len(nets) == 1 + len(NETWORKS) == landing.facts("en")["networks"]
+    assert len(nets) == 1 + len(NETWORKS)
     assert {n for n, gated in nets if gated} == {"Reddit", "Snapchat"}
+    # the number in the descriptions counts only what can be connected today
+    assert landing.facts("en")["networks"] == len(nets) - 2
     html = landing.networks_block("de")
     assert html.count(landing.text("de", "partner_note")) == 2
     monkeypatch.setenv("REDDIT_API_APPROVED", "1")
     assert {n for n, gated in landing.networks() if gated} == {"Snapchat"}
+    assert landing.facts("en")["networks"] == len(nets) - 1
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -537,3 +541,47 @@ def test_annual_save_badge_does_not_get_the_segment_button_style():
     assert "background:transparent" in rule
     # the badge sits inside the checked (dark --ink) button: its light text is on dark, never on white
     assert re.search(r"\.pr-seg input:checked\+span\{[^}]*background:var\(--ink\)", css)
+
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_meta_descriptions_count_only_connectable_networks(client, lang, monkeypatch):
+    monkeypatch.delenv("REDDIT_API_APPROVED", raising=False)
+    monkeypatch.delenv("SNAPCHAT_PUBLIC_PROFILE_APPROVED", raising=False)
+    from adpilot.publish.networks import NETWORKS
+
+    html = client.get(f"/?lang={lang}").text
+    desc = re.search(r'<meta name="description" content="([^"]*)"', html).group(1)
+    live = 1 + len(NETWORKS) - 2
+    word = {"en": "networks", "ro": "rețele", "el": "δίκτυα", "fr": "réseaux", "de": "Netzwerken"}[lang]
+    assert f"{live} {word}" in desc and f"{1 + len(NETWORKS)} {word}" not in desc
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_team_roles_are_the_invitable_ones(lang):
+    """Only member and viewer can be invited (auth_lifecycle.INVITE_ROLES); one owner."""
+    from adpilot.auth_lifecycle import INVITE_ROLES
+
+    t = landing.text(lang, "f9_p", landing.facts(lang))
+    for r in INVITE_ROLES:
+        assert landing.ROLE_NAMES[lang][r] in t
+    owner_as_invite = {"en": "as owner", "ro": "ca proprietar", "el": "ως κάτοχο", "fr": "comme propriétaire",
+                       "de": "als Inhaber"}[lang]
+    assert owner_as_invite not in t
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_schedule_time_zone_is_the_brands_not_the_audiences(lang):
+    t = landing.text(lang, "s3_text", landing.facts(lang)).lower()
+    for wrong in ("audience", "publicului", "του κοινού", "votre audience", "publikums"):
+        assert wrong not in t
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_country_options_use_the_same_percent_format_as_the_status(lang):
+    from decimal import Decimal
+
+    html = ph.controls(lang, "CY", "incl", "month", ph.catalog())
+    label = ph.pct_label(Decimal("19"), lang)
+    assert f"({label})</option>" in html
+    assert label in ph.t(lang, "incl", rate=ph.rate_label(Decimal("19"), lang), country="x").replace(" %", "\u00a0%")
