@@ -125,6 +125,13 @@ def test_api_gallery_endpoint_serves_durable(convex_site, monkeypatch):
 
     image_id, url = gallery.save(PNG)
     assert url == f"/gallery/{image_id}"
+    # this fake Convex has no records API, so the owner index is unreadable: fail closed
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException):
+        gallery_image(image_id)
+    # ownership is covered in test_media_isolation.py; here: the durable bytes are served
+    monkeypatch.setattr(gallery, "owner_lookup", lambda mid: (True, "default"))
     resp = gallery_image(image_id)          # the /gallery/<id> handler
     assert getattr(resp, "media_type", None) == "image/png"
     assert resp.body == PNG                   # served the durable bytes

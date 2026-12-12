@@ -17,8 +17,9 @@ the owning account (``{kind, mime, bytes, createdAt}``) and a platform-level
 ``media_owner`` index record (``{owner}``) so the serve routes can answer "whose is
 this id?" in one read. ``can_access(media_id, account_id)`` is what /gallery/<id> and
 /video/file/<id> enforce: the owner (and the platform admin) only. Media saved before
-ownership existed has no owner record; it stays readable by signed-in users unless
-``ADPILOT_SERVE_LEGACY_MEDIA=0`` (a hardening note, not a guarantee). Social
+ownership existed has no owner record; it stays readable by signed-in users until
+``scripts/migrate_legacy_media.py`` (``adpilot/media_migrate.py``) has bound it to its
+tenant and reports 0 remaining, or ``ADPILOT_SERVE_LEGACY_MEDIA=0``. Social
 platforms that must fetch a file without a session get an HMAC-signed expiring URL
 from ``adpilot/media_urls.py`` instead.
 """
@@ -76,19 +77,53 @@ def record_owner(media_id: str, kind: str, account_id: Optional[str], size: int 
         pass
 
 
-def owner_of(media_id: str) -> Optional[str]:
-    """The owning account of a media id, or None for legacy (unrecorded) media."""
+class OwnerLookupError(RuntimeError):
+    """The owner index could not be read (store unavailable)."""
+
+
+def owner_lookup(media_id: str) -> Tuple[bool, Optional[str]]:
+    """``(True, owner)`` for owned media, ``(False, None)`` for legacy (unrecorded)
+    media. Raises :class:`OwnerLookupError` when the index cannot be read — a failed
+    read is never mistaken for "legacy"."""
     mid = clean_id(media_id)
     if not mid:
-        return None
+        return False, None
     try:
         from .store import get_store
         from .store.records import PLATFORM
 
         rec = get_store().get_record(OWNER_COLLECTION, mid, PLATFORM)
-    except Exception:
+    except Exception as e:
+        raise OwnerLookupError(type(e).__name__) from None
+    owner = (rec or {}).get("owner")
+    return (True, owner) if owner else (False, None)
+
+
+def owner_of(media_id: str) -> Optional[str]:
+    """The owning account of a media id, or None for legacy (unrecorded) media or
+    when the index cannot be read."""
+    try:
+        return owner_lookup(media_id)[1]
+    except OwnerLookupError:
         return None
-    return (rec or {}).get("owner")
+
+
+def legacy_media_served() -> bool:
+    """Whether media with no owner record is still served to signed-in users.
+
+    Off when ``ADPILOT_SERVE_LEGACY_MEDIA`` is ``0``, and off automatically once the
+    legacy media migration (``adpilot/media_migrate.py``) has completed with no
+    legacy reference remaining. Otherwise on (the default ``1``), so media saved
+    before ownership existed keeps loading until it has been migrated."""
+    if os.environ.get("ADPILOT_SERVE_LEGACY_MEDIA", "1").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    try:
+        from . import media_migrate
+
+        st = media_migrate.status(cached=True) or {}
+    except Exception:
+        return True          # status unreadable: keep the configured behaviour
+    return not (st.get("complete") and int(st.get("remaining") or 0) == 0)
 
 
 def can_access(media_id: str, account_id: Optional[str], *, platform_admin: bool = False) -> bool:
@@ -96,9 +131,12 @@ def can_access(media_id: str, account_id: Optional[str], *, platform_admin: bool
         return False
     if platform_admin:
         return True
-    owner = owner_of(media_id)
-    if owner is None:
-        return os.environ.get("ADPILOT_SERVE_LEGACY_MEDIA", "1").strip() not in ("0", "false", "no")
+    try:
+        found, owner = owner_lookup(media_id)
+    except OwnerLookupError:
+        return False         # fail closed: an unreadable index must not make media "legacy"
+    if not found:
+        return legacy_media_served()
     return owner == _account(account_id)
 
 

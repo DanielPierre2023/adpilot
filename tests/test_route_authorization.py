@@ -136,6 +136,7 @@ def test_the_public_surface_is_the_reviewed_list():
         # ops: account lifecycle steps that run before a session exists, cron, probe
         "/auth/consent", "/auth/invite/accept", "/auth/invite/preview",
         "/auth/password/forgot", "/auth/password/reset", "/ops/maintenance/run", "/ops/readyz",
+        "/ops/legacy-media/migrate",          # cron secret (X-Cron-Secret), like maintenance
     }
     unexpected = registered - expected_registered
     assert not unexpected, f"new public paths need review: {sorted(unexpected)}"

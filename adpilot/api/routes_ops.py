@@ -13,7 +13,10 @@ Public (no session; each authenticates itself):
                                    and signs it in.
 * ``POST /ops/maintenance/run``    ``X-Cron-Secret`` → retention + metrics flush.
 * ``GET  /ops/readyz``             ``X-Cron-Secret`` → detailed readiness for the
-                                   post-deploy check (which secrets are configured).
+                                   post-deploy check (which secrets are configured, and
+                                   ``legacy_media``: how many legacy media references remain).
+* ``POST /ops/legacy-media/migrate`` ``X-Cron-Secret`` → one resumable batch of the legacy
+                                   media migration (``adpilot/media_migrate.py``).
 
 Signed in:
 
@@ -41,6 +44,7 @@ from typing import Optional
 from fastapi import Body, Depends, HTTPException, Request, Response
 
 from .. import auth_lifecycle as lc
+from .. import media_migrate as _media_migrate
 from ..observability import metrics
 from .deps import (current_account_id, new_router, optional_user, register_public_path, require_perm,
                    require_platform_admin, require_role)
@@ -48,7 +52,7 @@ from .deps import (current_account_id, new_router, optional_user, register_publi
 router = new_router(tags=["ops"])
 
 for _p in ("/auth/consent", "/auth/password/forgot", "/auth/password/reset", "/auth/invite/preview",
-           "/auth/invite/accept", "/ops/maintenance/run", "/ops/readyz"):
+           "/auth/invite/accept", "/ops/maintenance/run", "/ops/readyz", "/ops/legacy-media/migrate"):
     register_public_path(_p)
 
 
@@ -389,4 +393,22 @@ def readyz_detail(request: Request, _u=Depends(optional_user)):
             "public_origin_configured": bool(lc.public_origin()),
             "email_provider": _email.provider(),
             "sentry": bool((env.get("SENTRY_DSN") or "").strip()),
-            "ratelimit_backend": __import__("adpilot.ratelimit", fromlist=["backend"]).backend()}
+            "ratelimit_backend": __import__("adpilot.ratelimit", fromlist=["backend"]).backend(),
+            "legacy_media": _media_migrate.report()}
+
+
+@router.post("/ops/legacy-media/migrate")
+def legacy_media_migrate(request: Request, body: Optional[dict] = Body(None), _u=Depends(optional_user)):
+    """Run (or resume) one bounded batch of the legacy media migration (cron secret).
+    Body: ``{"dry_run": bool, "max_tenants": int (1-500, default 100), "restart": bool}``.
+    Call again until ``complete`` is true; see deploy/cloudflare/README.md."""
+    _cron_ok(request)
+    b = body or {}
+    try:
+        n = max(1, min(500, int(b.get("max_tenants") or 100)))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "max_tenants must be a number")
+    try:
+        return _media_migrate.run(dry_run=bool(b.get("dry_run")), max_tenants=n, restart=bool(b.get("restart")))
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
