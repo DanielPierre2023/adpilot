@@ -204,6 +204,44 @@ def test_wavespeed_text_and_image_to_video(vr, monkeypatch):
         p.submit(vr.ShotSpec(prompt="x", duration_s=3, quality="draft", image=b"img"), "wk")
 
 
+def test_wavespeed_talking_avatar_uploads_photo_and_speech_then_polls(vr, monkeypatch):
+    """Presenter spots: the photo and the mp3 go up through /media/upload/binary, the
+    avatar model gets their https urls (never inline bytes), the key travels only in the
+    Authorization header, and the usual prediction poll applies. Priced per second of
+    speech with the vendor's 4 s minimum."""
+    monkeypatch.delenv("ADPILOT_WAVESPEED_AVATAR_MODEL", raising=False)
+    monkeypatch.delenv("ADPILOT_WAVESPEED_AVATAR_USD", raising=False)
+    ups = []
+
+    def up(method, url, *, headers, data, timeout=90):
+        ups.append({"url": url, "headers": headers, "data": data})
+        n = len(ups)
+        return 200, {"code": 200, "data": {"download_url": f"https://d2p7pge43lyniu.cloudfront.net/u{n}"}}
+
+    monkeypatch.setattr(vr, "_http_bytes", up)
+    rec = Rec((200, {"code": 200, "data": {"id": "pred_avatar_0001", "status": "created"}}),
+              (200, {"code": 200, "data": {"status": "completed", "outputs": ["https://cdn.example/out.mp4"]}}))
+    monkeypatch.setattr(vr, "_http", rec)
+    p = vr.get_provider("wavespeed")
+    sub = p.submit_avatar(b"\x89PNGphoto", "image/png", b"ID3mp3", "warm, light smile", "wk")
+    assert [u["headers"]["Content-Type"] for u in ups] == ["image/png", "audio/mpeg"]
+    assert ups[1]["headers"]["file"].endswith(".mp3") and ups[0]["data"] == b"\x89PNGphoto"
+    assert all(u["headers"]["Authorization"] == "Bearer wk" and "wk" not in u["url"] for u in ups)
+    c = rec.calls[0]
+    assert c["url"] == "https://api.wavespeed.ai/api/v3/bytedance/omni-human-2.0"
+    assert c["body"] == {"image": "https://d2p7pge43lyniu.cloudfront.net/u1",
+                         "audio": "https://d2p7pge43lyniu.cloudfront.net/u2", "prompt": "warm, light smile"}
+    assert c["headers"]["Authorization"] == "Bearer wk" and "wk" not in c["url"]
+    assert sub.provider == "wavespeed" and sub.ref == "pred_avatar_0001"
+    assert p.poll(sub, "wk").url == "https://cdn.example/out.mp4"
+    assert p.avatar_cost_usd(2.5) == 0.4 and p.avatar_cost_usd(12) == 1.2      # 4 s minimum, $0.10 / s
+    # no photo or speech -> refused before any upload; a bad model name is ignored
+    with pytest.raises(vr.ProviderRejected):
+        p.submit_avatar(b"", "image/png", b"ID3", "", "wk")
+    monkeypatch.setenv("ADPILOT_WAVESPEED_AVATAR_MODEL", "../evil")
+    assert p.avatar_model() == ""
+
+
 def test_wavespeed_models_are_configurable_per_quality_and_priced(vr, monkeypatch):
     p = vr.get_provider("wavespeed")
     for q in ("DRAFT", "STANDARD", "PREMIUM", "4K"):

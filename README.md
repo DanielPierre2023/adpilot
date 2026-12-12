@@ -38,6 +38,8 @@ scoped to its account. What a signed-in team can do:
   image-to-video clip; the *Product studio* makes packshots and lifestyle scenes from one
   product photo (Product Lock keeps the product pixel-true). Both are metered like the
   pictures and videos they produce, and run on the account's own keys when it has them.
+  A *Presenter* spot makes a person from an uploaded photo say a script (UGC-style
+  talking avatar, house voice) — metered as standard video, always on AdPilot credits.
 - **Publishing** — one composer for Facebook, Instagram, LinkedIn, TikTok, X,
   Pinterest, YouTube, Threads and Google Business: several destinations per post,
   per-network previews and spec checks, a calendar, retries with back-off and a

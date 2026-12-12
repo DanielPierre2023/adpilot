@@ -31,6 +31,7 @@
       'vx.motion': 'Motion graphic: brand stills and text, no AI footage — 2 credits per 15 s.',
       'vx.perBlock': '{n} credits / 15 s', 'vx.degraded': '{n} scene(s) used brand colour instead of AI footage (not billed).',
       'vx.animate': 'Animate', 'vx.animate.noImage': 'This creative has no saved picture to animate yet.', 'vx.animate.started': 'Animating your creative — the clip is rendering under Videos.',
+      'vx.pr': 'Presenter', 'vx.pr.title': 'Presenter video', 'vx.pr.sub': 'A person from your photo says your script — a UGC-style spot, filmed by AdPilot\'s engines and billed in credits.', 'vx.pr.photo': 'Presenter photo', 'vx.pr.pick': 'Choose a photo (PNG, JPEG or WebP, up to 10 MB)', 'vx.pr.replace': 'Replace photo', 'vx.pr.script': 'Script', 'vx.pr.scriptPh': 'What the presenter says — 2 to 4 sentences work best.', 'vx.pr.voice': 'Voice', 'vx.pr.direction': 'Delivery (optional)', 'vx.pr.directionPh': 'Warm and confident, light smile, natural hand gestures', 'vx.pr.headline': 'Title (optional)', 'vx.pr.est': '≈ {s} s of speech · {n} credits', 'vx.pr.make': 'Film the presenter', 'vx.pr.needPhoto': 'Add a presenter photo first.', 'vx.pr.needScript': 'Write a script of at least 10 characters.', 'vx.pr.badFile': 'That file is not a PNG, JPEG or WebP picture.', 'vx.pr.tooBig': 'That picture is over 10 MB.', 'vx.pr.unavailable': 'Presenter videos are not available right now.', 'vx.pr.house': 'Presenter spots render on AdPilot credits ({n} credits per 15 s of speech), never on your own keys.', 'vx.pr.started': 'Filming your presenter — the spot is rendering under Videos.',
       'vx.cmp.title': 'What 15 s of video costs', 'vx.cmp.quality': 'Quality', 'vx.cmp.house': 'AdPilot engines', 'vx.cmp.own': 'Your fal.ai key', 'vx.cmp.credits': '{n} credits (≈ €{eur})', 'vx.cmp.usd': '≈ ${n} on your fal.ai bill', 'vx.cmp.na': 'not available',
       'vx.cmp.runsOwn': 'This video renders on your own fal.ai key — {n} own-key render credits left this period.', 'vx.cmp.runsOwnUnlimited': 'This video renders on your own fal.ai key.', 'vx.cmp.runsHouse': 'This video renders on AdPilot credits.', 'vx.cmp.note': 'Own-key prices are the vendors\' list prices for clean footage, billed by fal.ai to your account; AdPilot credits include direction, voice-over, music and mixing. Add or remove your fal.ai key under Settings.',
       'vx.vskip': 'Voice-over skipped: no voice engine is configured.', 'vx.drag': 'Drag scenes to reorder; tap to edit.',
@@ -60,6 +61,7 @@
       'vx.motion': 'Grafică animată: imagini și text de brand, fără filmare AI — 2 credite / 15 s.',
       'vx.perBlock': '{n} credite / 15 s', 'vx.degraded': '{n} scenă(e) au folosit culoarea brandului în loc de filmare AI (nefacturat).',
       'vx.animate': 'Animează', 'vx.animate.noImage': 'Această reclamă nu are încă o imagine salvată de animat.', 'vx.animate.started': 'Reclama se animează — clipul se randează în Videoclipuri.',
+      'vx.pr': 'Prezentator', 'vx.pr.title': 'Video cu prezentator', 'vx.pr.sub': 'O persoană din fotografia ta rostește scenariul — un spot în stil UGC, filmat de motoarele AdPilot și facturat în credite.', 'vx.pr.photo': 'Fotografia prezentatorului', 'vx.pr.pick': 'Alege o fotografie (PNG, JPEG sau WebP, până la 10 MB)', 'vx.pr.replace': 'Înlocuiește fotografia', 'vx.pr.script': 'Scenariu', 'vx.pr.scriptPh': 'Ce spune prezentatorul — 2 până la 4 propoziții merg cel mai bine.', 'vx.pr.voice': 'Voce', 'vx.pr.direction': 'Interpretare (opțional)', 'vx.pr.directionPh': 'Caldă și sigură, zâmbet discret, gesturi naturale', 'vx.pr.headline': 'Titlu (opțional)', 'vx.pr.est': '≈ {s} s de vorbire · {n} credite', 'vx.pr.make': 'Filmează prezentatorul', 'vx.pr.needPhoto': 'Adaugă mai întâi o fotografie a prezentatorului.', 'vx.pr.needScript': 'Scrie un scenariu de cel puțin 10 caractere.', 'vx.pr.badFile': 'Fișierul nu este o imagine PNG, JPEG sau WebP.', 'vx.pr.tooBig': 'Imaginea depășește 10 MB.', 'vx.pr.unavailable': 'Videoclipurile cu prezentator nu sunt disponibile momentan.', 'vx.pr.house': 'Spoturile cu prezentator se randează pe credite AdPilot ({n} credite la 15 s de vorbire), niciodată pe cheile tale.', 'vx.pr.started': 'Prezentatorul se filmează — spotul se randează la Videoclipuri.',
       'vx.cmp.title': 'Cât costă 15 s de video', 'vx.cmp.quality': 'Calitate', 'vx.cmp.house': 'Motoarele AdPilot', 'vx.cmp.own': 'Cheia ta fal.ai', 'vx.cmp.credits': '{n} credite (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ pe factura ta fal.ai', 'vx.cmp.na': 'indisponibil',
       'vx.cmp.runsOwn': 'Acest video se randează pe cheia ta fal.ai — {n} credite de randare pe cheie proprie rămase în această perioadă.', 'vx.cmp.runsOwnUnlimited': 'Acest video se randează pe cheia ta fal.ai.', 'vx.cmp.runsHouse': 'Acest video se randează pe creditele AdPilot.', 'vx.cmp.note': 'Prețurile pe cheie proprie sunt prețurile de listă ale furnizorilor pentru filmare brută, facturate de fal.ai contului tău; creditele AdPilot includ regia, vocea, muzica și mixajul. Adaugă sau șterge cheia fal.ai din Setări.',
       'vx.vskip': 'Vocea a fost omisă: niciun motor de voce configurat.', 'vx.drag': 'Trage scenele pentru reordonare; atinge pentru editare.',
@@ -89,6 +91,7 @@
       'vx.motion': 'Κινούμενα γραφικά: εικόνες και κείμενο της μάρκας, χωρίς λήψη AI — 2 μονάδες / 15 s.',
       'vx.perBlock': '{n} μονάδες / 15 s', 'vx.degraded': '{n} σκηνή(ές) χρησιμοποίησαν χρώμα μάρκας αντί για λήψη AI (χωρίς χρέωση).',
       'vx.animate': 'Κίνηση', 'vx.animate.noImage': 'Αυτό το δημιουργικό δεν έχει ακόμη αποθηκευμένη εικόνα για κίνηση.', 'vx.animate.started': 'Το δημιουργικό αποκτά κίνηση — το κλιπ αποδίδεται στα Βίντεο.',
+      'vx.pr': 'Παρουσιαστής', 'vx.pr.title': 'Βίντεο με παρουσιαστή', 'vx.pr.sub': 'Ένα πρόσωπο από τη φωτογραφία σας λέει το κείμενό σας — σποτ σε στιλ UGC, γυρισμένο από τις μηχανές AdPilot και χρεωμένο σε μονάδες.', 'vx.pr.photo': 'Φωτογραφία παρουσιαστή', 'vx.pr.pick': 'Επιλέξτε φωτογραφία (PNG, JPEG ή WebP, έως 10 MB)', 'vx.pr.replace': 'Αλλαγή φωτογραφίας', 'vx.pr.script': 'Κείμενο', 'vx.pr.scriptPh': 'Τι λέει ο παρουσιαστής — 2 έως 4 προτάσεις λειτουργούν καλύτερα.', 'vx.pr.voice': 'Φωνή', 'vx.pr.direction': 'Ερμηνεία (προαιρετικό)', 'vx.pr.directionPh': 'Ζεστή και σίγουρη, ελαφρύ χαμόγελο, φυσικές χειρονομίες', 'vx.pr.headline': 'Τίτλος (προαιρετικό)', 'vx.pr.est': '≈ {s} s ομιλίας · {n} μονάδες', 'vx.pr.make': 'Γύρισμα παρουσιαστή', 'vx.pr.needPhoto': 'Προσθέστε πρώτα μια φωτογραφία παρουσιαστή.', 'vx.pr.needScript': 'Γράψτε κείμενο τουλάχιστον 10 χαρακτήρων.', 'vx.pr.badFile': 'Το αρχείο δεν είναι εικόνα PNG, JPEG ή WebP.', 'vx.pr.tooBig': 'Η εικόνα ξεπερνά τα 10 MB.', 'vx.pr.unavailable': 'Τα βίντεο με παρουσιαστή δεν είναι διαθέσιμα αυτή τη στιγμή.', 'vx.pr.house': 'Τα σποτ με παρουσιαστή αποδίδονται με μονάδες AdPilot ({n} μονάδες ανά 15 s ομιλίας), ποτέ με τα δικά σας κλειδιά.', 'vx.pr.started': 'Ο παρουσιαστής γυρίζεται — το σποτ αποδίδεται στα Βίντεο.',
       'vx.cmp.title': 'Τι κοστίζουν 15 s βίντεο', 'vx.cmp.quality': 'Ποιότητα', 'vx.cmp.house': 'Μηχανές AdPilot', 'vx.cmp.own': 'Το κλειδί fal.ai σας', 'vx.cmp.credits': '{n} μονάδες (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ στον λογαριασμό fal.ai σας', 'vx.cmp.na': 'μη διαθέσιμο',
       'vx.cmp.runsOwn': 'Αυτό το βίντεο αποδίδεται στο δικό σας κλειδί fal.ai — απομένουν {n} μονάδες απόδοσης με δικό κλειδί αυτή την περίοδο.', 'vx.cmp.runsOwnUnlimited': 'Αυτό το βίντεο αποδίδεται στο δικό σας κλειδί fal.ai.', 'vx.cmp.runsHouse': 'Αυτό το βίντεο αποδίδεται με μονάδες AdPilot.', 'vx.cmp.note': 'Οι τιμές με δικό κλειδί είναι οι τιμές καταλόγου των προμηθευτών για καθαρό υλικό, που χρεώνει το fal.ai στον λογαριασμό σας· οι μονάδες AdPilot περιλαμβάνουν σκηνοθεσία, εκφώνηση, μουσική και μίξη. Προσθέστε ή αφαιρέστε το κλειδί fal.ai στις Ρυθμίσεις.',
       'vx.vskip': 'Η αφήγηση παραλείφθηκε: δεν έχει ρυθμιστεί μηχανή φωνής.', 'vx.drag': 'Σύρετε τις σκηνές για αναδιάταξη· πατήστε για επεξεργασία.',
@@ -118,6 +121,7 @@
       'vx.motion': 'Motion design : images et texte de marque, sans plans IA — 2 crédits / 15 s.',
       'vx.perBlock': '{n} crédits / 15 s', 'vx.degraded': '{n} scène(s) en couleur de marque au lieu d’un plan IA (non facturé).',
       'vx.animate': 'Animer', 'vx.animate.noImage': 'Cette création n’a pas encore d’image enregistrée à animer.', 'vx.animate.started': 'Votre création s’anime — le clip est en cours de rendu dans Vidéos.',
+      'vx.pr': 'Présentateur', 'vx.pr.title': 'Vidéo avec présentateur', 'vx.pr.sub': 'Une personne de votre photo dit votre texte — un spot façon UGC, filmé par les moteurs AdPilot et facturé en crédits.', 'vx.pr.photo': 'Photo du présentateur', 'vx.pr.pick': 'Choisir une photo (PNG, JPEG ou WebP, 10 Mo max.)', 'vx.pr.replace': 'Remplacer la photo', 'vx.pr.script': 'Texte', 'vx.pr.scriptPh': 'Ce que dit le présentateur — 2 à 4 phrases fonctionnent le mieux.', 'vx.pr.voice': 'Voix', 'vx.pr.direction': 'Interprétation (facultatif)', 'vx.pr.directionPh': 'Chaleureux et assuré, léger sourire, gestes naturels', 'vx.pr.headline': 'Titre (facultatif)', 'vx.pr.est': '≈ {s} s de parole · {n} crédits', 'vx.pr.make': 'Filmer le présentateur', 'vx.pr.needPhoto': 'Ajoutez d’abord une photo du présentateur.', 'vx.pr.needScript': 'Écrivez un texte d’au moins 10 caractères.', 'vx.pr.badFile': 'Ce fichier n’est pas une image PNG, JPEG ou WebP.', 'vx.pr.tooBig': 'Cette image dépasse 10 Mo.', 'vx.pr.unavailable': 'Les vidéos avec présentateur ne sont pas disponibles pour le moment.', 'vx.pr.house': 'Les spots avec présentateur sont rendus en crédits AdPilot ({n} crédits par 15 s de parole), jamais sur vos propres clés.', 'vx.pr.started': 'Tournage du présentateur — le spot est en rendu dans Vidéos.',
       'vx.cmp.title': 'Ce que coûtent 15 s de vidéo', 'vx.cmp.quality': 'Qualité', 'vx.cmp.house': 'Moteurs AdPilot', 'vx.cmp.own': 'Votre clé fal.ai', 'vx.cmp.credits': '{n} crédits (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ sur votre facture fal.ai', 'vx.cmp.na': 'indisponible',
       'vx.cmp.runsOwn': 'Cette vidéo est rendue sur votre propre clé fal.ai — {n} crédits de rendu sur clé personnelle restants cette période.', 'vx.cmp.runsOwnUnlimited': 'Cette vidéo est rendue sur votre propre clé fal.ai.', 'vx.cmp.runsHouse': 'Cette vidéo est rendue avec des crédits AdPilot.', 'vx.cmp.note': 'Les prix sur clé personnelle sont les tarifs publics des fournisseurs pour des plans bruts, facturés par fal.ai à votre compte ; les crédits AdPilot incluent la direction, la voix off, la musique et le mixage. Ajoutez ou retirez votre clé fal.ai dans Réglages.',
       'vx.vskip': 'Voix off ignorée : aucun moteur de voix configuré.', 'vx.drag': 'Glissez les scènes pour les réordonner ; touchez pour modifier.',
@@ -147,6 +151,7 @@
       'vx.motion': 'Motion Graphic: Markenbilder und Text, kein KI-Footage — 2 Credits / 15 s.',
       'vx.perBlock': '{n} Credits / 15 s', 'vx.degraded': '{n} Szene(n) mit Markenfarbe statt KI-Footage (nicht berechnet).',
       'vx.animate': 'Animieren', 'vx.animate.noImage': 'Dieses Creative hat noch kein gespeichertes Bild zum Animieren.', 'vx.animate.started': 'Ihr Creative wird animiert — der Clip rendert unter Videos.',
+      'vx.pr': 'Presenter', 'vx.pr.title': 'Presenter-Video', 'vx.pr.sub': 'Eine Person aus Ihrem Foto spricht Ihren Text — ein Spot im UGC-Stil, gedreht von den AdPilot-Engines und in Credits abgerechnet.', 'vx.pr.photo': 'Presenter-Foto', 'vx.pr.pick': 'Foto wählen (PNG, JPEG oder WebP, bis 10 MB)', 'vx.pr.replace': 'Foto ersetzen', 'vx.pr.script': 'Text', 'vx.pr.scriptPh': 'Was der Presenter sagt — 2 bis 4 Sätze funktionieren am besten.', 'vx.pr.voice': 'Stimme', 'vx.pr.direction': 'Vortrag (optional)', 'vx.pr.directionPh': 'Warm und sicher, leichtes Lächeln, natürliche Gesten', 'vx.pr.headline': 'Titel (optional)', 'vx.pr.est': '≈ {s} s Sprache · {n} Credits', 'vx.pr.make': 'Presenter drehen', 'vx.pr.needPhoto': 'Fügen Sie zuerst ein Presenter-Foto hinzu.', 'vx.pr.needScript': 'Schreiben Sie einen Text mit mindestens 10 Zeichen.', 'vx.pr.badFile': 'Die Datei ist kein PNG-, JPEG- oder WebP-Bild.', 'vx.pr.tooBig': 'Das Bild ist größer als 10 MB.', 'vx.pr.unavailable': 'Presenter-Videos sind derzeit nicht verfügbar.', 'vx.pr.house': 'Presenter-Spots werden mit AdPilot-Credits gerendert ({n} Credits je 15 s Sprache), nie mit Ihren eigenen Schlüsseln.', 'vx.pr.started': 'Ihr Presenter wird gedreht — der Spot rendert unter Videos.',
       'vx.cmp.title': 'Was 15 s Video kosten', 'vx.cmp.quality': 'Qualität', 'vx.cmp.house': 'AdPilot-Engines', 'vx.cmp.own': 'Ihr fal.ai-Schlüssel', 'vx.cmp.credits': '{n} Credits (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ auf Ihrer fal.ai-Rechnung', 'vx.cmp.na': 'nicht verfügbar',
       'vx.cmp.runsOwn': 'Dieses Video wird über Ihren eigenen fal.ai-Schlüssel gerendert — {n} Render-Credits auf eigenem Schlüssel in diesem Zeitraum übrig.', 'vx.cmp.runsOwnUnlimited': 'Dieses Video wird über Ihren eigenen fal.ai-Schlüssel gerendert.', 'vx.cmp.runsHouse': 'Dieses Video wird mit AdPilot-Credits gerendert.', 'vx.cmp.note': 'Preise auf eigenem Schlüssel sind die Listenpreise der Anbieter für reines Footage, von fal.ai Ihrem Konto berechnet; AdPilot-Credits enthalten Regie, Sprecherstimme, Musik und Mischung. Fügen Sie Ihren fal.ai-Schlüssel unter Einstellungen hinzu oder entfernen Sie ihn.',
       'vx.vskip': 'Sprecher übersprungen: keine Sprach-Engine konfiguriert.', 'vx.drag': 'Szenen zum Umordnen ziehen; antippen zum Bearbeiten.',
@@ -254,9 +259,12 @@
     var head = h('div', { cls: 'vx-head' }, [
       h('h1', { text: T('vx.title') }),
       h('button', { cls: 'btn pri', type: 'button', text: T('vx.new'),
-        onclick: function () { S.mode = S.mode === 'new' ? 'list' : 'new'; drawList(); } })]);
+        onclick: function () { S.mode = S.mode === 'new' ? 'list' : 'new'; drawList(); } }),
+      h('button', { cls: 'btn ghost', type: 'button', text: T('vx.pr'),
+        onclick: function () { S.mode = S.mode === 'presenter' ? 'list' : 'presenter'; drawList(); } })]);
     wrap.appendChild(head);
     if (S.mode === 'new') wrap.appendChild(await newForm());
+    if (S.mode === 'presenter') wrap.appendChild(await presenterForm());
     var list = h('div', { cls: 'vx-list' }); wrap.appendChild(list);
     var data;
     try { data = await AP.api('/videos', { quiet: true }); } catch (e) { data = { videos: [] }; }
@@ -379,6 +387,77 @@
         lbl('vx.voice', f.voice), lbl('vx.music', f.music)]),
       note, side, cmp, lbl('vx.outputs', outs), lbl('vx.brief', f.brief),
       h('div', { cls: 'vx-row', style: 'margin-top:12px' }, [go])]);
+  }
+
+  // ---- presenter spot: a photo + a script -> a talking presenter (house engines, credits) ----
+  var PR_MAX_BYTES = 10 * 1024 * 1024;
+  function readPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { reject(new Error(T('vx.pr.needPhoto'))); return; }
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) < 0) { reject(new Error(T('vx.pr.badFile'))); return; }
+      if (file.size > PR_MAX_BYTES) { reject(new Error(T('vx.pr.tooBig'))); return; }
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(new Error(T('vx.pr.badFile'))); };
+      r.readAsDataURL(file);
+    });
+  }
+  async function presenterForm() {
+    var cat, brands;
+    try { cat = await catalog(); brands = await AP.api('/brands', { quiet: true }); }
+    catch (e) { return h('div', { cls: 'vx-card', text: e.message }); }
+    var pr = cat.presenter || {};
+    var card = h('div', { cls: 'vx-card' }, [h('h2', { text: T('vx.pr.title') }), h('div', { cls: 'vx-note', text: T('vx.pr.sub') })]);
+    if (!pr.available) { card.appendChild(h('div', { cls: 'vx-note vx-runs', text: T('vx.pr.unavailable') })); return card; }
+    var f = {}, photo = { dataUrl: '', name: '' };
+    f.brand = select((brands || []).map(function (b) { return { id: b.slug, label: b.name || b.slug }; }), (brands[0] || {}).slug);
+    f.file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', style: 'display:none' });
+    var preview = h('img', { alt: '' }); preview.style.display = 'none';
+    var pick = h('button', { cls: 'btn ghost sm', type: 'button', text: T('vx.pr.pick'), onclick: function () { f.file.click(); } });
+    var drop = h('div', { cls: 'vx-drop' }, [preview, pick, f.file]);
+    f.file.addEventListener('change', async function () {
+      try {
+        photo.dataUrl = await readPhoto(f.file.files && f.file.files[0]);
+        photo.name = (f.file.files[0] || {}).name || '';
+        preview.src = photo.dataUrl; preview.style.display = 'block'; pick.textContent = T('vx.pr.replace');
+      } catch (e) { AP.toast(e.message, true); }
+    });
+    f.script = h('textarea', { cls: 'inp', maxlength: pr.max_script_chars || 1200, placeholder: T('vx.pr.scriptPh') });
+    f.voice = select((cat.voices || []).filter(function (v) { return v.id; }).map(function (v) { return { id: v.id, label: v.label }; }), 'warm');
+    f.aspect = select([{ id: '9:16', label: '9:16' }, { id: '1:1', label: '1:1' }, { id: '4:5', label: '4:5' }, { id: '16:9', label: '16:9' }], '9:16');
+    f.headline = h('input', { cls: 'inp', maxlength: 120 });
+    f.direction = h('input', { cls: 'inp', maxlength: 600, placeholder: T('vx.pr.directionPh') });
+    var est = h('div', { cls: 'vx-note' });
+    function syncEst() {
+      var words = (f.script.value.match(/\S+/g) || []).length;
+      var secs = Math.min(pr.max_seconds || 120, Math.max(pr.min_seconds || 4, Math.round(words / (pr.words_per_second || 2.5))));
+      var blocks = Math.max(1, Math.ceil(secs / 15));
+      est.textContent = T('vx.pr.est', { s: secs, n: blocks * (pr.credits_per_15s || 0) });
+    }
+    f.script.addEventListener('input', syncEst); syncEst();
+    var go = h('button', { cls: 'btn pri', type: 'button', text: T('vx.pr.make') });
+    go.addEventListener('click', async function () {
+      if (!photo.dataUrl) { AP.toast(T('vx.pr.needPhoto'), true); return; }
+      if (f.script.value.trim().length < 10) { AP.toast(T('vx.pr.needScript'), true); return; }
+      go.disabled = true;
+      try {
+        var up = await AP.api('/media/upload', { method: 'POST', body: { image: photo.dataUrl } });
+        var body = { brand: f.brand.value, image_id: up.id, script: f.script.value.trim(), voice: f.voice.value,
+          aspect: f.aspect.value, headline: f.headline.value.trim() || null, prompt: f.direction.value.trim() || null };
+        var r = await AP.api('/videos/presenter', { method: 'POST', body: body });
+        AP.toast(T('vx.pr.started'));
+        S.mode = 'edit';
+        await openDoc(r.video_doc_id, r.job_id);
+      } catch (e) { /* toasted */ } finally { go.disabled = false; }
+    });
+    card.appendChild(h('div', { cls: 'vx-grid' }, [lbl('vx.brand', f.brand), lbl('vx.pr.voice', f.voice), lbl('vx.aspect', f.aspect), lbl('vx.pr.headline', f.headline)]));
+    card.appendChild(lbl('vx.pr.photo', drop));
+    card.appendChild(lbl('vx.pr.script', f.script));
+    card.appendChild(lbl('vx.pr.direction', f.direction));
+    card.appendChild(est);
+    card.appendChild(h('div', { cls: 'vx-note vx-runs', text: T('vx.pr.house', { n: pr.credits_per_15s || 0 }) }));
+    card.appendChild(h('div', { cls: 'vx-row', style: 'margin-top:12px' }, [go]));
+    return card;
   }
 
   // ---- editor ----

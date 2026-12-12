@@ -1,0 +1,251 @@
+"""Presenter spots: a person's photo says a script (UGC-style talking-avatar video).
+
+``POST /videos/presenter`` (routes_video) calls :func:`start`: the photo and the script
+become a one-scene :class:`VideoDoc` (still + voice-over text), so the spot lists, opens
+and can be re-cut like any video, and the ``video.presenter`` job runs:
+
+    speech (house TTS) -> talking-avatar model on the house aggregator -> poll ->
+    fetch (https only, netguard) -> gallery -> billed as *standard* video per 15 s block
+    of speech that was actually produced.
+
+House-only by design: the avatar model exists only on the house aggregator, whose key is
+sent to its own host and nowhere else; a customer's own keys are never used here and the
+spend is counted against the house budget. Output URLs are untrusted. Record shapes are
+the pipeline's (``video_renders`` / ``video_meta``), so lists, status, reconcile and the
+settlement rule (exactly one of commit / release) are shared with normal renders.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+import secrets as _rand
+import tempfile
+import time
+from typing import Optional
+
+from .. import jobs
+from . import pipeline as pl
+
+_log = logging.getLogger("adpilot.video.presenter")
+
+JOB_KIND = "video.presenter"
+QUALITY = "standard"            # the credit tier a presenter spot is billed at
+WORDS_PER_S = 2.5               # a calm commercial read (≈150 words per minute)
+MIN_S, MAX_S = 4, 120
+MAX_SCRIPT = 1200
+_IMG_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+
+
+def _provider():
+    from ..providers import video_router as vr
+
+    return vr.get_provider("wavespeed")
+
+
+def available() -> bool:
+    """A house aggregator key, a talking-avatar model and a house voice engine."""
+    from ..providers import video_router as vr
+    from . import tts
+
+    try:
+        p = _provider()
+        return bool(vr.house_key(p) and p.avatar_model() and tts.available("house"))
+    except Exception:
+        return False
+
+
+def estimate_seconds(script: str) -> int:
+    words = len(re.findall(r"\S+", script or ""))
+    return int(min(MAX_S, max(MIN_S, round(words / WORDS_PER_S))))
+
+
+def _mime(image: bytes) -> str:
+    if image[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if image[:4] == b"RIFF" and image[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/png"
+
+
+def _seconds_of(data: bytes, suffix: str) -> float:
+    """Container duration of in-memory media (0.0 when unreadable)."""
+    from .assemble import probe_duration
+
+    fd, path = tempfile.mkstemp(suffix=suffix)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        return float(probe_duration(path) or 0.0)
+    except Exception:
+        return 0.0
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+# --------------------------------------------------------------------------- #
+# Start
+# --------------------------------------------------------------------------- #
+def start(doc: dict, account_id: Optional[str], *, image_id: str, script: str, voice: str,
+          prompt: str = "") -> dict:
+    """Reserve the spot's credits (standard video, per 15 s block of the estimated
+    speech) and queue the job. Raises EntitlementError before anything is queued."""
+    from .. import entitlements as ent
+
+    aid = pl._aid(account_id)
+    est = estimate_seconds(script)
+    units = pl.blocks(est)
+    res = ent.reserve(aid, "video", units, quality=QUALITY, duration_s=pl.BLOCK, byo=False,
+                      meta={"route": "presenter", "doc": doc["id"]})
+    rid = "r" + _rand.token_hex(11)
+    rec = {"docId": doc["id"], "docVersion": doc.get("version"), "doc": doc, "status": "queued",
+           "stage": "voice", "mode": "presenter", "quality": QUALITY, "source": "house", "engine": "",
+           "presenter": {"imageId": image_id, "script": script[:MAX_SCRIPT], "voice": voice,
+                         "prompt": (prompt or "")[:600], "estimatedSeconds": est},
+           "reservationId": res.id, "unitsReserved": res.units, "creditsReserved": res.credits,
+           "shots": [], "sub": None, "speechSeconds": None,
+           "createdAt": time.time(), "result": None, "error": None}
+    try:
+        pl._store().put_record(pl.RENDERS, rid, rec, aid)
+        job = jobs.enqueue(JOB_KIND, {"render_id": rid}, aid, max_attempts=3,
+                           idempotency_key=f"presenter:{rid}")
+    except Exception:
+        ent.release(res, note="presenter spot could not be queued")
+        raise
+    pl._put_meta(aid, doc, status="rendering", jobId=job["id"], renderId=rid, mode="presenter")
+    return {"job_id": job["id"], "render_id": rid, "credits_reserved": res.credits, "byo": False,
+            "quality": QUALITY, "seconds_estimated": est}
+
+
+# --------------------------------------------------------------------------- #
+# The job
+# --------------------------------------------------------------------------- #
+@jobs.register(JOB_KIND)
+def run(ctx: jobs.JobContext) -> dict:
+    aid = pl._aid(ctx.account_id)
+    rid = str((ctx.payload or {}).get("render_id") or "")
+    rec = pl.get_render(rid, aid)
+    if not rec or rec.get("mode") != "presenter":
+        raise jobs.PermanentError("unknown presenter spot")
+    if rec.get("status") == "succeeded":
+        return rec.get("result") or {}
+    if rec.get("status") == "failed":
+        raise jobs.PermanentError(rec.get("error") or "the presenter spot failed")
+    try:
+        return _tick(ctx, rec, aid)
+    except jobs.Reschedule:
+        raise
+    except jobs.PermanentError as e:
+        pl._fail(rec, aid, str(e))
+        raise
+    except Exception as e:
+        if ctx.attempt >= 3:
+            pl._fail(pl.get_render(rid, aid) or rec, aid, f"{type(e).__name__}: {e}")
+        raise
+
+
+def _tick(ctx: jobs.JobContext, rec: dict, aid: str) -> dict:
+    from .. import gallery
+    from ..providers import video_router as vr
+    from . import tts
+
+    p = _provider()
+    key = vr.house_key(p)
+    if not key:
+        raise jobs.PermanentError("the presenter engine is not configured")
+    pr = rec.get("presenter") or {}
+    rec["status"] = "running"
+
+    if rec.get("stage") == "voice":
+        image_id = str(pr.get("imageId") or "")
+        if not _IMG_RE.match(image_id) or not pl._owned(image_id, aid):
+            raise jobs.PermanentError("the presenter photo is gone")
+        image = gallery.load_image(image_id)
+        if not image:
+            raise jobs.PermanentError("the presenter photo could not be read")
+        ctx.progress(8, "recording the voice")
+        doc = rec.get("doc") or {}
+        audio = tts.synth(pr.get("script") or "", pr.get("voice") or "", doc.get("language") or "en",
+                          source="house")
+        if not audio:
+            raise jobs.PermanentError("no voice engine is configured for the presenter")
+        rec["speechSeconds"] = round(_seconds_of(audio, ".mp3") or float(pr.get("estimatedSeconds") or 0), 2)
+        ctx.progress(20, "filming the presenter")
+        try:
+            sub = p.submit_avatar(image, _mime(image), audio, pr.get("prompt") or "", key)
+        except vr.ProviderRejected as e:
+            raise jobs.PermanentError(str(e)) from None
+        rec["sub"], rec["stage"] = sub.to_dict(), "poll"
+        pl._save(rec, aid)
+        raise jobs.Reschedule(pl.POLL_S, "waiting for the presenter engine")
+
+    if rec.get("stage") == "poll" and rec.get("sub"):
+        sub = vr.Submitted.from_dict(rec["sub"])
+        try:
+            res = p.poll(sub, key)
+        except vr.ProviderRejected as e:
+            raise jobs.PermanentError(str(e)) from None
+        except Exception as e:                       # transient: poll again next tick
+            _log.warning("presenter poll failed for %s: %s", rec["id"], type(e).__name__)
+            res = vr.PollResult("pending")
+        if res.state == "pending":
+            ctx.progress(min(85, 30 + int(5 * (ctx.attempt + 1))), "filming the presenter")
+            raise jobs.Reschedule(pl.POLL_S, "waiting for the presenter engine")
+        if res.state != "done" or not res.url:
+            raise jobs.PermanentError(res.error or "the presenter engine returned no video")
+        rec["stage"] = "store"
+        rec["clipUrl"] = res.url
+        pl._save(rec, aid)
+
+    if rec.get("stage") != "store":
+        raise jobs.PermanentError("the presenter spot lost its state")
+    return _store_and_bill(ctx, rec, aid, p)
+
+
+def _store_and_bill(ctx: jobs.JobContext, rec: dict, aid: str, p) -> dict:
+    from .. import entitlements as ent
+    from .. import gallery
+    from .fetch import fetch_media
+
+    ctx.progress(88, "saving the video")
+    url = str(rec.get("clipUrl") or "")
+    if not url.startswith("https://"):
+        raise jobs.PermanentError("the presenter engine returned no video")
+    data = fetch_media(url)                          # untrusted url: https + netguard, no key
+    if not data:
+        raise RuntimeError("the presenter video could not be downloaded")   # retried by the job
+    saved = gallery.save_video(data, account_id=aid)
+    if not saved:
+        raise RuntimeError("could not store the presenter video")
+    pr = rec.get("presenter") or {}
+    doc = rec.get("doc") or {}
+    aspect = doc.get("aspect") or "9:16"
+    seconds = _seconds_of(data, ".mp4") or float(rec.get("speechSeconds") or pr.get("estimatedSeconds") or 0)
+    image_id = str(pr.get("imageId") or "")
+    out = {"video_id": saved[0], "url": saved[1], "poster_id": image_id or None,
+           "poster_url": f"/gallery/{image_id}.png" if image_id else None,
+           "duration": round(seconds, 2), "width": None, "height": None}
+    results = {aspect: out}
+
+    res = ent.get_reservation(aid, rec.get("reservationId") or "")
+    used = min(res.units if res else 0, pl.blocks(seconds)) if seconds else (res.units if res else 0)
+    claim = pl._claim_settlement(rec, aid)
+    if claim is None:
+        raise RuntimeError("the billing store is unavailable")           # retried by the job
+    if res and claim:
+        ent.commit(res, used_units=used, ref=f"presenter:{rec['docId']}:{rec['id']}")
+        pl._record_spend(aid, p.avatar_cost_usd(float(rec.get("speechSeconds") or seconds)))
+    credits = int(round(res.per_unit * used)) if (res and res.status == "committed") else 0
+    result = {"doc_id": rec["docId"], "render_id": rec["id"], "outputs": results,
+              "video_id": out["video_id"], "video_url": out["url"], "poster_url": out["poster_url"],
+              "credits_used": credits, "byo": False, "degraded_scenes": [], "voiceover": "on",
+              "mode": "presenter", "seconds": round(seconds, 2)}
+    rec.update(status="succeeded", stage="done", result=result)
+    rec.pop("clipUrl", None)
+    pl._save(rec, aid)
+    pl._put_meta(aid, doc, status="ready", outputs=results, videoId=out["video_id"],
+                 posterUrl=out["poster_url"], error=None, renderedAt=time.time(), mode="presenter")
+    return result

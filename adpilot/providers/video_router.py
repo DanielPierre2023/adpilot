@@ -512,11 +512,11 @@ class WaveSpeedProvider(VideoProvider):
         d = b.get("data")
         return d if isinstance(d, dict) else {}
 
-    def _upload(self, image: bytes, mime: str, key: str) -> str:
-        ext = {"image/jpeg": "jpg", "image/webp": "webp"}.get(mime, "png")
+    def _upload(self, image: bytes, mime: str, key: str, name: str = "frame") -> str:
+        ext = {"image/jpeg": "jpg", "image/webp": "webp", "audio/mpeg": "mp3"}.get(mime, "png")
         st, body = _http_bytes("POST", f"{self.BASE}/media/upload/binary",
                                headers={"Authorization": f"Bearer {key}", "Content-Type": mime,
-                                        "file": f"frame.{ext}"}, data=image, timeout=90)
+                                        "file": f"{name}.{ext}"}, data=image, timeout=90)
         url = str(self._data(st, body, "wavespeed").get("download_url") or "")
         if not url.startswith("https://"):
             raise ProviderError("wavespeed: the upload returned no https download url")
@@ -569,6 +569,41 @@ class WaveSpeedProvider(VideoProvider):
         if not self._ID_RE.match(rid):
             raise ProviderError("wavespeed: no prediction id in the response")
         return Submitted(self.name, model, rid, secs)
+
+    # -- talking avatar (presenter spots): a person photo + speech -> a clip of them saying it
+    AVATAR_MODEL = "bytedance/omni-human-2.0"
+    AVATAR_USD_PER_S = 0.10          # list price per second of audio; billed from 4 s
+    AVATAR_MIN_S, AVATAR_MAX_S = 4, 300
+
+    def avatar_model(self) -> str:
+        m = _env("ADPILOT_WAVESPEED_AVATAR_MODEL", self.AVATAR_MODEL)
+        return m if self._MODEL_RE.match(m) else ""
+
+    def avatar_cost_usd(self, seconds: float) -> float:
+        try:
+            per = float(_env("ADPILOT_WAVESPEED_AVATAR_USD", str(self.AVATAR_USD_PER_S)))
+        except ValueError:
+            per = self.AVATAR_USD_PER_S
+        secs = min(float(self.AVATAR_MAX_S), max(float(self.AVATAR_MIN_S), float(seconds or 0)))
+        return round(secs * per, 4)
+
+    def submit_avatar(self, image: bytes, mime: str, audio: bytes, prompt: str, key: str) -> Submitted:
+        """Upload the photo and the speech, then start the avatar model; same poll."""
+        model = self.avatar_model()
+        if not model:
+            raise ProviderRejected("wavespeed: no talking-avatar model configured (ADPILOT_WAVESPEED_AVATAR_MODEL)")
+        if not image or not audio:
+            raise ProviderRejected("wavespeed: a presenter needs a photo and speech")
+        image_url = self._upload(image, mime, key, "presenter")
+        audio_url = self._upload(audio, "audio/mpeg", key, "speech")
+        payload: dict = {"image": image_url, "audio": audio_url}
+        if prompt:
+            payload["prompt"] = prompt[:1000]
+        st, body = _http("POST", f"{self.BASE}/{model}", headers=self._hdr(key), json_body=payload, timeout=90)
+        rid = str(self._data(st, body, "wavespeed").get("id") or "")
+        if not self._ID_RE.match(rid):
+            raise ProviderError("wavespeed: no prediction id in the response")
+        return Submitted(self.name, model, rid, 0)
 
     def poll(self, sub: Submitted, key: str) -> PollResult:
         if not self._ID_RE.match(sub.ref):

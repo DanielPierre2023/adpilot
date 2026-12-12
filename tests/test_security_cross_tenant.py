@@ -578,6 +578,7 @@ BODY_BRAND_ROUTES = [
     ("POST", "/intel/product-lock", {"brand": _H, "scene": "a calm studio", "product_url": "https://p.example.com/x.png"}),
     ("POST", "/video", {"brand": _H}),
     ("POST", "/videos/animate", {"brand": _H, "image_id": "imgopen0001"}),
+    ("POST", "/videos/presenter", {"brand": _H, "image_id": "imgopen0001", "script": "Hello from the hidden brand's presenter."}),
     ("POST", "/studio/background", {"brand": _H}),
     ("POST", "/product-studio/shots", {"brand": _H, "image_id": "imgopen0001", "scenes": ["packshot"]}),
     ("PUT", "/studio/copy/{key}", {"brand": _H, "headline": "x"}),

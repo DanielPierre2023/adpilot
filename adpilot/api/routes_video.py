@@ -11,6 +11,12 @@
   :class:`VideoDoc` without end card or sound; reserved and billed like any video
   (one 15 s block at the chosen quality, own fal key when the plan allows it). **202**
   ``{video_doc_id, job_id, render_id, status_url, credits_reserved, quality, byo}``.
+* ``POST /videos/presenter``      — a presenter spot: a person's photo (own gallery) says a
+  script, UGC-style, through a talking-avatar model on the house engines (never on a
+  customer's own key) with a house voice. One-scene :class:`VideoDoc` (still + voice-over
+  text), ``video.presenter`` job, billed as *standard* video per 15 s block of speech
+  produced. **202** ``{video_doc_id, job_id, render_id, status_url, credits_reserved,
+  seconds_estimated}``; **503** ``presenter_unavailable`` when the engine is off.
 * ``GET  /videos``                — the account's video documents with their latest render.
 * ``GET  /videos/{id}``           — document + latest render status.
 * ``PUT  /videos/{id}``           — save an edit (scene order, trims, text, captions, music,
@@ -35,6 +41,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from .. import creative_doc as cd
+from ..video import presenter as _presenter          # registers the video.presenter job
 from .deps import (check_brand_access, current_account_id, current_user, new_router, require_active_account, require_perm,
                    require_role)
 from .schemas import VideoRequest
@@ -56,6 +63,17 @@ class AnimateCreate(BaseModel):
     engine: Optional[str] = Field(None, max_length=16)       # v1..v5 (opaque) or "" = account default
     headline: Optional[str] = Field(None, max_length=120)    # becomes the clip's title
     prompt: Optional[str] = Field(None, max_length=1000)     # extra motion direction
+
+
+class PresenterCreate(BaseModel):
+    """A presenter spot: one of the account's own photos says the script."""
+    brand: str = Field(min_length=1, max_length=80)
+    image_id: str = Field(min_length=8, max_length=128)
+    script: str = Field(min_length=10, max_length=_presenter.MAX_SCRIPT)
+    voice: str = Field("warm", min_length=1, max_length=32)
+    aspect: Literal["9:16", "1:1", "4:5", "16:9"] = "9:16"
+    headline: Optional[str] = Field(None, max_length=120)    # the spot's title
+    prompt: Optional[str] = Field(None, max_length=600)      # delivery direction (tone, gestures)
 
 
 class VideoCreate(VideoRequest):
@@ -277,6 +295,76 @@ def video_animate(req: AnimateCreate, request: Request, _p=Depends(require_perm(
 # --------------------------------------------------------------------------- #
 # Documents
 # --------------------------------------------------------------------------- #
+@router.post("/videos/presenter", status_code=202)
+def video_presenter(req: PresenterCreate, request: Request, _p=Depends(require_perm("campaigns.manage")),
+                    acct=Depends(require_active_account)):
+    """A presenter (UGC-style) spot on the house engines; see :mod:`adpilot.video.presenter`."""
+    from .. import gallery
+    from .. import entitlements as ent
+    from ..config import load_brands
+    from ..video import pipeline as pl
+    from ..video import tts
+    from .app import _account_rate_limit
+
+    _account_rate_limit(request, "video")
+    aid = acct["id"]
+    from .. import clients as _clients
+
+    b = load_brands().get(req.brand)
+    if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
+        raise HTTPException(404, f"unknown brand '{req.brand}'")
+    plan_spec = ent.plan(ent.plan_of(aid))
+    if not plan_spec["video"]:
+        raise ent.http_error(ent.NotEntitled(
+            f"Video isn't available on the {plan_spec['name']} plan — upgrade to a paid plan "
+            "to generate video spots."))
+    image_id = gallery.clean_id(req.image_id)
+    if not image_id or not pl._owned(image_id, aid):
+        raise HTTPException(404, "unknown image")
+    if req.voice not in {v["id"] for v in tts.VOICES if v["id"]}:
+        raise HTTPException(422, "unknown voice")
+    if not _presenter.available():
+        raise HTTPException(503, {"message": "Presenter videos are not available right now.",
+                                  "code": "presenter_unavailable"})
+    script = " ".join(req.script.split())
+    if len(script) < 10:
+        raise HTTPException(422, "the script is too short")
+    try:
+        left = ent.available(aid)
+    except Exception:
+        left = None
+    need = ent.credits_for("video", 1, quality=_presenter.QUALITY)
+    if left is not None and left < need:
+        raise ent.http_error(ent.QuotaExceeded(
+            f"Not enough credits: a presenter spot needs at least {need}, {left} left. "
+            "Top up or upgrade your plan to continue."))
+    seconds = _presenter.estimate_seconds(script)
+    title = (req.headline or "").strip() or f"{getattr(b, 'name', None) or req.brand} — presenter"
+    doc_id = "v" + _rand.token_hex(10)
+    try:
+        doc = cd.VideoDoc(
+            id=doc_id, brand=req.brand, title=title[:120], aspect=req.aspect, duration=float(seconds),
+            quality=_presenter.QUALITY, engine="", language=(getattr(b, "language", None) or "en"),
+            outputs=[req.aspect], end_card=None,
+            scenes=[cd.Scene(sid="s1", duration=float(seconds), prompt=(req.prompt or "")[:600],
+                             source="image", asset_id=image_id, transition="cut")],
+            audio=cd.Audio(voiceover_text=script, voice=req.voice, music_track=""))
+    except ValidationError as e:
+        _log.warning("presenter -> video document failed: %s", e)
+        raise HTTPException(400, "the presenter spot could not be set up")
+    saved = cd.save_doc(doc, aid)
+    try:
+        out = _presenter.start(saved, aid, image_id=image_id, script=script, voice=req.voice,
+                               prompt=req.prompt or "")
+    except ent.EntitlementError as e:
+        raise ent.http_error(e) from None
+    return JSONResponse({"video_doc_id": doc_id, "doc_version": saved.get("version"), "job_id": out["job_id"],
+                         "render_id": out["render_id"], "status_url": f"/jobs/{out['job_id']}",
+                         "status": "queued", "credits_reserved": out["credits_reserved"],
+                         "quality": out["quality"], "byo": False, "seconds_estimated": out["seconds_estimated"],
+                         "mode": "presenter"}, status_code=202)
+
+
 @router.get("/videos")
 def videos_list(limit: int = 50, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     from ..store import get_store
@@ -451,8 +539,14 @@ def video_catalog(_r=Depends(require_role("viewer")), aid=Depends(current_accoun
                           "label": "motion graphic" if q == "motion" else q,
                           "engines": engines, "byo_engines": byo,
                           "available": q == "motion" or bool(engines or byo)})
+    pr_credits = ent.credits_for("video", 1, quality=_presenter.QUALITY)
     return {"video_in_plan": bool(p["video"]), "qualities": qualities, "music": music.catalog(),
             "voices": tts.VOICES,
+            # presenter spots run on the house engines only (credits), never on an own key
+            "presenter": {"available": _presenter.available(), "credits_per_15s": pr_credits,
+                          "eur_per_15s": round(billing.credits_to_eur(pr_credits), 2),
+                          "words_per_second": _presenter.WORDS_PER_S, "max_script_chars": _presenter.MAX_SCRIPT,
+                          "min_seconds": _presenter.MIN_S, "max_seconds": _presenter.MAX_S},
             "voiceover_available": tts.available("house") or (p["byo"] and tts.available("byo", acct)),
             "byo_video_key": any(q["byo_engines"] for q in qualities),
             "byo_remaining": ent.available(aid, byo=True) if p["byo"] else 0,

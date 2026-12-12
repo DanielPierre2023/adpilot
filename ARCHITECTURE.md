@@ -653,7 +653,10 @@ with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.
 `_http_bytes`): WaveSpeed.ai (`WAVESPEED_API_KEY`; one model per quality in
 `ADPILOT_WAVESPEED_MODEL_<Q>`, defaults MiniMax H3 / Seedance 2.5 flash / Veo 3.1 fast;
 submit `{model}/{text|image}-to-video`, poll `predictions/{id}/result`, start frames are
-uploaded first and passed as the upload's https URL), Google Veo
+uploaded first and passed as the upload's https URL; also the talking-avatar model for
+presenter spots, `ADPILOT_WAVESPEED_AVATAR_MODEL`, default `bytedance/omni-human-2.0`:
+photo + mp3 uploaded, `POST {model}`, same poll — `adpilot/video/presenter.py`, house
+only, billed per 15 s of speech), Google Veo
 (Gemini API long-running operations; OFF unless a model id is set per quality in
 `ADPILOT_VEO_MODEL_<Q>` — the Veo 3.1 preview ids were shut down in the Gemini API on
 2026-10-22 and Google's replacement, `gemini-omni-1.2-flash`, uses the Interactions API,
@@ -702,6 +705,7 @@ captions, order, trims, music, voice and end card re-assemble for free.
 | --- | --- | --- |
 | `POST /video` | campaigns.manage, active account | Direct + queue a render (202) |
 | `POST /videos/animate` | campaigns.manage, active account | Animate a creative: one 5–10 s image-to-video scene from a gallery image, as a normal VideoDoc + render (202); metered as video |
+| `POST /videos/presenter` | campaigns.manage, active account | Presenter spot: an own photo says a script through the house talking-avatar model + house voice (202, `video.presenter` job); metered as standard video per 15 s of speech, never on an own key; 503 `presenter_unavailable` when off |
 | `GET /videos`, `GET /videos/{id}` | viewer | List; document + latest render + re-render estimate |
 | `PUT /videos/{id}?expected_version=` | editor | Save an edit (409 on a stale version) |
 | `POST /videos/{id}/render` | campaigns.manage, active account | Re-render changed scenes (202; 409 while rendering) |
@@ -945,7 +949,7 @@ with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 | `ADPILOT_JOBS_INPROCESS` | In-process job runner (dev; or a single always-on container) |
 | `WAVESPEED_API_KEY`, `FAL_KEY`, `GEMINI_API_KEY`, `RUNWAYML_API_SECRET` | House video providers (WaveSpeed, Kling/Seedance, Veo, Runway) |
 | `ELEVENLABS_API_KEY` (or `OPENAI_API_KEY`) | Voice-over TTS |
-| `ADPILOT_WAVESPEED_MODEL_<Q>`, `ADPILOT_WAVESPEED_USD_<Q>`, `ADPILOT_VEO_MODEL_<Q>`, `ADPILOT_KLING_ENDPOINT_<Q>`, `ADPILOT_SEEDANCE_ENDPOINT_<Q>`, `ADPILOT_RUNWAY_MODEL` | Provider model / price overrides |
+| `ADPILOT_WAVESPEED_MODEL_<Q>`, `ADPILOT_WAVESPEED_USD_<Q>`, `ADPILOT_WAVESPEED_AVATAR_MODEL`, `ADPILOT_WAVESPEED_AVATAR_USD`, `ADPILOT_VEO_MODEL_<Q>`, `ADPILOT_KLING_ENDPOINT_<Q>`, `ADPILOT_SEEDANCE_ENDPOINT_<Q>`, `ADPILOT_RUNWAY_MODEL` | Provider model / price overrides |
 | `ADPILOT_MUSIC_DIR`, `ADPILOT_VIDEO_CACHE_MB` | Licensed music overrides; local cache for ranged video reads |
 | `ADPILOT_RATELIMIT_BACKEND` | `store` (shared, default in production) or `memory` |
 | `ADPILOT_TRUST_XFF` | `1` only behind your own proxy that appends the caller to `X-Forwarded-For` (its last entry is used). Default: `CF-Connecting-IP`, else the socket peer |
