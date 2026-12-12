@@ -473,8 +473,10 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 - Smart default times (`publish/slots.py`): the first slot is at least 15 minutes ahead
   (time to Undo), rounded to the quarter hour. Every destination gets at most one post
   per `SPACING_S` (2 h) — including posts already scheduled on it — inside the posting
-  window 09:00–21:00 in the brand's timezone (request `timezone`, else the last one
-  used, else UTC). Destinations are staggered by 15 minutes so a batch does not land
+  window 09:00–21:00 in the brand's timezone: the audience's zone comes first, so it is
+  the brand's saved zone (last chosen for it in the publish sheet) when it has one,
+  else the request's `timezone` (the studio sends the browser's), else UTC. Publish all
+  never saves the request's zone as the brand's. Destinations are staggered by 15 minutes so a batch does not land
   on every network in the same minute. Outside the window a post moves to the next
   window opening (DST-safe: times are computed in local wall-clock time).
 

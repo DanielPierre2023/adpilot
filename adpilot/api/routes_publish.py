@@ -182,6 +182,15 @@ def _save_prefs(brand: str, aid: str, destinations: list[str], tz: Optional[str]
         _log.warning("could not save publish prefs: %s", type(e).__name__)
 
 
+def _brand_timezone(brand: str, aid: str) -> Optional[str]:
+    """The brand's saved posting zone (the one last chosen in the publish sheet), if
+    it is a valid zone."""
+    try:
+        return _sched.check_timezone(_get_prefs(brand, aid).get("timezone"))
+    except _sched.ScheduleError:
+        return None
+
+
 def _media(req: PublishIn, aid: str) -> list[MediaRef]:
     raw: list = [m.model_dump() for m in req.media]
     if req.image:
@@ -519,9 +528,11 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
     if req.brand not in _brands(aid) or not _clients.brand_allowed(user, req.brand):
         raise _bad(404, f"unknown brand '{req.brand}'", "unknown_brand")
     try:
-        tz = _sched.check_timezone(req.timezone or _get_prefs(req.brand, aid).get("timezone")) or "UTC"
+        req_tz = _sched.check_timezone(req.timezone)
     except _sched.ScheduleError as e:
         raise _bad(400, str(e), "bad_schedule")
+    brand_tz = _brand_timezone(req.brand, aid)
+    tz = brand_tz or req_tz or "UTC"            # the audience's zone before the operator's
     dests = [c for c in _conn.for_brand(req.brand, aid)
              if c.get("token") and c.get("status") != "needs_reconnect"]
     if req.destinations:
@@ -613,7 +624,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
         grant.close()
     # an idempotent repeat returns the first batch's posts (and its group)
     group = posts[0].get("group_id") or group if posts else group
-    _save_prefs(req.brand, aid, order, tz)
+    _save_prefs(req.brand, aid, order, brand_tz)  # the browser's zone never becomes the brand's
     held = _hold_for_approval(aid, req.brand, posts, user)
     if held is not None:
         by_id = {p["id"]: p for p in held["posts"]}

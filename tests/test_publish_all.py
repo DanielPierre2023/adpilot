@@ -329,3 +329,31 @@ def test_posts_needing_approval_are_never_queued_even_for_a_moment(env, monkeypa
     first = owner.post(route, json={**body, **key}).json()
     again = owner.post(route, json={**body, **key}).json()
     assert again["approval_id"] == first["approval_id"] and again["held_for_approval"] is True
+
+
+def test_publish_all_posts_in_the_brands_saved_zone_before_the_browsers(env):
+    """Regression: the studio always sends the browser's zone, so the brand's saved
+    zone (the audience's) was never used. The brand's zone now comes first; the
+    request's is the fallback and is never saved as the brand's."""
+    from adpilot.api import routes_publish
+
+    app, admin, owner, aid = env
+    _plan(admin, aid, "business")
+    _brand(owner, "acme")
+    # no saved zone yet: the request's zone, not remembered for the brand
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:1],
+                                           "timezone": "America/New_York"}).json()
+    assert out["summary"]["timezone"] == "America/New_York"
+    assert owner.get("/publish/destinations", params={"brand": "acme"}).json()["timezone"] is None
+    # the brand has a saved zone (chosen in the publish sheet): it wins over the browser's
+    routes_publish._save_prefs("acme", aid, ["meta:111"], "Asia/Tokyo")
+    out = owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[1:2],
+                                           "timezone": "America/New_York"}).json()
+    assert out["summary"]["timezone"] == "Asia/Tokyo"
+    for p in out["posts"]:
+        local = _when(p).astimezone(ZoneInfo("Asia/Tokyo"))
+        assert 9 <= local.hour < 21 and p["timezone"] == "Asia/Tokyo"
+    assert owner.get("/publish/destinations", params={"brand": "acme"}).json()["timezone"] == "Asia/Tokyo"
+    # a bad request zone is still refused; with neither zone it is UTC
+    assert owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:1],
+                                            "timezone": "Mars/Base"}).status_code == 400

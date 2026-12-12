@@ -3,9 +3,12 @@
 The rule (also in ARCHITECTURE.md, section 8):
 
 * **Window.** Posts go out between ``WINDOW_START`` (09:00) and ``WINDOW_END``
-  (21:00) in the posting time zone: the one the request names (the studio sends the
-  browser's), else the brand's last-used zone, else UTC. A slot that would fall outside the window moves to 09:00 the
-  next day. The window is wall-clock time, so daylight-saving changes are handled.
+  (21:00) in the posting time zone. The audience's zone matters more than the
+  operator's, so it is the brand's saved zone (the one last chosen for it in the
+  publish sheet) when the brand has one, else the zone the request names (the
+  studio sends the browser's), else UTC; the request's zone is never saved as the
+  brand's. A slot that would fall outside the window moves to 09:00 the next day.
+  The window is wall-clock time, so daylight-saving changes are handled.
 * **Spacing.** At most one post per destination (a connected Page / account) per
   ``SPACING_S`` (2 hours). Posts already queued, held for approval, handed to
   Facebook or published on that destination count too, so a second batch never lands
