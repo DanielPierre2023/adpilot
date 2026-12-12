@@ -13,6 +13,8 @@
   from the own-key allowance. Runs as the ``product.shots`` job. **202**
   ``{run_id, job_id, status_url, credits_reserved, byo, scenes}`` — editor+, active.
 * ``GET  /product-studio/runs``    — this account's recent runs with their pictures — viewer+.
+  Agency members limited to some clients see only those clients' runs, and must name
+  one of those brands to start a run.
   A run whose single-attempt job failed without finishing (its runner died) is
   reconciled on read: the reservation is released and the run reads failed. An atomic
   settle claim lets exactly one of commit / release happen per run.
@@ -158,10 +160,14 @@ def product_shots(req: ShotsRequest, request: Request, _r=Depends(require_role("
     from ..usage import NOMINAL_IMAGE_COST, budget_images
     from .routes_intel import _brand, _limit
 
+    from .. import clients as _clients
+
     aid = acct["id"]
     _limit("generate", aid, "ADPILOT_RATE_GENERATE_PER_MIN", 10)
     if req.brand:
         _brand(req.brand, aid, _r)                    # 404 for a brand this user may not use
+    elif _clients.allowed_brands(_r) is not None:     # agency: a member limited to some clients
+        raise HTTPException(422, "choose one of your clients' brands for this run")
     mid = gallery.clean_id(req.image_id)
     if not mid or not gallery.can_access(mid, aid) or not gallery.load_image(mid):
         raise HTTPException(404, "unknown image")
@@ -208,7 +214,12 @@ def product_shots(req: ShotsRequest, request: Request, _r=Depends(require_role("
 
 @router.get("/product-studio/runs")
 def product_runs(limit: int = 20, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from .. import clients as _clients
+
     rows = _store().list_records(RUNS, aid, limit=max(1, min(100, int(limit))))
+    allowed = _clients.allowed_brands(_r)          # agency: a member limited to some clients
+    if allowed is not None:
+        rows = [r for r in rows if r.get("brand") in allowed]
     rows.sort(key=lambda r: float(r.get("createdAt") or 0), reverse=True)
     rows = [reconcile(r, aid) for r in rows]
     return {"runs": [_public_result(r) for r in rows], "presets": list(SCENES)}

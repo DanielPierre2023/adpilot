@@ -709,3 +709,32 @@ def test_re_adding_another_clients_brand_is_refused_before_its_site_is_read(agen
     r = agency["mem"].post("/brands", json={"slug": "hidden-brand", "url": "https://hidden-brand.example.com",
                                             "extract": True})
     assert r.status_code == 404 and calls == []
+
+
+def test_product_studio_runs_and_brandless_runs_apply_client_access(agency, monkeypatch):
+    """Product-studio runs list only the member's clients' runs (brand, pictures and
+    download links of another client stay hidden), and a restricted member cannot dodge
+    the brand check by starting a run with no brand."""
+    w = agency
+    from adpilot.api import routes_product as rp
+    from adpilot.providers import router as R
+
+    aid, mem, owner = w["aid"], w["mem"], w["owner"]
+    base = {"imageId": w["ids"]["image_id"], "mode": "composite", "quality": "medium", "aspect": "4:5",
+            "status": "succeeded", "results": [], "createdAt": 1.0}
+    rp._store().put_record(rp.RUNS, "p" + "1" * 20, {**base, "brand": "hidden-brand", "scenes": [MARK2]}, aid)
+    rp._store().put_record(rp.RUNS, "p" + "2" * 20, {**base, "brand": "", "scenes": [MARK2 + " nobrand"]}, aid)
+    rp._store().put_record(rp.RUNS, "p" + "3" * 20, {**base, "brand": "open-brand", "scenes": ["packshot"]}, aid)
+    r = mem.get("/product-studio/runs")
+    assert r.status_code == 200 and MARK2 not in r.text
+    assert [x["run_id"] for x in r.json()["runs"]] == ["p" + "3" * 20]
+    assert len(owner.get("/product-studio/runs").json()["runs"]) == 3           # the owner sees all
+    monkeypatch.setattr(R, "available", lambda task, need_reference=False: ["fal"])
+    r = mem.post("/product-studio/shots", json={"image_id": w["ids"]["image_id"], "scenes": ["packshot"]})
+    assert r.status_code == 422, r.text
+    r = mem.post("/product-studio/shots", json={"image_id": w["ids"]["image_id"], "scenes": ["packshot"],
+                                                "brand": "hidden-brand"})
+    assert r.status_code == 404
+    r = mem.post("/product-studio/shots", json={"image_id": w["ids"]["image_id"], "scenes": ["packshot"],
+                                                "brand": "open-brand"})
+    assert r.status_code == 202, r.text
