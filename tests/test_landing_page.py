@@ -164,7 +164,8 @@ def test_json_ld_is_valid_and_carries_the_company_facts(client, lang):
     assert org["taxID"] == company.REGISTRATION_NO == "HE 439793"
     assert org["email"] == company.EMAIL
     assert org["address"]["addressCountry"] == "CY"
-    assert "streetAddress" not in org["address"]                          # never invented
+    # the owner-provided registered office (company.py), never an invented one
+    assert org["address"].get("streetAddress") == company.REGISTERED_OFFICE
     app = graph["SoftwareApplication"]
     assert app["publisher"] == {"@id": org["@id"]}
     assert app["offers"] == ph.offers() and all(o["priceCurrency"] == "EUR" for o in app["offers"])
@@ -183,6 +184,9 @@ def test_registered_office_is_used_only_when_set(monkeypatch):
     fx = landing.facts("en")
     html = landing.json_ld("en", fx, ph.catalog())
     assert '"streetAddress":"1 Example Street, 1010 Nicosia"' in html
+    monkeypatch.setattr(company, "REGISTERED_OFFICE", None)
+    html = landing.json_ld("en", landing.facts("en"), ph.catalog())
+    assert "streetAddress" not in html                                    # never invented
 
 
 # ---------------------------------------------------------------- CSP / scripts ---- #
