@@ -22,6 +22,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_public,
     routes_publish,
     routes_render,
+    routes_seo,
     routes_static,
     routes_studio,
     routes_video,
@@ -34,6 +35,7 @@ ROUTERS: list = [
     routes_connect.router,        # /connect/{network}/start|callback, /connect/networks
     routes_publish.router,        # /publish*, calendar, destinations, run-due, Meta callbacks
     routes_public.router,         # public legal pages: /legal /terms /privacy /cookies /accessibility /withdraw /report
+    routes_seo.router,            # /robots.txt, /sitemap.xml (public pages x languages)
     routes_intel.router,          # /brands/{slug}/intel, /intel/product-lock|router|llm-usage
     routes_video.router,          # POST /video (async), /videos/{id} editor + render, /video/file (Range)
     routes_static.router,         # /static/*, /app/extensions.js (studio extension bundle)

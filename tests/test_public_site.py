@@ -79,7 +79,8 @@ def test_every_public_page_has_exactly_one_shared_footer(client, path):
         assert fact in r.text, (path, fact)
     assert "Withdraw from contract here</a>" in r.text
     assert "<!--SITE_FOOTER-->" not in r.text
-    assert r.headers["vary"] == "Accept-Language"
+    # the landing page also prices in the visitor's country (adpilot/landing.py)
+    assert r.headers["vary"] == ("Accept-Language, X-Visitor-Country" if path == "/" else "Accept-Language")
     assert "/static/public-site.css" in r.text
 
 

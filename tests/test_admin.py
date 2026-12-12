@@ -26,7 +26,7 @@ def _client(monkeypatch, tmp_path):
 # --- pages -------------------------------------------------------------- #
 def test_pages_serve(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
-    assert "campaign engine" in c.get("/").text                    # landing (Machine design)
+    assert 'id="pricing-app"' in c.get("/").text                 # landing (adpilot/landing.py)
     assert c.get("/admin").status_code == 200                      # admin console page
     assert c.get("/docs").status_code == 200                       # docs (not swagger)
     assert c.get("/help").status_code == 200                       # help center
