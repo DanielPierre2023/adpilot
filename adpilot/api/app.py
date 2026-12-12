@@ -2549,13 +2549,14 @@ def _page(path: "_Path") -> str:
 
 
 @app.get("/", response_class=_HTMLResponse)
-def landing_page():
+def landing_page(request: Request):
     """Public marketing landing page (pricing rows filled from the plan catalog),
-    served with per-response script nonces."""
-    from .. import csp as _csp
+    served through adpilot/public_site.py: language, canonical/hreflang, shared
+    footer and per-response script nonces."""
+    from .. import public_site as _site
     from ..payments.pricing_html import render as _pricing
 
-    return _csp.page_response(_pricing(_page(_LANDING_HTML)), _LANDING_HTML.name)
+    return _site.respond(request, "/", _pricing(_page(_LANDING_HTML)))
 
 
 @app.get("/app", response_class=_HTMLResponse)
@@ -2572,15 +2573,19 @@ def admin_page():
 
 
 @app.get("/docs", response_class=_HTMLResponse)
-def docs_page():
-    """Product documentation."""
-    return _csp_page(_DOCS_HTML)
+def docs_page(request: Request):
+    """Product documentation (public site: language, hreflang, shared footer)."""
+    from .. import public_site as _site
+
+    return _site.respond(request, "/docs", _page(_DOCS_HTML))
 
 
 @app.get("/help", response_class=_HTMLResponse)
-def help_page():
-    """Knowledge base / help center."""
-    return _csp_page(_HELP_HTML)
+def help_page(request: Request):
+    """Knowledge base / help center (public site: language, hreflang, shared footer)."""
+    from .. import public_site as _site
+
+    return _site.respond(request, "/help", _page(_HELP_HTML))
 
 
 # --------------------------------------------------------------------------- #

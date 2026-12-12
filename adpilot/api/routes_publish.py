@@ -56,8 +56,7 @@ from .deps import (current_account_id, current_user, new_router, optional_user, 
 
 _log = logging.getLogger("adpilot.publish.routes")
 router = new_router(tags=["publish"])
-for _p in ("/publish/run-due", "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status",
-           "/privacy", "/terms"):
+for _p in ("/publish/run-due", "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status"):
     register_public_path(_p)
 
 PREFS = "publish_prefs"
@@ -1287,23 +1286,4 @@ def meta_data_deletion_status(code: str = "", _u=Depends(optional_user)):
         + html.escape(msg) + "</p><p><a href='/privacy'>Privacy policy</a></p></body></html>",
         headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
-
-# --------------------------------------------------------------------------- #
-# Legal pages
-# --------------------------------------------------------------------------- #
-def _legal(name: str) -> HTMLResponse:
-    try:
-        body = (_HERE / name).read_text(encoding="utf-8")
-    except Exception:
-        body = "<h1>AdPilot</h1><p>Page missing.</p>"
-    return HTMLResponse(body, headers={"Cache-Control": "public, max-age=3600"})
-
-
-@router.get("/privacy", response_class=HTMLResponse)
-def privacy_page(_u=Depends(optional_user)):
-    return _legal("privacy.html")
-
-
-@router.get("/terms", response_class=HTMLResponse)
-def terms_page(_u=Depends(optional_user)):
-    return _legal("terms.html")
+# The legal pages (/privacy, /terms, /legal, ...) live in routes_public.py.

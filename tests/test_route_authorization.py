@@ -131,7 +131,8 @@ def test_the_public_surface_is_the_reviewed_list():
         "/publish/run-due", "/m/", "/jobs/run", "/static/", "/app/extensions.js",
         "/billing/webhook", "/plans",
         "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status",
-        "/privacy", "/terms",
+        # public site legal pages (routes_public.py; adpilot/public_site.py LEGAL_PATHS)
+        "/privacy", "/terms", "/legal", "/cookies", "/accessibility", "/withdraw", "/report",
         "/review", "/review/api/", "/api/v1/", "/mcp",
         # ops: account lifecycle steps that run before a session exists, cron, probe
         "/auth/consent", "/auth/invite/accept", "/auth/invite/preview",

@@ -153,14 +153,6 @@ svg{display:block}
 .close p{color:oklch(96% 0.006 240/.75);max-width:42ch;margin:0 auto 30px;font-size:1.15rem}
 .close .big{font-family:var(--fb);font-weight:700;font-size:1.05rem;padding:16px 34px;border-radius:12px;background:var(--on-slate);color:var(--slate);display:inline-block}
 
-/* footer */
-.foot{padding-block:clamp(36px,6vh,60px)}
-.foot__in{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap}
-.foot .brand{font-size:1.2rem}
-.foot__cols{display:flex;gap:clamp(28px,5vw,64px);flex-wrap:wrap}
-.foot__col a{display:block;color:var(--mut);padding:4px 0;font-family:var(--fm);font-size:.82rem}.foot__col a:hover{color:var(--ink)}
-.foot__col .h{font-family:var(--fm);font-weight:700;color:var(--ink);margin-bottom:8px;font-size:.78rem;text-transform:uppercase}
-.foot__fine{color:var(--mut);font-family:var(--fm);font-size:.78rem;margin-top:18px}
 
 /* cookie notice */
 .cookie{position:fixed;left:16px;right:16px;bottom:16px;z-index:150;max-width:560px;margin-inline:auto;background:var(--slate);color:var(--on-slate);border-radius:14px;padding:16px 18px;box-shadow:0 20px 50px -20px oklch(20% 0.02 260/.6);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
@@ -191,12 +183,6 @@ svg{display:block}
 .fbad__lk b{font-size:15px;color:#050505;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fbad__cta{flex:0 0 auto;background:#e4e6eb;color:#050505;font-weight:600;font-size:13px;padding:8px 14px;border-radius:6px}
 @media(max-width:62rem){.work{grid-template-columns:1fr;max-width:420px;margin-left:auto;margin-right:auto}}
-/* footer maker line */
-.madeby{display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
-.madeby img{height:40px;width:auto;border-radius:6px;display:block}
-.madeby span{font-family:var(--fm);font-size:.78rem;color:var(--mut)}
-.madeby .hl{color:var(--ink2)}
-.foot__bar{margin-top:30px;padding-top:18px;border-top:1px solid var(--rule);font-family:var(--fm);font-size:.8rem;color:var(--mut);text-align:center}.foot__bar b{color:var(--ink2);font-weight:700}.foot__bar .hb{color:#e0607e}
 </style></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -334,14 +320,7 @@ svg{display:block}
   </section>
 </main>
 
-<footer class="foot wrap"><div class="foot__in">
-  <div><a class="brand" href="/"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,4 9,58 32,45.5" fill="#1497ba"/><polygon points="32,4 55,58 32,45.5" fill="#c7995d"/></svg>AdPilot</a><p class="foot__fine">the campaign engine · © 2026</p></div>
-  <div class="foot__cols">
-    <div class="foot__col"><div class="h">product</div><a href="#how">how it works</a><a href="#features">features</a><a href="#pricing">pricing</a><a href="/app">studio</a></div>
-    <div class="foot__col"><div class="h">resources</div><a href="/docs">docs</a><a href="/help">help center</a></div>
-    <div class="foot__col"><div class="h">legal</div><a href="/docs#privacy">privacy</a><a href="/docs#privacy">security</a><a href="/docs#data">your data</a></div>
-  </div>
-</div><div class="foot__bar">Made by <b>ADD Individual Solutions Ltd.</b> · made with <span class="hb">&#9829;</span> in Cyprus</div></footer>
+<!--SITE_FOOTER-->
 
 <div class="cookie" id="cookie" hidden>
   <p>AdPilot uses a single functional cookie to keep you signed in. No tracking, no ad cookies. <a href="/docs#privacy">Privacy</a>.</p>
