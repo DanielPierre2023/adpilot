@@ -218,7 +218,7 @@
     return h('div', { cls: 'ag-scroll' }, [tb]);
   }
 
-  var css = '.ag-scroll{overflow-x:auto;max-width:100%}.ag-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}' +
+  var css = '.ag-scroll{overflow-x:auto;max-width:100%;position:relative}.ag-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}' +
     '.ag-row .ag-fld{flex:1 1 160px;min-width:0}.ag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;margin:12px 0}' +
     '.ag-wide .inp,.ag-wide select,.ag-panel .inp,.ag-panel select{max-width:100%;min-width:0;box-sizing:border-box}.ag-row>*{max-width:100%;min-width:0}' +
     '.ag-badge{display:inline-block;font-family:var(--fm);font-size:10px;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin:2px 4px 2px 0;color:var(--muted)}' +

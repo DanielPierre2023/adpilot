@@ -118,3 +118,25 @@ console.log(JSON.stringify([zipProvenance({provenance:rec}), zipProvenance({sour
     s = _script()
     assert "'ai_generated_copy','ai_generated_image','digital_source_type'" in s
     assert "name:'provenance.json'" in s
+
+
+def _css_rule(css: str, selector: str) -> str:
+    m = re.search(r"(?:^|[}\s])" + re.escape(selector) + r"\{([^}]*)\}", css)
+    return m.group(1) if m else ""
+
+
+def test_scrolling_tables_do_not_widen_the_phone_layout():
+    """Regression (browser end-to-end pass, 390 px phone emulation): the team table in
+    Settings scrolls inside ``.tablewrap`` (overflow-x:auto), but its "Remove" column
+    header is ``.sr-only`` (position:absolute). The wrapper was not positioned, so that
+    absolutely positioned text escaped the scroller's clip, sat at the table's far right
+    (~1100 px) and widened the page: a phone zoomed the whole Settings view out to a
+    third. The scroller must be the containing block of what it scrolls."""
+    css = "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", _html(), re.S))
+    assert "position:absolute" in _css_rule(css, ".sr-only")
+    wrap = _css_rule(css, ".tablewrap")
+    assert "overflow-x:auto" in wrap and "position:relative" in wrap
+    # every table rendered with screen-reader-only text sits in such a wrapper
+    for m in re.finditer(r'<table class="memtab"', _html()):
+        before = _html()[max(0, m.start() - 40):m.start()]
+        assert 'class="tablewrap"' in before, before

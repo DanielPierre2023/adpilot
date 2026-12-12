@@ -256,7 +256,7 @@
   .lockbar svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;flex:none}
   .owner-only.locked>h2{opacity:.55}
   .owner-only.locked input,.owner-only.locked select,.owner-only.locked textarea,.owner-only.locked button{pointer-events:none;opacity:.5}
-  .tablewrap{overflow-x:auto}
+  .tablewrap{overflow-x:auto;position:relative}  /* containing block: an absolutely positioned child (the .sr-only header text) is clipped by the scroller instead of widening the page (a phone then zoomed the whole view out) */
   .memtab{width:100%;border-collapse:collapse;margin-top:4px;min-width:560px}
   .memtab th{text-align:left;font-size:11px;color:var(--muted);font-weight:600;padding:0 8px 8px;white-space:nowrap}
   .memtab td{padding:9px 8px;border-top:1px solid var(--line);font-size:13px;vertical-align:middle}
