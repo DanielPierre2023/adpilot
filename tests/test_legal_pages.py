@@ -120,11 +120,16 @@ def test_company_facts_on_legal_terms_and_privacy(lang):
 
 
 def test_registered_office_is_never_invented(monkeypatch):
-    assert company.REGISTERED_OFFICE is None
+    # published: the owner-provided address from company.py, not marked pending
     html = legal_pages.render("/legal", "en")
-    assert f'<span class="ps-pending">{company.registered_office("en")}</span>' in html
+    assert company.REGISTERED_OFFICE and company.REGISTERED_OFFICE in _text(html)
+    assert f'<span class="ps-pending">{company.LABELS["en"]["office_pending"]}</span>' not in html
     monkeypatch.setattr(company, "REGISTERED_OFFICE", "1 Example Street, 1000 Nicosia, Cyprus")
     assert "1 Example Street, 1000 Nicosia, Cyprus" in _text(legal_pages.render("/terms", "en"))
+    # unset: the localized "to be published" line in that one spot, nothing invented
+    monkeypatch.setattr(company, "REGISTERED_OFFICE", None)
+    html = legal_pages.render("/legal", "en")
+    assert f'<span class="ps-pending">{company.registered_office("en")}</span>' in html
 
 
 @pytest.mark.parametrize("country", ["DE", "FR", "CY", "FI"])
@@ -207,6 +212,11 @@ def test_storage_keys_match_the_front_end():
         s = p.read_text(encoding="utf-8", errors="ignore")
         for kind, key in re.findall(r"(local|session)Storage\.(?:getItem|setItem|removeItem)\(\s*['\"]([^'\"]+)['\"]", s):
             found[kind].add(key)
+        # keys passed through a string constant, e.g. var KEY = "x"; localStorage.getItem(KEY)
+        consts = dict(re.findall(r"\b(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=\s*['\"]([^'\"]+)['\"]", s))
+        for kind, name in re.findall(r"(local|session)Storage\.(?:getItem|setItem|removeItem)\(\s*([A-Za-z_$][\w$]*)\s*[,)]", s):
+            assert name in consts, f"{p.name}: storage key {name} is not a string constant"
+            found[kind].add(consts[name])
     assert found["local"] == set(legal_pages.LOCAL_KEYS)
     assert found["session"] == set(legal_pages.SESSION_KEYS)
     listed = {n for n, *_ in legal_pages.storage()}

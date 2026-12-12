@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import subprocess
+from html import escape as html_escape
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -506,3 +507,16 @@ def test_render_does_not_expand_tokens_inside_generated_blocks(monkeypatch):
     monkeypatch.setattr(landing, "networks_block", lambda lang: "{{title}}")
     out = landing.render("en", template="<!--L:networks--> {{title}}")
     assert out.startswith("{{title}} ") and out.endswith(landing.text("en", "title", landing.facts("en")))
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_cancel_answer_names_the_studio_cancel_button(lang):
+    """The FAQ points at the Billing "Cancel subscription" button by its studio label."""
+    js = (ROOT / "adpilot" / "api" / "static" / "ext" / "40-billing.js").read_text(encoding="utf-8")
+    labels = re.findall(r"'bill\.cancelSub':\s*'((?:[^'\\]|\\.)*)'", js)
+    labels = [lab.replace("\\'", "'") for lab in labels]
+    assert len(labels) == len(LANGS)
+    label = dict(zip(("en", "ro", "el", "fr", "de"), labels))[lang]
+    assert label in landing.STRINGS[lang]["a_cancel"]
+    page = landing.render(lang)
+    assert html_escape(label, quote=False) in page or html_escape(label) in page

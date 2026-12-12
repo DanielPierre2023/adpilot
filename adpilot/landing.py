@@ -152,7 +152,7 @@ STRINGS: dict[str, dict[str, str]] = {
                        "asked us to start right away, you pay a proportionate amount for what you used until you "
                        "withdrew, and the rest is refunded. Use the withdrawal link at the bottom of every page."),
         "q_cancel": "How do I cancel?",
-        "a_cancel": ("In the studio, open Billing and choose Manage billing. The plan stays active until the end "
+        "a_cancel": ("In the studio, open Billing and choose “Cancel subscription”. The plan stays active until the end "
                      "of the period you paid for and is not renewed after that."),
         "q_credits": "What are credits and publishes?",
         "a_credits": ("Credits pay for AI images and video; copy costs nothing. A publish is one post to one "
@@ -308,7 +308,7 @@ STRINGS: dict[str, dict[str, str]] = {
                        "până la retragere, iar restul vă este rambursat. Folosiți linkul de retragere din partea de "
                        "jos a fiecărei pagini."),
         "q_cancel": "Cum anulez abonamentul?",
-        "a_cancel": ("În studio, deschideți Facturare și alegeți Gestionați facturarea. Planul rămâne activ până "
+        "a_cancel": ("În studio, deschideți Facturare și alegeți „Anulează abonamentul”. Planul rămâne activ până "
                      "la sfârșitul perioadei plătite și nu se mai reînnoiește."),
         "q_credits": "Ce sunt creditele și publicările?",
         "a_credits": ("Creditele plătesc imaginile și video-urile AI; textele nu costă nimic. O publicare înseamnă "
@@ -470,7 +470,7 @@ STRINGS: dict[str, dict[str, str]] = {
                        "μέχρι την υπαναχώρηση και το υπόλοιπο σας επιστρέφεται. Χρησιμοποιήστε τον σύνδεσμο "
                        "υπαναχώρησης στο κάτω μέρος κάθε σελίδας."),
         "q_cancel": "Πώς ακυρώνω τη συνδρομή;",
-        "a_cancel": ("Στο studio, ανοίξτε τη Χρέωση και επιλέξτε Διαχείριση χρέωσης. Το πρόγραμμα παραμένει ενεργό "
+        "a_cancel": ("Στο studio, ανοίξτε τη Χρέωση και επιλέξτε «Ακύρωση συνδρομής». Το πρόγραμμα παραμένει ενεργό "
                      "έως το τέλος της περιόδου που πληρώσατε και δεν ανανεώνεται μετά."),
         "q_credits": "Τι είναι οι μονάδες και οι δημοσιεύσεις;",
         "a_credits": ("Οι μονάδες πληρώνουν εικόνες και βίντεο AI· τα κείμενα δεν κοστίζουν τίποτα. Μία δημοσίευση "
@@ -632,7 +632,7 @@ STRINGS: dict[str, dict[str, str]] = {
                        "montant proportionnel à ce que vous avez utilisé jusqu'à la rétractation, et le reste vous "
                        "est remboursé. Utilisez le lien de rétractation en bas de chaque page."),
         "q_cancel": "Comment résilier ?",
-        "a_cancel": ("Dans le studio, ouvrez Facturation et choisissez Gérer la facturation. L'offre reste active "
+        "a_cancel": ("Dans le studio, ouvrez Facturation et choisissez « Résilier l'abonnement ». L'offre reste active "
                      "jusqu'à la fin de la période payée et n'est pas renouvelée ensuite."),
         "q_credits": "Que sont les crédits et les publications ?",
         "a_credits": ("Les crédits paient les images et vidéos IA ; les textes ne coûtent rien. Une publication "
@@ -793,7 +793,7 @@ STRINGS: dict[str, dict[str, str]] = {
                        "Betrag für das bis zum Widerruf Genutzte, der Rest wird erstattet. Nutzen Sie den "
                        "Widerrufslink unten auf jeder Seite."),
         "q_cancel": "Wie kündige ich?",
-        "a_cancel": ("Öffnen Sie im Studio die Abrechnung und wählen Sie Abrechnung verwalten. Der Tarif bleibt bis "
+        "a_cancel": ("Öffnen Sie im Studio die Abrechnung und wählen Sie „Abonnement kündigen“. Der Tarif bleibt bis "
                      "zum Ende des bezahlten Zeitraums aktiv und wird danach nicht verlängert."),
         "q_credits": "Was sind Credits und Veröffentlichungen?",
         "a_credits": ("Credits bezahlen KI-Bilder und -Videos; Texte kosten nichts. Eine Veröffentlichung ist ein "
