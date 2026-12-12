@@ -11,7 +11,8 @@ vi.mock("@cloudflare/containers", () => {
   return { Container, getContainer: vi.fn() };
 });
 
-import worker, { AdPilotContainer, containerEnv, runScheduled, toContainerRequest, CONTAINER_ENV_KEYS,
+import worker, { AdPilotContainer, AdPilotRenderContainer, containerEnv, envFingerprint, restartIfEnvChanged,
+  ENV_FINGERPRINT_KEY, runScheduled, toContainerRequest, CONTAINER_ENV_KEYS,
   apiInstanceName, edgeLimit, isRenderRequest, pathsForCron, MAINTENANCE_CRON } from "./index";
 import { getContainer } from "@cloudflare/containers";
 
@@ -178,6 +179,59 @@ describe("ops: edge rate limit, routing, maintenance cron", () => {
     for (const k of ["SENTRY_DSN", "RESEND_API_KEY", "ADPILOT_REQUIRE_ADMIN_MFA", "ADPILOT_MEDIA_RETENTION_DAYS",
       "ADPILOT_TRUST_XFF"]) {
       expect(CONTAINER_ENV_KEYS).toContain(k);
+    }
+  });
+});
+
+describe("secret changes reach a running container", () => {
+  function fakeCtx(running: boolean, stored?: string) {
+    const data = new Map<string, unknown>(stored === undefined ? [] : [[ENV_FINGERPRINT_KEY, stored]]);
+    return {
+      container: { running },
+      storage: { get: async (k: string) => data.get(k), put: async (k: string, v: unknown) => { data.set(k, v); } },
+      data,
+    };
+  }
+
+  test("the fingerprint depends on names and values, not order, and holds no value", async () => {
+    const a = await envFingerprint({ A: "1", B: "secret-value" });
+    expect(a).toBe(await envFingerprint({ B: "secret-value", A: "1" }));
+    expect(a).not.toBe(await envFingerprint({ A: "1", B: "other" }));
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).not.toContain("secret");
+  });
+
+  test("a running container started before a secret was added is stopped once", async () => {
+    const ctx = fakeCtx(true);                       // first deploy of this code: nothing stored
+    const stop = vi.fn(async () => {});
+    expect(await restartIfEnvChanged(ctx, { ADPILOT_BACKEND_KEY: "bk" }, stop)).toBe(true);
+    expect(stop).toHaveBeenCalledTimes(1);
+    // the next Durable Object restart with the same env leaves the container alone
+    expect(await restartIfEnvChanged(ctx, { ADPILOT_BACKEND_KEY: "bk" }, stop)).toBe(false);
+    expect(stop).toHaveBeenCalledTimes(1);
+    // a changed secret stops it again
+    expect(await restartIfEnvChanged(ctx, { ADPILOT_BACKEND_KEY: "new" }, stop)).toBe(true);
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
+
+  test("a stopped container is not touched; the env is just recorded", async () => {
+    const ctx = fakeCtx(false);
+    const stop = vi.fn(async () => {});
+    expect(await restartIfEnvChanged(ctx, { A: "1" }, stop)).toBe(false);
+    expect(stop).not.toHaveBeenCalled();
+    expect(ctx.data.get(ENV_FINGERPRINT_KEY)).toBe(await envFingerprint({ A: "1" }));
+  });
+
+  test("both container classes run the check when the Durable Object starts", async () => {
+    for (const Cls of [AdPilotContainer, AdPilotRenderContainer]) {
+      const ctx: any = fakeCtx(true);
+      const pending: Promise<unknown>[] = [];
+      ctx.blockConcurrencyWhile = (fn: () => Promise<unknown>) => { const p = fn(); pending.push(p); return p; };
+      const c: any = new Cls(ctx, { ADPILOT_BACKEND_KEY: "bk" });
+      c.destroy = vi.fn(async () => {});
+      await Promise.all(pending);
+      expect(c.destroy).toHaveBeenCalledTimes(1);
+      expect(ctx.data.get(ENV_FINGERPRINT_KEY)).toBe(await envFingerprint(c.envVars));
     }
   });
 });
