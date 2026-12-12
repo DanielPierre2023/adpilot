@@ -109,6 +109,51 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
   return out;
 }
 
+/** Durable Object storage key holding the fingerprint of the env a container started with. */
+export const ENV_FINGERPRINT_KEY = "container-env-fingerprint";
+
+/** SHA-256 over the names and values the container is started with (sorted by name). Only
+ *  the digest is stored, never a value. */
+export async function envFingerprint(vars: Record<string, string>): Promise<string> {
+  const pairs = Object.keys(vars).sort().map((k) => [k, vars[k]]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(pairs)));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A running container keeps the environment it was started with, and the every-minute
+ *  cron keeps it from ever going idle, so a secret added or changed in the dashboard (or
+ *  with `wrangler secret put`) would otherwise never reach the app. Every Worker deploy
+ *  (a dashboard "Deploy" included) restarts the Durable Object: compare the env with the
+ *  one the running container was started with, and stop the container when it differs.
+ *  The next request starts it again with the new env. Returns true when it stopped one. */
+export async function restartIfEnvChanged(ctx: any, vars: Record<string, string>,
+                                          stop: () => Promise<void>): Promise<boolean> {
+  const storage = ctx?.storage;
+  if (!storage) return false;
+  const fp = await envFingerprint(vars);
+  if ((await storage.get(ENV_FINGERPRINT_KEY)) === fp) return false;
+  let stopped = false;
+  if (ctx.container?.running) {
+    await stop();
+    stopped = true;
+  }
+  await storage.put(ENV_FINGERPRINT_KEY, fp);
+  return stopped;
+}
+
+function watchEnv(ctx: any, vars: Record<string, string>, stop: () => Promise<void>): void {
+  if (typeof ctx?.blockConcurrencyWhile !== "function") return;
+  ctx.blockConcurrencyWhile(async () => {
+    try {
+      if (await restartIfEnvChanged(ctx, vars, stop)) {
+        console.log("container env changed: restarted the container to apply it");
+      }
+    } catch (e) {
+      console.error("container env check failed", e instanceof Error ? e.message : String(e));
+    }
+  });
+}
+
 export class AdPilotContainer extends Container {
   defaultPort = 8080;
   sleepAfter = "15m"; // scale to zero when idle
@@ -116,6 +161,7 @@ export class AdPilotContainer extends Container {
   constructor(ctx: any, env: any) {
     super(ctx, env);
     this.envVars = containerEnv(env);
+    watchEnv(ctx, this.envVars, () => this.destroy());
   }
 }
 
@@ -234,6 +280,7 @@ export class AdPilotRenderContainer extends Container {
   constructor(ctx: any, env: any) {
     super(ctx, env);
     this.envVars = containerEnv(env);
+    watchEnv(ctx, this.envVars, () => this.destroy());
   }
 }
 

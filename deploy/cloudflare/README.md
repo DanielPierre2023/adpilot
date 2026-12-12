@@ -31,6 +31,10 @@ the app marks the session cookie `Secure` and sends HSTS. `ADPILOT_ENV` defaults
    npx convex env set ADPILOT_BACKEND_KEY "$KEY"
    # from deploy/cloudflare/:
    printf '%s' "$KEY" | npx wrangler secret put ADPILOT_BACKEND_KEY
+
+   A secret added or changed later (dashboard "Deploy" or `wrangler secret put`) reaches the
+   app on its own: each Worker deploy restarts the Durable Objects, which stop a container
+   that was started with a different env, and the next request starts it with the new one.
    unset KEY
    ```
 4. **Platform secrets** (each command prompts for the value; never commit them):
