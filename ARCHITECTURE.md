@@ -1020,11 +1020,31 @@ language has its own crawlable URL:
 | --- | --- | --- |
 | `/` | landing | `landing.html` + `pricing_html` |
 | `/docs`, `/help` | documentation, help center | `docs.html`, `help.html` |
-| `/legal` | legal notice (imprint) | rendered from `company.py` |
-| `/terms`, `/privacy` | terms, privacy policy | `terms.html`, `privacy.html` |
-| `/cookies`, `/accessibility` | cookie list, accessibility statement | stub (noindex) |
-| `/withdraw` | withdrawal function (CRD Art. 11a) | stub (noindex), names the email channel |
-| `/report` | notice of illegal content (DSA Art. 16) | stub (noindex), names the email channel |
+| `/legal`, `/terms`, `/privacy`, `/cookies`, `/accessibility` | legal notice, terms, privacy policy, cookie list, accessibility statement | `legal_pages/` (all five languages) |
+| `/withdraw`, `/withdraw/verify` | withdrawal function (CRD Art. 11a) | `routes_public.py` + `withdrawal.py`, forms in `legal_forms.py` |
+| `/report` | notice of illegal content (DSA Art. 16) | `routes_public.py` + `dsa_notices.py`, form in `legal_forms.py` |
+
+**Legal pages (`adpilot/legal_pages/`).** The wording is one module per language
+(`en.py` … `de.py`) with the same pages, section ids and placeholders (a test keeps
+them in step). `render(path, lang, country=)` fills every fact from the code: company
+facts (`company.py`; the registered office shows "to be published" until
+`REGISTERED_OFFICE` is set), plans, allowances, packs and credit weights
+(`entitlements.py`) with VAT-inclusive prices for the visitor's country
+(`vat_rates.visitor_country`), the trial and overage switch, the withdrawal
+instructions and model form (`legal_texts.py`), the processor list (`PROCESSORS`, each
+checked against the code), and the cookie / web-storage list (`storage()`, checked
+against the front-end's `localStorage` / `sessionStorage` keys). Every page shows a
+visible "draft, pending legal review" note until counsel has reviewed it.
+
+**Withdrawal and notices.** `/withdraw` works signed in (the owner picks the
+contracts) or by email: a logged-out request is stored in `withdrawal_requests` and
+answered with a signed, single-use link `/withdraw/verify?r=&s=` valid for 72 hours
+(HMAC keyed from the auth secret; the page is `no-store`, `no-referrer`, `noindex`).
+This is the one deliberate token-in-URL exception: it only confirms a request the
+mailbox owner started. Statements go to `withdrawals` (with a per-contract claim
+counter in `withdrawal_claims`), refunds are pro rata with Stripe idempotency keys.
+DSA notices go to `dsa_notices` with a reference `N-YYYYMMDD-XXXXXXXX`; both the
+operator and the notifier get an email.
 
 `?lang=en|ro|el|fr|de` selects the language; without it, the best `Accept-Language`
 match, else English. An invalid value is ignored (never reflected).

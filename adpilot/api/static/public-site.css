@@ -83,3 +83,25 @@
 .ps-draft{font-family:var(--ps-fm);font-size:.8rem;border:1.5px dashed var(--ps-accent2);color:var(--ps-accent2);
   border-radius:8px;padding:8px 12px;margin:0 0 18px}
 @media (max-width:30rem){.ps-btn{justify-self:stretch;width:100%}}
+
+/* legal content pages (adpilot/legal_pages) */
+.ps-main h2{font-family:var(--ps-fd);font-size:1.25rem;letter-spacing:-.01em;line-height:1.25;margin:30px 0 10px;scroll-margin-top:16px}
+.ps-main h3{font-family:var(--ps-fd);font-size:1.05rem;margin:18px 0 8px}
+.ps-main h4{font-family:var(--ps-fm);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 6px;color:var(--ps-ink2)}
+.ps-main ul,.ps-main ol{margin:0 0 12px;padding-left:22px}
+.ps-main li{margin:0 0 6px;overflow-wrap:anywhere}
+.ps-main section{margin:0}
+.ps-meta{font-family:var(--ps-fm);font-size:.8rem;color:var(--ps-mut)}
+.ps-pending{background:oklch(95% 0.05 85);border:1px dashed oklch(62% 0.12 75);border-radius:4px;padding:0 4px;font-family:var(--ps-fm);font-size:.85em}
+.ps-toc{border:1px solid var(--ps-rule);border-radius:10px;background:var(--ps-paper);padding:12px 16px;margin:0 0 8px}
+.ps-toc ol{margin:0;padding-left:22px;columns:2 18rem;column-gap:28px}
+.ps-toc a{font-size:.92rem}
+.ps-box{border:1.5px solid var(--ps-rule);border-left:4px solid var(--accent);border-radius:10px;padding:14px 18px;margin:14px 0;background:var(--ps-paper)}
+.ps-box h3{margin-top:2px}
+.ps-tablewrap{width:100%;overflow-x:auto;margin:10px 0 16px;-webkit-overflow-scrolling:touch}
+.ps-table{border-collapse:collapse;width:100%;min-width:34rem;font-size:.88rem}
+.ps-table caption{caption-side:bottom;text-align:left;font-size:.8rem;color:var(--ps-mut);padding-top:6px}
+.ps-table th,.ps-table td{border-bottom:1px solid var(--ps-rule);padding:8px 10px;text-align:left;vertical-align:top}
+.ps-table thead th{font-family:var(--ps-fm);font-size:.74rem;letter-spacing:.03em;color:var(--ps-ink2);background:var(--ps-paper2)}
+.ps-table tbody th{font-weight:700}
+@media (max-width:30rem){.ps-toc ol{columns:1}}

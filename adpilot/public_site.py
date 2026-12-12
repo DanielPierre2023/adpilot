@@ -52,13 +52,13 @@ _EN = ("en",)
 # localized footer, and no hreflang alternate for it.
 PAGES: dict[str, tuple[str, ...]] = {
     "/": _EN, "/docs": _EN, "/help": _EN,
-    "/legal": _ALL, "/terms": _EN, "/privacy": _EN, "/cookies": _ALL,
+    "/legal": _ALL, "/terms": _ALL, "/privacy": _ALL, "/cookies": _ALL,
     "/accessibility": _ALL, "/withdraw": _ALL, "/report": _ALL,
 }
 LEGAL_PATHS: tuple[str, ...] = ("/legal", "/terms", "/privacy", "/cookies", "/accessibility",
                                 "/withdraw", "/report")
 # pages that are still placeholders (stub_page): kept out of search indexes until filled
-STUB_PATHS: frozenset[str] = frozenset({"/cookies", "/accessibility"})
+STUB_PATHS: frozenset[str] = frozenset()
 
 TITLES = {
     "/legal": {"en": "Legal notice", "ro": "Informații legale", "el": "Νομικές πληροφορίες",
