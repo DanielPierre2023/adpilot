@@ -316,6 +316,40 @@ def test_catalog_lists_qualities_with_prices_and_aliases(env):
     assert all(x["byo_usd_per_15s"] is None and x["runs_on"] == "house" for x in q.values())
 
 
+def test_only_a_fal_key_runs_own_key_video(env, monkeypatch):
+    """Own-key video runs on fal.ai only. A legacy key stored for runway / kling /
+    seedance before the four-vendor list is inert (never used, never exported), and a
+    Gemini key stored for pictures never puts a render on Veo, even with Veo enabled."""
+    from adpilot import accounts
+    from adpilot.providers import video_router as vr
+
+    aid = env["aid"]
+    monkeypatch.setenv("ADPILOT_VEO_MODEL_PREMIUM", "veo-ga-model-001")
+    for legacy in ("runway", "kling", "seedance", "veo", "flux"):
+        accounts.set_key(aid, legacy, f"legacy-{legacy}-key")
+    accounts.set_key(aid, "google", "own-gemini-key")
+    accounts.invalidate()
+    acct = accounts.get_or_create(aid)
+    for name in ("runway", "kling", "seedance", "veo"):
+        assert vr.byo_key(vr.get_provider(name), acct) == "", name
+    assert not any(vr.byo_available(q, acct) for q in vr.QUALITIES)
+    assert all(vr.provider_chain(q, account=acct, source="byo") == [] for q in vr.QUALITIES)
+    env_over = accounts.env_key_overrides(acct)
+    assert not {"RUNWAY_API_KEY", "RUNWAYML_API_SECRET", "KLING_API_KEY", "SEEDANCE_API_KEY",
+                "FLUX_API_KEY", "BFL_API_KEY"} & set(env_over)
+    assert "legacy-veo-key" not in env_over.values() and env_over.get("GEMINI_API_KEY") == "own-gemini-key"
+    q = {x["id"]: x for x in env["cust"].get("/video/catalog").json()["qualities"]}
+    assert all(x["byo_usd_per_15s"] is None and x["runs_on"] == "house" for x in q.values())
+    # with a fal.ai key the premium chain is fal-only: Veo never takes the customer's Gemini key
+    accounts.set_key(aid, "fal", "byo-fal-key")
+    accounts.invalidate()
+    acct = accounts.get_or_create(aid)
+    assert [p.name for p in vr.provider_chain("premium", account=acct, source="byo")] and \
+        "veo" not in [p.name for p in vr.provider_chain("premium", account=acct, source="byo")]
+    q = {x["id"]: x for x in env["cust"].get("/video/catalog").json()["qualities"]}
+    assert q["premium"]["byo_usd_per_15s"] == round(vr.get_provider("kling").cost_usd(15, "premium"), 2)
+
+
 def test_catalog_compares_credits_with_the_accounts_own_fal_key(env):
     """With a fal.ai key stored the catalog says each quality renders on the account's own
     key, what 15 s costs there (the vendor's list price) and how many own-key render

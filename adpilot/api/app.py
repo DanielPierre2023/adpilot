@@ -1861,7 +1861,7 @@ def account_set_provider(payload: dict, request: Request):
 # The only vendors a customer may bring a key for: OpenAI and Gemini for pictures,
 # ElevenLabs for voice-over, fal.ai for video. Video on the house side runs on the
 # platform's own aggregator too, which customers never see or key.
-BYO_KEY_PROVIDERS = frozenset({"openai", "google", "elevenlabs", "fal"})
+from ..accounts import BYO_PROVIDERS as BYO_KEY_PROVIDERS  # noqa: E402  (one list, read and write)
 
 
 @app.post("/account/keys")

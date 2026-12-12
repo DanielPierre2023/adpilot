@@ -176,7 +176,7 @@ def _pick(allowed: list[int], needed: float) -> int:
 class VideoProvider:
     name = ""
     display = ""
-    account_keys: tuple = ()        # BYO key names in the account's key store
+    account_keys: tuple = ()        # BYO key names in the account's key store (only "fal" is offered)
     env_keys: tuple = ()            # house key env/settings names
     key_hosts: tuple = ()           # hosts that may receive the key on download
     qualities: tuple = QUALITIES
@@ -205,7 +205,9 @@ class VideoProvider:
 
 class VeoProvider(VideoProvider):
     name, display = "veo", "Google Veo 3.1"
-    account_keys = ("veo", "google", "gemini")
+    # never on an own key: a Gemini key is stored for pictures, and own-key video runs
+    # on fal.ai only (what the studio, docs and pricing promise)
+    account_keys = ()
     env_keys = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
     key_hosts = ("generativelanguage.googleapis.com",)
     BASE = "https://generativelanguage.googleapis.com/v1beta"
@@ -334,7 +336,7 @@ class _FalProvider(VideoProvider):
 
 class KlingProvider(_FalProvider):
     name, display = "kling", "Kling 3.0"
-    account_keys = ("fal", "kling")
+    account_keys = ("fal",)
     usd_per_second = {"draft": 0.084, "standard": 0.084, "premium": 0.168, "4k": 0.42}
 
     def endpoint(self, quality: str, image: bool) -> str:
@@ -357,7 +359,7 @@ class KlingProvider(_FalProvider):
 
 class SeedanceProvider(_FalProvider):
     name, display = "seedance", "Seedance 2.0"
-    account_keys = ("fal", "seedance")
+    account_keys = ("fal",)
     qualities = ("draft", "standard", "premium")
     usd_per_second = {"draft": 0.12, "standard": 0.24, "premium": 0.30}
 
@@ -382,7 +384,7 @@ class SeedanceProvider(_FalProvider):
 
 class RunwayProvider(VideoProvider):
     name, display = "runway", "Runway Gen-4.5"
-    account_keys = ("runway",)
+    account_keys = ()               # own-key video runs on fal.ai only
     env_keys = ("RUNWAYML_API_SECRET", "RUNWAY_API_KEY")
     qualities = ("draft", "standard", "premium")
     BASE = "https://api.dev.runwayml.com/v1"
@@ -659,11 +661,17 @@ def house_key(p: VideoProvider) -> str:
         secrets.reset_key_overrides(tok)
 
 
+BYO_VIDEO_KEYS = ("fal",)         # the only own key a video render may run on
+
+
 def byo_key(p: VideoProvider, account: Optional[dict]) -> str:
-    """The account's own key for ``p`` (sealed key store), or ""."""
+    """The account's own key for ``p`` (sealed key store), or "". Only a fal.ai key
+    counts for video: legacy keys of other vendors are never used."""
     from .. import accounts
 
     for name in p.account_keys:
+        if name not in BYO_VIDEO_KEYS:
+            continue
         k = accounts.key_for(account, name)
         if k:
             return k
