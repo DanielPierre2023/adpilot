@@ -30,3 +30,9 @@ include = ["adpilot*"]
 "adpilot.api" = ["*.html", "static/*.*", "static/ext/*.js"]
 "adpilot.generate" = ["templates/*.j2"]
 "adpilot" = ["assets/fonts/*.ttf", "assets/fonts/*.otf", "assets/fonts/licenses/*.txt", "assets/fonts/README.md"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests import shared pytest fixtures from other test modules and take them as
+# parameters, which pyflakes reports as a redefinition (F811). That is how pytest
+# fixtures work, not a bug.
+"tests/**" = ["F811"]
