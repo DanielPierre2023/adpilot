@@ -99,17 +99,19 @@ def test_oauth_state_expires(env, monkeypatch):
     assert oauth_state.consume(st["state"], "x", "acme", "u1") is None
 
 
-def test_meta_app_secret_sealed_and_legacy_plaintext_still_read(env, monkeypatch):
+def test_meta_app_comes_from_the_environment_only(env, monkeypatch):
     monkeypatch.delenv("META_APP_ID", raising=False)
     monkeypatch.delenv("META_APP_SECRET", raising=False)
     from adpilot.publish import oauth
 
-    env.set_setting("__meta_app_secret__", "legacy-plain")
+    env.set_setting("__meta_app_secret__", "legacy-plain")      # an old build's pasted config
     env.set_setting("__meta_app_id__", "1")
-    assert oauth.get_config()["app_secret"] == "legacy-plain"
-    oauth.set_config("1", "new-secret")
-    assert env.get_setting("__meta_app_secret__").startswith("v1:")
-    assert oauth.get_config()["app_secret"] == "new-secret"
+    assert oauth.get_config() == {"app_id": "", "app_secret": "", "source": "none"}
+    assert oauth.public_config()["legacy_stored_ignored"] is True
+    monkeypatch.setenv("META_APP_ID", "1")
+    monkeypatch.setenv("META_APP_SECRET", "env-secret")
+    assert oauth.get_config()["app_secret"] == "env-secret"
+    assert not hasattr(oauth, "set_config")                       # nothing writes app secrets to the store
 
 
 def test_bug_reports_are_records_listed_for_admin(env):

@@ -1,0 +1,157 @@
+"""Chromium smoke run of the whole Studio and the admin console.
+
+Signs up a fresh owner against ``--base`` (a local server by default, see
+``tests/e2e/test_ui_smoke.py`` for the fixture that starts one), opens **every** Studio
+view — core and extension — at desktop (1400 px) and phone (390 px) width, and fails on:
+
+* a page error or an ``error``-level console message,
+* an element wider than the viewport (horizontal overflow) inside the open view,
+* an empty view (nothing rendered),
+* the admin console not reaching its loaded state (or not showing the two-factor card).
+
+Screenshots of every view land in ``--shots`` (default: none). Usage::
+
+    python scripts/ui_smoke.py --base http://127.0.0.1:8765 --shots /tmp/shots
+
+Exit status 0 = clean, 1 = findings (printed one per line), 2 = could not run.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+DESKTOP = (1400, 900)
+PHONE = (390, 844)
+IGNORED_CONSOLE = (
+    "Failed to load resource",            # blocked external fonts / 4xx the app handles itself
+    "net::ERR_", "favicon",
+)
+
+
+def _signup(base: str, email: str, password: str) -> None:
+    body = json.dumps({"email": email, "password": password, "name": "Smoke Owner",
+                       "consent": True}).encode()
+    req = urllib.request.Request(base + "/auth/signup", data=body, method="POST",
+                                 headers={"Content-Type": "application/json", "Origin": base})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            if r.status != 200:
+                raise SystemExit(f"signup {r.status}")
+    except urllib.error.HTTPError as e:
+        if e.code != 409:                 # already there (re-run): sign in works all the same
+            raise SystemExit(f"signup failed: {e.code} {e.read()[:200]!r}")
+
+
+def _views(page) -> list[str]:
+    return page.evaluate("[...document.querySelectorAll('.nav a[data-view]')].map(a => a.dataset.view)")
+
+
+_OVERFLOW_JS = """([sel, w]) => {
+  const root = document.getElementById('view-' + sel) || document.body;
+  const scrolls = (e) => { for (let a = e.parentElement; a && a !== root; a = a.parentElement) {
+      const o = getComputedStyle(a).overflowX; if (o === 'auto' || o === 'scroll') return true; } return false; };
+  const wide = [...root.querySelectorAll('*')]
+    .filter(e => e.getClientRects().length && e.getBoundingClientRect().right > w + 1
+                 && getComputedStyle(e).position !== 'fixed' && !scrolls(e))   // a scroll box is a layout choice
+    .slice(0, 5)
+    .map(e => (e.id || e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().right));
+  if (document.documentElement.scrollWidth > w + 1) wide.unshift('page:' + document.documentElement.scrollWidth);
+  return wide; }"""
+
+
+def _overflow(page, view: str, width: int) -> list[str]:
+    out = page.evaluate(_OVERFLOW_JS, [view, width])
+    if out:                                  # transitions settle; report only what stays wide
+        page.wait_for_timeout(700)
+        out = page.evaluate(_OVERFLOW_JS, [view, width])
+    return out
+
+
+def run(base: str, shots: Path | None, headless: bool = True) -> list[str]:
+    from playwright.sync_api import sync_playwright
+
+    findings: list[str] = []
+    email, password = f"smoke-{int(time.time())}@example.com", "smoke-pass-12345"
+    _signup(base, email, password)
+    with sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(headless=headless)
+        except Exception:                      # a pre-installed Chromium at the conventional path
+            browser = p.chromium.launch(headless=headless, executable_path="/opt/pw-browsers/chromium")
+        for (w, h), label in ((DESKTOP, "desk"), (PHONE, "phone")):
+            ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1,
+                                      is_mobile=(w < 500), has_touch=(w < 500))
+            # no external network: fonts etc. answer empty
+            ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base)
+                      else r.fulfill(status=204, body=""))
+            page = ctx.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+            page.on("console", lambda m: errors.append("console: " + m.text)
+                    if m.type == "error" and not any(s in m.text for s in IGNORED_CONSOLE) else None)
+            page.goto(base + "/app")
+            page.wait_for_selector("#authWrap.on")
+            # sign in (the account exists): switch to the sign-in card when needed
+            if page.is_visible("#auth_name"):
+                page.click("#authAlt button")
+            page.fill("#auth_email", email)
+            page.fill("#auth_pw", password)
+            page.click("#authBtn")
+            page.wait_for_selector("#authWrap.on", state="hidden", timeout=20000)
+            views = _views(page)
+            if len(views) < 8:
+                findings.append(f"{label}: only {len(views)} views registered: {views}")
+            for v in views:
+                page.evaluate("v => switchView(v)", v)
+                page.wait_for_timeout(600)           # extension renders are async (api calls)
+                text = page.evaluate("v => (document.getElementById('view-' + v) || {}).innerText || ''", v)
+                if not text.strip():
+                    findings.append(f"{label}/{v}: view rendered nothing")
+                over = _overflow(page, v, w)
+                if over:
+                    findings.append(f"{label}/{v}: wider than {w}px: {over}")
+                if shots:
+                    shots.mkdir(parents=True, exist_ok=True)
+                    page.screenshot(path=str(shots / f"{label}-{re.sub(r'[^a-z0-9-]', '', v)}.png"), full_page=True)
+            # the admin console: the owner of a fresh install is the platform admin
+            page.goto(base + "/admin")
+            page.wait_for_timeout(1200)
+            state = page.evaluate(
+                "() => ({block: !!(document.getElementById('block') && document.getElementById('block').offsetParent),"
+                " title: (document.getElementById('blockTitle') || {}).textContent || '',"
+                " body: document.body.innerText.slice(0, 400)})")
+            if state["block"] and "Two-factor" not in state["title"]:
+                findings.append(f"{label}/admin: blocked without the two-factor card: {state['title']!r}")
+            if "Could not load the console" in state["body"]:
+                findings.append(f"{label}/admin: {state['body'][:160]!r}")
+            if shots:
+                page.screenshot(path=str(shots / f"{label}-admin.png"), full_page=True)
+            findings.extend(f"{label}: {e}" for e in errors)
+            ctx.close()
+        browser.close()
+    return findings
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--base", default="http://127.0.0.1:8765")
+    ap.add_argument("--shots", default=None, help="directory for screenshots")
+    a = ap.parse_args(argv)
+    try:
+        findings = run(a.base.rstrip("/"), Path(a.shots) if a.shots else None)
+    except Exception as e:  # noqa: BLE001 - report, don't trace
+        print(f"could not run: {type(e).__name__}: {e}")
+        return 2
+    for f in findings:
+        print("FINDING", f)
+    print("ok" if not findings else f"{len(findings)} finding(s)")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -28,7 +28,11 @@ def test_no_tenant_facing_message_names_an_environment_variable():
 
 
 def test_the_studio_bundle_never_prints_an_environment_variable_name():
+    # the one exception is the Help view's operator guide, rendered only for the
+    # platform admin (tests/test_help_studio_ext.py checks the gate)
     for p in list((ROOT / "adpilot" / "api" / "static" / "ext").glob("*.js")) + [ROOT / "adpilot" / "api" / "studio.html"]:
+        if p.name == "95-help.js":
+            continue
         assert "ADPILOT_" not in p.read_text(encoding="utf-8"), p.name
 
 
