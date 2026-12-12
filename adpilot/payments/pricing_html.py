@@ -23,7 +23,7 @@ def _n(v) -> str:
 
 
 def rows() -> str:
-    from .. import billing
+    from .. import billing, company
     from . import stripe_billing as sb
 
     out = []
@@ -34,14 +34,17 @@ def rows() -> str:
         name = escape(str(p.get("name") or key))
         best = " class=\"best\"" if key == HIGHLIGHT else ""
         if p.get("custom"):
+            mail = escape(f"mailto:{company.EMAIL}?subject=AdPilot%20Enterprise")
             out.append(f"<tr{best}><td class=\"pn\">{name}</td><td class=\"n\"><span class=\"pp\">Custom</span></td>"
-                       "<td class=\"n\" colspan=\"4\">custom limits, SSO, invoicing</td><td>yes</td><td class=\"act\"></td></tr>")
+                       "<td class=\"n\" colspan=\"4\">custom price and limits, set by contract</td><td>yes</td>"
+                       f"<td class=\"act\"><a class=\"pbtn\" href=\"{mail}\">Contact us</a></td></tr>")
             continue
         month = _eur(p.get("price_net_eur"))
         year = _eur(p.get("price_annual_month_eur") or p.get("price_net_eur"))
-        once = " one-time" if p.get("credits_one_time") else ""
-        credits = _n(p.get("credits")) + once
-        publishes = _n(p.get("publishes")) + once
+        # Free's credits are one-time; its publishes renew every month like every plan's
+        # (entitlements._roll_publish_window), so only the credits cell says "one-time".
+        credits = _n(p.get("credits")) + (" one-time" if p.get("credits_one_time") else "")
+        publishes = _n(p.get("publishes"))
         if key == "free":
             cta, cls = "Start free", "pbtn"
         elif key in sb.TRIAL_PLANS and sb._trial_days():

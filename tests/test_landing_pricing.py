@@ -34,7 +34,12 @@ def test_landing_pricing_rows_match_the_catalog(client):
         assert f'data-month="€{m}" data-year="€{y}"' in html, key
         assert f'<td class="pn">{p["name"]}</td>' in html
     assert '<td class="pn">Free</td>' in html and "10 one-time" in html
-    assert "<td class=\"n\">3 one-time</td>" in html                 # Free publishes don't renew either
+    # Free credits are one-time, Free publishes renew monthly (regression: "3 one-time")
+    assert "<td class=\"n\">3</td>" in html and "3 one-time" not in html
+    # Enterprise: no SSO claim (not implemented), a contact CTA instead
+    text = re.sub(r"data:[^\"']+", "", html)                      # inline images may contain any letters
+    assert not re.search(r"\bSSO\b", text)
+    assert 'href="mailto:contact@add-individual-solutions.com?subject=AdPilot%20Enterprise">Contact us</a>' in html
     assert '<td class="pn">Enterprise</td>' in html and "Owner" not in re.findall(r'class="pn">([^<]+)<', html)
     assert "100 for €15" in html and "2,000 for €299" in html
     assert "exclude VAT" in html

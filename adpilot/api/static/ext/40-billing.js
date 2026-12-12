@@ -14,8 +14,7 @@
       'bill.ov.save': 'Save', 'bill.ov.saved': 'Overage settings saved.', 'bill.ov.usage': 'Overage this period',
       'bill.ov.cost': '{cost} of {cap}', 'bill.ov.off': 'Off', 'bill.ov.ineligible': 'Overage is available on paid plans.',
       'bill.ov.capBad': 'Enter a cap between {min} and {max}.',
-      'bill.up.overage': 'You can also turn on overage in Billing to keep going.', 'bill.up.capReached': 'Your monthly overage cap is reached.',
-      'bill.publishesOnce.one': '{n} publish, one-time', 'bill.publishesOnce.few': '{n} publishes, one-time', 'bill.publishesOnce.other': '{n} publishes, one-time', 'bill.up.inactive': 'Your last payment failed — update your payment method to continue.',
+      'bill.up.overage': 'You can also turn on overage in Billing to keep going.', 'bill.up.capReached': 'Your monthly overage cap is reached.', 'bill.up.inactive': 'Your last payment failed — update your payment method to continue.',
       'bill.creditsOnce.one': '{n} credit, one-time', 'bill.creditsOnce.few': '{n} credits, one-time', 'bill.creditsOnce.other': '{n} credits, one-time',
       'bill.date': 'Date', 'bill.amount': 'Amount',
       'bill.nav': 'Billing', 'bill.title': 'Plan & billing', 'bill.current': 'Current plan',
@@ -35,7 +34,7 @@
       'bill.creditsMo.one': '{n} credit / month', 'bill.creditsMo.few': '{n} credits / month', 'bill.creditsMo.other': '{n} credits / month', 'bill.publishesMo.one': '{n} publish / month', 'bill.publishesMo.few': '{n} publishes / month', 'bill.publishesMo.other': '{n} publishes / month', 'bill.brandsN.one': '{n} brand', 'bill.brandsN.few': '{n} brands', 'bill.brandsN.other': '{n} brands',
       'bill.seatsN.one': '{n} seat', 'bill.seatsN.few': '{n} seats', 'bill.seatsN.other': '{n} seats', 'bill.video': 'Video', 'bill.noVideo': 'No video', 'bill.byoN.one': '{n} own-key generation', 'bill.byoN.few': '{n} own-key generations', 'bill.byoN.other': '{n} own-key generations',
       'bill.choose': 'Choose', 'bill.isCurrent': 'Current plan', 'bill.trial.one': 'Start {n}-day trial', 'bill.trial.few': 'Start {n}-day trial', 'bill.trial.other': 'Start {n}-day trial',
-      'bill.switch': 'Switch plan', 'bill.contact': 'Contact us', 'bill.enterprise': 'Custom limits, SSO and invoicing.',
+      'bill.switch': 'Switch plan', 'bill.contact': 'Contact us', 'bill.enterprise': 'Custom price and limits, set by contract.', 'bill.customPrice': 'Custom price',
       'bill.addons': 'Credits & add-ons', 'bill.pack.one': '{n} credit', 'bill.pack.few': '{n} credits', 'bill.pack.other': '{n} credits', 'bill.pub100': '+100 publishes',
       'bill.brand1': 'Extra brand', 'bill.seat1': 'Extra seat', 'bill.oneOff': 'one-off', 'bill.monthlyAddon': 'per month',
       'bill.buy': 'Buy', 'bill.add': 'Add', 'bill.packsNote': 'Purchased credits never expire while the account is active.',
@@ -58,8 +57,7 @@
       'bill.ov.save': 'Salvează', 'bill.ov.saved': 'Setările pentru depășiri au fost salvate.', 'bill.ov.usage': 'Depășiri în această perioadă',
       'bill.ov.cost': '{cost} din {cap}', 'bill.ov.off': 'Dezactivat', 'bill.ov.ineligible': 'Depășirile sunt disponibile pe planurile plătite.',
       'bill.ov.capBad': 'Introdu un plafon între {min} și {max}.',
-      'bill.up.overage': 'Poți activa și depășirile din Facturare ca să continui.', 'bill.up.capReached': 'Plafonul lunar pentru depășiri a fost atins.',
-      'bill.publishesOnce.one': '{n} publicare, o singură dată', 'bill.publishesOnce.few': '{n} publicări, o singură dată', 'bill.publishesOnce.other': '{n} de publicări, o singură dată', 'bill.up.inactive': 'Ultima plată a eșuat — actualizează metoda de plată pentru a continua.',
+      'bill.up.overage': 'Poți activa și depășirile din Facturare ca să continui.', 'bill.up.capReached': 'Plafonul lunar pentru depășiri a fost atins.', 'bill.up.inactive': 'Ultima plată a eșuat — actualizează metoda de plată pentru a continua.',
       'bill.creditsOnce.one': '{n} credit, o singură dată', 'bill.creditsOnce.few': '{n} credite, o singură dată', 'bill.creditsOnce.other': '{n} de credite, o singură dată',
       'bill.date': 'Data', 'bill.amount': 'Sumă',
       'bill.nav': 'Facturare', 'bill.title': 'Plan și facturare', 'bill.current': 'Planul curent',
@@ -79,7 +77,7 @@
       'bill.creditsMo.one': '{n} credit / lună', 'bill.creditsMo.few': '{n} credite / lună', 'bill.creditsMo.other': '{n} de credite / lună', 'bill.publishesMo.one': '{n} publicare / lună', 'bill.publishesMo.few': '{n} publicări / lună', 'bill.publishesMo.other': '{n} de publicări / lună', 'bill.brandsN.one': '{n} brand', 'bill.brandsN.few': '{n} branduri', 'bill.brandsN.other': '{n} de branduri',
       'bill.seatsN.one': '{n} loc', 'bill.seatsN.few': '{n} locuri', 'bill.seatsN.other': '{n} de locuri', 'bill.video': 'Video', 'bill.noVideo': 'Fără video', 'bill.byoN.one': '{n} generare cu chei proprii', 'bill.byoN.few': '{n} generări cu chei proprii', 'bill.byoN.other': '{n} de generări cu chei proprii',
       'bill.choose': 'Alege', 'bill.isCurrent': 'Planul curent', 'bill.trial.one': 'Începe proba de {n} zi', 'bill.trial.few': 'Începe proba de {n} zile', 'bill.trial.other': 'Începe proba de {n} de zile',
-      'bill.switch': 'Schimbă planul', 'bill.contact': 'Contactează-ne', 'bill.enterprise': 'Limite personalizate, SSO și facturare.',
+      'bill.switch': 'Schimbă planul', 'bill.contact': 'Contactează-ne', 'bill.enterprise': 'Preț și limite personalizate, stabilite prin contract.', 'bill.customPrice': 'Preț personalizat',
       'bill.addons': 'Credite și suplimente', 'bill.pack.one': '{n} credit', 'bill.pack.few': '{n} credite', 'bill.pack.other': '{n} de credite', 'bill.pub100': '+100 publicări',
       'bill.brand1': 'Brand suplimentar', 'bill.seat1': 'Loc suplimentar', 'bill.oneOff': 'o singură dată', 'bill.monthlyAddon': 'pe lună',
       'bill.buy': 'Cumpără', 'bill.add': 'Adaugă', 'bill.packsNote': 'Creditele cumpărate nu expiră cât timp contul este activ.',
@@ -102,8 +100,7 @@
       'bill.ov.save': 'Αποθήκευση', 'bill.ov.saved': 'Οι ρυθμίσεις υπέρβασης αποθηκεύτηκαν.', 'bill.ov.usage': 'Υπέρβαση αυτής της περιόδου',
       'bill.ov.cost': '{cost} από {cap}', 'bill.ov.off': 'Ανενεργή', 'bill.ov.ineligible': 'Η υπέρβαση είναι διαθέσιμη στα προγράμματα επί πληρωμή.',
       'bill.ov.capBad': 'Ορίστε όριο από {min} έως {max}.',
-      'bill.up.overage': 'Μπορείτε επίσης να ενεργοποιήσετε την υπέρβαση στη Χρέωση για να συνεχίσετε.', 'bill.up.capReached': 'Συμπληρώθηκε το μηνιαίο όριο υπέρβασης.',
-      'bill.publishesOnce.one': '{n} δημοσίευση, εφάπαξ', 'bill.publishesOnce.few': '{n} δημοσιεύσεις, εφάπαξ', 'bill.publishesOnce.other': '{n} δημοσιεύσεις, εφάπαξ', 'bill.up.inactive': 'Η τελευταία πληρωμή απέτυχε — ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε.',
+      'bill.up.overage': 'Μπορείτε επίσης να ενεργοποιήσετε την υπέρβαση στη Χρέωση για να συνεχίσετε.', 'bill.up.capReached': 'Συμπληρώθηκε το μηνιαίο όριο υπέρβασης.', 'bill.up.inactive': 'Η τελευταία πληρωμή απέτυχε — ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε.',
       'bill.creditsOnce.one': '{n} μονάδα, εφάπαξ', 'bill.creditsOnce.few': '{n} μονάδες, εφάπαξ', 'bill.creditsOnce.other': '{n} μονάδες, εφάπαξ',
       'bill.date': 'Ημερομηνία', 'bill.amount': 'Ποσό',
       'bill.nav': 'Χρέωση', 'bill.title': 'Πρόγραμμα και χρέωση', 'bill.current': 'Τρέχον πρόγραμμα',
@@ -123,7 +120,7 @@
       'bill.creditsMo.one': '{n} μονάδα / μήνα', 'bill.creditsMo.few': '{n} μονάδες / μήνα', 'bill.creditsMo.other': '{n} μονάδες / μήνα', 'bill.publishesMo.one': '{n} δημοσίευση / μήνα', 'bill.publishesMo.few': '{n} δημοσιεύσεις / μήνα', 'bill.publishesMo.other': '{n} δημοσιεύσεις / μήνα', 'bill.brandsN.one': '{n} μάρκα', 'bill.brandsN.few': '{n} μάρκες', 'bill.brandsN.other': '{n} μάρκες',
       'bill.seatsN.one': '{n} θέση', 'bill.seatsN.few': '{n} θέσεις', 'bill.seatsN.other': '{n} θέσεις', 'bill.video': 'Βίντεο', 'bill.noVideo': 'Χωρίς βίντεο', 'bill.byoN.one': '{n} δημιουργία με δικά κλειδιά', 'bill.byoN.few': '{n} δημιουργίες με δικά κλειδιά', 'bill.byoN.other': '{n} δημιουργίες με δικά κλειδιά',
       'bill.choose': 'Επιλογή', 'bill.isCurrent': 'Τρέχον πρόγραμμα', 'bill.trial.one': 'Δοκιμή {n} ημέρας', 'bill.trial.few': 'Δοκιμή {n} ημερών', 'bill.trial.other': 'Δοκιμή {n} ημερών',
-      'bill.switch': 'Αλλαγή προγράμματος', 'bill.contact': 'Επικοινωνία', 'bill.enterprise': 'Προσαρμοσμένα όρια, SSO και τιμολόγηση.',
+      'bill.switch': 'Αλλαγή προγράμματος', 'bill.contact': 'Επικοινωνία', 'bill.enterprise': 'Τιμή και όρια κατά παραγγελία, βάσει σύμβασης.', 'bill.customPrice': 'Τιμή κατόπιν συμφωνίας',
       'bill.addons': 'Μονάδες και πρόσθετα', 'bill.pack.one': '{n} μονάδα', 'bill.pack.few': '{n} μονάδες', 'bill.pack.other': '{n} μονάδες', 'bill.pub100': '+100 δημοσιεύσεις',
       'bill.brand1': 'Επιπλέον μάρκα', 'bill.seat1': 'Επιπλέον θέση', 'bill.oneOff': 'εφάπαξ', 'bill.monthlyAddon': 'ανά μήνα',
       'bill.buy': 'Αγορά', 'bill.add': 'Προσθήκη', 'bill.packsNote': 'Οι αγορασμένες μονάδες δεν λήγουν όσο ο λογαριασμός είναι ενεργός.',
@@ -146,8 +143,7 @@
       'bill.ov.save': 'Enregistrer', 'bill.ov.saved': 'Réglages de dépassement enregistrés.', 'bill.ov.usage': 'Dépassement sur la période',
       'bill.ov.cost': '{cost} sur {cap}', 'bill.ov.off': 'Désactivé', 'bill.ov.ineligible': 'Le dépassement est disponible avec les offres payantes.',
       'bill.ov.capBad': 'Saisissez un plafond entre {min} et {max}.',
-      'bill.up.overage': 'Vous pouvez aussi activer le dépassement dans Facturation pour continuer.', 'bill.up.capReached': 'Votre plafond mensuel de dépassement est atteint.',
-      'bill.publishesOnce.one': '{n} publication, une seule fois', 'bill.publishesOnce.few': '{n} publications, une seule fois', 'bill.publishesOnce.other': '{n} publications, une seule fois', 'bill.up.inactive': 'Votre dernier paiement a échoué — mettez à jour votre moyen de paiement pour continuer.',
+      'bill.up.overage': 'Vous pouvez aussi activer le dépassement dans Facturation pour continuer.', 'bill.up.capReached': 'Votre plafond mensuel de dépassement est atteint.', 'bill.up.inactive': 'Votre dernier paiement a échoué — mettez à jour votre moyen de paiement pour continuer.',
       'bill.creditsOnce.one': '{n} crédit, une seule fois', 'bill.creditsOnce.few': '{n} crédits, une seule fois', 'bill.creditsOnce.other': '{n} crédits, une seule fois',
       'bill.date': 'Date', 'bill.amount': 'Montant',
       'bill.nav': 'Facturation', 'bill.title': 'Offre et facturation', 'bill.current': 'Offre actuelle',
@@ -167,7 +163,7 @@
       'bill.creditsMo.one': '{n} crédit / mois', 'bill.creditsMo.few': '{n} crédits / mois', 'bill.creditsMo.other': '{n} crédits / mois', 'bill.publishesMo.one': '{n} publication / mois', 'bill.publishesMo.few': '{n} publications / mois', 'bill.publishesMo.other': '{n} publications / mois', 'bill.brandsN.one': '{n} marque', 'bill.brandsN.few': '{n} marques', 'bill.brandsN.other': '{n} marques',
       'bill.seatsN.one': '{n} utilisateur', 'bill.seatsN.few': '{n} utilisateurs', 'bill.seatsN.other': '{n} utilisateurs', 'bill.video': 'Vidéo', 'bill.noVideo': 'Sans vidéo', 'bill.byoN.one': '{n} génération avec vos clés', 'bill.byoN.few': '{n} générations avec vos clés', 'bill.byoN.other': '{n} générations avec vos clés',
       'bill.choose': 'Choisir', 'bill.isCurrent': 'Offre actuelle', 'bill.trial.one': 'Essai de {n} jour', 'bill.trial.few': 'Essai de {n} jours', 'bill.trial.other': 'Essai de {n} jours',
-      'bill.switch': 'Changer d\'offre', 'bill.contact': 'Nous contacter', 'bill.enterprise': 'Limites sur mesure, SSO et facturation.',
+      'bill.switch': 'Changer d\'offre', 'bill.contact': 'Nous contacter', 'bill.enterprise': 'Prix et limites sur mesure, fixés par contrat.', 'bill.customPrice': 'Prix sur mesure',
       'bill.addons': 'Crédits et options', 'bill.pack.one': '{n} crédit', 'bill.pack.few': '{n} crédits', 'bill.pack.other': '{n} crédits', 'bill.pub100': '+100 publications',
       'bill.brand1': 'Marque supplémentaire', 'bill.seat1': 'Utilisateur supplémentaire', 'bill.oneOff': 'paiement unique', 'bill.monthlyAddon': 'par mois',
       'bill.buy': 'Acheter', 'bill.add': 'Ajouter', 'bill.packsNote': 'Les crédits achetés n\'expirent pas tant que le compte est actif.',
@@ -190,8 +186,7 @@
       'bill.ov.save': 'Speichern', 'bill.ov.saved': 'Einstellungen für Mehrverbrauch gespeichert.', 'bill.ov.usage': 'Mehrverbrauch in diesem Zeitraum',
       'bill.ov.cost': '{cost} von {cap}', 'bill.ov.off': 'Aus', 'bill.ov.ineligible': 'Mehrverbrauch ist in kostenpflichtigen Tarifen verfügbar.',
       'bill.ov.capBad': 'Geben Sie ein Limit zwischen {min} und {max} ein.',
-      'bill.up.overage': 'Sie können auch Mehrverbrauch unter Abrechnung einschalten, um weiterzumachen.', 'bill.up.capReached': 'Ihr monatliches Limit für Mehrverbrauch ist erreicht.',
-      'bill.publishesOnce.one': '{n} Veröffentlichung, einmalig', 'bill.publishesOnce.few': '{n} Veröffentlichungen, einmalig', 'bill.publishesOnce.other': '{n} Veröffentlichungen, einmalig', 'bill.up.inactive': 'Ihre letzte Zahlung ist fehlgeschlagen — aktualisieren Sie die Zahlungsmethode, um fortzufahren.',
+      'bill.up.overage': 'Sie können auch Mehrverbrauch unter Abrechnung einschalten, um weiterzumachen.', 'bill.up.capReached': 'Ihr monatliches Limit für Mehrverbrauch ist erreicht.', 'bill.up.inactive': 'Ihre letzte Zahlung ist fehlgeschlagen — aktualisieren Sie die Zahlungsmethode, um fortzufahren.',
       'bill.creditsOnce.one': '{n} Credit, einmalig', 'bill.creditsOnce.few': '{n} Credits, einmalig', 'bill.creditsOnce.other': '{n} Credits, einmalig',
       'bill.date': 'Datum', 'bill.amount': 'Betrag',
       'bill.nav': 'Abrechnung', 'bill.title': 'Tarif und Abrechnung', 'bill.current': 'Aktueller Tarif',
@@ -211,7 +206,7 @@
       'bill.creditsMo.one': '{n} Credit / Monat', 'bill.creditsMo.few': '{n} Credits / Monat', 'bill.creditsMo.other': '{n} Credits / Monat', 'bill.publishesMo.one': '{n} Veröffentlichung / Monat', 'bill.publishesMo.few': '{n} Veröffentlichungen / Monat', 'bill.publishesMo.other': '{n} Veröffentlichungen / Monat', 'bill.brandsN.one': '{n} Marke', 'bill.brandsN.few': '{n} Marken', 'bill.brandsN.other': '{n} Marken',
       'bill.seatsN.one': '{n} Platz', 'bill.seatsN.few': '{n} Plätze', 'bill.seatsN.other': '{n} Plätze', 'bill.video': 'Video', 'bill.noVideo': 'Kein Video', 'bill.byoN.one': '{n} Generierung mit eigenen Schlüsseln', 'bill.byoN.few': '{n} Generierungen mit eigenen Schlüsseln', 'bill.byoN.other': '{n} Generierungen mit eigenen Schlüsseln',
       'bill.choose': 'Auswählen', 'bill.isCurrent': 'Aktueller Tarif', 'bill.trial.one': '{n} Tag testen', 'bill.trial.few': '{n} Tage testen', 'bill.trial.other': '{n} Tage testen',
-      'bill.switch': 'Tarif wechseln', 'bill.contact': 'Kontakt', 'bill.enterprise': 'Individuelle Limits, SSO und Rechnung.',
+      'bill.switch': 'Tarif wechseln', 'bill.contact': 'Kontakt', 'bill.enterprise': 'Individueller Preis und individuelle Limits, vertraglich vereinbart.', 'bill.customPrice': 'Individueller Preis',
       'bill.addons': 'Credits und Zusatzoptionen', 'bill.pack.one': '{n} Credit', 'bill.pack.few': '{n} Credits', 'bill.pack.other': '{n} Credits', 'bill.pub100': '+100 Veröffentlichungen',
       'bill.brand1': 'Zusätzliche Marke', 'bill.seat1': 'Zusätzlicher Platz', 'bill.oneOff': 'einmalig', 'bill.monthlyAddon': 'pro Monat',
       'bill.buy': 'Kaufen', 'bill.add': 'Hinzufügen', 'bill.packsNote': 'Gekaufte Credits verfallen nicht, solange das Konto aktiv ist.',
@@ -569,7 +564,7 @@
       var card = h('div', 'bl-card' + (cur ? ' cur' : ''));
       card.appendChild(h('h3', null, pl.name));
       var price = h('div', 'price');
-      if (pl.custom) price.textContent = t('bill.contact');
+      if (pl.custom) price.textContent = t('bill.customPrice');
       else {
         var mo = state.interval === 'year' && pl.price_annual_month_eur ? pl.price_annual_month_eur : pl.price_net_eur;
         price.textContent = money(mo) + ' ';
@@ -583,7 +578,8 @@
       if (pl.custom) ul.appendChild(h('li', null, t('bill.enterprise')));
       else {
         ul.appendChild(h('li', null, tn(pl.credits_one_time ? 'bill.creditsOnce' : 'bill.creditsMo', pl.credits)));
-        ul.appendChild(h('li', null, tn(pl.credits_one_time ? 'bill.publishesOnce' : 'bill.publishesMo', pl.publishes)));
+        // Free credits are one-time, but every plan's publishes (Free's too) renew monthly
+        ul.appendChild(h('li', null, tn('bill.publishesMo', pl.publishes)));
         ul.appendChild(h('li', null, tn('bill.brandsN', pl.brands) + ' · ' + tn('bill.seatsN', pl.seats)));
         ul.appendChild(h('li', null, pl.video ? t('bill.video') : t('bill.noVideo')));
         if (pl.byo) ul.appendChild(h('li', null, tn('bill.byoN', pl.byo_gen_cap)));
@@ -591,7 +587,16 @@
       card.appendChild(ul);
       var b;
       if (cur) { b = btn(t('bill.isCurrent'), 'ghost'); b.disabled = true; }
-      else if (pl.custom || !pl.purchasable) { b = null; }
+      else if (pl.custom) {
+        // Enterprise is never self-serve: a mailto link to the address /plans publishes
+        var mail = String(catalog.contact_email || '');
+        b = null;
+        if (/^[^\s@<>"'?&]+@[^\s@<>"'?&]+\.[a-z]{2,}$/i.test(mail)) {
+          b = h('a', 'btn ghost', t('bill.contact'));
+          b.href = 'mailto:' + mail + '?subject=' + encodeURIComponent('AdPilot ' + pl.name);
+        }
+      }
+      else if (!pl.purchasable) { b = null; }
       else {
         var label = hasPlanSub ? t('bill.switch')
           : (trialPlans.indexOf(pl.plan) >= 0 && s.trial_available && s.trial_days ? tn('bill.trial', s.trial_days) : t('bill.choose'));

@@ -1738,6 +1738,9 @@ def plans(request: Request):
            "trial_days": _sb._trial_days(), "trial_plans": list(_sb.TRIAL_PLANS),
            "payments_configured": _sb.configured()}
     from .. import billing_overage as _ov
+    from .. import company as _company
+
+    out["contact_email"] = _company.EMAIL          # Enterprise / sales contact (adpilot/company.py)
 
     out["overage"] = _ov.public_offer()
     if is_platform_admin(getattr(request.state, "user", None)):

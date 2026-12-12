@@ -146,7 +146,8 @@ def test_billing_view_renders_plans_meters_and_safe_links(tmp_path, catalog):
     assert res["trialBtns"] == 2                       # Business + Agency carry the 14-day trial
     # the invoice number is text, never markup; only the https invoice link is rendered
     assert "<img src=x onerror=alert(1)>" in res["texts"]
-    assert res["links"] == ["https://invoice.stripe.com/i/acct_1/test"]
+    mail = "mailto:contact@add-individual-solutions.com?subject=AdPilot%20Enterprise"
+    assert sorted(res["links"]) == sorted(["https://invoice.stripe.com/i/acct_1/test", mail])
 
 
 def test_billing_view_checkout_portal_and_verify(tmp_path, catalog):
@@ -173,16 +174,18 @@ def test_billing_view_i18n_in_sync_and_csp_friendly(tmp_path, catalog):
     counted = {k for pair in counted for k in pair if k}
     assert used and used <= set(en)
     # counted phrases carry their plural forms in every language
-    assert {"bill.brandsN", "bill.seatsN", "bill.creditsMo", "bill.publishesOnce", "bill.pack", "bill.trial"} <= counted
+    assert {"bill.brandsN", "bill.seatsN", "bill.creditsMo", "bill.publishesMo", "bill.pack", "bill.trial"} <= counted
     for k in counted:
         assert {k + ".one", k + ".few", k + ".other"} <= set(en), k
 
 
 def test_billing_view_review_fixes(tmp_path, catalog):
-    """Free's publishes are one-time like its credits; the interval toggle exposes its
-    state; a 402 that isn't a plan limit doesn't show the upgrade prompt."""
+    """Free's credits are one-time but its publishes renew monthly (regression: the card
+    said "3 publishes, one-time"); the interval toggle exposes its state; a 402 that
+    isn't a plan limit doesn't show the upgrade prompt."""
     res = _run(tmp_path, catalog)
-    assert "3 publishes, one-time" in res["texts"]
+    assert "10 credits, one-time" in res["texts"] and "3 publishes / month" in res["texts"]
+    assert not any("publishes, one-time" in x for x in res["texts"])
     assert res["pressed"] == ["Annual · save ~17%"]
     assert res["prompt0"] is None and res["prompt"]
 
@@ -340,3 +343,18 @@ def test_overage_panel_is_hidden_when_not_offered_and_read_only_without_rights(t
                        me={"role": "member", "permissions": ["tokens.add"]})
     assert res["before"]["checked"] is True and res["before"]["cap"] == "50" and res["before"]["disabled"] is True
     assert "€2 of €50" in " | ".join(res["texts"])
+
+
+def test_enterprise_card_has_no_sso_claim_and_a_contact_link(tmp_path, catalog):
+    assert catalog["contact_email"] == "contact@add-individual-solutions.com"
+    res = _run(tmp_path, catalog)
+    text = " | ".join(res["texts"])
+    assert "SSO" not in text and "SSO" not in EXT.read_text(encoding="utf-8")
+    assert "Custom price" in res["texts"] and "Custom price and limits, set by contract." in res["texts"]
+    assert "Contact us" in res["texts"]
+    assert any(u.startswith("mailto:contact@add-individual-solutions.com") for u in res["links"])
+
+
+def test_enterprise_contact_link_is_skipped_for_a_malformed_address(tmp_path, catalog):
+    res = _run(tmp_path, {**catalog, "contact_email": "x@y.zz?bcc=evil@example.com"})
+    assert not any(u.startswith("mailto:") for u in res["links"])
