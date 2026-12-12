@@ -88,10 +88,14 @@ def retry_after_of(resp) -> Optional[int]:
 class Http:
     """A host-pinned HTTP client for one network."""
 
-    def __init__(self, display: str, hosts: tuple, upload_domains: tuple = ()):
+    def __init__(self, display: str, hosts: tuple, upload_domains: tuple = (),
+                 default_headers: Optional[Callable[[], dict]] = None):
         self.display = display
         self.hosts = tuple(h.lower() for h in hosts)
         self.upload_domains = tuple(d.lower().lstrip(".") for d in upload_domains)
+        # headers every request to the network's own API hosts carries (e.g. Reddit's
+        # required User-Agent); never sent to upload hosts
+        self.default_headers = default_headers
 
     def check_url(self, url: str, *, upload: bool = False) -> None:
         p = urlparse(url)
@@ -111,6 +115,8 @@ class Http:
         import httpx
 
         self.check_url(url, upload=upload)
+        if self.default_headers and (urlparse(url).hostname or "").lower() in self.hosts:
+            kw["headers"] = {**(self.default_headers() or {}), **(kw.get("headers") or {})}
         try:
             with httpx.Client(transport=_transport, timeout=timeout, follow_redirects=False) as c:
                 return c.request(method, url, **kw)
@@ -226,7 +232,12 @@ class OAuth2Connector(NetworkConnector):
     docs_url: str = ""
 
     def __init__(self):
-        self.http = Http(self.display or self.name, self.api_hosts, self.upload_domains)
+        self.http = Http(self.display or self.name, self.api_hosts, self.upload_domains,
+                         default_headers=self.request_headers)
+
+    def request_headers(self) -> dict:
+        """Headers sent with every call to this network's API hosts (none by default)."""
+        return {}
 
     # -- configuration --------------------------------------------------- #
     def client_id(self) -> str:
@@ -364,6 +375,11 @@ class OAuth2Connector(NetworkConnector):
         if not token or not target or not target.id:
             return PublishResult(ok=False, error=f"{self.display} is not connected",
                                  raw={"error_kind": "auth", "needs_connect": True})
+        if not self.is_approved():
+            # partner-gated: no call is made until the network approved the platform app
+            return PublishResult(ok=False, error=self.approval_note or f"{self.display} has not approved "
+                                                                       "AdPilot's app yet",
+                                 raw={"error_kind": "permanent", "code": "approval_required"})
         try:
             return self._publish(target, token, payload)
         except NetworkError as e:

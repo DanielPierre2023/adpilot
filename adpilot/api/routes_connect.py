@@ -4,7 +4,8 @@
 * ``GET /connect/networks`` — the registered networks with what each supports and
   whether its platform app is configured (any signed-in role).
 * ``GET /connect/{network}/start`` — account owner. Returns ``{"url": ...}`` for the
-  browser to open. The OAuth ``state`` is signed, bound to network + account + user,
+  browser to open; 400 while the network's app is not configured or (partner-gated
+  networks) not yet approved by the network. The OAuth ``state`` is signed, bound to network + account + user,
   single-use, expires in 10 minutes, and carries a PKCE S256 challenge when the
   connector uses PKCE (publish/oauth_state.py).
 * ``GET /connect/{network}/callback`` — account owner (the session that started the
@@ -54,6 +55,8 @@ def connect_start(network: str, request: Request, _r=Depends(require_role("owner
     c = _connector(network)
     if not c.is_configured():
         raise HTTPException(400, f"{c.display or c.name} is not configured on this platform yet")
+    if not c.is_approved():                     # partner-gated API (Snapchat, Reddit)
+        raise HTTPException(400, c.approval_note or f"{c.display or c.name} has not approved AdPilot's app yet")
     redirect_uri = _redirect_uri(request, c.name)
     st = oauth_state.issue(c.name, aid, (user or {}).get("id") or "", redirect_uri, pkce=c.uses_pkce)
     try:
