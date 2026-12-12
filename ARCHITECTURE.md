@@ -1071,7 +1071,9 @@ visible "draft, pending legal review" note until counsel has reviewed it.
 **Withdrawal and notices.** `/withdraw` works signed in (the owner picks the
 contracts) or by email: a logged-out request is stored in `withdrawal_requests` and
 answered with a signed, single-use link `/withdraw/verify?r=&s=` valid for 72 hours
-(HMAC keyed from the auth secret; the page is `no-store`, `no-referrer`, `noindex`).
+(HMAC keyed from the auth secret; the page is `no-store`, `noindex` and
+Referrer-Policy `same-origin`: never sent to another site, while `no-referrer` would make
+browsers post the form with `Origin: null`, which the CSRF check refuses).
 This is the one deliberate token-in-URL exception: it only confirms a request the
 mailbox owner started. Statements go to `withdrawals` (with a per-contract claim
 counter in `withdrawal_claims`), refunds are pro rata with Stripe idempotency keys: the

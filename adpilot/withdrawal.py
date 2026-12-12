@@ -560,7 +560,8 @@ def start_request(*, name: str, email: str, reference: str, lang: str, origin: s
     _store().put_record(REQUESTS, rid, rec, _platform())
     # The signed reference is the one token this app puts in a URL: it only confirms a
     # statement already recorded, works once, expires after VERIFY_HOURS, and the page it
-    # opens is served no-store / no-referrer (the access log never records queries).
+    # opens is served no-store with Referrer-Policy same-origin, so the link never reaches
+    # another site (the access log never records queries).
     url = f"{origin}/withdraw/verify?r={rid}&s={sign(rid)}&lang={lang}" if origin else ""
     subj, text = legal_mail.withdrawal_ack(lang, name=name, email=email, contracts=[], submitted_at=now,
                                            reference=reference, verify_url=url, verify_hours=VERIFY_HOURS)

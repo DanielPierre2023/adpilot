@@ -14,8 +14,9 @@ user's own contracts when there is a session. POSTs are rate-limited per IP (and
 email for withdrawal statements) and pass the app's same-origin check like any other
 POST. ``/withdraw/verify`` is the single-use confirmation link emailed for statements
 made without signing in: its signed reference sits in the query string, so the page is
-served ``Referrer-Policy: no-referrer`` and ``Cache-Control: no-store`` (the access log
-never records query strings).
+served ``Referrer-Policy: same-origin`` (never sent to another site; ``no-referrer`` would
+make browsers send ``Origin: null`` with the form's POST, which the CSRF check refuses) and
+``Cache-Control: no-store`` (the access log never records query strings).
 """
 from __future__ import annotations
 
@@ -131,7 +132,12 @@ def _page(request: Request, path: str, lang: str, inner: str, *, status: int = 2
     resp.status_code = status
     if private:
         resp.headers["Cache-Control"] = "no-store"
-        resp.headers["Referrer-Policy"] = "no-referrer"
+        # same-origin, not no-referrer: these pages hold forms that POST back here, and
+        # under "no-referrer" browsers send "Origin: null" with a form submission, which
+        # the app's CSRF check refuses (the withdrawal could not be confirmed in a real
+        # browser). "same-origin" still sends nothing to any other site; our own access
+        # log never records query strings or the Referer.
+        resp.headers["Referrer-Policy"] = "same-origin"
     return resp
 
 

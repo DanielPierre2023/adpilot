@@ -132,6 +132,56 @@ def test_withdraw_page_lists_the_accounts_contracts_and_the_label(monkeypatch, t
     assert r.headers["cache-control"] == "no-store"                        # account data: not cached
 
 
+def _browser_origin(referrer_policy: str) -> str:
+    """The Origin header a browser sends with a same-origin HTML form POST from a page
+    served with ``referrer_policy`` (Fetch standard, "append a request Origin header":
+    ``no-referrer`` serializes the origin as ``null`` for a non-CORS POST; checked in
+    Chromium against the running app)."""
+    return "null" if referrer_policy.strip().lower() == "no-referrer" else BASE.rstrip("/")
+
+
+def test_withdrawal_forms_can_be_submitted_from_a_real_browser(monkeypatch, tmp_path, mails):
+    """Regression (found in the browser end-to-end pass): the signed-in /withdraw page and
+    the emailed /withdraw/verify page were served Referrer-Policy: no-referrer, so Chromium
+    sent "Origin: null" with the form POST and the CSRF check answered 403: the withdrawal
+    could not be made or confirmed in a browser. The POST is replayed with the Origin the
+    browser derives from each page's policy."""
+    fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    _plan(cust, aid, days_ago=3)
+    page = cust.get("/withdraw?lang=en")
+    pol = page.headers["referrer-policy"]
+    assert pol != "no-referrer" and page.headers["cache-control"] == "no-store"
+    r = cust.post("/withdraw?lang=en", data={"mode": "account", "name": "Ana Pop", "lang": "en", "contract": "sub_w"},
+                  headers={"origin": _browser_origin(pol)})
+    assert r.status_code == 200, r.text[:300]
+    assert len(fake.named("refunds.create")) == 1 and len(fake.named("subscriptions.cancel")) == 1
+    # the emailed link: the confirmation page's form posts back the same way
+    from adpilot.api.app import app
+    from adpilot.users import get_user
+
+    owner = get_user(cust.get("/auth/me").json()["email"])
+    assert owner and owner.get("role") == "owner"
+    _plan(cust, aid, sid="sub_v", days_ago=1, pi="pi_inv_v")
+    anon = TestClient(app, base_url=BASE)
+    sent = anon.post("/withdraw?lang=en", data={"mode": "email", "lang": "en", "name": "Ana Pop",
+                                                "email": owner["email"], "reference": "sub_v"},
+                     headers={"origin": BASE.rstrip("/")})
+    assert sent.status_code == 200, sent.text[:300]
+    url = re.search(r"/withdraw/verify\?r=([^&\s]+)&s=([0-9a-f]+)", mails[-2]["text"] + mails[-1]["text"])
+    assert url, [m["text"][:200] for m in mails[-3:]]
+    v = anon.get(f"/withdraw/verify?r={url.group(1)}&s={url.group(2)}&lang=en")
+    pol = v.headers["referrer-policy"]
+    assert pol != "no-referrer" and v.headers["cache-control"] == "no-store"
+    done = anon.post("/withdraw/verify?lang=en", data={"r": url.group(1), "s": url.group(2), "lang": "en",
+                                                       "contract": "sub_v"},
+                     headers={"origin": _browser_origin(pol)})
+    assert done.status_code == 200, done.text[:300]
+    assert len(fake.named("subscriptions.cancel")) == 2
+    # the CSRF check itself is unchanged: an opaque origin is still refused
+    assert cust.post("/withdraw?lang=en", data={"mode": "account", "name": "x", "lang": "en", "contract": "sub_v"},
+                     headers={"origin": "null"}).status_code == 403
+
+
 def test_logged_in_withdrawal_refunds_pro_rata_and_cancels_once(monkeypatch, tmp_path, mails):
     fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
     created = _plan(cust, aid, days_ago=3)
@@ -324,7 +374,7 @@ def test_logged_out_statement_needs_the_emailed_confirmation(monkeypatch, tmp_pa
     page = anon.get(f"/withdraw/verify?r={q['r']}&s={q['s']}&lang=fr")
     assert page.status_code == 200 and 'value="sub_w"' in page.text
     assert ">Confirmer la rétractation</button>" in page.text
-    assert page.headers["referrer-policy"] == "no-referrer" and page.headers["cache-control"] == "no-store"
+    assert page.headers["referrer-policy"] == "same-origin" and page.headers["cache-control"] == "no-store"
     done = anon.post("/withdraw/verify?lang=fr", data={"r": q["r"], "s": q["s"], "lang": "fr", "contract": "sub_w"})
     assert done.status_code == 200 and "Rétractation reçue" in done.text
     assert len(fake.named("refunds.create")) == 1 and len(fake.named("subscriptions.cancel")) == 1
