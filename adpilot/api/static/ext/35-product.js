@@ -1,0 +1,332 @@
+// Product photo studio: one product photo -> packshots and lifestyle scenes (Product Lock
+// behind POST /product-studio/shots, run as a job). Uses only the window.AdPilot API;
+// every node is built with textContent / properties — no innerHTML.
+(function (AP) {
+  if (!AP || typeof AP.registerView !== 'function' || typeof document === 'undefined') return;
+
+  var STR = {
+    en: {
+      'px.nav': 'Product studio', 'px.title': 'Product photo studio',
+      'px.sub': 'Upload one product photo and get packshots and lifestyle scenes that keep the real product. Each picture is metered like one AI image.',
+      'px.photo': 'Product photo', 'px.pick': 'Choose a photo (PNG, JPEG or WebP, up to 10 MB)', 'px.replace': 'Choose another photo',
+      'px.brand': 'Brand (optional)', 'px.noBrand': 'No brand', 'px.scenes': 'Scenes', 'px.custom': 'Your own scene (optional)',
+      'px.customPh': 'e.g. on a marble kitchen counter next to fresh basil', 'px.mode': 'Product handling',
+      'px.modeComposite': 'Original pixels (recommended)', 'px.modeEdit': 'AI edit (checked for drift)',
+      'px.quality': 'Quality', 'px.qLow': 'Draft', 'px.qMed': 'Standard', 'px.qHigh': 'Premium', 'px.aspect': 'Format',
+      'px.make': 'Make pictures', 'px.making': 'Making…', 'px.uploading': 'Uploading the photo…', 'px.queued': 'Queued — the first scene starts shortly.',
+      'px.needPhoto': 'Choose a product photo first.', 'px.needScene': 'Pick at least one scene.', 'px.maxScenes': 'Up to {n} scenes per run.',
+      'px.badFile': 'That file is not a PNG, JPEG or WebP picture.', 'px.tooBig': 'The photo is larger than 10 MB.',
+      'px.results': 'Pictures', 'px.download': 'Download', 'px.credits': '{n} credits used', 'px.ownKey': 'made on your own key',
+      'px.fPass': 'Product intact', 'px.fReview': 'Check the product', 'px.fReject': 'Product changed', 'px.failedScene': 'This scene could not be made',
+      'px.recent': 'Recent runs', 'px.empty': 'No runs yet. Your pictures appear here and in the gallery.',
+      'px.st.queued': 'queued', 'px.st.running': 'working', 'px.st.succeeded': 'ready', 'px.st.failed': 'failed',
+      'px.s.packshot': 'Studio packshot', 'px.s.lifestyle': 'Lifestyle at home', 'px.s.outdoor': 'Outdoors', 'px.s.flatlay': 'Flat lay',
+      'px.s.luxury': 'Dark premium', 'px.s.seasonal': 'Seasonal',
+      'px.cost': 'This run reserves {n} credits (AI images only; a studio-backdrop fallback is free).'
+    },
+    ro: {
+      'px.nav': 'Studio produs', 'px.title': 'Studio foto de produs',
+      'px.sub': 'Încarcă o fotografie de produs și primești packshot-uri și scene lifestyle care păstrează produsul real. Fiecare imagine este contorizată ca o imagine AI.',
+      'px.photo': 'Fotografia produsului', 'px.pick': 'Alege o fotografie (PNG, JPEG sau WebP, până la 10 MB)', 'px.replace': 'Alege altă fotografie',
+      'px.brand': 'Brand (opțional)', 'px.noBrand': 'Fără brand', 'px.scenes': 'Scene', 'px.custom': 'Scena ta (opțional)',
+      'px.customPh': 'ex. pe un blat de marmură lângă busuioc proaspăt', 'px.mode': 'Tratarea produsului',
+      'px.modeComposite': 'Pixeli originali (recomandat)', 'px.modeEdit': 'Editare AI (verificată)',
+      'px.quality': 'Calitate', 'px.qLow': 'Schiță', 'px.qMed': 'Standard', 'px.qHigh': 'Premium', 'px.aspect': 'Format',
+      'px.make': 'Creează imaginile', 'px.making': 'Se creează…', 'px.uploading': 'Se încarcă fotografia…', 'px.queued': 'În coadă — prima scenă începe în curând.',
+      'px.needPhoto': 'Alege mai întâi o fotografie de produs.', 'px.needScene': 'Alege cel puțin o scenă.', 'px.maxScenes': 'Până la {n} scene pe rulare.',
+      'px.badFile': 'Fișierul nu este o imagine PNG, JPEG sau WebP.', 'px.tooBig': 'Fotografia depășește 10 MB.',
+      'px.results': 'Imagini', 'px.download': 'Descarcă', 'px.credits': '{n} credite folosite', 'px.ownKey': 'făcute pe cheia ta',
+      'px.fPass': 'Produs intact', 'px.fReview': 'Verifică produsul', 'px.fReject': 'Produs modificat', 'px.failedScene': 'Această scenă nu a putut fi creată',
+      'px.recent': 'Rulări recente', 'px.empty': 'Nicio rulare încă. Imaginile apar aici și în galerie.',
+      'px.st.queued': 'în coadă', 'px.st.running': 'în lucru', 'px.st.succeeded': 'gata', 'px.st.failed': 'eșuat',
+      'px.s.packshot': 'Packshot de studio', 'px.s.lifestyle': 'Lifestyle acasă', 'px.s.outdoor': 'În aer liber', 'px.s.flatlay': 'Flat lay',
+      'px.s.luxury': 'Premium întunecat', 'px.s.seasonal': 'Sezonier',
+      'px.cost': 'Această rulare rezervă {n} credite (doar imagini AI; fundalul de studio de rezervă este gratuit).'
+    },
+    el: {
+      'px.nav': 'Στούντιο προϊόντος', 'px.title': 'Στούντιο φωτογραφίας προϊόντος',
+      'px.sub': 'Ανεβάστε μία φωτογραφία προϊόντος και λάβετε packshot και lifestyle σκηνές που κρατούν το πραγματικό προϊόν. Κάθε εικόνα μετριέται ως μία εικόνα AI.',
+      'px.photo': 'Φωτογραφία προϊόντος', 'px.pick': 'Επιλέξτε φωτογραφία (PNG, JPEG ή WebP, έως 10 MB)', 'px.replace': 'Επιλέξτε άλλη φωτογραφία',
+      'px.brand': 'Μάρκα (προαιρετικό)', 'px.noBrand': 'Χωρίς μάρκα', 'px.scenes': 'Σκηνές', 'px.custom': 'Δική σας σκηνή (προαιρετικό)',
+      'px.customPh': 'π.χ. σε μαρμάρινο πάγκο κουζίνας δίπλα σε φρέσκο βασιλικό', 'px.mode': 'Χειρισμός προϊόντος',
+      'px.modeComposite': 'Αρχικά pixel (συνιστάται)', 'px.modeEdit': 'Επεξεργασία AI (ελέγχεται)',
+      'px.quality': 'Ποιότητα', 'px.qLow': 'Πρόχειρο', 'px.qMed': 'Κανονική', 'px.qHigh': 'Premium', 'px.aspect': 'Μορφή',
+      'px.make': 'Δημιουργία εικόνων', 'px.making': 'Δημιουργία…', 'px.uploading': 'Ανέβασμα φωτογραφίας…', 'px.queued': 'Στην ουρά — η πρώτη σκηνή ξεκινά σύντομα.',
+      'px.needPhoto': 'Επιλέξτε πρώτα φωτογραφία προϊόντος.', 'px.needScene': 'Επιλέξτε τουλάχιστον μία σκηνή.', 'px.maxScenes': 'Έως {n} σκηνές ανά εκτέλεση.',
+      'px.badFile': 'Το αρχείο δεν είναι εικόνα PNG, JPEG ή WebP.', 'px.tooBig': 'Η φωτογραφία ξεπερνά τα 10 MB.',
+      'px.results': 'Εικόνες', 'px.download': 'Λήψη', 'px.credits': '{n} μονάδες χρησιμοποιήθηκαν', 'px.ownKey': 'με το δικό σας κλειδί',
+      'px.fPass': 'Προϊόν ανέπαφο', 'px.fReview': 'Ελέγξτε το προϊόν', 'px.fReject': 'Το προϊόν άλλαξε', 'px.failedScene': 'Αυτή η σκηνή δεν δημιουργήθηκε',
+      'px.recent': 'Πρόσφατες εκτελέσεις', 'px.empty': 'Καμία εκτέλεση ακόμη. Οι εικόνες εμφανίζονται εδώ και στη συλλογή.',
+      'px.st.queued': 'σε ουρά', 'px.st.running': 'σε εξέλιξη', 'px.st.succeeded': 'έτοιμο', 'px.st.failed': 'απέτυχε',
+      'px.s.packshot': 'Packshot στούντιο', 'px.s.lifestyle': 'Lifestyle στο σπίτι', 'px.s.outdoor': 'Σε εξωτερικό χώρο', 'px.s.flatlay': 'Flat lay',
+      'px.s.luxury': 'Σκούρο premium', 'px.s.seasonal': 'Εποχιακό',
+      'px.cost': 'Η εκτέλεση κρατά {n} μονάδες (μόνο εικόνες AI· το εφεδρικό φόντο στούντιο είναι δωρεάν).'
+    },
+    fr: {
+      'px.nav': 'Studio produit', 'px.title': 'Studio photo produit',
+      'px.sub': 'Importez une photo de produit et obtenez des packshots et des scènes lifestyle qui conservent le vrai produit. Chaque image est comptée comme une image IA.',
+      'px.photo': 'Photo du produit', 'px.pick': 'Choisir une photo (PNG, JPEG ou WebP, 10 Mo max)', 'px.replace': 'Choisir une autre photo',
+      'px.brand': 'Marque (facultatif)', 'px.noBrand': 'Sans marque', 'px.scenes': 'Scènes', 'px.custom': 'Votre scène (facultatif)',
+      'px.customPh': 'ex. sur un plan de travail en marbre à côté de basilic frais', 'px.mode': 'Traitement du produit',
+      'px.modeComposite': 'Pixels d’origine (recommandé)', 'px.modeEdit': 'Retouche IA (contrôlée)',
+      'px.quality': 'Qualité', 'px.qLow': 'Brouillon', 'px.qMed': 'Standard', 'px.qHigh': 'Premium', 'px.aspect': 'Format',
+      'px.make': 'Créer les images', 'px.making': 'Création…', 'px.uploading': 'Envoi de la photo…', 'px.queued': 'En file — la première scène démarre bientôt.',
+      'px.needPhoto': 'Choisissez d’abord une photo de produit.', 'px.needScene': 'Choisissez au moins une scène.', 'px.maxScenes': 'Jusqu’à {n} scènes par exécution.',
+      'px.badFile': 'Ce fichier n’est pas une image PNG, JPEG ou WebP.', 'px.tooBig': 'La photo dépasse 10 Mo.',
+      'px.results': 'Images', 'px.download': 'Télécharger', 'px.credits': '{n} crédits utilisés', 'px.ownKey': 'créées avec votre clé',
+      'px.fPass': 'Produit intact', 'px.fReview': 'Vérifiez le produit', 'px.fReject': 'Produit modifié', 'px.failedScene': 'Cette scène n’a pas pu être créée',
+      'px.recent': 'Exécutions récentes', 'px.empty': 'Aucune exécution. Vos images apparaissent ici et dans la galerie.',
+      'px.st.queued': 'en file', 'px.st.running': 'en cours', 'px.st.succeeded': 'prêt', 'px.st.failed': 'échec',
+      'px.s.packshot': 'Packshot studio', 'px.s.lifestyle': 'Lifestyle à la maison', 'px.s.outdoor': 'En extérieur', 'px.s.flatlay': 'Flat lay',
+      'px.s.luxury': 'Premium sombre', 'px.s.seasonal': 'Saisonnier',
+      'px.cost': 'Cette exécution réserve {n} crédits (images IA seulement ; le fond studio de repli est gratuit).'
+    },
+    de: {
+      'px.nav': 'Produktstudio', 'px.title': 'Produktfoto-Studio',
+      'px.sub': 'Laden Sie ein Produktfoto hoch und erhalten Sie Packshots und Lifestyle-Szenen, die das echte Produkt behalten. Jedes Bild zählt wie ein KI-Bild.',
+      'px.photo': 'Produktfoto', 'px.pick': 'Foto wählen (PNG, JPEG oder WebP, bis 10 MB)', 'px.replace': 'Anderes Foto wählen',
+      'px.brand': 'Marke (optional)', 'px.noBrand': 'Ohne Marke', 'px.scenes': 'Szenen', 'px.custom': 'Eigene Szene (optional)',
+      'px.customPh': 'z. B. auf einer Marmor-Küchenplatte neben frischem Basilikum', 'px.mode': 'Umgang mit dem Produkt',
+      'px.modeComposite': 'Originalpixel (empfohlen)', 'px.modeEdit': 'KI-Bearbeitung (geprüft)',
+      'px.quality': 'Qualität', 'px.qLow': 'Entwurf', 'px.qMed': 'Standard', 'px.qHigh': 'Premium', 'px.aspect': 'Format',
+      'px.make': 'Bilder erstellen', 'px.making': 'Wird erstellt…', 'px.uploading': 'Foto wird hochgeladen…', 'px.queued': 'In der Warteschlange — die erste Szene startet gleich.',
+      'px.needPhoto': 'Wählen Sie zuerst ein Produktfoto.', 'px.needScene': 'Wählen Sie mindestens eine Szene.', 'px.maxScenes': 'Bis zu {n} Szenen pro Lauf.',
+      'px.badFile': 'Diese Datei ist kein PNG-, JPEG- oder WebP-Bild.', 'px.tooBig': 'Das Foto ist größer als 10 MB.',
+      'px.results': 'Bilder', 'px.download': 'Herunterladen', 'px.credits': '{n} Credits verbraucht', 'px.ownKey': 'mit Ihrem eigenen Schlüssel',
+      'px.fPass': 'Produkt unverändert', 'px.fReview': 'Produkt prüfen', 'px.fReject': 'Produkt verändert', 'px.failedScene': 'Diese Szene konnte nicht erstellt werden',
+      'px.recent': 'Letzte Läufe', 'px.empty': 'Noch keine Läufe. Ihre Bilder erscheinen hier und in der Galerie.',
+      'px.st.queued': 'wartet', 'px.st.running': 'läuft', 'px.st.succeeded': 'fertig', 'px.st.failed': 'fehlgeschlagen',
+      'px.s.packshot': 'Studio-Packshot', 'px.s.lifestyle': 'Lifestyle zu Hause', 'px.s.outdoor': 'Im Freien', 'px.s.flatlay': 'Flat Lay',
+      'px.s.luxury': 'Dunkel & Premium', 'px.s.seasonal': 'Saisonal',
+      'px.cost': 'Dieser Lauf reserviert {n} Credits (nur KI-Bilder; der Studio-Hintergrund als Rückfall ist kostenlos).'
+    }
+  };
+  Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
+  function T(k, vars) {
+    var s = AP.t(k);
+    Object.keys(vars || {}).forEach(function (v) { s = s.split('{' + v + '}').join(String(vars[v])); });
+    return s;
+  }
+  if (!document.getElementById('px-css')) {
+    var css = document.createElement('link');
+    css.id = 'px-css'; css.rel = 'stylesheet'; css.href = '/static/product-studio.css';
+    document.head.appendChild(css);
+  }
+
+  var PRESETS = ['packshot', 'lifestyle', 'outdoor', 'flatlay', 'luxury', 'seasonal'];
+  var MAX_SCENES = 4, MAX_BYTES = 10 * 1024 * 1024;
+
+  function h(tag, props, kids) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) {
+      var v = props[k];
+      if (v == null || v === false) return;
+      if (k === 'text') e.textContent = v;
+      else if (k === 'cls') e.className = v;
+      else if (k.slice(0, 2) === 'on' && typeof v === 'function') e.addEventListener(k.slice(2), v);
+      else if (k === 'value') e.value = v;
+      else if (k === 'checked') e.checked = !!v;
+      else e.setAttribute(k, v === true ? '' : String(v));
+    });
+    (kids || []).forEach(function (c) {
+      if (c == null || c === false) return;
+      e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return e;
+  }
+  function lbl(key, input) { return h('div', {}, [h('label', { cls: 'px-lbl', text: T(key) }), input]); }
+  function select(opts, value) {
+    var s = h('select', { cls: 'inp' });
+    opts.forEach(function (o) { s.appendChild(h('option', { value: o.id, text: o.label })); });
+    s.value = value == null ? '' : value;
+    return s;
+  }
+  function clear(el) { while (el && el.firstChild) el.removeChild(el.firstChild); }
+  function tag(cls, text) { return h('span', { cls: 'px-tag ' + (cls || ''), text: text }); }
+  function sceneName(s) { return PRESETS.indexOf(s) >= 0 ? T('px.s.' + s) : s; }
+  function fidelityTag(v) {
+    var m = { pass: ['ok', 'px.fPass'], review: ['warn', 'px.fReview'], reject: ['bad', 'px.fReject'] }[v];
+    return m ? tag(m[0], T(m[1])) : null;
+  }
+
+  var S = { root: null, file: null, dataUrl: '', imageId: '', uploadedFrom: '' };
+
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { reject(new Error(T('px.needPhoto'))); return; }
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) < 0) { reject(new Error(T('px.badFile'))); return; }
+      if (file.size > MAX_BYTES) { reject(new Error(T('px.tooBig'))); return; }
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(new Error(T('px.badFile'))); };
+      r.readAsDataURL(file);
+    });
+  }
+
+  function shotCard(img) {
+    var card = h('div', { cls: 'px-shot' });
+    var src = AP.safeUrl(img.url, 'img');
+    if (src) { var im = h('img', { alt: sceneName(img.scene) }); im.src = src; card.appendChild(im); }
+    var m = h('div', { cls: 'm' }, [h('b', { text: sceneName(img.scene) })]);
+    if (img.error) m.appendChild(tag('bad', T('px.failedScene')));
+    var f = fidelityTag(img.fidelity); if (f) m.appendChild(f);
+    if (src) {
+      var dl = h('a', { cls: 'btn ghost sm', download: 'product-' + String(img.scene || 'shot').replace(/[^a-z0-9]+/gi, '-').slice(0, 40) + '.png', text: T('px.download') });
+      dl.href = src; m.appendChild(dl);
+    }
+    card.appendChild(m);
+    return card;
+  }
+
+  function runResults(host, run) {
+    clear(host);
+    var head = h('div', { cls: 'px-row' }, [h('b', { text: T('px.results') }), tag(run.status === 'succeeded' ? 'ok' : (run.status === 'failed' ? 'bad' : ''), T('px.st.' + (run.status || 'queued')))]);
+    if (run.credits_used != null && run.status === 'succeeded') head.appendChild(h('span', { cls: 'px-sub', text: T('px.credits', { n: run.byo ? 0 : run.credits_used }) + (run.byo ? ' · ' + T('px.ownKey') : '') }));
+    host.appendChild(head);
+    var grid = h('div', { cls: 'px-out' });
+    (run.images || []).forEach(function (img) { grid.appendChild(shotCard(img)); });
+    host.appendChild(grid);
+  }
+
+  function watch(jobId, box, onDone) {
+    var busy = false;
+    var timer = setInterval(async function () {
+      if (busy) return;
+      if (!document.body.contains(box.el)) { clearInterval(timer); return; }
+      busy = true;
+      try {
+        var j = await AP.api('/jobs/' + encodeURIComponent(jobId), { quiet: true });
+        var p = j.progress || {};
+        box.bar.style.width = Math.max(4, Math.min(100, parseFloat(p.pct) || 4)) + '%';
+        box.msg.textContent = p.message || T('px.queued');
+        if (j.status === 'succeeded' || j.status === 'failed') { clearInterval(timer); onDone(j); }
+      } catch (e) { /* transient */ }
+      busy = false;
+    }, 3000);
+    return timer;
+  }
+
+  async function form(wrap) {
+    var brands = [];
+    try { brands = await AP.api('/brands', { quiet: true }) || []; } catch (e) { brands = []; }
+    var card = h('div', { cls: 'px-card' }, [h('h2', { text: T('px.title') }), h('p', { cls: 'px-sub', text: T('px.sub') })]);
+    // photo
+    var input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+    var preview = h('img', { alt: '' }); preview.style.display = 'none';
+    var hint = h('div', { cls: 'px-sub', text: T('px.pick') });
+    var drop = h('label', { cls: 'px-drop', tabindex: 0 }, [preview, hint, input]);
+    input.addEventListener('change', async function () {
+      var f = input.files && input.files[0];
+      try {
+        S.dataUrl = await readFile(f); S.file = f; S.imageId = ''; S.uploadedFrom = '';
+        preview.src = S.dataUrl; preview.style.display = 'block'; hint.textContent = T('px.replace');
+      } catch (e) { AP.toast(e.message || T('px.badFile'), true); input.value = ''; }
+    });
+    // options
+    var brand = select([{ id: '', label: T('px.noBrand') }].concat(brands.map(function (b) { return { id: b.slug, label: b.name || b.slug }; })), brands[0] ? brands[0].slug : '');
+    var chips = h('div', { cls: 'px-chips' });
+    var picked = {};
+    function syncChips() {
+      var n = Object.keys(picked).filter(function (k) { return picked[k]; }).length;
+      chips.querySelectorAll('.px-chip').forEach(function (c) {
+        var cb = c.querySelector('input'); c.className = 'px-chip' + (cb.checked ? ' on' : '');
+        cb.disabled = !cb.checked && n >= MAX_SCENES;
+      });
+      costNote();
+    }
+    PRESETS.forEach(function (p, i) {
+      var cb = h('input', { type: 'checkbox', value: p, checked: i < 2 });
+      picked[p] = i < 2;
+      cb.addEventListener('change', function () { picked[p] = cb.checked; syncChips(); });
+      chips.appendChild(h('label', { cls: 'px-chip' + (i < 2 ? ' on' : '') }, [cb, T('px.s.' + p)]));
+    });
+    var custom = h('input', { cls: 'inp', maxlength: 300, placeholder: T('px.customPh') });
+    custom.addEventListener('input', costNote);
+    var mode = select([{ id: 'composite', label: T('px.modeComposite') }, { id: 'edit', label: T('px.modeEdit') }], 'composite');
+    mode.addEventListener('change', costNote);
+    var quality = select([{ id: 'low', label: T('px.qLow') }, { id: 'medium', label: T('px.qMed') }, { id: 'high', label: T('px.qHigh') }], 'medium');
+    var aspect = select(['4:5', '1:1', '9:16', '16:9'].map(function (a) { return { id: a, label: a }; }), '4:5');
+    var note = h('div', { cls: 'px-note' });
+    function scenes() {
+      var out = PRESETS.filter(function (p) { return picked[p]; });
+      var c = (custom.value || '').trim();
+      if (c.length >= 3) out.push(c.slice(0, 300));
+      return out.slice(0, MAX_SCENES);
+    }
+    function costNote() {
+      var n = scenes().length * (mode.value === 'edit' ? 2 : 1);
+      note.textContent = n ? T('px.cost', { n: n }) + ' ' + T('px.maxScenes', { n: MAX_SCENES }) : T('px.needScene');
+    }
+    costNote();
+    var out = h('div', {});
+    var go = h('button', { cls: 'btn pri', type: 'button', text: T('px.make') });
+    go.addEventListener('click', async function () {
+      var sc = scenes();
+      if (!S.dataUrl) { AP.toast(T('px.needPhoto'), true); return; }
+      if (!sc.length) { AP.toast(T('px.needScene'), true); return; }
+      go.disabled = true; go.textContent = T('px.uploading');
+      try {
+        if (!S.imageId || S.uploadedFrom !== S.dataUrl) {
+          var up = await AP.api('/media/upload', { method: 'POST', body: { image: S.dataUrl } });
+          S.imageId = up.id || up.image_id; S.uploadedFrom = S.dataUrl;
+        }
+        go.textContent = T('px.making');
+        var r = await AP.api('/product-studio/shots', { method: 'POST', body: {
+          image_id: S.imageId, brand: brand.value || null, scenes: sc, mode: mode.value, quality: quality.value, aspect: aspect.value } });
+        clear(out);
+        var bar = h('i', {}); bar.style.width = '4%';
+        var box = { el: h('div', {}, [h('div', { cls: 'px-bar' }, [bar]), h('div', { cls: 'px-sub', text: T('px.queued') })]), bar: bar };
+        box.msg = box.el.lastChild;
+        out.appendChild(box.el);
+        watch(r.job_id, box, function (j) {
+          if (j.status === 'failed') { AP.toast(T('px.st.failed') + ': ' + (j.error || ''), true); }
+          var run = j.result || { status: j.status, images: [], error: j.error };
+          runResults(out, run);
+          recent(wrap);
+        });
+      } catch (e) { /* toasted */ }
+      finally { go.disabled = false; go.textContent = T('px.make'); }
+    });
+    card.appendChild(h('div', { cls: 'px-grid' }, [
+      h('div', {}, [lbl('px.photo', drop)]),
+      h('div', {}, [lbl('px.brand', brand), lbl('px.scenes', chips), lbl('px.custom', custom),
+        h('div', { cls: 'px-grid' }, [lbl('px.mode', mode), lbl('px.quality', quality), lbl('px.aspect', aspect)]), note])]));
+    card.appendChild(h('div', { cls: 'px-row' }, [go]));
+    card.appendChild(out);
+    return card;
+  }
+
+  async function recent(wrap) {
+    var host = wrap.querySelector('.px-recent');
+    if (!host) { host = h('div', { cls: 'px-card px-recent' }); wrap.appendChild(host); }
+    clear(host);
+    host.appendChild(h('h2', { text: T('px.recent') }));
+    var data;
+    try { data = await AP.api('/product-studio/runs?limit=12', { quiet: true }); } catch (e) { data = { runs: [] }; }
+    var runs = data.runs || [];
+    if (!runs.length) { host.appendChild(h('div', { cls: 'px-sub', text: T('px.empty') })); return; }
+    var list = h('div', { cls: 'px-runs' });
+    runs.forEach(function (run) {
+      var row = h('div', { cls: 'px-run' });
+      (run.images || []).slice(0, 4).forEach(function (img) {
+        var src = AP.safeUrl(img.url, 'img'); if (!src) return;
+        var a = h('a', { href: src, target: '_blank', rel: 'noopener' }); var im = h('img', { alt: sceneName(img.scene) }); im.src = src; a.appendChild(im); row.appendChild(a);
+      });
+      row.appendChild(h('div', {}, [h('b', { text: (run.scenes || []).map(sceneName).join(' · ') }),
+        h('div', { cls: 'px-row' }, [tag(run.status === 'succeeded' ? 'ok' : (run.status === 'failed' ? 'bad' : ''), T('px.st.' + (run.status || 'queued'))),
+          run.status === 'succeeded' ? h('span', { cls: 'px-sub', text: T('px.credits', { n: run.byo ? 0 : (run.credits_used || 0) }) + (run.byo ? ' · ' + T('px.ownKey') : '') }) : null])]));
+      list.appendChild(row);
+    });
+    host.appendChild(list);
+  }
+
+  async function render(el) {
+    S.root = el; clear(el);
+    var wrap = h('div', { cls: 'px' }, [h('h1', { text: T('px.title') })]);
+    el.appendChild(wrap);
+    wrap.appendChild(await form(wrap));
+    recent(wrap);
+  }
+
+  AP.registerView({ id: 'product', label: 'px.nav', icon: 'image', order: 25, render: render });
+})(window.AdPilot);

@@ -19,6 +19,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_media,
     routes_networks,
     routes_ops,
+    routes_product,
     routes_publish,
     routes_render,
     routes_static,
@@ -39,6 +40,7 @@ ROUTERS: list = [
     routes_networks.router,       # /networks status, target choice, disconnect (LinkedIn, TikTok, X ...)
     routes_render.router,         # /render/placements, /creatives/concepts/{id}, /creatives/{concept}/apply
     routes_studio.router,         # /studio/defaults|background|copy, /creatives/{id}/versions/{n}
+    routes_product.router,        # /product-studio/shots (job), /product-studio/runs
     routes_ops.router,            # auth lifecycle, invites, GDPR export/erase, ops metrics, maintenance
     routes_intelligence.router,   # /score/*, /memory/*, /shield/*, /radar/*, /expand/* (intelligence)
     routes_agency.router,         # agency: clients, approvals + /review, ads, API keys, /mcp

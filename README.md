@@ -34,6 +34,10 @@ scoped to its account. What a signed-in team can do:
   pre-flight **creative score** with fixes.
 - **Video** — async render jobs: storyboard, AI footage (Kling / Seedance via fal.ai,
   Veo, Runway) or still scenes, voice-over, an editable timeline and Range streaming.
+- **Creative tools** — *Animate a creative* turns any generated picture into a short
+  image-to-video clip; the *Product studio* makes packshots and lifestyle scenes from one
+  product photo (Product Lock keeps the product pixel-true). Both are metered like the
+  pictures and videos they produce, and run on the account's own keys when it has them.
 - **Publishing** — one composer for Facebook, Instagram, LinkedIn, TikTok, X,
   Pinterest, YouTube, Threads and Google Business: several destinations per post,
   per-network previews and spec checks, a calendar, retries with back-off and a

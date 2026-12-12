@@ -701,6 +701,7 @@ captions, order, trims, music, voice and end card re-assemble for free.
 | Route | Who | What |
 | --- | --- | --- |
 | `POST /video` | campaigns.manage, active account | Direct + queue a render (202) |
+| `POST /videos/animate` | campaigns.manage, active account | Animate a creative: one 5–10 s image-to-video scene from a gallery image, as a normal VideoDoc + render (202); metered as video |
 | `GET /videos`, `GET /videos/{id}` | viewer | List; document + latest render + re-render estimate |
 | `PUT /videos/{id}?expected_version=` | editor | Save an edit (409 on a stale version) |
 | `POST /videos/{id}/render` | campaigns.manage, active account | Re-render changed scenes (202; 409 while rendering) |
@@ -746,6 +747,8 @@ More tab is highlighted while one of those views is open. Tab labels wrap to two
 | `GET /studio/defaults?brand=` | viewer | One-click campaign defaults and estimated credits. |
 | `GET /creatives/{id}/versions/{n}` | viewer | One saved version, for restore. |
 | `POST /studio/background` | editor, active | A text-free AI background; metered as one standard image (BYO counts against the BYO allowance). |
+| `POST /product-studio/shots` | editor, active | Product photo studio: up to 4 packshot / lifestyle scenes from one uploaded product photo (Product Lock), as a job (202); metered as images (edit mode = 2 per scene). Own-key runs use only the account's keys. |
+| `GET /product-studio/runs` | viewer | Recent product-studio runs (engine as opaque id, fidelity verdicts, gallery URLs) + scene presets. |
 | `PUT /studio/copy/{key}`, `GET /studio/copy?keys=` | editor / viewer | Edited ad copy and the edited picture for a generated creative, merged; re-checked by the compliance gate. |
 | `GET /studio/fonts/{name}` | viewer | The renderer's Inter / Poppins files, so the editor preview matches the PNG export. |
 

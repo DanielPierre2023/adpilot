@@ -1,0 +1,276 @@
+"""Product photo studio: one product photo -> packshots and lifestyle scenes.
+
+* ``POST /product-studio/shots``   — from an own gallery picture (uploaded through
+  ``POST /media/upload`` first) make 1-4 scenes: preset ids (``packshot``, ``lifestyle``,
+  ``outdoor``, ``flatlay``, ``luxury``, ``seasonal``) or free text. Each scene is a
+  Product Lock image (``generate/product_lock.lock``): the real product pixels on a
+  generated scene (``composite``) or an image-edit model rendering the scene around the
+  product (``edit``, checked for drift). Metered as images: the units the run may need
+  are reserved before anything is queued (1 per scene, 2 per ``edit`` scene because a
+  rejected edit falls back to a generated scene), committed for the AI images actually
+  made, released otherwise. On a plan with own keys and an OpenAI / Gemini key stored,
+  the run uses ONLY the account's keys (no house provider, no paid cut-out) and draws
+  from the own-key allowance. Runs as the ``product.shots`` job. **202**
+  ``{run_id, job_id, status_url, credits_reserved, byo, scenes}`` — editor+, active.
+* ``GET  /product-studio/runs``    — this account's recent runs with their pictures — viewer+.
+
+Pictures land in the gallery (owner = the account). Another account's picture or run
+is always 404. Tenants never see provider names: engines appear as ``i1..i5``.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import secrets as _rand
+import time
+from typing import Literal, Optional
+
+from fastapi import Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
+
+from .. import jobs
+from .deps import current_account_id, new_router, require_active_account, require_role
+
+_log = logging.getLogger("adpilot.api.product")
+router = new_router(tags=["product-studio"])
+
+JOB_KIND = "product.shots"
+RUNS = "product_runs"
+MAX_SCENES = 4
+
+SCENES: dict[str, str] = {
+    "packshot": "A clean studio packshot on a seamless light backdrop, soft diffused lighting, a gentle "
+                "floor reflection, catalogue quality.",
+    "lifestyle": "In everyday use at home, natural daylight through a window, warm and authentic lifestyle "
+                 "photograph with shallow depth of field.",
+    "outdoor": "Outdoors in a natural setting at golden hour, airy and fresh, soft sunlight.",
+    "flatlay": "A styled flat lay photographed from above on a textured surface with a few tasteful props.",
+    "luxury": "A dark, moody premium setting with dramatic rim light, rich textures and deep shadows.",
+    "seasonal": "A festive seasonal setting with warm string lights and soft bokeh in the background.",
+}
+SIZES = {"4:5": (1024, 1280), "1:1": (1024, 1024), "9:16": (1024, 1792), "16:9": (1792, 1024)}
+_CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+class ShotsRequest(BaseModel):
+    brand: Optional[str] = Field(None, max_length=64)
+    image_id: str = Field(min_length=8, max_length=128)
+    scenes: list[str] = Field(min_length=1, max_length=MAX_SCENES)
+    mode: Literal["composite", "edit"] = "composite"
+    quality: Literal["low", "medium", "high"] = "medium"
+    aspect: Literal["4:5", "1:1", "9:16", "16:9"] = "4:5"
+
+    @field_validator("scenes")
+    @classmethod
+    def _scenes_ok(cls, v):
+        out = []
+        for s in v:
+            s = _CTRL.sub("", re.sub(r"\s+", " ", str(s or ""))).strip()
+            if s in SCENES:
+                out.append(s)
+            elif 3 <= len(s) <= 300:
+                out.append(s)
+            else:
+                raise ValueError("each scene is a preset id or 3-300 characters of text")
+        return out
+
+
+def _store():
+    from ..store import get_store
+
+    return get_store()
+
+
+def _scene_prompt(scene: str) -> str:
+    return SCENES.get(scene, scene)
+
+
+def _byo_adapters(acct: dict) -> Optional[dict]:
+    """Adapters built from the account's OWN picture keys only (OpenAI, Gemini), or
+    None when the plan has no own-key support or no such key is stored."""
+    from .. import accounts
+    from .. import entitlements as ent
+    from ..providers import router as R
+
+    if not ent.plan((acct or {}).get("plan"))["byo"]:
+        return None
+    out = {}
+    for provider, name in (("openai", "openai"), ("gemini", "google")):
+        key = accounts.key_for(acct, name)
+        if key:
+            out[provider] = (lambda k=key, p=provider: R.ADAPTERS[p](k))
+    return out or None
+
+
+def _public_result(rec: dict) -> dict:
+    from ..providers import router as R
+
+    imgs = []
+    for r in rec.get("results") or []:
+        imgs.append({"scene": r.get("scene"), "image_id": r.get("imageId"), "url": r.get("url"),
+                     "mode": r.get("mode"), "engine": R.alias_of(r.get("provider")) if r.get("provider") else "",
+                     "fidelity": (r.get("fidelity") or {}).get("verdict", ""), "flags": r.get("flags") or [],
+                     "error": r.get("error") or ""})
+    return {"run_id": rec.get("id"), "status": rec.get("status"), "scenes": rec.get("scenes") or [],
+            "mode": rec.get("mode"), "quality": rec.get("quality"), "aspect": rec.get("aspect"),
+            "byo": bool(rec.get("byo")), "credits_reserved": rec.get("creditsReserved"),
+            "credits_used": rec.get("creditsUsed"), "images": imgs, "error": rec.get("error"),
+            "job_id": rec.get("jobId"), "source_image_id": rec.get("imageId"),
+            "createdAt": rec.get("createdAt"), "updatedAt": rec.get("updatedAt")}
+
+
+@router.post("/product-studio/shots", status_code=202)
+def product_shots(req: ShotsRequest, request: Request, _r=Depends(require_role("editor")),
+                  acct=Depends(require_active_account)):
+    from .. import entitlements as ent
+    from .. import gallery
+    from ..providers import router as R
+    from ..usage import NOMINAL_IMAGE_COST, budget_images
+    from .routes_intel import _brand, _limit
+
+    aid = acct["id"]
+    _limit("generate", aid, "ADPILOT_RATE_GENERATE_PER_MIN", 10)
+    if req.brand:
+        _brand(req.brand, aid, _r)                    # 404 for a brand this user may not use
+    mid = gallery.clean_id(req.image_id)
+    if not mid or not gallery.can_access(mid, aid) or not gallery.load_image(mid):
+        raise HTTPException(404, "unknown image")
+    byo_adapters = _byo_adapters(acct)
+    byo = byo_adapters is not None
+    task = "edit" if req.mode == "edit" else "photoreal"
+    per_scene = 2 if req.mode == "edit" else 1
+    units = per_scene * len(req.scenes)
+    if not byo:
+        if not R.available(task, need_reference=(task == "edit")) and not R.available("photoreal"):
+            raise HTTPException(503, "no image engine is configured — try again later")
+        per_image = max(R.estimate(task, req.quality)["usd"], R.estimate("photoreal", req.quality)["usd"]) \
+            or NOMINAL_IMAGE_COST
+        try:
+            fit = min(budget_images(units, per_image), ent.house_budget_units(aid, units, per_image))
+        except Exception:
+            raise HTTPException(503, "the billing store is unavailable — try again shortly")
+        if fit < units:
+            raise ent.http_error(ent.QuotaExceeded(
+                "The monthly image spend cap is reached — try again next period."))
+    try:
+        res = ent.reserve(aid, "image", units, byo=byo, quality=R.CREDIT_TIER[req.quality],
+                          meta={"route": "product-studio", "brand": req.brand or "", "scenes": len(req.scenes)})
+    except ent.EntitlementError as e:
+        raise ent.http_error(e) from None
+    w, h = SIZES[req.aspect]
+    rid = "p" + _rand.token_hex(10)
+    rec = {"imageId": mid, "brand": req.brand or "", "scenes": list(req.scenes), "mode": req.mode,
+           "quality": req.quality, "aspect": req.aspect, "width": w, "height": h, "byo": byo,
+           "reservationId": res.id, "unitsReserved": res.units, "creditsReserved": res.credits,
+           "status": "queued", "results": [], "error": None, "createdAt": time.time()}
+    try:
+        _store().put_record(RUNS, rid, rec, aid)
+        job = jobs.enqueue(JOB_KIND, {"run_id": rid}, aid, max_attempts=1, idempotency_key=f"product:{rid}")
+    except Exception:
+        ent.release(res, note="product shots could not be queued")
+        raise
+    rec["jobId"] = job["id"]
+    _store().put_record(RUNS, rid, rec, aid)
+    return JSONResponse({"run_id": rid, "job_id": job["id"], "status_url": f"/jobs/{job['id']}",
+                         "credits_reserved": res.credits, "byo": byo, "scenes": list(req.scenes),
+                         "status": "queued"}, status_code=202)
+
+
+@router.get("/product-studio/runs")
+def product_runs(limit: int = 20, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    rows = _store().list_records(RUNS, aid, limit=max(1, min(100, int(limit))))
+    rows.sort(key=lambda r: float(r.get("createdAt") or 0), reverse=True)
+    return {"runs": [_public_result(r) for r in rows], "presets": list(SCENES)}
+
+
+# --------------------------------------------------------------------------- #
+# the job
+# --------------------------------------------------------------------------- #
+@jobs.register(JOB_KIND)
+def run_shots(ctx: jobs.JobContext) -> dict:
+    from .. import accounts, gallery
+    from .. import entitlements as ent
+    from ..generate.product_lock import lock
+    from ..providers import router as R
+    from .routes_intel import _add_platform_usage, _brand_colors
+
+    aid = ctx.account_id
+    rid = str((ctx.payload or {}).get("run_id") or "")
+    rec = _store().get_record(RUNS, rid, aid) if re.fullmatch(r"p[0-9a-f]{20}", rid) else None
+    if not rec:
+        raise jobs.PermanentError("unknown product run")
+    if rec.get("status") in ("succeeded", "failed"):
+        return _public_result(rec)
+    res = ent.get_reservation(aid, rec.get("reservationId") or "")
+    acct = accounts.get_or_create(aid)
+    byo = bool(rec.get("byo"))
+    adapters = _byo_adapters(acct) if byo else None
+    if byo and not adapters:                              # the key went away since the run was queued
+        ent.release(res, note="own picture key removed")
+        rec.update(status="failed", error="your own picture key was removed before the run started")
+        _store().put_record(RUNS, rid, rec, aid)
+        raise jobs.PermanentError(rec["error"])
+    product = gallery.load_image(rec["imageId"])
+    if not product:
+        ent.release(res, note="product picture missing")
+        rec.update(status="failed", error="the product picture is no longer available")
+        _store().put_record(RUNS, rid, rec, aid)
+        raise jobs.PermanentError(rec["error"])
+    colors = ("#e8eef2", "#ffffff")
+    if rec.get("brand"):
+        try:
+            from ..config import load_brands
+
+            b = load_brands(account_id=aid).get(rec["brand"])
+            colors = _brand_colors(b) if b else colors
+        except Exception:
+            pass
+
+    def run(task, prompt, width, height, **kw):
+        if adapters is not None:
+            kw["adapters"] = adapters
+        return R.run(task, prompt, width, height, **kw)
+
+    rec["status"] = "running"
+    _store().put_record(RUNS, rid, rec, aid)
+    scenes = rec.get("scenes") or []
+    results, used, usd = [], 0, 0.0
+    for i, scene in enumerate(scenes):
+        ctx.progress(int(5 + 90 * i / max(1, len(scenes))), f"scene {i + 1} of {len(scenes)}")
+        try:
+            out = lock(product, _scene_prompt(scene), width=int(rec["width"]), height=int(rec["height"]),
+                       mode=rec.get("mode") or "composite", quality=rec.get("quality") or "medium",
+                       brand_colors=colors, run=run, use_ai_scene=True, provider_cutout=not byo)
+            saved = gallery.save(out.png, account_id=aid)
+            if not saved:
+                raise RuntimeError("could not store the picture")
+            ok = sum(1 for a in out.attempts if a.get("ok"))
+            used += ok
+            usd += float(out.usd or 0)
+            results.append({"scene": scene, "imageId": saved[0], "url": saved[1], "mode": out.mode,
+                            "provider": out.provider, "fidelity": out.fidelity, "flags": list(out.flags)})
+        except Exception as e:
+            _log.warning("product scene failed for %s: %s", aid, type(e).__name__)
+            results.append({"scene": scene, "error": f"{type(e).__name__}"[:80]})
+        rec["results"] = results
+        _store().put_record(RUNS, rid, rec, aid)
+    credits = 0
+    if res is not None:
+        used = min(used, res.units)
+        if used:
+            ent.commit(res, used_units=used, ref=f"product-studio:{rid}")
+            credits = int(round(res.per_unit * used))
+        else:
+            ent.release(res, note="no AI image made")
+    if used and usd and not byo:
+        _add_platform_usage(usd, used)
+        ent.record_house_spend(aid, usd)
+    made = [r for r in results if r.get("imageId")]
+    rec.update(status="succeeded" if made else "failed", creditsUsed=credits,
+               error=None if made else "no picture could be made")
+    _store().put_record(RUNS, rid, rec, aid)
+    if not made:
+        raise jobs.PermanentError(rec["error"])
+    ctx.progress(100, "done")
+    return _public_result(rec)

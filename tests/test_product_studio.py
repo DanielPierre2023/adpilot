@@ -1,0 +1,207 @@
+"""Product photo studio: one uploaded product photo -> packshot / lifestyle scenes through
+Product Lock, run as the ``product.shots`` job, metered as images (reserve -> commit),
+pictures in the gallery, account scoping, own-key runs on the account's keys only. The
+image router is replaced with a fake: no network."""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import re
+import shutil
+import subprocess
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+
+def _png(color=(200, 30, 30), size=(64, 64)) -> bytes:
+    img = Image.new("RGBA", size, (255, 255, 255, 0))
+    for x in range(16, 48):
+        for y in range(8, 56):
+            img.putpixel((x, y), color + (255,))
+    b = io.BytesIO()
+    img.save(b, format="PNG")
+    return b.getvalue()
+
+
+def _scene_png(w=1024, h=1280) -> bytes:
+    b = io.BytesIO()
+    Image.new("RGB", (w, h), (230, 230, 220)).save(b, format="PNG")
+    return b.getvalue()
+
+
+@pytest.fixture
+def studio(monkeypatch, tmp_path):
+    monkeypatch.setenv("ADPILOT_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ADPILOT_GALLERY_DIR", str(tmp_path / "gallery"))
+    for k in ("OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "FAL_KEY", "FAL_API_KEY",
+              "IDEOGRAM_API_KEY", "RECRAFT_API_KEY", "ADPILOT_ACCOUNT_SPEND_CAP_USD", "ADPILOT_MONTHLY_CAP"):
+        monkeypatch.delenv(k, raising=False)
+    import adpilot.config as cfg
+    from adpilot import accounts, ratelimit, users
+
+    ratelimit.reset()
+    cfg._settings = cfg.Settings()
+    users.invalidate()
+    accounts.invalidate()
+    from adpilot.api.app import app
+
+    def signup(email):
+        c = TestClient(app, base_url="https://testserver")
+        r = c.post("/auth/signup", json={"email": email, "password": "password1"})
+        assert r.status_code == 200, r.text
+        return c, r.json()["accountId"]
+
+    admin, _ = signup("admin@x.com")
+    acme, acme_id = signup("a@acme.com")
+    globex, _ = signup("b@globex.com")
+    assert acme.post("/brands", json={"name": "Shop", "slug": "shop", "url": "https://shop.example"}).status_code == 200
+    calls = {"run": []}
+
+    def fake_run(task, prompt, w, h, **kw):
+        from adpilot.providers import router as R
+
+        calls["run"].append({"task": task, "prompt": prompt, "w": w, "h": h, "adapters": kw.get("adapters")})
+        return R.RouteResult(image=_scene_png(w, h), provider="fal", usd=0.03, quality=kw.get("quality", "medium"),
+                             attempts=[{"provider": "fal", "ok": True}])
+
+    from adpilot.providers import router as R
+
+    monkeypatch.setattr(R, "available", lambda task, need_reference=False: ["fal"])
+    monkeypatch.setattr(R, "run", fake_run)
+    return {"admin": admin, "acme": acme, "acme_id": acme_id, "globex": globex, "calls": calls}
+
+
+def _upload(c) -> str:
+    r = c.post("/media/upload", json={"image": "data:image/png;base64," + base64.b64encode(_png()).decode()})
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+def _run_jobs():
+    from adpilot import jobs
+
+    for _ in range(5):
+        if jobs.run_pending(limit=10)["ran"] == 0:
+            break
+
+
+def test_shots_run_as_a_job_and_are_metered_as_images(studio):
+    from adpilot import entitlements as ent
+
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    r = acme.post("/product-studio/shots", json={"image_id": iid, "brand": "shop", "aspect": "4:5",
+                                                 "scenes": ["packshot", "on a marble counter next to basil"]})
+    assert r.status_code == 202, r.text
+    out = r.json()
+    assert out["credits_reserved"] == 2 and out["byo"] is False and out["status_url"] == f"/jobs/{out['job_id']}"
+    assert ent.available(aid) == before - 2                          # reserved before any provider call
+    assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "queued"
+    _run_jobs()
+    job = acme.get(f"/jobs/{out['job_id']}").json()
+    assert job["status"] == "succeeded", job
+    res = job["result"]
+    assert res["status"] == "succeeded" and res["credits_used"] == 2 and len(res["images"]) == 2
+    assert [i["scene"] for i in res["images"]] == ["packshot", "on a marble counter next to basil"]
+    for img in res["images"]:
+        assert img["mode"] == "composite" and img["fidelity"] in ("pass", "review") and "original_product_pixels" in img["flags"]
+        assert img["engine"] == "i3" and "fal" not in json.dumps(img)       # engines stay opaque
+        assert acme.get(img["url"]).status_code == 200                      # in the gallery, owner can load it
+        assert studio["globex"].get(img["url"]).status_code in (403, 404)   # another account cannot
+    assert ent.available(aid) == before - 2
+    prompts = [c["prompt"] for c in studio["calls"]["run"]]
+    assert len(prompts) == 2 and "packshot" in prompts[0].lower() and "basil" in prompts[1]
+    assert all(c["w"] == 1024 and c["h"] == 1280 and c["adapters"] is None for c in studio["calls"]["run"])
+    runs = acme.get("/product-studio/runs").json()
+    assert [x["run_id"] for x in runs["runs"]] == [out["run_id"]] and runs["presets"][0] == "packshot"
+    assert studio["globex"].get("/product-studio/runs").json()["runs"] == []
+
+
+def test_shots_validation_and_scoping(studio):
+    acme, globex = studio["acme"], studio["globex"]
+    iid = _upload(acme)
+    assert globex.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"]}).status_code == 404
+    assert acme.post("/product-studio/shots", json={"image_id": iid, "scenes": []}).status_code == 422
+    assert acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["a"] * 5}).status_code == 422
+    assert acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["ab"]}).status_code == 422
+    assert acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"], "brand": "nope"}).status_code == 404
+    assert acme.post("/product-studio/shots", json={"image_id": "zzzzzzzzzzzzzzzz", "scenes": ["packshot"]}).status_code == 404
+
+
+def test_own_key_run_uses_only_the_accounts_keys_and_the_byo_allowance(studio):
+    from adpilot import entitlements as ent
+
+    admin, acme, aid = studio["admin"], studio["acme"], studio["acme_id"]
+    assert admin.post(f"/admin/api/accounts/{aid}/plan", json={"plan": "business"}).status_code == 200
+    assert acme.post("/account/keys", json={"provider": "i1", "key": "sk-own-key"}).status_code == 200
+    iid = _upload(acme)
+    credits0, byo0 = ent.available(aid), ent.available(aid, byo=True)
+    r = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["lifestyle"], "mode": "edit"})
+    assert r.status_code == 202, r.text
+    out = r.json()
+    assert out["byo"] is True and out["credits_reserved"] == 2            # edit may fall back to a scene
+    assert ent.available(aid) == credits0 and ent.available(aid, byo=True) == byo0 - 2
+    _run_jobs()
+    job = acme.get(f"/jobs/{out['job_id']}").json()
+    assert job["status"] == "succeeded", job
+    img = job["result"]["images"][0]
+    assert job["result"]["byo"] is True and img["mode"] in ("edit", "composite")
+    # the router was handed adapters built from the account's own key only — never house keys
+    for c in studio["calls"]["run"]:
+        assert c["adapters"] is not None and set(c["adapters"]) == {"openai"}
+    assert ent.available(aid) == credits0                                   # credits untouched
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_product_studio_extension_registers_with_all_languages(tmp_path):
+    from pathlib import Path
+
+    src = (Path("adpilot/api/static/ext/35-product.js")).read_text(encoding="utf-8")
+    assert ".innerHTML" not in src and "eval(" not in src and "new Function" not in src
+    stub = r"""
+const rec={i18n:{},views:[],links:[]};
+global.console={error:(...a)=>{rec.err=a.map(String).join(' ');}};
+function el(tag){return {tag,children:[],style:{},attrs:{},classList:{add(){},remove(){}},
+  setAttribute(k,v){this.attrs[k]=v;},appendChild(c){this.children.push(c);return c;},
+  addEventListener(){},querySelector(){return null;},querySelectorAll(){return [];}};}
+global.document={readyState:'complete',head:el('head'),body:el('body'),getElementById:()=>null,
+  createElement:el,createTextNode:(t)=>({text:t}),addEventListener(){},querySelector:()=>null};
+document.head.appendChild=(c)=>{rec.links.push(c.rel+' '+c.href);return c;};
+global.window={AdPilot:{
+  i18n:{add:(l,d)=>{rec.i18n[l]=Object.assign(rec.i18n[l]||{},d);}},
+  t:(k)=>(rec.i18n.en||{})[k]||k, toast(){}, safeUrl:(u)=>u, api:async()=>({}),
+  registerView:(v)=>{rec.views.push({id:v.id,label:v.label,icon:v.icon});return true;},
+}};
+"""
+    f = tmp_path / "run.js"
+    f.write_text(stub + src + "\nprocess.stdout.write(JSON.stringify(rec));")
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    rec = json.loads(out.stdout)
+    assert rec.get("err") is None
+    assert rec["views"] == [{"id": "product", "label": "px.nav", "icon": "image"}]
+    assert rec["links"] == ["stylesheet /static/product-studio.css"]
+    langs = rec["i18n"]
+    assert sorted(langs) == ["de", "el", "en", "fr", "ro"]
+    keys = set(langs["en"])
+    for lang, d in langs.items():
+        assert set(d) == keys, (lang, keys ^ set(d))
+        for k in keys:                                     # placeholders agree with English
+            assert sorted(re.findall(r"\{\w+\}", d[k])) == sorted(re.findall(r"\{\w+\}", langs["en"][k])), (lang, k)
+    used = {k for k in re.findall(r"T\('(px\.[a-zA-Z.]+)'", src) if not k.endswith('.')} | {"px.nav"}
+    used |= {f"px.s.{s}" for s in ("packshot", "lifestyle", "outdoor", "flatlay", "luxury", "seasonal")}
+    used |= {f"px.st.{s}" for s in ("queued", "running", "succeeded", "failed")}
+    used |= {"px.fPass", "px.fReview", "px.fReject"}
+    assert used <= keys, used - keys
+    from adpilot.api.routes_product import SCENES
+
+    assert set(SCENES) == {"packshot", "lifestyle", "outdoor", "flatlay", "luxury", "seasonal"}
+
+
+def test_product_studio_stylesheet_is_served(studio):
+    r = studio["acme"].get("/static/product-studio.css")
+    assert r.status_code == 200 and "text/css" in r.headers["content-type"] and ".px-shot" in r.text
