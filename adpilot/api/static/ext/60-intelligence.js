@@ -527,7 +527,7 @@
         renderMemory(el);
       } catch (e) {
         if (e.status === 409) { AP.toast(T('ip.m.conflict'), true); renderMemory(el); }
-        else { AP.toast(e.message, true); busy(save, false); }
+        else { AP.toast(e, true); busy(save, false); }
       }
     });
     var promptBox = h('pre', { cls: 'ip-pre', style: 'display:none' });

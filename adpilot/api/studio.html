@@ -86,7 +86,7 @@
   .btn.danger{background:#fff;border:1px solid #F3C4C4;color:var(--bad)}
   .btn.sm{min-height:34px;padding:6px 11px;font-size:12.5px}
   .btn.lg{min-height:48px;padding:12px 20px;font-size:15px;border-radius:12px}
-  .btn:disabled{opacity:.55;cursor:default}
+  .btn:disabled,.btn[aria-disabled="true"]{opacity:.55;cursor:default}
   .btn svg.ic{width:15px;height:15px}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;margin-bottom:18px;box-shadow:var(--shadow)}
   .panel>h2{font-size:16px;position:relative;padding-bottom:9px;margin-bottom:6px}
@@ -330,6 +330,8 @@
   .ed-layer .cta-in{display:flex;align-items:center;justify-content:center;width:100%;height:100%;text-align:center;padding:0 6%}
   .ed-layer .cta-in,.ed-layer .ed-txt{overflow:hidden}
   .ed-layer .ed-txt{width:100%;height:100%}
+  .ed-layer .ed-txt.fitted{display:flex;flex-direction:column}
+  .ed-layer .ed-txt .ed-lines{display:block;white-space:pre}
   .ed-layer .ed-txt[contenteditable="true"],.ed-layer .cta-in[contenteditable="true"]{overflow:visible}
   .ed-layer.ovf{outline:2px dashed #E5484D;outline-offset:0}
   .ed-layer[contenteditable="true"],.ed-layer [contenteditable="true"]{cursor:text;outline:2px solid #F5B942}
@@ -879,7 +881,7 @@ en:{
 'results.title':'Your creatives','results.sub':'Paste your website above, or pick settings and press Generate.','results.generating':'Creating your ads…',
 'results.ready.one':'{n} ad ready to edit, download or publish','results.ready.other':'{n} ads ready to edit, download or publish',
 'results.reopened.one':'{n} saved creative reopened','results.reopened.other':'{n} saved creatives reopened',
-'res.downloadAll':'Download all','res.publishAll':'Publish all','res.publishMore':'More options','res.zipping':'Preparing…',
+'res.downloadAll':'Download all','res.publishAll':'Publish all','res.publishMore':'More options','res.publishWait':'Available when generation finishes','res.zipping':'Preparing…',
 'res.zipped.one':'Downloaded {n} ad with its copy','res.zipped.other':'Downloaded {n} ads with their copy',
 'slot.pending':'Creating this ad','slot.failed':'This ad could not be made.','slot.retry':'Try again','slot.generate':'Create this ad',
 'card.variant':'Variant {v}','card.edit':'Edit','card.download':'Download','card.publish':'Publish','card.regen':'New version',
@@ -1077,7 +1079,7 @@ ro:{
 'results.title':'Reclamele tale','results.sub':'Lipește site-ul mai sus sau alege setările și apasă Generează.','results.generating':'Îți creăm reclamele…',
 'results.ready.one':'{n} reclamă gata de editat, descărcat sau publicat','results.ready.few':'{n} reclame gata de editat, descărcat sau publicat','results.ready.other':'{n} de reclame gata de editat, descărcat sau publicat',
 'results.reopened.one':'{n} reclamă salvată redeschisă','results.reopened.few':'{n} reclame salvate redeschise','results.reopened.other':'{n} de reclame salvate redeschise',
-'res.downloadAll':'Descarcă tot','res.publishAll':'Publică tot','res.publishMore':'Mai multe opțiuni','res.zipping':'Se pregătește…',
+'res.downloadAll':'Descarcă tot','res.publishAll':'Publică tot','res.publishMore':'Mai multe opțiuni','res.publishWait':'Disponibil după ce se termină generarea','res.zipping':'Se pregătește…',
 'res.zipped.one':'Ai descărcat {n} reclamă cu textul ei','res.zipped.few':'Ai descărcat {n} reclame cu textele lor','res.zipped.other':'Ai descărcat {n} de reclame cu textele lor',
 'slot.pending':'Se creează reclama','slot.failed':'Reclama aceasta nu a putut fi creată.','slot.retry':'Încearcă din nou','slot.generate':'Creează reclama',
 'card.variant':'Varianta {v}','card.edit':'Editează','card.download':'Descarcă','card.publish':'Publică','card.regen':'Versiune nouă',
@@ -1273,7 +1275,7 @@ el:{
 'results.title':'Οι διαφημίσεις σου','results.sub':'Επικόλλησε τον ιστότοπό σου παραπάνω ή διάλεξε ρυθμίσεις και πάτα Δημιουργία.','results.generating':'Δημιουργούμε τις διαφημίσεις σου…',
 'results.ready.one':'{n} διαφήμιση έτοιμη για επεξεργασία, λήψη ή δημοσίευση','results.ready.other':'{n} διαφημίσεις έτοιμες για επεξεργασία, λήψη ή δημοσίευση',
 'results.reopened.one':'Άνοιξε ξανά {n} αποθηκευμένη διαφήμιση','results.reopened.other':'Άνοιξαν ξανά {n} αποθηκευμένες διαφημίσεις',
-'res.downloadAll':'Λήψη όλων','res.publishAll':'Δημοσίευση όλων','res.publishMore':'Περισσότερες επιλογές','res.zipping':'Προετοιμασία…',
+'res.downloadAll':'Λήψη όλων','res.publishAll':'Δημοσίευση όλων','res.publishMore':'Περισσότερες επιλογές','res.publishWait':'Διαθέσιμο μόλις ολοκληρωθεί η δημιουργία','res.zipping':'Προετοιμασία…',
 'res.zipped.one':'Έγινε λήψη {n} διαφήμισης με το κείμενό της','res.zipped.other':'Έγινε λήψη {n} διαφημίσεων με τα κείμενά τους',
 'slot.pending':'Δημιουργείται η διαφήμιση','slot.failed':'Αυτή η διαφήμιση δεν δημιουργήθηκε.','slot.retry':'Δοκίμασε ξανά','slot.generate':'Δημιούργησε τη διαφήμιση',
 'card.variant':'Παραλλαγή {v}','card.edit':'Επεξεργασία','card.download':'Λήψη','card.publish':'Δημοσίευση','card.regen':'Νέα εκδοχή',
@@ -1469,7 +1471,7 @@ fr:{
 'results.title':'Vos annonces','results.sub':'Collez votre site ci-dessus, ou choisissez vos réglages et appuyez sur Générer.','results.generating':'Création de vos annonces…',
 'results.ready.one':'{n} annonce prête à modifier, télécharger ou publier','results.ready.other':'{n} annonces prêtes à modifier, télécharger ou publier',
 'results.reopened.one':'{n} annonce enregistrée rouverte','results.reopened.other':'{n} annonces enregistrées rouvertes',
-'res.downloadAll':'Tout télécharger','res.publishAll':'Tout publier','res.publishMore':'Plus d’options','res.zipping':'Préparation…',
+'res.downloadAll':'Tout télécharger','res.publishAll':'Tout publier','res.publishMore':'Plus d’options','res.publishWait':'Disponible une fois la génération terminée','res.zipping':'Préparation…',
 'res.zipped.one':'{n} annonce téléchargée avec son texte','res.zipped.other':'{n} annonces téléchargées avec leurs textes',
 'slot.pending':'Création de l’annonce','slot.failed':'Cette annonce n’a pas pu être créée.','slot.retry':'Réessayer','slot.generate':'Créer cette annonce',
 'card.variant':'Variante {v}','card.edit':'Modifier','card.download':'Télécharger','card.publish':'Publier','card.regen':'Nouvelle version',
@@ -1665,7 +1667,7 @@ de:{
 'results.title':'Deine Anzeigen','results.sub':'Füge oben deine Website ein oder wähle Einstellungen und klicke auf Erstellen.','results.generating':'Deine Anzeigen werden erstellt…',
 'results.ready.one':'{n} Anzeige bereit zum Bearbeiten, Herunterladen oder Veröffentlichen','results.ready.other':'{n} Anzeigen bereit zum Bearbeiten, Herunterladen oder Veröffentlichen',
 'results.reopened.one':'{n} gespeicherte Anzeige wieder geöffnet','results.reopened.other':'{n} gespeicherte Anzeigen wieder geöffnet',
-'res.downloadAll':'Alle herunterladen','res.publishAll':'Alle veröffentlichen','res.publishMore':'Weitere Optionen','res.zipping':'Wird vorbereitet…',
+'res.downloadAll':'Alle herunterladen','res.publishAll':'Alle veröffentlichen','res.publishMore':'Weitere Optionen','res.publishWait':'Verfügbar, sobald die Generierung abgeschlossen ist','res.zipping':'Wird vorbereitet…',
 'res.zipped.one':'{n} Anzeige mit Text heruntergeladen','res.zipped.other':'{n} Anzeigen mit Texten heruntergeladen',
 'slot.pending':'Anzeige wird erstellt','slot.failed':'Diese Anzeige konnte nicht erstellt werden.','slot.retry':'Erneut versuchen','slot.generate':'Diese Anzeige erstellen',
 'card.variant':'Variante {v}','card.edit':'Bearbeiten','card.download':'Herunterladen','card.publish':'Veröffentlichen','card.regen':'Neue Version',
@@ -1850,6 +1852,7 @@ function setLocale(loc){
   applyI18n();
   ['uiLang','uiLang2'].forEach(id=>{ const sel=document.getElementById(id); if(sel) sel.value=LOCALE; });
   rerenderAll();
+  retranslateToasts();
   _extEmit('locale:changed',LOCALE);          // extensions re-render what they built outside a view
 }
 // re-render the dynamic parts after a language change
@@ -1888,16 +1891,49 @@ function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 function announce(msg,urgent){ const el=$(urgent?'liveAlert':'liveStatus'); if(!el) return; el.textContent=''; setTimeout(()=>{ el.textContent=msg; },40); }
 
 // Toasts: polite messages fade out; errors stay until dismissed (and are announced assertively).
-function toast(m,bad){
+// toast(m) takes a string, an Error from api() (its code is kept on the toast), or a
+// function returning the text (raw: an extension's error, shown as its own message rather
+// than errText's sentence for its HTTP status). A toast that is still open when the language changes is
+// re-translated (retranslateToasts): an error from its code + detail, a function by
+// calling it again, a plain string by finding the key it was translated from.
+function toastSrc(m,raw){
+  if(typeof m==='function') return {fn:m};
+  if(m&&typeof m==='object'&&('message' in m||'code' in m||'status' in m)) return {err:m,raw:!!raw};
+  const s=String(m==null?'':m);
+  return {text:s,key:s?i18nKeyOf(s):''};
+}
+// The key whose text in the current language is exactly s ('' when none, or when s
+// came from a template with variables).
+function i18nKeyOf(s){
+  for(const tb of [I18N[LOCALE],I18N.en]){ if(!tb) continue; for(const k in tb){ if(tb[k]===s&&!/\{\w+\}/.test(tb[k])) return k; } }
+  return '';
+}
+function toastText(src){
+  if(src.fn){ try{ return String(src.fn()); }catch(_){ return ''; } }
+  if(src.err) return src.raw?String(errMsg(src.err)||''):errText(src.err);
+  return src.key?t(src.key):src.text;
+}
+function toast(m,bad,raw){
   const host=$('toasts'); if(!host) return;
+  const src=toastSrc(m,raw);
   const el=document.createElement('div'); el.className='toast'+(bad?' bad':'');
-  const sp=document.createElement('span'); sp.textContent=String(m==null?'':m); el.appendChild(sp);
+  el._src=src; if(src.err&&src.err.code) el.dataset.code=String(src.err.code).slice(0,64);
+  const sp=document.createElement('span'); sp.textContent=toastText(src); el.appendChild(sp);
   const b=document.createElement('button'); b.type='button'; b.textContent='×'; b.setAttribute('aria-label',t('common.dismiss'));
   b.addEventListener('click',()=>el.remove()); el.appendChild(b);
   host.appendChild(el);
   while(host.children.length>3) host.firstChild.remove();
   announce(sp.textContent,!!bad);
   if(!bad) setTimeout(()=>el.remove(),4200);
+}
+function retranslateToasts(){
+  const host=$('toasts'); if(!host) return;
+  [...host.children].forEach(el=>{
+    if(!el._src) return;
+    const sp=el.querySelector('span'), b=el.querySelector('button');
+    if(sp) sp.textContent=toastText(el._src);
+    if(b) b.setAttribute('aria-label',t('common.dismiss'));
+  });
 }
 // Errors from the API -> a sentence the user can act on.
 // A server error's stable machine code -> its message in the UI language (err.code.<code>);
@@ -1907,11 +1943,14 @@ function codeMsg(code,detail){
   if(!hasCodeMsg(code)) return detail;
   return t('err.code.'+code,{detail:String(detail==null?'':detail).slice(0,300)}).replace(/\s*\(\)$/,'');
 }
+// An api() error's message in the CURRENT language: from its code and English detail
+// when it has a translated code (so a toast can be re-translated later), else as thrown.
+function errMsg(e){ return (e&&hasCodeMsg(e.code)&&e.detail!==undefined)?codeMsg(e.code,e.detail):(e&&e.message); }
 function errText(e){
   const s=e&&e.status;
-  if(s===402) return (e.code&&e.code!=='quota_exceeded'&&e.message)?e.message:t('err.credits');
-  if(s===403) return (e.message&&e.message!=='Forbidden')?e.message:t('err.forbidden');
-  if(e&&hasCodeMsg(e.code)&&e.message) return e.message;
+  if(s===402) return (e.code&&e.code!=='quota_exceeded'&&e.message)?errMsg(e):t('err.credits');
+  if(s===403) return (e.message&&e.message!=='Forbidden')?errMsg(e):t('err.forbidden');
+  if(e&&hasCodeMsg(e.code)&&e.message) return errMsg(e);
   if(s===429) return t('err.rate');
   if(s===409) return t('err.conflict');
   if(s===413) return t('err.tooBig');
@@ -2050,7 +2089,7 @@ document.addEventListener('click',ev=>{
 });
 window.AdPilot=Object.freeze({
   version:1,
-  esc:esc, t:t, toast:(m,bad)=>toast(String(m==null?'':m),!!bad), safeUrl:safeUrl,
+  esc:esc, t:t, toast:(m,bad)=>toast((typeof m==='function'||(m&&typeof m==='object'))?m:String(m==null?'':m),!!bad,true), safeUrl:safeUrl,
   // fetch JSON with the session cookie; throws Error(detail) and toasts it unless opts.quiet
   api:async function(path,opts){
     opts=opts||{};
@@ -2066,7 +2105,7 @@ window.AdPilot=Object.freeze({
       const code=(data&&typeof data==='object'&&(data.code||(data.detail&&data.detail.code)))||r.headers.get('x-adpilot-code')||'';
       const msg=codeMsg(String(code),d);
       const err=new Error(msg); err.status=r.status; err.data=data; err.code=String(code); err.detail=d;
-      if(!opts.quiet) toast(msg,true);
+      if(!opts.quiet) toast(err,true);
       throw err;
     }
     return data;
@@ -2384,7 +2423,7 @@ async function quickCreate(){
     await startCampaign(saved.slug,run);
   }catch(e){
     if(run.stopped) return;
-    failStage(run, e.status===402?errText(e):(run.cur===0?t('qc.readFail',{why:errText(e)}):errText(e)));
+    { const c0=run.cur===0; failStage(run, ()=>e.status===402?errText(e):(c0?t('qc.readFail',{why:errText(e)}):errText(e))); }
     endRun(run,false);
   }
 }
@@ -2405,7 +2444,7 @@ async function startCampaign(slug,run){
     if(run.stopped) return;
     if(d&&d.credits_left===0&&!d.byo) toast(t('run.noCredits'));
     await runGenerate(run,currentCfg(slug));
-  }catch(e){ if(!run.stopped){ failStage(run,errText(e)); endRun(run,false); } }
+  }catch(e){ if(!run.stopped){ failStage(run,()=>errText(e)); endRun(run,false); } }
 }
 function currentCfg(slug){
   const obj=$('g_obj').value;
@@ -2421,7 +2460,7 @@ async function doGenerate(){
   if(!selPlats.size){ toast(t('err.noPlatform'),true); return; }
   const run=beginRun(['write']);
   try{ await runGenerate(run,currentCfg()); }
-  catch(e){ if(!run.stopped){ failStage(run,errText(e)); endRun(run,false); } }
+  catch(e){ if(!run.stopped){ failStage(run,()=>errText(e)); endRun(run,false); } }
 }
 
 // ---- run progress -------------------------------------------------------------------------
@@ -2436,6 +2475,7 @@ function beginRun(stages){
   // the start buttons are disabled for the run: keep keyboard focus on Cancel instead of losing it
   const fa=document.activeElement; run.kbd=(fa===$('qcBtn')||fa===$('genBtn'));
   $('qcBtn').disabled=true; $('genBtn').disabled=true;
+  pubGate();
   if(run.kbd) $('runCancel').focus();
   $('results').setAttribute('aria-busy','true');
   const tick=()=>{ const s=Math.round((Date.now()-run.t0)/1000); $('runTime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
@@ -2452,7 +2492,7 @@ function stage(run,name){
 }
 function failStage(run,msg){
   const li=document.querySelector('#runStages li.on'); if(li) li.className='fail';
-  $('runNote').textContent=msg; toast(msg,true);
+  $('runNote').textContent=typeof msg==='function'?msg():msg; toast(msg,true);
 }
 function progress(run){
   const w=run.stages.indexOf('write');
@@ -2556,7 +2596,7 @@ async function retrySlot(si){
     if(v) _extEmit('adset:generated', Object.assign({},r,{variants:window.__variants.slice()}));
   }catch(e){
     putSlot(pend,old?{state:'ready',v:old,plat:s.plat,cfg}:{state:'failed',plat:s.plat,cfg,why:errText(e)});
-    renderSlots(); toast(errText(e),true);
+    renderSlots(); toast(e,true);
   }
   refreshCredits();
 }
@@ -2580,9 +2620,23 @@ function renderSlots(){
   $('dlAllBtn').classList.toggle('hide',!n);
   $('pubAllBtn').classList.toggle('hide',!n);
   $('pubMoreBtn').classList.toggle('hide',!n);
+  pubGate();
   const sub=$('rSub');
   if(SLOTS.length&&sub){ sub.textContent=RUN?t('run.progress',{done:fmtNum(n),total:fmtNum(SLOTS.length)}):tn('results.ready',n); }
   else if(sub&&!SLOTS.length) applyTargetInfo();
+}
+// "Publish all" / "More options" publish every variant on the page, so they wait while a
+// generation (or a single-card retry) is still running: until then they would publish only
+// the variants that happen to be finished. aria-disabled keeps them focusable so the
+// tooltip and the accessible name can say why; the click delegate ignores them.
+function genBusy(){ return !!RUN||SLOTS.some(s=>s.state==='pending'); }
+function pubGate(){
+  const busy=genBusy();
+  [['pubAllBtn','res.publishAll'],['pubMoreBtn','res.publishMore']].forEach(([id,key])=>{
+    const b=$(id); if(!b) return;
+    if(busy){ b.setAttribute('aria-disabled','true'); b.setAttribute('title',t('res.publishWait')); b.setAttribute('aria-label',t(key)+' — '+t('res.publishWait')); }
+    else { b.removeAttribute('aria-disabled'); b.removeAttribute('title'); b.removeAttribute('aria-label'); }
+  });
 }
 function slotHtml(s,si){
   const lbl=esc(platLabel(s.plat));
@@ -2653,12 +2707,14 @@ function pub(){
 // connected accounts at smart default times; the toast that follows offers Undo.
 // "More options" keeps the full publish sheet (destinations, captions, time, format).
 ACT.publishAll=()=>{
+  if(genBusy()){ toast(t('res.publishWait')); return; }
   const vs=window.__variants||[]; if(!vs.length) return;
   const P=window.AdPilotPublish;
   if(P&&typeof P.publishAll==='function'){ P.publishAll({brand:current,variants:vs}); return; }
   ACT.publishMore();
 };
 ACT.publishMore=()=>{
+  if(genBusy()){ toast(t('res.publishWait')); return; }
   const vs=window.__variants||[]; if(!vs.length) return;
   const P=window.AdPilotPublish;
   if(P&&typeof P.open==='function'){
@@ -2714,7 +2770,7 @@ ACT.downloadAll=async(el)=>{
     a.download='adpilot-'+((current&&current.slug)||'campaign')+'-'+new Date().toISOString().slice(0,10)+'.zip';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
     toast(tn('res.zipped',vs.length));
-  }catch(e){ toast(errText(e),true); }
+  }catch(e){ toast(e,true); }
   finally{ el.disabled=false; el.querySelector('span').textContent=old; }
 };
 
@@ -2724,7 +2780,7 @@ async function redetectLangs(){
   if(!current){ toast(t('err.noBrand'),true); return; }
   const btn=$('langBtn'); const old=btn.textContent; btn.disabled=true; btn.textContent=t('common.reading');
   try{ current=await api('/brands/'+encodeURIComponent(current.slug)+'/languages','POST'); renderBrand({keepResults:true}); toast(t('map.langsFound',{langs:(current.languages||[]).map(l=>LANGS[l]||l).join(', ')})); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
   finally{ btn.disabled=false; btn.textContent=old; }
 }
 ACT.mapSite=()=>mapSite();
@@ -2736,7 +2792,7 @@ async function mapSite(){
     delete MAPPING[slug];
     if(current&&current.slug===slug){ current=b; renderBrand({keepResults:true}); openMap(); }
     toast(tn('map.doneToast',((b.targets||[]).filter(x=>x.key!=='brand')).length));
-  }catch(e){ delete MAPPING[slug]; renderBrand({keepResults:true}); toast(errText(e),true); }
+  }catch(e){ delete MAPPING[slug]; renderBrand({keepResults:true}); toast(e,true); }
 }
 ACT.openMap=()=>openMap();
 function openMap(){ if(!current) return; renderMapRows(); openDialog('mapModal'); }
@@ -2772,7 +2828,7 @@ function delTarget(i){ const kept=_readMapRows(); // capture edits first
 ACT.saveMap=()=>saveMap();
 async function saveMap(){
   try{ current=await api('/brands/'+encodeURIComponent(current.slug)+'/map','PUT',{targets:_readMapRows()}); toast(t('map.saved')); renderBrand({keepResults:true}); closeMap(); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 }
 ACT.addLink=()=>addLink();
 async function addLink(){
@@ -2780,7 +2836,7 @@ async function addLink(){
   const b=$('addLinkBtn'); b.disabled=true; b.textContent=t('common.reading');
   try{ await api('/brands/'+encodeURIComponent(current.slug)+'/analyze-link','POST',{url,save:true});
     current=await api('/brands/'+encodeURIComponent(current.slug)); $('addLinkUrl').value=''; renderMapRows(); renderBrand({keepResults:true}); toast(t('map.linkAdded')); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
   finally{ b.disabled=false; b.textContent=t('map.addLink'); }
 }
 
@@ -2851,7 +2907,7 @@ async function _saveBrandFromForm(){
     products:$('a_products').value.split('\n').map(s=>s.trim()).filter(Boolean)});
   delete body.slug;
   try{ const saved=await api('/brands','POST',body); toast(t('add.saved')); closeAdd(); await loadBrands(saved.slug); return saved; }
-  catch(e){ toast(errText(e),true); return null; }
+  catch(e){ toast(e,true); return null; }
 }
 ACT.saveBrand=()=>saveBrand();
 async function saveBrand(){ const s=await _saveBrandFromForm(); if(s){ mapInBackground(s.slug); switchView('studio'); setTimeout(()=>$('genBtn').focus(),80); } }
@@ -3028,7 +3084,7 @@ async function edLoadPlace(pi){
     const d=await api('/creatives/'+encodeURIComponent(p.docId));
     p.doc=edClean(d); p.ver=d.version||null; p.w=p.doc.width; p.h=p.doc.height;
   }catch(e){
-    if(e.status&&e.status!==404) toast(errText(e),true);
+    if(e.status&&e.status!==404) toast(e,true);
     const first=ED.places[0];
     p.doc=(first!==p&&first.doc)?edDerive(first.doc,p):edFresh(p);
     p.ver=null; p.dirty=(first!==p&&!!first.doc);
@@ -3056,28 +3112,64 @@ function edStyle(l,d,s){
   return `left:${(l.x*d.width*s).toFixed(1)}px;top:${(l.y*d.height*s).toFixed(1)}px;width:${(l.w*d.width*s).toFixed(1)}px;height:${(l.h*d.height*s).toFixed(1)}px;opacity:${op};transform:rotate(${+l.rotation||0}deg);`;
 }
 // ---- text fit, mirroring the export (adpilot/render/text.py fit + engine._paint_cta) ----
-// Greedy wrap at spaces (a word wider than the line is split by characters, "forced");
-// auto-fit shrinks from font_size to min_font_size until the lines fit the box height
-// (lines x size x line_height) and max_lines; below that the text is truncated. CTAs are
-// one line inside the renderer's padding (42% / 16% of the button height). measure(text,
-// px) returns a width in document pixels. The editor flags a layer only when the export
-// would really cut it (truncated, or overflowing with auto-fit off).
+// A line-for-line port of text.py: NFC + whitespace collapse (prepare), break
+// opportunities after spaces and around CJK / Thai characters with simple kinsoku
+// (tokens), a greedy wrap that splits a word wider than the line by characters
+// ("forced"), auto-fit from font_size down to min_font_size until the lines fit the box
+// height (lines x size x line_height) and max_lines, and below that truncation with an
+// ellipsis on the last kept line (ellipsize). CTAs are one line inside the renderer's
+// padding (42% / 16% of the button height). measure(text, px) returns a width in
+// document pixels. The editor flags a layer only when the export would really cut it
+// (truncated, or overflowing with auto-fit off), and draws the fitted lines with the
+// layer's vertical alignment (draw_block), so the preview is what the export draws.
+function edPyRound(x){ const f=Math.floor(x); return (x-f===0.5)?(f%2===0?f:f+1):Math.round(x); }
+function edBreakable(ch){
+  const c=ch.codePointAt(0);
+  return (c>=0x0E00&&c<=0x0E7F)||(c>=0x2E80&&c<=0x2FDF)||(c>=0x3000&&c<=0x30FF)||(c>=0x3100&&c<=0x312F)||(c>=0x31F0&&c<=0x31FF)
+    ||(c>=0x3200&&c<=0x33FF)||(c>=0x3400&&c<=0x4DBF)||(c>=0x4E00&&c<=0x9FFF)||(c>=0xF900&&c<=0xFAFF)||(c>=0xFE30&&c<=0xFE4F)
+    ||(c>=0xFF00&&c<=0xFFEF)||(c>=0x20000&&c<=0x2FA1F);
+}
+function edIgnorable(ch){
+  const c=ch.codePointAt(0);
+  return c===0x00AD||c===0x034F||c===0x061C||c===0x180E||(c>=0x200B&&c<=0x200F)||(c>=0x202A&&c<=0x202E)||(c>=0x2060&&c<=0x206F)
+    ||(c>=0xFE00&&c<=0xFE0F)||(c>=0xE0100&&c<=0xE01EF)||c===0xFEFF;
+}
+function edMark(ch){ return /^\p{M}$/u.test(ch); }
+function edTokens(text){
+  const CLOSING='、。，．・：；？！ー）」』】〕〉》〙〗〟’”〞｠»›%,.!?:;)]}', OPENING='（「『【〔〈《〘〖〝‘“｟«‹([{';
+  const toks=[]; let cur='', last='';
+  for(const ch of text){
+    if(ch===' '){ toks.push(cur+ch); cur=''; last=''; }
+    else if(edBreakable(ch)&&CLOSING.indexOf(ch)<0){
+      if(cur&&OPENING.indexOf(last)<0&&last!==' '){ toks.push(cur); cur=''; }
+      cur+=ch; last=ch;
+    }
+    else if(cur&&edBreakable(last)&&!edMark(ch)&&CLOSING.indexOf(ch)<0&&!edIgnorable(ch)){ toks.push(cur); cur=ch; last=ch; }
+    else { cur+=ch; last=ch; }
+  }
+  if(cur) toks.push(cur);
+  return toks.filter(Boolean);
+}
+function edEllipsize(line,maxW,sz,measure){
+  let s=Array.from(line.trimEnd());
+  while(s.length&&measure(s.join('')+'…',sz)>maxW) s=Array.from(s.slice(0,-1).join('').trimEnd());
+  return s.length?s.join('')+'…':'…';
+}
 function edFit(text,o,measure){
-  const clean=String(text==null?'':text).replace(/\r/g,'').split('\n').map(p=>p.split(/\s+/).filter(Boolean).join(' ')).join('\n').trim();
-  const hi=Math.max(4,Math.round(+o.size||48)), lo=Math.max(4,Math.min(hi,Math.floor(+o.min||10)));
+  const clean=String(text==null?'':text).normalize('NFC').replace(/\r/g,'').split('\n').map(p=>p.split(/\s+/).filter(Boolean).join(' ')).join('\n').trim();
+  const hi=Math.max(4,edPyRound(+o.size||48)), lo=Math.max(4,Math.min(hi,Math.floor(+o.min||10)));
   const W=Math.max(1,+o.w||0), H=Math.max(1,+o.h||0), lh=+o.lh||1.15, ml=Math.max(0,o.maxLines|0);
   const wrap=sz=>{
     const lines=[]; let forced=false;
     clean.split('\n').forEach(para=>{
       let line='';
-      const words=para.split(' ').filter(Boolean);
-      words.forEach((w,i)=>{
-        const tok=i<words.length-1?w+' ':w, cand=line+tok;
+      edTokens(para).forEach(tok=>{
+        const cand=line+tok;
         if(measure(cand.trimEnd(),sz)<=W){ line=cand; return; }
         if(line.trim()){ lines.push(line.trimEnd()); line=''; }
         if(measure(tok.trimEnd(),sz)<=W){ line=tok; return; }
         forced=true;
-        for(const ch of tok){ if(line&&measure((line+ch).trimEnd(),sz)>W){ lines.push(line.trimEnd()); line=''; } line+=ch; }
+        for(const ch of tok){ if(line&&measure((line+ch).trimEnd(),sz)>W&&!edMark(ch)){ lines.push(line.trimEnd()); line=''; } line+=ch; }
       });
       if(line.trim()||!lines.length) lines.push(line.trimEnd());
     });
@@ -3096,18 +3188,32 @@ function edFit(text,o,measure){
   let best=null, a=lo, b=hi-1;
   while(a<=b){ const mid=(a+b)>>1, g=attempt(mid); if(g.ok){ best=g; a=mid+1; } else b=mid-1; }
   if(best) return done(best);
+  // nothing fits even at the minimum: keep what the box holds, ellipsise the last line
   f=attempt(lo);
   const room=Math.max(1,Math.floor((H+0.5)/(lo*lh))), allowed=ml?Math.min(room,ml):room;
-  return done({size:lo,lines:f.lines.slice(0,allowed)},{truncated:f.lines.length>allowed});
+  if(f.lines.length<=allowed) return done({size:lo,lines:f.lines});
+  const kept=f.lines.slice(0,allowed), rest=f.lines.slice(allowed-1).join(' ');
+  kept[kept.length-1]=edEllipsize(measure(rest,lo)<=W?rest:kept[kept.length-1],W,lo,measure);
+  return done({size:lo,lines:kept},{truncated:true});
 }
-// The box, padding and options the renderer uses for a text / CTA layer (document px).
+// The box, padding and options the renderer uses for a text / CTA layer (document px):
+// the layer box is rounded to whole pixels as engine.render does (Python round()).
 function edFitBox(l,d){
-  const W=(+l.w||0)*d.width, H=(+l.h||0)*d.height, size=+l.font_size||48;
+  const W=Math.max(1,edPyRound((+l.w||0)*d.width)), H=Math.max(1,edPyRound((+l.h||0)*d.height)), size=+l.font_size||48;
   const o={size,min:Math.min(+l.min_font_size||10,size),lh:+l.line_height||1.15,maxLines:+l.max_lines||0,autoFit:l.auto_fit!==false,w:W,h:H,padX:0,padY:0};
   if(l.type==='cta'){ o.padX=Math.max(4,Math.floor(H*0.42)); o.padY=Math.max(2,Math.floor(H*0.16)); o.w=W-2*o.padX; o.h=H-2*o.padY; o.maxLines=1; }
   return o;
 }
-function edCaseText(l){ return l.letter_case==='upper'?String(l.text||'').toLocaleUpperCase():String(l.text||''); }
+// text.apply_case: str.upper(); Greek all-caps drop the tonos (ΚΎΠΡΟΣ -> ΚΥΠΡΟΣ).
+function edCaseText(l,lang){
+  const s=String(l.text||'');
+  if(l.letter_case!=='upper') return s;
+  let u=s.toUpperCase();
+  if(/^el/i.test(String(lang||''))||/[\u0370-\u03FF]/.test(s)) u=u.normalize('NFD').replace(/[\u0301\u0342]/g,'').normalize('NFC');
+  return u;
+}
+// draw_block's vertical placement as a flex alignment (top / middle / bottom).
+function edVAlign(v){ return v==='middle'?'center':(v==='bottom'?'flex-end':'flex-start'); }
 let _edCtx;
 function edMeasurer(l){
   if(_edCtx===undefined){ try{ const c=document.createElement('canvas'); _edCtx=c&&c.getContext?c.getContext('2d'):null; }catch(_){ _edCtx=null; } }
@@ -3118,7 +3224,7 @@ function edMeasurer(l){
 function edLayerFit(l,d){
   if(l.type!=='text'&&l.type!=='cta') return null;
   const m=edMeasurer(l); if(!m) return null;
-  const o=edFitBox(l,d), f=edFit(edCaseText(l),o,m);
+  const o=edFitBox(l,d), f=edFit(edCaseText(l,d.language),o,m);
   f.padX=o.padX; f.padY=o.padY; return f;
 }
 function edLayerInner(l,d,s){
@@ -3127,9 +3233,11 @@ function edLayerInner(l,d,s){
   ED.fits=ED.fits||{}; ED.fits[l.id]=fit;
   const size=fit?fit.size:(+l.font_size||48);
   const txt=`font-family:${edFont(l.font_family)};font-size:${(size*s).toFixed(2)}px;font-weight:${+l.font_weight>=600?700:400};color:${validHex(l.color)?l.color:'#111111'};line-height:${+l.line_height||1.15};letter-spacing:normal;${l.letter_case==='upper'?'text-transform:uppercase;':''}`;
-  if(l.type==='text') return {style:txt+`text-align:${['left','center','right'].indexOf(l.align)>=0?l.align:'left'};`,html:`<div class="ed-txt">${esc(l.text)}</div>`};
-  if(l.type==='cta'){ const pad=fit?`padding:${(fit.padY*s).toFixed(1)}px ${(fit.padX*s).toFixed(1)}px;white-space:nowrap;`:'';
-    return {style:`background:${validHex(l.background)?l.background:'#0f766e'};border-radius:${((+l.radius||0)*mn).toFixed(1)}px;`,html:`<div class="cta-in" style="${txt}${pad}">${esc(l.text)}</div>`}; }
+  // with a fit, the export's own lines (ellipsis included) are drawn as they are: no re-wrap
+  if(l.type==='text') return {style:txt+`text-align:${['left','center','right'].indexOf(l.align)>=0?l.align:'left'};`,
+    html:`<div class="ed-txt fitted" style="justify-content:${edVAlign(l.valign)}">${fit?`<span class="ed-lines">${esc(fit.lines.join('\n'))}</span>`:`<span>${esc(l.text)}</span>`}</div>`};
+  if(l.type==='cta'){ const pad=fit?`padding:${(fit.padY*s).toFixed(1)}px ${(fit.padX*s).toFixed(1)}px;white-space:pre;`:'';
+    return {style:`background:${validHex(l.background)?l.background:'#0f766e'};border-radius:${((+l.radius||0)*mn).toFixed(1)}px;`,html:`<div class="cta-in" style="${txt}${pad}">${esc(fit?fit.lines.join('\n'):l.text)}</div>`}; }
   if(l.type==='shape') return {style:`background:${validHex(l.fill)?l.fill:'#000000'};border-radius:${l.shape==='ellipse'?'50%':(((+l.radius||0)*mn/2).toFixed(1)+'px')};`,html:''};
   const src=validAsset(l.asset_id)?'/gallery/'+l.asset_id:(l.url?safeUrl(l.url,'img'):'');
   return {style:'',html:src?`<img src="${esc(src)}" alt="" style="object-fit:${l.type==='image'&&l.fit==='cover'?'cover':'contain'}">`:`<div class="cta-in" style="border:2px dashed rgba(255,255,255,.7);color:#fff;font-size:12px">${esc(t('ed.layer.'+l.type))}</div>`};
@@ -3285,6 +3393,8 @@ function edInline(id){
   const tgt=lel.querySelector(l.type==='cta'?'.cta-in':'.ed-txt'); if(!tgt) return;
   lel.querySelectorAll('.ed-h').forEach(h=>h.remove());
   ED.editing=id; ED.editSnap=edSnap(); ED.editOld=l.text;
+  // the preview shows the fitted (maybe ellipsised) lines: edit the layer's real text
+  tgt.classList.remove('fitted'); tgt.textContent=l.text||'';
   tgt.setAttribute('contenteditable','true'); tgt.setAttribute('aria-label',t('ed.editingText')); tgt.focus();
   const r=document.createRange(); r.selectNodeContents(tgt); const s=getSelection(); s.removeAllRanges(); s.addRange(r);
   tgt.addEventListener('blur',()=>edCommitInline(),{once:true});
@@ -3335,7 +3445,7 @@ $('edFile').addEventListener('change',async ev=>{
     else if(purpose==='replace'&&ED.sel){ const l=edLayer(ED.sel); if(l){ edPush(); l.asset_id=id; delete l.url; edRefreshLayer(l); } }
     else edAdd({id:edUid('i'),type:'image',asset_id:id,fit:'cover',x:.1,y:.1,w:.5,h:.4,rotation:0,opacity:1,locked:false});
     edButtons();
-  }catch(e){ toast(errText(e),true); edButtons(); }
+  }catch(e){ toast(e,true); edButtons(); }
 });
 function readDataUrl(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsDataURL(f); }); }
 async function uploadImage(f){ const data=await readDataUrl(f); const r=await api('/media/upload','POST',{image:data}); const id=r&&(r.id||galleryId(r.url)); if(!validAsset(id)) throw new Error(t('err.generic')); return id; }
@@ -3497,7 +3607,7 @@ ACT.edBgGen=async(el)=>{
     const r=await api('/studio/background','POST',{brand:current.slug,prompt,width:d.width,height:d.height});
     edPush(); d.background=Object.assign({},d.background,{asset_id:r.asset_id,url:null,crop:null,prompt:prompt,provider:''});
     edRenderAll(); toast(r.byo?t('ed.bgDoneByo'):tn('ed.bgDone',Number(r.credits_used)||0)); refreshCredits();
-  }catch(e){ toast(errText(e),true); }
+  }catch(e){ toast(e,true); }
   finally{ const b=$('edBgGen'); if(b){ b.disabled=false; b.textContent=t('ed.bgGenerate'); } }
 };
 // ---- ad copy with per-platform character counters ----
@@ -3535,7 +3645,7 @@ ACT.edSaveCopy=async(el)=>{
       $('edQa').textContent=issues.length?t('ed.qaIssues',{list:issues.join(' · ')}):t('ed.qaOk');
     } else mergeCopy(ED.v,body);
     renderSlots(); toast(t('ed.copySaved'));
-  }catch(e){ toast(errText(e),true); }
+  }catch(e){ toast(e,true); }
   finally{ el.disabled=false; }
 };
 ACT.edSyncHeadline=()=>{ const d=edDoc(); const i=$('edc_headline'); if(!d||!i) return;
@@ -3558,7 +3668,7 @@ ACT.edRestoreV=async(el)=>{
   try{
     const r=await api('/creatives/'+encodeURIComponent(p.docId)+'/versions/'+n);
     edPush(); const d=edClean(r); d.id=p.docId; p.doc=d; ED.sel=null; edRenderAll(); toast(t('ed.restored',{v:n}));
-  }catch(e){ toast(errText(e),true); }
+  }catch(e){ toast(e,true); }
 };
 // ---- safe zone, save, export, close ----
 ACT.edToggleSafe=()=>{ ED.safe=!ED.safe; edRenderStage(); document.querySelectorAll('[data-act="edToggleSafe"]').forEach(b=>b.setAttribute('aria-pressed',String(ED.safe))); };
@@ -3585,7 +3695,7 @@ async function edSave(){
     if(ED.key) await api('/studio/copy/'+encodeURIComponent(ED.key),'PUT',{image_url:r.url,doc_id:main.docId,brand:current&&current.slug});
     renderSlots(); edRenderPlaces(); toast(t('ed.saved'));
     return r;
-  }catch(e){ if(!e.quietStop) toast(errText(e),true); return null; }
+  }catch(e){ if(!e.quietStop) toast(e,true); return null; }
   finally{ ED.busy=false; $('edSaveBtn').disabled=false; edButtons(); }
 }
 ACT.edExport=async()=>{
@@ -3596,7 +3706,7 @@ ACT.edExport=async()=>{
     const u=safeUrl(r.url,'img'); if(!u) throw new Error(t('err.generic'));
     const a=document.createElement('a'); a.href=u; a.download=((current&&current.slug)||'adpilot')+'-'+p.k+'.png'; document.body.appendChild(a); a.click(); a.remove();
     toast(t('ed.exported'));
-  }catch(e){ if(!e.quietStop) toast(errText(e),true); }
+  }catch(e){ if(!e.quietStop) toast(e,true); }
   finally{ ED.busy=false; edButtons(); edRenderPlaces(); }
 };
 ACT.edClose=()=>edClose();
@@ -3682,16 +3792,16 @@ async function kitLogoFile(ev){
   const f=ev.target.files&&ev.target.files[0]; ev.target.value=''; if(!f) return;
   if(f.size>10*1024*1024){ toast(t('err.tooBig'),true); return; }
   try{ const id=await uploadImage(f); current=await api('/brands/'+encodeURIComponent(current.slug),'PUT',{logo_url:'/gallery/'+id}); toast(t('kit.logoSaved')); renderKit(); renderBrand({keepResults:true}); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 }
-ACT.kitLogoRemove=async()=>{ try{ current=await api('/brands/'+encodeURIComponent(current.slug),'PUT',{logo_url:''}); renderKit(); renderBrand({keepResults:true}); }catch(e){ toast(errText(e),true); } };
+ACT.kitLogoRemove=async()=>{ try{ current=await api('/brands/'+encodeURIComponent(current.slug),'PUT',{logo_url:''}); renderKit(); renderBrand({keepResults:true}); }catch(e){ toast(e,true); } };
 ACT.kitSave=async(el)=>{
   const g=id=>($(id)?$(id).value.trim():'');
   const name=g('k_name'); if(!name){ toast(t('kit.nameRequired'),true); $('k_name').focus(); return; }
   const lines=id=>g(id).split('\n').map(s=>s.trim()).filter(Boolean);
   const colors=[]; let bad='';
   KIT_ROLES.forEach(r=>{ const v=g('kh_'+r); if(!v) return; if(!validHex(v)){ bad=r; return; } colors.push({role:r,hex:v}); });
-  if(bad){ toast(t('kit.badColor',{role:t('kit.role.'+bad)}),true); $('kh_'+bad).focus(); return; }
+  if(bad){ toast(()=>t('kit.badColor',{role:t('kit.role.'+bad)}),true); $('kh_'+bad).focus(); return; }
   const langs=g('k_langs').split(/[\s,]+/).map(s=>s.toLowerCase()).filter(s=>/^[a-z]{2,3}$/.test(s));
   const notes=[g('k_notes'),KIT_BANNED.length?'Banned words: '+KIT_BANNED.join(', '):''].filter(Boolean).join('\n');
   const land=g('k_land'); if(land&&!/^https?:\/\//i.test(land)){ toast(t('kit.badUrl'),true); $('k_land').focus(); return; }
@@ -3703,14 +3813,14 @@ ACT.kitSave=async(el)=>{
   try{ current=await api('/brands/'+encodeURIComponent(current.slug),'PUT',body);
     const i=brands.findIndex(x=>x.slug===current.slug); if(i>=0) brands[i]=Object.assign({},brands[i],{name:current.name});
     renderBrandMenu(); renderBrand({keepResults:true}); renderKit(); toast(t('kit.saved')); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
   finally{ const b=$('kitSaveBtn'); if(b) b.disabled=false; }
 };
 ACT.kitDelete=async()=>{
   if(!current) return;
   const ok=await confirmDlg(t('kit.deleteConfirm',{brand:current.name}),t('kit.delete')); if(!ok) return;
   try{ await api('/brands/'+encodeURIComponent(current.slug),'DELETE'); toast(t('kit.deleted')); current=null; SLOTS=[]; await loadBrands(); switchView(brands.length?'brandkit':'studio'); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 };
 
 // ---- settings ----------------------------------------------------------------------------
@@ -3748,19 +3858,19 @@ CHG.saveProvider=(el)=>saveProvider(el.dataset.media);
 async function saveProvider(media){
   const engine=$(media==='image'?'imgEngine':'vidEngine').value;
   try{ _acct=await api('/account/providers','POST',{media,engine}); toast(t('set.engineSaved')); loadAccount(); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 }
 ACT.saveKey=(el)=>saveAccountKey(el.dataset.p);
 async function saveAccountKey(provider){
   const el=$('key_'+provider); const key=(el&&el.value||'').trim();
   if(!key){ toast(t('set.keyFirst'),true); if(el) el.focus(); return; }
   try{ await api('/account/keys','POST',{provider,key}); if(el) el.value=''; toast(t('set.keySaved')); loadAccount(); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 }
 ACT.delKey=(el)=>delAccountKey(el.dataset.p);
 async function delAccountKey(provider){
   try{ await api('/account/keys/'+encodeURIComponent(provider),'DELETE'); toast(t('set.keyRemoved')); loadAccount(); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 }
 // Credits are granted by the billing provider only (checkout lives in the billing extension).
 ACT.topup=()=>topup();
@@ -3950,17 +4060,17 @@ CHG.memberPerm=(el)=>saveMemberPerms(el.dataset.mid);
 async function saveMemberPerms(mid){
   const sel=(window.CSS&&CSS.escape)?CSS.escape(mid):mid;
   const perms=[...document.querySelectorAll('input[data-mid="'+sel+'"]:checked')].map(c=>c.dataset.perm);
-  try{ await api('/account/members/'+encodeURIComponent(mid)+'/permissions','PUT',{permissions:perms}); toast(t('team.permsSaved')); }catch(e){ toast(errText(e),true); loadMembers(); }
+  try{ await api('/account/members/'+encodeURIComponent(mid)+'/permissions','PUT',{permissions:perms}); toast(t('team.permsSaved')); }catch(e){ toast(e,true); loadMembers(); }
 }
 ACT.inviteMember=()=>inviteMember();
 async function inviteMember(){
   const g=id=>($(id)||{}).value||'';
   const permissions=[...document.querySelectorAll('.inv-perm:checked')].map(c=>c.value);
-  try{ await api('/account/members','POST',{name:g('inv_name'),email:g('inv_email'),password:g('inv_pw'),permissions}); toast(t('team.added')); loadMembers(); }catch(e){ toast(errText(e),true); }
+  try{ await api('/account/members','POST',{name:g('inv_name'),email:g('inv_email'),password:g('inv_pw'),permissions}); toast(t('team.added')); loadMembers(); }catch(e){ toast(e,true); }
 }
 ACT.removeMember=async(el)=>{ const mid=el.dataset.mid, name=el.dataset.name;
   const ok=await confirmDlg(t('team.removeConfirm',{name}),t('common.remove')); if(!ok) return;
-  try{ await api('/account/members/'+encodeURIComponent(mid),'DELETE'); toast(t('team.removed')); loadMembers(); }catch(e){ toast(errText(e),true); } };
+  try{ await api('/account/members/'+encodeURIComponent(mid),'DELETE'); toast(t('team.removed')); loadMembers(); }catch(e){ toast(e,true); } };
 
 // ---- social publishing connections (Settings) ----
 // LinkedIn, TikTok, X and the other networks connect through OAuth in the
@@ -4008,7 +4118,7 @@ async function loadConnections(){
 }
 ACT.fbConnect=async()=>{
   try{ const r=await api('/connections/facebook/oauth/start'); if(r&&r.url&&/^https:\/\/www\.facebook\.com\//.test(r.url)){ location.href=r.url; } }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 };
 ACT.saveConn=async(el)=>{
   const platform=el.dataset.p;
@@ -4016,12 +4126,12 @@ ACT.saveConn=async(el)=>{
   const token=(($('conn_'+platform+'_token')||{}).value||'').trim();
   if(!target){ toast(t('conn.idFirst'),true); const i=$('conn_'+platform+'_target'); if(i) i.focus(); return; }
   try{ await api('/connections/'+encodeURIComponent(platform),'POST',{target,token:token||undefined}); toast(t('conn.saved')); loadConnections(); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 };
 ACT.disconnect=async(el)=>{
   const ok=await confirmDlg(t('conn.disconnectConfirm',{name:el.dataset.label}),t('conn.disconnect')); if(!ok) return;
   try{ await api('/connections/'+encodeURIComponent(el.dataset.p),'DELETE'); toast(t('conn.disconnected')); loadConnections(); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
 };
 
 // ---- report a problem ----
@@ -4035,7 +4145,7 @@ async function submitBug(){
   const btn=$('bugSend'); btn.disabled=true;
   try{ await api('/bugs','POST',{title,detail:$('bug_detail').value.trim(),severity:$('bug_sev').value,area:'studio'});
     closeBug(); toast(t('bug.sent')); }
-  catch(e){ toast(errText(e),true); }
+  catch(e){ toast(e,true); }
   finally{ btn.disabled=false; }
 }
 window.addEventListener('hashchange',()=>{ const h=(location.hash||'').slice(1); if(currentUser&&h&&h!==activeView()&&(CORE_VIEWS.indexOf(h)>=0||(h.indexOf('ext-')===0&&_EXT.views[h.slice(4)]))) switchView(h); });

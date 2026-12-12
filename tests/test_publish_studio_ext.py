@@ -120,7 +120,7 @@ const R = {
   'GET /connect/meta/start': {url: 'https://www.facebook.com/v27.0/dialog/oauth?client_id=1'},
 };
 const AP = {
-  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + m),
+  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + (m && typeof m === 'object' ? m.message : m)),
   safeUrl: (u, kind) => { try { const p = new URL(u, 'https://app.test'); return /^https?:$/.test(p.protocol) ? p.href : ''; } catch (_) { return ''; } },
   i18n: {add: () => {}, locale: () => 'en'},
   on: (ev, fn) => { (rec.handlers[ev] = rec.handlers[ev] || []).push(fn); },
@@ -317,7 +317,7 @@ const R = {
   'POST /publish/preview': {ok: true, destinations: []},
 };
 const AP = {
-  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + m),
+  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + (m && typeof m === 'object' ? m.message : m)),
   safeUrl: u => u, i18n: {add: () => {}, locale: () => 'en'}, on: () => {}, registerView: () => true,
   registerSettingsPanel: () => true,
   api: (path, opts) => {
@@ -422,7 +422,7 @@ const T = {'pub.allDone.one': '{n} post, first {first}', 'pub.allDone.other': '{
            'pub.allHeld.other': '{n} held', 'pub.undoneKept.one': 'cancelled {canceled}, kept {n}'};
 const AP = {
   esc: s => String(s), t: (k, v) => (T[k] || k).replace(/\{(\w+)\}/g, (m, n) => v && v[n] != null ? v[n] : m),
-  toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + m), safeUrl: u => u,
+  toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + (m && typeof m === 'object' ? m.message : m)), safeUrl: u => u,
   i18n: {add: () => {}, locale: () => 'en'}, on: () => {}, registerView: () => true, registerSettingsPanel: () => true,
   api: (path, opts) => {
     opts = opts || {};
@@ -558,7 +558,7 @@ const R = {
                                 timezone: 'Europe/Bucharest'},
 };
 const AP = {
-  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + m), safeUrl: u => u,
+  esc: s => String(s), t: k => k, toast: (m, bad) => rec.toasts.push((bad ? '!' : '') + (m && typeof m === 'object' ? m.message : m)), safeUrl: u => u,
   i18n: {add: () => {}, locale: () => 'en'}, on: () => {}, registerView: () => true, registerSettingsPanel: () => true,
   // like the studio's AdPilot.api: a refusal is toasted unless the caller passes quiet
   api: (path, opts) => {

@@ -647,7 +647,7 @@
       if (e.status === 409 && e.data && e.data.detail && e.data.detail.current_version != null) {
         AP.toast(T('vx.conflict'), true); await openDoc(doc.id);
       } else {
-        AP.toast(e.message, true);
+        AP.toast(e, true);
       }
     }
   }

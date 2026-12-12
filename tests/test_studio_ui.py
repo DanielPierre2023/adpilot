@@ -212,7 +212,7 @@ const $=id=>'#'+id; const document={getElementById:()=>null};
 const localStorage={setItem(){}};
 let ACTIVE='ext-billing'; function activeView(){ return ACTIVE; }
 ['renderUserMenu','renderBrandMenu','renderObjectives','renderPlats','updateCost','setCrumb','renderBrand','renderSlots',
- 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n','layoutNav'].forEach(n=>{ globalThis[n]=()=>{}; });
+ 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n','layoutNav','retranslateToasts'].forEach(n=>{ globalThis[n]=()=>{}; });
 """ + _pick("rerenderAll") + "\n" + _pick("setLocale") + r"""
 setLocale('ro');
 console.log(JSON.stringify(log));
@@ -306,6 +306,14 @@ _FIT_CASES = [
     ("Too long for the box without auto fit", 200, 50, 40, 10, 1.15, 0, False),
     ("Two\nparagraphs  of   text", 400, 300, 40, 10, 1.15, 0, True),
     ("", 100, 100, 40, 10, 1.15, 0, True),
+    # truncated with max_lines: the last kept line carries the export's ellipsis
+    ("Fresh bread every morning from our wood-fired oven in the old town", 300, 400, 40, 36, 1.15, 2, True),
+    ("Tiny box that will be cut", 90, 30, 20, 20, 1.0, 0, True),
+    # CJK breaks between characters, never before closing punctuation (kinsoku)
+    ("新鮮なパンを毎朝お届けします。今すぐ注文。", 200, 400, 30, 30, 1.15, 0, True),
+    ("限定セール（本日のみ）、送料無料", 150, 90, 30, 12, 1.15, 0, True),
+    ("Ελαιόλαδο με οξύτητα κάτω από 0,2% σε κάθε φιάλη", 320, 120, 40, 14, 1.15, 0, True),
+    ("Size 48.5 rounds to even", 600, 200, 48.5, 10, 1.15, 0, True),
 ]
 
 
@@ -314,7 +322,9 @@ def test_editor_text_fit_matches_the_renderer_and_does_not_flag_a_fitting_headli
     """Regression: a 2-line headline was outlined as overflowing because the editor
     measured it with CSS line-height 1.2 and no auto-fit, while the export (line_height
     1.05, auto-fit) fits it. edFit runs the renderer's algorithm; with the same metrics
-    it gives the renderer's size, lines and truncation."""
+    it gives the renderer's size, lines and truncation -- ellipsis included (the preview
+    used to cut a truncated line without the export's "…"), CJK break opportunities and
+    Python's round-half-to-even font size."""
     from adpilot.render import text as T
 
     monkeypatch.setattr(T.Shaper, "measure", lambda self, s: len(s) * self.size * 0.55)
@@ -323,28 +333,64 @@ def test_editor_text_fit_matches_the_renderer_and_does_not_flag_a_fitting_headli
         f = T.fit(T.prepare(text, "inter", True).text, family="inter", bold=True, box_w=w, box_h=h, size=size, min_size=mn,
                   line_height=lh, max_lines=ml, auto_fit=af)
         want.append({"size": f.size, "lines": f.lines, "truncated": f.truncated, "overflow": f.overflow})
-    js = "\n".join(_pick(n) for n in ("edFit", "edFitBox", "edCaseText")) + f"""
-const measure=(s,px)=>s.length*px*0.55;
-const cases={json.dumps(_FIT_CASES)};
+    helpers = ("edPyRound", "edBreakable", "edIgnorable", "edMark", "edTokens", "edEllipsize",
+               "edFit", "edFitBox", "edCaseText", "edVAlign")
+    js = "\n".join(_pick(n) for n in helpers) + f"""
+const measure=(s,px)=>[...s].length*px*0.55;
+const cases={json.dumps(_FIT_CASES, ensure_ascii=False)};
 const got=cases.map(([text,w,h,size,min,lh,maxLines,autoFit])=>{{
   const f=edFit(text,{{w,h,size,min,lh,maxLines,autoFit}},measure);
   return {{size:f.size,lines:f.lines,truncated:f.truncated,overflow:f.overflow}};
 }});
 const cta=edFitBox({{type:'cta',w:0.5,h:0.1,font_size:40,min_font_size:20}},{{width:1000,height:1000}});
 const txt=edFitBox({{type:'text',w:0.6,h:0.2,font_size:56}},{{width:1000,height:1000}});
-console.log(JSON.stringify({{got,cta,txt,up:edCaseText({{text:'Shop now',letter_case:'upper'}})}}));
+const odd=edFitBox({{type:'text',w:0.1255,h:0.1,font_size:56}},{{width:1000,height:1000}});
+console.log(JSON.stringify({{got,cta,txt,odd,up:edCaseText({{text:'Shop now',letter_case:'upper'}}),
+  el:edCaseText({{text:'Κύπρος διακοπές',letter_case:'upper'}},'el'),
+  va:['top','middle','bottom',undefined].map(edVAlign)}}));
 """
     out = json.loads(_run_node(js))
-    for g, w in zip(out["got"], want):
-        if w["truncated"]:                       # the export also ellipsises the last kept line
-            w["lines"][-1] = w["lines"][-1].rstrip("…").rstrip()
-            g["lines"][-1] = g["lines"][-1][:len(w["lines"][-1])]
-    assert out["got"] == want
+    for i, (g, w) in enumerate(zip(out["got"], want)):
+        assert g == w, (i, _FIT_CASES[i][0], g, w)
     first = out["got"][0]
     assert first["size"] == 48 and len(first["lines"]) == 2 and not first["truncated"] and not first["overflow"]
     assert 2 * 48 * 1.2 > _FIT_CASES[0][2]          # what the old CSS check measured: a false overflow
-    assert out["got"][3]["truncated"] is True and out["got"][5]["overflow"] is True
+    assert out["got"][3]["truncated"] is True and out["got"][3]["lines"][-1].endswith("…")
+    assert out["got"][5]["overflow"] is True
+    assert out["got"][8]["truncated"] is True and len(out["got"][8]["lines"]) == 2 and out["got"][8]["lines"][-1].endswith("…")
+    assert len(out["got"][10]["lines"]) > 1 and not any(ln.startswith(("。", "、", "）")) for ln in out["got"][10]["lines"])
+    assert out["got"][13]["size"] == 48                                   # round(48.5) == 48, as in Python
     assert out["cta"] == {"size": 40, "min": 20, "lh": 1.15, "maxLines": 1, "autoFit": True,
                           "w": 500 - 2 * 42, "h": 100 - 2 * 16, "padX": 42, "padY": 16}
     assert out["txt"]["w"] == 600 and out["txt"]["h"] == 200 and out["txt"]["min"] == 10
+    assert out["odd"]["w"] == round(0.1255 * 1000)                        # whole pixels, like engine.render
     assert out["up"] == "SHOP NOW"
+    assert out["el"] == T.apply_case("Κύπρος διακοπές", "upper", "el") == "ΚΥΠΡΟΣ ΔΙΑΚΟΠΕΣ"
+    assert out["va"] == ["flex-start", "center", "flex-end", "flex-start"]
+
+
+def _draw_top(valign, box_h, n_lines, size, lh):
+    """Where text.draw_block puts the first line for a vertical alignment."""
+    total = n_lines * size * lh
+    return 0 if valign == "top" else ((box_h - total) / 2 if valign == "middle" else box_h - total)
+
+
+def test_editor_preview_draws_the_export_lines_with_its_vertical_alignment():
+    """Regression: the editor preview re-wrapped the raw text at the top of the box,
+    ignoring the layer's valign (middle / bottom) and the export's ellipsis. It now draws
+    the fitted lines unwrapped (white-space:pre) in a flex column aligned like draw_block."""
+    s = _script()
+    inner = _pick("edLayerInner")
+    assert "edVAlign(l.valign)" in inner and "fit.lines.join" in inner
+    css = _html()
+    assert ".ed-txt.fitted{display:flex;flex-direction:column}" in css
+    assert re.search(r"\.ed-txt \.ed-lines\{[^}]*white-space:pre[;}]", css)
+    # inline editing edits the layer text, not the ellipsised preview lines
+    inl = _pick("edInline")
+    assert "tgt.textContent=l.text" in inl and inl.index("tgt.textContent=l.text") < inl.index("contenteditable")
+    # flex-start / center / flex-end place a block exactly where draw_block does
+    for va, css_va in (("top", "flex-start"), ("middle", "center"), ("bottom", "flex-end")):
+        h, total = 300.0, 2 * 40 * 1.15
+        flex_top = {"flex-start": 0, "center": (h - total) / 2, "flex-end": h - total}[css_va]
+        assert flex_top == _draw_top(va, h, 2, 40, 1.15)
+    assert "edCaseText(l,d.language)" in s

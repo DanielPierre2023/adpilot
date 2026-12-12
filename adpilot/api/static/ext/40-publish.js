@@ -1011,7 +1011,7 @@
         var path = '/publish/posts/' + encodeURIComponent(p.id);
         api(path, { method: 'DELETE', quiet: true }).then(null, function (e) {
           if (e && e.status === 502 && W.confirm(t('pub.confirmForce'))) return api(path + '?force=true', { method: 'DELETE' });
-          AP.toast(e.message, true); throw e;
+          AP.toast(e, true); throw e;
         }).then(function () { AP.toast(t('pub.deleted')); ui.close(); calendar.refresh(); }, function () {});
       } }));
     }
@@ -1210,7 +1210,7 @@
     }).then(function (x) { allBusy = false; return x; }, function (e) {
       allBusy = false;
       if (e && e.code === 'no_destination_connected') { openConnect(); return null; }
-      AP.toast((e && e.message) || t('pub.failed'), true);
+      AP.toast(e && e.message ? e : t('pub.failed'), true);
       return null;
     });
   }
