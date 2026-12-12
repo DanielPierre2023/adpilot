@@ -115,4 +115,4 @@ console.log(JSON.stringify(out));
     assert o["unknown"] == o["none"] == o["hostile"] == "English detail"
     assert o["withDetail"].endswith("(Instagram: captions are limited to 2200 characters)")
     assert o["emptyDetail"] == "Această postare nu respectă regulile rețelei."
-    assert o["de"].startswith("Verbinde ein Social-Media-Konto")
+    assert o["de"].startswith("Verbinden Sie ein Social-Media-Konto")
