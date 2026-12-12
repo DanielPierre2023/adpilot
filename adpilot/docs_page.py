@@ -202,8 +202,9 @@ def s_create(fx):
         "outdoor, flat lay, luxury, seasonal) or a scene described in words. [[px.modeComposite]] keeps the real "
         "product pixels on a generated scene; [[px.modeEdit]] lets an image-edit model render the scene around the "
         "product and is checked for drift (a rejected edit falls back to a generated scene). Runs as a job and is "
-        "metered as AI pictures: the units a run may need are reserved first (two per edit scene) and only the "
-        "pictures actually generated are charged; the rest is released. With an own OpenAI or Gemini key on a plan "
+        "metered as AI pictures at the chosen quality: the units a run may need are reserved first (two per edit "
+        "scene) and every AI picture actually generated is charged, so a rejected edit counts as one picture plus "
+        "the generated scene that replaces it; the rest is released. With an own OpenAI or Gemini key on a plan "
         "that allows it, the run uses only that key and the own-key allowance.",
     ) + _h3("Video") + _ps(
         fx,

@@ -166,8 +166,11 @@ C = {
                  "Medien; [[px.download]] speichert ein Bild."),
             ],
             "notes": [
-                ("Jede Szene wird wie ein KI-Bild berechnet, nur wenn ein Bild tatsächlich entsteht; was "
-                 "ein Durchlauf nicht verbraucht, erhalten Sie zurück. Mit Ihrem eigenen OpenAI- oder "
+                ("Jedes KI-Bild, das ein Durchlauf erzeugt, wird wie ein KI-Bild in der gewählten Qualität "
+                 "berechnet; eine fehlgeschlagene Szene kostet nichts. Bei [[px.modeEdit]] wird eine "
+                 "Bearbeitung, die abgelehnt wird, weil sie das Produkt verändert hat, als ein Bild plus "
+                 "die erzeugte Ersatzszene berechnet (zwei Bilder für diese Szene). Was ein Durchlauf "
+                 "nicht verbraucht, erhalten Sie zurück. Mit Ihrem eigenen OpenAI- oder "
                  "Gemini-Schlüssel in einem bezahlten Tarif nutzt der Durchlauf nur Ihren Schlüssel und "
                  "Ihr Kontingent für eigene Schlüssel."),
                 ("Bilder mit einer generierten Szene tragen in der Datei die maschinenlesbare "

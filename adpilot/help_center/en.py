@@ -150,8 +150,10 @@ C = {
                  "[[px.download]] saves one."),
             ],
             "notes": [
-                ("Each scene is billed like an AI picture, only when a picture is actually made; what a "
-                 "run does not use is given back. With your own OpenAI or Gemini key on a paid plan, the "
+                ("Each AI picture a run makes is billed like an AI picture at the chosen quality; a scene "
+                 "that fails costs nothing. In [[px.modeEdit]], an edit rejected for changing the product "
+                 "is charged as one picture plus the generated scene that replaces it (two pictures for "
+                 "that scene). What a run does not use is given back. With your own OpenAI or Gemini key on a paid plan, the "
                  "run uses only your key and your own-key allowance."),
                 ("Pictures with a generated scene carry the machine-readable AI marker in the file (the "
                  "IPTC digital source type compositeSynthetic)."),

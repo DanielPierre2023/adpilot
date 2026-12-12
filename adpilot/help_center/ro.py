@@ -156,8 +156,10 @@ C = {
                  "[[px.download]] salvează o imagine."),
             ],
             "notes": [
-                ("Fiecare scenă se taxează ca o imagine AI, doar când imaginea este realizată efectiv; ce "
-                 "nu folosește o rulare vă este returnat. Cu propria cheie OpenAI sau Gemini pe un plan "
+                ("Fiecare imagine AI realizată de o rulare se taxează ca o imagine AI la calitatea aleasă; o "
+                 "scenă eșuată nu costă nimic. În [[px.modeEdit]], o editare respinsă pentru că a schimbat "
+                 "produsul se taxează ca o imagine plus scena generată care o înlocuiește (două imagini "
+                 "pentru acea scenă). Ce nu folosește o rulare vă este returnat. Cu propria cheie OpenAI sau Gemini pe un plan "
                  "plătit, rularea folosește doar cheia dumneavoastră și alocarea pentru chei proprii."),
                 ("Imaginile cu o scenă generată poartă în fișier marcajul AI care poate fi citit automat "
                  "(tipul de sursă digitală IPTC compositeSynthetic)."),

@@ -309,3 +309,43 @@ def test_cost_note_matches_what_the_server_reserves(studio, tmp_path):
         assert r.status_code == 202, r.text
         assert r.json()["credits_reserved"] == want, (n, mode, q)
 
+
+def test_a_rejected_edit_is_charged_as_one_picture_plus_its_fallback_and_the_help_says_so(studio, monkeypatch):
+    """Edit mode: an edit rejected for drift is followed by a generated-scene fallback,
+    and both AI pictures are billed (the reserved two units). The help (every language),
+    the docs and the studio note say so rather than 'one picture per scene'."""
+    from pathlib import Path
+
+    from adpilot import docs_page
+    from adpilot import entitlements as ent
+    from adpilot.generate import product_lock
+    from adpilot.help_center import CONTENT
+
+    def fake_lock(product, prompt, **kw):
+        return product_lock.LockResult(png=_scene_png(64, 80), mode="composite", provider="fal", usd=0.06,
+                                       fidelity={"verdict": "pass"}, cutout_method="alpha",
+                                       flags=["original_product_pixels", "ai_generated_scene"],
+                                       attempts=[{"provider": "openai", "ok": True, "rejected": "drift"},
+                                                 {"provider": "fal", "ok": True}])
+
+    monkeypatch.setattr(product_lock, "lock", fake_lock)
+    acme, aid = studio["acme"], studio["acme_id"]
+    iid = _upload(acme)
+    before = ent.available(aid)
+    out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"], "mode": "edit"}).json()
+    _run_jobs()
+    res = acme.get(f"/jobs/{out['job_id']}").json()["result"]
+    assert res["credits_used"] == 2 and len(res["images"]) == 1 and ent.available(aid) == before - 2
+    for lang, c in CONTENT.items():
+        note = next(v for k, v in _walk(c) if k == "product" and "notes" in v)["notes"][0]
+        assert "[[px.modeEdit]]" in note, lang                   # the edit-mode charge is spelled out
+    assert "rejected edit counts as one picture plus" in Path(docs_page.__file__).read_text(encoding="utf-8")
+    src = Path("adpilot/api/static/ext/35-product.js").read_text(encoding="utf-8")
+    assert "mode.value === 'edit' ? ' ' + T('px.costEdit')" in src
+
+
+def _walk(d):
+    for k, v in d.items():
+        if isinstance(v, dict):
+            yield k, v
+            yield from _walk(v)

@@ -22,7 +22,8 @@
       'px.st.queued': 'queued', 'px.st.running': 'working', 'px.st.succeeded': 'ready', 'px.st.failed': 'failed',
       'px.s.packshot': 'Studio packshot', 'px.s.lifestyle': 'Lifestyle at home', 'px.s.outdoor': 'Outdoors', 'px.s.flatlay': 'Flat lay',
       'px.s.luxury': 'Dark premium', 'px.s.seasonal': 'Seasonal',
-      'px.cost': 'This run reserves {n} credits (AI images only; a studio-backdrop fallback is free).'
+      'px.cost': 'This run reserves {n} credits (AI images only; a studio-backdrop fallback is free).',
+      'px.costEdit': 'In AI edit, an edit rejected for changing the product is charged as one picture plus the generated scene that replaces it.'
     },
     ro: {
       'px.nav': 'Studio produs', 'px.title': 'Studio foto de produs',
@@ -41,7 +42,8 @@
       'px.st.queued': 'în coadă', 'px.st.running': 'în lucru', 'px.st.succeeded': 'gata', 'px.st.failed': 'eșuat',
       'px.s.packshot': 'Packshot de studio', 'px.s.lifestyle': 'Lifestyle acasă', 'px.s.outdoor': 'În aer liber', 'px.s.flatlay': 'Flat lay',
       'px.s.luxury': 'Premium întunecat', 'px.s.seasonal': 'Sezonier',
-      'px.cost': 'Această rulare rezervă {n} credite (doar imagini AI; fundalul de studio de rezervă este gratuit).'
+      'px.cost': 'Această rulare rezervă {n} credite (doar imagini AI; fundalul de studio de rezervă este gratuit).',
+      'px.costEdit': 'La editarea AI, o editare respinsă pentru că a schimbat produsul se taxează ca o imagine plus scena generată care o înlocuiește.'
     },
     el: {
       'px.nav': 'Στούντιο προϊόντος', 'px.title': 'Στούντιο φωτογραφίας προϊόντος',
@@ -60,7 +62,8 @@
       'px.st.queued': 'σε ουρά', 'px.st.running': 'σε εξέλιξη', 'px.st.succeeded': 'έτοιμο', 'px.st.failed': 'απέτυχε',
       'px.s.packshot': 'Packshot στούντιο', 'px.s.lifestyle': 'Lifestyle στο σπίτι', 'px.s.outdoor': 'Σε εξωτερικό χώρο', 'px.s.flatlay': 'Flat lay',
       'px.s.luxury': 'Σκούρο premium', 'px.s.seasonal': 'Εποχιακό',
-      'px.cost': 'Η εκτέλεση κρατά {n} μονάδες (μόνο εικόνες AI· το εφεδρικό φόντο στούντιο είναι δωρεάν).'
+      'px.cost': 'Η εκτέλεση κρατά {n} μονάδες (μόνο εικόνες AI· το εφεδρικό φόντο στούντιο είναι δωρεάν).',
+      'px.costEdit': 'Στην επεξεργασία AI, μια επεξεργασία που απορρίπτεται επειδή άλλαξε το προϊόν χρεώνεται ως μία εικόνα συν τη σκηνή που την αντικαθιστά.'
     },
     fr: {
       'px.nav': 'Studio produit', 'px.title': 'Studio photo produit',
@@ -79,7 +82,8 @@
       'px.st.queued': 'en file', 'px.st.running': 'en cours', 'px.st.succeeded': 'prêt', 'px.st.failed': 'échec',
       'px.s.packshot': 'Packshot studio', 'px.s.lifestyle': 'Lifestyle à la maison', 'px.s.outdoor': 'En extérieur', 'px.s.flatlay': 'Flat lay',
       'px.s.luxury': 'Premium sombre', 'px.s.seasonal': 'Saisonnier',
-      'px.cost': 'Cette exécution réserve {n} crédits (images IA seulement ; le fond studio de repli est gratuit).'
+      'px.cost': 'Cette exécution réserve {n} crédits (images IA seulement ; le fond studio de repli est gratuit).',
+      'px.costEdit': 'En retouche IA, une retouche rejetée parce qu’elle a modifié le produit est facturée comme une image plus la scène générée qui la remplace.'
     },
     de: {
       'px.nav': 'Produktstudio', 'px.title': 'Produktfoto-Studio',
@@ -98,7 +102,8 @@
       'px.st.queued': 'wartet', 'px.st.running': 'läuft', 'px.st.succeeded': 'fertig', 'px.st.failed': 'fehlgeschlagen',
       'px.s.packshot': 'Studio-Packshot', 'px.s.lifestyle': 'Lifestyle zu Hause', 'px.s.outdoor': 'Im Freien', 'px.s.flatlay': 'Flat Lay',
       'px.s.luxury': 'Dunkel & Premium', 'px.s.seasonal': 'Saisonal',
-      'px.cost': 'Dieser Lauf reserviert {n} Credits (nur KI-Bilder; der Studio-Hintergrund als Rückfall ist kostenlos).'
+      'px.cost': 'Dieser Lauf reserviert {n} Credits (nur KI-Bilder; der Studio-Hintergrund als Rückfall ist kostenlos).',
+      'px.costEdit': 'Bei der KI-Bearbeitung wird eine abgelehnte Bearbeitung, die das Produkt verändert hat, als ein Bild plus die erzeugte Ersatzszene berechnet.'
     }
   };
   Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
@@ -268,7 +273,8 @@
     }
     function costNote() {
       var n = reserveCredits(scenes().length, mode.value, quality.value, CREDITS);
-      note.textContent = n ? T('px.cost', { n: n }) + ' ' + T('px.maxScenes', { n: MAX_SCENES }) : T('px.needScene');
+      note.textContent = n ? T('px.cost', { n: n }) + (mode.value === 'edit' ? ' ' + T('px.costEdit') : '') + ' ' +
+        T('px.maxScenes', { n: MAX_SCENES }) : T('px.needScene');
     }
     costNote();
     var out = h('div', {});

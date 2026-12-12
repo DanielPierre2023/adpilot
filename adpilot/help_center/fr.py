@@ -161,8 +161,11 @@ C = {
                  "; [[px.download]] en enregistre une."),
             ],
             "notes": [
-                ("Chaque scène est facturée comme une image IA, uniquement lorsqu'une image est réellement "
-                 "produite ; ce qu'une exécution n'utilise pas vous est rendu. Avec votre propre clé "
+                ("Chaque image IA produite par une exécution est facturée comme une image IA à la qualité "
+                 "choisie ; une scène qui échoue ne coûte rien. En [[px.modeEdit]], une retouche rejetée "
+                 "parce qu'elle a modifié le produit est facturée comme une image plus la scène générée "
+                 "qui la remplace (deux images pour cette scène). Ce qu'une exécution n'utilise pas vous "
+                 "est rendu. Avec votre propre clé "
                  "OpenAI ou Gemini sur une offre payante, l'exécution utilise uniquement votre clé et "
                  "votre allocation de clés personnelles."),
                 ("Les images avec une scène générée portent dans le fichier le marqueur IA lisible par "
