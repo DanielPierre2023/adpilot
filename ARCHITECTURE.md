@@ -264,8 +264,9 @@ BYO spend counts against neither.
   (`scheduler.save_post` / `delete_post`). A retrying post keeps its hold.
 - **Billing periods.** Each post counts against the billing period in which it is
   scheduled to go live (`publish_window(account, when)`): window 0 is the stored period
-  `[periodStart, periodEnd)`; later windows are calendar months from `periodEnd` (as
-  Stripe renews). Free has no period end (its credits are one-time) but a monthly
+  `[periodStart, periodEnd)`; later windows renew monthly from `periodEnd` on the
+  subscription's anchor day, clamped to short months, as Stripe renews (anchor 31:
+  Feb 28, Mar 31, Apr 30; the annual roll follows the same days). Free has no period end (its credits are one-time) but a monthly
   publishing allowance: months run from `periodStart` and its included publishes reset
   once per month (`_roll_publish_window`, claim counter `publish_rolls`). The current
   period's room is the remaining publishes minus its holds; a later period's room is
@@ -275,7 +276,14 @@ BYO spend counts against neither.
   belongs to — a Facebook post handed to Facebook's scheduler a month early, or one
   going out before the renewal webhook reset the balance — uses its hold in its own
   period (`consume_hold`: it stays counted there) instead of drawing this period's
-  balance; cancelling it before it goes live gives it back there.
+  balance; cancelling it before it goes live gives it back there. That needs the hold
+  to be under the key of the window its go-live time falls in now
+  (`hold_is_later(..., when=)`); otherwise the post draws the live balance. When the
+  period's dates change other than by a plain renewal (an upgrade from Free, an
+  admin `change_plan`, a renewal off the old scheme), `start_period` / `change_plan`
+  re-key every queued post's hold, and a Facebook post's window-counted publish, to
+  the window it now falls in (`rekey_holds`). `switch_plan` changes only the plan and
+  keeps the period record (dates, `paidThrough`, `publishWindow`).
 - The scheduler records each publish against the post's own account and refunds
   rejected posts.
 - **Opt-in overage (`adpilot/billing_overage.py`).** When `reserve` (credits) or
@@ -287,8 +295,11 @@ BYO spend counts against neither.
   `commit` refunds unused overage first, then records what was used; `release` gives
   it all back. Used overage adds to `ovSpendE4` / `ovCredits` / `ovPublishes` and writes
   ONE ledger entry (`kind="overage"`, `units`, `priceE4`, `amountE4`), which queues the
-  Stripe report job. `refund_publish` refunds a publish's overage entry (and cancels
-  its meter event if already reported). `hold_publishes` lets the current period's
+  Stripe report job. A Facebook-scheduled post's entry carries its go-live time
+  (`liveAt`) and is reported only after it (plus the settle delay), so cancelling it
+  before then bills nothing. `refund_publish` refunds a publish's overage entry; one
+  already reported is cancelled with a meter event adjustment within 23 h of the
+  report, later by a customer balance credit of its amount. `hold_publishes` lets the current period's
   posts hold up to the publishes the remaining cap pays for; the go-live draw is
   still the hard cap. BYO work never uses overage. `start_period` resets the counters.
 - `POST /brands` enforces the brand limit.
@@ -521,8 +532,10 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   `approval_env` / `approval_note` (`base.NetworkConnector`). Until that env flag is
   `1`, `availability()` is `approval_required`: `describe()` carries `availability` and
   `availability_note`, `GET /connect/{network}/start` answers 400 with the note, and
-  `publish` returns `ok=False` (`code: approval_required`) without a network call. The
-  Settings panel shows the note instead of a Connect button.
+  `publish` returns `ok=False` (`code: approval_required`) without a network call
+  (`publishers.publish_post` returns it before the token refresh, and the target
+  routes answer 409 before any refresh or listing). The Settings panel shows the note
+  instead of a Connect button; an existing connection keeps only Disconnect.
 - **Reddit** (`networks/reddit.py`): OAuth with `duration=permanent` (HTTP Basic
   client auth, refresh token), scopes `identity submit read`, every call carries the
   `User-Agent` Reddit requires (`REDDIT_USER_AGENT`, via `Http(default_headers=...)`,
