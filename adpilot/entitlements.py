@@ -940,11 +940,35 @@ def _as_utc(when) -> Optional[datetime]:
     return d.astimezone(timezone.utc) if d else None
 
 
+def _anchor_day(start: Optional[datetime], end: datetime) -> int:
+    """The day of month the subscription renews on, from one stored period. Stripe
+    keeps the anchor day and clamps it to short months (anchor 31: Jan 31 -> Feb 28 ->
+    Mar 31), so a period ending on a month's last day, earlier in the month than it
+    started, still renews on its start day; otherwise the end's day is the anchor."""
+    import calendar
+
+    last = calendar.monthrange(end.year, end.month)[1]
+    if start is not None and start.day > end.day and end.day == last:
+        return start.day
+    return end.day
+
+
+def _month_step(base: datetime, n: int, day: int) -> datetime:
+    """``base`` moved ``n`` calendar months, on ``day`` clamped to that month's length
+    (the time of day kept): the renewal boundaries of an anchored subscription."""
+    import calendar
+
+    m = base.month - 1 + n
+    y, m = base.year + m // 12, m % 12 + 1
+    return base.replace(year=y, month=m, day=min(day, calendar.monthrange(y, m)[1]))
+
+
 def _bounds(per: dict, t: datetime) -> tuple:
     """(start, end) of the billing window containing ``t``. Window 0 is the stored
-    period [periodStart, periodEnd); later windows are calendar months from periodEnd
-    (as Stripe renews). A plan without a period end (Free: one-time credits) has
-    monthly publishing windows from periodStart."""
+    period [periodStart, periodEnd); later windows renew monthly on the subscription's
+    anchor day from periodEnd (as Stripe renews: anchor 31 gives Feb 28, Mar 31,
+    Apr 30, never a drifting Mar 28). A plan without a period end (Free: one-time
+    credits) has monthly publishing windows from periodStart."""
     start = _parse_iso(per.get("periodStart")) or t
     end = _parse_iso(per.get("periodEnd"))
     if end is None:
@@ -954,10 +978,11 @@ def _bounds(per: dict, t: datetime) -> tuple:
         return add_months(start, k), add_months(start, k + 1)
     if t < end:
         return start, end
+    day = _anchor_day(_parse_iso(per.get("periodStart")), end)
     j = 1
-    while add_months(end, j) <= t and j < 1200:
+    while _month_step(end, j, day) <= t and j < 1200:
         j += 1
-    return add_months(end, j - 1), add_months(end, j)
+    return _month_step(end, j - 1, day), _month_step(end, j, day)
 
 
 def _current_bounds(per: dict, now: datetime) -> tuple:
@@ -1019,11 +1044,16 @@ def _window_cap(aid: str, w: dict, p: dict) -> int:
     return int(c.get("publishesIncludedRemaining", 0)) + int(c.get("publishesPurchasedRemaining", 0))
 
 
-def hold_is_later(account_id: Optional[str], hold: Optional[dict]) -> bool:
+def hold_is_later(account_id: Optional[str], hold: Optional[dict], *, when=None) -> bool:
     """True when the hold belongs to a billing window after the one the live balance
     is for (a Facebook post handed over a month early, or a post going live before
     the renewal has reset the balance): such a post uses its hold in its own window
-    (``consume_hold``) instead of this period's balance."""
+    (``consume_hold``) instead of this period's balance.
+
+    ``when``: the post's go-live time. The hold then also has to be under the key of
+    the window that time falls in now: a hold left under a key no window has any more
+    (the period's dates changed and it was not moved, :func:`rekey_holds`) is never
+    "later" — the post draws this period's balance instead of going out for free."""
     if not isinstance(hold, dict):
         return False
     w = _key_epoch(hold.get("w"))
@@ -1031,8 +1061,46 @@ def hold_is_later(account_id: Optional[str], hold: Optional[dict]) -> bool:
         return False
     aid = _norm(account_id)
     per = _ensure(aid)
-    cs, _ce = _current_bounds(per, datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    if when is not None:
+        win = _window_of(per, when, now)
+        return bool(win["later"]) and win["key"] == str(hold.get("w"))
+    cs, _ce = _current_bounds(per, now)
     return w > (_key_epoch(_key_for(per, cs)) or int(cs.timestamp()))
+
+
+def move_hold(account_id: Optional[str], old_key: Optional[str], new_key: Optional[str]) -> bool:
+    """Move one held (or window-counted) publish from window ``old_key`` to ``new_key``
+    without a room check (the post was accepted already). The new window is counted
+    first: a failure in between leaves less room, never more."""
+    if not old_key or not new_key or old_key == new_key:
+        return False
+    aid = _norm(account_id)
+    s = _store()
+    try:
+        s.add_counter(HOLDS, str(new_key), "held", 1, aid)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    try:
+        s.add_counter(HOLDS, str(old_key), "held", -1, aid)
+    except Exception as e:                       # kept in the old window too: less room, never more
+        _log.error("publish hold move failed for %s: %s", aid, type(e).__name__)
+    return True
+
+
+def rekey_holds(account_id: Optional[str]) -> int:
+    """After the billing period's dates changed (a new period that is not the plain
+    renewal, an upgrade from Free, an admin plan change), move every post's publish
+    hold to the window its go-live time falls in under the new dates. Returns how
+    many moved. Never raises: a hold it cannot move stays where it is, and the post
+    then draws its window's balance when it goes live (:func:`hold_is_later`)."""
+    try:
+        from .publish import scheduler
+
+        return scheduler.rekey_holds(_norm(account_id))
+    except Exception as e:
+        _log.error("publish holds could not be re-keyed for %s: %s", account_id, type(e).__name__)
+        return 0
 
 
 def consume_hold(account_id: Optional[str], post_id: str, hold: dict) -> dict:
@@ -1269,6 +1337,7 @@ def start_period(account_id: Optional[str], plan_name: str, period_end, *, perio
     per = s.put_record(BAL, PERIOD_RID, rec, aid)
     _ledger(aid, "grant_plan", "credits", max(0, p["credits"]), ref=ref, actor=actor,
             note=f"period on {pkey}", rid=_idem_rid("g", ref) if ref else None)
+    rekey_holds(aid)            # the windows may have new dates: queued posts follow them
     return per
 
 
@@ -1291,6 +1360,7 @@ def change_plan(account_id: Optional[str], plan_name: str, *, actor: str = "admi
         s.set_counter(BAL, BAL_RID, "byoRemaining", 0, aid)
         per = s.put_record(BAL, PERIOD_RID, {"plan": pkey, "periodStart": _now_iso(), "periodEnd": None}, aid)
         _ledger(aid, "plan_change", "credits", 0, actor=actor, note=f"moved to {pkey}")
+        rekey_holds(aid)
         return per
     return start_period(aid, pkey, None, actor=actor)
 
@@ -1392,9 +1462,11 @@ def switch_plan(account_id: Optional[str], plan_name: str, *, ref: str = "", act
             s.set_counter(BAL, BAL_RID, fld, max(0, int(c.get(fld, 0) or 0) + d), aid)
             deltas[fld] = d
     per = s.get_record(BAL, PERIOD_RID, aid) or {}
-    keep = {k: per[k] for k in ("paidThrough",) if per.get(k)}
-    per = s.put_record(BAL, PERIOD_RID, {"plan": new_key, "periodStart": per.get("periodStart"),
-                                          "periodEnd": per.get("periodEnd"), **keep}, aid)
+    # only the plan changes: the dates, paidThrough and publishWindow (the key the
+    # current period's posts are held under) all stay
+    per = s.put_record(BAL, PERIOD_RID, {**{k: v for k, v in per.items() if k not in ("id", "accountId",
+                                                                                       "updatedAt")},
+                                          "plan": new_key}, aid)
     _ledger(aid, "plan_switch", "credits", deltas.get("includedRemaining", 0), ref=ref, actor=actor,
             note=f"{old_key} -> {new_key} mid-period", rid=rid)
     return per
@@ -1462,10 +1534,10 @@ def _roll_if_due(aid: str, per: dict) -> dict:
         return per
     if canonical_plan(per.get("plan")) != plan_of(aid):
         return per                         # the plan changed outside this period record
-    anchor, k = start, 1
-    while add_months(anchor, k) <= now and k < 36:
-        k += 1
-    w_start, w_end = add_months(anchor, k - 1), min(add_months(anchor, k), paid)
+    # the window containing now, on the subscription's anchor day (as _bounds): a roll
+    # from Feb 28 on a Jan 31 anchor ends Mar 31, not a drifting Mar 28
+    w_start, w_end = _bounds(per, now)
+    w_end = min(w_end, paid)
     try:
         return start_period(aid, per.get("plan") or "free", w_end, period_start=w_start,
                             ref=f"roll:{aid}:{_now_iso(w_start)}", actor="annual", paid_through=paid)

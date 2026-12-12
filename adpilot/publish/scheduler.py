@@ -321,6 +321,64 @@ def committed_by_window(account_id: Optional[str] = None) -> dict:
     return out
 
 
+def rekey_holds(account_id: Optional[str] = None) -> int:
+    """Move each post's publish hold to the billing window its go-live time falls in
+    now (``entitlements.rekey_holds`` calls this after the period's dates changed).
+
+    Queued and held posts move their ``pub_hold``; a post already handed to Facebook
+    (or live) whose publish was counted in a later window (``publish_taken.hold``)
+    moves too, unless it goes live before the current window (an old period's post
+    stays counted where it was). The hold keeps its token, so a cancel racing this
+    still gives it back once. Returns how many moved."""
+    from .. import entitlements as _ent
+
+    acct = _scope(account_id)
+    rows: list = []
+    for st in HOLDING + DONE:
+        try:
+            rows += _store().list_records(COLLECTION, acct, where={"status": st}, limit=1000)
+        except Exception as e:
+            _log.warning("rekey: posts in %s could not be listed: %s", st, type(e).__name__)
+    cands = []
+    for r in rows:
+        if r.get("status") in HOLDING:
+            hold, field = r.get("pub_hold"), "pub_hold"
+        else:
+            taken = r.get("publish_taken")
+            hold, field = (taken.get("hold") if isinstance(taken, dict) else None), "publish_taken"
+        if isinstance(hold, dict) and hold.get("w") and _parse(r.get("scheduled_for")) is not None:
+            cands.append((r, field, hold))
+    if not cands:
+        return 0
+    cur_start = _ent.publish_window(acct)["start"]
+    wins = _ent.publish_windows(acct, [r.get("scheduled_for") for r, _f, _h in cands])
+    moved = 0
+    for (r, field, hold), w in zip(cands, wins):
+        if w["key"] == hold["w"]:
+            continue
+        if field == "publish_taken" and _parse(r.get("scheduled_for")) < cur_start:
+            continue
+        new_hold = {**hold, "w": w["key"]}
+        val = new_hold if field == "pub_hold" else {**r["publish_taken"], "hold": new_hold}
+        try:
+            _ent.move_hold(acct, hold["w"], w["key"])
+        except Exception as e:
+            _log.warning("rekey: hold of post %s not moved: %s", r.get("id"), type(e).__name__)
+            continue
+        try:
+            clean = {k: v for k, v in r.items() if k not in ("id", "accountId", "updatedAt")}
+            _store().put_record(COLLECTION, str(r["id"]), {**clean, field: val}, _owner(r))
+        except Exception as e:                    # put it back where the post says it is
+            _log.warning("rekey: post %s not updated: %s", r.get("id"), type(e).__name__)
+            try:
+                _ent.move_hold(acct, w["key"], hold["w"])
+            except Exception:
+                pass
+            continue
+        moved += 1
+    return moved
+
+
 def post_id_for(account_id: str, idempotency_key: str, destination: str) -> str:
     """A deterministic id: the same request key + destination yields the same post."""
     h = hashlib.sha256(f"{account_id}|{idempotency_key}|{destination}".encode()).hexdigest()
@@ -507,7 +565,7 @@ def process_post(rec: dict, publisher: Optional[Callable[[dict], dict]] = None, 
     in_window = False
     try:
         _ent.require_active(acct)
-        if hold and _ent.hold_is_later(acct, hold):
+        if hold and _ent.hold_is_later(acct, hold, when=cur.get("scheduled_for")):
             # due in a later billing period (handed to Facebook early, or the renewal
             # has not reset the balance yet): it counts there, not against this period
             taken, in_window = _ent.consume_hold(acct, pid, hold), True
