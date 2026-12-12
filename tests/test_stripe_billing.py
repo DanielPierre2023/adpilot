@@ -868,3 +868,72 @@ def test_billing_writes_take_a_store_level_lock(monkeypatch, tmp_path):
     assert ei.value.status_code == 503 and sb.billing_record(aid).get("note") == "first"
     get_store().add_counter(sb.BILLING_LOCKS, rid, "held", -1, aid)               # the other worker is done
     assert sb._save_billing(aid, note="third")["note"] == "third"
+
+
+# --------------------------------------------------------------------------- #
+# shared Stripe account: other products' events
+# --------------------------------------------------------------------------- #
+def test_other_products_events_in_a_shared_account_are_ignored(monkeypatch, tmp_path):
+    """The live Stripe account also bills other products (their own customers,
+    prices and metadata). The AdPilot webhook receives their events too: each must
+    answer 200 "ignored" (a 500 would make Stripe retry for days and then disable the
+    endpoint), change no AdPilot account and make no Stripe write call."""
+    fake, _admin, cust, aid = _customer(monkeypatch, tmp_path)
+    _link(aid, "cus_adpilot")
+    from adpilot import accounts, entitlements
+
+    before = entitlements.snapshot(aid)
+    cus = "cus_other_product"
+    # what another product's integration typically puts on its objects
+    meta = {"user_id": "5b0c2f1e-8a1d-4c3e-9b7a-0d6f4e2a1c99", "plan": "pro"}
+    ref = "5b0c2f1e-8a1d-4c3e-9b7a-0d6f4e2a1c99"
+    sub = {"id": "sub_other", "object": "subscription", "customer": cus, "status": "active",
+           "metadata": meta, "cancel_at_period_end": False, "trial_end": None,
+           "items": {"object": "list", "data": [{
+               "id": "si_other", "quantity": 1,
+               "current_period_start": 1_800_000_000, "current_period_end": 1_802_678_400,
+               "price": {"id": "price_other_crm", "lookup_key": "crm_pro_monthly", "unit_amount": 4900,
+                         "currency": "eur", "recurring": {"interval": "month"}}}]}}
+    inv = {"id": "in_other", "object": "invoice", "customer": cus, "status": "paid", "metadata": meta,
+           "billing_reason": "subscription_cycle", "amount_paid": 4900, "currency": "eur",
+           "parent": {"type": "subscription_details",
+                      "subscription_details": {"subscription": "sub_other", "metadata": meta}},
+           "lines": {"object": "list", "data": [{"amount": 4900, "pricing": {
+               "price_details": {"price": "price_other_crm"}}}]}}
+    ch = {"id": "ch_other", "object": "charge", "customer": cus, "metadata": meta,
+          "amount": 4900, "amount_refunded": 4900, "payment_intent": "pi_other"}
+    events = [
+        ("checkout.session.completed",
+         {"id": "cs_other", "object": "checkout.session", "mode": "subscription", "customer": cus,
+          "client_reference_id": ref, "payment_status": "paid", "subscription": "sub_other", "metadata": meta}),
+        ("checkout.session.completed",
+         {"id": "cs_other_pay", "object": "checkout.session", "mode": "payment", "customer": cus,
+          "client_reference_id": ref, "payment_status": "paid", "metadata": meta}),
+        ("checkout.session.async_payment_succeeded",
+         {"id": "cs_other_async", "object": "checkout.session", "mode": "payment", "customer": cus,
+          "payment_status": "paid", "metadata": meta}),
+        ("customer.subscription.created", sub),
+        ("customer.subscription.updated", sub),
+        ("customer.subscription.deleted", {**sub, "status": "canceled"}),
+        ("customer.subscription.paused", {**sub, "status": "paused"}),
+        ("customer.subscription.resumed", sub),
+        ("customer.subscription.trial_will_end", {**sub, "status": "trialing", "trial_end": 1_800_500_000}),
+        ("invoice.paid", inv),
+        ("invoice.payment_failed", {**inv, "status": "open", "amount_paid": 0}),
+        ("charge.refunded", ch),
+        ("charge.dispute.created",
+         {"id": "dp_other", "object": "dispute", "charge": "ch_other", "payment_intent": "pi_other",
+          "amount": 4900, "metadata": {}}),
+    ]
+    from adpilot.payments import stripe_billing as sb
+
+    assert {t for t, _ in events} == set(sb.WEBHOOK_EVENTS)    # every subscribed type is covered
+    for etype, obj in events:
+        r = _post(cust, _event(etype, obj))
+        assert r.status_code == 200, (etype, r.status_code, r.text)
+        assert r.json()["status"] == "ignored", (etype, r.json())
+    assert sb.account_for_customer(cus) is None
+    assert entitlements.snapshot(aid) == before
+    assert not accounts.get_tenant(aid).get("adminHold")
+    writes = {"customers.create", "checkout.create", "checkout.expire", "portal.create", "subscriptions.cancel"}
+    assert not [c for c in fake.calls if c[0] in writes or "refund" in c[0]]

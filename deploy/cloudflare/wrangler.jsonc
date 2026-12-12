@@ -40,7 +40,11 @@
     // name conflicts with a var: delete such a Secret before deploying. Change both lines
     // (and the Stripe webhook and network redirect URIs) when a custom domain is added.
     "ADPILOT_PUBLIC_ORIGIN": "https://adpilot.daniel-dobos.workers.dev",
-    "ADPILOT_ALLOWED_ORIGINS": "https://adpilot.daniel-dobos.workers.dev"
+    "ADPILOT_ALLOWED_ORIGINS": "https://adpilot.daniel-dobos.workers.dev",
+    // The AdPilot customer-portal configuration in the live Stripe account (not a secret).
+    // The account is shared with other products, so AdPilot uses its own non-default
+    // configuration: only the AdPilot plans, AdPilot terms/privacy links, return to /app.
+    "STRIPE_PORTAL_CONFIGURATION": "bpc_1UlqhSG0WrhMtD2EeiPOIfZs"
   },
   // Scheduler: every minute the Worker's scheduled() handler POSTs the container's
   // /publish/run-due and /jobs/run; once a day (03:17 UTC) /ops/maintenance/run
