@@ -6,6 +6,7 @@ isolation of the setting. Stripe is a recording fake; sockets are disabled."""
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -59,6 +60,9 @@ class FakeStripe:
             invoices=SimpleNamespace(list=rec("invoices.list", lambda p: {"data": []})),
             subscription_items=SimpleNamespace(create=rec("subscription_items.create", _si)),
             subscriptions=SimpleNamespace(migrate=rec("subscriptions.migrate", lambda sid, p: {"id": sid})),
+            customers=SimpleNamespace(balance_transactions=SimpleNamespace(
+                create=rec("customers.balance_transactions.create",
+                           lambda cid, p: {"id": "cbtxn_1", "customer": cid, **p}))),
             billing=SimpleNamespace(
                 meter_events=SimpleNamespace(create=rec("meter_events.create", _meter_event)),
                 meter_event_adjustments=SimpleNamespace(create=rec("meter_event_adjustments.create",
@@ -509,3 +513,70 @@ def test_plans_catalogue_shows_overage_prices(monkeypatch, tmp_path):
     ov = TestClient(app).get("/plans").json()["overage"]
     assert ov == {"available": True, "credit_price_eur": 0.5, "publish_price_eur": 2.0,
                   "cap_min_eur": 10, "cap_max_eur": 1000}
+
+
+def test_a_facebook_post_handed_over_early_is_billed_only_once_live(monkeypatch, tmp_path):
+    """Regression: a Facebook-scheduled post took its overage publish at the handoff
+    and reported it to Stripe 15 minutes later, days before it went live; cancelling
+    it then could only rely on a meter event cancel, which Stripe refuses after 24 h."""
+    fake, admin, owner, aid = _setup(monkeypatch, tmp_path)
+    from adpilot import billing_overage as bo, entitlements as e
+
+    assert owner.put("/billing/overage", json={"enabled": True, "cap_eur": 10}).status_code == 200
+    _drain(e, aid)
+    now = time.time()
+    live = datetime.fromtimestamp(now + 5 * 86400, timezone.utc).replace(microsecond=0)
+    taken = e.record_publish(aid, 1, ref="post:fb1:1", live_at=live.isoformat())
+    assert taken["overage"]["units"] == 1
+    _run_jobs(monkeypatch, now + bo.PUBLISH_SETTLE_S + 60)
+    _run_jobs(monkeypatch, now + 2 * 86400)
+    assert not fake.named("meter_events.create")              # not live yet: nothing billed
+    # cancelled on day 3, before it went live: nothing is ever billed or adjusted
+    e.refund_publish(aid, taken, ref="post:fb1:cancel")
+    for at in (now + 3 * 86400, now + 6 * 86400, now + 7 * 86400):
+        _run_jobs(monkeypatch, at)
+    assert not fake.named("meter_events.create")
+    assert not fake.named("meter_event_adjustments.create")
+    assert not fake.named("customers.balance_transactions.create")
+    # another one that does go live is reported after it, with its go-live time
+    from adpilot import jobs
+
+    monkeypatch.setattr(jobs, "_now", time.time)              # back to the real clock
+    t2 = e.record_publish(aid, 1, ref="post:fb2:1", live_at=live.isoformat())
+    _run_jobs(monkeypatch, now + 4 * 86400)
+    assert not fake.named("meter_events.create")
+    _run_jobs(monkeypatch, now + 5 * 86400 + bo.PUBLISH_SETTLE_S + 60)
+    ev = fake.named("meter_events.create")
+    assert len(ev) == 1 and ev[0][2]["timestamp"] == int(live.timestamp())
+    assert t2["overageEntry"]
+
+
+def test_a_refund_after_the_cancel_window_credits_the_customer(monkeypatch, tmp_path):
+    """A reported entry refunded more than a day after the report cannot be cancelled
+    in Stripe any more: the customer's balance is credited its amount instead."""
+    fake, admin, owner, aid = _setup(monkeypatch, tmp_path)
+    from adpilot import billing_overage as bo, entitlements as e
+
+    assert owner.put("/billing/overage", json={"enabled": True, "cap_eur": 10}).status_code == 200
+    _drain(e, aid)
+    now = time.time()
+    taken = e.record_publish(aid, 1, ref="post:p9:1")
+    _run_jobs(monkeypatch, now + bo.PUBLISH_SETTLE_S + 5)
+    assert len(fake.named("meter_events.create")) == 1
+    e.refund_publish(aid, taken, ref="post:p9:cancel")
+    _run_jobs(monkeypatch, now + bo.PUBLISH_SETTLE_S + 25 * 3600)
+    assert not fake.named("meter_event_adjustments.create")
+    cr = fake.named("customers.balance_transactions.create")
+    assert len(cr) == 1
+    args, params, opts = cr[0][1], cr[0][2], cr[0][3]
+    assert args == (f"cus_{aid[:8]}",) and params["amount"] == -200 and params["currency"] == "eur"
+    assert opts["idempotency_key"].startswith("credit-")
+    rec = e._store().get_record(e.LEDGER, taken["overageEntry"], aid)
+    assert rec["creditedAt"] and rec["creditId"] == "cbtxn_1"
+    # a re-run never credits twice
+    from adpilot import jobs
+
+    ctx = jobs.JobContext(id="z", kind=bo.JOB_CANCEL, account_id=aid, payload={"ledger": taken["overageEntry"]},
+                          attempt=1)
+    assert bo._cancel_job(ctx)["skipped"] == "already undone"
+    assert len(fake.named("customers.balance_transactions.create")) == 1

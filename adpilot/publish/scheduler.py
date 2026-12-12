@@ -570,7 +570,7 @@ def process_post(rec: dict, publisher: Optional[Callable[[dict], dict]] = None, 
             # has not reset the balance yet): it counts there, not against this period
             taken, in_window = _ent.consume_hold(acct, pid, hold), True
         else:
-            taken = _ent.record_publish(acct, 1, ref=ref)
+            taken = _ent.record_publish(acct, 1, ref=ref, live_at=cur.get("scheduled_for") if native else None)
     except _ent.QuotaExceeded as e:
         return _finish(cur, status="failed", error=e.detail, error_kind="quota",
                        result={"ok": False, "error": e.detail, "code": e.code})

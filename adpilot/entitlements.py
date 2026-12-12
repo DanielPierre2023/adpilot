@@ -396,9 +396,11 @@ def _ov_give_back(aid: str, ov: Optional[dict], units: Optional[int] = None) -> 
 
 
 def _ov_record_use(aid: str, ov: dict, units: int, *, rid: str, ref: str = "", reservation: str = "",
-                   settle_s: float = 0.0) -> Optional[str]:
+                   settle_s: float = 0.0, live_at: Optional[str] = None) -> Optional[str]:
     """Bill ``units`` of overage that were really used: period counters, ONE ledger
-    entry (the unit of Stripe reporting) and its report job. Returns the entry id."""
+    entry (the unit of Stripe reporting) and its report job. Returns the entry id.
+    ``live_at``: when the use really happens (a post handed to Facebook's scheduler
+    goes live later); it is reported then, ``settle_s`` after it."""
     units = int(units)
     if not ov or units <= 0:
         return None
@@ -415,7 +417,7 @@ def _ov_record_use(aid: str, ov: dict, units: int, *, rid: str, ref: str = "", r
     _ledger(aid, "overage", meter, -units, ref=ref, reservation=reservation, rid=rid,
             note=f"{units} {meter} beyond the allowance",
             extra={"units": units, "priceE4": price, "amountE4": units * price, "refunded": False,
-                   "reportedAt": None})
+                   "reportedAt": None, **({"liveAt": live_at} if live_at else {})})
     bo.queue_report(aid, rid, delay_s=settle_s)
     return rid
 
@@ -852,8 +854,13 @@ def publish_room(account_id: Optional[str], *, committed: int = 0) -> Optional[i
     return max(0, left - max(0, int(committed or 0)))
 
 
-def record_publish(account_id: Optional[str], n: int = 1, *, ref: str = "") -> dict:
-    """Atomically consume ``n`` publishes (included first). Raises QuotaExceeded."""
+def record_publish(account_id: Optional[str], n: int = 1, *, ref: str = "", live_at=None) -> dict:
+    """Atomically consume ``n`` publishes (included first). Raises QuotaExceeded.
+
+    ``live_at``: when the post goes live (a Facebook-scheduled post is handed over
+    days early). A publish billed as overage is reported to Stripe only once that time
+    has passed (plus :data:`billing_overage.PUBLISH_SETTLE_S`), so cancelling the post
+    before it goes live never bills it."""
     aid = _norm(account_id)
     p = plan(plan_of(aid))
     s = _store()
@@ -875,7 +882,11 @@ def record_publish(account_id: Optional[str], n: int = 1, *, ref: str = "") -> d
 
             lid = "o" + secrets.token_hex(15)
             taken = {"overage": ov, "overageEntry": lid}
-            _ov_record_use(aid, ov, n, rid=lid, ref=ref, settle_s=bo.PUBLISH_SETTLE_S)
+            now = datetime.now(timezone.utc)
+            live = _as_utc(live_at)
+            ahead = max(0.0, (live - now).total_seconds()) if live else 0.0
+            _ov_record_use(aid, ov, n, rid=lid, ref=ref, settle_s=bo.PUBLISH_SETTLE_S + ahead,
+                           live_at=_now_iso(live) if live and ahead else None)
         except Exception as e:
             raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
     try:

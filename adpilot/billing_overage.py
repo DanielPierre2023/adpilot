@@ -41,8 +41,14 @@ account and the ledger entry, and the same value is the request's idempotency ke
 so a retry never bills twice; the ledger entry is marked ``reportedAt`` once Stripe
 accepted it. A Stripe outage only delays the job (retried with backoff), never a
 publish or a generation. A publish's report waits :data:`PUBLISH_SETTLE_S` so a
-post that fails right after taking its publish is refunded (and skipped) first; a
-reported publish that is refunded later is cancelled with a meter event adjustment.
+post that fails right after taking its publish is refunded (and skipped) first. A
+post handed to Facebook's scheduler takes its publish at the handoff, days before it
+goes live: its report waits until it is live (``liveAt``) plus the settle delay, so
+cancelling it before then never bills it. A reported entry that is refunded later is
+cancelled with a meter event adjustment while Stripe still accepts one
+(:data:`CANCEL_WINDOW_S` after the report); past that, the customer's Stripe balance
+is credited the entry's amount instead (``customers.balance_transactions``), so the
+next invoice does not charge it.
 
 When overage is turned on, the metered Prices are added to the account's plan
 subscription (an annual subscription is moved to Stripe's flexible billing mode
@@ -68,6 +74,7 @@ MAX_UNIT_PRICE_EUR = 100.0       # a guard against a typo in the environment
 PUBLISH_SETTLE_S = 15 * 60       # > the scheduler's 10-minute publishing lease
 REPORT_ATTEMPTS = 10             # 30 s .. 1 h backoff: about 8 hours of retries
 MAX_EVENT_AGE_S = 34 * 86400     # Stripe accepts meter events up to 35 days old
+CANCEL_WINDOW_S = 23 * 3600      # Stripe cancels a meter event only within 24 h of receiving it
 
 SETTINGS_COLL, SETTINGS_RID = "entitlements", "overage"
 JOB_REPORT = "billing.overage_report"
@@ -362,8 +369,11 @@ def _report_job(ctx: jobs.JobContext) -> dict:
     cid = sb.billing_record(aid).get("customerId")
     if not cid:
         raise jobs.PermanentError("the account has no Stripe customer")
-    ts = _epoch(rec.get("ts")) or int(datetime.now(timezone.utc).timestamp())
-    now = int(datetime.now(timezone.utc).timestamp())
+    now = int(jobs._now())
+    live = _epoch(rec.get("liveAt")) if rec.get("liveAt") else None
+    if live is not None and live > now:
+        raise jobs.Reschedule(live - now + 60, "the post is not live yet")   # never bill it early
+    ts = live or _epoch(rec.get("ts")) or now
     if now - ts > MAX_EVENT_AGE_S:
         _log.error("overage entry %s is too old for Stripe meter events; report it by hand", lid)
         raise jobs.PermanentError("the usage is older than Stripe accepts")
@@ -383,8 +393,8 @@ def _report_job(ctx: jobs.JobContext) -> dict:
              options={"idempotency_key": ident})
     latest = _ledger_rec(aid, lid) or rec
     _store().put_record(ent.LEDGER, lid, {**{k: v for k, v in latest.items() if k not in ("id", "accountId")},
-                                          "reportedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                                          "identifier": ident}, aid)
+                                          "reportedAt": datetime.fromtimestamp(now, timezone.utc)
+                                          .isoformat(timespec="seconds"), "identifier": ident}, aid)
     if latest.get("refunded"):              # refunded while the report was in flight
         queue_cancel(aid, lid)
     return {"reported": units, "meter": rec["meter"], "identifier": ident}
@@ -392,18 +402,49 @@ def _report_job(ctx: jobs.JobContext) -> dict:
 
 @jobs.register(JOB_CANCEL)
 def _cancel_job(ctx: jobs.JobContext) -> dict:
+    """Undo a reported overage entry that was refunded: cancel its meter event while
+    Stripe still accepts that, else credit the customer's balance by its amount."""
+    from . import entitlements as ent
+
     sb = _stripe()
     aid = _norm(ctx.account_id)
     lid = str((ctx.payload or {}).get("ledger") or "")
     rec = _ledger_rec(aid, lid) if lid else None
     if not rec or not rec.get("reportedAt") or rec.get("meter") not in METERS:
         return {"skipped": "nothing reported"}
+    if rec.get("cancelledAt") or rec.get("creditedAt"):
+        return {"skipped": "already undone"}
     ident = rec.get("identifier") or event_identifier(aid, lid)
-    sb._call(sb._client().v1.billing.meter_event_adjustments.create,
-             params={"event_name": METERS[rec["meter"]]["event_name"], "type": "cancel",
-                     "cancel": {"identifier": ident}},
-             options={"idempotency_key": "cancel-" + ident})
-    return {"cancelled": ident}
+    now = int(jobs._now())
+    reported = _epoch(rec.get("reportedAt")) or now
+    if now - reported < CANCEL_WINDOW_S:
+        sb._call(sb._client().v1.billing.meter_event_adjustments.create,
+                 params={"event_name": METERS[rec["meter"]]["event_name"], "type": "cancel",
+                         "cancel": {"identifier": ident}},
+                 options={"idempotency_key": "cancel-" + ident})
+        out, mark = {"cancelled": ident}, {"cancelledAt": datetime.fromtimestamp(now, timezone.utc)
+                                           .isoformat(timespec="seconds")}
+    else:
+        # too late to cancel the event: it will be invoiced, so credit the same amount
+        cents = int(round(int(rec.get("amountE4") or 0) / (E4 / 100)))
+        if cents <= 0:
+            return {"skipped": "nothing to credit"}
+        cid = sb.billing_record(aid).get("customerId")
+        if not cid:
+            raise jobs.PermanentError("the account has no Stripe customer")
+        tx = sb._call(sb._client().v1.customers.balance_transactions.create, cid,
+                      params={"amount": -cents, "currency": "eur",
+                              "description": f"Refund: {int(rec.get('units') or 0)} overage "
+                                             f"{rec['meter']} that did not go live",
+                              "metadata": {"adpilot_ledger": lid}},
+                      options={"idempotency_key": "credit-" + ident})
+        out = {"credited": cents, "identifier": ident}
+        mark = {"creditedAt": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"),
+                "creditId": str((tx or {}).get("id") or "")}
+    latest = _ledger_rec(aid, lid) or rec
+    _store().put_record(ent.LEDGER, lid, {**{k: v for k, v in latest.items() if k not in ("id", "accountId")},
+                                          **mark}, aid)
+    return out
 
 
 # --------------------------------------------------------------------------- #

@@ -767,6 +767,14 @@ def publish_post_get(pid: str, _r=Depends(require_role("viewer")), user=Depends(
     return _post_view(p)
 
 
+def _went_live(p: dict) -> bool:
+    """A post handed to Facebook's scheduler whose scheduled time has passed."""
+    from datetime import datetime, timezone
+
+    when = _sched._parse(p.get("scheduled_for"))
+    return when is not None and when <= datetime.now(timezone.utc)
+
+
 def _cancel_remote(p: dict, aid: str, force: bool = False) -> dict:
     """Delete or unschedule the post on the network. Returns {remote_deleted, note}."""
     from ..publish import base, graph
@@ -789,7 +797,9 @@ def _cancel_remote(p: dict, aid: str, force: bool = False) -> dict:
         if force:
             return {"remote_deleted": False, "note": str(e)[:200]}
         raise _bad(502, f"the network refused to delete it: {str(e)[:200]}", "remote_delete_failed")
-    if p.get("status") == "scheduled_remote" and p.get("publish_taken"):
+    if p.get("status") == "scheduled_remote" and p.get("publish_taken") and not _went_live(p):
+        # given back only while Facebook had not published it yet: a post that went
+        # live at its time and is deleted afterwards was published, and stays counted
         from .. import entitlements as _ent
 
         try:

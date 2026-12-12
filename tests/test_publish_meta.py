@@ -884,6 +884,38 @@ def test_facebook_delete_not_confirmed_is_not_reported_as_deleted(env):
     assert c.get(f"/publish/posts/{pid}").status_code == 200
 
 
+def test_deleting_a_facebook_post_after_it_went_live_keeps_its_publish(env):
+    """Regression: a post handed to Facebook's scheduler stays ``scheduled_remote``
+    after Facebook publishes it; deleting it then gave its publish back although it
+    had gone live. Before its time it is still given back."""
+    from adpilot import entitlements
+    from adpilot.publish import scheduler
+
+    c, fake = env
+    _connect()
+    entitlements.change_plan("default", "creator")                          # a metered plan
+    left = lambda acct: entitlements.snapshot(acct)["publishes"]["remaining"]  # noqa: E731
+    pids = []
+    for i, rid in enumerate(("111_21", "111_22")):
+        fake.on("POST", "111/feed", {"id": rid})
+        when = (datetime.now(timezone.utc) + timedelta(hours=3 + i)).replace(microsecond=0)
+        post = c.post("/publish", json={"brand": "demo", "caption": f"Later {i}", "destinations": ["meta:111"],
+                                        "scheduled_for": when.isoformat()}).json()["posts"][0]
+        assert post["status"] == "scheduled_remote"
+        pids.append(post["id"])
+    rec = scheduler.get_post(pids[0])
+    acct = rec["accountId"]
+    scheduler.save_post({**rec, "scheduled_for": (datetime.now(timezone.utc) - timedelta(hours=1))
+                         .replace(microsecond=0).isoformat()})               # Facebook published it
+    before = left(acct)
+    fake.on("DELETE", "111_21", {"success": True})
+    assert c.delete(f"/publish/posts/{pids[0]}").status_code == 200
+    assert left(acct) == before                                              # it was published
+    fake.on("DELETE", "111_22", {"success": True})
+    assert c.delete(f"/publish/posts/{pids[1]}").status_code == 200
+    assert left(acct) == before + 1                                          # not live yet: given back
+
+
 def test_delete_of_a_scheduled_facebook_post_is_kept_when_facebook_keeps_it(env):
     """Regression: DELETE /publish/posts/{id} with ?force=true dropped a post handed to
     Facebook's scheduler although Facebook refused the delete, so it still went live
