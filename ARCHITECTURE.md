@@ -54,7 +54,8 @@ signed_request), the public-site legal pages `/privacy`, `/terms`, `/legal`, `/c
 `/accessibility`, `/withdraw`, `/report` (`routes_public.py`), the ops account steps `/auth/consent`,
 `/auth/invite/accept|preview`, `/auth/password/forgot|reset`, `/ops/maintenance/run`
 and `/ops/readyz` (cron secret), and for the agency track `/review`, `/review/api/`
-(review-link token), `/api/v1/` and `/mcp` (API key).
+(review-link token), `/api/v1/` and `/mcp` (API key), and the crawler files
+`/robots.txt` and `/sitemap.xml` (`routes_seo.py`; built from `public_site.PAGES`).
 
 **Mounted routers** (`ROUTERS`, in order): media, jobs, creatives, connect, publish,
 public, intel, video, static, billing, networks, render, studio, ops, intelligence (which also
@@ -1018,13 +1019,30 @@ language has its own crawlable URL:
 
 | Path | Page | Source |
 | --- | --- | --- |
-| `/` | landing | `landing.html` + `pricing_html` |
+| `/` | landing, all five languages | `landing.py` (strings, facts) + `landing.html` (template) + `pricing_html` |
 | `/docs`, `/help` | documentation, help center | `docs.html`, `help.html` |
 | `/legal` | legal notice (imprint) | rendered from `company.py` |
 | `/terms`, `/privacy` | terms, privacy policy | `terms.html`, `privacy.html` |
 | `/cookies`, `/accessibility` | cookie list, accessibility statement | stub (noindex) |
 | `/withdraw` | withdrawal function (CRD Art. 11a) | stub (noindex), names the email channel |
 | `/report` | notice of illegal content (DSA Art. 16) | stub (noindex), names the email channel |
+
+**Landing page.** `adpilot/landing.py` renders `landing.html`: `{{key}}` tokens are
+escaped strings from `landing.STRINGS` (EN/RO/EL/FR/DE, formatted with `facts()`, every
+number read from code: plans, credit weights, video bounds, networks, markets, approval
+link lifetimes, permissions, publish slots, hosting); `<!--L:name-->` blocks are the
+meta/OG tags, JSON-LD (Organization, SoftwareApplication offers, FAQPage), the pricing
+section, the network list (partner-gated networks labelled until approved), the FAQ and
+the language links. Pricing (`payments/pricing_html.py`) shows VAT-inclusive prices for
+`?country=` (EU-27) or the visitor's `X-Visitor-Country` (else CY), net with `?tax=excl`,
+annual with `?billing=year` — a GET form that works without JavaScript;
+`/static/landing-pricing.js` recomputes in place with the same arithmetic. Behaviour
+(`/static/landing.js`): phone menu sheet and the dismissible cookie notice. Images are
+WebP under `/static/landing/`; the OG image is `/static/landing/og.png`. Tests:
+`tests/test_landing_page.py`, `tests/test_landing_pricing.py`, `tests/test_seo_routes.py`.
+
+`/robots.txt` disallows the app surfaces; `/sitemap.xml` lists every non-stub page in
+each language of `PAGES` with `xhtml:link` alternates (needs `ADPILOT_PUBLIC_ORIGIN`).
 
 `?lang=en|ro|el|fr|de` selects the language; without it, the best `Accept-Language`
 match, else English. An invalid value is ignored (never reflected).
