@@ -140,13 +140,17 @@ def _num(n: int, lang: str) -> str:
 # --------------------------------------------------------------------------- #
 def plans_table(lang: str, country: str) -> str:
     from .. import entitlements as ent
+    from ..payments import pricing_html
 
     rows = []
     for key, p in ent.PLANS.items():
         if p.get("internal"):
             continue
         if p.get("custom"):
-            month = year = _ui(lang, "on_request")
+            # limits and price are set by contract (as on the pricing page), never copied
+            by = pricing_html.t(lang, "by_contract")
+            rows.append([p["name"], _ui(lang, "on_request"), _ui(lang, "on_request"), by, by, by, by, by])
+            continue
         else:
             month = _price(_cents(p["price_net_eur"]), lang, country)
             y = p.get("price_annual_month_eur")
@@ -301,7 +305,9 @@ def _block(b, lang: str, f: dict, country: str) -> str:
         return f"<p>{_fill(b, f)}</p>"
     kind = b[0]
     if kind == "ul":
-        return "<ul>" + "".join(f"<li>{_fill(x, f)}</li>" for x in b[1]) + "</ul>"
+        # the trial item only while a trial is offered (STRIPE_TRIAL_DAYS may be 0)
+        items = [x for x in b[1] if not ("{trial_days}" in x and f.get("trial_days") in ("0", ""))]
+        return "<ul>" + "".join(f"<li>{_fill(x, f)}</li>" for x in items) + "</ul>"
     if kind == "h3":
         return f"<h3>{_fill(b[1], f)}</h3>"
     if kind == "note":

@@ -351,3 +351,32 @@ def test_scrolling_tables_can_be_reached_with_the_keyboard(path):
     for w in wraps:
         assert 'role="region"' in w and 'tabindex="0"' in w and re.search(r'aria-label="[^"]+"', w)
 
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_trial_paragraph_only_while_a_trial_is_offered(lang, monkeypatch):
+    monkeypatch.setenv("STRIPE_TRIAL_DAYS", "0")
+    t = _text(legal_pages.render("/terms", lang))
+    from adpilot.payments import stripe_billing as sb
+
+    assert sb._trial_days() == 0
+    words = {"en": "tried free of charge", "ro": "încercate gratuit", "el": "δοκιμάσετε δωρεάν",
+             "fr": "essayées gratuitement", "de": "kostenlos testen"}[lang]
+    assert words not in t
+    monkeypatch.setenv("STRIPE_TRIAL_DAYS", "14")
+    assert words in _text(legal_pages.render("/terms", lang))
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_custom_plan_limits_are_by_contract_in_the_terms(lang):
+    """Enterprise limits are set by contract (pricing page), not copied from Agency Pro."""
+    from adpilot import entitlements as ent
+    from adpilot.payments import pricing_html
+
+    custom = [p for p in ent.PLANS.values() if p.get("custom") and not p.get("internal")]
+    assert custom
+    html = legal_pages.plans_table(lang, "CY")
+    for p in custom:
+        row = re.search(r"<tr><th scope=\"row\">" + re.escape(p["name"]) + r"</th>(.*?)</tr>", html).group(1)
+        assert row.count(pricing_html.t(lang, "by_contract")) == 5
+        assert f"{p['credits']:,}".replace(",", " ") not in row and f"{p['credits']:,}" not in row
