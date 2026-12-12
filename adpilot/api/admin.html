@@ -97,6 +97,13 @@
   .st-sel.st-blocked{color:var(--bad)}.st-sel.st-canceled{color:var(--muted)}.st-sel.st-active{color:var(--ok)}.st-sel.st-trial{color:var(--warn)}
   .bug-detail{font-size:13px;color:#374151;margin-top:4px;max-width:560px}
   .empty{color:var(--muted);font-size:14px;padding:30px 0;text-align:center}
+  .dom-panel{margin-top:18px}
+  .dom-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .dom-form label{display:flex;flex-direction:column;gap:6px;flex:1 1 240px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .dom-form input{border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;min-width:0;text-transform:none;letter-spacing:0}
+  .dom-form .btn:disabled{opacity:.55;cursor:default}
+  .dom-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px;font-size:13.5px}
+  .dom-row .sub{color:var(--muted);font-size:12.5px}
   .block{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
   .block .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:34px;max-width:420px;text-align:center;box-shadow:0 10px 40px rgba(16,20,35,.1)}
   .block svg{width:40px;height:40px;margin:0 auto 14px}
@@ -154,6 +161,13 @@
     <div class="kpis" id="acctKpis"></div>
     <div class="panel"><h2>Accounts</h2><div class="psub">Every tenant on the platform. Grant goodwill credits, set a discount, change the plan, block / renew / cancel a subscription, or delete an account.</div>
       <div id="accountsTable"></div>
+    </div>
+    <div class="panel dom-panel"><h2>Custom domains</h2><div class="psub">Mark a client's custom review domain as verified once its hostname, DNS and SSL are set up in the Cloudflare dashboard and you have checked that the client owns it. Review links are served on it from then on.</div>
+      <form class="dom-form" id="domForm" novalidate>
+        <label for="domHost">Hostname<input id="domHost" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" placeholder="review.youragency.com"></label>
+        <button class="btn" type="submit" id="domVerifyBtn">Mark verified</button>
+      </form>
+      <div id="domResult" aria-live="polite"></div>
     </div>
   </div>
 
@@ -405,6 +419,35 @@ async function loadBugs(){
 async function setBug(id,status){try{await api('/admin/api/bugs/'+id,'POST',{status});toast('Status updated');loadBugs();loadOverview();}catch(e){toast(e.message,true);}}
 
 async function logout(){try{await api('/auth/logout','POST',{});}catch(e){}location.href='/app';}
+
+// Custom domains: the platform admin marks a manually set-up hostname as verified.
+// Same shape check as whitelabel.clean_hostname; the server validates again.
+const DOMAIN_RE=/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+function cleanDomain(v){
+  let h=String(v||'').trim().toLowerCase();
+  if(/^https?:\/\//.test(h)){try{h=new URL(h).hostname;}catch(_){h='';}}
+  h=h.replace(/\.$/,'');
+  return DOMAIN_RE.test(h)?h:'';
+}
+function domainRow(d){
+  const ok=!!(d&&d.verified), extra=[d&&d.status?'status '+d.status:'',d&&d.sslStatus?'SSL '+d.sslStatus:''].filter(Boolean).join(' · ');
+  return `<div class="dom-row"><b>${esc(d&&d.hostname)}</b><span class="pill ${ok?'st-resolved':'st-open'}">${ok?'verified':'not verified'}</span>${extra?`<span class="sub">${esc(extra)}</span>`:''}</div>`;
+}
+async function markDomainVerified(e){
+  if(e&&e.preventDefault)e.preventDefault();
+  const inp=document.getElementById('domHost'), out=document.getElementById('domResult'), btn=document.getElementById('domVerifyBtn');
+  const host=cleanDomain(inp.value);
+  if(!host){toast('Enter a hostname like review.youragency.com',true);inp.focus();return;}
+  if(!confirm('Mark '+host+' as verified?\n\nReview links will be served on it from now on. Only confirm once its DNS and SSL are set up in the Cloudflare dashboard and the client\'s ownership is checked.'))return;
+  btn.disabled=true;
+  try{
+    const d=await api('/admin/api/domains/'+encodeURIComponent(host)+'/verify','POST',{});
+    out.innerHTML=domainRow(d&&typeof d==='object'?d:{hostname:host,verified:true});
+    toast(host+' marked verified');inp.value='';
+  }catch(err){toast(err.message,true);}
+  finally{btn.disabled=false;}
+}
+document.getElementById('domForm').addEventListener('submit',markDomainVerified);
 
 async function boot(){
   try{ME=await api('/auth/me');}catch(e){ME=null;}
