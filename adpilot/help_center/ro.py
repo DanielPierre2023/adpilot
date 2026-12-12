@@ -392,8 +392,8 @@ C = {
                  "arată TVA-ul."),
             ],
             "notes": [
-                ("Lista planurilor din secțiunea [[bill.nav]] a studioului arată prețurile fără TVA și adaugă TVA-ul "
-                 "țării dumneavoastră la plată."),
+                ("Și lista planurilor din secțiunea [[bill.nav]] a studioului arată prețurile cu TVA-ul țării "
+                 "detectate; bifați aceeași casetă „{biz_toggle}” pentru a vedea prețurile fără TVA."),
             ],
         },
         "overage": {

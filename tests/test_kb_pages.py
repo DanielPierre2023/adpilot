@@ -380,3 +380,19 @@ def test_css_is_the_machine_design_system_and_phone_safe():
     for token in ("var(--side)", "var(--accent)", "var(--ps-fd)", "var(--ps-fm)", "max-width:30rem"):
         assert token in css
     assert "#" not in re.sub(r"/\*.*?\*/", "", css, flags=re.S).replace("#fff", "")   # tokens, no stray hex
+
+
+def test_billing_vat_note_matches_the_studio_default():
+    """The studio's Billing view shows VAT-inclusive prices by default (40-billing.js),
+    with the same business box as the pricing page; help and docs must say so."""
+    js = Path("adpilot/api/static/ext/40-billing.js").read_text(encoding="utf-8")
+    assert "var state = { interval: 'month', tax: 'incl' };" in js
+    c = _client()
+    for lang in LANGS:
+        page = help_center.CONTENT[lang]
+        note = " ".join(s for _p, s in _strings(page["articles"]["vat"]["notes"]))
+        assert "{biz_toggle}" in note, lang
+        t = _text(c.get(f"/help?lang={lang}").text)
+        assert t.count(pricing_html.t(lang, "business")) >= 2, lang
+    d = _text(c.get("/docs").text)
+    assert "shows net prices" not in d and "prices including the VAT of the detected country by default" in d

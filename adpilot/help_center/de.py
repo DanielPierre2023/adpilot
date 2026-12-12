@@ -409,8 +409,9 @@ C = {
                  "Rechnung weist die Umsatzsteuer aus."),
             ],
             "notes": [
-                ("Die Tarifliste in der Ansicht [[bill.nav]] des Studios zeigt Preise ohne Umsatzsteuer und schlägt "
-                 "die Umsatzsteuer Ihres Landes beim Bezahlen auf."),
+                ("Auch die Tarifliste in der Ansicht [[bill.nav]] des Studios zeigt Preise inklusive der "
+                 "Umsatzsteuer des erkannten Landes; aktivieren Sie dort dasselbe Kästchen „{biz_toggle}“, um Preise "
+                 "ohne Umsatzsteuer zu sehen."),
             ],
         },
         "overage": {

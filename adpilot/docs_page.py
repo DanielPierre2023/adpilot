@@ -333,7 +333,8 @@ def s_plans(fx):
         "of their country (Cyprus, {cy_rate}%, when the country is unknown); businesses can switch to net prices "
         "(“{biz_toggle}”). At checkout Stripe calculates the final amount from the billing address and VAT ID: a "
         "valid VAT ID from another EU country gets the reverse charge, businesses in Cyprus pay {cy_rate}% VAT. The "
-        "plan list in the studio's [[bill.nav]] view shows net prices.",
+        "plan list in the studio's [[bill.nav]] view works the same way: prices including the VAT of the detected "
+        "country by default, net prices with the same “{biz_toggle}” box.",
         "Payments, invoices and the customer portal ([[bill.manage]]) are handled by Stripe; a plan or credit change "
         "takes effect when Stripe's signed webhook confirms the payment.",
     )

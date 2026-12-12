@@ -405,8 +405,8 @@ C = {
                  "numéro de TVA, et votre facture indique la TVA."),
             ],
             "notes": [
-                ("La liste des offres de la vue [[bill.nav]] du studio affiche les prix hors TVA et ajoute la TVA de "
-                 "votre pays au paiement."),
+                ("La liste des offres de la vue [[bill.nav]] du studio affiche elle aussi les prix TTC selon le pays "
+                 "détecté ; cochez la même case « {biz_toggle} » pour voir les prix hors TVA."),
             ],
         },
         "overage": {

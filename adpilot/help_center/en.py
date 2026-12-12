@@ -378,7 +378,8 @@ C = {
                  "invoice shows the VAT."),
             ],
             "notes": [
-                "The plan list in the studio's [[bill.nav]] view shows prices without VAT and adds your country's VAT at checkout.",
+                ("The plan list in the studio's [[bill.nav]] view also shows prices including the VAT of your "
+                 "detected country; tick the same “{biz_toggle}” box there to see prices without VAT."),
             ],
         },
         "overage": {
