@@ -104,8 +104,11 @@ def _warn(code: str, msg: str) -> dict:
 
 def resolve_format(network: str, fmt: Optional[str], media: list[MediaRef]) -> str:
     """The format actually used: a multi-item 'post' becomes a carousel; a single
-    video 'post' on Instagram is a Reel (IG publishes feed video as Reels)."""
+    video 'post' on Instagram is a Reel (IG publishes feed video as Reels); a Snapchat
+    'post' is a Story (Snapchat has no feed post; a Spotlight is its 'reel')."""
     f = (fmt or "post").lower()
+    if network == "snapchat" and f == "post":
+        return "story"
     if f == "post" and len(media) > 1:
         f = "carousel"
     if network == "instagram" and f == "post" and len(media) == 1 and media[0].type == "video":
