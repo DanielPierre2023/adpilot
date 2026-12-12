@@ -177,3 +177,42 @@ def test_no_overage_price_means_no_meter(monkeypatch):
     fake = _fake_with_meters()
     env = mod.run([], client=fake)
     assert not [c for c in fake.calls if c[0] == "meter"] and not any(k.startswith("STRIPE_PRICE_OVERAGE") for k in env)
+
+
+def _portal_params(fake):
+    (_, portal), = [c for c in fake.calls if c[0] == "portal"]
+    return portal
+
+
+def test_portal_keeps_the_trial_on_a_plan_switch(monkeypatch):
+    """A plan change in the portal during the free trial must not end the trial and
+    invoice at once (Stripe's default): trial_update_behavior=continue_trial."""
+    mod = _load()
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_123")
+    monkeypatch.delenv("ADPILOT_PUBLIC_ORIGIN", raising=False)
+    fake = Fake()
+    mod.run([], client=fake)
+    assert _portal_params(fake)["features"]["subscription_update"]["trial_update_behavior"] == "continue_trial"
+
+
+def test_portal_legal_urls_default_to_the_app(monkeypatch):
+    mod = _load()
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_123")
+    monkeypatch.setenv("ADPILOT_PUBLIC_ORIGIN", "https://adpilot.example.test")
+    fake = Fake()
+    mod.run([], client=fake)
+    assert _portal_params(fake)["business_profile"] == {
+        "terms_of_service_url": "https://adpilot.example.test/terms",
+        "privacy_policy_url": "https://adpilot.example.test/privacy"}
+    # without the env var, the webhook URL's origin is used; explicit flags win
+    monkeypatch.delenv("ADPILOT_PUBLIC_ORIGIN")
+    fake = Fake()
+    mod.run(["--webhook-url", "https://hooks.example.test/billing/webhook", "--privacy-url",
+             "https://legal.example.test/p"], client=fake)
+    assert _portal_params(fake)["business_profile"] == {
+        "terms_of_service_url": "https://hooks.example.test/terms",
+        "privacy_policy_url": "https://legal.example.test/p"}
+    # nothing known: no business_profile at all (never a guessed host)
+    fake = Fake()
+    mod.run([], client=fake)
+    assert "business_profile" not in _portal_params(fake)

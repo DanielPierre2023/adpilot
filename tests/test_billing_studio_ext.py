@@ -105,10 +105,10 @@ def catalog(monkeypatch, tmp_path):
     return TestClient(app).get("/plans").json()
 
 
-def _run(tmp_path, catalog, publishes=None):
+def _run(tmp_path, catalog, publishes=None, subscription=None, run=None):
     summary = {
         "plan": "free", "plan_name": "Free", "status": "trial", "periodEnd": None,
-        "subscription": None, "has_customer": True, "payments_configured": True,
+        "subscription": subscription, "has_customer": True, "payments_configured": True,
         "trial_available": True, "trial_days": 14,
         "email": {"required": True, "verified": False},
         "meters": {"credits": {"allowance": 10, "includedRemaining": 4, "purchasedRemaining": 0, "remaining": 4},
@@ -125,7 +125,7 @@ def _run(tmp_path, catalog, publishes=None):
     fixtures = {"/plans": catalog, "/billing/summary": summary,
                 "/auth/me": {"role": "owner", "permissions": []},
                 "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_1"}
-    src = DOM_STUB.replace("__FIXTURES__", json.dumps(fixtures)) + EXT.read_text(encoding="utf-8") + RUN
+    src = DOM_STUB.replace("__FIXTURES__", json.dumps(fixtures)) + EXT.read_text(encoding="utf-8") + (run or RUN)
     f = tmp_path / "billing_ext.js"
     f.write_text(src, encoding="utf-8")
     out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
@@ -147,12 +147,14 @@ def test_billing_view_renders_plans_meters_and_safe_links(tmp_path, catalog):
     # the invoice number is text, never markup; only the https invoice link is rendered
     assert "<img src=x onerror=alert(1)>" in res["texts"]
     mail = "mailto:contact@add-individual-solutions.com?subject=AdPilot%20Enterprise"
-    assert sorted(res["links"]) == sorted(["https://invoice.stripe.com/i/acct_1/test", mail])
+    assert sorted(res["links"]) == sorted(["https://invoice.stripe.com/i/acct_1/test", mail, "/withdraw?lang=en"])
+    assert "Withdraw from contract here" in text           # Art. 11a: always reachable from Billing
+    assert "Cancel subscription" not in text               # nothing to cancel without a subscription
 
 
 def test_billing_view_checkout_portal_and_verify(tmp_path, catalog):
     res = _run(tmp_path, catalog)
-    assert res["checkoutCall"][1] == {"method": "POST", "body": {"plan": "creator", "interval": "year"}}
+    assert res["checkoutCall"][1] == {"method": "POST", "body": {"locale": "en", "plan": "creator", "interval": "year"}}
     assert res["assigned1"] == "https://checkout.stripe.com/c/pay/cs_test_1"
     assert res["assigned2"] == "https://billing.stripe.com/p/session/test_1"
     assert res["assigned3"] is None                    # a non-https redirect target is refused
@@ -358,3 +360,45 @@ def test_enterprise_card_has_no_sso_claim_and_a_contact_link(tmp_path, catalog):
 def test_enterprise_contact_link_is_skipped_for_a_malformed_address(tmp_path, catalog):
     res = _run(tmp_path, {**catalog, "contact_email": "x@y.zz?bcc=evil@example.com"})
     assert not any(u.startswith("mailto:") for u in res["links"])
+
+
+RUN_CANCEL = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const v=rec.views[0]; const el=new El('div');
+  v.render(el); await tick(); await tick();
+  const btn=label=>all(el).filter(e=>e.tagName==='BUTTON'&&e.textContent===label);
+  const texts=all(el).map(e=>e._t).filter(Boolean);
+  const cancel=btn('Cancel subscription');
+  if(cancel.length){cancel[0].click(); await tick(); await tick();}
+  const portalCall=rec.calls.find(c=>c[0]==='/billing/portal')||null;
+  process.stdout.write(JSON.stringify({texts,n:cancel.length,portalCall,assigned:rec.assigned,errors:rec.errors}),
+    ()=>process.exit(0));
+})().catch(e=>{process.stdout.write(JSON.stringify({fatal:String(e&&e.stack||e)}),()=>process.exit(0));});
+"""
+
+
+def test_cancel_subscription_button_opens_the_cancel_flow(tmp_path, catalog):
+    live = {"status": "active", "interval": "month", "cancelAtPeriodEnd": False, "currentPeriodEnd": 1800000000}
+    res = _run(tmp_path, catalog, subscription=live, run=RUN_CANCEL)
+    assert res["errors"] == [] and res["n"] == 1
+    assert res["portalCall"][1] == {"method": "POST", "body": {"flow": "cancel"}}
+    assert res["assigned"] == "https://billing.stripe.com/p/session/test_1"
+    # already cancelled at period end: no second cancel button
+    res = _run(tmp_path, catalog, subscription={**live, "cancelAtPeriodEnd": True}, run=RUN_CANCEL)
+    assert res["n"] == 0 and res["portalCall"] is None
+
+
+def test_studio_labels_match_the_legal_labels():
+    """The withdrawal link uses the statutory label; the cancel button keeps the
+    wording the confirmation emails point to."""
+    from adpilot import company, legal_mail
+
+    src = EXT.read_text(encoding="utf-8")
+    for lang, label in company.WITHDRAW_LABEL.items():
+        assert label.replace("'", "\\'") in src, lang
+    for lang in ("en", "ro", "el", "fr", "de"):
+        assert lang in legal_mail._T
+    for label in ("Cancel subscription", "Anulează abonamentul", "Ακύρωση συνδρομής",
+                  "Résilier l\\'abonnement", "Abonnement kündigen"):
+        assert label in src

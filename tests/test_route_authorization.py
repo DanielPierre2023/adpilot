@@ -133,6 +133,7 @@ def test_the_public_surface_is_the_reviewed_list():
         "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status",
         # public site legal pages (routes_public.py; adpilot/public_site.py LEGAL_PATHS)
         "/privacy", "/terms", "/legal", "/cookies", "/accessibility", "/withdraw", "/report",
+        "/withdraw/verify",   # the emailed single-use confirmation link (signed, adpilot/withdrawal.py)
         "/review", "/review/api/", "/api/v1/", "/mcp",
         # crawler files (routes_seo.py): static text built from public_site.PAGES
         "/robots.txt", "/sitemap.xml",

@@ -57,3 +57,51 @@
 .ps-notice dt{font-family:var(--ps-fm);font-size:.82rem;color:var(--ps-mut)}
 .ps-notice dd{margin:0;overflow-wrap:anywhere}
 @media (max-width:30rem){.ps-main{margin:16px 10px 40px;width:auto}.ps-notice{grid-template-columns:1fr}.ps-notice dd{margin-bottom:8px}}
+
+/* forms on public pages (/withdraw, /report): plain HTML, no script */
+.ps-form{display:grid;gap:18px;margin:22px 0 0}
+.ps-field{display:grid;gap:6px;margin:0;padding:0;border:0;min-width:0}
+.ps-field>label,.ps-field>legend{font-family:var(--ps-fm);font-size:.8rem;font-weight:700;letter-spacing:.02em;color:var(--ps-ink);padding:0}
+.ps-field input[type=text],.ps-field input[type=email],.ps-field select,.ps-field textarea{width:100%;max-width:100%;
+  min-height:44px;padding:10px 12px;border:1.5px solid var(--ps-rule);border-radius:10px;background:#fff;color:var(--ps-ink);
+  font:inherit;font-size:1rem}
+.ps-field textarea{min-height:140px;resize:vertical}
+.ps-field input[readonly]{background:var(--ps-paper2)}
+.ps-field input:focus-visible,.ps-field select:focus-visible,.ps-field textarea:focus-visible,.ps-check input:focus-visible,
+.ps-btn:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+.ps-help{display:block;font-size:.86rem;color:var(--ps-mut)}
+.ps-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
+.ps-list li{border:1px solid var(--ps-rule);border-radius:10px;padding:10px 12px;background:var(--ps-paper);overflow-wrap:anywhere}
+.ps-check{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-weight:400;font-family:var(--ps-fb);font-size:.95rem}
+.ps-check input{width:22px;height:22px;flex:0 0 auto;margin:2px 0 0;accent-color:var(--accent)}
+.ps-btn{justify-self:start;min-height:44px;padding:11px 20px;border:2px solid var(--accent);border-radius:10px;
+  background:var(--accent);color:#fff;font-family:var(--ps-fm);font-size:.9rem;font-weight:700;cursor:pointer}
+.ps-btn:hover{background:var(--ps-accent2);border-color:var(--ps-accent2)}
+.ps-alert{border:1.5px solid oklch(58% 0.17 28);background:oklch(96% 0.03 28);color:oklch(36% 0.12 28);border-radius:10px;padding:10px 14px}
+.ps-ok{border-left:4px solid var(--accent);background:var(--ps-wash);border-radius:6px;padding:10px 14px}
+.ps-note{color:var(--ps-ink2);font-size:.94rem}
+.ps-draft{font-family:var(--ps-fm);font-size:.8rem;border:1.5px dashed var(--ps-accent2);color:var(--ps-accent2);
+  border-radius:8px;padding:8px 12px;margin:0 0 18px}
+@media (max-width:30rem){.ps-btn{justify-self:stretch;width:100%}}
+
+/* legal content pages (adpilot/legal_pages) */
+.ps-main h2{font-family:var(--ps-fd);font-size:1.25rem;letter-spacing:-.01em;line-height:1.25;margin:30px 0 10px;scroll-margin-top:16px}
+.ps-main h3{font-family:var(--ps-fd);font-size:1.05rem;margin:18px 0 8px}
+.ps-main h4{font-family:var(--ps-fm);font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 6px;color:var(--ps-ink2)}
+.ps-main ul,.ps-main ol{margin:0 0 12px;padding-left:22px}
+.ps-main li{margin:0 0 6px;overflow-wrap:anywhere}
+.ps-main section{margin:0}
+.ps-meta{font-family:var(--ps-fm);font-size:.8rem;color:var(--ps-mut)}
+.ps-pending{background:oklch(95% 0.05 85);border:1px dashed oklch(62% 0.12 75);border-radius:4px;padding:0 4px;font-family:var(--ps-fm);font-size:.85em}
+.ps-toc{border:1px solid var(--ps-rule);border-radius:10px;background:var(--ps-paper);padding:12px 16px;margin:0 0 8px}
+.ps-toc ol{margin:0;padding-left:22px;columns:2 18rem;column-gap:28px}
+.ps-toc a{font-size:.92rem}
+.ps-box{border:1.5px solid var(--ps-rule);border-left:4px solid var(--accent);border-radius:10px;padding:14px 18px;margin:14px 0;background:var(--ps-paper)}
+.ps-box h3{margin-top:2px}
+.ps-tablewrap{width:100%;overflow-x:auto;margin:10px 0 16px;-webkit-overflow-scrolling:touch}
+.ps-table{border-collapse:collapse;width:100%;min-width:34rem;font-size:.88rem}
+.ps-table caption{caption-side:bottom;text-align:left;font-size:.8rem;color:var(--ps-mut);padding-top:6px}
+.ps-table th,.ps-table td{border-bottom:1px solid var(--ps-rule);padding:8px 10px;text-align:left;vertical-align:top}
+.ps-table thead th{font-family:var(--ps-fm);font-size:.74rem;letter-spacing:.03em;color:var(--ps-ink2);background:var(--ps-paper2)}
+.ps-table tbody th{font-weight:700}
+@media (max-width:30rem){.ps-toc ol{columns:1}}
