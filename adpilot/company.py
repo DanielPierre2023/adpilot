@@ -24,9 +24,11 @@ REGISTRATION_NO = "HE 439793"
 VAT_NO = "CY10439793M"
 EMAIL = "contact@add-individual-solutions.com"
 COUNTRY = "CY"                      # ISO 3166-1: Republic of Cyprus
-# Registered office (street, postcode, city), as provided by the owner on 2026-12-12.
-# Set it to None to fall back to the localized "to be published" line.
-REGISTERED_OFFICE: Optional[str] = "Sunset Valley, 7081 Pyla, Cyprus"
+# Registered office (street, postcode, city). Not yet provided by the owner in the
+# brief this site is built from: keep None until the owner confirms it in writing,
+# never a guess. The pages then show the localized "to be published" text for this
+# line only.
+REGISTERED_OFFICE: Optional[str] = None
 # Where customer data is hosted (the Convex deployment region).
 DATA_HOSTING = {"provider": "Convex", "region": "eu-west-1", "location": "Ireland (EU)"}
 
@@ -82,6 +84,30 @@ def _lang(lang: str) -> str:
 def registered_office(lang: str = "en") -> str:
     """The registered office, or the localized "to be published" text while it is unset."""
     return REGISTERED_OFFICE or LABELS[_lang(lang)]["office_pending"]
+
+
+def office_parts() -> dict:
+    """The registered office split for schema.org ``PostalAddress``: ``streetAddress``,
+    ``postalCode`` and ``addressLocality`` when the address is written as
+    ``"Street 1, 1234 City, Cyprus"`` (the format above). Empty while it is unset;
+    a part that cannot be recognised stays in ``streetAddress``, nothing is guessed."""
+    import re
+
+    if not REGISTERED_OFFICE:
+        return {}
+    parts = [p.strip() for p in REGISTERED_OFFICE.split(",") if p.strip()]
+    if parts and parts[-1].lower() in ("cyprus", "republic of cyprus"):
+        parts = parts[:-1]
+    out: dict = {}
+    for i in range(len(parts) - 1, 0, -1):
+        m = re.match(r"^(\d{4})\s+(\S.*)$", parts[i])
+        if m:
+            out = {"postalCode": m.group(1), "addressLocality": m.group(2)}
+            parts = parts[:i] + parts[i + 1:]
+            break
+    if parts:
+        out = {"streetAddress": ", ".join(parts), **out}
+    return out
 
 
 def legal_notice_lines(lang: str = "en") -> list[tuple[str, str]]:

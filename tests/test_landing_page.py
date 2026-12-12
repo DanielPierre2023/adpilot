@@ -162,7 +162,9 @@ def test_json_ld_is_valid_and_carries_the_company_facts(client, lang):
     org = graph["Organization"]
     assert org["legalName"] == company.NAME == "ADD Individual Solutions Ltd"
     assert org["vatID"] == company.VAT_NO == "CY10439793M"
-    assert org["taxID"] == company.REGISTRATION_NO == "HE 439793"
+    assert "taxID" not in org                                            # the HE number is no tax id
+    assert org["identifier"] == {"@type": "PropertyValue", "propertyID": "Registrar of Companies (Cyprus)",
+                                 "value": "HE 439793"}
     assert org["email"] == company.EMAIL
     assert org["address"]["addressCountry"] == "CY"
     # the owner-provided registered office (company.py), never an invented one
@@ -181,10 +183,13 @@ def test_json_ld_cannot_break_out_of_its_script():
 
 
 def test_registered_office_is_used_only_when_set(monkeypatch):
-    monkeypatch.setattr(company, "REGISTERED_OFFICE", "1 Example Street, 1010 Nicosia")
+    monkeypatch.setattr(company, "REGISTERED_OFFICE", "1 Example Street, 1010 Nicosia, Cyprus")
     fx = landing.facts("en")
     html = landing.json_ld("en", fx, ph.catalog())
-    assert '"streetAddress":"1 Example Street, 1010 Nicosia"' in html
+    # split into the PostalAddress parts, the country stays the ISO code
+    assert '"streetAddress":"1 Example Street","postalCode":"1010","addressLocality":"Nicosia"' in html
+    monkeypatch.setattr(company, "REGISTERED_OFFICE", "Building 4, Some Street")
+    assert company.office_parts() == {"streetAddress": "Building 4, Some Street"}   # nothing guessed
     monkeypatch.setattr(company, "REGISTERED_OFFICE", None)
     html = landing.json_ld("en", landing.facts("en"), ph.catalog())
     assert "streetAddress" not in html                                    # never invented

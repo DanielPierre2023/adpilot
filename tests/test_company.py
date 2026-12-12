@@ -14,9 +14,11 @@ def test_owner_provided_facts_are_exact():
     assert company.DATA_HOSTING["region"] == "eu-west-1"
 
 
-def test_registered_office_is_the_owner_provided_address():
-    assert company.REGISTERED_OFFICE == "Sunset Valley, 7081 Pyla, Cyprus"
-    assert company.registered_office("en") == "Sunset Valley, 7081 Pyla, Cyprus"
+def test_registered_office_is_never_invented():
+    # the owner has not confirmed it: None, and the pages say "to be published"
+    assert company.REGISTERED_OFFICE is None
+    assert company.registered_office("en") == "to be published"
+    assert company.public_facts()["registered_office"] is None
 
 
 def test_registered_office_falls_back_when_unset(monkeypatch):

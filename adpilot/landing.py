@@ -954,9 +954,11 @@ def json_ld(lang: str, fx: dict, cat: dict) -> str:
     origin = public_site.absolute("/")
     org_id = public_site.absolute("/#organization")
     org = {"@type": "Organization", "@id": org_id, "name": company.NAME, "legalName": company.NAME,
-           "url": origin, "email": company.EMAIL, "vatID": company.VAT_NO, "taxID": company.REGISTRATION_NO,
-           "address": {"@type": "PostalAddress", "addressCountry": company.COUNTRY,
-                       **({"streetAddress": company.REGISTERED_OFFICE} if company.REGISTERED_OFFICE else {})}}
+           "url": origin, "email": company.EMAIL, "vatID": company.VAT_NO,
+           # the company number is a register identifier, not a tax id (vatID holds that)
+           "identifier": {"@type": "PropertyValue", "propertyID": "Registrar of Companies (Cyprus)",
+                          "value": company.REGISTRATION_NO},
+           "address": {"@type": "PostalAddress", "addressCountry": company.COUNTRY, **company.office_parts()}}
     app = {"@type": "SoftwareApplication", "name": "AdPilot", "applicationCategory": "BusinessApplication",
            "operatingSystem": "Web", "url": origin, "inLanguage": list(LANGS),
            "description": text(lang, "description", fx), "publisher": {"@id": org_id},
