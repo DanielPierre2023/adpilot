@@ -196,7 +196,7 @@ def _offline_concepts(
     language: str,
     category: Optional[str],
 ) -> list[dict]:
-    rows = _offline_variants(brand, n)
+    rows = _offline_variants(brand, n, language)
     tone = ", ".join(brand.tone[:4]) if brand.tone else "premium, trustworthy, modern"
     concepts: list[dict] = []
     for i, r in enumerate(rows):
@@ -485,7 +485,7 @@ def direct_campaign(
             if bad:
                 qa_flags.extend(sorted(f"{k}:{f}" for f in bad))
                 if fallback_rows is None:
-                    fallback_rows = _offline_variants(brand, max(n, 1))
+                    fallback_rows = _offline_variants(brand, max(n, 1), language)
                 v = fallback_rows[i % len(fallback_rows)].get(k, "")
             fields[k] = v
         if source == "offline":
