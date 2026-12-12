@@ -12,7 +12,8 @@
   the run uses ONLY the account's keys (no house provider, no paid cut-out) and draws
   from the own-key allowance. Runs as the ``product.shots`` job. **202**
   ``{run_id, job_id, status_url, credits_reserved, byo, scenes}`` — editor+, active.
-* ``GET  /product-studio/runs``    — this account's recent runs with their pictures — viewer+.
+* ``GET  /product-studio/runs``    — this account's recent runs with their pictures, the
+  scene presets and ``credits_per_image`` per quality (the studio's cost note) — viewer+.
   Agency members limited to some clients see only those clients' runs, and must name
   one of those brands to start a run.
   A run whose single-attempt job failed without finishing (its runner died) is
@@ -222,7 +223,16 @@ def product_runs(limit: int = 20, _r=Depends(require_role("viewer")), aid=Depend
         rows = [r for r in rows if r.get("brand") in allowed]
     rows.sort(key=lambda r: float(r.get("createdAt") or 0), reverse=True)
     rows = [reconcile(r, aid) for r in rows]
-    return {"runs": [_public_result(r) for r in rows], "presets": list(SCENES)}
+    return {"runs": [_public_result(r) for r in rows], "presets": list(SCENES),
+            "credits_per_image": _credits_per_image()}
+
+
+def _credits_per_image() -> dict:
+    """Credits one picture of each quality reserves (``high`` is the premium tier)."""
+    from .. import entitlements as ent
+    from ..providers import router as R
+
+    return {q: ent.credits_for("image", 1, quality=R.CREDIT_TIER[q]) for q in ("low", "medium", "high")}
 
 
 # --------------------------------------------------------------------------- #

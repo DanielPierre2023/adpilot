@@ -115,6 +115,14 @@
 
   var PRESETS = ['packshot', 'lifestyle', 'outdoor', 'flatlay', 'luxury', 'seasonal'];
   var MAX_SCENES = 4, MAX_BYTES = 10 * 1024 * 1024;
+  // credits one picture costs per quality (the server's table, GET /product-studio/runs)
+  var CREDITS = { low: 1, medium: 1, high: 3 };
+
+  // What a run reserves: units (1 per scene, 2 per edit scene) x the quality's weight.
+  function reserveCredits(nScenes, mode, quality, table) {
+    var per = (table || {})[quality];
+    return nScenes * (mode === 'edit' ? 2 : 1) * (per == null ? 1 : per);
+  }
 
   function h(tag, props, kids) {
     var e = document.createElement(tag);
@@ -209,6 +217,10 @@
   async function form(wrap) {
     var brands = [];
     try { brands = await AP.api('/brands', { quiet: true }) || []; } catch (e) { brands = []; }
+    try {
+      var cfg = await AP.api('/product-studio/runs?limit=1', { quiet: true });
+      if (cfg && cfg.credits_per_image) CREDITS = cfg.credits_per_image;
+    } catch (e) { /* keep the defaults */ }
     var card = h('div', { cls: 'px-card' }, [h('h2', { text: T('px.title') }), h('p', { cls: 'px-sub', text: T('px.sub') })]);
     // photo
     var input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
@@ -245,6 +257,7 @@
     var mode = select([{ id: 'composite', label: T('px.modeComposite') }, { id: 'edit', label: T('px.modeEdit') }], 'composite');
     mode.addEventListener('change', costNote);
     var quality = select([{ id: 'low', label: T('px.qLow') }, { id: 'medium', label: T('px.qMed') }, { id: 'high', label: T('px.qHigh') }], 'medium');
+    quality.addEventListener('change', costNote);
     var aspect = select(['4:5', '1:1', '9:16', '16:9'].map(function (a) { return { id: a, label: a }; }), '4:5');
     var note = h('div', { cls: 'px-note' });
     function scenes() {
@@ -254,7 +267,7 @@
       return out.slice(0, MAX_SCENES);
     }
     function costNote() {
-      var n = scenes().length * (mode.value === 'edit' ? 2 : 1);
+      var n = reserveCredits(scenes().length, mode.value, quality.value, CREDITS);
       note.textContent = n ? T('px.cost', { n: n }) + ' ' + T('px.maxScenes', { n: MAX_SCENES }) : T('px.needScene');
     }
     costNote();

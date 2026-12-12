@@ -277,3 +277,35 @@ def test_commit_and_release_settle_a_run_only_once(studio, monkeypatch):
     assert ent.available(aid) == before - 1
     assert acme.get("/product-studio/runs").json()["runs"][0]["status"] == "succeeded"
 
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_cost_note_matches_what_the_server_reserves(studio, tmp_path):
+    """The studio's cost note multiplies the units by the quality's credit weight (Premium
+    pictures are the premium tier) and follows quality changes; the weights come from the
+    server, so the note equals the reservation."""
+    from pathlib import Path
+
+    acme = studio["acme"]
+    assert studio["admin"].post(f"/admin/api/accounts/{studio['acme_id']}/plan",
+                                json={"plan": "business"}).status_code == 200
+    table = acme.get("/product-studio/runs").json()["credits_per_image"]
+    assert table == {"low": 1, "medium": 1, "high": 3}
+    iid = _upload(acme)
+    src = Path("adpilot/api/static/ext/35-product.js").read_text(encoding="utf-8")
+    assert "quality.addEventListener('change', costNote)" in src
+    fn = re.search(r"function reserveCredits\(.*?\n  \}\n", src, re.S).group(0)
+    cases = [(2, "composite", "high"), (4, "edit", "high"), (3, "composite", "medium"), (1, "edit", "low")]
+    js = fn + "process.stdout.write(JSON.stringify(%s.map(function(c){return reserveCredits(c[0],c[1],c[2],%s);})));" % (
+        json.dumps(cases), json.dumps(table))
+    f = tmp_path / "cost.js"
+    f.write_text(js)
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    shown = json.loads(out.stdout)
+    assert shown == [6, 24, 3, 2]
+    for (n, mode, q), want in zip(cases, shown):
+        scenes = ["packshot", "lifestyle", "outdoor", "flatlay"][:n]
+        r = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": scenes, "mode": mode, "quality": q})
+        assert r.status_code == 202, r.text
+        assert r.json()["credits_reserved"] == want, (n, mode, q)
+
