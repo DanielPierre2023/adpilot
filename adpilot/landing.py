@@ -135,7 +135,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ai_li1": ("Creatives with an AI-generated picture carry a machine-readable marker in the file (the IPTC "
                    "digital source type, in XMP metadata)."),
         "ai_li2": ("When you publish, AdPilot sets the network's own AI-content label where its API offers one: "
-                   "TikTok, YouTube and Threads."),
+                   "{ai_label_networks}."),
         "ai_li3": ("Your duty as publisher: under Article 50(4) of the EU AI Act, content that shows realistic people, "
                    "places or events that could be taken as real (a deep fake) must be disclosed as AI-generated "
                    "or manipulated."),
@@ -289,7 +289,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ai_li1": ("Materialele cu o imagine generată de AI poartă în fișier un marcaj care poate fi citit automat "
                    "(tipul sursei digitale IPTC, în metadatele XMP)."),
         "ai_li2": ("La publicare, AdPilot activează eticheta de conținut AI a rețelei acolo unde API-ul ei o oferă: "
-                   "TikTok, YouTube și Threads."),
+                   "{ai_label_networks}."),
         "ai_li3": ("Obligația dumneavoastră ca editor: conform articolului 50 alineatul (4) din Regulamentul UE "
                    "privind inteligența artificială, conținutul care arată persoane, locuri sau evenimente "
                    "realiste ce pot fi luate drept reale (deepfake) trebuie declarat ca generat sau manipulat de "
@@ -450,7 +450,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ai_li1": ("Τα δημιουργικά με εικόνα που δημιουργήθηκε από AI φέρουν στο αρχείο σήμανση αναγνώσιμη από "
                    "μηχανή (τον τύπο ψηφιακής πηγής IPTC, σε μεταδεδομένα XMP)."),
         "ai_li2": ("Κατά τη δημοσίευση, το AdPilot ενεργοποιεί την ετικέτα περιεχομένου AI του δικτύου, όπου το "
-                   "API του την προσφέρει: TikTok, YouTube και Threads."),
+                   "API του την προσφέρει: {ai_label_networks}."),
         "ai_li3": ("Η δική σας υποχρέωση ως εκδότη: σύμφωνα με το άρθρο 50 παράγραφος 4 του Κανονισμού της ΕΕ για "
                    "την τεχνητή νοημοσύνη, περιεχόμενο που δείχνει ρεαλιστικά πρόσωπα, τόπους ή γεγονότα που "
                    "μπορούν να εκληφθούν ως πραγματικά (deepfake) πρέπει να δηλώνεται ως δημιουργημένο ή "
@@ -613,7 +613,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ai_li1": ("Les créations comportant une image générée par IA portent dans le fichier un marquage lisible "
                    "par machine (le type de source numérique IPTC, dans les métadonnées XMP)."),
         "ai_li2": ("À la publication, AdPilot active le label de contenu IA du réseau lorsque son API en propose "
-                   "un : TikTok, YouTube et Threads."),
+                   "un : {ai_label_networks}."),
         "ai_li3": ("Votre obligation en tant qu'éditeur : selon l'article 50, paragraphe 4, du règlement européen "
                    "sur l'IA, un contenu montrant des personnes, des lieux ou des événements réalistes pouvant "
                    "passer pour authentiques (hypertrucage) doit être signalé comme généré ou manipulé par IA."),
@@ -774,7 +774,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ai_li1": ("Motive mit einem KI-generierten Bild tragen eine maschinenlesbare Kennzeichnung in der Datei "
                    "(den IPTC-Typ der digitalen Quelle, in XMP-Metadaten)."),
         "ai_li2": ("Beim Veröffentlichen setzt AdPilot das KI-Label des Netzwerks, wo dessen API eines anbietet: "
-                   "TikTok, YouTube und Threads."),
+                   "{ai_label_networks}."),
         "ai_li3": ("Ihre Pflicht als Veröffentlichende: Nach Artikel 50 Absatz 4 der KI-Verordnung der EU müssen "
                    "Inhalte, die realistische Personen, Orte oder Ereignisse zeigen und für echt gehalten werden "
                    "könnten (Deepfakes), als KI-erzeugt oder manipuliert offengelegt werden."),
@@ -856,6 +856,7 @@ def facts(lang: str, cat: Optional[dict] = None) -> dict:
     from . import apikeys, approvals, auth, clients
     from .expand import locales as markets
     from .publish import slots
+    from . import kb as _kb
     from .publish.networks import NETWORKS
 
     cat = cat or pricing_html.catalog()
@@ -886,6 +887,8 @@ def facts(lang: str, cat: Optional[dict] = None) -> dict:
         "host_location": pricing_html.country_name("IE", lang),
         "cy_rate": pricing_html.rate_label(vat_rates.rate("CY"), lang),
         "byo_list": ", ".join(byo),
+        # connectors that set the network's own AI-content label (kept equal to the code by a test)
+        "ai_label_networks": _join([NETWORK_NAMES.get(n, n) for n in _kb.AI_LABEL_NETWORKS], lang),
     }
 
 

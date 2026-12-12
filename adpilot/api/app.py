@@ -2538,8 +2538,6 @@ from fastapi.responses import HTMLResponse as _HTMLResponse
 _STUDIO_HTML = _Path(__file__).parent / "studio.html"
 _LANDING_HTML = _Path(__file__).parent / "landing.html"
 _ADMIN_HTML = _Path(__file__).parent / "admin.html"
-_DOCS_HTML = _Path(__file__).parent / "docs.html"
-_HELP_HTML = _Path(__file__).parent / "help.html"
 
 
 def _csp_page(path: "_Path"):
@@ -2582,18 +2580,20 @@ def admin_page():
 
 @app.get("/docs", response_class=_HTMLResponse)
 def docs_page(request: Request):
-    """Product documentation (public site: language, hreflang, shared footer)."""
-    from .. import public_site as _site
+    """Technical documentation, English (adpilot/docs_page.py): plans, networks, roles,
+    API routes and limits are rendered from the code; served through public_site."""
+    from .. import docs_page as _docs
 
-    return _site.respond(request, "/docs", _page(_DOCS_HTML))
+    return _docs.respond(request)
 
 
 @app.get("/help", response_class=_HTMLResponse)
 def help_page(request: Request):
-    """Knowledge base / help center (public site: language, hreflang, shared footer)."""
-    from .. import public_site as _site
+    """Help center in EN/RO/EL/FR/DE (adpilot/help_center): facts from the code, button
+    names from the studio string tables; served through public_site."""
+    from .. import help_center as _help
 
-    return _site.respond(request, "/help", _page(_HELP_HTML))
+    return _help.respond(request)
 
 
 # --------------------------------------------------------------------------- #

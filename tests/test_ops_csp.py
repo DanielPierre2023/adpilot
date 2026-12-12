@@ -45,7 +45,9 @@ def test_pages_enforce_a_nonce_policy_without_unsafe_inline():
         n = _nonce(pol)
         seen.add(n)
         tags = re.findall(r"<script[^>]*>", r.text, re.IGNORECASE)
-        assert tags and all(f'nonce="{n}"' in t for t in tags)
+        # /docs and /help have no script at all; the other pages do, each with the nonce
+        assert bool(tags) == (path not in ("/docs", "/help"))
+        assert all(f'nonce="{n}"' in t for t in tags)
     assert len(seen) == 5                                     # fresh nonce per response
 
 

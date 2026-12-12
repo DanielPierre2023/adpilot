@@ -51,7 +51,7 @@ _EN = ("en",)
 # its content is written in it; until then that language gets the English body with a
 # localized footer, and no hreflang alternate for it.
 PAGES: dict[str, tuple[str, ...]] = {
-    "/": _ALL, "/docs": _EN, "/help": _EN,
+    "/": _ALL, "/docs": _EN, "/help": _ALL,
     "/legal": _ALL, "/terms": _ALL, "/privacy": _ALL, "/cookies": _ALL,
     "/accessibility": _ALL, "/withdraw": _ALL, "/report": _ALL,
 }
