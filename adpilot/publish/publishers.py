@@ -130,6 +130,10 @@ def _ref_url(ref, account: str, network: str) -> Optional[str]:
         return media_urls.sign(ref.media_id, kind, ttl=_MEDIA_TTL)
 
 
+# post options that carry a media URL (Reddit's video poster, Pinterest's video cover)
+_MEDIA_OPTIONS = ("video_poster_url", "cover_image_url")
+
+
 def _item(m, account: str, network: str) -> Optional[dict]:
     """One ``media`` entry (a stored MediaRef dict, a ``{url, type, alt}`` dict or a
     bare URL string) as ``{type, url, alt}``, or None when it may not be used."""
@@ -192,6 +196,11 @@ def _payload(rec: dict, network: Optional[str] = None):
     fmt = resolve_format(network, rec.get("format"), refs)
     opts = rec.get("options") if isinstance(rec.get("options"), dict) else {}
     extra = {k: v for k, v in opts.items() if not str(k).startswith("poll_")}
+    for key in _MEDIA_OPTIONS:          # media references like any other: the post's OWN account
+        if key in extra:
+            u = _media_url(extra.pop(key), account)
+            if u:
+                extra[key] = u
     extra.update({k: rec[k] for k in ("ig_container", "ig_children", "poll_budget_s") if rec.get(k)})
     p = PostPayload(caption=rec.get("caption") or "", link=rec.get("link") or None, format=fmt,
                     image_url=image_url, video_url=video_url,
@@ -279,6 +288,14 @@ def publish_post(rec: dict) -> dict:
     if not conn or not conn.get("token"):
         return {"ok": False, "needs_connect": True, "error_kind": "auth", "platform": platform,
                 "error": f"{platform or 'platform'} not connected"}
+    from .base import get as _connector
+
+    c = _connector(platform)
+    if c is not None and not c.is_approved():
+        # partner-gated and not approved yet: no network call at all, not even the
+        # token refresh below (it would POST to the network's token endpoint)
+        return {"ok": False, "error_kind": "permanent", "code": "approval_required", "platform": platform,
+                "error": c.approval_note or f"{c.display or platform} has not approved AdPilot's app yet"}
     # short-lived tokens (X 2 h, Google 1 h, TikTok 24 h) are refreshed right before use
     from .networks.tokens import ensure_fresh
 

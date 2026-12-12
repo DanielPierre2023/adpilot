@@ -289,6 +289,50 @@ def test_until_reddit_approves_the_app_connect_and_publish_are_refused(users, fa
     assert rdt().describe()["availability"] == "available"
 
 
+def test_while_unapproved_no_token_refresh_or_listing_reaches_reddit(users, fake, monkeypatch):
+    """Regression: publish ran tokens.ensure_fresh (a POST to Reddit's token endpoint)
+    before the connector's approval check, and /networks/reddit/targets listed the
+    profile with no approval check at all."""
+    from adpilot.publish import connections
+    from adpilot.publish.publishers import publish_post
+
+    a, aid, _, _ = users
+    connections.save_connection({"platform": "reddit", "token": "old", "refresh_token": "RT",
+                                 "target": "u_acme_shop", "name": "u/acme_shop",
+                                 "expires_at": time.time() + 60}, aid)       # inside the refresh margin
+    monkeypatch.delenv("REDDIT_API_APPROVED")
+    fake.on("POST", TOKEN, json={"access_token": "AT-2", "expires_in": 3600})
+    fake.on("GET", f"{API}/api/v1/me", json={"name": "acme_shop"})
+    res = publish_post({"id": "p1", "platform": "reddit", "accountId": aid, "caption": "Hello"})
+    assert res["ok"] is False and res["code"] == "approval_required" and res["error_kind"] == "permanent"
+    r = a.get("/networks/reddit/targets")
+    assert r.status_code == 409 and "Needs Reddit API approval" in r.json()["detail"]
+    r = a.post("/networks/reddit/target", json={"id": "u_acme_shop"})
+    assert r.status_code == 409
+    assert fake.calls == []                                   # nothing reached Reddit
+    assert connections.get_connection("reddit", aid)["token"] == "old"
+    # Disconnect still works without the approval
+    assert a.delete("/networks/reddit/connections").status_code == 200
+    assert connections.get_connection("reddit", aid) is None
+
+
+def test_a_video_poster_url_is_checked_against_the_posts_own_account(env):
+    """Hardening: the free-form option video_poster_url went straight to the media
+    loader, bypassing the own-media account check every other media reference gets."""
+    from adpilot.publish.publishers import _payload
+
+    signed = own_media("image", account="acme")              # a signed link to acme's media
+    p = _payload({"platform": "reddit", "accountId": "acme", "caption": "c",
+                  "options": {"video_poster_url": signed}}, "reddit")
+    assert p.extra.get("video_poster_url") == signed           # the post's own media: kept
+    p = _payload({"platform": "reddit", "accountId": "globex", "caption": "c",
+                  "options": {"video_poster_url": signed}}, "reddit")
+    assert "video_poster_url" not in p.extra                   # another workspace's media: dropped
+    p = _payload({"platform": "reddit", "accountId": "acme", "caption": "c",
+                  "options": {"video_poster_url": "http://10.0.0.1/x.png"}}, "reddit")
+    assert "video_poster_url" not in p.extra                   # not https: dropped
+
+
 def test_an_upload_lease_off_reddits_bucket_is_refused(fake):
     fake.on("POST", f"{API}/api/media/asset.json", json={
         "args": {"action": "https://attacker.example/collect", "fields": [{"name": "key", "value": "k"}]}})

@@ -68,8 +68,13 @@ def _public_conn(rec: Optional[dict]) -> Optional[dict]:
 
 
 def _token_of(c: _base.NetworkConnector, aid: str) -> tuple[dict, _base.TokenSet]:
-    """The account's connection for ``c`` (refreshed if near expiry) and its TokenSet."""
+    """The account's connection for ``c`` (refreshed if near expiry) and its TokenSet.
+    A partner-gated network that has not approved the platform app gets no call at
+    all (409), not even the token refresh."""
     from ..publish.networks.tokens import ensure_fresh
+
+    if not c.is_approved():
+        raise HTTPException(409, c.approval_note or f"{c.display or c.name} has not approved AdPilot's app yet")
 
     conn = _conn.get_connection(c.name, aid)
     if not conn or not conn.get("token"):
