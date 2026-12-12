@@ -411,3 +411,17 @@ def test_docs_code_sample_and_tables_are_keyboard_scrollable():
     assert "<pre>" not in html
     for w in re.findall(r'<div class="(?:kb-tw|ps-tablewrap)"[^>]*>', html):
         assert 'tabindex="0"' in w and 'role="region"' in w
+
+
+def test_docs_language_switcher_leads_to_the_localized_guide():
+    """/docs exists only in English: its footer's RO/EL/FR/DE links go to /help in that
+    language instead of serving English under a hreflang hint that says otherwise."""
+    html = _client().get("/docs").text
+    foot = html.split('class="ps-langs"', 1)[1].split("</nav>", 1)[0]
+    for code in ("ro", "el", "fr", "de"):
+        assert f'href="/help?lang={code}" hreflang="{code}" lang="{code}"' in foot
+        assert f'href="/docs?lang={code}"' not in foot
+    assert 'href="/docs?lang=en" hreflang="en" lang="en"' in foot
+    # a fully localized page keeps its own links
+    help_foot = _client().get("/help?lang=de").text.split('class="ps-langs"', 1)[1].split("</nav>", 1)[0]
+    assert 'href="/help?lang=el" hreflang="el" lang="el"' in help_foot

@@ -246,6 +246,24 @@ def _link(path: str, lang: str, label: str, cls: str = "", current: str = "") ->
     return f'<a{c} href="{escape(page_url(path, lang))}"{cur}>{escape(label)}</a>'
 
 
+# a page written in fewer languages sends the switcher to its localized counterpart
+LANG_FALLBACK = {"/docs": "/help"}
+
+
+def _lang_link(path: str, code: str, *, current: bool) -> str:
+    """One language-switcher link. ``hreflang`` is set only when the target really is in
+    that language: for a page that does not exist in ``code`` the link goes to its
+    localized counterpart (``/docs`` -> ``/help``), else to the page without the hint.
+    ``lang`` stays: it is the language of the link text itself."""
+    target, hint = path, True
+    if code not in PAGES.get(path, _ALL):
+        target = LANG_FALLBACK.get(path, path)
+        hint = code in PAGES.get(target, _ALL) and target != path
+    attrs = f' hreflang="{code}"' if hint else ""
+    return (f'<a href="{escape(page_url(target, code))}"{attrs} lang="{code}"'
+            + (' aria-current="true"' if current else "") + f">{escape(LANG_NAMES[code])}</a>")
+
+
 def footer(path: str, lang: str, body_lang: Optional[str] = None) -> str:
     """The shared footer for ``path`` in ``lang``: company block, product and legal links,
     the withdrawal function link and the language switcher. Every value is escaped."""
@@ -267,10 +285,7 @@ def footer(path: str, lang: str, body_lang: Optional[str] = None) -> str:
     legal = "".join(_link(p, lang, _t(lang, k), current=path) for p, k in (
         ("/terms", "terms"), ("/privacy", "privacy"), ("/legal", "legal_notice"), ("/cookies", "cookies"),
         ("/accessibility", "accessibility"), ("/report", "report")))
-    langs = "".join(
-        f'<a href="{escape(page_url(path, code))}" hreflang="{code}" lang="{code}"'
-        + (' aria-current="true"' if code == lang else "") + f">{escape(LANG_NAMES[code])}</a>"
-        for code in LOCALES)
+    langs = "".join(_lang_link(path, code, current=code == lang) for code in LOCALES)
     withdraw = _link("/withdraw", lang, company.WITHDRAW_LABEL[lang], cls="ps-withdraw", current=path)
     year = _dt.date.today().year
     return (
