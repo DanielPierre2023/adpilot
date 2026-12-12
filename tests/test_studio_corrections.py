@@ -140,3 +140,18 @@ def test_scrolling_tables_do_not_widen_the_phone_layout():
     for m in re.finditer(r'<table class="memtab"', _html()):
         before = _html()[max(0, m.start() - 40):m.start()]
         assert 'class="tablewrap"' in before, before
+
+
+def test_first_run_checklist_makes_no_unverifiable_claim():
+    """The checklist said "Most people finish in under five minutes" (and the same in
+    every language): a statistic nothing in AdPilot measures. Product text states
+    facts only (Unfair Commercial Practices Directive 2005/29/EC, Art. 6)."""
+    html = _html()
+    for phrase in ("Most people finish", "under five minutes", "Majoritatea termină", "πέντε λεπτά",
+                   "La plupart des gens", "fünf Minuten"):
+        assert phrase not in html, phrase
+    for lang_text in ("Four steps to your first published ads.", "Patru pași până la primele reclame publicate.",
+                      "Τέσσερα βήματα μέχρι τις πρώτες δημοσιευμένες διαφημίσεις σας.",
+                      "Quatre étapes jusqu’à vos premières annonces publiées.",
+                      "Vier Schritte bis zu Ihren ersten veröffentlichten Anzeigen."):
+        assert f"'ob.sub':'{lang_text}'" in html, lang_text
