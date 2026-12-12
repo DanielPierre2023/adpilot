@@ -811,25 +811,43 @@ The studio side is `static/ext/60-intelligence.js` plus `.css`.
   - **AI Act Art 50(2) marking points.** Every AI output is marked where it is
     stored. Raw backgrounds are marked `trainedAlgorithmicMedia`: from
     `POST /studio/background`, from `render/pipeline.store_background`, and for
-    video clips in `video/pipeline._store_clip`. A composite that holds an AI part
+    video clips in `video/pipeline._store_clip` (this includes the "Animate"
+    clip of `POST /videos/animate`, which renders through the same pipeline).
+    The presenter spot of `video/presenter._store_and_bill` is raw talking-avatar
+    output and is stored `trainedAlgorithmicMedia` too (through `pipeline._mark`,
+    so the MP4 gets the appended XMP `uuid` box). A composite that holds an AI part
     is marked `compositeSynthetic`: the rendered creative, the product-lock scene
-    and the assembled MP4 plus its poster. The MP4 and poster are marked only when
-    the script, footage, a still or the voice-over was generated. A motion graphic
-    built from the brand's own media with an offline script is not claimed as AI.
+    (`/intel/product-lock` and every picture of the product photo studio's
+    `product.shots` job) and the assembled MP4 plus its poster. The MP4 and poster
+    are marked only when the script, footage, a still or the voice-over was
+    generated. A motion graphic built from the brand's own media with an offline
+    script is not claimed as AI. Product-lock pictures are marked only when
+    `LockResult.ai_generated` (an accepted edit or a generated scene), never for
+    the brand-colour fallback, even when a paid attempt was rejected.
     `VideoDoc.script_ai` comes from `spec.source`.
-  - **Provenance record.** `provenance.variant_record()` / `media_record()` produce
-    `{ai_generated, ai_elements, digital_source_type, generator, created_at}`.
-    The record is in `/generate` variants (`extra.provenance`), `/history`
+  - **Provenance record.** `provenance.record()` / `variant_record()` /
+    `media_record()` produce `{ai_generated, digitalSourceType,
+    digitalSourceTypeUri, generator, created, content}` (plus `embedded:
+    "IPTC XMP"` when the file carries the same marking; a variant adds `text` and
+    `media` sub-records; a video adds `ai_elements` from script, footage, image,
+    voice). The record is in `/generate` variants (`extra.provenance`), `/history`
     (derived from `source` / `image_source` for older campaigns), agency kit jobs
     and `list_creatives` / `get_job` over MCP, `/video` specs and
-    video results. The studio ZIP has `provenance.json` plus three extra
+    video results (job result and `GET /videos/{id}` render, Animate included),
+    each picture of a product-studio run (job result and `/product-studio/runs`;
+    runs stored before the marking get a record without `embedded`), and
+    presenter results, whose record lists `ai_elements: [footage, voice]` and
+    `deep_fake: true`. The studio ZIP has `provenance.json` plus three extra
     `copy.csv` columns, and the GDPR export README carries the same AI note.
   - **Visible label (Art 50(4), opt-in).** `shield/ai_label.py`: per brand
     `ai_label` (default off) and `ai_label_text` (≤ 60 chars, default per
     language). When on, `routes_publish` appends it once to every queued or
     published caption. The brand-kit hint explains what Art 50(4) requires (deep
     fakes, and AI text on matters of public interest without human editorial
-    review). Whether to add a visible label is left to the publisher.
+    review). Whether to add a visible label is left to the publisher. A presenter
+    spot is a deep fake: the presenter form and the editor (presenter spots, or a
+    render whose record has `deep_fake`) show the Art 50(4) note in the five
+    languages, and the form shows whether the chosen brand has `ai_label` on.
   - `shield/flags.py` maps `PostPayload.ai_generated` to each network's AI flag.
     Connectors call `flags.apply(payload, network)`.
   - `shield/rules.py` holds the regulated-claims packs per EU market and injects
