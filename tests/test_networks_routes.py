@@ -267,7 +267,8 @@ def test_worker_hands_every_network_credential_to_the_container():
         c = base.get(name)
         assert c.client_id_env in allowed and c.client_secret_env in allowed, name
     for extra in ("LINKEDIN_API_VERSION", "TIKTOK_PULL_FROM_URL", "TIKTOK_DEFAULT_PRIVACY",
-                  "ADPILOT_PUBLISH_MAX_VIDEO_MB"):
+                  "ADPILOT_PUBLISH_MAX_VIDEO_MB", "REDDIT_USER_AGENT", "REDDIT_API_APPROVED",
+                  "SNAPCHAT_PUBLIC_PROFILE_APPROVED", "SNAPCHAT_DEFAULT_LOCALE"):
         assert extra in allowed
 
 

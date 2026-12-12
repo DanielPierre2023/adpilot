@@ -214,6 +214,7 @@ def test_networks_status_says_who_may_manage(fake, monkeypatch):
     from fastapi.testclient import TestClient
 
     from adpilot.api import deps, routes_networks
+    from adpilot.publish.networks import NETWORKS
 
     monkeypatch.setattr(deps, "_bootstrap_open", lambda: False)
     people = {"owner": {"id": "o", "role": "owner", "accountId": "acme", "permissions": []},
@@ -230,7 +231,7 @@ def test_networks_status_says_who_may_manage(fake, monkeypatch):
     c = TestClient(app)
     for who, can in (("owner", True), ("editor", False), ("viewer", False)):
         d = c.get("/networks", headers={"x-test-user": who}).json()
-        assert d["can_manage"] is can and len(d["networks"]) == 7, who
+        assert d["can_manage"] is can and len(d["networks"]) == len(NETWORKS), who
     assert c.get("/networks/x/targets", headers={"x-test-user": "editor"}).status_code == 403
 
 

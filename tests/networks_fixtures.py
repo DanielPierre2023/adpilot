@@ -14,6 +14,8 @@ CREDS = {
     "PINTEREST_APP_ID": "pin-id", "PINTEREST_APP_SECRET": "pin-secret",
     "GOOGLE_OAUTH_CLIENT_ID": "g-id", "GOOGLE_OAUTH_CLIENT_SECRET": "g-secret",
     "THREADS_APP_ID": "th-id", "THREADS_APP_SECRET": "th-secret",
+    "REDDIT_CLIENT_ID": "rd-id", "REDDIT_CLIENT_SECRET": "rd-secret", "REDDIT_API_APPROVED": "1",
+    "SNAPCHAT_CLIENT_ID": "sc-id", "SNAPCHAT_CLIENT_SECRET": "sc-secret", "SNAPCHAT_PUBLIC_PROFILE_APPROVED": "1",
 }
 
 

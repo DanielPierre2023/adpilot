@@ -39,6 +39,11 @@ Rules for implementations:
 * ``publish`` returns a :class:`PublishResult` and raises only for transport errors;
   a refused post is ``ok=False`` with ``error``.
 * ``supports`` keys: organic_image, organic_video, carousel, story, reel, paid.
+* A network whose API is partner-gated (the network must approve the platform app
+  first: Snapchat's Public Profile API, Reddit's Data API) sets ``approval_env``. Until
+  the owner sets that env flag to ``1``, ``availability()`` is ``approval_required``:
+  ``describe()`` says so (with ``availability_note``) and the connect route refuses,
+  instead of offering a sign-in that cannot work.
 """
 from __future__ import annotations
 
@@ -123,11 +128,28 @@ class NetworkConnector(ABC):
     short_label: str = ""                 # 2-3 letter badge, e.g. "FB", "IG", "LI"
     glyph: str = ""                       # 1-2 characters for an icon badge
     brand_color: str = "#334155"
+    # partner-gated APIs (see the module doc)
+    approval_env: str = ""                # env flag set to 1 once the network approved the app
+    approval_note: str = ""               # shown while approval is missing (safe, no secrets)
 
     # -- configuration --------------------------------------------------- #
     def is_configured(self) -> bool:
         """True when the platform app credentials for this network are set."""
         return True
+
+    def is_approved(self) -> bool:
+        """False while a partner-gated network has not approved the platform app."""
+        import os
+
+        if not self.approval_env:
+            return True
+        return (os.environ.get(self.approval_env) or "").strip().lower() in ("1", "true", "yes", "on")
+
+    def availability(self) -> str:
+        """``available``, ``unconfigured`` (no app credentials) or ``approval_required``."""
+        if not self.is_configured():
+            return "unconfigured"
+        return "available" if self.is_approved() else "approval_required"
 
     def media_requirements(self) -> dict:
         """Per format limits, e.g. ``{"image": {"max_bytes": ..., "aspects": [...]}}``."""
@@ -174,8 +196,11 @@ class NetworkConnector(ABC):
     def describe(self) -> dict:
         """Public description for the UI (no secrets)."""
         sup = {k: bool((self.supports or {}).get(k)) for k in SUPPORT_KEYS}
+        avail = self.availability()
         return {"name": self.name, "display": self.display or self.name, "supports": sup,
                 "configured": bool(self.is_configured()), "pkce": bool(self.uses_pkce),
+                "availability": avail,
+                "availability_note": self.approval_note if avail == "approval_required" else "",
                 **ui_meta(self)}
 
 
@@ -228,4 +253,5 @@ def _load_builtin() -> None:
         return
     _loaded = True
     from . import meta  # noqa: F401  (registers the Meta connector)
-    from . import networks  # noqa: F401  (LinkedIn, TikTok, X, Pinterest, YouTube, Threads, Google Business)
+    from . import networks  # noqa: F401  (LinkedIn, TikTok, X, Pinterest, YouTube, Threads, Google Business,
+    #                                     Reddit, Snapchat)

@@ -1,12 +1,17 @@
 // Social networks: a Settings panel that lists every network AdPilot can publish to
 // (GET /networks: LinkedIn, TikTok, X, Pinterest, YouTube, Threads, Google Business
-// Profile), with Connect / Disconnect and a picker for the page, board, channel or
+// Profile, Reddit, Snapchat), with Connect / Disconnect and a picker for the page, board, channel or
 // location each connection posts to. Connecting runs the generic OAuth routes
 // (/connect/{network}/start). The return from the network (?connect=&status=) shows
-// a toast. DOM is built with textContent only; no inline handlers.
+// a toast. A partner-gated network the platform is not yet approved for
+// (availability = approval_required) shows that note instead of a Connect button.
+// DOM is built with textContent only; no inline handlers.
 (function (AP) {
   if (!AP || !AP.i18n) return;
   AP.i18n.add('en', {
+    'net.approval': 'Needs partner approval from the network',
+    'net.approval.snapchat': 'Needs Snap partner approval',
+    'net.approval.reddit': 'Needs Reddit API approval',
     'net.title': 'Social networks',
     'net.intro': 'Connect the accounts AdPilot publishes to. Each network asks you to sign in on its own site; AdPilot never sees your password.',
     'net.connect': 'Connect', 'net.reconnect': 'Reconnect', 'net.disconnect': 'Disconnect',
@@ -22,6 +27,9 @@
     'net.ownerOnly': 'Only the account owner can connect or change networks.'
   });
   AP.i18n.add('ro', {
+    'net.approval': 'Necesită aprobarea rețelei ca partener',
+    'net.approval.snapchat': 'Necesită aprobarea Snap ca partener',
+    'net.approval.reddit': 'Necesită aprobarea Reddit pentru API',
     'net.title': 'Rețele sociale',
     'net.intro': 'Conectează conturile în care publică AdPilot. Fiecare rețea îți cere autentificarea pe site-ul ei; AdPilot nu vede niciodată parola ta.',
     'net.connect': 'Conectează', 'net.reconnect': 'Reconectează', 'net.disconnect': 'Deconectează',
@@ -37,6 +45,9 @@
     'net.ownerOnly': 'Doar proprietarul contului poate conecta sau modifica rețelele.'
   });
   AP.i18n.add('el', {
+    'net.approval': 'Απαιτείται έγκριση συνεργάτη από το δίκτυο',
+    'net.approval.snapchat': 'Απαιτείται έγκριση συνεργάτη από τη Snap',
+    'net.approval.reddit': 'Απαιτείται έγκριση API από το Reddit',
     'net.title': 'Κοινωνικά δίκτυα',
     'net.intro': 'Συνδέστε τους λογαριασμούς όπου δημοσιεύει το AdPilot. Κάθε δίκτυο ζητά σύνδεση στη δική του σελίδα· το AdPilot δεν βλέπει ποτέ τον κωδικό σας.',
     'net.connect': 'Σύνδεση', 'net.reconnect': 'Επανασύνδεση', 'net.disconnect': 'Αποσύνδεση',
@@ -52,6 +63,9 @@
     'net.ownerOnly': 'Μόνο ο κάτοχος του λογαριασμού μπορεί να συνδέσει ή να αλλάξει δίκτυα.'
   });
   AP.i18n.add('fr', {
+    'net.approval': 'Nécessite l’approbation partenaire du réseau',
+    'net.approval.snapchat': 'Nécessite l’approbation partenaire de Snap',
+    'net.approval.reddit': 'Nécessite l’approbation de l’API Reddit',
     'net.title': 'Réseaux sociaux',
     'net.intro': 'Connectez les comptes sur lesquels AdPilot publie. Chaque réseau vous demande de vous connecter sur son propre site ; AdPilot ne voit jamais votre mot de passe.',
     'net.connect': 'Connecter', 'net.reconnect': 'Reconnecter', 'net.disconnect': 'Déconnecter',
@@ -67,6 +81,9 @@
     'net.ownerOnly': 'Seul le propriétaire du compte peut connecter ou modifier les réseaux.'
   });
   AP.i18n.add('de', {
+    'net.approval': 'Partnerfreigabe des Netzwerks erforderlich',
+    'net.approval.snapchat': 'Snap-Partnerfreigabe erforderlich',
+    'net.approval.reddit': 'Reddit-API-Freigabe erforderlich',
     'net.title': 'Soziale Netzwerke',
     'net.intro': 'Verbinden Sie die Konten, in denen AdPilot veröffentlicht. Jedes Netzwerk fragt die Anmeldung auf seiner eigenen Seite ab; AdPilot sieht Ihr Passwort nie.',
     'net.connect': 'Verbinden', 'net.reconnect': 'Neu verbinden', 'net.disconnect': 'Trennen',
@@ -84,6 +101,15 @@
 
   var NAME_RE = /^[a-z][a-z0-9_]{0,31}$/;
   var COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+
+  // true for a light #rgb / #rrggbb colour, where white badge text would be unreadable
+  function isLight(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3 || h.length === 4) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    if (!/^[0-9a-fA-F]{6}/.test(h)) return false;
+    var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 170;
+  }
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -119,8 +145,15 @@
     document.head.appendChild(s);
   }
 
+  // the network's own note key when the panel has one, else the generic one
+  function approvalText(n) {
+    var k = 'net.approval.' + n.name, t = AP.t(k);
+    return t && t !== k ? t : AP.t('net.approval');
+  }
+
   function stateOf(n) {
     var c = n.connection;
+    if (n.availability === 'approval_required') return { cls: '', text: approvalText(n), on: false, off: true };
     if (c && c.connected && c.status === 'needs_reconnect') return { cls: 'bad', text: AP.t('net.needsReconnect'), on: true, stale: true };
     if (c && c.connected) return { cls: 'ok', text: AP.t('net.connectedAs') + ' ' + (c.name || c.username || c.target || ''), on: true };
     if (!n.configured) return { cls: '', text: AP.t('net.unavailable'), on: false, off: true };
@@ -170,7 +203,10 @@
     var row = el('div', 'net-row');
     row.setAttribute('data-network', n.name);
     var badge = el('div', 'net-badge', String(n.glyph || n.display || n.name).slice(0, 2));
-    if (COLOR_RE.test(String(n.brand_color || ''))) badge.style.background = n.brand_color;
+    if (COLOR_RE.test(String(n.brand_color || ''))) {
+      badge.style.background = n.brand_color;
+      if (isLight(n.brand_color)) badge.style.color = '#0F172A';     // e.g. Snapchat yellow
+    }
     badge.setAttribute('aria-hidden', 'true');
     var main = el('div', 'net-main');
     main.appendChild(el('div', 'net-name', n.display || n.name));
