@@ -75,7 +75,7 @@ def test_every_public_page_has_exactly_one_shared_footer(client, path):
         assert f"{target}?lang=en" in hrefs, (path, target)
     # company block: name, legal form, registration and VAT numbers, office, email
     for fact in (company.NAME, company.REGISTRATION_NO, company.VAT_NO, company.EMAIL,
-                 "Private company limited by shares", "Registered office:</span> to be published"):
+                 "Private company limited by shares", "Registered office:</span> Sunset Valley, 7081 Pyla, Cyprus"):
         assert fact in r.text, (path, fact)
     assert "Withdraw from contract here</a>" in r.text
     assert "<!--SITE_FOOTER-->" not in r.text
@@ -107,7 +107,7 @@ def test_fully_localized_pages_render_in_each_language(client, lang):
         assert set(_alternates(p)) == set(company.LOCALES) | {"x-default"}
         assert escape(public_site.TITLES[path][lang]) in r.text
         assert company.WITHDRAW_LABEL[lang] in r.text
-        assert company.LABELS[lang]["office_pending"] in r.text
+        assert company.REGISTERED_OFFICE in r.text
 
 
 def test_accept_language_picks_the_default_language(client):
