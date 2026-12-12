@@ -525,3 +525,15 @@ def test_cancel_answer_names_the_studio_cancel_button(lang):
     assert label in landing.STRINGS[lang]["a_cancel"]
     page = landing.render(lang)
     assert html_escape(label, quote=False) in page or html_escape(label) in page
+
+
+def test_annual_save_badge_does_not_get_the_segment_button_style():
+    """`.pr-seg span` also matched the nested .pr-save badge: a white boxed pill whose
+    pale text on white failed WCAG 1.4.3 (1.4:1) when Annual was checked."""
+    css = (STATIC / "landing.css").read_text(encoding="utf-8")
+    assert ".pr-seg span{" not in css and ".pr-seg>span{" in css          # only the direct child is the button
+    assert ".pr-seg input:checked+span{" in css                          # the adjacent sibling: the button
+    rule = re.search(r"\.pr-save\{([^}]*)\}", css).group(1)
+    assert "background:transparent" in rule
+    # the badge sits inside the checked (dark --ink) button: its light text is on dark, never on white
+    assert re.search(r"\.pr-seg input:checked\+span\{[^}]*background:var\(--ink\)", css)

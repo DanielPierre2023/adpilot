@@ -356,7 +356,7 @@ def s_api(fx):
         "never beyond that user's current permissions and client access, and stops working when the user leaves.",
         "Send the key only in the Authorization: Bearer header, never in a URL. Each key may make {api_rate} "
         "requests per minute; repeated failed attempts are rate limited per client IP.",
-    ) + "<pre><code>curl -H 'Authorization: Bearer adp_…' " + escape(public_site.absolute("/api/v1/brands")) + \
+    ) + "<pre tabindex=\"0\"><code>curl -H 'Authorization: Bearer adp_…' " + escape(public_site.absolute("/api/v1/brands")) + \
         "</code></pre>" + _table("REST endpoints", ["Endpoint", "Scope", "Purpose"], rows) + \
         _table("MCP tools", ["Tool", "Scope", "Purpose"], tools) + \
         _table("Key management (studio session)", ["Endpoint", "Permission", "Purpose"], keys)

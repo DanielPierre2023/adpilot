@@ -99,6 +99,7 @@
 .ps-box{border:1.5px solid var(--ps-rule);border-left:4px solid var(--accent);border-radius:10px;padding:14px 18px;margin:14px 0;background:var(--ps-paper)}
 .ps-box h3{margin-top:2px}
 .ps-tablewrap{width:100%;overflow-x:auto;margin:10px 0 16px;-webkit-overflow-scrolling:touch}
+.ps-tablewrap:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
 .ps-table{border-collapse:collapse;width:100%;min-width:34rem;font-size:.88rem}
 .ps-table caption{caption-side:bottom;text-align:left;font-size:.8rem;color:var(--ps-mut);padding-top:6px}
 .ps-table th,.ps-table td{border-bottom:1px solid var(--ps-rule);padding:8px 10px;text-align:left;vertical-align:top}

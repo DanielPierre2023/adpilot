@@ -396,3 +396,18 @@ def test_billing_vat_note_matches_the_studio_default():
         assert t.count(pricing_html.t(lang, "business")) >= 2, lang
     d = _text(c.get("/docs").text)
     assert "shows net prices" not in d and "prices including the VAT of the detected country by default" in d
+
+
+def test_kb_call_to_action_uses_the_darker_accent():
+    """White 12.8px bold text on --accent was 4.48:1 (WCAG 1.4.3 needs 4.5:1)."""
+    css = Path("adpilot/api/static/kb.css").read_text(encoding="utf-8")
+    rule = re.search(r"\.kb-nav a\.kb-cta\{([^}]*)\}", css).group(1)
+    assert "background:var(--ps-accent2)" in rule and "var(--accent)" not in rule
+
+
+def test_docs_code_sample_and_tables_are_keyboard_scrollable():
+    html = _client().get("/docs").text
+    assert '<pre tabindex="0"><code>curl' in html
+    assert "<pre>" not in html
+    for w in re.findall(r'<div class="(?:kb-tw|ps-tablewrap)"[^>]*>', html):
+        assert 'tabindex="0"' in w and 'role="region"' in w

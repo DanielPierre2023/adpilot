@@ -122,7 +122,10 @@ def _table(head: list[str], rows: list[list[str]], caption: str = "") -> str:
     th = "".join(f'<th scope="col">{escape(h)}</th>' for h in head)
     body = "".join("<tr>" + "".join((f'<th scope="row">{escape(c)}</th>' if i == 0 else f"<td>{escape(c)}</td>")
                                     for i, c in enumerate(r)) + "</tr>" for r in rows)
-    return f'<div class="ps-tablewrap"><table class="ps-table">{cap}<thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>'
+    # the wrapper scrolls sideways on a phone: focusable, so keyboard users can scroll it (WCAG 2.1.1)
+    label = escape(caption or ", ".join(head))
+    return (f'<div class="ps-tablewrap" role="region" tabindex="0" aria-label="{label}">'
+            f'<table class="ps-table">{cap}<thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>')
 
 
 def _num(n: int, lang: str) -> str:

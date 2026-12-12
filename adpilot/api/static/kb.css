@@ -21,8 +21,9 @@
 .kb-nav a,.kb-langs a{color:oklch(84% 0.01 250)!important;text-decoration:none;font-family:var(--ps-fm);font-size:.8rem;
   padding:8px 8px;min-height:40px;display:inline-flex;align-items:center;border-radius:8px}
 .kb-nav a:hover,.kb-langs a:hover{color:#fff!important;background:oklch(28% 0.02 260)}
-.kb-nav a.kb-cta{background:var(--accent);color:#fff!important;padding:8px 14px;font-weight:700}
-.kb-nav a.kb-cta:hover{background:var(--ps-accent2)}
+/* white on --ps-accent2 (oklch 44%): about 7:1, AA for this small bold text (--accent gave 4.48:1) */
+.kb-nav a.kb-cta{background:var(--ps-accent2);color:#fff!important;padding:8px 14px;font-weight:700}
+.kb-nav a.kb-cta:hover{background:oklch(38% 0.11 216)}
 .kb-langs{border-left:1px solid oklch(34% 0.02 260);padding-left:10px}
 .kb-langs a[aria-current="true"]{color:#fff!important;background:oklch(30% 0.03 230);font-weight:700}
 

@@ -326,7 +326,7 @@ def test_tables_scroll_inside_a_wrapper_at_phone_width():
     css = (ROOT / "adpilot" / "api" / "static" / "public-site.css").read_text(encoding="utf-8")
     assert re.search(r"\.ps-tablewrap\s*\{[^}]*overflow-x:\s*auto", css)
     html = legal_pages.render("/terms", "en")
-    assert html.count('<div class="ps-tablewrap"><table') == html.count("<table")
+    assert html.count('<div class="ps-tablewrap" role="region" tabindex="0"') == html.count("<table")
 
 
 @pytest.mark.parametrize("lang,phrase", [
@@ -339,3 +339,15 @@ def test_tables_scroll_inside_a_wrapper_at_phone_width():
 def test_terms_state_the_same_withdrawal_formula_as_the_code(lang, phrase):
     # adpilot/withdrawal.py: elapsed share of the period or the included credits used, whichever is larger
     assert phrase in _text(legal_pages.render("/terms", lang))
+
+
+@pytest.mark.parametrize("path", ["/terms", "/privacy", "/cookies"])
+def test_scrolling_tables_can_be_reached_with_the_keyboard(path):
+    """WCAG 2.1.1 (axe scrollable-region-focusable): the sideways-scrolling wrapper is a
+    labelled, focusable region."""
+    html = legal_pages.render(path, "en")
+    wraps = re.findall(r'<div class="ps-tablewrap"[^>]*>', html)
+    assert wraps
+    for w in wraps:
+        assert 'role="region"' in w and 'tabindex="0"' in w and re.search(r'aria-label="[^"]+"', w)
+
