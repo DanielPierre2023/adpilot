@@ -15,8 +15,11 @@ admins as the "Operator guide" card).
 1. Open <https://dash.cloudflare.com>, choose the account, then **Workers & Pages**.
 2. Click the Worker **adpilot**.
 3. Open **Settings** → **Variables and Secrets**.
-4. Click **Add**. Set **Type** to **Secret** for anything that is a key or token (the
-   value is encrypted and can never be read back); **Text** for plain configuration.
+4. Click **Add**. Set **Type** to **Secret** for every value you add here (the value is
+   encrypted and can never be read back). Do **not** use **Text**: `wrangler.jsonc` has no
+   `keep_vars`, so every GitHub deploy replaces the dashboard Text variables with the ones
+   in the file. A Text variable you add in the dashboard silently disappears at the next
+   deploy; a Secret survives. Plain configuration belongs in `wrangler.jsonc` → `vars`.
 5. Enter the **Variable name** exactly as in the table below, paste the **Value**, click
    **Add**/**Save**.
 6. **Press Deploy.** A running container keeps the environment it started with; the
@@ -40,7 +43,7 @@ A name that is not on the allow-list is never copied into the container; the tes
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | Secret | House copy/image engines; add the ones you have. `ADPILOT_LLM_CHAIN` (Text) sets the order. |
 | `WAVESPEED_API_KEY` | Secret | House video renders (first in every quality chain). Optional tuning: `ADPILOT_WAVESPEED_MODEL_*`, `ADPILOT_WAVESPEED_USD_*`, `ADPILOT_WAVESPEED_AVATAR_MODEL`, `ADPILOT_WAVESPEED_AVATAR_USD` (Text). |
 | `FAL_KEY`, `RUNWAYML_API_SECRET`, `ELEVENLABS_API_KEY` | Secret | Other media providers (optional). |
-| `META_APP_ID`, `META_APP_SECRET` | Text / Secret | The platform's Meta app for one-click "Connect with Facebook" (section 3). |
+| `META_APP_ID`, `META_APP_SECRET` | Secret | The platform's Meta app for one-click "Connect with Facebook" (section 3). Both as **Secret**: a dashboard *Text* variable is deleted by the next deploy (see the note under step 4). |
 | `ADPILOT_META_AD_LIBRARY_TOKEN` | Secret | Meta Ad Library token for the competitor radar (section 4). Without it the radar silently skips the Ad Library scan; owners are never told to set it. |
 | `ADPILOT_PUBLIC_ORIGIN` | Text | `https://adpilot.daniel-dobos.workers.dev` (or your custom domain). Drives the OAuth redirect URI, email links, Secure cookies. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Secret | Billing (before public sign-ups). |
@@ -69,7 +72,7 @@ Nothing else goes into Convex. All provider keys stay in Cloudflare.
    "Connect with Facebook" button in Social accounts). Replace the host with your
    `ADPILOT_PUBLIC_ORIGIN`. Missing one of them shows Meta's "URL blocked" dialog.
 4. **App settings → Basic**: copy **App ID** and **App Secret** (click *Show*).
-5. In Cloudflare add `META_APP_ID` (Text) and `META_APP_SECRET` (Secret), press **Deploy**.
+5. In Cloudflare add `META_APP_ID` and `META_APP_SECRET`, **both as Secret**, press **Deploy**.
 6. Verify: Studio → **Settings → Social accounts** shows **Connect with Facebook** to every
    account owner, and `GET /connections/facebook/config` (platform admin) says
    `configured: true, source: env`.
