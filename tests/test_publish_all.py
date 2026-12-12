@@ -295,3 +295,37 @@ def test_billing_meter_counts_scheduled_posts_against_the_publishes_left(env):
     owner.delete(f"/publish/groups/{out['group_id']}")
     pubs = owner.get("/billing/summary").json()["meters"]["publishes"]
     assert pubs["scheduled"] == 0 and pubs["available"] == 3
+
+
+@pytest.mark.parametrize("route", ["/publish", "/publish/all"])
+def test_posts_needing_approval_are_never_queued_even_for_a_moment(env, monkeypatch, route):
+    """Regression: posts were written queued and only then held for the client's
+    approval, so a scheduler run in between could hand a Facebook post to Facebook's
+    own scheduler and skip the approval. They are now created held."""
+    from adpilot.publish import scheduler
+
+    app, admin, owner, aid = env
+    _plan(admin, aid, "agency")
+    _brand(owner, "acme")
+    owner.post("/agency/clients", json={"name": "Acme", "brands": ["acme"], "requireApproval": True})
+    real = scheduler.save_post
+    seen = []
+
+    def save_post(rec):
+        out = real(rec)
+        # a cron run at this moment: nothing of this account may be due
+        seen.extend(p["id"] for p in scheduler.due_posts() if p.get("accountId") == aid)
+        return out
+    monkeypatch.setattr(scheduler, "save_post", save_post)
+    when = (datetime.now(timezone.utc) + timedelta(hours=3)).replace(microsecond=0).isoformat()
+    body = ({"brand": "acme", "platform": "meta", "caption": "x", "scheduled_for": when} if route == "/publish"
+            else {"brand": "acme", "variants": _variants()[:2]})
+    out = owner.post(route, json=body).json()
+    assert out["held_for_approval"] is True and {p["status"] for p in out["posts"]} == {"awaiting_approval"}
+    assert all(p["approvalId"] == out["approval_id"] for p in out["posts"])
+    assert seen == []
+    # an idempotent repeat keeps the first approval request
+    key = {"idempotency_key": "same-1"}
+    first = owner.post(route, json={**body, **key}).json()
+    again = owner.post(route, json={**body, **key}).json()
+    assert again["approval_id"] == first["approval_id"] and again["held_for_approval"] is True

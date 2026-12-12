@@ -298,15 +298,33 @@ def _visible_post(pid: str, aid: str, user: Optional[dict]) -> Optional[dict]:
     return p
 
 
-def _hold_for_approval(aid: str, brand: str, posts: list[dict], user: Optional[dict]) -> Optional[dict]:
-    """Agency: when the brand's client requires sign-off, the queued posts are held
-    (the scheduler skips them) under one approval request. None when not required."""
-    from .. import approvals as _approvals
+def _needs_approval(aid: str, brand: str) -> bool:
     from .. import clients as _clients
 
-    if not posts or not _clients.requires_approval(aid, brand):
+    return _clients.requires_approval(aid, brand)
+
+
+def _hold_for_approval(aid: str, brand: str, posts: list[dict], user: Optional[dict]) -> Optional[dict]:
+    """Agency: posts of a brand whose client requires sign-off are created already
+    held (``enqueue(held=True)``: the scheduler never sees them queued, not even for
+    a moment) and put under one approval request here. Only new held posts (no
+    approval yet) are taken; an idempotent repeat keeps its first request. If the
+    request can't be opened the new posts are cancelled (they hold a publish each).
+    None when nothing was held."""
+    from .. import approvals as _approvals
+
+    fresh = [p for p in posts if p.get("status") == _sched.HELD and not p.get("approvalId")]
+    if not fresh:
         return None
-    return _approvals.hold_posts(aid, brand, posts, actor=_approvals.actor_user(user))
+    try:
+        return _approvals.hold_posts(aid, brand, fresh, actor=_approvals.actor_user(user))
+    except Exception:
+        for p in fresh:
+            try:
+                _sched.save_post({**p, "status": "canceled"})
+            except Exception as e:
+                _log.warning("held post %s could not be cancelled: %s", p.get("id"), type(e).__name__)
+        raise
 
 
 def _hold(aid: str, n: int, when: Optional[str] = None, *, partial: bool = False) -> dict:
@@ -387,6 +405,7 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
     fresh = [d for d in plan if not (req.idempotency_key and _sched.get_post(
         _sched.post_id_for(aid, req.idempotency_key, d["connection"]["id"]), aid))]
     grant = _Grant(aid, _hold(aid, len(fresh), sf))
+    approval = _needs_approval(aid, req.brand)
     group = "g" + secrets.token_hex(8)
     posts = []
     try:
@@ -400,7 +419,7 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
                     target=c.get("target"), target_name=c.get("name") or c.get("username"),
                     timezone_name=req.timezone, group_id=group, account_id=aid,
                     idempotency_key=req.idempotency_key, created_by=(user or {}).get("id"),
-                    options=_options(req), pub_hold=hold)
+                    options=_options(req), pub_hold=hold, held=approval)
             except _sched.ScheduleError as e:
                 grant.left += 1 if hold else 0
                 raise _bad(400, str(e), "bad_schedule")
@@ -414,8 +433,14 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
     _save_prefs(req.brand, aid, [d["connection"]["id"] for d in plan], req.timezone)
     held = _hold_for_approval(aid, req.brand, posts, user)
     if held is not None:                # agency: waits for the client's sign-off
-        return {"group_id": group, "posts": [_post_view(p) for p in held["posts"]],
+        by_id = {p["id"]: p for p in held["posts"]}
+        posts = [by_id.get(p["id"], p) for p in posts]
+        return {"group_id": group, "posts": [_post_view(p) for p in posts],
                 "held_for_approval": True, "approval_id": held["approval_id"]}
+    waiting = [p for p in posts if p.get("status") == _sched.HELD]
+    if waiting:                         # an idempotent repeat of a held request
+        return {"group_id": posts[0].get("group_id") or group, "posts": [_post_view(p) for p in posts],
+                "held_for_approval": True, "approval_id": waiting[0].get("approvalId")}
     if req.sync:                        # "now" posts go out in this request; the cron is the fallback
         end = time.time() + SYNC_BUDGET_S
         for i, p in enumerate(posts):
@@ -561,6 +586,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
             order.append(pr["cid"])
         counts[pr["cid"]] = counts.get(pr["cid"], 0) + 1
     times = _slots.plan([(cid, counts[cid]) for cid in order], _busy_times(aid, set(order)), tz)
+    approval = _needs_approval(aid, req.brand)
     group = "g" + secrets.token_hex(8)
     posts = []
     try:
@@ -573,7 +599,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
                     req.brand, pr["net"], pr["caption"], link=pr["link"], scheduled_for=when.isoformat(),
                     media=pr["media"], fmt=pr["fmt"], connection_id=c["id"], target=c.get("target"),
                     target_name=c.get("name") or c.get("username"), timezone_name=tz, group_id=group,
-                    account_id=aid, created_by=(user or {}).get("id"), pub_hold=hold,
+                    account_id=aid, created_by=(user or {}).get("id"), pub_hold=hold, held=approval,
                     idempotency_key=f"{req.idempotency_key}-{pr['i']}" if req.idempotency_key else None)
             except _sched.ScheduleError as e:
                 grant.left += 1 if hold else 0
@@ -588,10 +614,13 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
     # an idempotent repeat returns the first batch's posts (and its group)
     group = posts[0].get("group_id") or group if posts else group
     _save_prefs(req.brand, aid, order, tz)
-    held = _hold_for_approval(aid, req.brand, [p for p in posts if p.get("status") in _sched.QUEUED], user)
+    held = _hold_for_approval(aid, req.brand, posts, user)
     if held is not None:
         by_id = {p["id"]: p for p in held["posts"]}
         posts = [by_id.get(p["id"], p) for p in posts]
+    waiting = [p for p in posts if p.get("status") == _sched.HELD]
+    if held is None and waiting:            # an idempotent repeat of a held batch
+        held = {"approval_id": waiting[0].get("approvalId")}
     nets: dict = {}
     for p in posts:
         nets[p.get("platform") or ""] = nets.get(p.get("platform") or "", 0) + 1

@@ -757,8 +757,12 @@ audit trail; `approval_comments` carry pins (`x`,`y` in 0..1, `layer_id`, video 
 Review links are HMAC-signed tokens (`rv1.`) with an expiry (1 h – 30 days) and a
 revocable `review_links` record; the public page is `/review#<token>` (the token stays
 in the fragment and is sent as `X-Review-Token`). A client with `requireApproval` holds
-`POST /publish` posts (one per destination) as `awaiting_approval` under one approval
-request (`approvals.hold_posts`); the scheduler never picks them up. Approval releases
+`POST /publish` and `POST /publish/all` posts (one per destination) as
+`awaiting_approval` under one approval request (`approvals.hold_posts`); the scheduler
+never picks them up. They are created held (`scheduler.enqueue(held=True)`, one
+write), never queued first, so a cron run can't hand one to Facebook's scheduler
+before the request exists; if the request can't be opened the new posts are
+cancelled. An idempotent repeat keeps its first request. Approval releases
 them to `scheduled`/`pending`; cancelling sets them `canceled`.
 
 **White-label** (`whitelabel.py`). `whitelabel/brand` (name, logo, colours, hide

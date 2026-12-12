@@ -564,14 +564,15 @@ def public_view(aid: str, rec: dict, *, ttl: int = 3600, for_reviewer: bool = Tr
 # Publishing gate
 # --------------------------------------------------------------------------- #
 def hold_posts(account_id: Optional[str], brand: str, posts: list, *, actor: dict) -> dict:
-    """Hold queued posts (one per destination) for the client's sign-off: they are
-    stored ``awaiting_approval`` (the scheduler skips them) under one approval
-    request. Approving releases them to the queue; cancelling cancels them.
-    Returns ``{"approval_id", "posts"}``."""
+    """Hold posts (one per destination) for the client's sign-off: they are stored
+    ``awaiting_approval`` (the scheduler skips them) under one approval request.
+    Approving releases them to the queue; cancelling cancels them. Posts created
+    already held (``scheduler.enqueue(held=True)``, as ``POST /publish`` does) are
+    not written again before the request exists. Returns ``{"approval_id", "posts"}``."""
     from .publish.scheduler import save_post
 
     aid = _aid(account_id)
-    held = [save_post({**dict(p), "status": HELD}) for p in posts]
+    held = [p if p.get("status") == HELD else save_post({**dict(p), "status": HELD}) for p in posts]
     nets = ", ".join(dict.fromkeys(str(p.get("platform") or "") for p in held)) or "post"
     ap = create(aid, brand=brand, items=[{"kind": "post", "ref": p["id"]} for p in held][:MAX_ITEMS],
                 actor=actor, title=f"{brand} — {nets} post", post_ids=[p["id"] for p in held],

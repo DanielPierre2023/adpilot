@@ -306,7 +306,7 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
             timezone_name: Optional[str] = None, group_id: Optional[str] = None,
             idempotency_key: Optional[str] = None, account_id: Optional[str] = None,
             created_by: Optional[str] = None, options: Optional[dict] = None,
-            pub_hold: Optional[dict] = None) -> dict:
+            pub_hold: Optional[dict] = None, held: bool = False) -> dict:
     """Queue one post. ``scheduled_for`` must be timezone-aware (``ScheduleError``
     otherwise); ``None`` = publish now. With ``idempotency_key`` an existing post for
     the same key + destination is returned unchanged. ``options`` holds flat,
@@ -315,7 +315,8 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
     ``pub_hold`` is the post's share of an ``entitlements.hold_publishes`` grant: it
     is given back when the post leaves the queue without going live. A post returned
     unchanged for an idempotent repeat keeps its own hold (the caller gives the new
-    one back)."""
+    one back). ``held=True`` creates it already ``awaiting_approval`` (agency: the
+    client signs off first), so no runner ever sees it queued."""
     acct = _scope(account_id)
     sf = None
     if scheduled_for:
@@ -334,7 +335,7 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
         "link": link, "image": image, "media": list(media or []), "format": fmt or "post",
         "connection_id": connection_id, "target": target, "target_name": target_name,
         "scheduled_for": sf, "timezone": timezone_name, "group_id": group_id,
-        "status": "scheduled" if sf else "pending", "attempts": 0, "max_attempts": MAX_ATTEMPTS,
+        "status": HELD if held else ("scheduled" if sf else "pending"), "attempts": 0, "max_attempts": MAX_ATTEMPTS,
         "claims": 0, "next_attempt_at": 0, "created_by": created_by,
         "idempotency_key": idempotency_key, "pub_hold": pub_hold,
     }
