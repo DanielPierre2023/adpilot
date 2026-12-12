@@ -30,6 +30,7 @@
       'ip.t.casual': 'Casual', 'ip.t.formal': 'Formal', 'ip.t.serious': 'Serious', 'ip.t.playful': 'Playful',
       'ip.t.understated': 'Understated', 'ip.t.bold': 'Bold', 'ip.t.rational': 'Rational', 'ip.t.emotional': 'Emotional',
       'ip.t.classic': 'Classic', 'ip.t.modern': 'Modern',
+      'ip.t.balanced': 'Balanced',
       'ip.cat.health': 'Health', 'ip.cat.finance': 'Finance', 'ip.cat.real_estate': 'Real estate', 'ip.cat.alcohol': 'Alcohol',
       'ip.cat.gambling': 'Gambling', 'ip.cat.crypto': 'Crypto',
       'ip.r.sub': 'What competitors run, which angles they own and where the gaps are.',
@@ -74,6 +75,7 @@
       'ip.t.casual': 'Relaxat', 'ip.t.formal': 'Formal', 'ip.t.serious': 'Serios', 'ip.t.playful': 'Jucăuș',
       'ip.t.understated': 'Discret', 'ip.t.bold': 'Îndrăzneț', 'ip.t.rational': 'Rațional', 'ip.t.emotional': 'Emoțional',
       'ip.t.classic': 'Clasic', 'ip.t.modern': 'Modern',
+      'ip.t.balanced': 'Echilibrat',
       'ip.cat.health': 'Sănătate', 'ip.cat.finance': 'Finanțe', 'ip.cat.real_estate': 'Imobiliare', 'ip.cat.alcohol': 'Alcool',
       'ip.cat.gambling': 'Jocuri de noroc', 'ip.cat.crypto': 'Cripto',
       'ip.r.sub': 'Ce rulează concurenții, ce unghiuri dețin și unde sunt golurile.',
@@ -118,6 +120,7 @@
       'ip.t.casual': 'Χαλαρό', 'ip.t.formal': 'Επίσημο', 'ip.t.serious': 'Σοβαρό', 'ip.t.playful': 'Παιχνιδιάρικο',
       'ip.t.understated': 'Συγκρατημένο', 'ip.t.bold': 'Τολμηρό', 'ip.t.rational': 'Λογικό', 'ip.t.emotional': 'Συναισθηματικό',
       'ip.t.classic': 'Κλασικό', 'ip.t.modern': 'Μοντέρνο',
+      'ip.t.balanced': 'Ισορροπημένο',
       'ip.cat.health': 'Υγεία', 'ip.cat.finance': 'Χρηματοοικονομικά', 'ip.cat.real_estate': 'Ακίνητα', 'ip.cat.alcohol': 'Αλκοόλ',
       'ip.cat.gambling': 'Τυχερά παιχνίδια', 'ip.cat.crypto': 'Κρυπτο',
       'ip.r.sub': 'Τι προβάλλουν οι ανταγωνιστές, ποιες οπτικές κατέχουν και πού υπάρχουν κενά.',
@@ -162,6 +165,7 @@
       'ip.t.casual': 'Décontracté', 'ip.t.formal': 'Formel', 'ip.t.serious': 'Sérieux', 'ip.t.playful': 'Ludique',
       'ip.t.understated': 'Sobre', 'ip.t.bold': 'Audacieux', 'ip.t.rational': 'Rationnel', 'ip.t.emotional': 'Émotionnel',
       'ip.t.classic': 'Classique', 'ip.t.modern': 'Moderne',
+      'ip.t.balanced': 'Équilibré',
       'ip.cat.health': 'Santé', 'ip.cat.finance': 'Finance', 'ip.cat.real_estate': 'Immobilier', 'ip.cat.alcohol': 'Alcool',
       'ip.cat.gambling': 'Jeux d’argent', 'ip.cat.crypto': 'Crypto',
       'ip.r.sub': 'Ce que diffusent les concurrents, les angles qu’ils occupent et les espaces libres.',
@@ -206,6 +210,7 @@
       'ip.t.casual': 'Locker', 'ip.t.formal': 'Formell', 'ip.t.serious': 'Ernst', 'ip.t.playful': 'Verspielt',
       'ip.t.understated': 'Zurückhaltend', 'ip.t.bold': 'Mutig', 'ip.t.rational': 'Rational', 'ip.t.emotional': 'Emotional',
       'ip.t.classic': 'Klassisch', 'ip.t.modern': 'Modern',
+      'ip.t.balanced': 'Ausgewogen',
       'ip.cat.health': 'Gesundheit', 'ip.cat.finance': 'Finanzen', 'ip.cat.real_estate': 'Immobilien', 'ip.cat.alcohol': 'Alkohol',
       'ip.cat.gambling': 'Glücksspiel', 'ip.cat.crypto': 'Krypto',
       'ip.r.sub': 'Was Wettbewerber schalten, welche Ansätze sie besetzen und wo Lücken sind.',
@@ -466,11 +471,20 @@
     try { mem = await AP.api('/memory/' + enc(slug())); } catch (e) { return; }
     var voice = h('textarea', { value: mem.voice || '', maxlength: 1200 });
     var tones = {};
-    var toneBox = h('div', {});
+    var toneBox = h('div', { cls: 'ip-tones' });
     TONES.forEach(function (t) {
-      var r = h('input', { type: 'range', min: 0, max: 100, step: 5, value: (mem.tone || {})[t[0]] == null ? 50 : mem.tone[t[0]], 'aria-label': T('ip.t.' + t[2]) });
+      var left = T('ip.t.' + t[1]), right = T('ip.t.' + t[2]);
+      var r = h('input', { type: 'range', min: 0, max: 100, step: 5, value: (mem.tone || {})[t[0]] == null ? 50 : mem.tone[t[0]], 'aria-label': left + ' / ' + right });
+      var v = h('output', { cls: 'ip-tone-v' });
+      // "60% playful" / "70% casual" / "balanced": the slider's position in words
+      function show() {
+        var n = parseInt(r.value, 10) || 0;
+        v.className = n === 50 ? 'ip-tone-v mid' : 'ip-tone-v';
+        v.textContent = n === 50 ? T('ip.t.balanced') : (n > 50 ? n : 100 - n) + '% ' + (n > 50 ? right : left).toLowerCase();
+      }
+      r.addEventListener('input', show); show();
       tones[t[0]] = r;
-      toneBox.appendChild(h('div', { cls: 'ip-tone' }, [h('span', { text: T('ip.t.' + t[1]) }), r, h('span', { text: T('ip.t.' + t[2]) })]));
+      toneBox.appendChild(h('div', { cls: 'ip-tone' }, [h('span', { cls: 'ip-tone-l', text: left }), r, h('span', { cls: 'ip-tone-r', text: right }), v]));
     });
     var claims = h('textarea', { value: (mem.approved_claims || []).map(function (c) { return c.text; }).join('\n') });
     var discl = h('textarea', { value: (mem.disclaimers || []).map(discLine).join('\n') });

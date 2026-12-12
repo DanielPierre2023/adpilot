@@ -205,3 +205,7 @@ global.window={AdPilot:{
 def test_product_studio_stylesheet_is_served(studio):
     r = studio["acme"].get("/static/product-studio.css")
     assert r.status_code == 200 and "text/css" in r.headers["content-type"] and ".px-shot" in r.text
+    # the drop zone is a <label> (inline by default): it must lay out as a block box with
+    # the icon + hint centred, or the dashed rectangle breaks into pieces (seen live)
+    drop = r.text[r.text.index(".px-drop{"):r.text.index("}", r.text.index(".px-drop{"))]
+    assert "display:flex" in drop and "flex-direction:column" in drop and "min-height:" in drop

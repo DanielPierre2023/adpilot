@@ -197,9 +197,9 @@
 <div class="block hide" id="block">
   <div class="card">
     <svg viewBox="0 0 64 64"><use href="#apmark"/></svg>
-    <h2>Admin access only</h2>
+    <h2 id="blockTitle">Admin access only</h2>
     <p id="blockMsg">This is the AdPilot platform console. Sign in as an owner to continue.</p>
-    <a class="btn" href="/app">Go to the Studio</a>
+    <a class="btn" id="blockLink" href="/app">Go to the Studio</a>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -217,7 +217,10 @@ async function api(path,method='GET',body){
   if(!r.ok){
     let t=raw;
     if(raw){try{const j=JSON.parse(raw);t=j.detail||j.message||JSON.stringify(j);}catch(_){/* non-JSON error body: keep the raw text */}}
-    throw new Error(t||('HTTP '+r.status));
+    const err=new Error(t||('HTTP '+r.status)); err.status=r.status;
+    const hdr=(r.headers&&typeof r.headers.get==='function')?(r.headers.get('x-adpilot-code')||''):'';
+    try{err.code=(raw&&JSON.parse(raw).code)||hdr;}catch(_){err.code=hdr;}
+    throw err;
   }
   if(!raw)return null;
   try{return JSON.parse(raw);}catch(_){return raw;}
@@ -462,7 +465,18 @@ async function boot(){
   if(!ME){document.getElementById('blockMsg').textContent='Sign in as an owner to open the platform console.';document.getElementById('block').classList.remove('hide');return;}
   if(!ME.platformAdmin){document.getElementById('blockMsg').textContent='This console is for the platform administrator only. Your account is a subscriber account — open the Studio instead.';document.getElementById('block').classList.remove('hide');return;}
   document.getElementById('whoAmI').textContent=(ME.name||ME.email)+' · platform admin';
-  try{await loadOverview();}catch(e){toast('Could not load the console',true);}
+  try{await loadOverview();}
+  catch(e){
+    if(e&&e.code==='mfa_required'){
+      // the console needs a two-factor sign-in: say so and send the admin to Settings > Security
+      document.getElementById('blockTitle').textContent='Two-factor sign-in required';
+      document.getElementById('blockMsg').textContent=e.message||'Sign in with two-factor authentication to use the admin console.';
+      const l=document.getElementById('blockLink'); l.textContent='Set up two-factor in the Studio (Settings > Security)'; l.setAttribute('href','/app#settings');
+      document.getElementById('block').classList.remove('hide');
+      return;
+    }
+    toast('Could not load the console: '+((e&&e.message)||'unknown error'),true);
+  }
 }
 boot();
 </script>

@@ -244,7 +244,7 @@ def radar_get(brand: str, _r=Depends(require_role("viewer")), aid=Depends(curren
 
 @router.post("/radar/{brand}/scan")
 def radar_scan(brand: str, body: ScanIn, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
-    from ..radar import service
+    from ..radar import ad_library, service
     from ..shield.rules import norm_market
 
     brand_or_404(brand, aid, _r)
@@ -258,7 +258,7 @@ def radar_scan(brand: str, body: ScanIn, _r=Depends(require_role("editor")), aid
     with metered(aid, "radar") as llm:
         rec = service.scan(aid, brand, mem, countries=countries, router=llm, extra_terms=body.terms,
                            include_sites=body.include_sites)
-    return {"scan": rec, "gaps": service.gaps(aid, brand)["matrix"]}
+    return {"scan": rec, "gaps": service.gaps(aid, brand)["matrix"], "ad_library": ad_library.configured()}
 
 
 @router.post("/radar/{brand}/beat")

@@ -978,7 +978,9 @@ The full list with defaults is in `.env.example` ("Operations").
   - "sign out everywhere", via the session version `sv` claim;
   - TOTP 2FA with recovery codes; the secret is sealed with the encryption key;
   - terms/privacy consent.
-- `gdpr.py`: `GET /account/export` (a zip of the account's records and media),
+- `gdpr.py`: `POST /account/export` queues the export as a background job (`account.export`);
+  the ZIP is written to the spool (and durable storage when small) and served by
+  `GET /account/export/{id}` for 24 h (a zip of the account's records and media),
   `DELETE /account` (erasure; Convex side in `convex/gdpr.ts`) and media
   retention.
 - `csp.py`: a per-response nonce CSP, enforced on every rendered page (studio, admin,

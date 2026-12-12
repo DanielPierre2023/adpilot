@@ -43,6 +43,11 @@
       'ops.data': 'Your data',
       'ops.export': 'Export workspace data',
       'ops.exportHint': 'A ZIP file with your brands, campaigns, posts and media.',
+      'ops.exportWorking': 'Preparing your export… this can take a minute for large workspaces.',
+      'ops.exportReady': 'Your export is ready — the download has started.',
+      'ops.exportFailed': 'The export could not be prepared. Please try again later.',
+      'ops.exportExpired': 'This export has expired — prepare a new one.',
+      'ops.exportAgain': 'Download again',
       'ops.delete': 'Delete workspace',
       'ops.deleteHint': 'Deletes the workspace with its members, brands, media and connections, and cancels the subscription. This cannot be undone.',
       'ops.typeDelete': 'Type DELETE to confirm',
@@ -90,6 +95,11 @@
       'ops.data': 'Datele tale',
       'ops.export': 'Exportă datele spațiului de lucru',
       'ops.exportHint': 'Un fișier ZIP cu brandurile, campaniile, postările și fișierele media.',
+      'ops.exportWorking': 'Pregătim exportul… poate dura un minut pentru spații mari.',
+      'ops.exportReady': 'Exportul este gata — descărcarea a început.',
+      'ops.exportFailed': 'Exportul nu a putut fi pregătit. Încearcă din nou mai târziu.',
+      'ops.exportExpired': 'Acest export a expirat — pregătește unul nou.',
+      'ops.exportAgain': 'Descarcă din nou',
       'ops.delete': 'Șterge spațiul de lucru',
       'ops.deleteHint': 'Șterge spațiul de lucru cu membrii, brandurile, fișierele media și conexiunile și anulează abonamentul. Acțiunea este ireversibilă.',
       'ops.typeDelete': 'Scrie DELETE pentru confirmare',
@@ -137,6 +147,11 @@
       'ops.data': 'Τα δεδομένα σας',
       'ops.export': 'Εξαγωγή δεδομένων χώρου εργασίας',
       'ops.exportHint': 'Ένα αρχείο ZIP με μάρκες, καμπάνιες, αναρτήσεις και πολυμέσα.',
+      'ops.exportWorking': 'Ετοιμάζουμε την εξαγωγή… μπορεί να πάρει ένα λεπτό για μεγάλους χώρους.',
+      'ops.exportReady': 'Η εξαγωγή είναι έτοιμη — η λήψη ξεκίνησε.',
+      'ops.exportFailed': 'Η εξαγωγή δεν ήταν δυνατή. Δοκιμάστε ξανά αργότερα.',
+      'ops.exportExpired': 'Αυτή η εξαγωγή έληξε — ετοιμάστε μια νέα.',
+      'ops.exportAgain': 'Λήψη ξανά',
       'ops.delete': 'Διαγραφή χώρου εργασίας',
       'ops.deleteHint': 'Διαγράφει τον χώρο εργασίας με τα μέλη, τις μάρκες, τα πολυμέσα και τις συνδέσεις και ακυρώνει τη συνδρομή. Δεν αναιρείται.',
       'ops.typeDelete': 'Πληκτρολογήστε DELETE για επιβεβαίωση',
@@ -184,6 +199,11 @@
       'ops.data': 'Vos données',
       'ops.export': "Exporter les données de l'espace",
       'ops.exportHint': 'Un fichier ZIP avec vos marques, campagnes, publications et médias.',
+      'ops.exportWorking': 'Préparation de votre export… cela peut prendre une minute pour les grands espaces.',
+      'ops.exportReady': 'Votre export est prêt — le téléchargement a commencé.',
+      'ops.exportFailed': "L'export n'a pas pu être préparé. Réessayez plus tard.",
+      'ops.exportExpired': 'Cet export a expiré — préparez-en un nouveau.',
+      'ops.exportAgain': 'Télécharger à nouveau',
       'ops.delete': "Supprimer l'espace de travail",
       'ops.deleteHint': "Supprime l'espace avec ses membres, marques, médias et connexions, et résilie l'abonnement. Action irréversible.",
       'ops.typeDelete': 'Tapez DELETE pour confirmer',
@@ -231,6 +251,11 @@
       'ops.data': 'Ihre Daten',
       'ops.export': 'Daten des Arbeitsbereichs exportieren',
       'ops.exportHint': 'Eine ZIP-Datei mit Marken, Kampagnen, Beiträgen und Medien.',
+      'ops.exportWorking': 'Export wird vorbereitet … bei großen Arbeitsbereichen kann das eine Minute dauern.',
+      'ops.exportReady': 'Der Export ist fertig — der Download hat begonnen.',
+      'ops.exportFailed': 'Der Export konnte nicht vorbereitet werden. Bitte später erneut versuchen.',
+      'ops.exportExpired': 'Dieser Export ist abgelaufen — bitte einen neuen vorbereiten.',
+      'ops.exportAgain': 'Erneut herunterladen',
       'ops.delete': 'Arbeitsbereich löschen',
       'ops.deleteHint': 'Löscht den Arbeitsbereich mit Mitgliedern, Marken, Medien und Verbindungen und kündigt das Abo. Das kann nicht rückgängig gemacht werden.',
       'ops.typeDelete': 'Zur Bestätigung DELETE eingeben',
@@ -275,6 +300,7 @@
   var css = el('style', { text:
     '.ops-f{margin-top:2px}.ops-note{font-size:12.5px;color:var(--muted);margin:8px 0;line-height:1.5}' +
     '.ops-note.bad{color:var(--bad)}.ops-note.ok{color:var(--ok)}' +
+    '.ops-bar{height:6px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:10px 0 2px}.ops-bar i{display:block;height:100%;background:var(--accent);transition:width .4s}.ops-bar[hidden]{display:none}' +
     '.ops-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}' +
     '.ops-sec{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}.ops-sec:first-child{border-top:0;margin-top:0;padding-top:0}' +
     '.ops-sec h3{font-size:14px;margin-bottom:4px}' +
@@ -569,8 +595,42 @@
       var p = host.closest('.panel');
       if (!u || u.role !== 'owner') { if (p) p.hidden = true; return; }
       var wrap = el('div', { cls: 'ops-max' }); host.appendChild(wrap);
-      var exp = el('a', { cls: 'btn ghost', href: '/account/export', download: '', text: t('ops.export') });
-      wrap.appendChild(el('div', { cls: 'ops-sec' }, [el('h3', { text: t('ops.export') }), note(t('ops.exportHint')), el('div', { cls: 'ops-row' }, [exp])]));
+      var exp = btn(t('ops.export'), false), xmsg = note(''), bar = el('div', { cls: 'ops-bar' }, [el('i')]);
+      bar.hidden = true;
+      var again = el('a', { cls: 'ops-link', text: t('ops.exportAgain') }); again.hidden = true;
+      wrap.appendChild(el('div', { cls: 'ops-sec' }, [el('h3', { text: t('ops.export') }), note(t('ops.exportHint')),
+        el('div', { cls: 'ops-row' }, [exp]), bar, xmsg, again]));
+      // a browser download starts only once the server confirms the ZIP exists (HEAD):
+      // an error reply is shown as text, never saved to disk as a file
+      async function download(url, name) {
+        var r = await fetch(url, { method: 'HEAD', credentials: 'same-origin' });
+        if (!r.ok) throw new Error(r.status === 410 ? t('ops.exportExpired') : t('ops.exportFailed'));
+        var a = el('a', { href: url, download: name || 'adpilot-export.zip' });
+        document.body.appendChild(a); a.click(); a.remove();
+        again.setAttribute('href', url); again.setAttribute('download', name || 'adpilot-export.zip'); again.hidden = false;
+      }
+      exp.addEventListener('click', function () {
+        busy(exp, async function () {
+          xmsg.className = 'ops-note'; xmsg.textContent = t('ops.exportWorking'); bar.hidden = false; bar.firstChild.style.width = '4%';
+          again.hidden = true;
+          try {
+            var st = await AP.api('/account/export', { method: 'POST', quiet: true });
+            var done = false, j;
+            while (!done) {
+              await new Promise(function (ok) { setTimeout(ok, 2500); });
+              if (!document.body.contains(exp)) return;
+              try { j = await AP.api(st.statusUrl, { quiet: true }); } catch (e) { continue; }
+              var p = j.progress || {};
+              bar.firstChild.style.width = Math.max(4, Math.min(100, parseFloat(p.pct) || 4)) + '%';
+              done = j.status === 'succeeded' || j.status === 'failed';
+            }
+            if (j.status !== 'succeeded' || !j.result || !j.result.downloadUrl) throw new Error(t('ops.exportFailed'));
+            await download(j.result.downloadUrl, j.result.filename);
+            xmsg.className = 'ops-note ok'; xmsg.textContent = t('ops.exportReady');
+          } catch (e) { xmsg.className = 'ops-note bad'; xmsg.textContent = e.message || t('ops.exportFailed'); }
+          finally { bar.hidden = true; }
+        });
+      });
       if (u.platformAdmin) return;                    // the operator account is not self-deletable
       var pw = field(t('ops.password'), { type: 'password', autocomplete: 'current-password' });
       var conf = field(t('ops.typeDelete'), { autocomplete: 'off' });
