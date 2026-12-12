@@ -58,7 +58,7 @@ PAGES: dict[str, tuple[str, ...]] = {
 LEGAL_PATHS: tuple[str, ...] = ("/legal", "/terms", "/privacy", "/cookies", "/accessibility",
                                 "/withdraw", "/report")
 # pages that are still placeholders (stub_page): kept out of search indexes until filled
-STUB_PATHS: frozenset[str] = frozenset({"/cookies", "/accessibility", "/withdraw", "/report"})
+STUB_PATHS: frozenset[str] = frozenset({"/cookies", "/accessibility"})
 
 TITLES = {
     "/legal": {"en": "Legal notice", "ro": "Informații legale", "el": "Νομικές πληροφορίες",
@@ -338,13 +338,13 @@ def _stub_body(path: str, lang: str) -> str:
     return "".join(parts)
 
 
-def stub_page(path: str, lang: str) -> str:
-    """A minimal page in the Machine design system for a public path that has no HTML
-    of its own yet (``/legal`` already lists the company facts). ``respond`` adds the
-    head tags and footer."""
+def shell(path: str, lang: str, inner: str, *, noindex: bool = False, title: Optional[str] = None) -> str:
+    """A public page in the Machine design system around ``inner`` (HTML the caller has
+    already escaped): skip link, dark top bar, the main card with the page title, and the
+    footer marker. ``respond`` adds the head tags and footer."""
     lang = lang if lang in LOCALES else DEFAULT_LANG
-    title = TITLES.get(path, {}).get(lang) or TITLES.get(path, {}).get("en") or "AdPilot"
-    robots = '<meta name="robots" content="noindex,follow">' if path in STUB_PATHS else ""
+    title = title or TITLES.get(path, {}).get(lang) or TITLES.get(path, {}).get("en") or "AdPilot"
+    robots = '<meta name="robots" content="noindex,follow">' if (noindex or path in STUB_PATHS) else ""
     return (
         "<!doctype html>\n"
         f'<html lang="{lang}"><head><meta charset="utf-8">'
@@ -355,9 +355,16 @@ def stub_page(path: str, lang: str) -> str:
         f'<a class="ps-skip" href="#main">{escape(_t(lang, "skip"))}</a>'
         f'<header class="ps-top"><a class="ps-brand" href="{escape(page_url("/", lang))}">AdPilot</a></header>'
         f'<main id="main" class="ps-main"><div class="ps-kick">{escape(_t(lang, "legal"))}</div>'
-        f"<h1>{escape(title)}</h1>{_stub_body(path, lang)}</main>"
+        f"<h1>{escape(title)}</h1>{inner}</main>"
         f"{FOOTER_MARKER}</body></html>"
     )
+
+
+def stub_page(path: str, lang: str) -> str:
+    """A minimal page for a public path that has no HTML of its own yet (``/legal``
+    already lists the company facts)."""
+    lang = lang if lang in LOCALES else DEFAULT_LANG
+    return shell(path, lang, _stub_body(path, lang))
 
 
 def stub_response(request, path: str):

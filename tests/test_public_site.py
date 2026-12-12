@@ -180,11 +180,12 @@ def test_stub_pages_are_noindex_until_filled(client):
     assert "noindex" not in client.get("/legal").text
 
 
-def test_withdraw_and_report_stubs_name_an_interim_channel(client):
+def test_withdraw_and_report_are_forms_that_also_name_the_email_channel(client):
     w = client.get("/withdraw?lang=en").text
-    assert "withdraw by email to" in w and f'mailto:{company.EMAIL}' in w
+    assert 'action="/withdraw?lang=en"' in w and f'mailto:{company.EMAIL}' in w
+    assert ">Confirm withdrawal</button>" in w and "noindex" not in w
     rep = client.get("/report?lang=de").text
-    assert "Meldungen rechtswidriger Inhalte" in rep and f'mailto:{company.EMAIL}' in rep
+    assert 'action="/report?lang=de"' in rep and ">Meldung senden</button>" in rep and "noindex" not in rep
 
 
 @pytest.mark.parametrize("header,expected", [

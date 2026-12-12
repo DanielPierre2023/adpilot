@@ -23,6 +23,7 @@
       'bill.renews': 'Renews', 'bill.ends': 'Ends', 'bill.trialEnds': 'Trial ends', 'bill.resets': 'Allowance resets',
       'bill.pastDue': 'Your last payment failed. Update your payment method to keep generating — after 7 days the account becomes read-only.',
       'bill.hold': 'This account is on hold. Contact support.',
+      'bill.cancelSub': 'Cancel subscription', 'bill.cancelHint': 'Ends at the end of the paid period; nothing more is charged.', 'bill.withdraw': 'Withdraw from contract here',
       'bill.manage': 'Manage billing', 'bill.manageHint': 'Payment method, invoices, tax ID, cancel or change plan.',
       'bill.scheduledN.one': '{n} scheduled', 'bill.scheduledN.few': '{n} scheduled', 'bill.scheduledN.other': '{n} scheduled',
       'bill.laterN.one': '{n} more in later periods', 'bill.laterN.few': '{n} more in later periods', 'bill.laterN.other': '{n} more in later periods',
@@ -66,6 +67,7 @@
       'bill.renews': 'Se reînnoiește', 'bill.ends': 'Se încheie', 'bill.trialEnds': 'Proba se încheie', 'bill.resets': 'Alocarea se resetează',
       'bill.pastDue': 'Ultima plată a eșuat. Actualizează metoda de plată pentru a genera în continuare — după 7 zile contul devine doar-citire.',
       'bill.hold': 'Contul este suspendat. Contactează suportul.',
+      'bill.cancelSub': 'Anulează abonamentul', 'bill.cancelHint': 'Se încheie la sfârșitul perioadei plătite; nu se mai percepe nimic.', 'bill.withdraw': 'Retrageți-vă din contract aici',
       'bill.manage': 'Gestionează facturarea', 'bill.manageHint': 'Metodă de plată, facturi, cod fiscal, anulare sau schimbare plan.',
       'bill.scheduledN.one': '{n} programată', 'bill.scheduledN.few': '{n} programate', 'bill.scheduledN.other': '{n} programate',
       'bill.laterN.one': 'încă {n} în perioadele următoare', 'bill.laterN.few': 'încă {n} în perioadele următoare', 'bill.laterN.other': 'încă {n} în perioadele următoare',
@@ -109,6 +111,7 @@
       'bill.renews': 'Ανανεώνεται', 'bill.ends': 'Λήγει', 'bill.trialEnds': 'Η δοκιμή λήγει', 'bill.resets': 'Το όριο ανανεώνεται',
       'bill.pastDue': 'Η τελευταία πληρωμή απέτυχε. Ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε — μετά από 7 ημέρες ο λογαριασμός γίνεται μόνο για ανάγνωση.',
       'bill.hold': 'Ο λογαριασμός είναι σε αναστολή. Επικοινωνήστε με την υποστήριξη.',
+      'bill.cancelSub': 'Ακύρωση συνδρομής', 'bill.cancelHint': 'Λήγει στο τέλος της περιόδου που έχετε πληρώσει· δεν γίνεται άλλη χρέωση.', 'bill.withdraw': 'Πατήστε εδώ για υπαναχώρηση',
       'bill.manage': 'Διαχείριση χρέωσης', 'bill.manageHint': 'Τρόπος πληρωμής, τιμολόγια, ΑΦΜ, ακύρωση ή αλλαγή προγράμματος.',
       'bill.scheduledN.one': '{n} προγραμματισμένη', 'bill.scheduledN.few': '{n} προγραμματισμένες', 'bill.scheduledN.other': '{n} προγραμματισμένες',
       'bill.laterN.one': 'άλλη {n} σε επόμενες περιόδους', 'bill.laterN.few': 'άλλες {n} σε επόμενες περιόδους', 'bill.laterN.other': 'άλλες {n} σε επόμενες περιόδους',
@@ -152,6 +155,7 @@
       'bill.renews': 'Renouvellement', 'bill.ends': 'Fin', 'bill.trialEnds': 'Fin de l\'essai', 'bill.resets': 'Réinitialisation du quota',
       'bill.pastDue': 'Votre dernier paiement a échoué. Mettez à jour votre moyen de paiement pour continuer — après 7 jours le compte passe en lecture seule.',
       'bill.hold': 'Ce compte est suspendu. Contactez le support.',
+      'bill.cancelSub': 'Résilier l\'abonnement', 'bill.cancelHint': 'Prend fin à l\'issue de la période payée ; plus rien n\'est prélevé.', 'bill.withdraw': 'Renoncer au contrat ici',
       'bill.manage': 'Gérer la facturation', 'bill.manageHint': 'Moyen de paiement, factures, n° de TVA, résiliation ou changement d\'offre.',
       'bill.scheduledN.one': '{n} programmée', 'bill.scheduledN.few': '{n} programmées', 'bill.scheduledN.other': '{n} programmées',
       'bill.laterN.one': '{n} autre sur les périodes suivantes', 'bill.laterN.few': '{n} autres sur les périodes suivantes', 'bill.laterN.other': '{n} autres sur les périodes suivantes',
@@ -195,6 +199,7 @@
       'bill.renews': 'Verlängert sich am', 'bill.ends': 'Endet am', 'bill.trialEnds': 'Testphase endet', 'bill.resets': 'Kontingent wird zurückgesetzt',
       'bill.pastDue': 'Ihre letzte Zahlung ist fehlgeschlagen. Aktualisieren Sie die Zahlungsmethode — nach 7 Tagen ist das Konto nur noch lesbar.',
       'bill.hold': 'Dieses Konto ist gesperrt. Bitte wenden Sie sich an den Support.',
+      'bill.cancelSub': 'Abonnement kündigen', 'bill.cancelHint': 'Endet mit Ablauf des bezahlten Zeitraums; danach wird nichts mehr berechnet.', 'bill.withdraw': 'Vertrag widerrufen',
       'bill.manage': 'Abrechnung verwalten', 'bill.manageHint': 'Zahlungsmethode, Rechnungen, USt-IdNr., Kündigung oder Tarifwechsel.',
       'bill.scheduledN.one': '{n} geplant', 'bill.scheduledN.few': '{n} geplant', 'bill.scheduledN.other': '{n} geplant',
       'bill.laterN.one': '{n} weitere in späteren Zeiträumen', 'bill.laterN.few': '{n} weitere in späteren Zeiträumen', 'bill.laterN.other': '{n} weitere in späteren Zeiträumen',
@@ -260,6 +265,8 @@
     '.bl-card ul{list-style:none;padding:0;margin:0;font-size:13px;display:flex;flex-direction:column;gap:4px}',
     '.bl-card .btn{justify-content:center;margin-top:auto}',
     '.bl-note{font-size:12px;color:var(--muted);margin-top:8px}',
+    '.bl-withdraw{display:inline-block;padding:8px 14px;min-height:40px;border:2px solid var(--accent);border-radius:10px;font-family:"Space Mono",ui-monospace,monospace;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}',
+    '.bl-withdraw:hover{background:var(--accent);color:#fff}',
     '.bl-addons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin-top:10px}',
     '.bl-addon{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;background:#fff}',
     '.bl-addon b{font-size:14px}',
@@ -324,15 +331,21 @@
   }
   function busy(b, on) { if (b) { b.disabled = !!on; } }
 
+  // the studio language as one of the five site locales (Checkout, legal pages)
+  function lang() {
+    var l = String((AP.i18n && AP.i18n.locale && AP.i18n.locale()) || 'en').slice(0, 2).toLowerCase();
+    return ['en', 'ro', 'el', 'fr', 'de'].indexOf(l) >= 0 ? l : 'en';
+  }
   function checkout(body, b) {
     busy(b, true);
+    body = Object.assign({ locale: lang() }, body || {});
     return AP.api('/billing/checkout', { method: 'POST', body: body })
       .then(function (r) { if (r && r.url) go(r.url); else busy(b, false); })
       .catch(function () { busy(b, false); });
   }
-  function portal(b) {
+  function portal(b, flow) {
     busy(b, true);
-    return AP.api('/billing/portal', { method: 'POST' })
+    return AP.api('/billing/portal', flow ? { method: 'POST', body: { flow: flow } } : { method: 'POST' })
       .then(function (r) { if (r && r.url) go(r.url); else busy(b, false); })
       .catch(function () { busy(b, false); });
   }
@@ -378,7 +391,24 @@
       r2.appendChild(b);
       r2.appendChild(h('span', 'bl-note', t('bill.manageHint')));
       p.appendChild(r2);
+      var live = sub.status === 'active' || sub.status === 'trialing' || sub.status === 'past_due';
+      if (live && !sub.cancelAtPeriodEnd) {
+        var r3 = h('div', 'bl-row');
+        r3.style.marginTop = '8px';
+        var cb = btn(t('bill.cancelSub'), 'ghost');
+        cb.addEventListener('click', function () { portal(cb, 'cancel'); });
+        r3.appendChild(cb);
+        r3.appendChild(h('span', 'bl-note', t('bill.cancelHint')));
+        p.appendChild(r3);
+      }
     }
+    // Consumer Rights Directive Art. 11a: the withdrawal function, always reachable.
+    var wl = h('a', 'bl-withdraw', t('bill.withdraw'));
+    wl.href = '/withdraw?lang=' + encodeURIComponent(lang());
+    var r4 = h('div', 'bl-row');
+    r4.style.marginTop = '12px';
+    r4.appendChild(wl);
+    p.appendChild(r4);
     return p;
   }
 
