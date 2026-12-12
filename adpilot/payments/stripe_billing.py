@@ -813,9 +813,20 @@ def summary(account_id: str, *, include_invoices: bool = True) -> dict:
         "trial_available": bool(not rec.get("trialUsed") and not rec.get("hadSubscription") and _trial_days()),
         "trial_days": _trial_days(),
         "payments_configured": configured(),
+        "overage": _overage_view(aid),
         "email": _ev_status(aid),
         "invoices": inv, "invoices_error": inv_error,
     }
+
+
+def _overage_view(aid: str) -> Optional[dict]:
+    try:
+        from .. import billing_overage
+
+        return billing_overage.view(aid)
+    except Exception as e:                      # never break the summary over it
+        _log.warning("billing summary: overage unavailable (%s)", type(e).__name__)
+        return None
 
 
 def mrr_summary() -> dict:
@@ -1008,7 +1019,10 @@ def _sub_items(sub: dict, aid: str) -> list[dict]:
         out.append({
             "itemId": it.get("id"), "priceId": price.get("id"),
             "item": item_for_price(price, account_id=aid, allow_api=False),
-            "quantity": int(it.get("quantity") or 1), "unitAmount": price.get("unit_amount"),
+            # a metered (overage) price has no fixed amount: it adds nothing to MRR
+            "quantity": int(it.get("quantity") or 1),
+            "unitAmount": 0 if rec.get("usage_type") == "metered" else price.get("unit_amount"),
+            "metered": rec.get("usage_type") == "metered",
             "currency": price.get("currency"), "interval": rec.get("interval"),
             "intervalCount": rec.get("interval_count") or 1,
         })

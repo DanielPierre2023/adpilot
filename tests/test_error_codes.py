@@ -48,10 +48,13 @@ def _codes_raised() -> set:
         codes |= set(re.findall(r'_bad\(\s*\d+,(?:[^()]|\([^()]*\))*?,\s*"([a-z_]+)"', src, re.S))
         codes |= set(re.findall(r'"X-AdPilot-Code":\s*"([a-z_]+)"', src))
         codes |= set(re.findall(r'"code":\s*"([a-z_]+)"', src))
+    # the overage setting's refusals (OverageError(detail, status, "code"))
+    src = (ROOT / "adpilot" / "billing_overage.py").read_text(encoding="utf-8")
+    codes |= set(re.findall(r'OverageError\((?:[^()]|\([^()]*\))*?,\s*\d+,\s*"([a-z_]+)"\)', src, re.S))
     from adpilot import entitlements
 
     for cls in (entitlements.NotEntitled, entitlements.QuotaExceeded, entitlements.AccountNotActive,
-                entitlements.StoreUnavailable):
+                entitlements.StoreUnavailable, entitlements.OverageCapReached):
         codes.add(cls.code)
     return codes
 
@@ -69,6 +72,8 @@ def _i18n() -> dict:
 @pytest.mark.skipif(not node, reason="node not installed")
 def test_every_user_facing_code_has_a_translation_in_all_five_languages():
     codes = _codes_raised()
+    assert {"overage_cap_reached", "overage_cap_required", "overage_cap_invalid", "overage_plan_ineligible",
+            "overage_unavailable", "overage_needs_subscription", "overage_bad_request"} <= codes
     assert {"quota_exceeded", "unknown_brand", "invalid_post",
             "payments_not_configured", "no_destination_connected", "nothing_to_publish", "unknown_group"} <= codes
     i18n = _i18n()

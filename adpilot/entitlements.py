@@ -39,7 +39,8 @@ subscription's ``credits`` ({included, purchased, used}); the house workspace
 (plan ``owner``) is unlimited and never touches counters except ``used``.
 
 Errors (all :class:`EntitlementError`, carrying ``status_code`` and ``code``):
-``NotEntitled`` (403/402: the plan lacks the feature), ``QuotaExceeded`` (402),
+``NotEntitled`` (403/402: the plan lacks the feature), ``QuotaExceeded`` (402; its subclass
+``OverageCapReached`` when opt-in overage hit the account's cap),
 ``AccountNotActive`` (402/403), ``StoreUnavailable`` (503). Map them to HTTP with
 :func:`http_error`.
 """
@@ -155,6 +156,12 @@ class QuotaExceeded(EntitlementError):
     code = "quota_exceeded"
 
 
+class OverageCapReached(QuotaExceeded):
+    """Overage is on, but this would take the period's overage past the account's
+    monthly spending cap (billing_overage)."""
+    code = "overage_cap_reached"
+
+
 class AccountNotActive(EntitlementError):
     code = "account_inactive"
 
@@ -258,9 +265,10 @@ def _count_credits(kind: str, meter: str, delta: float) -> None:
 
 
 def _ledger(aid: str, kind: str, meter: str, delta: float, *, ref: str = "", actor: str = "",
-            note: str = "", reservation: str = "", rid: Optional[str] = None) -> dict:
+            note: str = "", reservation: str = "", rid: Optional[str] = None,
+            extra: Optional[dict] = None) -> dict:
     rec = {"ts": _now_iso(), "kind": kind, "meter": meter, "delta": delta, "ref": ref,
-           "actor": actor, "note": (note or "")[:300], "reservationId": reservation}
+           "actor": actor, "note": (note or "")[:300], "reservationId": reservation, **(extra or {})}
     _count_credits(kind, meter, delta)
     try:
         return _store().put_record(LEDGER, rid or secrets.token_hex(12), rec, _norm(aid))
@@ -320,6 +328,129 @@ def _counters(aid: str) -> dict:
         return _store().get_counters(BAL, BAL_RID, _norm(aid)) or {}
     except Exception as e:
         raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+
+
+# --------------------------------------------------------------------------- #
+# Opt-in metered overage (adpilot/billing_overage.py)
+# --------------------------------------------------------------------------- #
+# Counters (balance): ovReservedE4 = overage taken against this period's cap (EUR x
+# 10 000, reserved + used), ovSpendE4 = overage actually used (billed), ovCredits /
+# ovPublishes = units used. All reset when a period starts. A reservation remembers
+# the period it took overage in; giving it back after the reset is a no-op.
+OV_RESERVED, OV_SPEND = "ovReservedE4", "ovSpendE4"
+OV_FIELDS = (OV_RESERVED, OV_SPEND, "ovCredits", "ovPublishes")
+
+
+def _period_key(aid: str) -> str:
+    try:
+        per = _store().get_record(BAL, PERIOD_RID, _norm(aid)) or {}
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    return str(per.get("periodStart") or "")
+
+
+def _ov_take(aid: str, meter: str, units: int) -> Optional[dict]:
+    """Take ``units`` of ``meter`` as overage against the account's monthly cap, in
+    ONE atomic add (then compared with the cap; over it, the add is given back).
+    None when overage is off for the account / meter. Raises OverageCapReached."""
+    units = int(units)
+    if units <= 0:
+        return None
+    from . import billing_overage as bo
+
+    cfg = bo.active(aid, meter)
+    if cfg is None:
+        return None
+    price, cap = cfg
+    cost = units * price
+    s = _store()
+    try:
+        total = int(s.add_counter(BAL, BAL_RID, OV_RESERVED, cost, aid))
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    if total > cap:
+        try:
+            s.add_counter(BAL, BAL_RID, OV_RESERVED, -cost, aid)
+        except Exception as e:                    # kept: less room, never more
+            _log.error("overage give-back failed for %s: %s", aid, type(e).__name__)
+        used = max(0, total - cost)
+        raise OverageCapReached(
+            f"Your monthly overage cap of €{cap / bo.E4:.2f} is reached (€{used / bo.E4:.2f} used this "
+            f"period; this needs €{cost / bo.E4:.2f}). Raise the cap in Billing, top up or upgrade.")
+    return {"meter": meter, "units": units, "priceE4": price, "e4": cost, "period": _period_key(aid)}
+
+
+def _ov_give_back(aid: str, ov: Optional[dict], units: Optional[int] = None) -> None:
+    """Give back reserved overage (all, or ``units`` of it) to this period's cap."""
+    if not ov:
+        return
+    n = int(ov.get("units") or 0) if units is None else min(int(units), int(ov.get("units") or 0))
+    if n <= 0:
+        return
+    try:
+        if ov.get("period") != _period_key(aid):
+            return                                   # a new period started: its counter is fresh
+        _store().add_counter(BAL, BAL_RID, OV_RESERVED, -n * int(ov.get("priceE4") or 0), aid)
+    except Exception as e:
+        _log.error("overage give-back failed for %s: %s", aid, type(e).__name__)
+
+
+def _ov_record_use(aid: str, ov: dict, units: int, *, rid: str, ref: str = "", reservation: str = "",
+                   settle_s: float = 0.0) -> Optional[str]:
+    """Bill ``units`` of overage that were really used: period counters, ONE ledger
+    entry (the unit of Stripe reporting) and its report job. Returns the entry id."""
+    units = int(units)
+    if not ov or units <= 0:
+        return None
+    from . import billing_overage as bo
+
+    meter = ov["meter"]
+    price = int(ov.get("priceE4") or 0)
+    s = _store()
+    for fld, amt in ((OV_SPEND, units * price), (bo.METERS[meter]["counter"], units)):
+        try:
+            s.add_counter(BAL, BAL_RID, fld, amt, aid)
+        except Exception as e:
+            _log.error("overage counter %s failed for %s: %s", fld, aid, type(e).__name__)
+    _ledger(aid, "overage", meter, -units, ref=ref, reservation=reservation, rid=rid,
+            note=f"{units} {meter} beyond the allowance",
+            extra={"units": units, "priceE4": price, "amountE4": units * price, "refunded": False,
+                   "reportedAt": None})
+    bo.queue_report(aid, rid, delay_s=settle_s)
+    return rid
+
+
+def _ov_refund_use(aid: str, taken: dict) -> bool:
+    """Undo a used publish overage (the post did not go live after all). Once per
+    ledger entry; False when there was nothing (left) to undo."""
+    from . import billing_overage as bo
+
+    ov = taken.get("overage") or {}
+    n = int(ov.get("units") or 0)
+    if n <= 0:
+        return False
+    s = _store()
+    lid = str(taken.get("overageEntry") or "")
+    rec = None
+    try:
+        rec = s.get_record(LEDGER, lid, aid) if lid else None
+        if rec and rec.get("refunded"):
+            return False                             # given back already
+        if rec:
+            s.put_record(LEDGER, lid, {**{k: v for k, v in rec.items() if k not in ("id", "accountId")},
+                                       "refunded": True, "refundedAt": _now_iso()}, aid)
+    except Exception as e:
+        _log.error("overage ledger refund failed for %s: %s", aid, type(e).__name__)
+    if ov.get("period") == _period_key(aid):
+        for fld, amt in ((OV_SPEND, -n * int(ov.get("priceE4") or 0)), (bo.METERS[ov["meter"]]["counter"], -n)):
+            try:
+                s.add_counter(BAL, BAL_RID, fld, amt, aid)
+            except Exception as e:
+                _log.error("overage counter %s refund failed for %s: %s", fld, aid, type(e).__name__)
+    _ov_give_back(aid, ov)
+    if rec and rec.get("reportedAt"):
+        bo.queue_cancel(aid, lid)
+    return True
 
 
 # --------------------------------------------------------------------------- #
@@ -392,6 +523,7 @@ class Reservation:
     taken: dict = field(default_factory=dict)       # {counter field: amount drawn}
     meta: dict = field(default_factory=dict)
     status: str = "reserved"
+    overage: dict = field(default_factory=dict)     # credits taken as overage (billing_overage)
 
     @property
     def per_unit(self) -> float:
@@ -429,6 +561,7 @@ def reserve(account_id: Optional[str], kind: str, units: int = 1, *, byo: bool =
     _ensure(aid)
     unl = (p["byo_gen_cap"] < 0) if byo else (p["credits"] < 0)
     taken: dict = {}
+    ov: dict = {}
     if credits and not unl:
         fields = ["byoRemaining"] if byo else ["includedRemaining", "purchasedRemaining"]
         from .store.records import InsufficientBalance
@@ -436,35 +569,74 @@ def reserve(account_id: Optional[str], kind: str, units: int = 1, *, byo: bool =
         try:
             taken = s.draw_down(BAL, BAL_RID, fields, credits, aid)
         except InsufficientBalance as e:
-            left = int(e.available or 0) if e.available is not None else 0
-            what = "BYO generation allowance" if byo else "credits"
-            raise QuotaExceeded(f"Not enough {what}: this needs {credits}, {left} left. "
-                                "Top up or upgrade your plan to continue.") from None
+            left = _left(aid, fields, e)
+            if not byo:
+                got = _reserve_with_overage(aid, fields, credits, left)
+                if got is not None:
+                    taken, ov = got
+            if not ov:
+                what = "BYO generation allowance" if byo else "credits"
+                raise QuotaExceeded(f"Not enough {what}: this needs {credits}, {left} left. "
+                                    "Top up or upgrade your plan to continue.") from None
+        except EntitlementError:
+            raise
         except Exception as e:
             raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
     res = Reservation(id=rid, account_id=aid, kind=kind, units=units, credits=credits, byo=byo,
-                      unlimited=unl, taken=taken, meta=dict(meta or {}))
+                      unlimited=unl, taken=taken, meta=dict(meta or {}), overage=ov)
     try:
         s.put_record(RES, rid, _res_to(res), aid)
     except Exception as e:
         _refund(res, res.taken)          # don't keep credits we can't account for
+        _ov_give_back(aid, res.overage)
         raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
     _ledger(aid, "reserve", "byo" if byo else "credits", -credits, reservation=rid,
             note=f"{kind} x{units}")
     return res
 
 
+def _left(aid: str, fields: list, e) -> int:
+    """What the fields still hold after an InsufficientBalance (Convex doesn't say)."""
+    if getattr(e, "available", None) is not None:
+        return max(0, int(e.available or 0))
+    c = _counters(aid)
+    return sum(max(0, int(c.get(f, 0) or 0)) for f in fields)
+
+
+def _reserve_with_overage(aid: str, fields: list, credits: int, left: int):
+    """Credits ran out: draw what is left and take the shortfall as overage (within the
+    cap). ``(taken, overage)``, or None when overage is off. Raises OverageCapReached."""
+    from .store.records import InsufficientBalance
+
+    for _ in range(4):
+        ov = _ov_take(aid, "credits", credits - left)
+        if ov is None:
+            return None
+        if left <= 0:
+            return {}, ov
+        try:
+            return _store().draw_down(BAL, BAL_RID, fields, left, aid), ov
+        except InsufficientBalance as e:         # someone drew meanwhile: try again
+            _ov_give_back(aid, ov)
+            left = _left(aid, fields, e)
+        except Exception as e:
+            _ov_give_back(aid, ov)
+            raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    raise QuotaExceeded(f"Not enough credits: this needs {credits}. Try again in a moment.")
+
+
 def _res_to(r: Reservation) -> dict:
     return {"kind": r.kind, "units": r.units, "credits": r.credits, "byo": r.byo,
             "unlimited": r.unlimited, "taken": r.taken, "meta": r.meta, "status": r.status,
-            "ts": _now_iso()}
+            "overage": r.overage, "ts": _now_iso()}
 
 
 def _res_from(rec: dict, aid: str) -> Reservation:
     return Reservation(id=rec["id"], account_id=aid, kind=rec.get("kind", ""), units=int(rec.get("units", 0)),
                        credits=int(rec.get("credits", 0)), byo=bool(rec.get("byo")),
                        unlimited=bool(rec.get("unlimited")), taken=dict(rec.get("taken") or {}),
-                       meta=dict(rec.get("meta") or {}), status=rec.get("status", "reserved"))
+                       meta=dict(rec.get("meta") or {}), status=rec.get("status", "reserved"),
+                       overage=dict(rec.get("overage") or {}))
 
 
 def get_reservation(account_id: Optional[str], reservation_id: str) -> Optional[Reservation]:
@@ -511,8 +683,15 @@ def commit(res: Reservation, used_units: Optional[int] = None, *, ref: str = "")
     used_units = res.units if used_units is None else max(0, min(res.units, int(used_units)))
     used_credits = int(round(res.per_unit * used_units))
     refund = res.credits - used_credits
+    ov_units = int((res.overage or {}).get("units") or 0)
+    ov_back = min(ov_units, max(0, refund))          # overage was drawn last: refunded first
     if refund > 0 and not res.unlimited:
-        _refund(res, _split_refund(res, refund))
+        _refund(res, _split_refund(res, refund - ov_back))
+    if ov_back:
+        _ov_give_back(res.account_id, res.overage, ov_back)
+    if ov_units - ov_back > 0:
+        _ov_record_use(res.account_id, res.overage, ov_units - ov_back, rid=_idem_rid("o", "credits:" + res.id),
+                       ref=ref, reservation=res.id)
     s = _store()
     try:
         if used_credits:
@@ -539,6 +718,7 @@ def release(res: Optional[Reservation], *, note: str = "work failed") -> None:
         return
     if not res.unlimited:
         _refund(res, res.taken)
+    _ov_give_back(res.account_id, res.overage)
     res.status = "released"
     try:
         _store().put_record(RES, res.id, _res_to(res), res.account_id)
@@ -686,8 +866,16 @@ def record_publish(account_id: Optional[str], n: int = 1, *, ref: str = "") -> d
             taken = s.draw_down(BAL, BAL_RID, ["publishesIncludedRemaining", "publishesPurchasedRemaining"],
                                 n, aid)
         except InsufficientBalance:
-            raise QuotaExceeded("Your plan's publishing limit is reached. "
-                                "Add publishes or upgrade to post more.") from None
+            # overage (opt-in): the publish goes live and is billed per unit, within the cap
+            ov = _ov_take(aid, "publishes", n)
+            if ov is None:
+                raise QuotaExceeded("Your plan's publishing limit is reached. "
+                                    "Add publishes or upgrade to post more.") from None
+            from . import billing_overage as bo
+
+            lid = "o" + secrets.token_hex(15)
+            taken = {"overage": ov, "overageEntry": lid}
+            _ov_record_use(aid, ov, n, rid=lid, ref=ref, settle_s=bo.PUBLISH_SETTLE_S)
         except Exception as e:
             raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
     try:
@@ -709,7 +897,12 @@ def refund_publish(account_id: Optional[str], taken: dict, *, ref: str = "") -> 
         return
     s = _store()
     n = 0
-    for fld, amt in (taken or {}).items():
+    taken = dict(taken or {})
+    if isinstance(taken.get("overage"), dict):          # a publish billed as overage
+        ov = taken.pop("overage")
+        if _ov_refund_use(aid, {"overage": ov, "overageEntry": taken.pop("overageEntry", "")}):
+            n += int(ov.get("units") or 0)
+    for fld, amt in taken.items():
         if amt:
             s.add_counter(BAL, BAL_RID, fld, amt, aid)
             n += amt
@@ -903,6 +1096,13 @@ def hold_publishes(account_id: Optional[str], n: int, *, when=None, partial: boo
     over = total - cap
     if over <= 0:
         return {"window": w["key"], "n": n}
+    # overage (opt-in): this period's posts beyond the allowance may still be queued as
+    # far as the spending cap reaches; they are billed when they go live (record_publish)
+    extra = _ov_publish_room(aid) if w.get("current") else None
+    if extra:
+        over -= extra
+        if over <= 0:
+            return {"window": w["key"], "n": n}
     give = n if not partial else min(n, over)
     try:
         s.add_counter(HOLDS, w["key"], "held", -give, aid)
@@ -912,6 +1112,9 @@ def hold_publishes(account_id: Optional[str], n: int, *, when=None, partial: boo
     if granted > 0:
         return {"window": w["key"], "n": granted}
     before = max(0, total - n)
+    if extra is not None:
+        raise OverageCapReached(f"Your monthly overage cap is reached ({before} posts already scheduled; this "
+                                f"needs {n}). Raise the cap in Billing, add publishes, or cancel scheduled posts.")
     if w.get("current"):
         left = cap
         if before:
@@ -923,6 +1126,19 @@ def hold_publishes(account_id: Optional[str], n: int, *, when=None, partial: boo
     raise QuotaExceeded(f"Your plan's publishing limit for that period is reached ({cap} per period, "
                         f"{before} already scheduled; this needs {n}). Pick another date, upgrade, or "
                         "cancel scheduled posts.")
+
+
+def _ov_publish_room(aid: str) -> Optional[int]:
+    """How many more publishes the overage cap still covers this period (None when
+    publish overage is off for the account)."""
+    from . import billing_overage as bo
+
+    cfg = bo.active(aid, "publishes")
+    if cfg is None:
+        return None
+    price, cap = cfg
+    used = max(0, int(_counters(aid).get(OV_RESERVED, 0) or 0))
+    return max(0, (cap - used) // price)
 
 
 def new_hold(window_key: Optional[str]) -> Optional[dict]:
@@ -1038,6 +1254,8 @@ def start_period(account_id: Optional[str], plan_name: str, period_end, *, perio
     s.set_counter(BAL, BAL_RID, "byoRemaining", max(0, p["byo_gen_cap"]), aid)
     s.set_counter(BAL, BAL_RID, "byoUsed", 0, aid)
     s.set_counter(BAL, BAL_RID, "houseSpendUsd", 0, aid)
+    for fld in OV_FIELDS:                       # the overage cap is per period
+        s.set_counter(BAL, BAL_RID, fld, 0, aid)
     rec = {"plan": pkey, "periodStart": _now_iso(start), "periodEnd": _now_iso(end)}
     # posts scheduled into this period were held under the previous period's end
     # (``publish_window``): keep that key when the renewal starts within a day of it

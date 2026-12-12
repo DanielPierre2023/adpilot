@@ -122,3 +122,58 @@ def test_changed_amount_moves_the_lookup_key(monkeypatch):
     mod.run([], client=fake)
     new = [p for p in fake.prices if p.get("lookup_key") == "adpilot_addon_credits_100"]
     assert len(new) == 1 and new[0]["unit_amount"] == 1500 and new[0]["id"] != old["id"]
+
+
+def _fake_with_meters():
+    fake = Fake()
+    fake.meters = []
+
+    def m_list(params=None, options=None):
+        return {"data": [m for m in fake.meters if m["status"] == params.get("status", "active")]}
+
+    def m_create(params=None, options=None):
+        rec = {**params, "id": f"mtr_{len(fake.meters) + 1}", "status": "active"}
+        fake.meters.append(rec)
+        fake.calls.append(("meter", params))
+        return rec
+
+    fake.v1.billing = SimpleNamespace(meters=SimpleNamespace(list=m_list, create=m_create))
+    return fake
+
+
+def test_overage_meters_and_metered_prices_only_for_configured_prices(monkeypatch, capsys):
+    mod = _load()
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_123")
+    monkeypatch.setenv("ADPILOT_OVERAGE_CREDIT_PRICE_EUR", "0.125")
+    monkeypatch.delenv("ADPILOT_OVERAGE_PUBLISH_PRICE_EUR", raising=False)
+    fake = _fake_with_meters()
+    env = mod.run([], client=fake)
+    meters = [c[1] for c in fake.calls if c[0] == "meter"]
+    assert meters == [{"display_name": "AdPilot overage credits", "event_name": "adpilot_overage_credits",
+                       "default_aggregation": {"formula": "sum"},
+                       "customer_mapping": {"event_payload_key": "stripe_customer_id", "type": "by_id"},
+                       "value_settings": {"event_payload_key": "value"}}]
+    ov = [c[1] for c in fake.calls if c[0] == "price" and c[1]["lookup_key"] == "adpilot_overage_credit"]
+    assert len(ov) == 1
+    p = ov[0]
+    assert p["unit_amount_decimal"] == "12.5" and "unit_amount" not in p and p["currency"] == "eur"
+    assert p["recurring"] == {"interval": "month", "usage_type": "metered", "meter": "mtr_1"}
+    assert p["tax_behavior"] == "exclusive"
+    assert not [c for c in fake.calls if c[0] == "price" and c[1]["lookup_key"] == "adpilot_overage_publish"]
+    assert env["STRIPE_PRICE_OVERAGE_CREDIT"].startswith("price_") and "STRIPE_PRICE_OVERAGE_PUBLISH" not in env
+    out = capsys.readouterr().out
+    assert "STRIPE_PRICE_OVERAGE_CREDIT=price_" in out and "ADPILOT_OVERAGE_CREDIT_PRICE_EUR=0.125" in out
+    # idempotent: the meter and the metered price are reused
+    n = len(fake.calls)
+    mod.run([], client=fake)
+    assert [c[0] for c in fake.calls[n:]] == ["portal"]
+
+
+def test_no_overage_price_means_no_meter(monkeypatch):
+    mod = _load()
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_123")
+    monkeypatch.delenv("ADPILOT_OVERAGE_CREDIT_PRICE_EUR", raising=False)
+    monkeypatch.delenv("ADPILOT_OVERAGE_PUBLISH_PRICE_EUR", raising=False)
+    fake = _fake_with_meters()
+    env = mod.run([], client=fake)
+    assert not [c for c in fake.calls if c[0] == "meter"] and not any(k.startswith("STRIPE_PRICE_OVERAGE") for k in env)

@@ -174,6 +174,14 @@ describe("ops: edge rate limit, routing, maintenance cron", () => {
     expect(calls).toEqual(["/ops/maintenance/run"]);
   });
 
+  test("overage prices reach the container", () => {
+    for (const k of ["ADPILOT_OVERAGE_CREDIT_PRICE_EUR", "ADPILOT_OVERAGE_PUBLISH_PRICE_EUR",
+      "STRIPE_PRICE_OVERAGE_CREDIT", "STRIPE_PRICE_OVERAGE_PUBLISH"]) {
+      expect(CONTAINER_ENV_KEYS).toContain(k);
+    }
+    expect(containerEnv({ ADPILOT_OVERAGE_CREDIT_PRICE_EUR: "0.15" }).ADPILOT_OVERAGE_CREDIT_PRICE_EUR).toBe("0.15");
+  });
+
   test("ops settings reach the container", () => {
     for (const k of ["SENTRY_DSN", "RESEND_API_KEY", "ADPILOT_REQUIRE_ADMIN_MFA", "ADPILOT_MEDIA_RETENTION_DAYS",
       "ADPILOT_TRUST_XFF"]) {

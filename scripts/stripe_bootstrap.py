@@ -20,6 +20,12 @@ What it does (idempotent — safe to run again):
 * a Customer Portal configuration: switch plan (prorated, downgrades at period end),
   cancel at period end with a reason, update payment method / billing details /
   tax ID, invoice history;
+* metered overage (opt-in, ``adpilot/billing_overage.py``): for each overage unit
+  price set in the environment (``ADPILOT_OVERAGE_CREDIT_PRICE_EUR``,
+  ``ADPILOT_OVERAGE_PUBLISH_PRICE_EUR``) a Billing Meter (sum of ``value`` per
+  customer, event names ``adpilot_overage_credits`` / ``adpilot_overage_publishes``)
+  and a monthly metered EUR Price on it (lookup key ``adpilot_overage_credit`` /
+  ``adpilot_overage_publish``). Unset price = no meter, no price: overage stays off;
 * with ``--webhook-url``: a webhook endpoint for exactly the events AdPilot handles,
   pinned to the API version the app uses. Its signing secret is printed ONCE —
   store it in your secret manager (``wrangler secret put STRIPE_WEBHOOK_SECRET``).
@@ -100,6 +106,75 @@ def ensure_price(client, item: str, spec: dict, pid: str, dry: bool) -> str:
     return _plain(client.v1.prices.create(params=params))["id"]
 
 
+def _cents(eur: float) -> str:
+    """EUR -> a cent amount for ``unit_amount_decimal`` (sub-cent precision kept)."""
+    from decimal import Decimal
+
+    d = (Decimal(str(eur)) * 100).normalize()
+    return format(d, "f")
+
+
+def ensure_meter(client, meter: str, dry: bool) -> str:
+    """The active Billing Meter for an overage event name (created once)."""
+    from adpilot import billing_overage as bo
+
+    spec = bo.METERS[meter]
+    found = _plain(client.v1.billing.meters.list(params={"status": "active", "limit": 100})) or {}
+    for m in found.get("data") or []:
+        if m.get("event_name") == spec["event_name"]:
+            return m["id"]
+    if dry:
+        print(f"# would create billing meter {spec['event_name']}")
+        return f"mtr_DRYRUN_{meter}"
+    return _plain(client.v1.billing.meters.create(params={
+        "display_name": spec["name"], "event_name": spec["event_name"],
+        "default_aggregation": {"formula": "sum"},
+        "customer_mapping": {"event_payload_key": "stripe_customer_id", "type": "by_id"},
+        "value_settings": {"event_payload_key": "value"}}))["id"]
+
+
+def ensure_metered_price(client, meter: str, meter_id: str, eur: float, dry: bool) -> str:
+    """A monthly metered EUR Price on the meter at ``eur`` per unit (exclusive of tax),
+    found by lookup key; a changed amount creates a new Price and moves the key."""
+    from adpilot import billing_overage as bo
+
+    spec = bo.METERS[meter]
+    pid = ensure_product(client, spec["product"], spec["name"], dry)
+    amount = _cents(eur)
+    found = _plain(client.v1.prices.list(params={"lookup_keys": [spec["lookup_key"]], "limit": 1})) or {}
+    for p in found.get("data") or []:
+        rec = p.get("recurring") or {}
+        same = (str(p.get("unit_amount_decimal") or p.get("unit_amount") or "") == amount
+                and p.get("currency") == sb.CURRENCY and rec.get("usage_type") == "metered"
+                and rec.get("meter") == meter_id and rec.get("interval") == "month"
+                and p.get("tax_behavior") == "exclusive" and p.get("active", True))
+        if same:
+            return p["id"]
+    if dry:
+        print(f"# would create metered price {spec['lookup_key']}: {amount} cents {sb.CURRENCY} per unit")
+        return f"price_DRYRUN_{spec['lookup_key']}"
+    return _plain(client.v1.prices.create(params={
+        "product": pid, "currency": sb.CURRENCY, "unit_amount_decimal": amount, "tax_behavior": "exclusive",
+        "recurring": {"interval": "month", "usage_type": "metered", "meter": meter_id},
+        "lookup_key": spec["lookup_key"], "transfer_lookup_key": True, "nickname": spec["name"],
+        "metadata": {"adpilot_item": f"overage:{meter}"}}))["id"]
+
+
+def overage(client, dry: bool) -> dict:
+    """Meters + metered prices for every overage price set in the environment."""
+    from adpilot import billing_overage as bo
+
+    env: dict[str, str] = {}
+    for meter, spec in bo.METERS.items():
+        eur = bo.unit_price_eur(meter)
+        if eur is None:
+            continue
+        mid = ensure_meter(client, meter, dry)
+        env[spec["price_env"]] = ensure_metered_price(client, meter, mid, eur, dry)
+        env[spec["unit_env"]] = format(eur, "g")
+    return env
+
+
 def portal_config(client, plan_prices: dict, args, dry: bool) -> str | None:
     products = [{"product": prod, "prices": prices} for prod, prices in plan_prices.items()]
     params = {
@@ -161,6 +236,7 @@ def run(argv=None, client=None) -> dict:
         env[spec["env"]] = price
         if spec["kind"] == "plan":
             plan_prices.setdefault(pid, []).append(price)
+    env.update(overage(client, args.dry_run))
     conf = portal_config(client, plan_prices, args, args.dry_run)
     if conf:
         env["STRIPE_PORTAL_CONFIGURATION"] = conf

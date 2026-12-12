@@ -1743,6 +1743,9 @@ def plans(request: Request):
            "currency": "EUR", "prices_exclude_vat": True,
            "trial_days": _sb._trial_days(), "trial_plans": list(_sb.TRIAL_PLANS),
            "payments_configured": _sb.configured()}
+    from .. import billing_overage as _ov
+
+    out["overage"] = _ov.public_offer()
     if is_platform_admin(getattr(request.state, "user", None)):
         out["credit_cost_eur"] = billing.COST_PER_CREDIT_EUR
         out["margins"] = {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS}

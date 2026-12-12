@@ -8,6 +8,13 @@
 
   var STR = {
     en: {
+      'bill.ov.title': 'Overage', 'bill.ov.hint': 'Keep generating and publishing past your allowance, billed per extra unit up to a monthly cap you set. Off unless you turn it on.',
+      'bill.ov.perCredit': '{p} per extra credit', 'bill.ov.perPublish': '{p} per extra publish',
+      'bill.ov.toggle': 'Allow overage', 'bill.ov.cap': 'Monthly spending cap (€)', 'bill.ov.range': 'Between {min} and {max}.',
+      'bill.ov.save': 'Save', 'bill.ov.saved': 'Overage settings saved.', 'bill.ov.usage': 'Overage this period',
+      'bill.ov.cost': '{cost} of {cap}', 'bill.ov.off': 'Off', 'bill.ov.ineligible': 'Overage is available on paid plans.',
+      'bill.ov.capBad': 'Enter a cap between {min} and {max}.',
+      'bill.up.overage': 'You can also turn on overage in Billing to keep going.', 'bill.up.capReached': 'Your monthly overage cap is reached.',
       'bill.publishesOnce.one': '{n} publish, one-time', 'bill.publishesOnce.few': '{n} publishes, one-time', 'bill.publishesOnce.other': '{n} publishes, one-time', 'bill.up.inactive': 'Your last payment failed — update your payment method to continue.',
       'bill.creditsOnce.one': '{n} credit, one-time', 'bill.creditsOnce.few': '{n} credits, one-time', 'bill.creditsOnce.other': '{n} credits, one-time',
       'bill.date': 'Date', 'bill.amount': 'Amount',
@@ -45,6 +52,13 @@
       'bill.loadFail': 'Could not load billing.'
     },
     ro: {
+      'bill.ov.title': 'Depășiri', 'bill.ov.hint': 'Continuă să generezi și să publici peste alocare, facturat pe unitate suplimentară până la un plafon lunar ales de tine. Dezactivat până îl pornești.',
+      'bill.ov.perCredit': '{p} pe credit suplimentar', 'bill.ov.perPublish': '{p} pe publicare suplimentară',
+      'bill.ov.toggle': 'Permite depășiri', 'bill.ov.cap': 'Plafon lunar de cheltuieli (€)', 'bill.ov.range': 'Între {min} și {max}.',
+      'bill.ov.save': 'Salvează', 'bill.ov.saved': 'Setările pentru depășiri au fost salvate.', 'bill.ov.usage': 'Depășiri în această perioadă',
+      'bill.ov.cost': '{cost} din {cap}', 'bill.ov.off': 'Dezactivat', 'bill.ov.ineligible': 'Depășirile sunt disponibile pe planurile plătite.',
+      'bill.ov.capBad': 'Introdu un plafon între {min} și {max}.',
+      'bill.up.overage': 'Poți activa și depășirile din Facturare ca să continui.', 'bill.up.capReached': 'Plafonul lunar pentru depășiri a fost atins.',
       'bill.publishesOnce.one': '{n} publicare, o singură dată', 'bill.publishesOnce.few': '{n} publicări, o singură dată', 'bill.publishesOnce.other': '{n} de publicări, o singură dată', 'bill.up.inactive': 'Ultima plată a eșuat — actualizează metoda de plată pentru a continua.',
       'bill.creditsOnce.one': '{n} credit, o singură dată', 'bill.creditsOnce.few': '{n} credite, o singură dată', 'bill.creditsOnce.other': '{n} de credite, o singură dată',
       'bill.date': 'Data', 'bill.amount': 'Sumă',
@@ -82,6 +96,13 @@
       'bill.loadFail': 'Facturarea nu a putut fi încărcată.'
     },
     el: {
+      'bill.ov.title': 'Υπέρβαση', 'bill.ov.hint': 'Συνέχισε να δημιουργείς και να δημοσιεύεις πέρα από την κατανομή, με χρέωση ανά επιπλέον μονάδα έως ένα μηνιαίο όριο που ορίζεις. Ανενεργή μέχρι να την ενεργοποιήσεις.',
+      'bill.ov.perCredit': '{p} ανά επιπλέον μονάδα', 'bill.ov.perPublish': '{p} ανά επιπλέον δημοσίευση',
+      'bill.ov.toggle': 'Να επιτρέπεται η υπέρβαση', 'bill.ov.cap': 'Μηνιαίο όριο δαπάνης (€)', 'bill.ov.range': 'Από {min} έως {max}.',
+      'bill.ov.save': 'Αποθήκευση', 'bill.ov.saved': 'Οι ρυθμίσεις υπέρβασης αποθηκεύτηκαν.', 'bill.ov.usage': 'Υπέρβαση αυτής της περιόδου',
+      'bill.ov.cost': '{cost} από {cap}', 'bill.ov.off': 'Ανενεργή', 'bill.ov.ineligible': 'Η υπέρβαση είναι διαθέσιμη στα προγράμματα επί πληρωμή.',
+      'bill.ov.capBad': 'Όρισε όριο από {min} έως {max}.',
+      'bill.up.overage': 'Μπορείς επίσης να ενεργοποιήσεις την υπέρβαση στη Χρέωση για να συνεχίσεις.', 'bill.up.capReached': 'Συμπληρώθηκε το μηνιαίο όριο υπέρβασης.',
       'bill.publishesOnce.one': '{n} δημοσίευση, εφάπαξ', 'bill.publishesOnce.few': '{n} δημοσιεύσεις, εφάπαξ', 'bill.publishesOnce.other': '{n} δημοσιεύσεις, εφάπαξ', 'bill.up.inactive': 'Η τελευταία πληρωμή απέτυχε — ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε.',
       'bill.creditsOnce.one': '{n} μονάδα, εφάπαξ', 'bill.creditsOnce.few': '{n} μονάδες, εφάπαξ', 'bill.creditsOnce.other': '{n} μονάδες, εφάπαξ',
       'bill.date': 'Ημερομηνία', 'bill.amount': 'Ποσό',
@@ -119,6 +140,13 @@
       'bill.loadFail': 'Δεν ήταν δυνατή η φόρτωση της χρέωσης.'
     },
     fr: {
+      'bill.ov.title': 'Dépassement', 'bill.ov.hint': 'Continuez à générer et publier au-delà de votre quota, facturé à l\'unité supplémentaire jusqu\'à un plafond mensuel que vous fixez. Désactivé tant que vous ne l\'activez pas.',
+      'bill.ov.perCredit': '{p} par crédit supplémentaire', 'bill.ov.perPublish': '{p} par publication supplémentaire',
+      'bill.ov.toggle': 'Autoriser le dépassement', 'bill.ov.cap': 'Plafond de dépenses mensuel (€)', 'bill.ov.range': 'Entre {min} et {max}.',
+      'bill.ov.save': 'Enregistrer', 'bill.ov.saved': 'Réglages de dépassement enregistrés.', 'bill.ov.usage': 'Dépassement sur la période',
+      'bill.ov.cost': '{cost} sur {cap}', 'bill.ov.off': 'Désactivé', 'bill.ov.ineligible': 'Le dépassement est disponible avec les offres payantes.',
+      'bill.ov.capBad': 'Saisissez un plafond entre {min} et {max}.',
+      'bill.up.overage': 'Vous pouvez aussi activer le dépassement dans Facturation pour continuer.', 'bill.up.capReached': 'Votre plafond mensuel de dépassement est atteint.',
       'bill.publishesOnce.one': '{n} publication, une seule fois', 'bill.publishesOnce.few': '{n} publications, une seule fois', 'bill.publishesOnce.other': '{n} publications, une seule fois', 'bill.up.inactive': 'Votre dernier paiement a échoué — mettez à jour votre moyen de paiement pour continuer.',
       'bill.creditsOnce.one': '{n} crédit, une seule fois', 'bill.creditsOnce.few': '{n} crédits, une seule fois', 'bill.creditsOnce.other': '{n} crédits, une seule fois',
       'bill.date': 'Date', 'bill.amount': 'Montant',
@@ -156,6 +184,13 @@
       'bill.loadFail': 'Impossible de charger la facturation.'
     },
     de: {
+      'bill.ov.title': 'Mehrverbrauch', 'bill.ov.hint': 'Generieren und veröffentlichen Sie über Ihr Kontingent hinaus, abgerechnet pro zusätzlicher Einheit bis zu einem monatlichen Limit, das Sie festlegen. Aus, bis Sie es einschalten.',
+      'bill.ov.perCredit': '{p} pro zusätzlichem Credit', 'bill.ov.perPublish': '{p} pro zusätzlicher Veröffentlichung',
+      'bill.ov.toggle': 'Mehrverbrauch erlauben', 'bill.ov.cap': 'Monatliches Ausgabenlimit (€)', 'bill.ov.range': 'Zwischen {min} und {max}.',
+      'bill.ov.save': 'Speichern', 'bill.ov.saved': 'Einstellungen für Mehrverbrauch gespeichert.', 'bill.ov.usage': 'Mehrverbrauch in diesem Zeitraum',
+      'bill.ov.cost': '{cost} von {cap}', 'bill.ov.off': 'Aus', 'bill.ov.ineligible': 'Mehrverbrauch ist in kostenpflichtigen Tarifen verfügbar.',
+      'bill.ov.capBad': 'Geben Sie ein Limit zwischen {min} und {max} ein.',
+      'bill.up.overage': 'Sie können auch Mehrverbrauch unter Abrechnung einschalten, um weiterzumachen.', 'bill.up.capReached': 'Ihr monatliches Limit für Mehrverbrauch ist erreicht.',
       'bill.publishesOnce.one': '{n} Veröffentlichung, einmalig', 'bill.publishesOnce.few': '{n} Veröffentlichungen, einmalig', 'bill.publishesOnce.other': '{n} Veröffentlichungen, einmalig', 'bill.up.inactive': 'Ihre letzte Zahlung ist fehlgeschlagen — aktualisieren Sie die Zahlungsmethode, um fortzufahren.',
       'bill.creditsOnce.one': '{n} Credit, einmalig', 'bill.creditsOnce.few': '{n} Credits, einmalig', 'bill.creditsOnce.other': '{n} Credits, einmalig',
       'bill.date': 'Datum', 'bill.amount': 'Betrag',
@@ -435,6 +470,82 @@
     return p;
   }
 
+  // Opt-in metered overage: off by default; a billing.plan holder turns it on with a
+  // monthly cap. Shown only when the server offers it (prices configured).
+  function overagePanel(s, can, rerender) {
+    var ov = s.overage;
+    if (!ov || !ov.offered) return null;
+    var p = panel(t('bill.ov.title'));
+    p.appendChild(h('div', 'bl-note', t('bill.ov.hint')));
+    var pr = ov.prices_eur || {};
+    var prices = [];
+    if (pr.credit != null) prices.push(t('bill.ov.perCredit').replace('{p}', money(pr.credit)));
+    if (pr.publish != null) prices.push(t('bill.ov.perPublish').replace('{p}', money(pr.publish)));
+    if (prices.length) p.appendChild(h('div', 'bl-k', prices.join(' · ')));
+    if (!ov.eligible) { p.appendChild(h('div', 'bl-note', t('bill.ov.ineligible'))); return p; }
+    var u = ov.usage || {};
+    var mt = h('div', 'bl-meter');
+    mt.style.marginTop = '10px';
+    mt.appendChild(h('div', 'bl-k', t('bill.ov.usage')));
+    var line = t('bill.credits') + ' ' + num(u.credits || 0) + ' · ' + t('bill.publishes') + ' ' + num(u.publishes || 0);
+    if (ov.enabled && ov.cap_eur != null) {
+      line += ' · ' + t('bill.ov.cost').replace('{cost}', money(u.cost_eur || 0)).replace('{cap}', money(ov.cap_eur));
+      var bar = h('div', 'bar'), fill = h('i');
+      var pct = ov.cap_eur > 0 ? Math.max(0, Math.min(100, Math.round(100 * (u.cost_eur || 0) / ov.cap_eur))) : 0;
+      fill.style.width = pct + '%';
+      if (pct >= 90) fill.className = 'low';
+      bar.appendChild(fill); mt.appendChild(bar);
+    } else {
+      line += ' · ' + (u.cost_eur ? money(u.cost_eur) : t('bill.ov.off'));
+    }
+    mt.appendChild(h('div', 'v', line));
+    p.appendChild(mt);
+    var row = h('div', 'bl-row');
+    row.style.marginTop = '12px';
+    var lab = h('label', 'bl-row');
+    var cb = h('input');
+    cb.type = 'checkbox'; cb.checked = !!ov.enabled;
+    lab.appendChild(cb); lab.appendChild(h('span', null, t('bill.ov.toggle')));
+    var capLab = h('span', 'bl-k', t('bill.ov.cap'));
+    var cap = h('input', 'inp');
+    cap.type = 'number'; cap.inputMode = 'decimal';
+    cap.min = String(ov.cap_min_eur); cap.max = String(ov.cap_max_eur); cap.step = '1';
+    cap.value = ov.cap_eur != null ? String(ov.cap_eur) : '';
+    cap.style.maxWidth = '120px';
+    cap.setAttribute('aria-label', t('bill.ov.cap'));
+    var save = btn(t('bill.ov.save'), 'pri');
+    row.appendChild(lab); row.appendChild(capLab); row.appendChild(cap); row.appendChild(save);
+    p.appendChild(row);
+    var range = t('bill.ov.range').replace('{min}', money(ov.cap_min_eur)).replace('{max}', money(ov.cap_max_eur));
+    p.appendChild(h('div', 'bl-note', range));
+    if (!can.plan) {
+      cb.disabled = true; cap.disabled = true; save.disabled = true; save.title = t('bill.noPerm');
+      p.appendChild(h('div', 'bl-note', t('bill.noPerm')));
+      return p;
+    }
+    save.addEventListener('click', function () {
+      var on = !!cb.checked;
+      var raw = String(cap.value == null ? '' : cap.value).trim();
+      var v = raw === '' ? null : Number(raw);
+      if ((on || v != null) && !(v >= ov.cap_min_eur && v <= ov.cap_max_eur)) {
+        AP.toast(t('bill.ov.capBad').replace('{min}', money(ov.cap_min_eur)).replace('{max}', money(ov.cap_max_eur)), true);
+        cap.focus();
+        return;
+      }
+      var body = { enabled: on };
+      if (v != null) body.cap_eur = v;
+      busy(save, true);
+      AP.api('/billing/overage', { method: 'PUT', body: body })
+        .then(function (r) {
+          AP.toast(t('bill.ov.saved'));
+          if (r && typeof r === 'object') { s.overage = r; ovInfo = r; }
+          rerender();
+        })
+        .catch(function () { busy(save, false); });
+    });
+    return p;
+  }
+
   function plansPanel(catalog, s, can, rerender) {
     var p = panel(t('bill.plans'));
     var tog = h('div', 'chips');
@@ -566,6 +677,7 @@
   }
 
   var cache = null;
+  var ovInfo = null;     // this account's overage state (for the upgrade prompt)
   function draw(el) {
     var d = cache;
     el.textContent = '';
@@ -576,6 +688,9 @@
     var vp = verifyPanel(d.summary);
     if (vp) wrap.appendChild(vp);
     wrap.appendChild(usagePanel(d.summary));
+    ovInfo = d.summary.overage || ovInfo;
+    var op = overagePanel(d.summary, can, function () { draw(el); });
+    if (op) wrap.appendChild(op);
     wrap.appendChild(plansPanel(d.catalog, d.summary, can, function () { draw(el); }));
     wrap.appendChild(addonsPanel(d.catalog, d.summary, can));
     if (can.plan) wrap.appendChild(invoicesPanel(d.summary));
@@ -605,7 +720,7 @@
   }
 
   // ---- upgrade prompt on 402 / unverified email ---------------------------------
-  var UPSELL = ['', 'not_in_plan', 'quota_exceeded', 'account_inactive', 'entitlement'];
+  var UPSELL = ['', 'not_in_plan', 'quota_exceeded', 'account_inactive', 'entitlement', 'overage_cap_reached'];
   var upEl = null, upAt = 0, upLast = null;
   function upgradePrompt(code, detail, relabel) {
     var now = Date.now();
@@ -617,7 +732,12 @@
     upEl.setAttribute('role', 'status');
     var msg = code === 'email_unverified' ? t('bill.up.email')
       : code === 'quota_exceeded' ? t('bill.up.quota')
-        : code === 'account_inactive' ? t('bill.up.inactive') : t('bill.up.plan');
+        : code === 'overage_cap_reached' ? t('bill.up.capReached')
+          : code === 'account_inactive' ? t('bill.up.inactive') : t('bill.up.plan');
+    // out of allowance and overage is offered on this plan but not on: say so
+    if (code === 'quota_exceeded' && ovInfo && ovInfo.offered && ovInfo.eligible && !ovInfo.enabled) {
+      msg += ' ' + t('bill.up.overage');
+    }
     upEl.appendChild(h('span', null, detail ? msg + ' ' + detail : msg));
     var see = btn(t('bill.up.see'), 'pri', function () { close(); openView(); });
     var x = btn(t('bill.up.close'), 'ghost', close);
@@ -631,6 +751,18 @@
   // doesn't reach it: rebuild it (same code, same remaining time) in the new language
   if (typeof AP.on === 'function') {
     AP.on('locale:changed', function () { if (upEl && upLast) upgradePrompt(upLast.code, upLast.detail, true); });
+  }
+
+  // The prompt may fire before the Billing view was ever opened: learn whether overage
+  // is offered (once) and relabel the prompt that is showing.
+  var ovLoading = false;
+  function loadOverage() {
+    if (ovLoading || typeof AP.api !== 'function') return;
+    ovLoading = true;
+    AP.api('/billing/overage', { quiet: true }).then(function (r) {
+      if (r && typeof r === 'object') ovInfo = r;
+      if (upEl && upLast && ovInfo && ovInfo.offered) upgradePrompt(upLast.code, upLast.detail, true);
+    }).catch(function () { ovLoading = false; });
   }
 
   // Observe same-origin API responses without consuming their bodies: the code comes
@@ -647,6 +779,7 @@
             // plan limits only: a 402 about payments being unavailable isn't an upsell
             if ((r.status === 402 && UPSELL.indexOf(code) >= 0) || (r.status === 403 && code === 'email_unverified')) {
               upgradePrompt(code, '');
+              if (code === 'quota_exceeded' && !ovInfo) loadOverage();
             }
           }
         } catch (_) { /* never break the caller's fetch */ }

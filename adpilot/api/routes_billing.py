@@ -5,7 +5,9 @@
 | ``POST /billing/checkout`` | ``billing.plan`` (plans, extra brand/seat) or ``tokens.add`` (packs) | ``{url, id, mode}`` — a Checkout Session, or a portal "confirm update" session for an existing subscriber |
 | ``POST /billing/portal`` | ``billing.plan`` | ``{url}`` — Stripe Customer Portal |
 | ``POST /billing/webhook`` | public, ``Stripe-Signature`` | Stripe events (see adpilot/payments/stripe_billing.py) |
-| ``GET /billing/summary`` | viewer | plan, status, period, meters; invoices for ``billing.plan`` holders |
+| ``GET /billing/summary`` | viewer | plan, status, period, meters, overage; invoices for ``billing.plan`` holders |
+| ``GET /billing/overage`` | viewer | this account's overage setting, prices, this period's overage usage and cost |
+| ``PUT /billing/overage`` | ``billing.plan`` | ``{enabled, cap_eur}`` — turn metered overage on (cap required) or off |
 | ``POST /account/email/verify/start`` | signed-in | email a 6-digit code |
 | ``POST /account/email/verify/confirm`` | signed-in | ``{code}`` |
 | ``GET /admin/api/billing`` | platform admin | MRR from Stripe subscription data |
@@ -21,6 +23,7 @@ from fastapi import Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from .. import billing_overage as _billing_overage  # noqa: F401  (registers the overage report jobs)
 from ..payments import stripe_billing as sb
 from .deps import (current_account_id, current_user, new_router, optional_user, register_public_path,
                    require_platform_admin, require_role)
@@ -124,6 +127,46 @@ def billing_summary(_r=Depends(require_role("viewer")), user: dict = Depends(cur
         return sb.summary(aid, include_invoices=_can(user, "billing.plan"))
     except sb.BillingError as e:
         raise _err(e) from None
+
+
+def _overage_err(e) -> HTTPException:
+    return HTTPException(e.status_code, e.detail, headers={"X-AdPilot-Code": e.code})
+
+
+@router.get("/billing/overage")
+def billing_overage_get(_r=Depends(require_role("viewer")), aid: str = Depends(current_account_id)):
+    """The caller's own account only: there is no account parameter."""
+    from .. import billing_overage, entitlements
+
+    try:
+        return billing_overage.view(aid)
+    except entitlements.EntitlementError as e:
+        raise entitlements.http_error(e) from None
+
+
+@router.put("/billing/overage")
+def billing_overage_put(body: Optional[dict] = Body(None), _r=Depends(require_role("viewer")),
+                        user: dict = Depends(current_user), aid: str = Depends(current_account_id)):
+    """Body ``{"enabled": true, "cap_eur": 50}`` (the cap is required to turn it on,
+    10–1000 EUR) or ``{"enabled": false}``. Needs ``billing.plan`` (the owner, or a
+    member the owner delegated billing to)."""
+    from .. import billing_overage, entitlements, ratelimit
+
+    if not _can(user, "billing.plan"):
+        raise HTTPException(403, "your role isn't allowed to billing.plan", headers={"X-AdPilot-Code": "no_permission"})
+    b = body or {}
+    if not isinstance(b.get("enabled"), bool):
+        raise HTTPException(400, "enabled must be true or false", headers={"X-AdPilot-Code": "overage_bad_request"})
+    if not ratelimit.allow(f"overage:{aid}", 20, 600):
+        raise HTTPException(429, "too many changes — try again in a few minutes",
+                            headers={"X-AdPilot-Code": "rate_limited"})
+    try:
+        return billing_overage.update(aid, enabled=b["enabled"], cap_eur=b.get("cap_eur"),
+                                      actor=str(user.get("email") or user.get("id") or ""))
+    except billing_overage.OverageError as e:
+        raise _overage_err(e) from None
+    except entitlements.EntitlementError as e:
+        raise entitlements.http_error(e) from None
 
 
 @router.post("/account/email/verify/start")

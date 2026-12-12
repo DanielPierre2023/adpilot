@@ -204,6 +204,7 @@ BYO cap). It **fails closed**:
 | --- | --- | --- |
 | `NotEntitled` | 402 | `not_in_plan` |
 | `QuotaExceeded` | 402 | `quota_exceeded` |
+| `OverageCapReached` (a `QuotaExceeded`) | 402 | `overage_cap_reached` |
 | `AccountNotActive` | 402 / 403 | `account_inactive` |
 | `StoreUnavailable` | 503 | `store_unavailable` |
 
@@ -272,6 +273,19 @@ BYO spend counts against neither.
   balance; cancelling it before it goes live gives it back there.
 - The scheduler records each publish against the post's own account and refunds
   rejected posts.
+- **Opt-in overage (`adpilot/billing_overage.py`).** When `reserve` (credits) or
+  `record_publish` (publishes) would raise `QuotaExceeded` and overage is on for that
+  meter, the shortfall is taken as overage instead: its cost (EUR × 10 000) is added
+  atomically to `ovReservedE4` on the subscription and compared with the account's
+  cap; past the cap the cost is given back and the call raises `OverageCapReached`
+  (402 `overage_cap_reached`). A reservation stores what it took (`Reservation.overage`);
+  `commit` refunds unused overage first, then records what was used; `release` gives
+  it all back. Used overage adds to `ovSpendE4` / `ovCredits` / `ovPublishes` and writes
+  ONE ledger entry (`kind="overage"`, `units`, `priceE4`, `amountE4`), which queues the
+  Stripe report job. `refund_publish` refunds a publish's overage entry (and cancels
+  its meter event if already reported). `hold_publishes` lets the current period's
+  posts hold up to the publishes the remaining cap pays for; the go-live draw is
+  still the hard cap. BYO work never uses overage. `start_period` resets the counters.
 - `POST /brands` enforces the brand limit.
 - `POST /account/members` enforces the seat limit.
 
@@ -938,13 +952,15 @@ credits on a client request: every grant comes from a verified webhook event.
 
 | Route | Guard | Does |
 | --- | --- | --- |
-| `GET /plans` | public | Catalog: plans, credit weights, add-ons, currency, trial. |
+| `GET /plans` | public | Catalog: plans, credit weights, add-ons, currency, trial, and `overage` (`available`, unit prices, cap range). |
 | `POST /billing/checkout` | `billing.plan` (packs: `tokens.add`) | Checkout Session for a plan (`plan`, `interval` month/year), a credit pack (`pack`) or an add-on (`addon`, `quantity`). A plan change on an existing subscription returns a Customer Portal confirm link instead. |
 | `POST /billing/portal` | `billing.plan` | Customer Portal session URL. |
 | `POST /billing/webhook` | public, `Stripe-Signature` | Verifies the signature over the raw body (`STRIPE_WEBHOOK_SECRET`, 300 s tolerance), processes each `event.id` once. |
 | `GET /billing/summary` | viewer | Plan, status, period end, meters, invoices (Stripe-hosted links). The publishes meter adds `scheduled` (posts queued or held that go live this period, each holding a publish), `available` (what a new post going live this period can use), and `later` (`[{start, end, scheduled, allowance, available}]` per later period with posts in it) with their total `scheduled_later`; the studio shows "N more in later periods". |
 | `POST /account/email/verify/start` / `confirm` | owner (`/account/*` middleware) | Email verification code (required before Free-plan generation in production when an email provider is configured). |
-| `GET /admin/api/billing` | platform admin | MRR from stored Stripe subscriptions. |
+| `GET /billing/overage` | viewer | This account's overage state: `offered`, `eligible`, `enabled`, `cap_eur` (+ `cap_min_eur` / `cap_max_eur`), `prices_eur`, and this period's `usage` (`credits`, `publishes`, `cost_eur`, `reserved_eur`). `GET /billing/summary` includes the same object as `overage`. |
+| `PUT /billing/overage` | `billing.plan` (owner/admin) | `{enabled, cap_eur}`. Turning it on needs a cap of 10–1000 EUR (400 `overage_cap_required` / `overage_cap_invalid`), a paid, non-internal plan (403 `overage_plan_ineligible`), prices configured (409 `overage_unavailable`) and a live plan subscription (409 `overage_needs_subscription`); it adds the metered price items to that subscription. Rate-limited per account. |
+| `GET /admin/api/billing` | platform admin | MRR from stored Stripe subscriptions (metered items count 0). |
 
 `/account/plan` and `/account/topup` return the same checkout URL (or 402 with
 `checkout: true` when Stripe is not configured).
@@ -966,6 +982,25 @@ recurring add-on subscriptions in Stripe. Opening a plan Checkout expires the
 account's previous open plan Checkout. Billing-record updates are serialised per
 account in-process (the deployment runs one container instance).
 
+**Metered overage (BIL-04).** Off by default for every account; offered only when
+`ADPILOT_OVERAGE_CREDIT_PRICE_EUR` and/or `ADPILOT_OVERAGE_PUBLISH_PRICE_EUR` are set
+(EUR per unit, > 0 and ≤ 100; prices are never hard-coded) and Stripe is configured;
+Free, credit-pack-only and internal plans cannot enable it. Settings live in the
+account record `entitlements/overage` (`enabled`, `capE4`, who changed it); each
+change writes an `overage_setting` ledger entry. Enabling adds one metered
+subscription item per offered meter (idempotency key per subscription and meter;
+an annual subscription is first migrated to `billing_mode=flexible` so monthly
+metered prices can sit beside the yearly plan price). Usage is reported with Stripe
+Billing Meters: the durable job `billing.overage_report` (`adpilot/jobs.py`, up to
+10 attempts with backoff) sends one `v1.billing.meter_events.create` per overage
+ledger entry, with `identifier = adpo_<sha256(account|entry)>` also used as the
+idempotency key, so a retry never double-bills and a Stripe outage never blocks
+generation or publishing. A publish's report waits 15 minutes so a failed post's
+refund skips it; a refund after reporting queues `billing.overage_cancel`
+(`meter_event_adjustments` cancel). Entries older than 34 days are not sent
+(Stripe accepts 35). Known gaps: a report that could not even be queued is only
+logged (no reconciliation sweep yet).
+
 **Email verification.** Required before Free-plan generation when
 `ADPILOT_REQUIRE_EMAIL_VERIFICATION=1`, and by default in production only when an
 email provider (`RESEND_API_KEY` or `SMTP_HOST`) is configured.
@@ -977,8 +1012,10 @@ email provider (`RESEND_API_KEY` or `SMTP_HOST`) is configured.
 
 **Environment.** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, optional
 `STRIPE_PRICE_<PLAN>_<MONTHLY|ANNUAL>`, `STRIPE_PRICE_PACK_<100|500|2000>`,
-`STRIPE_PRICE_PUBLISHES_100`, `STRIPE_PRICE_EXTRA_BRAND`, `STRIPE_PRICE_EXTRA_SEAT`
-(otherwise resolved by lookup key), `STRIPE_PORTAL_CONFIGURATION`,
+`STRIPE_PRICE_PUBLISHES_100`, `STRIPE_PRICE_EXTRA_BRAND`, `STRIPE_PRICE_EXTRA_SEAT`,
+`STRIPE_PRICE_OVERAGE_CREDIT`, `STRIPE_PRICE_OVERAGE_PUBLISH` (otherwise resolved by
+lookup key), `ADPILOT_OVERAGE_CREDIT_PRICE_EUR`, `ADPILOT_OVERAGE_PUBLISH_PRICE_EUR`
+(unset = overage not offered), `STRIPE_PORTAL_CONFIGURATION`,
 `STRIPE_TRIAL_DAYS`, `STRIPE_REQUIRE_TOS`; email via `RESEND_API_KEY` or `SMTP_*`
 and `ADPILOT_EMAIL_FROM`. `scripts/stripe_bootstrap.py` creates the test-mode
 catalog and prints these lines.

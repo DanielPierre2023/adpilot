@@ -263,3 +263,80 @@ def test_publishes_meter_shows_posts_scheduled_for_later_periods(tmp_path, catal
                                    "later": [{"scheduled": 3, "allowance": 3, "available": 0}]})
     assert "1 of 3 · 1 scheduled · 2 left · 3 more in later periods" in res["texts"], \
         [x for x in res["texts"] if " of " in x]
+
+
+OVERAGE_RUN = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const v=rec.views[0]; const el=new El('div');
+  v.render(el); await tick(); await tick();
+  const texts=all(el).map(e=>e._t).filter(Boolean);
+  const inputs=all(el).filter(e=>e.tagName==='INPUT');
+  const cb=inputs.find(e=>e.type==='checkbox'); const cap=inputs.find(e=>e.type==='number');
+  const save=all(el).find(e=>e.tagName==='BUTTON'&&e.textContent==='Save');
+  const before={checked:cb?cb.checked:null,cap:cap?cap.value:null,disabled:save?save.disabled:null};
+  // the 402 prompt mentions overage while it is offered but off
+  nextFetch={status:402,headers:{get:k=>k==='X-AdPilot-Code'?'quota_exceeded':null}};
+  await window.fetch('/generate',{method:'POST'});
+  const prompt=all(body).find(e=>e.className==='bl-up');
+  const p1=prompt?prompt.textContent:null;
+  // an out-of-range cap is refused in the browser, nothing is sent
+  cb.checked=true; cap.value='5'; save.click(); await tick();
+  const badPut=rec.calls.filter(c=>c[0]==='/billing/overage'&&c[1].method==='PUT').length;
+  cap.value='40'; save.click(); await tick(); await tick();
+  const put=rec.calls.find(c=>c[0]==='/billing/overage'&&c[1].method==='PUT');
+  nextFetch={status:402,headers:{get:k=>k==='X-AdPilot-Code'?'overage_cap_reached':null}};
+  await new Promise(r=>setTimeout(r,3100));
+  await window.fetch('/publish',{method:'POST'});
+  const p2=(all(body).find(e=>e.className==='bl-up')||{}).textContent||null;
+  process.stdout.write(JSON.stringify({texts,before,badPut,put,p1,p2,toasts:rec.toasts,errors:rec.errors}),
+    ()=>process.exit(0));
+})().catch(e=>{process.stdout.write(JSON.stringify({fatal:String(e&&e.stack||e)}),()=>process.exit(0));});
+"""
+
+
+def _overage_run(tmp_path, catalog, overage, me=None):
+    summary = {"plan": "business", "plan_name": "Business", "status": "active", "payments_configured": True,
+               "meters": {}, "invoices": [], "overage": overage}
+    saved = {**overage, "enabled": True, "cap_eur": 40}
+    fixtures = {"/plans": catalog, "/billing/summary": summary, "/billing/overage": saved,
+                "/auth/me": me or {"role": "owner", "permissions": []},
+                "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_1"}
+    src = DOM_STUB.replace("__FIXTURES__", json.dumps(fixtures)) + EXT.read_text(encoding="utf-8") + OVERAGE_RUN
+    f = tmp_path / "billing_overage.js"
+    f.write_text(src, encoding="utf-8")
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    res = json.loads(out.stdout)
+    assert "fatal" not in res, res.get("fatal")
+    return res
+
+
+OVERAGE = {"offered": True, "eligible": True, "enabled": False, "cap_eur": None, "cap_min_eur": 10,
+           "cap_max_eur": 1000, "prices_eur": {"credit": 0.15, "publish": 0.2},
+           "usage": {"credits": 12, "publishes": 1, "cost_eur": 2.0, "reserved_eur": 2.0}, "currency": "EUR"}
+
+
+def test_overage_panel_toggle_cap_usage_and_upgrade_prompt(tmp_path, catalog):
+    res = _overage_run(tmp_path, catalog, OVERAGE)
+    assert res["errors"] == []
+    text = " | ".join(res["texts"])
+    for s in ("Overage", "Allow overage", "Monthly spending cap (€)", "Overage this period",
+              "€0.15 per extra credit · €0.20 per extra publish", "Between €10 and €1,000."):
+        assert s in text, s
+    assert "Credits 12 · Publishes 1 · €2" in text
+    assert res["before"] == {"checked": False, "cap": "", "disabled": False}      # off by default
+    assert res["badPut"] == 0 and any("between" in m[0] for m in res["toasts"])
+    assert res["put"][1] == {"method": "PUT", "body": {"enabled": True, "cap_eur": 40}}
+    assert ["Overage settings saved.", False] in res["toasts"]
+    assert "turn on overage" in res["p1"]
+    assert "overage cap is reached" in res["p2"]
+
+
+def test_overage_panel_is_hidden_when_not_offered_and_read_only_without_rights(tmp_path, catalog):
+    src = EXT.read_text(encoding="utf-8")
+    assert "innerHTML" not in src
+    res = _overage_run(tmp_path, catalog, {**OVERAGE, "enabled": True, "cap_eur": 50},
+                       me={"role": "member", "permissions": ["tokens.add"]})
+    assert res["before"]["checked"] is True and res["before"]["cap"] == "50" and res["before"]["disabled"] is True
+    assert "€2 of €50" in " | ".join(res["texts"])
