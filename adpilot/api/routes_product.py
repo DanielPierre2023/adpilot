@@ -14,6 +14,11 @@
   ``{run_id, job_id, status_url, credits_reserved, byo, scenes}`` — editor+, active.
 * ``GET  /product-studio/runs``    — this account's recent runs with their pictures — viewer+.
 
+EU AI Act Art. 50(2): a picture whose scene an AI engine made is stored with the IPTC
+``compositeSynthetic`` digital source type in its XMP (as ``/intel/product-lock`` does),
+and every picture in a run carries a ``provenance`` record; the brand-colour studio
+fallback (nothing generated) is neither marked nor claimed as AI.
+
 Pictures land in the gallery (owner = the account). Another account's picture or run
 is always 404. Tenants never see provider names: engines appear as ``i1..i5``.
 """
@@ -23,6 +28,7 @@ import logging
 import re
 import secrets as _rand
 import time
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from fastapi import Depends, HTTPException, Request
@@ -103,15 +109,35 @@ def _byo_adapters(acct: dict) -> Optional[dict]:
     return out or None
 
 
+def _image_provenance(r: dict, created=None) -> dict:
+    """The Art. 50(2) record of one product-studio picture: a composite with a generated
+    scene (``compositeSynthetic``, also embedded in the PNG) when an AI engine made the
+    scene, else not AI-generated (the brand-colour studio fallback). Runs stored before
+    the marking existed have no ``ai`` flag: their record is derived from the engine and
+    does not claim an embedded marking."""
+    from ..shield import provenance
+
+    when = datetime.fromtimestamp(float(created), timezone.utc) if isinstance(created, (int, float)) else None
+    if "ai" in r:
+        if r["ai"]:
+            return provenance.media_record("image", source="compositeSynthetic", created=when)
+        return provenance.record("image", ai_generated=False, created=when)
+    return provenance.record("image", ai_generated=bool(r.get("provider")), source="compositeSynthetic",
+                             created=when)
+
+
 def _public_result(rec: dict) -> dict:
     from ..providers import router as R
 
     imgs = []
     for r in rec.get("results") or []:
-        imgs.append({"scene": r.get("scene"), "image_id": r.get("imageId"), "url": r.get("url"),
-                     "mode": r.get("mode"), "engine": R.alias_of(r.get("provider")) if r.get("provider") else "",
-                     "fidelity": (r.get("fidelity") or {}).get("verdict", ""), "flags": r.get("flags") or [],
-                     "error": r.get("error") or ""})
+        img = {"scene": r.get("scene"), "image_id": r.get("imageId"), "url": r.get("url"),
+               "mode": r.get("mode"), "engine": R.alias_of(r.get("provider")) if r.get("provider") else "",
+               "fidelity": (r.get("fidelity") or {}).get("verdict", ""), "flags": r.get("flags") or [],
+               "error": r.get("error") or ""}
+        if r.get("imageId"):
+            img["provenance"] = _image_provenance(r, rec.get("createdAt"))
+        imgs.append(img)
     return {"run_id": rec.get("id"), "status": rec.get("status"), "scenes": rec.get("scenes") or [],
             "mode": rec.get("mode"), "quality": rec.get("quality"), "aspect": rec.get("aspect"),
             "byo": bool(rec.get("byo")), "credits_reserved": rec.get("creditsReserved"),
@@ -242,14 +268,23 @@ def run_shots(ctx: jobs.JobContext) -> dict:
             out = lock(product, _scene_prompt(scene), width=int(rec["width"]), height=int(rec["height"]),
                        mode=rec.get("mode") or "composite", quality=rec.get("quality") or "medium",
                        brand_colors=colors, run=run, use_ai_scene=True, provider_cutout=not byo)
-            saved = gallery.save(out.png, account_id=aid)
+            ok = sum(1 for a in out.attempts if a.get("ok"))
+            png = out.png
+            if out.ai_generated:
+                # EU AI Act Art. 50(2): a generated scene around the real product is marked,
+                # exactly like POST /intel/product-lock (the product pixels are the
+                # customer's; the scene is synthetic). Nothing generated -> not claimed.
+                from ..shield.provenance import mark_bytes
+
+                png = mark_bytes(png, source="compositeSynthetic")
+            saved = gallery.save(png, account_id=aid)
             if not saved:
                 raise RuntimeError("could not store the picture")
-            ok = sum(1 for a in out.attempts if a.get("ok"))
             used += ok
             usd += float(out.usd or 0)
             results.append({"scene": scene, "imageId": saved[0], "url": saved[1], "mode": out.mode,
-                            "provider": out.provider, "fidelity": out.fidelity, "flags": list(out.flags)})
+                            "provider": out.provider, "fidelity": out.fidelity, "flags": list(out.flags),
+                            "ai": out.ai_generated})
         except Exception as e:
             _log.warning("product scene failed for %s: %s", aid, type(e).__name__)
             results.append({"scene": scene, "error": f"{type(e).__name__}"[:80]})

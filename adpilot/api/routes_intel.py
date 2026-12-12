@@ -292,9 +292,11 @@ def product_lock(req: ProductLockRequest, _r=Depends(require_role("editor")),
         _add_platform_usage(out.usd, used)
         ent.record_house_spend(acct["id"], out.usd)
     out.flags = flags + list(out.flags)
-    if used:
+    if out.ai_generated:
         # EU AI Act Art. 50(2): a generated scene around the real product is marked
-        # (the product pixels are the customer's; the scene is synthetic)
+        # (the product pixels are the customer's; the scene is synthetic). A paid
+        # attempt whose result was not used (an edit rejected for drift that fell back
+        # to the studio gradient) does not make the picture AI.
         from ..shield.provenance import mark_bytes
 
         out.png = mark_bytes(out.png, source="compositeSynthetic")

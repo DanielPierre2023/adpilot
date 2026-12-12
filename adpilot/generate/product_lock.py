@@ -43,6 +43,13 @@ class LockResult:
     flags: list = field(default_factory=list)
     attempts: list = field(default_factory=list)
 
+    @property
+    def ai_generated(self) -> bool:
+        """Whether a generative model made pixels of the final picture: an accepted
+        image edit, or a generated scene behind the product. A brand-colour studio
+        gradient is not AI (an edit rejected for drift that fell back to it neither)."""
+        return self.mode == "edit" or "ai_generated_scene" in (self.flags or [])
+
     def meta(self) -> dict:
         return {"mode": self.mode, "provider": self.provider, "usd": round(self.usd, 4),
                 "fidelity": self.fidelity, "cutout_method": self.cutout_method,
