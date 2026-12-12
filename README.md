@@ -180,7 +180,7 @@ Pick per capability; everything defaults to offline/free.
 |---|---|---|
 | Copywriter | `ADPILOT_LLM_CHAIN` | ordered failover chain of `openai` · `anthropic` · `gemini` · `openrouter` (default offline `echo`) |
 | Hero images | `ADPILOT_IMAGE_PROVIDER` | `none` (gradient, default) · `openai` |
-| Video | `FAL_KEY` · `GEMINI_API_KEY` · `RUNWAYML_API_SECRET` | async render jobs: Kling 3.0 / Seedance 2.0 (fal.ai), Runway Gen-4.5, Veo (only with `ADPILOT_VEO_MODEL_<Q>`) with failover; no key = motion graphic (ffmpeg) |
+| Video | `WAVESPEED_API_KEY` · `FAL_KEY` · `GEMINI_API_KEY` · `RUNWAYML_API_SECRET` | async render jobs: WaveSpeed.ai (house only, first choice), Kling 3.0 / Seedance 2.0 (fal.ai — also what customers bring their own video key for), Runway Gen-4.5, Veo (only with `ADPILOT_VEO_MODEL_<Q>`) with failover; no key = motion graphic (ffmpeg) |
 
 **LLM failover + backend-pluggable keys.** The copywriter is a *chain*: it tries
 each provider in order and automatically switches to the next on any failure —

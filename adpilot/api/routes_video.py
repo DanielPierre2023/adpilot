@@ -346,20 +346,33 @@ def video_catalog(_r=Depends(require_role("viewer")), aid=Depends(current_accoun
     from ..providers import video_router as vr
     from ..video import music, tts
 
+    from .. import billing
+
     acct = accounts.get_or_create(aid)
     p = ent.plan(ent.plan_of(aid))
     qualities = []
     for q in QUALITIES:
         engines = [] if q == "motion" else [vr.alias_of(x.name) for x in vr.provider_chain(q, account=acct)]
-        byo = [] if q == "motion" or not p["byo"] else \
-            [vr.alias_of(x.name) for x in vr.provider_chain(q, account=acct, source="byo")]
-        qualities.append({"id": q, "credits_per_15s": ent.credits_for("video", 1, quality=q),
+        byo_chain = [] if q == "motion" or not p["byo"] else vr.provider_chain(q, account=acct, source="byo")
+        byo = [vr.alias_of(x.name) for x in byo_chain]
+        credits = ent.credits_for("video", 1, quality=q)
+        # Cost comparison: what 15 s costs in credits (and their EUR value) on AdPilot's
+        # engines, and the vendor's list price for the same 15 s on the account's own
+        # key. House USD costs stay server-side. ``runs_on`` mirrors start_render: an
+        # account with its own video key renders there, never on the house keys.
+        qualities.append({"id": q, "credits_per_15s": credits,
+                          "eur_per_15s": round(billing.credits_to_eur(credits), 2),
+                          "byo_usd_per_15s": round(byo_chain[0].cost_usd(15, q), 2) if byo_chain else None,
+                          "runs_on": "byo" if byo_chain else "house",
                           "label": "motion graphic" if q == "motion" else q,
                           "engines": engines, "byo_engines": byo,
                           "available": q == "motion" or bool(engines or byo)})
     return {"video_in_plan": bool(p["video"]), "qualities": qualities, "music": music.catalog(),
             "voices": tts.VOICES,
             "voiceover_available": tts.available("house") or (p["byo"] and tts.available("byo", acct)),
+            "byo_video_key": any(q["byo_engines"] for q in qualities),
+            "byo_remaining": ent.available(aid, byo=True) if p["byo"] else 0,
+            "credits_remaining": ent.available(aid),
             "aspects": list(_ASPECTS)}
 
 

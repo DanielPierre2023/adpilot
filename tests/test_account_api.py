@@ -87,6 +87,25 @@ def test_byo_key_write_only(monkeypatch, tmp_path):
     assert "i1" not in c.delete("/account/keys/i1").json()["keys_set"]
 
 
+def test_byo_keys_are_limited_to_the_allowed_vendors(monkeypatch, tmp_path):
+    """Customers bring keys for four vendors only: OpenAI / Gemini (pictures), ElevenLabs
+    (voice) and fal.ai (video). Every other engine name — the house video aggregator
+    included — is refused with a stable code; removing a legacy key still works."""
+    c = _client(monkeypatch, tmp_path)
+    for p in ("i1", "i2", "openai", "google", "elevenlabs", "fal"):
+        r = c.post("/account/keys", json={"provider": p, "key": "k-" + p})
+        assert r.status_code == 200, (p, r.text)
+    keys = set(c.get("/account").json()["keys_set"])
+    assert {"i1", "i2", "elevenlabs", "fal"} <= keys
+    for p in ("i3", "flux", "v1", "kling", "seedance", "v4", "runway", "v5", "wavespeed", "anthropic", "evil"):
+        r = c.post("/account/keys", json={"provider": p, "key": "k"})
+        assert r.status_code == 400 and r.json()["code"] == "byo_provider_not_allowed", (p, r.text)
+        assert r.headers["X-AdPilot-Code"] == "byo_provider_not_allowed"
+    assert set(c.get("/account").json()["keys_set"]) == keys
+    assert c.delete("/account/keys/v1").status_code == 200           # legacy clean-up stays possible
+    assert "fal" not in c.delete("/account/keys/fal").json()["keys_set"]
+
+
 def test_topup_requires_checkout(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     r = c.post("/account/topup", json={"credits": 500})

@@ -307,8 +307,32 @@ def test_catalog_lists_qualities_with_prices_and_aliases(env):
     q = {x["id"]: x for x in r.json()["qualities"]}
     assert [q[k]["credits_per_15s"] for k in ("motion", "draft", "standard", "premium", "4k")] == [2, 25, 55, 130, 200]
     assert q["draft"]["engines"] and set(q["draft"]["engines"]) <= {"v1", "v2"}      # fal key only
-    assert "kling" not in r.text and "seedance" not in r.text
+    assert "kling" not in r.text and "seedance" not in r.text and "wavespeed" not in r.text
     assert {m["id"] for m in r.json()["music"]} >= {"", "uplift"}
+    # cost comparison: credits + their EUR value always; own-key prices only once a key is stored
+    body = r.json()
+    assert body["byo_video_key"] is False and body["byo_remaining"] > 0 and body["credits_remaining"] > 0
+    assert q["standard"]["eur_per_15s"] > q["draft"]["eur_per_15s"] > 0
+    assert all(x["byo_usd_per_15s"] is None and x["runs_on"] == "house" for x in q.values())
+
+
+def test_catalog_compares_credits_with_the_accounts_own_fal_key(env):
+    """With a fal.ai key stored the catalog says each quality renders on the account's own
+    key, what 15 s costs there (the vendor's list price) and how many own-key render
+    credits are left — the house aggregator never appears on the BYO side."""
+    from adpilot import accounts
+    from adpilot.providers import video_router as vr
+
+    accounts.set_key(env["aid"], "fal", "byo-fal-key")
+    body = env["cust"].get("/video/catalog").json()
+    q = {x["id"]: x for x in body["qualities"]}
+    assert body["byo_video_key"] is True and body["byo_remaining"] == env["e"].available(env["aid"], byo=True)
+    assert q["motion"]["runs_on"] == "house" and q["motion"]["byo_usd_per_15s"] is None
+    for k in ("draft", "standard", "premium", "4k"):
+        assert q[k]["runs_on"] == "byo" and q[k]["byo_engines"] and "v5" not in q[k]["byo_engines"]
+        assert q[k]["byo_usd_per_15s"] == round(vr.get_provider("kling").cost_usd(15, k), 2)
+    assert q["standard"]["byo_usd_per_15s"] == 1.26 and q["4k"]["byo_usd_per_15s"] == 6.3
+    assert "wavespeed" not in env["cust"].get("/video/catalog").text
 
 
 # --------------------------------------------------------------------------- #

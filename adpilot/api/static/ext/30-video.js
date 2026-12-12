@@ -30,6 +30,8 @@
       'vx.conflict': 'This video changed elsewhere — reloaded the latest version.', 'vx.download': 'Download',
       'vx.motion': 'Motion graphic: brand stills and text, no AI footage — 2 credits per 15 s.',
       'vx.perBlock': '{n} credits / 15 s', 'vx.degraded': '{n} scene(s) used brand colour instead of AI footage (not billed).',
+      'vx.cmp.title': 'What 15 s of video costs', 'vx.cmp.quality': 'Quality', 'vx.cmp.house': 'AdPilot engines', 'vx.cmp.own': 'Your fal.ai key', 'vx.cmp.credits': '{n} credits (≈ €{eur})', 'vx.cmp.usd': '≈ ${n} on your fal.ai bill', 'vx.cmp.na': 'not available',
+      'vx.cmp.runsOwn': 'This video renders on your own fal.ai key — {n} own-key render credits left this period.', 'vx.cmp.runsOwnUnlimited': 'This video renders on your own fal.ai key.', 'vx.cmp.runsHouse': 'This video renders on AdPilot credits.', 'vx.cmp.note': 'Own-key prices are the vendors\' list prices for clean footage, billed by fal.ai to your account; AdPilot credits include direction, voice-over, music and mixing. Add or remove your fal.ai key under Settings.',
       'vx.vskip': 'Voice-over skipped: no voice engine is configured.', 'vx.drag': 'Drag scenes to reorder; tap to edit.',
       'vx.name': 'Title', 'vx.open': 'Open in video editor', 'vx.queuedMsg': 'Queued — rendering starts shortly.',
       'vx.noPreview': 'The preview appears here after the first render.', 'vx.unavailable': 'not configured',
@@ -56,6 +58,8 @@
       'vx.conflict': 'Videoclipul a fost modificat în altă parte — am reîncărcat ultima versiune.', 'vx.download': 'Descarcă',
       'vx.motion': 'Grafică animată: imagini și text de brand, fără filmare AI — 2 credite / 15 s.',
       'vx.perBlock': '{n} credite / 15 s', 'vx.degraded': '{n} scenă(e) au folosit culoarea brandului în loc de filmare AI (nefacturat).',
+      'vx.cmp.title': 'Cât costă 15 s de video', 'vx.cmp.quality': 'Calitate', 'vx.cmp.house': 'Motoarele AdPilot', 'vx.cmp.own': 'Cheia ta fal.ai', 'vx.cmp.credits': '{n} credite (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ pe factura ta fal.ai', 'vx.cmp.na': 'indisponibil',
+      'vx.cmp.runsOwn': 'Acest video se randează pe cheia ta fal.ai — {n} credite de randare pe cheie proprie rămase în această perioadă.', 'vx.cmp.runsOwnUnlimited': 'Acest video se randează pe cheia ta fal.ai.', 'vx.cmp.runsHouse': 'Acest video se randează pe creditele AdPilot.', 'vx.cmp.note': 'Prețurile pe cheie proprie sunt prețurile de listă ale furnizorilor pentru filmare brută, facturate de fal.ai contului tău; creditele AdPilot includ regia, vocea, muzica și mixajul. Adaugă sau șterge cheia fal.ai din Setări.',
       'vx.vskip': 'Vocea a fost omisă: niciun motor de voce configurat.', 'vx.drag': 'Trage scenele pentru reordonare; atinge pentru editare.',
       'vx.name': 'Titlu', 'vx.open': 'Deschide în editorul video', 'vx.queuedMsg': 'În coadă — randarea începe în curând.',
       'vx.noPreview': 'Previzualizarea apare aici după prima randare.', 'vx.unavailable': 'neconfigurat',
@@ -82,6 +86,8 @@
       'vx.conflict': 'Το βίντεο άλλαξε αλλού — φορτώθηκε η τελευταία έκδοση.', 'vx.download': 'Λήψη αρχείου',
       'vx.motion': 'Κινούμενα γραφικά: εικόνες και κείμενο της μάρκας, χωρίς λήψη AI — 2 μονάδες / 15 s.',
       'vx.perBlock': '{n} μονάδες / 15 s', 'vx.degraded': '{n} σκηνή(ές) χρησιμοποίησαν χρώμα μάρκας αντί για λήψη AI (χωρίς χρέωση).',
+      'vx.cmp.title': 'Τι κοστίζουν 15 s βίντεο', 'vx.cmp.quality': 'Ποιότητα', 'vx.cmp.house': 'Μηχανές AdPilot', 'vx.cmp.own': 'Το κλειδί fal.ai σας', 'vx.cmp.credits': '{n} μονάδες (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ στον λογαριασμό fal.ai σας', 'vx.cmp.na': 'μη διαθέσιμο',
+      'vx.cmp.runsOwn': 'Αυτό το βίντεο αποδίδεται στο δικό σας κλειδί fal.ai — απομένουν {n} μονάδες απόδοσης με δικό κλειδί αυτή την περίοδο.', 'vx.cmp.runsOwnUnlimited': 'Αυτό το βίντεο αποδίδεται στο δικό σας κλειδί fal.ai.', 'vx.cmp.runsHouse': 'Αυτό το βίντεο αποδίδεται με μονάδες AdPilot.', 'vx.cmp.note': 'Οι τιμές με δικό κλειδί είναι οι τιμές καταλόγου των προμηθευτών για καθαρό υλικό, που χρεώνει το fal.ai στον λογαριασμό σας· οι μονάδες AdPilot περιλαμβάνουν σκηνοθεσία, εκφώνηση, μουσική και μίξη. Προσθέστε ή αφαιρέστε το κλειδί fal.ai στις Ρυθμίσεις.',
       'vx.vskip': 'Η αφήγηση παραλείφθηκε: δεν έχει ρυθμιστεί μηχανή φωνής.', 'vx.drag': 'Σύρετε τις σκηνές για αναδιάταξη· πατήστε για επεξεργασία.',
       'vx.name': 'Τίτλος', 'vx.open': 'Άνοιγμα στον επεξεργαστή', 'vx.queuedMsg': 'Σε αναμονή — η απόδοση ξεκινά σύντομα.',
       'vx.noPreview': 'Η προεπισκόπηση εμφανίζεται μετά την πρώτη απόδοση.', 'vx.unavailable': 'μη ρυθμισμένο',
@@ -108,6 +114,8 @@
       'vx.conflict': 'Cette vidéo a changé ailleurs — dernière version rechargée.', 'vx.download': 'Télécharger',
       'vx.motion': 'Motion design : images et texte de marque, sans plans IA — 2 crédits / 15 s.',
       'vx.perBlock': '{n} crédits / 15 s', 'vx.degraded': '{n} scène(s) en couleur de marque au lieu d’un plan IA (non facturé).',
+      'vx.cmp.title': 'Ce que coûtent 15 s de vidéo', 'vx.cmp.quality': 'Qualité', 'vx.cmp.house': 'Moteurs AdPilot', 'vx.cmp.own': 'Votre clé fal.ai', 'vx.cmp.credits': '{n} crédits (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ sur votre facture fal.ai', 'vx.cmp.na': 'indisponible',
+      'vx.cmp.runsOwn': 'Cette vidéo est rendue sur votre propre clé fal.ai — {n} crédits de rendu sur clé personnelle restants cette période.', 'vx.cmp.runsOwnUnlimited': 'Cette vidéo est rendue sur votre propre clé fal.ai.', 'vx.cmp.runsHouse': 'Cette vidéo est rendue avec des crédits AdPilot.', 'vx.cmp.note': 'Les prix sur clé personnelle sont les tarifs publics des fournisseurs pour des plans bruts, facturés par fal.ai à votre compte ; les crédits AdPilot incluent la direction, la voix off, la musique et le mixage. Ajoutez ou retirez votre clé fal.ai dans Réglages.',
       'vx.vskip': 'Voix off ignorée : aucun moteur de voix configuré.', 'vx.drag': 'Glissez les scènes pour les réordonner ; touchez pour modifier.',
       'vx.name': 'Titre', 'vx.open': 'Ouvrir dans l’éditeur vidéo', 'vx.queuedMsg': 'En file — le rendu commence bientôt.',
       'vx.noPreview': 'L’aperçu apparaît ici après le premier rendu.', 'vx.unavailable': 'non configuré',
@@ -134,6 +142,8 @@
       'vx.conflict': 'Dieses Video wurde anderswo geändert — neueste Version geladen.', 'vx.download': 'Herunterladen',
       'vx.motion': 'Motion Graphic: Markenbilder und Text, kein KI-Footage — 2 Credits / 15 s.',
       'vx.perBlock': '{n} Credits / 15 s', 'vx.degraded': '{n} Szene(n) mit Markenfarbe statt KI-Footage (nicht berechnet).',
+      'vx.cmp.title': 'Was 15 s Video kosten', 'vx.cmp.quality': 'Qualität', 'vx.cmp.house': 'AdPilot-Engines', 'vx.cmp.own': 'Ihr fal.ai-Schlüssel', 'vx.cmp.credits': '{n} Credits (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ auf Ihrer fal.ai-Rechnung', 'vx.cmp.na': 'nicht verfügbar',
+      'vx.cmp.runsOwn': 'Dieses Video wird über Ihren eigenen fal.ai-Schlüssel gerendert — {n} Render-Credits auf eigenem Schlüssel in diesem Zeitraum übrig.', 'vx.cmp.runsOwnUnlimited': 'Dieses Video wird über Ihren eigenen fal.ai-Schlüssel gerendert.', 'vx.cmp.runsHouse': 'Dieses Video wird mit AdPilot-Credits gerendert.', 'vx.cmp.note': 'Preise auf eigenem Schlüssel sind die Listenpreise der Anbieter für reines Footage, von fal.ai Ihrem Konto berechnet; AdPilot-Credits enthalten Regie, Sprecherstimme, Musik und Mischung. Fügen Sie Ihren fal.ai-Schlüssel unter Einstellungen hinzu oder entfernen Sie ihn.',
       'vx.vskip': 'Sprecher übersprungen: keine Sprach-Engine konfiguriert.', 'vx.drag': 'Szenen zum Umordnen ziehen; antippen zum Bearbeiten.',
       'vx.name': 'Titel', 'vx.open': 'Im Video-Editor öffnen', 'vx.queuedMsg': 'In der Warteschlange — das Rendern beginnt gleich.',
       'vx.noPreview': 'Die Vorschau erscheint hier nach dem ersten Rendern.', 'vx.unavailable': 'nicht konfiguriert',
@@ -274,9 +284,35 @@
     var seen = {}, out = [{ id: '', label: T('vx.engineAuto') }];
     (q.engines || []).concat(q.byo_engines || []).forEach(function (e) {
       if (seen[e]) return; seen[e] = 1;
-      out.push({ id: e, label: { v1: 'Engine 1', v2: 'Engine 2', v3: 'Engine 3 (cinematic)', v4: 'Engine 4' }[e] || e });
+      out.push({ id: e, label: { v1: 'Engine 1', v2: 'Engine 2', v3: 'Engine 3 (cinematic)', v4: 'Engine 4', v5: 'Engine 5 (fast)' }[e] || e });
     });
     return out;
+  }
+
+  // Cost comparison for the New video form: per quality, 15 s on AdPilot's engines (credits
+  // and their EUR value) beside the vendor list price on the account's own fal.ai key. Only
+  // shown once a fal.ai key is stored (the catalog then carries byo prices).
+  function money(n) { return (Math.round(Number(n) * 100) / 100).toFixed(2); }
+  function cmpTable(cat) {
+    var rows = (cat.qualities || []).filter(function (q) { return q.id !== 'motion' && q.available; });
+    if (!cat.byo_video_key || !rows.length) return null;
+    var table = h('table', { cls: 'vx-cmp' }, [
+      h('thead', {}, [h('tr', {}, [h('th', { text: T('vx.cmp.quality') }), h('th', { text: T('vx.cmp.house') }),
+        h('th', { text: T('vx.cmp.own') })])]),
+      h('tbody', {}, rows.map(function (q) {
+        return h('tr', { 'data-q': q.id }, [
+          h('td', { text: q.label }),
+          h('td', { text: T('vx.cmp.credits', { n: q.credits_per_15s, eur: money(q.eur_per_15s) }) }),
+          h('td', { text: q.byo_usd_per_15s == null ? T('vx.cmp.na') : T('vx.cmp.usd', { n: money(q.byo_usd_per_15s) }) })]);
+      }))]);
+    return h('div', { cls: 'vx-cmpbox' }, [h('div', { cls: 'vx-lbl', text: T('vx.cmp.title') }), table,
+      h('div', { cls: 'vx-note', text: T('vx.cmp.note') })]);
+  }
+  function runsOn(cat, quality) {
+    var q = (cat.qualities || []).filter(function (x) { return x.id === quality; })[0] || {};
+    if (quality === 'motion' || !q.available) return '';
+    if (q.runs_on !== 'byo') return cat.byo_video_key ? T('vx.cmp.runsHouse') : '';
+    return cat.byo_remaining == null ? T('vx.cmp.runsOwnUnlimited') : T('vx.cmp.runsOwn', { n: cat.byo_remaining });
   }
 
   async function newForm() {
@@ -293,12 +329,20 @@
       { id: '16:9', label: '16:9' }], '9:16');
     var firstQ = (cat.qualities || []).filter(function (q) { return q.available && q.id !== 'motion'; })[0];
     var note = h('div', { cls: 'vx-note' });
+    var side = h('div', { cls: 'vx-note vx-runs' });
+    function sync() {
+      note.textContent = f.quality.value === 'motion' ? T('vx.motion') : '';
+      side.textContent = runsOn(cat, f.quality.value);
+      var rows = cmp ? cmp.querySelectorAll('tr[data-q]') : [];
+      for (var i = 0; i < rows.length; i++) rows[i].className = rows[i].getAttribute('data-q') === f.quality.value ? 'on' : '';
+    }
     f.engine = select(engineOpts(cat, firstQ ? firstQ.id : 'motion'), '');
     f.quality = select(qualityOpts(cat), firstQ ? firstQ.id : 'motion', function () {
       var e = select(engineOpts(cat, f.quality.value), ''); f.engine.replaceWith(e); f.engine = e;
-      note.textContent = f.quality.value === 'motion' ? T('vx.motion') : '';
+      sync();
     });
-    note.textContent = f.quality.value === 'motion' ? T('vx.motion') : '';
+    var cmp = cmpTable(cat);
+    sync();
     f.voice = select((cat.voices || []).map(function (v) { return { id: v.id, label: v.label }; }),
       cat.voiceover_available ? 'warm' : '');
     f.music = select([{ id: '*', label: T('vx.musicAuto') }].concat(cat.music || []), '*');
@@ -328,7 +372,7 @@
       h('div', { cls: 'vx-grid' }, [lbl('vx.brand', f.brand), lbl('vx.focus', f.focus), lbl('vx.platform', f.platform),
         lbl('vx.length', f.duration), lbl('vx.aspect', f.aspect), lbl('vx.quality', f.quality), lbl('vx.engine', f.engine),
         lbl('vx.voice', f.voice), lbl('vx.music', f.music)]),
-      note, lbl('vx.outputs', outs), lbl('vx.brief', f.brief),
+      note, side, cmp, lbl('vx.outputs', outs), lbl('vx.brief', f.brief),
       h('div', { cls: 'vx-row', style: 'margin-top:12px' }, [go])]);
   }
 
