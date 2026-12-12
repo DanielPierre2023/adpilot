@@ -13,7 +13,8 @@ vi.mock("@cloudflare/containers", () => {
 
 import worker, { AdPilotContainer, AdPilotRenderContainer, containerEnv, envFingerprint, restartIfEnvChanged,
   ENV_FINGERPRINT_KEY, runScheduled, toContainerRequest, CONTAINER_ENV_KEYS,
-  apiInstanceName, edgeLimit, isRenderRequest, pathsForCron, MAINTENANCE_CRON } from "./index";
+  apiInstanceName, edgeLimit, isRenderRequest, pathsForCron, MAINTENANCE_CRON,
+  visitorCountry, VISITOR_COUNTRY_HEADER } from "./index";
 import { getContainer } from "@cloudflare/containers";
 
 describe("containerEnv", () => {
@@ -84,6 +85,50 @@ describe("request forwarding", () => {
     const res = await worker.fetch(new Request("https://app.example.com/health"), { ADPILOT_CONTAINER: {} });
     expect(await res.text()).toBe("ok");
     expect(seen[0].headers.get("X-Forwarded-Proto")).toBe("https");
+  });
+});
+
+describe("visitor country (VAT display)", () => {
+  // the Workers runtime puts request.cf on the incoming request; emulate it here
+  const withCf = (req: Request, cf: unknown): Request => {
+    Object.defineProperty(req, "cf", { value: cf });
+    return req;
+  };
+
+  test("forwards request.cf.country as X-Visitor-Country", () => {
+    const r = toContainerRequest(withCf(new Request("https://app.example.com/"), { country: "DE" }));
+    expect(VISITOR_COUNTRY_HEADER).toBe("X-Visitor-Country");
+    expect(r.headers.get("X-Visitor-Country")).toBe("DE");
+  });
+
+  test("overwrites a client-sent value", () => {
+    const r = toContainerRequest(withCf(new Request("https://app.example.com/", {
+      headers: { "X-Visitor-Country": "LU" },
+    }), { country: "FI" }));
+    expect(r.headers.get("X-Visitor-Country")).toBe("FI");
+  });
+
+  test("strips a client-sent value when Cloudflare gives no country", () => {
+    const r = toContainerRequest(new Request("https://app.example.com/", { headers: { "x-visitor-country": "LU" } }));
+    expect(r.headers.get("X-Visitor-Country")).toBeNull();
+    const r2 = toContainerRequest(withCf(new Request("https://app.example.com/", {
+      headers: { "x-visitor-country": "LU" },
+    }), {}));
+    expect(r2.headers.get("X-Visitor-Country")).toBeNull();
+  });
+
+  test("drops malformed values", () => {
+    for (const bad of ["de", "DEU", "", "D\nE", 49, null]) {
+      expect(visitorCountry(withCf(new Request("https://app.example.com/"), { country: bad }))).toBe("");
+    }
+    expect(visitorCountry(withCf(new Request("https://app.example.com/"), { country: "T1" }))).toBe("T1");
+  });
+
+  test("fetch() passes the header on to the container", async () => {
+    const seen: Request[] = [];
+    (getContainer as any).mockReturnValue({ fetch: async (req: Request) => { seen.push(req); return new Response("ok"); } });
+    await worker.fetch(withCf(new Request("https://app.example.com/"), { country: "CY" }), { ADPILOT_CONTAINER: {} });
+    expect(seen[0].headers.get("X-Visitor-Country")).toBe("CY");
   });
 });
 
@@ -189,6 +234,16 @@ describe("ops: edge rate limit, routing, maintenance cron", () => {
       expect(CONTAINER_ENV_KEYS).toContain(k);
     }
     expect(containerEnv({ ADPILOT_OVERAGE_CREDIT_PRICE_EUR: "0.15" }).ADPILOT_OVERAGE_CREDIT_PRICE_EUR).toBe("0.15");
+  });
+
+  test("image providers, OpenRouter attribution and log config reach the container", () => {
+    for (const k of ["IDEOGRAM_API_KEY", "RECRAFT_API_KEY", "FAL_API_KEY", "FAL_KEY",
+      "ADPILOT_OPENROUTER_REFERER", "ADPILOT_OPENROUTER_TITLE", "ADPILOT_LOG_CONFIG",
+      "ADPILOT_PUBLIC_ORIGIN", "ADPILOT_ALLOWED_ORIGINS"]) {
+      expect(CONTAINER_ENV_KEYS).toContain(k);
+    }
+    expect(containerEnv({ ADPILOT_PUBLIC_ORIGIN: "https://adpilot.daniel-dobos.workers.dev" }).ADPILOT_PUBLIC_ORIGIN)
+      .toBe("https://adpilot.daniel-dobos.workers.dev");
   });
 
   test("ops settings reach the container", () => {

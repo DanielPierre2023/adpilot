@@ -57,9 +57,10 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   // house AI provider keys
   "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY",
   "REPLICATE_API_TOKEN", "FLUX_API_KEY", "BFL_API_KEY", "KLING_API_KEY", "SEEDANCE_API_KEY",
-  "RUNWAY_API_KEY",
+  "RUNWAY_API_KEY", "IDEOGRAM_API_KEY", "RECRAFT_API_KEY",
+  "ADPILOT_OPENROUTER_REFERER", "ADPILOT_OPENROUTER_TITLE",
   // video (adpilot/providers/video_router.py, adpilot/video/*)
-  "FAL_KEY", "RUNWAYML_API_SECRET", "ELEVENLABS_API_KEY", "ADPILOT_JOBS_INPROCESS",
+  "FAL_KEY", "FAL_API_KEY", "RUNWAYML_API_SECRET", "ELEVENLABS_API_KEY", "ADPILOT_JOBS_INPROCESS",
   "ADPILOT_VEO_MODEL_DRAFT", "ADPILOT_VEO_MODEL_STANDARD", "ADPILOT_VEO_MODEL_PREMIUM", "ADPILOT_VEO_MODEL_4K",
   "ADPILOT_KLING_ENDPOINT_DRAFT", "ADPILOT_KLING_ENDPOINT_STANDARD", "ADPILOT_KLING_ENDPOINT_PREMIUM",
   "ADPILOT_KLING_ENDPOINT_4K", "ADPILOT_SEEDANCE_ENDPOINT_DRAFT", "ADPILOT_SEEDANCE_ENDPOINT_STANDARD",
@@ -76,6 +77,7 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "ADPILOT_RATELIMIT_BACKEND", "ADPILOT_TRUST_XFF", "ADPILOT_REQUIRE_ADMIN_MFA", "ADPILOT_REQUIRE_CONSENT",
   "ADPILOT_TERMS_VERSION", "ADPILOT_PRIVACY_VERSION", "ADPILOT_MEDIA_RETENTION_DAYS",
   "ADPILOT_CHROMIUM_NO_SANDBOX", "ADPILOT_SESSION_CACHE_S", "ADPILOT_METRICS_FLUSH",
+  "ADPILOT_LOG_CONFIG",
   // (email keys are listed once, in the transactional email block above)
   // agency custom review domains (Cloudflare for SaaS custom hostnames)
   "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID",
@@ -177,7 +179,22 @@ export function toContainerRequest(request: Request): Request {
   const headers = new Headers(request.headers);
   headers.set("X-Forwarded-Proto", url.protocol.replace(":", ""));
   headers.set("X-Forwarded-Host", url.host);
+  // The visitor's country (Cloudflare's request.cf.country) for VAT-inclusive price
+  // display (adpilot/vat_rates.py). Always overwrite a client-sent value; drop the header
+  // when Cloudflare gives none or something that is not a two-character code.
+  const country = visitorCountry(request);
+  if (country) headers.set(VISITOR_COUNTRY_HEADER, country);
+  else headers.delete(VISITOR_COUNTRY_HEADER);
   return new Request(target.toString(), new Request(request, { headers }));
+}
+
+export const VISITOR_COUNTRY_HEADER = "X-Visitor-Country";
+
+/** Cloudflare's country code for the request ("DE", "XX" unknown, "T1" Tor), or "" when
+ *  absent or malformed. Never read from a client header. */
+export function visitorCountry(request: Request): string {
+  const c = (request as unknown as { cf?: { country?: unknown } }).cf?.country;
+  return typeof c === "string" && /^[A-Z0-9]{2}$/.test(c) ? c : "";
 }
 
 /** Scheduler endpoints the cron drives. /jobs/run may not exist yet (404 tolerated). */
