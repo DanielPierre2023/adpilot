@@ -327,3 +327,15 @@ def test_tables_scroll_inside_a_wrapper_at_phone_width():
     assert re.search(r"\.ps-tablewrap\s*\{[^}]*overflow-x:\s*auto", css)
     html = legal_pages.render("/terms", "en")
     assert html.count('<div class="ps-tablewrap"><table') == html.count("<table")
+
+
+@pytest.mark.parametrize("lang,phrase", [
+    ("en", "share of the period's included credits you had used"),
+    ("ro", "partea din creditele incluse în perioadă"),
+    ("el", "το μέρος των μονάδων της περιόδου που είχατε ήδη χρησιμοποιήσει"),
+    ("fr", "la part des crédits inclus de la période"),
+    ("de", "den Anteil der im Zeitraum enthaltenen Credits"),
+])
+def test_terms_state_the_same_withdrawal_formula_as_the_code(lang, phrase):
+    # adpilot/withdrawal.py: elapsed share of the period or the included credits used, whichever is larger
+    assert phrase in _text(legal_pages.render("/terms", lang))

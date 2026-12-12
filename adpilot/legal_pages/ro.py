@@ -181,7 +181,9 @@ C = {
                 ("AdPilot este un serviciu digital. Începerea serviciului în perioada de retragere nu vă face să "
                  "pierdeți dreptul de retragere. Dacă vă retrageți după ce ne-ați cerut să începem, plătiți doar "
                  "partea din serviciu furnizată până când ne-ați informat, proporțional cu prețul total: pentru un "
-                 "abonament, partea scursă din perioada plătită; pentru un pachet, partea din credite sau publicări "
+                 "abonament, partea scursă din perioada plătită sau, dacă este mai mare, partea din creditele "
+                 "incluse în perioadă pe care le folosiserăți când v-ați retras; pentru un pachet, partea din "
+                 "credite sau publicări "
                  "deja folosită. Restul vi-l rambursăm (articolele 14 alineatul (3) și 16 litera (a) din Directiva "
                  "2011/83/UE, astfel cum au fost clarificate de Curtea de Justiție a Uniunii Europene în cauza "
                  "C-234/25)."),

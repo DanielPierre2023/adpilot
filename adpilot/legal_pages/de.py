@@ -188,7 +188,9 @@ C = {
                 ("AdPilot ist ein digitaler Dienst. Beginnt der Dienst während der Widerrufsfrist, verlieren Sie Ihr "
                  "Widerrufsrecht dadurch nicht. Widerrufen Sie, nachdem Sie uns um den Beginn gebeten haben, zahlen "
                  "Sie nur den Teil des Dienstes, der bis zu Ihrer Mitteilung erbracht wurde, im Verhältnis zum "
-                 "Gesamtpreis: bei einem Abonnement den abgelaufenen Teil des bezahlten Zeitraums, bei einem Paket "
+                 "Gesamtpreis: bei einem Abonnement den abgelaufenen Teil des bezahlten Zeitraums oder, falls "
+                 "höher, den Anteil der im Zeitraum enthaltenen Credits, den Sie bis zum Widerruf verbraucht "
+                 "hatten; bei einem Paket "
                  "den bereits verbrauchten Teil der Credits oder Veröffentlichungen. Den Rest erstatten wir Ihnen "
                  "(Artikel 14 Absatz 3 und Artikel 16 Buchstabe a der Richtlinie 2011/83/EU in der Auslegung durch "
                  "den Gerichtshof der Europäischen Union in der Rechtssache C-234/25)."),

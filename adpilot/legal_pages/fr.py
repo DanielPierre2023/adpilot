@@ -188,7 +188,8 @@ C = {
                  "ne vous fait pas perdre votre droit de rétractation. Si vous vous rétractez après nous avoir "
                  "demandé de commencer, vous ne payez que la part du service fournie jusqu'à ce que vous nous ayez "
                  "informés, proportionnellement au prix total : pour un abonnement, la part écoulée de la période "
-                 "payée ; pour un pack, la part des crédits ou publications déjà utilisée. Nous vous remboursons le "
+                 "payée ou, si elle est plus élevée, la part des crédits inclus de la période que vous aviez "
+                 "utilisée au moment de la rétractation ; pour un pack, la part des crédits ou publications déjà utilisée. Nous vous remboursons le "
                  "reste (articles 14, paragraphe 3, et 16, point a), de la directive 2011/83/UE, tels que précisés "
                  "par la Cour de justice de l'Union européenne dans l'affaire C-234/25)."),
                 ("withdrawal",),

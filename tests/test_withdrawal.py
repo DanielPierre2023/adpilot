@@ -577,3 +577,68 @@ def test_vague_reference_ticks_nothing(monkeypatch, tmp_path, mails):
     assert withdrawal.preselected("my subscription", cs) == []
     assert withdrawal.preselected("Creator plan (monthly)", cs) == ["sub_1"]
     assert withdrawal.preselected("", cs) == []
+
+
+def _use_credits(aid, n):
+    from adpilot import entitlements as ent
+    from adpilot.store import get_store
+
+    ent.snapshot(aid)
+    c = get_store().get_counters(ent.BAL, ent.BAL_RID, aid)
+    get_store().set_counter(ent.BAL, ent.BAL_RID, "includedRemaining", int(c["includedRemaining"]) - n, aid)
+    return int(c["includedRemaining"])
+
+
+def test_subscription_refund_counts_the_credits_consumed(monkeypatch, tmp_path, mails):
+    """Consent text: 'you pay only for the period used and the credits consumed'."""
+    from adpilot import entitlements as ent
+
+    fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    _plan(cust, aid, days_ago=1, total=2900)
+    assert ent.plan_of(aid) == "creator"
+    allowance = ent.PLANS["creator"]["credits"]
+    assert _use_credits(aid, allowance // 2) == allowance          # half the month's credits used on day 1
+    r = _withdraw(cust, ["sub_w"])
+    assert r.status_code == 200
+    (_, params, _o), = fake.named("refunds.create")
+    assert params["amount"] == math.floor(2900 * 0.5)               # credits share (50 %) beats time (1/30)
+    from adpilot.store import get_store
+
+    rec = get_store().get_record("withdrawals", "sub_w", aid)
+    assert rec["creditsAtStatement"] == {"used": allowance // 2, "allowance": allowance}
+
+
+def test_whole_allowance_used_means_no_refund_but_still_cancelled(monkeypatch, tmp_path, mails):
+    from adpilot import entitlements as ent
+
+    fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    _plan(cust, aid, days_ago=1)
+    _use_credits(aid, ent.PLANS["creator"]["credits"])
+    assert _withdraw(cust, ["sub_w"]).status_code == 200
+    assert fake.named("refunds.create") == [] and len(fake.named("subscriptions.cancel")) == 1
+
+
+def test_annual_period_counts_twelve_monthly_allowances(monkeypatch, tmp_path, mails):
+    from adpilot import withdrawal
+
+    _fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    created = _plan(cust, aid, days_ago=1, total=29000, period_days=365)
+    plan = withdrawal.plan_subscription_refund(aid, "sub_w", created + 86400,
+                                               credits={"used": 600, "allowance": 600})
+    assert plan[0]["refund"] == math.floor(29000 * (11 / 12))        # one of twelve months' credits used
+
+
+def test_emailed_statement_uses_the_credit_usage_at_submission(monkeypatch, tmp_path, mails):
+    """Credits used after the statement do not reduce the refund (Art. 14(3): until informed)."""
+    from adpilot import entitlements as ent
+
+    fake, _admin, cust, aid = _stripe(monkeypatch, tmp_path)
+    _plan(cust, aid, days_ago=1, total=2900)
+    allowance = ent.PLANS["creator"]["credits"]
+    anon = _anon()
+    anon.post("/withdraw", data={"mode": "email", "name": "Ana", "email": "c@x.com", "reference": "sub_w"})
+    _use_credits(aid, allowance)                                    # everything used after the statement
+    _url, q = _link_from(mails, "c@x.com")
+    assert anon.post("/withdraw/verify", data={"r": q["r"], "s": q["s"], "contract": "sub_w"}).status_code == 200
+    (_, params, _o), = fake.named("refunds.create")
+    assert params["amount"] > 2900 * 0.9

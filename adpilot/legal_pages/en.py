@@ -174,7 +174,8 @@ C = {
                 ("AdPilot is a digital service. Starting it during the withdrawal period does not make you lose the "
                  "right of withdrawal. If you withdraw after asking us to start, you pay only for the share of the "
                  "service supplied until you informed us, in proportion to the total price: for a subscription the "
-                 "elapsed share of the paid period, for a pack the share of its credits or publishes already used. "
+                 "elapsed share of the paid period or, if larger, the share of the period's included credits you "
+                 "had used when you withdrew; for a pack the share of its credits or publishes already used. "
                  "We refund the rest (Articles 14(3) and 16(a) of Directive 2011/83/EU, as clarified by the Court "
                  "of Justice of the European Union in case C-234/25)."),
                 ("withdrawal",),

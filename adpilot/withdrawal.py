@@ -16,10 +16,15 @@ What a withdrawal does (:func:`execute`), once per contract (a store counter cla
 it; the record ``withdrawals``/<contract> is the durable proof):
 
 * subscription: refund the UNUSED share of every paid invoice of that subscription —
-  ``amount paid × (period end − submission) / (period end − period start)``, rounded
-  down to the cent — then cancel it immediately without proration. The service was
-  requested to start at once, so the consumer pays for the share of the period that
-  had elapsed when they withdrew (Art. 14(3)). The ``customer.subscription.deleted``
+  ``amount paid × (1 − used share)``, rounded down to the cent — then cancel it
+  immediately without proration. The service was requested to start at once, so the
+  consumer pays for what was supplied until they withdrew (Art. 14(3)), as the
+  checkout consent and the terms state: "the period used and the credits consumed".
+  The used share is the elapsed share of the invoice's period
+  ``(submission − period start) / (period end − period start)`` or, for the plan's
+  current period, the share of the period's included credits already consumed when
+  the statement was made, whichever is larger (credits are granted up front, so a
+  month's allowance used on day one is a month's service supplied). The ``customer.subscription.deleted``
   webhook then moves the account to Free (and ends its recurring add-ons), exactly as
   for any other cancellation;
 * credit / publish pack: the unused share is ``min(units not yet clawed back, the
@@ -200,7 +205,8 @@ def list_contracts(account_id: str, *, at: Optional[float] = None, lang: str = "
         kind = "plan" if r.get("kind") == "plan" else "addon_sub"
         w, timely = _state(aid, sid, at, concluded, skew)
         live = r.get("status") in sb.LIVE_STATUSES
-        out.append({"id": sid, "type": "subscription", "label": _label(lang, r, kind), "concluded": concluded,
+        out.append({"id": sid, "type": "subscription", "kind": kind, "label": _label(lang, r, kind),
+                    "concluded": concluded,
                     "deadline": concluded + WINDOW_S, "withdrawn": w, "eligible": bool(live and not w and timely)})
     for r in s.list_records(sb.PAYMENTS, aid, limit=200):
         pi = str(r.get("id") or "")
@@ -237,18 +243,54 @@ def _unused_share(start, end, at: float) -> float:
     return max(0.0, min(1.0, (end - at) / (end - start)))
 
 
-def plan_subscription_refund(aid: str, sid: str, at: float) -> list[dict]:
-    """``[{invoice, paymentIntent, amountPaid, refund, currency}]`` for a subscription
-    withdrawn at ``at``."""
+MONTH_S = 30.4375 * 86400
+
+
+def included_credits_used(aid: str) -> Optional[dict]:
+    """``{used, allowance}``: the plan's included credits consumed in the current
+    monthly allowance window, or None when the plan has no finite allowance."""
+    from . import entitlements as ent
+
+    try:
+        p = ent.plan(ent.plan_of(aid))
+        allowance = int(p.get("credits") or 0)
+        if allowance <= 0 or p.get("credits_one_time"):
+            return None
+        left = int(ent._counters(aid).get("includedRemaining", allowance) or 0)
+    except Exception as e:                       # store down: time share only (consumer's favour)
+        _log.warning("credit usage unavailable for withdrawal: %s", type(e).__name__)
+        return None
+    return {"used": max(0, min(allowance, allowance - left)), "allowance": allowance}
+
+
+def plan_subscription_refund(aid: str, sid: str, at: float, *, credits: Optional[dict] = None) -> list[dict]:
+    """``[{invoice, paymentIntent, amountPaid, refund, currency, usedShare}]`` for a
+    subscription withdrawn at ``at``. ``credits`` (``{used, allowance}`` from
+    :func:`included_credits_used`, taken when the statement was made) counts for the
+    invoice whose period contains ``at``: that period's included credits are
+    ``allowance × months`` (one window per month of the period)."""
     sb = _sb()
-    out = []
-    for inv in _store().list_records(sb.INVOICES, aid, where={"subscription": sid}, limit=50):
-        paid = int(inv.get("amountPaid") or 0)
-        if paid <= 0:
+    invs = [i for i in _store().list_records(sb.INVOICES, aid, where={"subscription": sid}, limit=50)
+            if int(i.get("amountPaid") or 0) > 0]
+    current = None
+    for inv in invs:
+        try:
+            st, en = float(inv.get("periodStart")), float(inv.get("periodEnd"))
+        except (TypeError, ValueError):
             continue
-        refund = int(math.floor(paid * _unused_share(inv.get("periodStart"), inv.get("periodEnd"), at) + 1e-9))
+        if st <= at < en and (current is None or st > current[1]):
+            current = (inv["id"], st, en)
+    out = []
+    for inv in invs:
+        paid = int(inv.get("amountPaid") or 0)
+        used = 1.0 - _unused_share(inv.get("periodStart"), inv.get("periodEnd"), at)
+        if credits and current and inv["id"] == current[0] and int(credits.get("allowance") or 0) > 0:
+            months = max(1, round((current[2] - current[1]) / MONTH_S))
+            used = max(used, min(1.0, int(credits.get("used") or 0) / (int(credits["allowance"]) * months)))
+        refund = int(math.floor(paid * (1.0 - used) + 1e-9))
         out.append({"invoice": inv["id"], "paymentIntent": inv.get("paymentIntent"), "amountPaid": paid,
-                    "refund": max(0, min(paid, refund)), "currency": inv.get("currency") or "eur"})
+                    "refund": max(0, min(paid, refund)), "currency": inv.get("currency") or "eur",
+                    "usedShare": round(used, 6)})
     return out
 
 
@@ -331,7 +373,7 @@ def _carry_out(aid: str, contract: dict, rec: dict, *, resume: bool = False) -> 
     if contract["type"] == "subscription":
         plan = rec.get("plan")
         if plan is None:
-            plan = rec["plan"] = plan_subscription_refund(aid, cid, at)
+            plan = rec["plan"] = plan_subscription_refund(aid, cid, at, credits=rec.get("creditsAtStatement"))
             _save(aid, cid, rec)
         for step in plan:
             if step.get("refundId") or step["refund"] <= 0:
@@ -379,7 +421,8 @@ def _carry_out(aid: str, contract: dict, rec: dict, *, resume: bool = False) -> 
 
 
 def execute(account_id: str, contract_ids: Iterable[str], *, name: str, email: str, submitted_at: float,
-            lang: str = "en", via: str = "account", reference: str = "", send_ack: bool = True) -> dict:
+            lang: str = "en", via: str = "account", reference: str = "", send_ack: bool = True,
+            credits_at_statement: Optional[dict] = None) -> dict:
     """Withdraw from ``contract_ids`` of ``account_id`` (each must be one of the
     account's contracts and eligible at ``submitted_at``). Records every statement,
     acknowledges it by email (unless ``send_ack`` is False: the email flow already
@@ -418,6 +461,10 @@ def execute(account_id: str, contract_ids: Iterable[str], *, name: str, email: s
                 raise WithdrawalError("already_withdrawn", 409)
         claimed.append(c)
     iso = legal_mail.when(submitted_at)
+    # the plan's credit usage when the statement was made (the emailed flow recorded it
+    # then; signed in, the statement is being made now)
+    credits_now = credits_at_statement if credits_at_statement is not None else (
+        included_credits_used(aid) if any(c.get("kind") == "plan" for c in claimed) else None)
     recs, resumed = {}, set()
     for c in claimed:
         prev = s.get_record(WITHDRAWALS, c["id"], aid) or {}
@@ -429,7 +476,9 @@ def execute(account_id: str, contract_ids: Iterable[str], *, name: str, email: s
             rec.update({"contract": c["id"], "type": c["type"], "label": c["label"], "name": name,
                         "email": email, "reference": reference, "submittedAt": iso,
                         "submittedEpoch": float(submitted_at), "concluded": c["concluded"], "via": via,
-                        "lang": lang, "status": "processing", "startedAt": time.time()})
+                        "lang": lang, "status": "processing", "startedAt": time.time(),
+                        **({"creditsAtStatement": credits_now} if c.get("kind") == "plan" and credits_now
+                           else {})})
         recs[c["id"]] = _save(aid, c["id"], rec)
     if send_ack:
         subj, text = legal_mail.withdrawal_ack(lang, name=name, email=email, contracts=[c["label"] for c in claimed],
@@ -499,6 +548,10 @@ def start_request(*, name: str, email: str, reference: str, lang: str, origin: s
     rec = {"name": name, "email": email.lower(), "reference": reference, "lang": lang,
            "submittedEpoch": now, "submittedAt": legal_mail.when(now), "status": "pending_email",
            "expires": now + VERIFY_HOURS * 3600}
+    owner = account_for_email(email.lower())
+    used = included_credits_used(owner) if owner else None
+    if used:                        # what had been supplied when the statement was made
+        rec["creditsAtStatement"] = used
     origin = (origin or "").rstrip("/")
     if not origin.startswith("https://") and not origin.startswith("http://"):
         origin = ""
@@ -648,6 +701,7 @@ def confirm_request(rid: str, sig: str, contract_ids: Iterable[str]) -> dict:
     base.update({"status": "confirmed", "confirmedAt": time.time(), "account": aid, "contracts": ids})
     s.put_record(REQUESTS, rid, base, _platform())
     out = execute(aid, ids, name=rec["name"], email=rec["email"], submitted_at=float(rec["submittedEpoch"]),
-                  lang=lang, via="email_link", reference=rec.get("reference") or "", send_ack=False)
+                  lang=lang, via="email_link", reference=rec.get("reference") or "", send_ack=False,
+                  credits_at_statement=rec.get("creditsAtStatement") or {})
     out["needs_review"] = False
     return out
