@@ -132,7 +132,7 @@ def fb_connected():
 
 def ig_link():
     p = [rect(70, 120, 200, 190, fill="#fff", stroke=LINE, r=14),
-         f'<circle cx="170" cy="170" r="30" fill="url(#ig)"/>',
+         '<circle cx="170" cy="170" r="30" fill="url(#ig)"/>',
          text(170, 222, "@demobrand", size=14, weight=700, anchor="middle"),
          pill(118, 236, "Business account", w=104), text(170, 290, "Instagram", size=10.5, mono=True, upper=True, fill=MUTED, weight=700, anchor="middle"),
          rect(300, 120, 200, 190, fill="#fff", stroke=LINE, r=14),

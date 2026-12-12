@@ -49,6 +49,7 @@ import re
 import secrets
 import time
 import zipfile
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
@@ -234,9 +235,7 @@ EXPORT_DURABLE_MAX = 15 * 1024 * 1024  # smaller ZIPs are also kept in durable s
 _EXPORT_ID = re.compile(r"^x[0-9a-f]{24}$")
 
 
-def _spool() -> "Path":
-    from pathlib import Path
-
+def _spool() -> Path:
     d = Path(os.environ.get("ADPILOT_DATA_DIR", "data")) / "exports"
     d.mkdir(parents=True, exist_ok=True)
     return d
