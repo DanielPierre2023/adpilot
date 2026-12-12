@@ -467,7 +467,36 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   window opening (DST-safe: times are computed in local wall-clock time).
 
 **Other networks** (`publish/networks/`): `linkedin`, `tiktok`, `x`, `pinterest`,
-`youtube`, `threads` and `google_business` subclass `_common.OAuth2Connector`.
+`youtube`, `threads`, `google_business`, `reddit` and `snapchat` subclass
+`_common.OAuth2Connector`.
+
+- **Partner-gated networks.** A connector whose API the network must approve first sets
+  `approval_env` / `approval_note` (`base.NetworkConnector`). Until that env flag is
+  `1`, `availability()` is `approval_required`: `describe()` carries `availability` and
+  `availability_note`, `GET /connect/{network}/start` answers 400 with the note, and
+  `publish` returns `ok=False` (`code: approval_required`) without a network call. The
+  Settings panel shows the note instead of a Connect button.
+- **Reddit** (`networks/reddit.py`): OAuth with `duration=permanent` (HTTP Basic
+  client auth, refresh token), scopes `identity submit read`, every call carries the
+  `User-Agent` Reddit requires (`REDDIT_USER_AGENT`, via `Http(default_headers=...)`,
+  never sent to the upload bucket). The connection posts to the user's profile
+  (`u_<name>`); the post option `subreddit` picks a subreddit, whose
+  `post_requirements` are checked first (a required flair without `flair_id` is a clear
+  error). Image and video posts use Reddit's media upload lease (`/api/media/asset.json`
+  then the S3 bucket) and answer without a post id; with no media a link post (else a
+  text post) is made. Title = the headline (first paragraph, or option `title`, <= 300),
+  body = the rest. NSFW and spoiler are always off. `429` uses `Retry-After` /
+  `X-Ratelimit-Reset` (seconds), a `RATELIMIT` answer the wait it names.
+  Env: `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, `REDDIT_USER_AGENT`,
+  `REDDIT_API_APPROVED`.
+- **Snapchat** (`networks/snapchat.py`): Snap Public Profile API (allowlist only, so
+  partner-gated: `SNAPCHAT_PUBLIC_PROFILE_APPROVED`). OAuth on accounts.snapchat.com,
+  scope `snapchat-profile-api`, 1-hour tokens refreshed before use. Media is encrypted
+  (AES-256-CBC, random key/IV per file), registered, uploaded in <= 32 MB parts and
+  finalized; then a Story (`post`/`story`: image or MP4) or a Spotlight (`reel`: MP4,
+  description <= 160, `locale`). `specs.resolve_format` maps a Snapchat `post` to
+  `story`. Env: `SNAPCHAT_CLIENT_ID`, `SNAPCHAT_CLIENT_SECRET`,
+  `SNAPCHAT_PUBLIC_PROFILE_APPROVED`, `SNAPCHAT_DEFAULT_LOCALE`.
 
 - `_common.Http` is pinned to each network's API hosts.
 - `NetworkError.kind` is one of auth, permission, rate, transient, permanent or

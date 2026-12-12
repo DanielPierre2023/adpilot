@@ -42,6 +42,14 @@ describe("containerEnv", () => {
     }
   });
 
+  test("the Reddit and Snapchat app settings reach the container", () => {
+    for (const k of ["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET", "REDDIT_USER_AGENT", "REDDIT_API_APPROVED",
+      "SNAPCHAT_CLIENT_ID", "SNAPCHAT_CLIENT_SECRET", "SNAPCHAT_PUBLIC_PROFILE_APPROVED",
+      "SNAPCHAT_DEFAULT_LOCALE"]) {
+      expect(CONTAINER_ENV_KEYS).toContain(k);
+    }
+  });
+
   test("the container class receives the env as envVars", () => {
     const c = new AdPilotContainer({}, { ADPILOT_BACKEND_KEY: "bk", ADPILOT_CRON_SECRET: "cs" });
     expect(c.envVars).toEqual({ ADPILOT_BACKEND_KEY: "bk", ADPILOT_CRON_SECRET: "cs", ADPILOT_ENV: "production" });
