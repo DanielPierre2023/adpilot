@@ -57,9 +57,21 @@
 .vx-tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-family:var(--fm);font-size:11px;cursor:pointer}
 .vx-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .vx-modal-note{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.vx-cmpbox{margin-top:10px}
+.vx-drop{border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center;background:repeating-linear-gradient(0deg,transparent 0 43px,var(--grid) 43px 44px),repeating-linear-gradient(90deg,transparent 0 43px,var(--grid) 43px 44px)}
+.vx-drop:hover,.vx-drop:focus-within{border-color:var(--accent)}
+.vx-drop img{max-width:100%;max-height:240px;border-radius:10px;display:block;margin:0 auto 8px;background:#fff}
+.vx-cmp{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.vx-cmp th{font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;text-align:left;padding:8px 10px;background:#F3F5F9;border-bottom:1px solid var(--line)}
+.vx-cmp td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.vx-cmp td:first-child{font-weight:600;text-transform:capitalize}
+.vx-cmp tr:last-child td{border-bottom:0}
+.vx-cmp tr.on td{background:var(--accent-soft)}
+.vx-runs{color:var(--accent);font-weight:600}
 @media (max-width:860px){.vx-ed{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){
   .vx-card{padding:14px}
+  .vx-cmp th,.vx-cmp td{padding:6px 6px;font-size:12px}
   .vx-cap{grid-template-columns:54px 54px minmax(0,1fr) 30px}
   .vx-foot .btn{flex:1 1 auto;justify-content:center}
   .vx-head h1{font-size:20px}

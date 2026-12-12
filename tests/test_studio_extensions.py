@@ -137,7 +137,7 @@ def test_video_editor_extension_registers_with_all_languages(tmp_path):
     src = (STUDIO.parent / "static" / "ext" / "30-video.js").read_text(encoding="utf-8")
     assert ".innerHTML" not in src and "eval(" not in src and "new Function" not in src
     stub = r"""
-const rec={i18n:{},views:[],links:[]};
+const rec={i18n:{},views:[],links:[],actions:[]};
 global.console={error:(...a)=>{rec.err=a.map(String).join(' ');}};
 function el(tag){return {tag,children:[],style:{},attrs:{},classList:{add(){},remove(){}},
   setAttribute(k,v){this.attrs[k]=v;},appendChild(c){this.children.push(c);return c;},
@@ -149,6 +149,7 @@ global.window={AdPilot:{
   i18n:{add:(l,d)=>{rec.i18n[l]=Object.assign(rec.i18n[l]||{},d);}},
   t:(k)=>(rec.i18n.en||{})[k]||k, toast(){}, safeUrl:(u)=>u, api:async()=>({}),
   registerView:(v)=>{rec.views.push({id:v.id,label:v.label,icon:v.icon});return true;},
+  registerCardAction:(a)=>{rec.actions.push({id:a.id,label:a.label,fn:typeof a.onClick});return true;},
 }};
 """
     f = tmp_path / "run.js"
@@ -158,6 +159,7 @@ global.window={AdPilot:{
     rec = json.loads(out.stdout)
     assert rec.get("err") is None
     assert rec["views"] == [{"id": "video", "label": "vx.nav", "icon": "video"}]
+    assert rec["actions"] == [{"id": "animate", "label": "vx.animate", "fn": "function"}]   # "Animate" on every card
     assert rec["links"] == ["stylesheet /static/video-editor.css"]
     langs = rec["i18n"]
     assert sorted(langs) == ["de", "el", "en", "fr", "ro"]

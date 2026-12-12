@@ -1789,7 +1789,7 @@ def plans(request: Request):
 # --- engine aliasing: the browser only ever sees opaque ids (i1/i2/i3, v1..v4). The real
 # provider names stay server-side so they never appear in page source or API responses. --- #
 _ENGINE_A2R = {"i1": "openai", "i2": "google", "i3": "flux",
-               "v1": "kling", "v2": "seedance", "v3": "veo", "v4": "runway"}
+               "v1": "kling", "v2": "seedance", "v3": "veo", "v4": "runway", "v5": "wavespeed"}
 _ENGINE_R2A = {r: a for a, r in _ENGINE_A2R.items()}
 
 
@@ -1858,10 +1858,18 @@ def account_set_provider(payload: dict, request: Request):
     return _alias_account(accounts.public(accounts.set_provider(aid, media, engine)))
 
 
+# The only vendors a customer may bring a key for: OpenAI and Gemini for pictures,
+# ElevenLabs for voice-over, fal.ai for video. Video on the house side runs on the
+# platform's own aggregator too, which customers never see or key.
+BYO_KEY_PROVIDERS = frozenset({"openai", "google", "elevenlabs", "fal"})
+
+
 @app.post("/account/keys")
 def account_set_key(payload: dict, request: Request):
     """Store the account's OWN key for a provider (BYO). Write-only: the value is
-    never read back. Body: {"provider":"openai"|"google"|"flux"|"kling"|...,"key":"..."}."""
+    never read back. Body: {"provider":"openai"|"google"|"elevenlabs"|"fal","key":"..."}
+    (picture engines may be named by their opaque ids). Any other vendor is refused
+    with ``byo_provider_not_allowed``."""
     from .. import accounts
 
     provider = (payload or {}).get("provider")
@@ -1869,6 +1877,10 @@ def account_set_key(payload: dict, request: Request):
     if not provider or not key:
         raise HTTPException(400, "provider and key are required")
     provider = _engine_to_real(provider)
+    if provider not in BYO_KEY_PROVIDERS:
+        raise HTTPException(400, {"message": "Own keys are accepted for OpenAI and Gemini (pictures), "
+                                             "ElevenLabs (voice) and fal.ai (video) only.",
+                                  "code": "byo_provider_not_allowed"})
     aid = accounts.current_account_id(getattr(request.state, "user", None))
     return _alias_account(accounts.public(accounts.set_key(aid, provider, key)))
 

@@ -18,10 +18,18 @@ Providers (APIs checked against the vendors' current docs, Dec 2026):
   {text|image}-to-video``), 4-15 s, up to 720p (no 4K).
 * ``runway``   — Runway Gen-4.5 (``POST /v1/text_to_video`` | ``/v1/image_to_video``,
   ``X-Runway-Version: 2024-11-06``, poll ``GET /v1/tasks/{id}``), 2-10 s.
+* ``wavespeed`` — WaveSpeed.ai, an aggregator like fal (``POST api.wavespeed.ai/api/v3/
+  {model}/{text|image}-to-video`` → ``data.id``, poll ``GET /predictions/{id}/result``,
+  ``data.outputs[0]``; start frames go up first through ``POST /media/upload/binary``).
+  One model per quality (``ADPILOT_WAVESPEED_MODEL_<QUALITY>``; defaults: MiniMax H3
+  for draft, Seedance 2.5 flash for standard, Veo 3.1 fast for premium / 4K).
+  **House only:** it has no BYO key name, so it is never part of a render on a
+  customer's own keys — customers bring a fal key for that (see ``accounts``).
 
 Every model id can be overridden with an env var (``ADPILOT_VEO_MODEL_<QUALITY>``,
 ``ADPILOT_KLING_ENDPOINT_<QUALITY>``, ``ADPILOT_SEEDANCE_ENDPOINT_<QUALITY>``,
-``ADPILOT_RUNWAY_MODEL``) so a vendor rename is a config change.
+``ADPILOT_RUNWAY_MODEL``, ``ADPILOT_WAVESPEED_MODEL_<QUALITY>``) so a vendor rename
+is a config change.
 
 Interface (all network calls go through :func:`_http`, so tests mock one function)::
 
@@ -106,6 +114,19 @@ def _http(method: str, url: str, *, headers: dict, json_body: Optional[dict] = N
     import httpx
 
     r = httpx.request(method, url, headers=headers, json=json_body, timeout=timeout)
+    try:
+        body: object = r.json()
+    except Exception:
+        body = r.text[:2000]
+    return r.status_code, body
+
+
+def _http_bytes(method: str, url: str, *, headers: dict, data: bytes,
+                timeout: int = 90) -> tuple[int, object]:
+    """Like :func:`_http` for a raw request body (media uploads to a FIXED provider host)."""
+    import httpx
+
+    r = httpx.request(method, url, headers=headers, content=data, timeout=timeout)
     try:
         body: object = r.json()
     except Exception:
@@ -410,15 +431,209 @@ class RunwayProvider(VideoProvider):
         return PollResult("pending")
 
 
-_PROVIDERS: dict[str, VideoProvider] = {p.name: p for p in
-                                        (VeoProvider(), KlingProvider(), SeedanceProvider(), RunwayProvider())}
+class WaveSpeedProvider(VideoProvider):
+    """WaveSpeed.ai — the platform's own aggregator for house renders (credits).
 
-# Default order per quality: best value for that tier first (house keys).
+    ``account_keys`` is empty on purpose: :func:`byo_key` can never find a customer key
+    for it, so it is left out of every BYO chain and a customer's own render never
+    touches the house WaveSpeed account. The key is sent to ``api.wavespeed.ai`` only;
+    output URLs are untrusted and fetched through :func:`fetch_media` without it.
+    """
+    name, display = "wavespeed", "WaveSpeed"
+    account_keys = ()
+    env_keys = ("WAVESPEED_API_KEY",)
+    key_hosts = ()
+    BASE = "https://api.wavespeed.ai/api/v3"
+    DEFAULT_MODELS = {"draft": "wavespeed-ai/minimax-h3", "standard": "bytedance/seedance-2.5-flash",
+                      "premium": "google/veo3.1-fast", "4k": "google/veo3.1-fast"}
+    # resolution the quality maps to, per model family (the model's own vocabulary)
+    RESOLUTION = {"veo": {"draft": "720p", "standard": "720p", "premium": "1080p", "4k": "4k"},
+                  "seedance": {"draft": "480p", "standard": "720p", "premium": "1080p", "4k": "4k"},
+                  "minimax": {"draft": "480p", "standard": "768p", "premium": "1080p"}}
+    # list price per second of clean footage (audio off), per family and resolution
+    USD = {"veo": {"720p": 0.08, "1080p": 0.10, "4k": 0.25},
+           "seedance": {"480p": 0.108, "720p": 0.216, "1080p": 0.54, "4k": 1.08},
+           "minimax": {"480p": 0.02, "540p": 0.03, "768p": 0.04, "1080p": 0.08}}
+    usd_per_second = {"draft": 0.02, "standard": 0.216, "premium": 0.10, "4k": 0.25}
+    _ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,80}$")
+    _MODEL_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,60}/[a-z0-9][a-z0-9._/-]{0,80}$")
+
+    def model(self, quality: str) -> str:
+        if quality not in QUALITIES:
+            return ""
+        m = _env(f"ADPILOT_WAVESPEED_MODEL_{quality.upper()}", self.DEFAULT_MODELS[quality])
+        return m if self._MODEL_RE.match(m) else ""
+
+    @staticmethod
+    def family(model: str) -> str:
+        m = model.lower()
+        for fam in ("veo", "seedance", "minimax"):
+            if fam in m:
+                return fam
+        return "generic"
+
+    def resolution(self, quality: str) -> str:
+        fam = self.family(self.model(quality))
+        return self.RESOLUTION.get(fam, {}).get(quality, "")
+
+    def supports(self, quality: str) -> bool:
+        if quality not in self.qualities or not self.model(quality):
+            return False
+        fam = self.family(self.model(quality))
+        return fam == "generic" or bool(self.resolution(quality))
+
+    def clip_seconds(self, needed: float, quality: str) -> int:
+        fam = self.family(self.model(quality))
+        if fam == "veo":
+            return _pick([4, 6, 8], needed)
+        if fam == "minimax":
+            return _pick(list(range(3, 16)), needed)
+        return _pick(list(range(4, 16)), needed)
+
+    def cost_usd(self, seconds: float, quality: str) -> float:
+        fam = self.family(self.model(quality))
+        rate = self.USD.get(fam, {}).get(self.resolution(quality))
+        if rate is None:
+            rate = self.usd_per_second.get(quality, 0.5)
+        rate = float(_env(f"ADPILOT_WAVESPEED_USD_{quality.upper()}", str(rate)) or rate)
+        return round(rate * max(0.0, seconds), 4)
+
+    def _hdr(self, key: str) -> dict:
+        return {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+
+    @staticmethod
+    def _data(st: int, body: object, who: str) -> dict:
+        """The ``data`` of a WaveSpeed envelope; its own ``code`` counts as the status."""
+        b = body if isinstance(body, dict) else {}
+        code = b.get("code")
+        if st < 400 and isinstance(code, int) and code >= 400:
+            st = code
+        _check(st, body, who)
+        d = b.get("data")
+        return d if isinstance(d, dict) else {}
+
+    def _upload(self, image: bytes, mime: str, key: str, name: str = "frame") -> str:
+        ext = {"image/jpeg": "jpg", "image/webp": "webp", "audio/mpeg": "mp3"}.get(mime, "png")
+        st, body = _http_bytes("POST", f"{self.BASE}/media/upload/binary",
+                               headers={"Authorization": f"Bearer {key}", "Content-Type": mime,
+                                        "file": f"{name}.{ext}"}, data=image, timeout=90)
+        url = str(self._data(st, body, "wavespeed").get("download_url") or "")
+        if not url.startswith("https://"):
+            raise ProviderError("wavespeed: the upload returned no https download url")
+        return url
+
+    def body(self, spec: ShotSpec, secs: int, model: str, image_url: str) -> dict:
+        fam = self.family(model)
+        res = self.RESOLUTION.get(fam, {}).get(spec.quality, "")
+        wide = {"16:9": "16:9", "1:1": "1:1", "4:5": "3:4"}.get(spec.aspect, "9:16")
+        if fam == "veo":
+            b: dict = {"prompt": spec.prompt[:4000], "duration": secs, "resolution": res,
+                       "generate_audio": False, "negative_prompt": spec.negative[:500]}
+            if image_url:
+                b["image"] = image_url
+            else:
+                b["aspect_ratio"] = "16:9" if spec.aspect == "16:9" else "9:16"
+        elif fam == "seedance":
+            b = {"prompt": f"{spec.prompt} Avoid: {spec.negative}."[:2500], "duration": secs,
+                 "resolution": res, "generate_audio": False}
+            if image_url:
+                b["image"] = image_url
+            else:
+                b["aspect_ratio"] = wide
+        elif fam == "minimax":
+            b = {"prompt": f"{spec.prompt} Avoid: {spec.negative}."[:2500], "duration": secs,
+                 "resolution": res, "enable_prompt_expansion": False}
+            if image_url:
+                b["image"] = image_url
+            else:
+                b["aspect_ratio"] = wide
+        else:
+            b = {"prompt": f"{spec.prompt} Avoid: {spec.negative}."[:2500], "duration": secs}
+            if image_url:
+                b["image"] = image_url
+            else:
+                b["aspect_ratio"] = wide
+        if spec.seed is not None and fam in ("veo", "minimax", "generic"):
+            b["seed"] = int(spec.seed)
+        return b
+
+    def submit(self, spec: ShotSpec, key: str) -> Submitted:
+        model = self.model(spec.quality)
+        if not model or not self.supports(spec.quality):
+            raise ProviderRejected(f"wavespeed: no model configured for {spec.quality} (ADPILOT_WAVESPEED_MODEL_*)")
+        secs = self.clip_seconds(spec.duration_s, spec.quality)
+        image_url = self._upload(spec.image, spec.image_mime, key) if spec.image else ""
+        st, body = _http("POST", f"{self.BASE}/{model}/{'image' if image_url else 'text'}-to-video",
+                         headers=self._hdr(key), json_body=self.body(spec, secs, model, image_url), timeout=90)
+        rid = str(self._data(st, body, "wavespeed").get("id") or "")
+        if not self._ID_RE.match(rid):
+            raise ProviderError("wavespeed: no prediction id in the response")
+        return Submitted(self.name, model, rid, secs)
+
+    # -- talking avatar (presenter spots): a person photo + speech -> a clip of them saying it
+    AVATAR_MODEL = "bytedance/omni-human-2.0"
+    AVATAR_USD_PER_S = 0.10          # list price per second of audio; billed from 4 s
+    AVATAR_MIN_S, AVATAR_MAX_S = 4, 300
+
+    def avatar_model(self) -> str:
+        m = _env("ADPILOT_WAVESPEED_AVATAR_MODEL", self.AVATAR_MODEL)
+        return m if self._MODEL_RE.match(m) else ""
+
+    def avatar_cost_usd(self, seconds: float) -> float:
+        try:
+            per = float(_env("ADPILOT_WAVESPEED_AVATAR_USD", str(self.AVATAR_USD_PER_S)))
+        except ValueError:
+            per = self.AVATAR_USD_PER_S
+        secs = min(float(self.AVATAR_MAX_S), max(float(self.AVATAR_MIN_S), float(seconds or 0)))
+        return round(secs * per, 4)
+
+    def submit_avatar(self, image: bytes, mime: str, audio: bytes, prompt: str, key: str) -> Submitted:
+        """Upload the photo and the speech, then start the avatar model; same poll."""
+        model = self.avatar_model()
+        if not model:
+            raise ProviderRejected("wavespeed: no talking-avatar model configured (ADPILOT_WAVESPEED_AVATAR_MODEL)")
+        if not image or not audio:
+            raise ProviderRejected("wavespeed: a presenter needs a photo and speech")
+        image_url = self._upload(image, mime, key, "presenter")
+        audio_url = self._upload(audio, "audio/mpeg", key, "speech")
+        payload: dict = {"image": image_url, "audio": audio_url}
+        if prompt:
+            payload["prompt"] = prompt[:1000]
+        st, body = _http("POST", f"{self.BASE}/{model}", headers=self._hdr(key), json_body=payload, timeout=90)
+        rid = str(self._data(st, body, "wavespeed").get("id") or "")
+        if not self._ID_RE.match(rid):
+            raise ProviderError("wavespeed: no prediction id in the response")
+        return Submitted(self.name, model, rid, 0)
+
+    def poll(self, sub: Submitted, key: str) -> PollResult:
+        if not self._ID_RE.match(sub.ref):
+            return PollResult("failed", error="wavespeed: bad prediction id")
+        st, body = _http("GET", f"{self.BASE}/predictions/{sub.ref}/result",
+                         headers={"Authorization": f"Bearer {key}"}, timeout=30)
+        d = self._data(st, body, "wavespeed")
+        state = str(d.get("status") or "").lower()
+        if state == "completed":
+            outs = d.get("outputs") or []
+            url = str(outs[0]) if isinstance(outs, list) and outs else ""
+            if not url.startswith("https://"):
+                return PollResult("failed", error="wavespeed: no video in the result")
+            return PollResult("done", url=url)
+        if state in ("failed", "cancelled", "canceled", "timeout", "deleted"):
+            return PollResult("failed", error=f"wavespeed: {str(d.get('error') or state)[:200]}")
+        return PollResult("pending")
+
+
+_PROVIDERS: dict[str, VideoProvider] = {p.name: p for p in
+                                        (WaveSpeedProvider(), VeoProvider(), KlingProvider(),
+                                         SeedanceProvider(), RunwayProvider())}
+
+# Default order per quality: best value for that tier first (house keys). WaveSpeed
+# leads every tier; it is skipped for BYO renders because it has no customer key name.
 DEFAULT_CHAIN = {
-    "draft": ("veo", "kling", "seedance", "runway"),
-    "standard": ("kling", "veo", "seedance", "runway"),
-    "premium": ("veo", "kling", "seedance", "runway"),
-    "4k": ("veo", "kling"),
+    "draft": ("wavespeed", "veo", "kling", "seedance", "runway"),
+    "standard": ("wavespeed", "kling", "veo", "seedance", "runway"),
+    "premium": ("wavespeed", "veo", "kling", "seedance", "runway"),
+    "4k": ("wavespeed", "veo", "kling"),
 }
 
 
@@ -460,7 +675,7 @@ def key_for(p: VideoProvider, account: Optional[dict], source: str) -> str:
 
 
 # The browser only ever sees opaque engine ids (same map as the studio's engine picker).
-ALIASES = {"v1": "kling", "v2": "seedance", "v3": "veo", "v4": "runway"}
+ALIASES = {"v1": "kling", "v2": "seedance", "v3": "veo", "v4": "runway", "v5": "wavespeed"}
 _REAL2ALIAS = {r: a for a, r in ALIASES.items()}
 
 

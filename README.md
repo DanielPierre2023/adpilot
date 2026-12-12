@@ -34,6 +34,12 @@ scoped to its account. What a signed-in team can do:
   pre-flight **creative score** with fixes.
 - **Video** — async render jobs: storyboard, AI footage (Kling / Seedance via fal.ai,
   Veo, Runway) or still scenes, voice-over, an editable timeline and Range streaming.
+- **Creative tools** — *Animate a creative* turns any generated picture into a short
+  image-to-video clip; the *Product studio* makes packshots and lifestyle scenes from one
+  product photo (Product Lock keeps the product pixel-true). Both are metered like the
+  pictures and videos they produce, and run on the account's own keys when it has them.
+  A *Presenter* spot makes a person from an uploaded photo say a script (UGC-style
+  talking avatar, house voice) — metered as standard video, always on AdPilot credits.
 - **Publishing** — one composer for Facebook, Instagram, LinkedIn, TikTok, X,
   Pinterest, YouTube, Threads and Google Business: several destinations per post,
   per-network previews and spec checks, a calendar, retries with back-off and a
@@ -180,7 +186,7 @@ Pick per capability; everything defaults to offline/free.
 |---|---|---|
 | Copywriter | `ADPILOT_LLM_CHAIN` | ordered failover chain of `openai` · `anthropic` · `gemini` · `openrouter` (default offline `echo`) |
 | Hero images | `ADPILOT_IMAGE_PROVIDER` | `none` (gradient, default) · `openai` |
-| Video | `FAL_KEY` · `GEMINI_API_KEY` · `RUNWAYML_API_SECRET` | async render jobs: Kling 3.0 / Seedance 2.0 (fal.ai), Runway Gen-4.5, Veo (only with `ADPILOT_VEO_MODEL_<Q>`) with failover; no key = motion graphic (ffmpeg) |
+| Video | `WAVESPEED_API_KEY` · `FAL_KEY` · `GEMINI_API_KEY` · `RUNWAYML_API_SECRET` | async render jobs: WaveSpeed.ai (house only, first choice), Kling 3.0 / Seedance 2.0 (fal.ai — also what customers bring their own video key for), Runway Gen-4.5, Veo (only with `ADPILOT_VEO_MODEL_<Q>`) with failover; no key = motion graphic (ffmpeg) |
 
 **LLM failover + backend-pluggable keys.** The copywriter is a *chain*: it tries
 each provider in order and automatically switches to the next on any failure —

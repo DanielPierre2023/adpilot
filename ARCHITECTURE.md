@@ -651,14 +651,32 @@ clip in the gallery -> assemble every output aspect with ffmpeg (`video/assemble
 trims, transitions, text overlays, logo/wordmark, burned captions, end card, music
 with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.
 
-**Providers** (`video_router.py`, all HTTP through one `_http` seam): Google Veo
+**Providers** (`video_router.py`, all HTTP through one `_http` seam, uploads through
+`_http_bytes`): WaveSpeed.ai (`WAVESPEED_API_KEY`; one model per quality in
+`ADPILOT_WAVESPEED_MODEL_<Q>`, defaults MiniMax H3 / Seedance 2.5 flash / Veo 3.1 fast;
+submit `{model}/{text|image}-to-video`, poll `predictions/{id}/result`, start frames are
+uploaded first and passed as the upload's https URL; also the talking-avatar model for
+presenter spots, `ADPILOT_WAVESPEED_AVATAR_MODEL`, default `bytedance/omni-human-2.0`:
+photo + mp3 uploaded, `POST {model}`, same poll — `adpilot/video/presenter.py`, house
+only, billed per 15 s of speech), Google Veo
 (Gemini API long-running operations; OFF unless a model id is set per quality in
 `ADPILOT_VEO_MODEL_<Q>` — the Veo 3.1 preview ids were shut down in the Gemini API on
 2026-10-22 and Google's replacement, `gemini-omni-1.2-flash`, uses the Interactions API,
 which has no adapter yet),
 Kling 3.0 and Seedance 2.0 on the fal.ai queue (`FAL_KEY`), Runway Gen-4.5
 (`RUNWAYML_API_SECRET`). Text-to-video, or image-to-video when scene 1 has an owned
-gallery image. The browser only sees opaque engine ids `v1..v4`.
+gallery image. WaveSpeed leads every house chain and is **house-only**: it has no
+customer key name, so a BYO render can never reach it. The browser only sees opaque
+engine ids `v1..v5`.
+
+**Own keys (BYO).** `POST /account/keys` accepts four vendors only — `openai` / `google`
+(pictures, ids `i1` / `i2`), `elevenlabs` (voice-over) and `fal` (video; Kling and
+Seedance on the customer's fal.ai account) — and refuses anything else with
+`byo_provider_not_allowed`. `GET /video/catalog` carries the comparison the New video
+form shows once a fal key is stored: per quality the credits (and their EUR value) for
+15 s on AdPilot's engines, the vendor list price for 15 s on the account's own key
+(`byo_usd_per_15s`), where the render runs (`runs_on`), and the own-key units left
+(`byo_remaining`). House USD costs never leave the server.
 Image engines are `i1..i5` the same way: `GET /intel/router` gives tenants the routing
 table with those ids only (`providers.router.describe_public`); provider names, key
 status and prices are for platform admins.
@@ -688,6 +706,8 @@ captions, order, trims, music, voice and end card re-assemble for free.
 | Route | Who | What |
 | --- | --- | --- |
 | `POST /video` | campaigns.manage, active account | Direct + queue a render (202) |
+| `POST /videos/animate` | campaigns.manage, active account | Animate a creative: one 5–10 s image-to-video scene from a gallery image, as a normal VideoDoc + render (202); metered as video |
+| `POST /videos/presenter` | campaigns.manage, active account | Presenter spot: an own photo says a script through the house talking-avatar model + house voice (202, `video.presenter` job); metered as standard video per 15 s of speech, never on an own key; 503 `presenter_unavailable` when off |
 | `GET /videos`, `GET /videos/{id}` | viewer | List; document + latest render + re-render estimate |
 | `PUT /videos/{id}?expected_version=` | editor | Save an edit (409 on a stale version) |
 | `POST /videos/{id}/render` | campaigns.manage, active account | Re-render changed scenes (202; 409 while rendering) |
@@ -742,6 +762,8 @@ current language (`legalHref`).
 | `GET /studio/defaults?brand=` | viewer | One-click campaign defaults and estimated credits. |
 | `GET /creatives/{id}/versions/{n}` | viewer | One saved version, for restore. |
 | `POST /studio/background` | editor, active | A text-free AI background; metered as one standard image (BYO counts against the BYO allowance). |
+| `POST /product-studio/shots` | editor, active | Product photo studio: up to 4 packshot / lifestyle scenes from one uploaded product photo (Product Lock), as a job (202); metered as images (edit mode = 2 per scene). Own-key runs use only the account's keys. |
+| `GET /product-studio/runs` | viewer | Recent product-studio runs (engine as opaque id, fidelity verdicts, gallery URLs) + scene presets. |
 | `PUT /studio/copy/{key}`, `GET /studio/copy?keys=` | editor / viewer | Edited ad copy and the edited picture for a generated creative, merged; re-checked by the compliance gate. |
 | `GET /studio/fonts/{name}` | viewer | The renderer's Inter / Poppins files, so the editor preview matches the PNG export. |
 
@@ -958,9 +980,9 @@ with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 | `ADPILOT_ACCOUNT_SPEND_CAP_USD`, `ADPILOT_USD_PER_CREDIT_CEILING` | Per-account house-key spend cap |
 | `ADPILOT_SERVE_LEGACY_MEDIA` | Whether unowned legacy media stays readable (default 1; off by itself once the migration reports 0 remaining) |
 | `ADPILOT_JOBS_INPROCESS` | In-process job runner (dev; or a single always-on container) |
-| `FAL_KEY`, `GEMINI_API_KEY`, `RUNWAYML_API_SECRET` | House video providers (Kling/Seedance, Veo, Runway) |
+| `WAVESPEED_API_KEY`, `FAL_KEY`, `GEMINI_API_KEY`, `RUNWAYML_API_SECRET` | House video providers (WaveSpeed, Kling/Seedance, Veo, Runway) |
 | `ELEVENLABS_API_KEY` (or `OPENAI_API_KEY`) | Voice-over TTS |
-| `ADPILOT_VEO_MODEL_<Q>`, `ADPILOT_KLING_ENDPOINT_<Q>`, `ADPILOT_SEEDANCE_ENDPOINT_<Q>`, `ADPILOT_RUNWAY_MODEL` | Provider model overrides |
+| `ADPILOT_WAVESPEED_MODEL_<Q>`, `ADPILOT_WAVESPEED_USD_<Q>`, `ADPILOT_WAVESPEED_AVATAR_MODEL`, `ADPILOT_WAVESPEED_AVATAR_USD`, `ADPILOT_VEO_MODEL_<Q>`, `ADPILOT_KLING_ENDPOINT_<Q>`, `ADPILOT_SEEDANCE_ENDPOINT_<Q>`, `ADPILOT_RUNWAY_MODEL` | Provider model / price overrides |
 | `ADPILOT_MUSIC_DIR`, `ADPILOT_VIDEO_CACHE_MB` | Licensed music overrides; local cache for ranged video reads |
 | `ADPILOT_RATELIMIT_BACKEND` | `store` (shared, default in production) or `memory` |
 | `ADPILOT_TRUST_XFF` | `1` only behind your own proxy that appends the caller to `X-Forwarded-For` (its last entry is used). Default: `CF-Connecting-IP`, else the socket peer |

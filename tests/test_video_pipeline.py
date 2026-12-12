@@ -307,8 +307,207 @@ def test_catalog_lists_qualities_with_prices_and_aliases(env):
     q = {x["id"]: x for x in r.json()["qualities"]}
     assert [q[k]["credits_per_15s"] for k in ("motion", "draft", "standard", "premium", "4k")] == [2, 25, 55, 130, 200]
     assert q["draft"]["engines"] and set(q["draft"]["engines"]) <= {"v1", "v2"}      # fal key only
-    assert "kling" not in r.text and "seedance" not in r.text
+    assert "kling" not in r.text and "seedance" not in r.text and "wavespeed" not in r.text
     assert {m["id"] for m in r.json()["music"]} >= {"", "uplift"}
+    # cost comparison: credits + their EUR value always; own-key prices only once a key is stored
+    body = r.json()
+    assert body["byo_video_key"] is False and body["byo_remaining"] > 0 and body["credits_remaining"] > 0
+    assert q["standard"]["eur_per_15s"] > q["draft"]["eur_per_15s"] > 0
+    assert all(x["byo_usd_per_15s"] is None and x["runs_on"] == "house" for x in q.values())
+
+
+def test_catalog_compares_credits_with_the_accounts_own_fal_key(env):
+    """With a fal.ai key stored the catalog says each quality renders on the account's own
+    key, what 15 s costs there (the vendor's list price) and how many own-key render
+    credits are left — the house aggregator never appears on the BYO side."""
+    from adpilot import accounts
+    from adpilot.providers import video_router as vr
+
+    accounts.set_key(env["aid"], "fal", "byo-fal-key")
+    body = env["cust"].get("/video/catalog").json()
+    q = {x["id"]: x for x in body["qualities"]}
+    assert body["byo_video_key"] is True and body["byo_remaining"] == env["e"].available(env["aid"], byo=True)
+    assert q["motion"]["runs_on"] == "house" and q["motion"]["byo_usd_per_15s"] is None
+    for k in ("draft", "standard", "premium", "4k"):
+        assert q[k]["runs_on"] == "byo" and q[k]["byo_engines"] and "v5" not in q[k]["byo_engines"]
+        assert q[k]["byo_usd_per_15s"] == round(vr.get_provider("kling").cost_usd(15, k), 2)
+    assert q["standard"]["byo_usd_per_15s"] == 1.26 and q["4k"]["byo_usd_per_15s"] == 6.3
+    assert "wavespeed" not in env["cust"].get("/video/catalog").text
+
+
+# --------------------------------------------------------------------------- #
+# Animate a creative
+# --------------------------------------------------------------------------- #
+def _png(w=64, h=96) -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), (20, 184, 166)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_animate_a_creative_is_one_image_to_video_scene_billed_as_video(env):
+    """"Animate" on a creative card: its saved picture becomes a 5-10 s image-to-video
+    clip — a one-scene VideoDoc with no end card or sound, reserved like any video
+    (one 15 s block at the quality), rendered by the same job, listed under Videos.
+    Another account's picture is unknown; durations outside 5-10 s are refused."""
+    from adpilot import gallery
+
+    e, aid, c = env["e"], env["aid"], env["cust"]
+    img_id, _ = gallery.save(_png(), account_id=aid)
+    other_id, _ = gallery.save(_png(), account_id=env["oid"])
+    before = e.available(aid)
+    assert c.post("/videos/animate", json={"brand": "demo", "image_id": other_id}).status_code == 404
+    assert c.post("/videos/animate", json={"brand": "demo", "image_id": img_id, "duration": 3}).status_code == 422
+    assert c.post("/videos/animate", json={"brand": "nope", "image_id": img_id}).status_code == 404
+    r = c.post("/videos/animate", json={"brand": "demo", "image_id": img_id, "duration": 6, "quality": "standard",
+                                        "aspect": "1:1", "headline": "Spring drop", "prompt": "slow push-in"})
+    assert r.status_code == 202, r.text
+    out = r.json()
+    assert out["credits_reserved"] == 55 and out["shots_to_generate"] == 1 and out["byo"] is False
+    assert out["mode"] == "animated creative" and "kling" not in r.text and "wavespeed" not in r.text
+    assert e.available(aid) == before - 55
+    doc = c.get(f"/videos/{out['video_doc_id']}").json()["doc"]
+    assert doc["title"] == "Spring drop" and doc["duration"] == 6 and doc["aspect"] == "1:1"
+    assert doc["end_card"] is None and doc["audio"]["voice"] == "" and doc["audio"]["music_track"] == ""
+    assert len(doc["scenes"]) == 1 and doc["scenes"][0]["asset_id"] == img_id
+    assert doc["scenes"][0]["source"] == "generated" and "slow push-in" in doc["scenes"][0]["prompt"]
+
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["credits_used"] == 55 and job["result"]["degraded_scenes"] == []
+    subs = env["fal"].submits()
+    assert len(subs) == 1 and subs[0][1].endswith("/image-to-video")          # the picture drives the shot
+    assert subs[0][2]["start_image_url"].startswith("data:image/") and subs[0][2]["duration"] == "6"
+    assert out["video_doc_id"] in {v["docId"] for v in c.get("/videos").json()["videos"]}
+    assert e.available(aid) == before - 55
+    # a viewer (no campaigns.manage) cannot animate; another account cannot see the clip
+    assert env["other"].get(f"/videos/{out['video_doc_id']}").status_code == 404
+
+
+class FakeWaveSpeed:
+    """WaveSpeed emulation for the presenter: binary uploads, the avatar submit, polls."""
+
+    def __init__(self):
+        self.ups: list[dict] = []
+        self.calls: list[dict] = []
+        self.polls = 0
+
+    def upload(self, method, url, *, headers, data, timeout=90):
+        assert url == "https://api.wavespeed.ai/api/v3/media/upload/binary"
+        assert headers["Authorization"] == "Bearer house-ws-key"
+        self.ups.append({"mime": headers["Content-Type"], "size": len(data)})
+        return 200, {"code": 200, "data": {"download_url": f"https://d2p7pge43lyniu.cloudfront.net/f{len(self.ups)}"}}
+
+    def __call__(self, method, url, *, headers, json_body=None, timeout=60):
+        assert url.startswith("https://api.wavespeed.ai/api/v3/"), url
+        assert headers["Authorization"] == "Bearer house-ws-key" and "house-ws-key" not in url
+        self.calls.append({"method": method, "url": url, "body": json_body})
+        if method == "POST":
+            return 200, {"code": 200, "data": {"id": "pred_presenter_01", "status": "created"}}
+        self.polls += 1
+        if self.polls < 2:
+            return 200, {"code": 200, "data": {"status": "processing", "outputs": []}}
+        return 200, {"code": 200, "data": {"status": "completed", "outputs": ["https://cdn.wavespeed.example/p.mp4"]}}
+
+
+def test_presenter_spot_is_a_talking_avatar_clip_on_house_credits(env, monkeypatch):
+    """A presenter spot: an own photo + a script -> house voice -> talking-avatar model on
+    the house aggregator -> one video, listed under Videos as a one-scene document.
+    Billed as standard video per 15 s of speech, always on credits (never an own key);
+    off (503) until the house engine and a voice are configured; another account's
+    photo is unknown; a viewer cannot start one."""
+    from adpilot import gallery
+    from adpilot.video import presenter, tts
+
+    e, aid, c, ws = env["e"], env["aid"], env["cust"], FakeWaveSpeed()
+    img_id, _ = gallery.save(_png(), account_id=aid)
+    other_id, _ = gallery.save(_png(), account_id=env["oid"])
+    script = "Hi, I'm Mara from Demo. This is the bag I carry every single day, and it still looks new."
+    body = {"brand": "demo", "image_id": img_id, "script": script, "voice": "warm", "aspect": "9:16",
+            "headline": "Mara's everyday bag"}
+    # not configured yet: the house aggregator key is missing -> 503 with a stable code
+    r = c.post("/videos/presenter", json=body)
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "presenter_unavailable"
+    assert c.get("/video/catalog").json()["presenter"]["available"] is False
+
+    monkeypatch.setenv("WAVESPEED_API_KEY", "house-ws-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "house-oa-key")          # a house voice engine
+    monkeypatch.setattr(env["vr"], "_http", ws)
+    monkeypatch.setattr(env["vr"], "_http_bytes", ws.upload)
+    spoken: list = []
+
+    def fake_synth(text, voice, language="en", *, source="house", account=None):
+        spoken.append((text, voice, language, source, account))
+        return b"ID3fake-mp3"
+
+    monkeypatch.setattr(tts, "synth", fake_synth)
+    cat = c.get("/video/catalog").json()["presenter"]
+    assert cat["available"] is True and cat["credits_per_15s"] == 55 and cat["max_script_chars"] == 1200
+    before = e.available(aid)
+    assert c.post("/videos/presenter", json={**body, "image_id": other_id}).status_code == 404
+    assert c.post("/videos/presenter", json={**body, "brand": "nope"}).status_code == 404
+    assert c.post("/videos/presenter", json={**body, "script": "short"}).status_code == 422
+    assert c.post("/videos/presenter", json={**body, "voice": "nobody"}).status_code == 422
+    r = c.post("/videos/presenter", json=body)
+    assert r.status_code == 202, r.text
+    out = r.json()
+    assert out["mode"] == "presenter" and out["byo"] is False and out["quality"] == "standard"
+    assert out["credits_reserved"] == 55 and out["seconds_estimated"] == presenter.estimate_seconds(script)
+    assert "wavespeed" not in r.text.lower() and "omni" not in r.text.lower()
+    assert e.available(aid) == before - 55
+    doc = c.get(f"/videos/{out['video_doc_id']}").json()["doc"]
+    assert doc["title"] == "Mara's everyday bag" and doc["audio"]["voiceover_text"] == script
+    assert len(doc["scenes"]) == 1 and doc["scenes"][0]["source"] == "image" and doc["scenes"][0]["asset_id"] == img_id
+
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded", job
+    assert spoken and spoken[0][1] == "warm" and spoken[0][3] == "house"      # house voice, never the tenant's
+    assert [u["mime"] for u in ws.ups] == ["image/png", "audio/mpeg"]
+    submit = [x for x in ws.calls if x["method"] == "POST"]
+    assert len(submit) == 1 and submit[0]["url"].endswith("/bytedance/omni-human-2.0")
+    assert submit[0]["body"]["image"].startswith("https://") and submit[0]["body"]["audio"].startswith("https://")
+    assert env["fetched"][-1] == "https://cdn.wavespeed.example/p.mp4"        # output url fetched without the key
+    res = job["result"]
+    assert res["credits_used"] == 55 and res["byo"] is False and res["mode"] == "presenter"
+    assert res["video_url"].startswith("/video/file/") and res["poster_url"] == f"/gallery/{img_id}.png"
+    assert e.available(aid) == before - 55
+    v = c.get(f"/videos/{out['video_doc_id']}").json()
+    assert v["meta"]["status"] == "ready" and v["render"]["status"] == "succeeded"
+    assert out["video_doc_id"] in {x["docId"] for x in c.get("/videos").json()["videos"]}
+    assert c.get(res["video_url"]).status_code == 200
+    assert env["other"].get(f"/videos/{out['video_doc_id']}").status_code == 404
+    assert env["other"].get(res["video_url"]).status_code == 404
+    # the house spend was recorded for this account (never for BYO work)
+    from adpilot import entitlements as ent
+
+    assert ent.snapshot(aid)["houseSpendUsd"] > 0
+
+
+def test_presenter_spot_fails_cleanly_when_the_voice_is_missing(env, monkeypatch):
+    """No speech -> the job fails, the reservation is released, the spot shows failed."""
+    from adpilot import gallery
+    from adpilot.video import tts
+
+    e, aid, c = env["e"], env["aid"], env["cust"]
+    img_id, _ = gallery.save(_png(), account_id=aid)
+    monkeypatch.setenv("WAVESPEED_API_KEY", "house-ws-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "house-oa-key")
+    monkeypatch.setattr(tts, "synth", lambda *a, **k: None)
+    before = e.available(aid)
+    r = c.post("/videos/presenter", json={"brand": "demo", "image_id": img_id, "voice": "warm",
+                                          "script": "Twelve words of script that nobody will ever get to hear today."})
+    assert r.status_code == 202 and e.available(aid) == before - 55
+    _drain(env)
+    job = _job(env, r.json()["job_id"])
+    assert job["status"] == "failed" and "voice" in (job["error"] or "")
+    assert e.available(aid) == before                                        # released
+    v = c.get(f"/videos/{r.json()['video_doc_id']}").json()
+    assert v["meta"]["status"] == "failed" and v["render"]["status"] == "failed"
 
 
 # --------------------------------------------------------------------------- #

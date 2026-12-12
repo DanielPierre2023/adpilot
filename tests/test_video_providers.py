@@ -81,7 +81,8 @@ def test_veo_is_off_without_a_configured_model(vr, monkeypatch):
     monkeypatch.setenv("ADPILOT_VEO_MODEL_PREMIUM", "some-model; rm -rf")     # junk id is ignored
     assert not p.supports("premium")
     monkeypatch.setenv("ADPILOT_VEO_MODEL_PREMIUM", "veo-ga-model-001")
-    assert p.supports("premium") and vr.provider_chain("premium")[0].name == "veo"
+    names = [x.name for x in vr.provider_chain("premium")]
+    assert p.supports("premium") and names[:2] == ["wavespeed", "veo"]      # back in, right after the house aggregator
 
 
 def test_kling_on_fal_queue(vr, monkeypatch):
@@ -145,6 +146,171 @@ def test_runway_gen45(vr, monkeypatch):
     assert p.poll(sub, "rk").url.endswith("/v.mp4")
     assert p.poll(sub, "rk").state == "failed"
     assert not p.supports("4k")
+
+
+def test_wavespeed_text_and_image_to_video(vr, monkeypatch):
+    """WaveSpeed (house aggregator): submit to {model}/{text|image}-to-video, poll
+    predictions/{id}/result, read outputs[0]; a start frame is uploaded first and the
+    model gets its https download url (never inline bytes)."""
+    for q in ("DRAFT", "STANDARD", "PREMIUM", "4K"):
+        monkeypatch.delenv(f"ADPILOT_WAVESPEED_MODEL_{q}", raising=False)
+    rec = Rec((200, {"code": 200, "message": "success", "data": {"id": "pred_0123abcXYZ", "status": "created"}}),
+              (200, {"code": 200, "data": {"id": "pred_0123abcXYZ", "status": "processing", "outputs": []}}),
+              (200, {"code": 200, "data": {"id": "pred_0123abcXYZ", "status": "completed",
+                                           "outputs": ["https://d3adzk3bdr4w7v.cloudfront.net/out.mp4"]}}),
+              (200, {"code": 200, "data": {"status": "failed", "error": "content policy"}}))
+    monkeypatch.setattr(vr, "_http", rec)
+    p = vr.get_provider("wavespeed")
+    sub = p.submit(vr.ShotSpec(prompt="coffee pour", duration_s=4.4, aspect="9:16", quality="standard"), "wk")
+    c = rec.calls[0]
+    assert c["url"] == "https://api.wavespeed.ai/api/v3/bytedance/seedance-2.5-flash/text-to-video"
+    assert c["headers"]["Authorization"] == "Bearer wk" and "wk" not in c["url"]
+    assert c["body"]["duration"] == 5 and c["body"]["resolution"] == "720p"
+    assert c["body"]["aspect_ratio"] == "9:16" and c["body"]["generate_audio"] is False
+    assert sub.ref == "pred_0123abcXYZ" and sub.seconds == 5 and sub.model == "bytedance/seedance-2.5-flash"
+    assert p.poll(sub, "wk").state == "pending"
+    assert rec.calls[1]["url"] == "https://api.wavespeed.ai/api/v3/predictions/pred_0123abcXYZ/result"
+    res = p.poll(sub, "wk")
+    assert res.state == "done" and res.url == "https://d3adzk3bdr4w7v.cloudfront.net/out.mp4"
+    failed = p.poll(sub, "wk")
+    assert failed.state == "failed" and "content policy" in failed.error
+    # a forged prediction id is never polled
+    assert p.poll(vr.Submitted("wavespeed", "m", "../../evil", 4), "wk").state == "failed"
+    assert len(rec.calls) == 4
+
+    # image-to-video: the frame goes up through /media/upload/binary, the model gets the url
+    ups = []
+
+    def up(method, url, *, headers, data, timeout=90):
+        ups.append({"method": method, "url": url, "headers": headers, "data": data})
+        return 200, {"code": 200, "data": {"download_url": "https://d2p7pge43lyniu.cloudfront.net/frame.jpg"}}
+
+    monkeypatch.setattr(vr, "_http_bytes", up)
+    rec2 = Rec((200, {"code": 200, "data": {"id": "pred_img_000001"}}))
+    monkeypatch.setattr(vr, "_http", rec2)
+    p.submit(vr.ShotSpec(prompt="x", duration_s=3, quality="draft", aspect="16:9", image=b"\xff\xd8jpeg",
+                         image_mime="image/jpeg"), "wk")
+    assert ups[0]["url"] == "https://api.wavespeed.ai/api/v3/media/upload/binary"
+    assert ups[0]["headers"]["Authorization"] == "Bearer wk" and ups[0]["headers"]["Content-Type"] == "image/jpeg"
+    assert ups[0]["data"] == b"\xff\xd8jpeg"
+    c = rec2.calls[0]
+    assert c["url"] == "https://api.wavespeed.ai/api/v3/wavespeed-ai/minimax-h3/image-to-video"
+    assert c["body"]["image"] == "https://d2p7pge43lyniu.cloudfront.net/frame.jpg"
+    assert "aspect_ratio" not in c["body"] and c["body"]["resolution"] == "480p"
+    assert c["body"]["enable_prompt_expansion"] is False and c["body"]["duration"] == 3
+    # an upload that returns no https url never reaches the model
+    monkeypatch.setattr(vr, "_http_bytes", lambda *a, **k: (200, {"code": 200, "data": {"download_url": "http://x/y"}}))
+    with pytest.raises(vr.ProviderError):
+        p.submit(vr.ShotSpec(prompt="x", duration_s=3, quality="draft", image=b"img"), "wk")
+
+
+def test_wavespeed_talking_avatar_uploads_photo_and_speech_then_polls(vr, monkeypatch):
+    """Presenter spots: the photo and the mp3 go up through /media/upload/binary, the
+    avatar model gets their https urls (never inline bytes), the key travels only in the
+    Authorization header, and the usual prediction poll applies. Priced per second of
+    speech with the vendor's 4 s minimum."""
+    monkeypatch.delenv("ADPILOT_WAVESPEED_AVATAR_MODEL", raising=False)
+    monkeypatch.delenv("ADPILOT_WAVESPEED_AVATAR_USD", raising=False)
+    ups = []
+
+    def up(method, url, *, headers, data, timeout=90):
+        ups.append({"url": url, "headers": headers, "data": data})
+        n = len(ups)
+        return 200, {"code": 200, "data": {"download_url": f"https://d2p7pge43lyniu.cloudfront.net/u{n}"}}
+
+    monkeypatch.setattr(vr, "_http_bytes", up)
+    rec = Rec((200, {"code": 200, "data": {"id": "pred_avatar_0001", "status": "created"}}),
+              (200, {"code": 200, "data": {"status": "completed", "outputs": ["https://cdn.example/out.mp4"]}}))
+    monkeypatch.setattr(vr, "_http", rec)
+    p = vr.get_provider("wavespeed")
+    sub = p.submit_avatar(b"\x89PNGphoto", "image/png", b"ID3mp3", "warm, light smile", "wk")
+    assert [u["headers"]["Content-Type"] for u in ups] == ["image/png", "audio/mpeg"]
+    assert ups[1]["headers"]["file"].endswith(".mp3") and ups[0]["data"] == b"\x89PNGphoto"
+    assert all(u["headers"]["Authorization"] == "Bearer wk" and "wk" not in u["url"] for u in ups)
+    c = rec.calls[0]
+    assert c["url"] == "https://api.wavespeed.ai/api/v3/bytedance/omni-human-2.0"
+    assert c["body"] == {"image": "https://d2p7pge43lyniu.cloudfront.net/u1",
+                         "audio": "https://d2p7pge43lyniu.cloudfront.net/u2", "prompt": "warm, light smile"}
+    assert c["headers"]["Authorization"] == "Bearer wk" and "wk" not in c["url"]
+    assert sub.provider == "wavespeed" and sub.ref == "pred_avatar_0001"
+    assert p.poll(sub, "wk").url == "https://cdn.example/out.mp4"
+    assert p.avatar_cost_usd(2.5) == 0.4 and p.avatar_cost_usd(12) == 1.2      # 4 s minimum, $0.10 / s
+    # no photo or speech -> refused before any upload; a bad model name is ignored
+    with pytest.raises(vr.ProviderRejected):
+        p.submit_avatar(b"", "image/png", b"ID3", "", "wk")
+    monkeypatch.setenv("ADPILOT_WAVESPEED_AVATAR_MODEL", "../evil")
+    assert p.avatar_model() == ""
+
+
+def test_wavespeed_models_are_configurable_per_quality_and_priced(vr, monkeypatch):
+    p = vr.get_provider("wavespeed")
+    for q in ("DRAFT", "STANDARD", "PREMIUM", "4K"):
+        monkeypatch.delenv(f"ADPILOT_WAVESPEED_MODEL_{q}", raising=False)
+        monkeypatch.delenv(f"ADPILOT_WAVESPEED_USD_{q}", raising=False)
+    assert p.model("premium") == "google/veo3.1-fast" and p.resolution("premium") == "1080p"
+    assert p.cost_usd(15, "premium") == 1.5 and p.cost_usd(15, "4k") == 3.75          # Veo 3.1 fast list price
+    assert p.cost_usd(15, "draft") == 0.3 and p.cost_usd(15, "standard") == 3.24        # MiniMax H3 / Seedance 2.5
+    assert all(p.supports(q) for q in vr.QUALITIES)
+    # a Veo family model for draft: Veo request shape, 4|6|8 s clips, 720p
+    monkeypatch.setenv("ADPILOT_WAVESPEED_MODEL_DRAFT", "google/veo3.1-lite")
+    rec = Rec((200, {"code": 200, "data": {"id": "pred_veo_000001"}}))
+    monkeypatch.setattr(vr, "_http", rec)
+    sub = p.submit(vr.ShotSpec(prompt="x", duration_s=5, quality="draft", aspect="1:1", seed=7), "wk")
+    c = rec.calls[0]
+    assert c["url"] == "https://api.wavespeed.ai/api/v3/google/veo3.1-lite/text-to-video"
+    assert c["body"]["duration"] == 6 and sub.seconds == 6 and c["body"]["resolution"] == "720p"
+    assert c["body"]["aspect_ratio"] == "9:16" and c["body"]["negative_prompt"] and c["body"]["seed"] == 7
+    assert p.cost_usd(10, "draft") == 0.8
+    monkeypatch.setenv("ADPILOT_WAVESPEED_USD_DRAFT", "0.05")
+    assert p.cost_usd(10, "draft") == 0.5                                                 # price override
+    # MiniMax tops out at 1080p: configured for 4k it is left out of that tier
+    monkeypatch.setenv("ADPILOT_WAVESPEED_MODEL_4K", "wavespeed-ai/minimax-h3")
+    assert not p.supports("4k")
+    # a malformed model id disables the tier instead of building a URL from it
+    monkeypatch.setenv("ADPILOT_WAVESPEED_MODEL_STANDARD", "../predictions?x=")
+    assert p.model("standard") == "" and not p.supports("standard")
+    with pytest.raises(vr.ProviderRejected):
+        p.submit(vr.ShotSpec(prompt="x", duration_s=4, quality="standard"), "wk")
+
+
+def test_wavespeed_envelope_errors_are_classified(vr, monkeypatch):
+    monkeypatch.setattr(vr, "_http", Rec((200, {"code": 400, "message": "invalid prompt", "data": {}})))
+    with pytest.raises(vr.ProviderRejected):
+        vr.get_provider("wavespeed").submit(vr.ShotSpec(prompt="x", duration_s=3), "wk")
+    monkeypatch.setattr(vr, "_http", Rec((429, {"message": "rate limited"})))
+    with pytest.raises(vr.ProviderError):
+        vr.get_provider("wavespeed").submit(vr.ShotSpec(prompt="x", duration_s=3), "wk")
+    monkeypatch.setattr(vr, "_http", Rec((200, {"code": 200, "data": {"status": "completed", "outputs": ["ftp://x/y"]}})))
+    assert vr.get_provider("wavespeed").poll(vr.Submitted("wavespeed", "m", "pred_000001", 4), "wk").state == "failed"
+
+
+def test_wavespeed_is_house_only(vr, monkeypatch):
+    """WaveSpeed leads the house chains and is never part of a BYO render, even when a
+    customer managed to store a key under its name: a customer's own video runs on
+    their fal key, the house account is never spent on it."""
+    for k in ("FAL_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "RUNWAYML_API_SECRET", "RUNWAY_API_KEY",
+              "WAVESPEED_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    for q in ("DRAFT", "STANDARD", "PREMIUM", "4K"):
+        monkeypatch.delenv(f"ADPILOT_WAVESPEED_MODEL_{q}", raising=False)
+        monkeypatch.delenv(f"ADPILOT_VEO_MODEL_{q}", raising=False)
+    monkeypatch.setattr("adpilot.secrets.get_secret",
+                        lambda *names: "x" if set(names) & {"FAL_KEY", "WAVESPEED_API_KEY"} else "")
+    monkeypatch.setattr("adpilot.accounts.key_for", lambda acct, name: "tenant-key")   # every name, wavespeed too
+    acct = {"id": "a"}
+    ws = vr.get_provider("wavespeed")
+    assert ws.account_keys == () and vr.byo_key(ws, acct) == ""
+    for q in vr.QUALITIES:
+        house = [p.name for p in vr.provider_chain(q)]
+        byo = [p.name for p in vr.provider_chain(q, account=acct, source="byo")]
+        assert house[0] == "wavespeed", (q, house)
+        assert "wavespeed" not in byo and byo, (q, byo)
+    assert [p.name for p in vr.provider_chain("standard")] == ["wavespeed", "kling", "seedance"]
+    assert [p.name for p in vr.provider_chain("4k")] == ["wavespeed", "kling"]
+    assert [p.name for p in vr.provider_chain("standard", preferred="v1")][0] == "kling"
+    assert [p.name for p in vr.provider_chain("standard", preferred="v5", account=acct, source="byo")][0] == "kling"
+    assert vr.alias_of("wavespeed") == "v5" and vr.real_name("v5") == "wavespeed"
+    assert vr.key_for(ws, acct, "house") == "x" and vr.key_for(ws, acct, "byo") == ""
 
 
 def test_http_errors_are_classified(vr, monkeypatch):

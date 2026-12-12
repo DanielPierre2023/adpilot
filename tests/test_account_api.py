@@ -90,6 +90,43 @@ def test_byo_key_write_only(monkeypatch, tmp_path):
     assert "i1" not in c.delete("/account/keys/i1").json()["keys_set"]
 
 
+def test_byo_keys_are_limited_to_the_allowed_vendors(monkeypatch, tmp_path):
+    """Customers bring keys for four vendors only: OpenAI / Gemini (pictures), ElevenLabs
+    (voice) and fal.ai (video). Every other engine name — the house video aggregator
+    included — is refused with a stable code; removing a legacy key still works."""
+    c = _client(monkeypatch, tmp_path)
+    for p in ("i1", "i2", "openai", "google", "elevenlabs", "fal"):
+        r = c.post("/account/keys", json={"provider": p, "key": "k-" + p})
+        assert r.status_code == 200, (p, r.text)
+    keys = set(c.get("/account").json()["keys_set"])
+    assert {"i1", "i2", "elevenlabs", "fal"} <= keys
+    for p in ("i3", "flux", "v1", "kling", "seedance", "v4", "runway", "v5", "wavespeed", "anthropic", "evil"):
+        r = c.post("/account/keys", json={"provider": p, "key": "k"})
+        assert r.status_code == 400 and r.json()["code"] == "byo_provider_not_allowed", (p, r.text)
+        assert r.headers["X-AdPilot-Code"] == "byo_provider_not_allowed"
+    assert set(c.get("/account").json()["keys_set"]) == keys
+    assert c.delete("/account/keys/v1").status_code == 200           # legacy clean-up stays possible
+    assert "fal" not in c.delete("/account/keys/fal").json()["keys_set"]
+
+
+def test_account_reports_own_key_savings(monkeypatch, tmp_path):
+    """The Settings usage panel reads credits used / left, own-key generations (credit
+    equivalents) and their EUR value from GET /account."""
+    c = _client(monkeypatch, tmp_path)
+    a = c.get("/account").json()
+    assert set(a["credits"]) >= {"used", "remaining", "unlimited"} and set(a["byo"]) >= {"allowed", "used", "remaining"}
+    assert a["byo_saved_eur"] == 0.0 and "periodEnd" in a
+    from adpilot import billing
+    from adpilot import entitlements as ent
+    from adpilot.api.app import app  # noqa: F401  (store already configured by _client)
+
+    res = ent.reserve("default", "image", 3, byo=True, meta={"route": "test"}) if ent.plan(ent.plan_of("default"))["byo"] else None
+    if res is not None:
+        ent.commit(res, used_units=3, ref="test")
+        a = c.get("/account").json()
+        assert a["byo"]["used"] == 3 and a["byo_saved_eur"] == billing.credits_to_eur(3)
+
+
 def test_topup_requires_checkout(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     r = c.post("/account/topup", json={"credits": 500})
