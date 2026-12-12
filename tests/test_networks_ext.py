@@ -218,3 +218,35 @@ def test_partner_gated_networks_show_the_approval_note_instead_of_connect(tmp_pa
     assert res["x"]["buttons"] == ["Connect"] and res["x"]["color"] is None
     assert all(res["notes"]) and len(set(res["notes"])) == 5         # translated in all five languages
     assert res["innerHTML"] == 0
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_an_existing_connection_can_be_disconnected_while_approval_is_withdrawn(tmp_path):
+    """Regression: once the approval flag was off, a Reddit / Snapchat row showed only
+    the approval note and no Disconnect, so the stored tokens could not be removed."""
+    resp = dict(RESP)
+    resp["GET /networks"] = {"networks": [
+        {"name": "reddit", "display": "Reddit", "glyph": "r/", "brand_color": "#FF4500", "configured": True,
+         "availability": "approval_required",
+         "connection": {"connected": True, "status": "connected", "name": "u/acme", "target": "u_acme"}},
+        {"name": "snapchat", "display": "Snapchat", "glyph": "S", "configured": True,
+         "availability": "approval_required", "connection": None},
+    ]}
+    resp["DELETE /networks/reddit/connections"] = {"ok": True}
+    run = APPROVAL.replace("process.stdout.write(JSON.stringify({snapchat:row('snapchat'),reddit:row('reddit'),other:row('other'),\n    x:row('x'),",
+                           "const before={reddit:row('reddit'),snapchat:row('snapchat')};\n"
+                           "  by.reddit.all().find(b=>b.tagName==='button'&&b.textContent==='Disconnect').click();\n"
+                           "  await tick(); await tick();\n"
+                           "  process.stdout.write(JSON.stringify({before:before,api:rec.api,toasts:rec.toasts,")
+    assert run != APPROVAL
+    js = SHIM.replace("__RESP__", json.dumps(resp)) + EXT.read_text(encoding="utf-8") + run
+    f = tmp_path / "run.js"
+    f.write_text(js)
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    res = json.loads(out.stdout)
+    assert res["before"]["reddit"]["buttons"] == ["Disconnect"]               # no Connect / Change
+    assert res["before"]["reddit"]["state"] == "Needs Reddit API approval"
+    assert res["before"]["snapchat"]["buttons"] == []                         # not connected: note only
+    assert ["/networks/reddit/connections", "DELETE", None] in res["api"]
+    assert ["Disconnected", False] in res["toasts"]

@@ -600,11 +600,12 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 
 | Member | Contract |
 | --- | --- |
-| `api(path, {method, body, quiet})` | Same-origin JSON fetch with the session cookie. Resolves to parsed JSON. On error it throws `Error(message)` with `.status`, `.data`, `.code` and `.detail` (the server's English text), and shows a toast unless `quiet`. `message` is the translation of the error's machine code (`err.code.<code>` in the i18n table), else the English detail. |
+| `api(path, {method, body, quiet})` | Same-origin JSON fetch with the session cookie. Resolves to parsed JSON. On error it throws `Error(message)` with `.status`, `.data`, `.code` and `.detail` (the server's English text), and shows a toast unless `quiet` (the message itself, never a generic sentence for its HTTP status). `message` is the translation of the error's machine code (`err.code.<code>` in the i18n table), else the English detail. |
 | `esc(s)`, `safeUrl(u, kind)` | Escape for HTML / allow only http(s) and same-origin URLs. **Every value rendered into `innerHTML` goes through `esc()`.** |
 | `t(key)` | Translated string for the current UI language. Falls back to English, then to the key. |
 | `i18n.add(lang, dict)` | Add strings for `en`, `ro`, `el`, `fr` or `de`. Ship all five together. |
 | `toast(msg, bad)` | Show a status toast. |
+| `generating()` | True while the studio is still generating (a run or a single-card retry): an "all variants" action must wait, it would see only the finished ones. |
 | `registerView({id, label, icon, order, render(el)})` | Adds a rail link and a `#view-ext-<id>` section. `render(el)` runs each time the view opens. `id` matches `[a-z][a-z0-9-]{0,31}`. `icon` is one of grid, calendar, chart, image, video, users, link, spark, dot. |
 | `registerCardAction({id, label, order, onClick(variant, ctx)})` | Adds a button on each generated creative card. `ctx` is `{index, brand, card}`. |
 | `registerSettingsPanel({id, title, order, render(el)})` | Adds a panel to Settings. `render(el)` runs each time Settings opens. |

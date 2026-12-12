@@ -566,8 +566,8 @@
           <h2 id="rTitle" tabindex="-1" data-i18n="results.title">Your creatives</h2><div class="s" id="rSub" aria-live="polite"></div>
           <div class="sp"></div>
           <button type="button" class="btn ghost sm hide" id="dlAllBtn" data-act="downloadAll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span data-i18n="res.downloadAll">Download all</span></button>
-          <button type="button" class="btn dark hide editor-up" id="pubAllBtn" data-act="publishAll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg><span data-i18n="res.publishAll">Publish all</span></button>
-          <button type="button" class="btn ghost sm hide" id="pubMoreBtn" data-act="publishMore"><span data-i18n="res.publishMore">More options</span></button>
+          <button type="button" class="btn dark hide editor-up" id="pubAllBtn" data-act="publishAll" data-gated><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg><span data-i18n="res.publishAll">Publish all</span></button>
+          <button type="button" class="btn ghost sm hide" id="pubMoreBtn" data-act="publishMore" data-gated><span data-i18n="res.publishMore">More options</span></button>
         </div>
         <div class="grid" id="results" aria-live="polite" aria-busy="false"></div>
       </div>
@@ -1983,7 +1983,7 @@ function copyText(v){ if(navigator.clipboard&&navigator.clipboard.writeText){ na
 const ACT={}, CHG={}, INP={};
 document.addEventListener('click',ev=>{
   const el=ev.target&&ev.target.closest&&ev.target.closest('[data-act]');
-  if(el&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'){ const f=ACT[el.dataset.act]; if(f){ if(el.tagName==='A') ev.preventDefault(); f(el,ev); return; } }
+  if(el&&!el.disabled&&(el.getAttribute('aria-disabled')!=='true'||el.hasAttribute('data-gated'))){ const f=ACT[el.dataset.act]; if(f){ if(el.tagName==='A') ev.preventDefault(); f(el,ev); return; } }
   const cl=ev.target&&ev.target.closest&&ev.target.closest('[data-close]');
   if(cl){ const m=cl.closest('.modal,.ed'); if(m) closeDialog(m.id); return; }
   if(ev.target&&ev.target.classList&&ev.target.classList.contains('modal')&&ev.target.classList.contains('open')) closeDialog(ev.target.id);
@@ -2090,6 +2090,8 @@ document.addEventListener('click',ev=>{
 window.AdPilot=Object.freeze({
   version:1,
   esc:esc, t:t, toast:(m,bad)=>toast((typeof m==='function'||(m&&typeof m==='object'))?m:String(m==null?'':m),!!bad,true), safeUrl:safeUrl,
+  // true while a generation (or a single-card retry) is still running: "all variants" waits
+  generating:()=>genBusy(),
   // fetch JSON with the session cookie; throws Error(detail) and toasts it unless opts.quiet
   api:async function(path,opts){
     opts=opts||{};
@@ -2105,7 +2107,7 @@ window.AdPilot=Object.freeze({
       const code=(data&&typeof data==='object'&&(data.code||(data.detail&&data.detail.code)))||r.headers.get('x-adpilot-code')||'';
       const msg=codeMsg(String(code),d);
       const err=new Error(msg); err.status=r.status; err.data=data; err.code=String(code); err.detail=d;
-      if(!opts.quiet) toast(err,true);
+      if(!opts.quiet) toast(err,true,true);   // raw: the server's detail (re-translated when it has a code)
       throw err;
     }
     return data;
@@ -2628,7 +2630,8 @@ function renderSlots(){
 // "Publish all" / "More options" publish every variant on the page, so they wait while a
 // generation (or a single-card retry) is still running: until then they would publish only
 // the variants that happen to be finished. aria-disabled keeps them focusable so the
-// tooltip and the accessible name can say why; the click delegate ignores them.
+// tooltip and the accessible name can say why; the click delegate still calls their
+// handlers (data-gated), which show the same reason as a toast, for touch screens.
 function genBusy(){ return !!RUN||SLOTS.some(s=>s.state==='pending'); }
 function pubGate(){
   const busy=genBusy();
@@ -2699,7 +2702,9 @@ function pub(){
     const card=el&&el.closest&&el.closest('#results .card');
     const v=card?(window.__variants||[])[+card.dataset.i]:null;
     const c=(v&&P.util&&P.util.fromVariant)?P.util.fromVariant(v):{caption:'',link:null,media:[]};
-    return P.open({brand:current,caption:c.caption,link:c.link,media:c.media,variants:window.__variants||[],kind:'variant'});
+    // while a generation runs only this card's variant is offered (no partial "all variants")
+    const vs=genBusy()?(v?[v]:[]):(window.__variants||[]);
+    return P.open({brand:current,caption:c.caption,link:c.link,media:c.media,variants:vs,kind:'variant',waiting:genBusy()});
   }
   toast(t('pub.unavailable'));
 }

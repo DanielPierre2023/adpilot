@@ -668,6 +668,8 @@
         left.appendChild(h('label', { cls: 'appub-dest', style: 'margin-top:12px' }, [all,
           h('span', { cls: 'nm', text: t('pub.allVariants') + ' (' + (Object.keys(nets()).length ? variantJobs().length : ctx.variants.length) + ')' })]));
         if (st.all) left.appendChild(h('div', { cls: 'appub-note', text: t('pub.allVariantsNote') }));
+      } else if (ctx.waiting) {
+        left.appendChild(h('div', { cls: 'appub-note', text: t('pub.allVariants') + ': ' + t('res.publishWait') }));
       }
       if (ctx.kind !== 'video' && !(ctx.media || []).length) left.appendChild(h('div', { cls: 'appub-note', text: t('pub.noMedia') }));
       left.appendChild(result);
@@ -828,7 +830,11 @@
       var v = vs[cards.indexOf(card)];
       if (v) {
         var c = fromVariant(v);
-        return openSheet({ brand: brand, caption: c.caption, link: c.link, media: c.media, variants: vs, kind: 'variant' });
+        // while the studio is still generating, "Publish all variants" would send only the
+        // finished ones: offer this card's variant alone until the run is over
+        var waiting = typeof AP.generating === 'function' && !!AP.generating();
+        return openSheet({ brand: brand, caption: c.caption, link: c.link, media: c.media,
+                           variants: waiting ? [v] : vs, kind: 'variant', waiting: waiting });
       }
     }
     var vbox = target && target.closest && target.closest('#vidOut');

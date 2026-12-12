@@ -158,7 +158,7 @@ def test_set_locale_retranslates_toasts_and_errors_keep_their_code():
     s = _script()
     assert "retranslateToasts();" in _pick("setLocale")
     assert "toast(errText(e),true)" not in s                    # errors reach toast() with their code
-    assert "if(!opts.quiet) toast(err,true);" in s               # extension api() errors too
+    assert "if(!opts.quiet) toast(err,true,true);" in s          # extension api() errors too, raw
 
 
 @needs_node
@@ -187,3 +187,73 @@ const outside=mk('input','search');
     assert o["typing"] == "auth_pw", "focus stays where the user is typing"
     assert o["outside"] == "auth_email"
     assert o["mode"] == "setup" and o["wrapOn"]
+
+
+def _block(start: str, end: str) -> str:
+    """The script lines from the one starting with ``start`` to the next one equal to ``end``."""
+    lines = _script().split("\n")
+    i = next(n for n, ln in enumerate(lines) if ln.startswith(start))
+    j = next(n for n in range(i + 1, len(lines)) if lines[n] == end)
+    return "\n".join(lines[i:j + 1])
+
+
+@needs_node
+def test_extension_api_errors_keep_the_servers_detail():
+    """Regression: AdPilot.api (every extension's request) toasted its error through
+    errText, so a 502 / 409 without a translated code showed a generic sentence
+    ("Something went wrong on our side") instead of the server's detail."""
+    api = _block("  api:async function(path,opts){", "  },")
+    js = _DOM + _i18n() + "let LOCALE='en';\n" + "\n".join(_pick(n) for n in (
+        "t", "hasCodeMsg", "codeMsg", "errMsg", "errText", "toastSrc", "i18nKeyOf", "toastText", "toast")) + r"""
+function announce(){}
+const host=mk('div','toasts');
+const RESP={};
+global.fetch=async (path)=>{ const r=RESP[path]; return {ok:false,status:r[0],headers:{get:()=>r[2]||''},text:async()=>JSON.stringify(r[1])}; };
+const AP={""" + api.strip().rstrip(",") + r"""};
+RESP['/networks/snapchat/targets']=[502,{detail:'Snapchat refused: the Snapchat account must be Owner or Admin of this Public Profile'}];
+RESP['/networks/reddit/targets']=[409,{detail:'Reddit connection expired or was revoked; reconnect Reddit'}];
+RESP['/brands/x']=[404,{detail:'brand not found',code:'unknown_brand'}];
+RESP['/quiet']=[500,{detail:'nope'}];
+(async()=>{
+  const codes=[];
+  for(const p of ['/networks/snapchat/targets','/networks/reddit/targets','/brands/x']){
+    try{ await AP.api(p); }catch(e){ codes.push(e.status); }
+  }
+  try{ await AP.api('/quiet',{quiet:true}); }catch(e){ codes.push(e.status); }
+  const texts=host.children.map(c=>c.querySelector('span').textContent);
+  console.log(JSON.stringify({texts:texts,codes:codes,unknown:codeMsg('unknown_brand','brand not found'),
+    server:t('err.server'),conflict:t('err.conflict')}));
+})();
+"""
+    o = _run(js)
+    assert o["codes"] == [502, 409, 404, 500]
+    assert o["texts"] == ["Snapchat refused: the Snapchat account must be Owner or Admin of this Public Profile",
+                          "Reddit connection expired or was revoked; reconnect Reddit", o["unknown"]]
+    assert o["server"] not in o["texts"] and o["conflict"] not in o["texts"]
+
+
+@needs_node
+def test_a_tap_on_a_gated_publish_button_says_why():
+    """Regression: the click delegate skipped every aria-disabled control, so a tap on
+    "Publish all" during a run did nothing and said nothing (no hover on a phone)."""
+    delegate = _block("document.addEventListener('click',ev=>{", "});")
+    js = r"""
+const handlers={}; const document={addEventListener:(t,fn)=>{handlers[t]=fn;}};
+const $=()=>null; const _EXT={actions:{}}; function closeDialog(){} function closeBrandMenu(){} function _extCall(){}
+const ACT={}, called=[];
+ACT.publishAll=()=>called.push('publishAll'); ACT.other=()=>called.push('other');
+function btn(act,attrs){ return {tagName:'BUTTON',disabled:false,dataset:{act:act},
+  getAttribute:k=>(k in attrs?attrs[k]:null),hasAttribute:k=>k in attrs}; }
+function click(el){ handlers.click({target:{closest:s=>s==='[data-act]'?el:null,classList:{contains:()=>false}}}); }
+""" + delegate + r"""
+click(btn('publishAll',{'aria-disabled':'true','data-gated':''}));   // gated: its handler explains
+click(btn('other',{'aria-disabled':'true'}));                         // plain aria-disabled: ignored
+click(btn('other',{}));
+console.log(JSON.stringify({called:called}));
+"""
+    o = _run(js)
+    assert o["called"] == ["publishAll", "other"]
+    html = STUDIO.read_text(encoding="utf-8")
+    for bid in ("pubAllBtn", "pubMoreBtn"):
+        tag = re.search(r'<button[^>]*id="' + bid + r'"[^>]*>', html).group(0)
+        assert "data-gated" in tag, bid

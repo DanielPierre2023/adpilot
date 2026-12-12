@@ -630,3 +630,34 @@ window.AdPilotPublish.publishAll({{brand: {{slug: 'acme'}}, variants: [{{platfor
     res = _node(tmp_path, script)
     assert "mai 2031" in res["text"], res["text"]
     assert "May" not in res["text"]
+
+
+@needs_node
+def test_a_card_publish_during_generation_offers_no_partial_all_variants(tmp_path):
+    """Regression: while a run was still generating, a ready card's own Publish opened
+    the sheet with every finished variant and its "Publish all variants (N)" box, the
+    partial publish the gated Publish all button was meant to stop."""
+    head = DRIVER[:DRIVER.index("(async () => {")]
+    js = f"const FAKE={json.dumps(str(FAKE))}, EXT={json.dumps(str(EXT))};\n" + head + r"""
+let GEN = true; AP.generating = () => GEN;
+(async () => {
+  const results = document.createElement('div'); results.setAttribute('id', 'results'); document.body.appendChild(results);
+  [0, 1].forEach(() => { const c = document.createElement('div'); c.className = 'card';
+    const b = document.createElement('div'); b.className = 'a'; c.appendChild(b); results.appendChild(c); });
+  W.__variants = [v1, v2];
+  rec.handlers['brand:changed'].forEach(fn => fn({slug: 'acme', name: 'Acme'}));
+  const allBox = () => sheetOf().querySelectorAll('.appub-dest').filter(l => l.textContent.indexOf('pub.allVariants (') === 0).length;
+  const notes = () => sheetOf().querySelectorAll('.appub-note').map(n => n.textContent);
+  results.childNodes[0].childNodes[0].click(); W.pub(); await wait(50);
+  const out = {busyBox: allBox(), busyNotes: notes(), busyText: sheetOf().querySelectorAll('textarea').map(t => t.value)};
+  closeAll();
+  GEN = false;
+  results.childNodes[0].childNodes[0].click(); W.pub(); await wait(50);
+  out.doneBox = allBox(); out.doneNotes = notes();
+  process.stdout.write(JSON.stringify(out));
+})().catch(e => { console.error(e && e.stack || e); process.exit(1); });
+"""
+    res = _node(tmp_path, js)
+    assert res["busyBox"] == 0 and "pub.allVariants: res.publishWait" in res["busyNotes"]
+    assert res["busyText"] and res["busyText"][0].startswith("One")
+    assert res["doneBox"] == 1 and "pub.allVariants: res.publishWait" not in res["doneNotes"]

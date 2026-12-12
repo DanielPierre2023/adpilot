@@ -153,7 +153,12 @@
 
   function stateOf(n) {
     var c = n.connection;
-    if (n.availability === 'approval_required') return { cls: '', text: approvalText(n), on: false, off: true };
+    if (n.availability === 'approval_required') {
+      // an existing connection (made while the network had approved the app) can still be
+      // disconnected: the stored tokens must not be stranded; nothing else is offered
+      if (c && c.connected) return { cls: 'bad', text: approvalText(n), on: true, approval: true };
+      return { cls: '', text: approvalText(n), on: false, off: true };
+    }
     if (c && c.connected && c.status === 'needs_reconnect') return { cls: 'bad', text: AP.t('net.needsReconnect'), on: true, stale: true };
     if (c && c.connected) return { cls: 'ok', text: AP.t('net.connectedAs') + ' ' + (c.name || c.username || c.target || ''), on: true };
     if (!n.configured) return { cls: '', text: AP.t('net.unavailable'), on: false, off: true };
@@ -213,12 +218,12 @@
     main.appendChild(el('div', 'net-state ' + st.cls, st.text));
     var acts = el('div', 'net-acts');
     if (!st.off && canManage) {
-      if (!st.on || st.stale) {
+      if ((!st.on || st.stale) && !st.approval) {
         var c = btn(st.stale ? 'net.reconnect' : 'net.connect', 'pri');
         c.addEventListener('click', function () { connect(n); });
         acts.appendChild(c);
       }
-      if (st.on && !st.stale) {
+      if (st.on && !st.stale && !st.approval) {
         var ch = btn('net.choose');
         ch.addEventListener('click', function () { picker(n, row, reload); });
         acts.appendChild(ch);
