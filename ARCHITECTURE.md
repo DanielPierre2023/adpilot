@@ -50,13 +50,14 @@ authenticate the request itself, for example with a signature or a cron secret.
 Registered public paths: `/publish/run-due`, `/m/`, `/jobs/run`, `/static/`,
 `/app/extensions.js`, `/billing/webhook` (Stripe signature), `/plans` (public catalog),
 `/meta/deauthorize`, `/meta/data-deletion`, `/meta/data-deletion/status` (Meta
-signed_request), `/privacy`, `/terms`, the ops account steps `/auth/consent`,
+signed_request), the public-site legal pages `/privacy`, `/terms`, `/legal`, `/cookies`,
+`/accessibility`, `/withdraw`, `/report` (`routes_public.py`), the ops account steps `/auth/consent`,
 `/auth/invite/accept|preview`, `/auth/password/forgot|reset`, `/ops/maintenance/run`
 and `/ops/readyz` (cron secret), and for the agency track `/review`, `/review/api/`
 (review-link token), `/api/v1/` and `/mcp` (API key).
 
 **Mounted routers** (`ROUTERS`, in order): media, jobs, creatives, connect, publish,
-intel, video, static, billing, networks, render, studio, ops, intelligence (which also
+public, intel, video, static, billing, networks, render, studio, ops, intelligence (which also
 mounts `routes_score`), agency (which mounts clients, approvals, ads and the API).
 
 **Route inventory test.** `tests/test_route_authorization.py` walks every mounted
@@ -991,6 +992,93 @@ tables and `convex/records.ts` are required by the records layer.
   `tests/test_p0_xss.py`.
 
 ---
+
+## Public site & EU compliance — `adpilot/public_site.py`, `adpilot/company.py`, `adpilot/vat_rates.py`
+
+The shared pieces every public page and the price display build on. Requirements
+(EU law in force on 2026-12-12) are summarised in the module docstrings; when a page
+and these modules disagree, the modules and their tests decide.
+
+**Company facts — `adpilot/company.py`.** The only place the operator's identity is
+written: `NAME` (ADD Individual Solutions Ltd), the legal form per locale (private
+company limited by shares, Cyprus), `REGISTRATION_NO` (HE 439793), `VAT_NO`
+(CY10439793M), `EMAIL`, `DATA_HOSTING` (Convex, eu-west-1, Ireland).
+`REGISTERED_OFFICE` is `None` until the owner provides the address; while it is,
+`registered_office(lang)` returns the localized "to be published" and nothing is
+invented. `legal_notice_lines(lang)` gives the `(label, value)` lines for the footer
+and `/legal` (e-Commerce Directive Art. 5; Cyprus Cap. 113 s. 103(1A)).
+`WITHDRAW_LABEL` / `CONFIRM_WITHDRAWAL_LABEL` hold the Art. 11a labels in the wording
+of each language version of Directive (EU) 2023/2673 (EN "Withdraw from contract
+here", DE "Vertrag widerrufen", FR "Renoncer au contrat ici", RO "Retrageți-vă din
+contract aici", EL "Πατήστε εδώ για υπαναχώρηση"). `GET /plans` publishes
+`contact_email` from here (the studio's Enterprise contact link).
+
+**URL scheme.** One path per page; the language is a query parameter, so every
+language has its own crawlable URL:
+
+| Path | Page | Source |
+| --- | --- | --- |
+| `/` | landing | `landing.html` + `pricing_html` |
+| `/docs`, `/help` | documentation, help center | `docs.html`, `help.html` |
+| `/legal` | legal notice (imprint) | rendered from `company.py` |
+| `/terms`, `/privacy` | terms, privacy policy | `terms.html`, `privacy.html` |
+| `/cookies`, `/accessibility` | cookie list, accessibility statement | stub (noindex) |
+| `/withdraw` | withdrawal function (CRD Art. 11a) | stub (noindex), names the email channel |
+| `/report` | notice of illegal content (DSA Art. 16) | stub (noindex), names the email channel |
+
+`?lang=en|ro|el|fr|de` selects the language; without it, the best `Accept-Language`
+match, else English. An invalid value is ignored (never reflected).
+
+**Serving a public page.** Call `public_site.respond(request, path, html)`:
+
+* `<html lang>` is the language the body is written in. `PAGES[path]` lists the
+  languages a page's body exists in; a language not listed gets the English body with
+  a footer in the chosen language (`<footer lang="xx">`). Add a language to `PAGES`
+  only once the page's content is translated.
+* Head: a canonical link (the URL itself; a `?lang=xx` whose body is English is
+  canonical to `?lang=en`), `hreflang` alternates for each language in `PAGES[path]`
+  and `x-default` = the bare path, all absolute from `ADPILOT_PUBLIC_ORIGIN`
+  (root-relative when unset; the Host header is never used), and
+  `/static/public-site.css`.
+* The shared footer replaces `<!--SITE_FOOTER-->`, or goes right before `</body>`:
+  company block, product links, legal links (Terms, Privacy, Legal notice, Cookies,
+  Accessibility, Report illegal content), the prominent withdrawal link, and a
+  language switcher (links to the same page in each language). Links carry `?lang=`.
+* Response: `csp.page_response` (per-response script nonce), `Content-Language`,
+  `Vary: Accept-Language`, `Cache-Control: no-cache`.
+* New page: add its path to `PAGES` (and `LEGAL_PATHS` / `TITLES` for a legal page),
+  a route that calls `respond` or `stub_response`, a `register_public_path`, and the
+  path to the reviewed list in `tests/test_route_authorization.py`,
+  `tests/test_csp_pages.py` and `tests/test_public_site.py::PUBLIC_PAGES`.
+
+Strings live in `public_site.T` / `TITLES` (EN/RO/EL/FR/DE; formal register in EL and
+DE); every value is escaped. `tests/test_public_site.py` checks the footer on every
+public page, hreflang/canonical, language negotiation, escaping and table
+completeness.
+
+**Prices and VAT.** Catalog prices are NET (ex VAT) in `entitlements.py` and in Stripe
+(`tax_behavior=exclusive`); Stripe Tax computes the VAT actually charged, and a
+business with a valid VAT ID in another Member State pays none (reverse charge).
+Consumers must see VAT-inclusive totals (CRD Art. 6(1)(e), UCPD Art. 7(4)(c)):
+`vat_rates.gross(net_cents, country)` returns the gross amount with the country's
+standard rate (VAT rounded half-up to the cent). Every gross figure is labelled as
+including that country's VAT, with the final amount confirmed at checkout; businesses
+may switch to net prices. `vat_rates.STANDARD_RATES` holds the EU-27 standard rates
+with their sources and check date in the module docstring (re-check every January and
+July). Overage stays off at launch.
+
+**Visitor country.** The Worker (`deploy/cloudflare/worker/index.ts`,
+`toContainerRequest`) sets `X-Visitor-Country` from `request.cf.country`, overwriting
+any client-sent value and removing the header when Cloudflare gives none.
+`vat_rates.visitor_country(request)` accepts only an EU code and otherwise returns
+`DEFAULT_COUNTRY` (`CY`). Use it for display only, never for access, tax or billing
+decisions.
+
+**Origin.** `ADPILOT_PUBLIC_ORIGIN` and `ADPILOT_ALLOWED_ORIGINS` are `vars` in
+`deploy/cloudflare/wrangler.jsonc` (production `https://adpilot.daniel-dobos.workers.dev`,
+staging `https://adpilot-staging.daniel-dobos.workers.dev`), so checkout, OAuth redirects
+and canonical URLs work without dashboard variables. Delete a Secret with the same
+name before deploying.
 
 ## Billing — `adpilot/payments/stripe_billing.py`, `adpilot/api/routes_billing.py`
 
