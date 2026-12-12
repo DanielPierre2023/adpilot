@@ -55,18 +55,23 @@ def _legacy_file(ext="png") -> str:
 
 
 def _seed(acme, globex):
-    """acme refers to img_a and vid_a, globex to img_g, both to shared; one dangling ref."""
+    """acme refers to img_a and vid_a, globex to img_g, both to shared; one dangling ref.
+    Each tenant's generated ad sets (written by the server) carry its references, and
+    its posts / creative docs repeat them."""
+    from adpilot.models import AdSet
     from adpilot.store import get_store
 
     s = get_store()
     ids = {"img_a": _legacy_file(), "vid_a": _legacy_file("mp4"), "img_g": _legacy_file(),
            "shared": _legacy_file(), "orphan": _legacy_file(), "gone": secrets.token_hex(16)}
-    s.put_record("posts", "p1", {"image_url": f"/gallery/{ids['img_a']}.png",
-                                 "video": {"url": f"/video/file/{ids['vid_a']}"},
-                                 "extra": f"/gallery/{ids['shared']}"}, acme.account)
-    s.put_record("creative_docs", "d1", {"layers": [{"src": f"https://app.example/gallery/{ids['img_g']}"},
-                                                   {"id": ids["shared"], "type": "image"},
-                                                   {"image_id": ids["gone"]}]}, globex.account)
+    a = {"image_url": f"/gallery/{ids['img_a']}.png", "video": {"url": f"/video/file/{ids['vid_a']}"},
+         "extra": f"/gallery/{ids['shared']}"}
+    g = {"layers": [{"src": f"https://app.example/gallery/{ids['img_g']}"}, {"id": ids["shared"], "type": "image"},
+                    {"image_id": ids["gone"]}]}
+    s.put_record("posts", "p1", a, acme.account)
+    s.put_record("creative_docs", "d1", g, globex.account)
+    for meta, acct in ((a, acme.account), (g, globex.account)):
+        s.save_adset(AdSet.model_validate({"brand": "b", "objective": "awareness", "meta": meta}), account_id=acct)
     return ids
 
 
@@ -149,7 +154,7 @@ def test_migration_is_resumable(env, monkeypatch):
     assert first["complete"] is False and first["done"] == 1
     assert media_migrate.status() is None and gallery.owner_of(ids["img_a"]) is None   # no claim mid-scan
     # an interruption on the next tenant keeps the finished ones
-    real = media_migrate.tenant_references
+    real = media_migrate.tenant_scan
     calls = []
 
     def flaky(aid):
@@ -158,10 +163,10 @@ def test_migration_is_resumable(env, monkeypatch):
             raise RuntimeError("interrupted")
         return real(aid)
 
-    monkeypatch.setattr(media_migrate, "tenant_references", flaky)
+    monkeypatch.setattr(media_migrate, "tenant_scan", flaky)
     with pytest.raises(RuntimeError):
         media_migrate.run()
-    monkeypatch.setattr(media_migrate, "tenant_references", lambda aid: (calls.append(aid), real(aid))[1])
+    monkeypatch.setattr(media_migrate, "tenant_scan", lambda aid: (calls.append(aid), real(aid))[1])
     calls.clear()
     out = media_migrate.run()
     assert out["complete"] is True and out["claimed"] == 3
@@ -220,3 +225,63 @@ def test_script_dry_run_and_status(env, capsys):
     assert mod.main(["--status"]) == 2
     st = json.loads(capsys.readouterr().out)
     assert st["remaining"] == 1 and st["serving"] is True
+
+
+def test_a_scan_that_hit_the_row_cap_never_turns_legacy_serving_off(env, monkeypatch):
+    """Regression: each collection is read up to 1000 rows per tenant, so references in
+    older rows were never claimed, yet the run ended complete with 0 remaining and the
+    server stopped serving that media to its own tenant."""
+    from adpilot import gallery, media_migrate
+    from adpilot.store import get_store
+
+    _admin, acme, _globex, anon = env
+    s = get_store()
+    newest = _legacy_file()
+    s.put_record("posts", "p_new", {"image_url": f"/gallery/{newest}.png"}, acme.account)
+    real = type(s).list_records
+
+    def capped(self, coll, aid, *a, **k):               # this tenant's posts fill the page
+        rows = real(self, coll, aid, *a, **k)
+        if coll == "posts" and aid == acme.account:
+            rows = rows + [{"id": f"filler{i}"} for i in range(1000 - len(rows))]
+        return rows
+
+    monkeypatch.setattr(type(s), "list_records", capped)
+    out = media_migrate.run(accept_unverified=True)
+    assert out["complete"] is True and out["remaining"] == 0 and out["truncated"] == 1
+    assert gallery.owner_of(newest) == acme.account
+    assert gallery.legacy_media_served() is True          # older rows may still refer to legacy media
+    rz = anon.get("/ops/readyz", headers={"x-cron-secret": "cron-test-secret"}).json()["legacy_media"]
+    assert rz["truncated"] == 1 and rz["serving"] is True
+    monkeypatch.setattr(type(s), "list_records", real)
+    again = media_migrate.run()
+    assert again["truncated"] == 0 and again["remaining"] == 0
+    assert gallery.legacy_media_served() is False
+
+
+def test_a_reference_only_from_user_written_records_is_not_trusted(env):
+    """Regression: ownership went to whichever single tenant referred to a legacy id in
+    its stored data, so a tenant that wrote '/gallery/<someone else's id>' into a brand
+    or post became its owner when the real owner's reference was not scanned. Such
+    a claim now waits for the operator; generated ad sets are trusted."""
+    from adpilot import gallery, media_migrate
+    from adpilot.models import AdSet
+    from adpilot.store import get_store
+
+    _admin, acme, globex, _anon = env
+    s = get_store()
+    theirs, generated = _legacy_file(), _legacy_file()
+    s.put_record("posts", "p_x", {"caption": f"look /gallery/{theirs}"}, globex.account)
+    adset = AdSet.model_validate({"brand": "acme", "objective": "awareness", "variants": [],
+                                  "meta": {"image_url": f"/gallery/{generated}.png"}})
+    s.save_adset(adset, account_id=acme.account)
+    out = media_migrate.run()
+    assert gallery.owner_of(generated) == acme.account                    # the server wrote it: trusted
+    assert gallery.owner_of(theirs) is None                               # only user-written data
+    assert out["unverified"] == 1 and out["remaining"] == 1
+    c = {x["media_id"]: x for x in media_migrate.conflicts()}
+    assert c[theirs]["reason"] == "unverified" and c[theirs]["accounts"] == [globex.account]
+    assert gallery.legacy_media_served() is True
+    # the operator reviews and accepts the single-tenant claims
+    out = media_migrate.run(accept_unverified=True)
+    assert gallery.owner_of(theirs) == globex.account and out["remaining"] == 0

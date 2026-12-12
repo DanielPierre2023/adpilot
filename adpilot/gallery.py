@@ -19,7 +19,8 @@ this id?" in one read. ``can_access(media_id, account_id)`` is what /gallery/<id
 /video/file/<id> enforce: the owner (and the platform admin) only. Media saved before
 ownership existed has no owner record; it stays readable by signed-in users until
 ``scripts/migrate_legacy_media.py`` (``adpilot/media_migrate.py``) has bound it to its
-tenant and reports 0 remaining, or ``ADPILOT_SERVE_LEGACY_MEDIA=0``. Social
+tenant and reports 0 remaining from a scan that read every row (none truncated), or
+``ADPILOT_SERVE_LEGACY_MEDIA=0``. Social
 platforms that must fetch a file without a session get an HMAC-signed expiring URL
 from ``adpilot/media_urls.py`` instead.
 """
@@ -113,7 +114,7 @@ def legacy_media_served() -> bool:
 
     Off when ``ADPILOT_SERVE_LEGACY_MEDIA`` is ``0``, and off automatically once the
     legacy media migration (``adpilot/media_migrate.py``) has completed with no
-    legacy reference remaining. Otherwise on (the default ``1``), so media saved
+    legacy reference remaining and no collection cut off at the row cap. Otherwise on (the default ``1``), so media saved
     before ownership existed keeps loading until it has been migrated."""
     if os.environ.get("ADPILOT_SERVE_LEGACY_MEDIA", "1").strip().lower() in ("0", "false", "no", "off"):
         return False
@@ -123,7 +124,8 @@ def legacy_media_served() -> bool:
         st = media_migrate.status(cached=True) or {}
     except Exception:
         return True          # status unreadable: keep the configured behaviour
-    return not (st.get("complete") and int(st.get("remaining") or 0) == 0)
+    # off only after a complete run left nothing AND read every row (no truncated scan)
+    return not media_migrate.safe_to_stop_serving(st)
 
 
 def can_access(media_id: str, account_id: Optional[str], *, platform_admin: bool = False) -> bool:

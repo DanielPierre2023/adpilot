@@ -148,7 +148,7 @@ Do these once, in this order, before opening sign-ups. Each step names where it 
     Content-Security-Policy violation (every page enforces a nonce policy without
     `'unsafe-inline'` for scripts).
 14. **Legacy media** — run the migration below until `/ops/readyz` shows
-    `"legacy_media": {"remaining": 0, ...}`.
+    `"legacy_media": {"remaining": 0, "truncated": 0, ...}`.
 
 ## Legacy media migration
 
@@ -159,9 +159,13 @@ campaigns, ad sets, brands and stored records for media references
 (`/gallery/<id>`, `/video/file/<id>`, `/m/<kind>/<id>`, `image_id`-style fields) and
 makes each referring tenant the owner of the legacy ids it refers to. The stored
 references stay as they are and are then served through the owner check; publishing
-keeps minting signed, expiring `/m/` URLs when a post goes out. An id referred to by
-two or more tenants is a **conflict** and stays unowned until you assign it; an id
-whose bytes are gone is **missing** and is dropped.
+keeps minting signed, expiring `/m/` URLs when a post goes out. Only a reference in
+data the server wrote itself (generated ad sets and campaigns, the media index) is
+proof enough: an id one tenant refers to only from records users write (posts,
+brands, creative docs, ...) is **unverified**, because while legacy media is served
+anyone signed in could paste another tenant's id there. An id referred to by two or
+more tenants is a **conflict**. Both stay unowned until you decide; an id whose bytes
+are gone is **missing** and is dropped.
 
 It is idempotent (owned ids are skipped; a second run claims nothing) and resumable
 (the tenants already scanned are recorded; an interrupted run continues after the
@@ -191,18 +195,26 @@ last one).
    2 = conflicts left, 3 = scan not finished).
 3. **Check** `GET /ops/readyz` (cron secret): `legacy_media.remaining` is the number of
    legacy references left, `serving` whether unowned media is still served.
-4. **Conflicts** — `python scripts/migrate_legacy_media.py --conflicts` lists them;
-   decide the owner and run `--assign <media_id>=<account_id>` for each. The remaining
-   count drops as you go.
-5. **Done** — once a complete run reports `remaining: 0` the server stops serving
-   unowned media by itself (within a minute; the status is cached per process), even
-   with the flag unset. You can then also set `ADPILOT_SERVE_LEGACY_MEDIA=0` (Worker
+4. **Conflicts and unverified ids** — `python scripts/migrate_legacy_media.py
+   --conflicts` lists them with a `reason` (`shared` or `unverified`); decide the
+   owner and run `--assign <media_id>=<account_id>` for each. Once you have reviewed
+   the unverified ones, `--accept-unverified` (or `"accept_unverified": true` in the
+   POST body) gives each to the one tenant that refers to it. The remaining count
+   drops as you go.
+5. **Done** — once a complete run reports `remaining: 0` **and** `truncated: 0` the
+   server stops serving unowned media by itself (within a minute; the status is cached
+   per process), even with the flag unset. `truncated` counts (tenant, collection)
+   pairs whose rows filled the store's 1000-row page, so older rows were not read:
+   while it is above 0 legacy media stays served, and turning it off is your call
+   (`ADPILOT_SERVE_LEGACY_MEDIA=0`) after checking those tenants. You can then also set `ADPILOT_SERVE_LEGACY_MEDIA=0` (Worker
    variable, redeploy) to make it explicit. `ADPILOT_SERVE_LEGACY_MEDIA=0` stops legacy
    serving at any time, before or without the migration.
 
 Re-running after completion is safe; it rescans every tenant and only claims ids that
 have no owner yet. To force a fresh scan of an interrupted run, pass `"restart": true`.
-Known limit: each record collection is read newest-first up to 1000 rows per tenant.
+Known limit: each record collection is read newest-first up to 1000 rows per tenant
+(reported as `truncated`, see step 5), and only the collections listed in
+`media_migrate.REF_COLLECTIONS` are read.
 
 ## Scheduler (cron)
 

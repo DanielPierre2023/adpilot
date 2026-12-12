@@ -140,8 +140,9 @@ Collections in use:
   (or a platform admin). Every other caller gets 404.
 - Legacy media without an owner stays readable to signed-in users until the legacy
   media migration (`adpilot/media_migrate.py`, `scripts/migrate_legacy_media.py`)
-  has bound every referenced id to its tenant and reports 0 remaining, or
-  `ADPILOT_SERVE_LEGACY_MEDIA=0`. `/ops/readyz` reports the count (`legacy_media`).
+  has bound every referenced id to its tenant and reports 0 remaining from a scan
+  that read every row (0 truncated), or `ADPILOT_SERVE_LEGACY_MEDIA=0`. Ids referred to
+  only from user-written records wait for the operator (`unverified`). `/ops/readyz` reports the count (`legacy_media`).
 - An owner-index read failure denies access (it is never treated as legacy media).
 - For networks that download media themselves:
   - `media_urls.sign(media_id, kind, ttl)` returns `/m/{kind}/{id}?exp=&sig=`, valid

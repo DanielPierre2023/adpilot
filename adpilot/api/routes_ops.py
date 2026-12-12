@@ -400,8 +400,10 @@ def readyz_detail(request: Request, _u=Depends(optional_user)):
 @router.post("/ops/legacy-media/migrate")
 def legacy_media_migrate(request: Request, body: Optional[dict] = Body(None), _u=Depends(optional_user)):
     """Run (or resume) one bounded batch of the legacy media migration (cron secret).
-    Body: ``{"dry_run": bool, "max_tenants": int (1-500, default 100), "restart": bool}``.
-    Call again until ``complete`` is true; see deploy/cloudflare/README.md."""
+    Body: ``{"dry_run": bool, "max_tenants": int (1-500, default 100), "restart": bool,
+    "accept_unverified": bool}`` (the last: an operator decision after reviewing the
+    unverified ids, see :func:`media_migrate.run`). Call again until ``complete`` is
+    true; see deploy/cloudflare/README.md."""
     _cron_ok(request)
     b = body or {}
     try:
@@ -409,6 +411,7 @@ def legacy_media_migrate(request: Request, body: Optional[dict] = Body(None), _u
     except (TypeError, ValueError):
         raise HTTPException(400, "max_tenants must be a number")
     try:
-        return _media_migrate.run(dry_run=bool(b.get("dry_run")), max_tenants=n, restart=bool(b.get("restart")))
+        return _media_migrate.run(dry_run=bool(b.get("dry_run")), max_tenants=n, restart=bool(b.get("restart")),
+                                  accept_unverified=b.get("accept_unverified") is True)
     except RuntimeError as e:
         raise HTTPException(503, str(e))

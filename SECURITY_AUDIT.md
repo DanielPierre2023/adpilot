@@ -154,10 +154,14 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
 1. **Legacy unowned media** — fixed (2026-12-12): `adpilot/media_migrate.py` (run with
    `scripts/migrate_legacy_media.py` or `POST /ops/legacy-media/migrate`, cron secret) binds every
    legacy media id a tenant's stored data refers to, to that tenant; idempotent and resumable;
-   ids referred to by several tenants are listed as conflicts for the operator. `/ops/readyz`
-   reports `legacy_media.remaining`. `gallery.legacy_media_served()` stops serving unowned media
-   once a complete run reports 0 remaining, or when `ADPILOT_SERVE_LEGACY_MEDIA=0`; until then
-   the default `1` keeps old media loading. Also fixed on the way: a failed owner-index read made
+   ids referred to by several tenants are listed as conflicts for the operator, and so are ids
+   one tenant refers to only from user-written records (posts, brands, creative docs: anyone
+   signed in could paste a legacy id there), which are `unverified` until the operator accepts
+   them; only data the server wrote (generated ad sets and campaigns, the media index) is proof
+   of ownership. `/ops/readyz` reports `legacy_media.remaining` and `truncated` (collections cut
+   off at the 1000-row page). `gallery.legacy_media_served()` stops serving unowned media once a
+   complete run reports 0 remaining and 0 truncated, or when `ADPILOT_SERVE_LEGACY_MEDIA=0`;
+   until then the default `1` keeps old media loading. Also fixed on the way: a failed owner-index read made
    `owner_of()` return None, so `can_access` treated owned media as legacy; it now fails closed
    (`tests/test_legacy_media_migration.py`). Stored references are not rewritten into signed
    URLs, because those expire after at most 7 days; signed URLs are still minted at publish time.
@@ -200,7 +204,7 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
 - Social and ad platforms: app credentials per network and the platform app reviews (Meta publishing
   and ads permissions, LinkedIn, TikTok, X, Pinterest, Google/YouTube, Threads).
 - Run the legacy media migration (`deploy/cloudflare/README.md`) until `/ops/readyz` shows
-  `legacy_media.remaining: 0`; resolve any conflicts it lists.
+  `legacy_media.remaining: 0` and `truncated: 0`; resolve the conflicts and unverified ids it lists.
 
 ## Second pass — external methodology (2026‑12‑09)
 
