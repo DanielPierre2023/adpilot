@@ -6,6 +6,11 @@
   status_url, credits_reserved, quality}``; poll ``GET /jobs/{job_id}``.
   ``quality``: ``motion`` (labelled motion graphic: brand stills + text, no AI
   footage, 2 credits per 15 s) | ``draft`` | ``standard`` | ``premium`` | ``4k``.
+* ``POST /videos/animate``        — "Animate a creative": one 5-10 s image-to-video shot
+  from an own gallery picture (a generated creative, an upload), as a one-scene
+  :class:`VideoDoc` without end card or sound; reserved and billed like any video
+  (one 15 s block at the chosen quality, own fal key when the plan allows it). **202**
+  ``{video_doc_id, job_id, render_id, status_url, credits_reserved, quality, byo}``.
 * ``GET  /videos``                — the account's video documents with their latest render.
 * ``GET  /videos/{id}``           — document + latest render status.
 * ``PUT  /videos/{id}``           — save an edit (scene order, trims, text, captions, music,
@@ -27,7 +32,7 @@ from typing import Literal, Optional
 
 from fastapi import Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from .. import creative_doc as cd
 from .deps import (check_brand_access, current_account_id, current_user, new_router, require_active_account, require_perm,
@@ -39,6 +44,18 @@ router = new_router(tags=["video"])
 
 QUALITIES = ("motion", "draft", "standard", "premium", "4k")
 _ASPECTS = ("9:16", "1:1", "4:5", "16:9")
+
+
+class AnimateCreate(BaseModel):
+    """Animate a creative: a short motion clip from one of the account's own pictures."""
+    brand: str = Field(min_length=1, max_length=80)
+    image_id: str = Field(min_length=8, max_length=128)
+    duration: int = Field(6, ge=5, le=10)
+    aspect: Literal["9:16", "1:1", "4:5", "16:9"] = "9:16"
+    quality: Literal["draft", "standard", "premium", "4k"] = "standard"
+    engine: Optional[str] = Field(None, max_length=16)       # v1..v5 (opaque) or "" = account default
+    headline: Optional[str] = Field(None, max_length=120)    # becomes the clip's title
+    prompt: Optional[str] = Field(None, max_length=1000)     # extra motion direction
 
 
 class VideoCreate(VideoRequest):
@@ -188,6 +205,73 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
                 shots_to_generate=out["shots_to_generate"],
                 mode="motion graphic" if req.quality == "motion" else "ai video")
     return JSONResponse(spec, status_code=202)
+
+
+_ANIMATE_PROMPT = ("Bring this finished advertising still to life with subtle, premium cinematic motion: "
+                   "a slow push-in or gentle parallax, soft light and shadow drift, a hint of natural movement "
+                   "in the scene. Keep the product, people, colours and composition exactly as in the picture. "
+                   "Do not add text, words, logos or new objects.")
+
+
+@router.post("/videos/animate", status_code=202)
+def video_animate(req: AnimateCreate, request: Request, _p=Depends(require_perm("campaigns.manage")),
+                  acct=Depends(require_active_account)):
+    """Animate a creative: one image-to-video scene from an own picture, no end card, no sound."""
+    from .. import clients as _clients
+    from .. import entitlements as ent
+    from .. import gallery
+    from ..config import load_brands
+    from ..providers import video_router as vr
+    from ..video import pipeline as pl
+    from .app import _account_rate_limit
+
+    _account_rate_limit(request, "video")
+    aid = acct["id"]
+    b = load_brands().get(req.brand)
+    if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
+        raise HTTPException(404, f"unknown brand '{req.brand}'")
+    plan_spec = ent.plan(ent.plan_of(aid))
+    if not plan_spec["video"]:
+        raise ent.http_error(ent.NotEntitled(
+            f"Video isn't available on the {plan_spec['name']} plan — upgrade to a paid plan to animate creatives."))
+    image_id = gallery.clean_id(req.image_id)
+    if not image_id or not pl._owned(image_id, aid):          # another account's picture is "unknown"
+        raise HTTPException(404, "unknown image")
+    engine = ""
+    if req.engine:
+        engine = vr.alias_of(req.engine)
+        if not engine:
+            raise HTTPException(400, "unknown video engine")
+    _precheck_balance(aid, acct, req.quality, bool(plan_spec["byo"]))
+    prompt = _ANIMATE_PROMPT + (f" Direction: {req.prompt.strip()}" if (req.prompt or "").strip() else "")
+    try:
+        primary = b.primary_color
+    except Exception:
+        primary = "#0f172a"
+    title = (req.headline or "").strip() or f"{b.name} · animated creative"
+    doc_id = "v" + _rand.token_hex(10)
+    try:
+        doc = cd.VideoDoc.model_validate({
+            "kind": "video", "id": doc_id, "brand": b.slug, "title": title[:120], "aspect": req.aspect,
+            "duration": float(req.duration), "quality": req.quality, "engine": engine, "outputs": [req.aspect],
+            "scenes": [{"sid": "s1", "duration": float(req.duration), "prompt": prompt[:4000], "text": "",
+                        "voiceover": "", "transition": "cut", "source": "generated", "asset_id": image_id,
+                        "color": primary}],
+            "captions": [], "audio": {"voiceover_text": "", "voice": "", "music_track": ""}, "end_card": None,
+            "language": getattr(b, "language", None) or "en"})
+    except ValidationError as e:
+        _log.warning("animate -> video document failed: %s", e)
+        raise HTTPException(400, "the picture could not be turned into a video")
+    saved = cd.save_doc(doc, aid)
+    try:
+        out = pl.start_render(saved, aid, initial=True)
+    except ent.EntitlementError as e:
+        raise ent.http_error(e) from None
+    return JSONResponse({"video_doc_id": doc_id, "doc_version": saved.get("version"), "job_id": out["job_id"],
+                         "render_id": out["render_id"], "status_url": f"/jobs/{out['job_id']}", "status": "queued",
+                         "credits_reserved": out["credits_reserved"], "quality": out["quality"], "byo": out["byo"],
+                         "shots_to_generate": out["shots_to_generate"], "mode": "animated creative"},
+                        status_code=202)
 
 
 # --------------------------------------------------------------------------- #

@@ -336,6 +336,59 @@ def test_catalog_compares_credits_with_the_accounts_own_fal_key(env):
 
 
 # --------------------------------------------------------------------------- #
+# Animate a creative
+# --------------------------------------------------------------------------- #
+def _png(w=64, h=96) -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), (20, 184, 166)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_animate_a_creative_is_one_image_to_video_scene_billed_as_video(env):
+    """"Animate" on a creative card: its saved picture becomes a 5-10 s image-to-video
+    clip — a one-scene VideoDoc with no end card or sound, reserved like any video
+    (one 15 s block at the quality), rendered by the same job, listed under Videos.
+    Another account's picture is unknown; durations outside 5-10 s are refused."""
+    from adpilot import gallery
+
+    e, aid, c = env["e"], env["aid"], env["cust"]
+    img_id, _ = gallery.save(_png(), account_id=aid)
+    other_id, _ = gallery.save(_png(), account_id=env["oid"])
+    before = e.available(aid)
+    assert c.post("/videos/animate", json={"brand": "demo", "image_id": other_id}).status_code == 404
+    assert c.post("/videos/animate", json={"brand": "demo", "image_id": img_id, "duration": 3}).status_code == 422
+    assert c.post("/videos/animate", json={"brand": "nope", "image_id": img_id}).status_code == 404
+    r = c.post("/videos/animate", json={"brand": "demo", "image_id": img_id, "duration": 6, "quality": "standard",
+                                        "aspect": "1:1", "headline": "Spring drop", "prompt": "slow push-in"})
+    assert r.status_code == 202, r.text
+    out = r.json()
+    assert out["credits_reserved"] == 55 and out["shots_to_generate"] == 1 and out["byo"] is False
+    assert out["mode"] == "animated creative" and "kling" not in r.text and "wavespeed" not in r.text
+    assert e.available(aid) == before - 55
+    doc = c.get(f"/videos/{out['video_doc_id']}").json()["doc"]
+    assert doc["title"] == "Spring drop" and doc["duration"] == 6 and doc["aspect"] == "1:1"
+    assert doc["end_card"] is None and doc["audio"]["voice"] == "" and doc["audio"]["music_track"] == ""
+    assert len(doc["scenes"]) == 1 and doc["scenes"][0]["asset_id"] == img_id
+    assert doc["scenes"][0]["source"] == "generated" and "slow push-in" in doc["scenes"][0]["prompt"]
+
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["credits_used"] == 55 and job["result"]["degraded_scenes"] == []
+    subs = env["fal"].submits()
+    assert len(subs) == 1 and subs[0][1].endswith("/image-to-video")          # the picture drives the shot
+    assert subs[0][2]["start_image_url"].startswith("data:image/") and subs[0][2]["duration"] == "6"
+    assert out["video_doc_id"] in {v["docId"] for v in c.get("/videos").json()["videos"]}
+    assert e.available(aid) == before - 55
+    # a viewer (no campaigns.manage) cannot animate; another account cannot see the clip
+    assert env["other"].get(f"/videos/{out['video_doc_id']}").status_code == 404
+
+
+# --------------------------------------------------------------------------- #
 # HTTP Range on /video/file
 # --------------------------------------------------------------------------- #
 def test_video_file_supports_ranges(env):

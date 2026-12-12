@@ -30,6 +30,7 @@
       'vx.conflict': 'This video changed elsewhere — reloaded the latest version.', 'vx.download': 'Download',
       'vx.motion': 'Motion graphic: brand stills and text, no AI footage — 2 credits per 15 s.',
       'vx.perBlock': '{n} credits / 15 s', 'vx.degraded': '{n} scene(s) used brand colour instead of AI footage (not billed).',
+      'vx.animate': 'Animate', 'vx.animate.noImage': 'This creative has no saved picture to animate yet.', 'vx.animate.started': 'Animating your creative — the clip is rendering under Videos.',
       'vx.cmp.title': 'What 15 s of video costs', 'vx.cmp.quality': 'Quality', 'vx.cmp.house': 'AdPilot engines', 'vx.cmp.own': 'Your fal.ai key', 'vx.cmp.credits': '{n} credits (≈ €{eur})', 'vx.cmp.usd': '≈ ${n} on your fal.ai bill', 'vx.cmp.na': 'not available',
       'vx.cmp.runsOwn': 'This video renders on your own fal.ai key — {n} own-key render credits left this period.', 'vx.cmp.runsOwnUnlimited': 'This video renders on your own fal.ai key.', 'vx.cmp.runsHouse': 'This video renders on AdPilot credits.', 'vx.cmp.note': 'Own-key prices are the vendors\' list prices for clean footage, billed by fal.ai to your account; AdPilot credits include direction, voice-over, music and mixing. Add or remove your fal.ai key under Settings.',
       'vx.vskip': 'Voice-over skipped: no voice engine is configured.', 'vx.drag': 'Drag scenes to reorder; tap to edit.',
@@ -58,6 +59,7 @@
       'vx.conflict': 'Videoclipul a fost modificat în altă parte — am reîncărcat ultima versiune.', 'vx.download': 'Descarcă',
       'vx.motion': 'Grafică animată: imagini și text de brand, fără filmare AI — 2 credite / 15 s.',
       'vx.perBlock': '{n} credite / 15 s', 'vx.degraded': '{n} scenă(e) au folosit culoarea brandului în loc de filmare AI (nefacturat).',
+      'vx.animate': 'Animează', 'vx.animate.noImage': 'Această reclamă nu are încă o imagine salvată de animat.', 'vx.animate.started': 'Reclama se animează — clipul se randează în Videoclipuri.',
       'vx.cmp.title': 'Cât costă 15 s de video', 'vx.cmp.quality': 'Calitate', 'vx.cmp.house': 'Motoarele AdPilot', 'vx.cmp.own': 'Cheia ta fal.ai', 'vx.cmp.credits': '{n} credite (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ pe factura ta fal.ai', 'vx.cmp.na': 'indisponibil',
       'vx.cmp.runsOwn': 'Acest video se randează pe cheia ta fal.ai — {n} credite de randare pe cheie proprie rămase în această perioadă.', 'vx.cmp.runsOwnUnlimited': 'Acest video se randează pe cheia ta fal.ai.', 'vx.cmp.runsHouse': 'Acest video se randează pe creditele AdPilot.', 'vx.cmp.note': 'Prețurile pe cheie proprie sunt prețurile de listă ale furnizorilor pentru filmare brută, facturate de fal.ai contului tău; creditele AdPilot includ regia, vocea, muzica și mixajul. Adaugă sau șterge cheia fal.ai din Setări.',
       'vx.vskip': 'Vocea a fost omisă: niciun motor de voce configurat.', 'vx.drag': 'Trage scenele pentru reordonare; atinge pentru editare.',
@@ -86,6 +88,7 @@
       'vx.conflict': 'Το βίντεο άλλαξε αλλού — φορτώθηκε η τελευταία έκδοση.', 'vx.download': 'Λήψη αρχείου',
       'vx.motion': 'Κινούμενα γραφικά: εικόνες και κείμενο της μάρκας, χωρίς λήψη AI — 2 μονάδες / 15 s.',
       'vx.perBlock': '{n} μονάδες / 15 s', 'vx.degraded': '{n} σκηνή(ές) χρησιμοποίησαν χρώμα μάρκας αντί για λήψη AI (χωρίς χρέωση).',
+      'vx.animate': 'Κίνηση', 'vx.animate.noImage': 'Αυτό το δημιουργικό δεν έχει ακόμη αποθηκευμένη εικόνα για κίνηση.', 'vx.animate.started': 'Το δημιουργικό αποκτά κίνηση — το κλιπ αποδίδεται στα Βίντεο.',
       'vx.cmp.title': 'Τι κοστίζουν 15 s βίντεο', 'vx.cmp.quality': 'Ποιότητα', 'vx.cmp.house': 'Μηχανές AdPilot', 'vx.cmp.own': 'Το κλειδί fal.ai σας', 'vx.cmp.credits': '{n} μονάδες (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ στον λογαριασμό fal.ai σας', 'vx.cmp.na': 'μη διαθέσιμο',
       'vx.cmp.runsOwn': 'Αυτό το βίντεο αποδίδεται στο δικό σας κλειδί fal.ai — απομένουν {n} μονάδες απόδοσης με δικό κλειδί αυτή την περίοδο.', 'vx.cmp.runsOwnUnlimited': 'Αυτό το βίντεο αποδίδεται στο δικό σας κλειδί fal.ai.', 'vx.cmp.runsHouse': 'Αυτό το βίντεο αποδίδεται με μονάδες AdPilot.', 'vx.cmp.note': 'Οι τιμές με δικό κλειδί είναι οι τιμές καταλόγου των προμηθευτών για καθαρό υλικό, που χρεώνει το fal.ai στον λογαριασμό σας· οι μονάδες AdPilot περιλαμβάνουν σκηνοθεσία, εκφώνηση, μουσική και μίξη. Προσθέστε ή αφαιρέστε το κλειδί fal.ai στις Ρυθμίσεις.',
       'vx.vskip': 'Η αφήγηση παραλείφθηκε: δεν έχει ρυθμιστεί μηχανή φωνής.', 'vx.drag': 'Σύρετε τις σκηνές για αναδιάταξη· πατήστε για επεξεργασία.',
@@ -114,6 +117,7 @@
       'vx.conflict': 'Cette vidéo a changé ailleurs — dernière version rechargée.', 'vx.download': 'Télécharger',
       'vx.motion': 'Motion design : images et texte de marque, sans plans IA — 2 crédits / 15 s.',
       'vx.perBlock': '{n} crédits / 15 s', 'vx.degraded': '{n} scène(s) en couleur de marque au lieu d’un plan IA (non facturé).',
+      'vx.animate': 'Animer', 'vx.animate.noImage': 'Cette création n’a pas encore d’image enregistrée à animer.', 'vx.animate.started': 'Votre création s’anime — le clip est en cours de rendu dans Vidéos.',
       'vx.cmp.title': 'Ce que coûtent 15 s de vidéo', 'vx.cmp.quality': 'Qualité', 'vx.cmp.house': 'Moteurs AdPilot', 'vx.cmp.own': 'Votre clé fal.ai', 'vx.cmp.credits': '{n} crédits (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ sur votre facture fal.ai', 'vx.cmp.na': 'indisponible',
       'vx.cmp.runsOwn': 'Cette vidéo est rendue sur votre propre clé fal.ai — {n} crédits de rendu sur clé personnelle restants cette période.', 'vx.cmp.runsOwnUnlimited': 'Cette vidéo est rendue sur votre propre clé fal.ai.', 'vx.cmp.runsHouse': 'Cette vidéo est rendue avec des crédits AdPilot.', 'vx.cmp.note': 'Les prix sur clé personnelle sont les tarifs publics des fournisseurs pour des plans bruts, facturés par fal.ai à votre compte ; les crédits AdPilot incluent la direction, la voix off, la musique et le mixage. Ajoutez ou retirez votre clé fal.ai dans Réglages.',
       'vx.vskip': 'Voix off ignorée : aucun moteur de voix configuré.', 'vx.drag': 'Glissez les scènes pour les réordonner ; touchez pour modifier.',
@@ -142,6 +146,7 @@
       'vx.conflict': 'Dieses Video wurde anderswo geändert — neueste Version geladen.', 'vx.download': 'Herunterladen',
       'vx.motion': 'Motion Graphic: Markenbilder und Text, kein KI-Footage — 2 Credits / 15 s.',
       'vx.perBlock': '{n} Credits / 15 s', 'vx.degraded': '{n} Szene(n) mit Markenfarbe statt KI-Footage (nicht berechnet).',
+      'vx.animate': 'Animieren', 'vx.animate.noImage': 'Dieses Creative hat noch kein gespeichertes Bild zum Animieren.', 'vx.animate.started': 'Ihr Creative wird animiert — der Clip rendert unter Videos.',
       'vx.cmp.title': 'Was 15 s Video kosten', 'vx.cmp.quality': 'Qualität', 'vx.cmp.house': 'AdPilot-Engines', 'vx.cmp.own': 'Ihr fal.ai-Schlüssel', 'vx.cmp.credits': '{n} Credits (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ auf Ihrer fal.ai-Rechnung', 'vx.cmp.na': 'nicht verfügbar',
       'vx.cmp.runsOwn': 'Dieses Video wird über Ihren eigenen fal.ai-Schlüssel gerendert — {n} Render-Credits auf eigenem Schlüssel in diesem Zeitraum übrig.', 'vx.cmp.runsOwnUnlimited': 'Dieses Video wird über Ihren eigenen fal.ai-Schlüssel gerendert.', 'vx.cmp.runsHouse': 'Dieses Video wird mit AdPilot-Credits gerendert.', 'vx.cmp.note': 'Preise auf eigenem Schlüssel sind die Listenpreise der Anbieter für reines Footage, von fal.ai Ihrem Konto berechnet; AdPilot-Credits enthalten Regie, Sprecherstimme, Musik und Mischung. Fügen Sie Ihren fal.ai-Schlüssel unter Einstellungen hinzu oder entfernen Sie ihn.',
       'vx.vskip': 'Sprecher übersprungen: keine Sprach-Engine konfiguriert.', 'vx.drag': 'Szenen zum Umordnen ziehen; antippen zum Bearbeiten.',
@@ -704,6 +709,36 @@
   }
 
   AP.registerView({ id: 'video', label: 'vx.nav', icon: 'video', order: 30, render: render });
+
+  // ---- "Animate" on every creative card: a 6 s image-to-video clip of its picture ----
+  function openVideoView(docId) {
+    S.mode = 'edit'; S.doc = { id: docId }; S.cat = null;
+    var nav = document.querySelector('.nav a[data-view="ext-video"]'); if (nav) nav.click();
+  }
+  async function animateCreative(v, ctx) {
+    var x = ((v || {}).ad_copy || {}).extra || {};
+    var imageId = String(x.image_id || '');
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(imageId)) { AP.toast(T('vx.animate.noImage'), true); return; }
+    var brand = (ctx && ctx.brand && ctx.brand.slug) || v.brand || '';
+    var quality = 'standard';
+    try {
+      var cat = await catalog();
+      var ok = (cat.qualities || []).filter(function (q) { return q.available && q.id !== 'motion'; }).map(function (q) { return q.id; });
+      if (ok.length && ok.indexOf(quality) < 0) quality = ok[0];
+    } catch (e) { /* the server decides */ }
+    var plat = String(v.platform || '');
+    var body = { brand: brand, image_id: imageId, duration: 6, quality: quality,
+      aspect: plat === 'linkedin' || plat === 'google' ? '1:1' : '9:16',
+      headline: String(((v || {}).ad_copy || {}).headline || '').slice(0, 120) || null };
+    try {
+      var r = await AP.api('/videos/animate', { method: 'POST', body: body });
+      AP.toast(T('vx.animate.started'));
+      openVideoView(r.video_doc_id);
+    } catch (e) { /* toasted */ }
+  }
+  if (typeof AP.registerCardAction === 'function') {
+    AP.registerCardAction({ id: 'animate', label: 'vx.animate', order: 30, onClick: animateCreative });
+  }
 
   // ---- the studio's "Video spot" modal: progress + open in editor ----
   function hookModal() {
