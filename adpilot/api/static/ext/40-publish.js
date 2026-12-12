@@ -725,6 +725,11 @@
       left.appendChild(result);
     }
 
+    // the server's final caption for a destination (website link line, AI label), once checked
+    function plannedCaption(id) {
+      var p = st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0];
+      return p && typeof p.caption === 'string' ? p.caption : '';
+    }
     function issuesFor(id) {
       var p = st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0];
       return p ? p.issues || [] : [];
@@ -735,7 +740,7 @@
       var m = (ctx.media || [])[0];
       st.dests.forEach(function (d) {
         if (!st.picked[d.id]) return;
-        var cap = captionFor(d.platform);
+        var cap = plannedCaption(d.id) || captionFor(d.platform);
         var limit = d.platform === 'instagram' ? 125 : 480;
         var chars = Array.from(cap);
         var cp = h('div', { cls: 'cp' }, [chars.slice(0, limit).join('')]);

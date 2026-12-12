@@ -39,6 +39,14 @@ def env(monkeypatch, tmp_path):
     return c, fake
 
 
+def _L(caption: str) -> str:
+    """A media post's caption as it goes out: the brand site on a "find out more" line
+    (adpilot/publish/link_line.py), since a photo or video post can carry no link card."""
+    from adpilot.publish import link_line
+
+    return link_line.apply(caption, "https://demo.example", "en")
+
+
 def _png(w=1080, h=1350) -> bytes:
     from PIL import Image
 
@@ -100,7 +108,7 @@ def test_facebook_photo_post_reads_permalink(env):
     assert post["permalink"] == "https://www.facebook.com/111/posts/9"
     sent = fake.sent("POST", "111/photos")[0]
     assert sent["url"].startswith(ORIGIN + "/m/image/") and "sig=" in sent["url"]
-    assert sent["caption"] == "Hi" and sent["access_token"] == "PT-111"
+    assert sent["caption"] == _L("Hi") and sent["access_token"] == "PT-111"   # the brand site, behind a CTA
     assert "published" not in sent and "scheduled_publish_time" not in sent
     # the signed URL really serves the bytes, with no session
     path = sent["url"][len(ORIGIN):]
@@ -125,7 +133,7 @@ def test_facebook_multi_photo_uses_attached_media(env):
     assert [p["published"] for p in photos] == ["false", "false"] and "temporary" not in photos[0]
     feed = fake.sent("POST", "111/feed")[0]
     assert json.loads(feed["attached_media[0]"]) == {"media_fbid": "a"}
-    assert json.loads(feed["attached_media[1]"]) == {"media_fbid": "b"} and feed["message"] == "Two"
+    assert json.loads(feed["attached_media[1]"]) == {"media_fbid": "b"} and feed["message"] == _L("Two")
 
 
 def test_facebook_video_and_link_posts(env):
@@ -141,7 +149,7 @@ def test_facebook_video_and_link_posts(env):
     post = r.json()["posts"][0]
     assert post["status"] == "posted" and post["permalink"] == "https://www.facebook.com/demo/videos/v1/"
     sent = fake.sent("POST", "111/videos")[0]
-    assert sent["file_url"].startswith(ORIGIN + "/m/video/") and sent["description"] == "Watch"
+    assert sent["file_url"].startswith(ORIGIN + "/m/video/") and sent["description"] == _L("Watch")
     assert post["media"][0]["duration"] == 20.0
     fake.on("POST", "111/feed", {"id": "111_7"})
     fake.on("GET", "111_7", {"permalink_url": "https://www.facebook.com/111/posts/7"})
@@ -241,7 +249,7 @@ def test_instagram_feed_image_is_jpeg_container_then_publish(env):
     assert post["status"] == "posted" and post["remote_id"] == "M1"
     assert post["permalink"] == "https://www.instagram.com/p/M1/"
     created = fake.sent("POST", "1784/media")[0]
-    assert created["image_url"].startswith(ORIGIN + "/m/jpeg/") and created["caption"] == "Hello #ig"
+    assert created["image_url"].startswith(ORIGIN + "/m/jpeg/") and created["caption"] == _L("Hello #ig")
     assert created["alt_text"] == "a teal square" and "media_type" not in created
     assert fake.sent("POST", "1784/media_publish")[0]["creation_id"] == "C1"
     assert fake.paths("GET")[0] == "1784/content_publishing_limit"
@@ -264,7 +272,7 @@ def test_instagram_carousel_reel_and_story(env):
     assert r.json()["posts"][0]["status"] == "posted"
     kids, parent = fake.sent("POST", "1784/media")[:2], fake.sent("POST", "1784/media")[2]
     assert all(k["is_carousel_item"] == "true" and "caption" not in k for k in kids)
-    assert parent["media_type"] == "CAROUSEL" and parent["children"] == "K1,K2" and parent["caption"] == "Swipe"
+    assert parent["media_type"] == "CAROUSEL" and parent["children"] == "K1,K2" and parent["caption"] == _L("Swipe")
 
     fake.calls.clear()
     fake.on("POST", "1784/media", {"id": "R1"})
