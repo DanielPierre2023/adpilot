@@ -713,6 +713,123 @@ def refund_publish(account_id: Optional[str], taken: dict, *, ref: str = "") -> 
 
 
 # --------------------------------------------------------------------------- #
+# Publish holds: posts reserve their publish when they are scheduled
+# --------------------------------------------------------------------------- #
+# A queued (or held-for-approval) post holds one publish until it goes live, is
+# cancelled or fails for good. Holds are an atomic counter per billing window
+# (``publish_holds``/<window key>, field ``held``): reserving N is ONE ``add_counter``
+# of +N, then the new total is compared with the window's room; a reservation that
+# went over gives its N back and is refused. Two concurrent requests therefore can
+# never both take the same free room (the later increment sees the earlier one).
+# A post records its hold as ``pub_hold = {"w": <window key>, "id": <token>}``;
+# releasing it is idempotent (a claim counter per post and token), so two cancels
+# racing each other give the publish back once.
+HOLDS = "publish_holds"
+HOLD_CLAIMS = "publish_hold_claims"
+
+
+def _epoch_key(dt: Optional[datetime]) -> str:
+    return "w" + str(int(dt.timestamp())) if dt else "w0"
+
+
+def publish_window(account_id: Optional[str], when=None) -> dict:
+    """The billing window a post going live at ``when`` (None = now) counts against:
+    ``{"key", "start", "end", "current"}``."""
+    aid = _norm(account_id)
+    per = _ensure(aid)
+    start = _parse_iso(per.get("periodStart"))
+    end = _parse_iso(per.get("periodEnd"))
+    return {"key": _epoch_key(start), "start": start, "end": end, "current": True}
+
+
+def _window_cap(aid: str, w: dict, p: dict) -> int:
+    c = _counters(aid)
+    return int(c.get("publishesIncludedRemaining", 0)) + int(c.get("publishesPurchasedRemaining", 0))
+
+
+def publish_held(account_id: Optional[str], window_key: str) -> int:
+    """Publishes held by queued posts in a billing window."""
+    try:
+        return max(0, int((_store().get_counters(HOLDS, window_key, _norm(account_id)) or {}).get("held", 0)))
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+
+
+def hold_publishes(account_id: Optional[str], n: int, *, when=None, partial: bool = False) -> dict:
+    """Reserve ``n`` publishes for posts going live at ``when`` in ONE atomic step.
+
+    Returns ``{"window": key | None, "n": granted}`` (``window`` is None on unlimited
+    plans: nothing is held). All or nothing unless ``partial``, which grants what the
+    window still covers (at least one). Raises QuotaExceeded / StoreUnavailable."""
+    aid = _norm(account_id)
+    n = max(0, int(n))
+    p = plan(plan_of(aid))
+    if n == 0 or p["publishes"] < 0:
+        return {"window": None, "n": n}
+    w = publish_window(aid, when)
+    s = _store()
+    try:
+        total = int(s.add_counter(HOLDS, w["key"], "held", n, aid))
+        cap = _window_cap(aid, w, p)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    over = total - cap
+    if over <= 0:
+        return {"window": w["key"], "n": n}
+    give = n if not partial else min(n, over)
+    try:
+        s.add_counter(HOLDS, w["key"], "held", -give, aid)
+    except Exception as e:                       # the hold stays: less room, never more
+        _log.error("publish hold give-back failed for %s: %s", aid, type(e).__name__)
+    granted = n - give
+    if granted > 0:
+        return {"window": w["key"], "n": granted}
+    before = max(0, total - n)
+    if w.get("current"):
+        left = cap
+        if before:
+            raise QuotaExceeded(f"Your plan's publishing limit is reached ({left} left, {before} "
+                                f"already scheduled; this needs {n}). Add publishes, upgrade, or cancel "
+                                "scheduled posts.")
+        raise QuotaExceeded(f"Your plan's publishing limit is reached ({left} left). "
+                            "Add publishes or upgrade to post more.")
+    raise QuotaExceeded(f"Your plan's publishing limit for that period is reached ({cap} per period, "
+                        f"{before} already scheduled; this needs {n}). Pick another date, upgrade, or "
+                        "cancel scheduled posts.")
+
+
+def new_hold(window_key: Optional[str]) -> Optional[dict]:
+    """One post's share of a :func:`hold_publishes` grant (None when nothing is held)."""
+    return {"w": window_key, "id": secrets.token_hex(6)} if window_key else None
+
+
+def give_back_holds(account_id: Optional[str], window_key: Optional[str], n: int) -> None:
+    """Return granted publishes that no post took (e.g. the post already existed)."""
+    if not window_key or n <= 0:
+        return
+    try:
+        _store().add_counter(HOLDS, window_key, "held", -int(n), _norm(account_id))
+    except Exception as e:
+        _log.error("publish hold give-back failed for %s: %s", account_id, type(e).__name__)
+
+
+def release_hold(account_id: Optional[str], post_id: str, hold: Optional[dict]) -> bool:
+    """Give back one post's hold, once (idempotent per post and hold token)."""
+    if not isinstance(hold, dict) or not hold.get("w") or not hold.get("id"):
+        return False
+    aid = _norm(account_id)
+    s = _store()
+    try:
+        if int(s.add_counter(HOLD_CLAIMS, str(post_id), "h" + str(hold["id"]), 1, aid)) != 1:
+            return False
+        s.add_counter(HOLDS, str(hold["w"]), "held", -1, aid)
+    except Exception as e:                       # kept held: less room, never more
+        _log.error("publish hold release failed for %s: %s", post_id, type(e).__name__)
+        return False
+    return True
+
+
+# --------------------------------------------------------------------------- #
 # Brand / seat limits
 # --------------------------------------------------------------------------- #
 def brand_limit(account_id: Optional[str], *, _plan: Optional[dict] = None, _c: Optional[dict] = None) -> int:

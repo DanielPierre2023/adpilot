@@ -221,7 +221,9 @@ code without one falls back to the English detail.
 **Other functions:**
 
 - `require_active`, `snapshot`, `available`, `uses_byo(account, provider)`
-- `check_publish(account, n, committed=)` / `publish_room` / `record_publish` / `refund_publish`
+- `hold_publishes(account, n, when=, partial=)` / `release_hold` / `give_back_holds` /
+  `publish_held` / `publish_window`; `record_publish` / `refund_publish` (the go-live
+  hard cap); `check_publish` / `publish_room` (read-only checks)
 - `brand_limit` / `seat_limit` / `check_brand_limit` / `check_seat_limit`
   (limits include add-ons)
 - `start_period(account_id, plan, period_end, period_start=None, ref=)`: the Stripe
@@ -244,11 +246,16 @@ BYO spend counts against neither.
 **Wired today:**
 
 - `/generate`, `/video` and `/autopilot/launch` use reserve, commit and release.
-- `POST /publish` (and a retry or re-queue of a failed post) reserves at scheduling
-  time: the remaining publishes minus the posts already queued or held for approval
-  (`scheduler.committed_publishes`) must cover every new post, scheduled or not. The
-  meter is drawn when a post goes live; cancelling, failing or deleting a queued post
-  releases its reservation.
+- `POST /publish`, `POST /publish/all` (and a retry or re-queue of a failed post)
+  reserve at scheduling time with `hold_publishes`: ONE atomic `add_counter` of +N on
+  `publish_holds/<window>` (field `held`), then the new total is compared with the
+  room (remaining publishes); a request that went over gives its N back and gets 402
+  (or, `partial`, keeps what fits). Two requests at the same moment can't both take
+  the same room. Each new post stores its share as `pub_hold = {w, id}`. The meter
+  itself is drawn when the post goes live (`record_publish`, the hard cap); the hold
+  is given back once (claim counter `publish_hold_claims/<post>`) when the post
+  leaves the queue for good — live, handed to Facebook, failed, cancelled or deleted
+  (`scheduler.save_post` / `delete_post`). A retrying post keeps its hold.
 - The scheduler records each publish against the post's own account and refunds
   rejected posts.
 - `POST /brands` enforces the brand limit.

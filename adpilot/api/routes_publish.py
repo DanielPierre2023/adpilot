@@ -309,26 +309,46 @@ def _hold_for_approval(aid: str, brand: str, posts: list[dict], user: Optional[d
     return _approvals.hold_posts(aid, brand, posts, actor=_approvals.actor_user(user))
 
 
-def _reserve_check(aid: str, connection_ids: list[str], idempotency_key: Optional[str] = None,
-                   n: Optional[int] = None) -> None:
-    """402 unless the plan's remaining publishes cover these new posts on top of the
-    posts already queued or held (which will draw from the same allowance when they
-    go live). Every post counts, scheduled or not: a free plan with 3 publishes can
-    never queue a 4th. Posts an idempotent retry would return unchanged are not new."""
+def _hold(aid: str, n: int, when: Optional[str] = None, *, partial: bool = False) -> dict:
+    """Reserve ``n`` publishes for new posts going live at ``when`` (None = now), in
+    one atomic step (``entitlements.hold_publishes``): 402 unless the plan's room
+    covers them on top of the posts already queued or held. Every post counts,
+    scheduled or not: a free plan with 3 publishes can never queue a 4th, and two
+    requests at the same moment can't both take the same room. ``partial`` grants
+    what is left (at least one). Returns ``{"window", "n"}``."""
     from .. import entitlements as _ent
 
-    if n is None:
-        n = 0
-        for cid in connection_ids:
-            if idempotency_key and _sched.get_post(_sched.post_id_for(aid, idempotency_key, cid), aid):
-                continue
-            n += 1
-    if n <= 0:
-        return
     try:
-        _ent.check_publish(aid, n, committed=_sched.committed_publishes(aid))
+        return _ent.hold_publishes(aid, n, when=when, partial=partial)
     except _ent.EntitlementError as e:
         raise _ent.http_error(e) from None
+
+
+class _Grant:
+    """Hand out a hold grant one post at a time; whatever no new post took (an
+    idempotent repeat returned an existing post, or queueing failed) goes back."""
+
+    def __init__(self, aid: str, grant: dict):
+        self.aid, self.window, self.left = aid, grant.get("window"), int(grant.get("n") or 0)
+
+    def take(self) -> Optional[dict]:
+        from .. import entitlements as _ent
+
+        if not self.window or self.left <= 0:
+            return None
+        self.left -= 1
+        return _ent.new_hold(self.window)
+
+    def settle(self, hold: Optional[dict], post: dict) -> None:
+        if hold and (post or {}).get("pub_hold") != hold:
+            self.left += 1                  # the post already existed with its own hold
+
+    def close(self) -> None:
+        from .. import entitlements as _ent
+
+        if self.left > 0:
+            _ent.give_back_holds(self.aid, self.window, self.left)
+            self.left = 0
 
 
 def _connector_for(post: dict):
@@ -363,21 +383,34 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
                                                       + _specs.errors(d["issues"])[0]["message"]
                                                       for d in blocking),
                                   "code": "invalid_post", "destinations": plan})
-    _reserve_check(aid, [d["connection"]["id"] for d in plan], req.idempotency_key)
+    # posts an idempotent repeat returns unchanged are not new and hold nothing more
+    fresh = [d for d in plan if not (req.idempotency_key and _sched.get_post(
+        _sched.post_id_for(aid, req.idempotency_key, d["connection"]["id"]), aid))]
+    grant = _Grant(aid, _hold(aid, len(fresh), sf))
     group = "g" + secrets.token_hex(8)
     posts = []
-    for d in plan:
-        c = d["connection"]
-        try:
-            posts.append(_sched.enqueue(
-                req.brand, d["network"], d["caption"], link=link, scheduled_for=sf,
-                media=[m.to_dict() for m in media], fmt=d["format"], connection_id=c["id"],
-                target=c.get("target"), target_name=c.get("name") or c.get("username"),
-                timezone_name=req.timezone, group_id=group, account_id=aid,
-                idempotency_key=req.idempotency_key, created_by=(user or {}).get("id"),
-                options=_options(req)))
-        except _sched.ScheduleError as e:
-            raise _bad(400, str(e), "bad_schedule")
+    try:
+        for d in plan:
+            c = d["connection"]
+            hold = grant.take()
+            try:
+                post = _sched.enqueue(
+                    req.brand, d["network"], d["caption"], link=link, scheduled_for=sf,
+                    media=[m.to_dict() for m in media], fmt=d["format"], connection_id=c["id"],
+                    target=c.get("target"), target_name=c.get("name") or c.get("username"),
+                    timezone_name=req.timezone, group_id=group, account_id=aid,
+                    idempotency_key=req.idempotency_key, created_by=(user or {}).get("id"),
+                    options=_options(req), pub_hold=hold)
+            except _sched.ScheduleError as e:
+                grant.left += 1 if hold else 0
+                raise _bad(400, str(e), "bad_schedule")
+            except Exception:
+                grant.left += 1 if hold else 0
+                raise
+            grant.settle(hold, post)
+            posts.append(post)
+    finally:
+        grant.close()
     _save_prefs(req.brand, aid, [d["connection"]["id"] for d in plan], req.timezone)
     held = _hold_for_approval(aid, req.brand, posts, user)
     if held is not None:                # agency: waits for the client's sign-off
@@ -510,15 +543,14 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
         return _sched.post_id_for(aid, f"{req.idempotency_key}-{pr['i']}", pr["cid"])
     fresh = [pr for pr in pairs if not (req.idempotency_key and _sched.get_post(_pid(pr), aid))]
     limited = 0
+    grant = _Grant(aid, {"window": None, "n": 0})
     if fresh:
-        committed = _sched.committed_publishes(aid)
-        try:
-            _ent.check_publish(aid, 1, committed=committed)       # 402 when nothing at all is left
-            room = _ent.publish_room(aid, committed=committed)
-        except _ent.EntitlementError as e:
-            raise _ent.http_error(e) from None
-        if room is not None and room < len(fresh):
-            # schedule what the plan still covers (every destination first), report the rest
+        # one atomic hold for the whole batch; a plan with less room gets what it
+        # still covers (every destination first) and the rest is reported (402 when
+        # nothing at all is left)
+        grant = _Grant(aid, _hold(aid, len(fresh), partial=True))
+        room = grant.left if grant.window else len(fresh)
+        if room < len(fresh):
             drop = {id(pr) for pr in fresh[room:]}
             limited = len(drop)
             pairs = [pr for pr in pairs if id(pr) not in drop]
@@ -531,18 +563,28 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
     times = _slots.plan([(cid, counts[cid]) for cid in order], _busy_times(aid, set(order)), tz)
     group = "g" + secrets.token_hex(8)
     posts = []
-    for pr in pairs:
-        when = times[pr["cid"]].pop(0)
-        c = pr["conn"]
-        try:
-            posts.append(_sched.enqueue(
-                req.brand, pr["net"], pr["caption"], link=pr["link"], scheduled_for=when.isoformat(),
-                media=pr["media"], fmt=pr["fmt"], connection_id=c["id"], target=c.get("target"),
-                target_name=c.get("name") or c.get("username"), timezone_name=tz, group_id=group,
-                account_id=aid, created_by=(user or {}).get("id"),
-                idempotency_key=f"{req.idempotency_key}-{pr['i']}" if req.idempotency_key else None))
-        except _sched.ScheduleError as e:
-            raise _bad(400, str(e), "bad_schedule")
+    try:
+        for pr in pairs:
+            when = times[pr["cid"]].pop(0)
+            c = pr["conn"]
+            hold = grant.take()
+            try:
+                post = _sched.enqueue(
+                    req.brand, pr["net"], pr["caption"], link=pr["link"], scheduled_for=when.isoformat(),
+                    media=pr["media"], fmt=pr["fmt"], connection_id=c["id"], target=c.get("target"),
+                    target_name=c.get("name") or c.get("username"), timezone_name=tz, group_id=group,
+                    account_id=aid, created_by=(user or {}).get("id"), pub_hold=hold,
+                    idempotency_key=f"{req.idempotency_key}-{pr['i']}" if req.idempotency_key else None)
+            except _sched.ScheduleError as e:
+                grant.left += 1 if hold else 0
+                raise _bad(400, str(e), "bad_schedule")
+            except Exception:
+                grant.left += 1 if hold else 0
+                raise
+            grant.settle(hold, post)
+            posts.append(post)
+    finally:
+        grant.close()
     # an idempotent repeat returns the first batch's posts (and its group)
     group = posts[0].get("group_id") or group if posts else group
     _save_prefs(req.brand, aid, order, tz)
@@ -732,9 +774,11 @@ def publish_patch(pid: str, body: PostPatch, _p=Depends(require_perm("campaigns.
         elif p.get("status") in ("failed", "needs_reconnect"):
             # moving a failed post to a new time puts it back in the queue (and its
             # publish is reserved again)
-            _reserve_check(aid, [], n=1)
+            from .. import entitlements as _ent
+
+            g = _hold(aid, 1, sf)
             changes.update(status="scheduled", attempts=0, error=None, error_kind=None,
-                           dead_letter=None, interrupted=None)
+                           dead_letter=None, interrupted=None, pub_hold=_ent.new_hold(g["window"]))
     if not changes:
         return _post_view(p)
     if p.get("ig_container") or p.get("ig_children"):
@@ -743,9 +787,16 @@ def publish_patch(pid: str, body: PostPatch, _p=Depends(require_perm("campaigns.
         if p.get("status") == "processing" and "status" not in changes:
             changes["status"] = "pending"
     if p.get("status") == "scheduled_remote":        # Facebook holds it: take it back first
-        _cancel_remote(p, aid)
+        from .. import entitlements as _ent
+
+        _cancel_remote(p, aid)                       # gives its publish back
         changes.update(status="scheduled", remote_id=None, permalink=None, native=False,
                        publish_taken=None, attempts=0)
+        try:                                         # back in the queue: it holds a publish again
+            g = _ent.hold_publishes(aid, 1, when=changes.get("scheduled_for") or p.get("scheduled_for"))
+            changes["pub_hold"] = _ent.new_hold(g["window"])
+        except _ent.EntitlementError as e:           # the go-live hard cap still applies
+            _log.warning("no publish hold for rescheduled post %s: %s", pid, e.code)
     out = _sched.save_post({**p, **changes})
     if out.get("status") == "scheduled" and _sched.is_due(out):
         try:
@@ -763,9 +814,15 @@ def publish_retry(pid: str, _p=Depends(require_perm("campaigns.manage")), user=D
         raise _bad(404, "unknown post", "unknown_post")
     if p.get("status") not in ("failed", "needs_reconnect", "retrying"):
         raise _bad(409, f"a {p.get('status')} post can't be retried", "not_retryable")
+    hold = None
     if p.get("status") not in _sched.COMMITTED:  # a retrying post already holds its reservation
-        _reserve_check(aid, [], n=1)        # it re-enters the queue: one more committed publish
-    p = _sched.reset_for_retry(p)
+        from .. import entitlements as _ent
+
+        sf = p.get("scheduled_for")
+        dt = _sched._parse(sf)
+        g = _hold(aid, 1, sf if dt is not None and dt > _sched._now() else None)
+        hold = _ent.new_hold(g["window"])   # it re-enters the queue: one more held publish
+    p = _sched.reset_for_retry(p, pub_hold=hold)
     if _sched.is_due(p):
         try:
             p = _sched.process_post(p, poll_budget_s=SYNC_POLL_S) or p

@@ -9,7 +9,7 @@ queued it. One post = one destination (a connection). Fields::
     scheduled_for (UTC ISO-8601, tz-aware),
     timezone (IANA, for display), status, attempts, max_attempts, next_attempt_at,
     claims, lease_until, native, native_failed, remote_id, permalink, error,
-    error_kind, result, created_at, posted_at, idempotency_key, publish_taken
+    error_kind, result, created_at, posted_at, idempotency_key, publish_taken, pub_hold
 
 Status machine::
 
@@ -38,10 +38,14 @@ Status machine::
   ahead is handed to Facebook at once (``published=false`` +
   ``scheduled_publish_time``) and becomes ``scheduled_remote``. If the handoff is
   refused the post falls back to publish-at-due. A time in the past is never sent.
-* **Quota.** Every attempt consumes one publish from the post's OWN account
+* **Quota.** A post is created holding one publish (``pub_hold``, reserved
+  atomically by ``entitlements.hold_publishes`` when it is scheduled). Every attempt
+  still consumes one publish from the post's OWN account
   (``entitlements.record_publish``, hard cap for every plan, BYO included); a
-  failed attempt gives it back. A natively scheduled post keeps its publish; it is
-  refunded if the post is cancelled before it goes live.
+  failed attempt gives it back. The hold is given back when the post leaves the
+  queue for good (live, handed to Facebook, failed, cancelled or deleted:
+  ``save_post`` / ``delete_post``), once. A natively scheduled post keeps its
+  publish; it is refunded if the post is cancelled before it goes live.
 * **Fairness.** ``process_due`` takes due posts round-robin per account, at most
   ``per_account`` each per run, and stops starting new posts after ``deadline``.
 
@@ -229,27 +233,50 @@ def get_post(pid: str, account_id: Optional[str] = None) -> Optional[dict]:
         return None
 
 
+def _release_hold(rec: dict) -> None:
+    from .. import entitlements as _ent
+
+    _ent.release_hold(_owner(rec), str(rec.get("id") or ""), rec.get("pub_hold"))
+
+
 def save_post(rec: dict) -> dict:
+    """Store a post. A post leaving the queue for good (live, handed to Facebook,
+    failed, cancelled) gives back the publish it held (``pub_hold``) in the same step."""
     rec = dict(rec)
     rec.setdefault("id", "p" + secrets.token_hex(10))
     rec.setdefault("created_at", _iso())
     if not rec.get("accountId"):
         rec["accountId"] = _scope()
+    hold = rec.get("pub_hold")
+    if hold and rec.get("status") not in HOLDING:
+        rec["pub_hold"] = None
     clean = {k: v for k, v in rec.items() if not k.startswith("_")}
-    return _store().put_record(COLLECTION, str(rec["id"]), clean, _owner(rec))
+    out = _store().put_record(COLLECTION, str(rec["id"]), clean, _owner(rec))
+    if hold and rec.get("status") not in HOLDING:
+        _release_hold({**rec, "pub_hold": hold})
+    return out
 
 
 def delete_post(pid: str, account_id: Optional[str] = None) -> bool:
+    """Delete a post; the publish it held is given back."""
+    acct = _scope(account_id)
     try:
-        return bool(_store().delete_record(COLLECTION, pid, _scope(account_id)))
+        rec = _store().get_record(COLLECTION, pid, acct)
+        ok = bool(_store().delete_record(COLLECTION, pid, acct))
     except Exception:
         return False
+    if ok and rec and rec.get("pub_hold"):
+        _release_hold(rec)
+    return ok
 
 
 # Posts that will draw a publish when they go live and have not drawn one yet. A
 # post in ``publishing`` has already drawn its publish (record_publish runs before
 # the network call) and a ``scheduled_remote`` one keeps it, so neither counts here.
 COMMITTED = QUEUED + (HELD,)
+# Statuses in which a post keeps its publish hold (``pub_hold``). ``publishing`` keeps
+# it too: a failed attempt that retries goes back to the queue still holding it.
+HOLDING = COMMITTED + ("publishing",)
 
 
 def committed_publishes(account_id: Optional[str] = None) -> int:
@@ -278,12 +305,17 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
             target: Optional[str] = None, target_name: Optional[str] = None,
             timezone_name: Optional[str] = None, group_id: Optional[str] = None,
             idempotency_key: Optional[str] = None, account_id: Optional[str] = None,
-            created_by: Optional[str] = None, options: Optional[dict] = None) -> dict:
+            created_by: Optional[str] = None, options: Optional[dict] = None,
+            pub_hold: Optional[dict] = None) -> dict:
     """Queue one post. ``scheduled_for`` must be timezone-aware (``ScheduleError``
     otherwise); ``None`` = publish now. With ``idempotency_key`` an existing post for
     the same key + destination is returned unchanged. ``options`` holds flat,
     network-specific settings (e.g. TikTok ``privacy_level``), already validated by
-    ``publishers.clean_options``; they reach the connector as ``PostPayload.extra``."""
+    ``publishers.clean_options``; they reach the connector as ``PostPayload.extra``.
+    ``pub_hold`` is the post's share of an ``entitlements.hold_publishes`` grant: it
+    is given back when the post leaves the queue without going live. A post returned
+    unchanged for an idempotent repeat keeps its own hold (the caller gives the new
+    one back)."""
     acct = _scope(account_id)
     sf = None
     if scheduled_for:
@@ -304,7 +336,7 @@ def enqueue(brand: str, platform: str, caption: str, *, link: Optional[str] = No
         "scheduled_for": sf, "timezone": timezone_name, "group_id": group_id,
         "status": "scheduled" if sf else "pending", "attempts": 0, "max_attempts": MAX_ATTEMPTS,
         "claims": 0, "next_attempt_at": 0, "created_by": created_by,
-        "idempotency_key": idempotency_key,
+        "idempotency_key": idempotency_key, "pub_hold": pub_hold,
     }
     if options:
         rec["options"] = dict(options)
@@ -537,10 +569,12 @@ def process_due(now: Optional[datetime] = None,
     return summary
 
 
-def reset_for_retry(rec: dict) -> dict:
-    """Put a failed / needs-reconnect post back in the queue (fresh attempts)."""
+def reset_for_retry(rec: dict, pub_hold: Optional[dict] = None) -> dict:
+    """Put a failed / needs-reconnect post back in the queue (fresh attempts).
+    ``pub_hold``: the publish reserved for it again (a retrying post keeps its own)."""
     dt = _parse(rec.get("scheduled_for"))
     future = dt is not None and dt > _now()
-    return save_post({**rec, "status": "scheduled" if future else "pending", "attempts": 0,
+    hold = pub_hold or rec.get("pub_hold")
+    return save_post({**rec, "status": "scheduled" if future else "pending", "attempts": 0, "pub_hold": hold,
                       "next_attempt_at": 0, "error": None, "error_kind": None, "dead_letter": None,
                       "interrupted": None, "native_failed": False if future else rec.get("native_failed")})
