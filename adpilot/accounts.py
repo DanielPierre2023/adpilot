@@ -513,6 +513,8 @@ def usage(aid: str) -> dict:
         "used_eur": billing.credits_to_eur(used, billed=True),          # retail value consumed
         "overage_eur": 0.0,
         "publishes": snap["publishes"], "byo": snap["byo"],
+        # own-key generations are counted in credit equivalents: what they would have cost
+        "byo_saved_eur": billing.credits_to_eur(int((snap["byo"] or {}).get("used") or 0), billed=True),
         "periodStart": snap["periodStart"], "periodEnd": snap["periodEnd"],
         "providers": {"image": provider_for(rec, "image"), "video": provider_for(rec, "video")},
         "keys_set": sorted(_keys(rec).keys()),
@@ -538,7 +540,7 @@ def public(rec: Optional[dict]) -> Optional[dict]:
         "credits": {"included": u["included"], "purchased": u["purchased"], "used": u["used"],
                     "unlimited": u["unlimited"], "remaining": u["remaining"],
                     "over_allowance": u["over_allowance"]},
-        "publishes": u["publishes"], "byo": u["byo"],
+        "publishes": u["publishes"], "byo": u["byo"], "byo_saved_eur": u["byo_saved_eur"],
         "periodStart": u["periodStart"], "periodEnd": u["periodEnd"],
         "used_eur": u["used_eur"], "overage_eur": u["overage_eur"],
     }

@@ -106,6 +106,24 @@ def test_byo_keys_are_limited_to_the_allowed_vendors(monkeypatch, tmp_path):
     assert "fal" not in c.delete("/account/keys/fal").json()["keys_set"]
 
 
+def test_account_reports_own_key_savings(monkeypatch, tmp_path):
+    """The Settings usage panel reads credits used / left, own-key generations (credit
+    equivalents) and their EUR value from GET /account."""
+    c = _client(monkeypatch, tmp_path)
+    a = c.get("/account").json()
+    assert set(a["credits"]) >= {"used", "remaining", "unlimited"} and set(a["byo"]) >= {"allowed", "used", "remaining"}
+    assert a["byo_saved_eur"] == 0.0 and "periodEnd" in a
+    from adpilot import billing
+    from adpilot import entitlements as ent
+    from adpilot.api.app import app  # noqa: F401  (store already configured by _client)
+
+    res = ent.reserve("default", "image", 3, byo=True, meta={"route": "test"}) if ent.plan(ent.plan_of("default"))["byo"] else None
+    if res is not None:
+        ent.commit(res, used_units=3, ref="test")
+        a = c.get("/account").json()
+        assert a["byo"]["used"] == 3 and a["byo_saved_eur"] == billing.credits_to_eur(3)
+
+
 def test_topup_requires_checkout(monkeypatch, tmp_path):
     c = _client(monkeypatch, tmp_path)
     r = c.post("/account/topup", json={"credits": 500})

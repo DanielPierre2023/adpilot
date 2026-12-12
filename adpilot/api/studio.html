@@ -240,6 +240,14 @@
   .logoprev img{max-width:100%;max-height:100%;object-fit:contain}
   /* settings bits */
   .engrow{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}
+  .usage{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .usage .ut{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+  .usage .ut .k{margin:0 0 6px}
+  .usage .ut .v{font-family:var(--fd);font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+  .usage .ut .s{font-size:12px;color:var(--muted);margin-top:4px}
+  .usage .ubar{height:6px;border-radius:99px;background:#EEF1F6;overflow:hidden;margin-top:8px}
+  .usage .ubar i{display:block;height:100%;background:var(--accent)}
+  .usage .ut.save .v{color:var(--accent)}
   .byrow{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
   .byrow .bl{flex:1 1 180px;font-size:13px;color:var(--muted)}
   .byrow .inp{max-width:220px}
@@ -596,6 +604,7 @@
           <h2 data-i18n="set.plan">Plan &amp; credits</h2>
           <p class="sub" data-i18n="set.planSub">Your plan includes credits for generation and a number of publishes. When credits run out, AdPilot keeps making copy and free branded graphics; you are never billed for overage.</p>
           <div id="acctUsage" class="sub"></div>
+          <div id="usagePanel" class="usage" aria-live="polite"></div>
           <div class="owner-only row" data-perm="tokens.add" style="margin-top:12px">
             <button type="button" class="btn pri" data-act="topup" data-i18n="btn.addCredits">Add credits</button>
             <span id="topupHint" class="sub"></span>
@@ -923,7 +932,7 @@ en:{
 'set.image':'Pictures','set.video':'Video','set.byoNote':'Your own keys still run within your plan’s limits: BYO is available on paid plans, and each plan caps how much BYO generation it allows per month.',
 'set.key.i1':'OpenAI API key · pictures','set.key.i2':'Gemini API key · pictures','set.key.fal':'fal.ai key · video renders on your fal.ai account','set.key.elevenlabs':'ElevenLabs API key · voice-over','set.yourKeys':'Your keys (used only for your account)','set.keySet':'set','set.keyReplace':'•••••• (paste to replace)','set.keyPaste':'Paste key',
 'set.keyFirst':'Paste a key first.','set.keySaved':'Key saved','set.keyRemoved':'Key removed','set.engineSaved':'Engine updated',
-'set.usage':'{plan} plan · {used} of {total} credits used · {left} left','set.usageUnlimited':'{plan} plan · {used} credits used · unlimited',
+'usage.credits':'Credits used','usage.left':'{left} of {total} left','usage.unlimited':'unlimited','usage.own':'Own-key generations','usage.ownOff':'Own keys are available on paid plans','usage.saved':'Saved with your own keys','usage.savedSub':'What those generations would have cost in credits','usage.publishes':'Publishes','usage.until':'This period runs until {date}.','set.usage':'{plan} plan · {used} of {total} credits used · {left} left','set.usageUnlimited':'{plan} plan · {used} credits used · unlimited',
 'set.biz':'Business details for platform apps','set.bizSub':'What Meta, TikTok and LinkedIn ask for to register and verify your brand: company name, address, contact, VAT and policy pages. AdPilot reads them from the brand’s website.',
 'btn.pullWebsite':'Pull from website','set.currentBrand':'Brand: {brand}','set.noBrand':'Pick or add a brand first.',
 'set.bizReading':'Reading {site}…','set.bizSaved':'Business details saved','set.bizNone':'No details yet for {brand}. Press “Pull from website”.',
@@ -1121,7 +1130,7 @@ ro:{
 'set.image':'Imagini','set.video':'Video','set.byoNote':'Cheile tale rulează tot în limitele planului: BYO e disponibil pe planurile plătite, iar fiecare plan limitează câtă generare BYO permite pe lună.',
 'set.key.i1':'Cheie API OpenAI · imagini','set.key.i2':'Cheie API Gemini · imagini','set.key.fal':'Cheie fal.ai · videoclipurile se randează pe contul tău fal.ai','set.key.elevenlabs':'Cheie API ElevenLabs · voce','set.yourKeys':'Cheile tale (folosite doar pentru contul tău)','set.keySet':'setată','set.keyReplace':'•••••• (lipește ca s-o înlocuiești)','set.keyPaste':'Lipește cheia',
 'set.keyFirst':'Lipește mai întâi o cheie.','set.keySaved':'Cheie salvată','set.keyRemoved':'Cheie eliminată','set.engineSaved':'Motor actualizat',
-'set.usage':'Plan {plan} · {used} din {total} credite folosite · {left} rămase','set.usageUnlimited':'Plan {plan} · {used} credite folosite · nelimitat',
+'usage.credits':'Credite folosite','usage.left':'{left} din {total} rămase','usage.unlimited':'nelimitat','usage.own':'Generări pe chei proprii','usage.ownOff':'Cheile proprii sunt disponibile pe planurile plătite','usage.saved':'Economisit cu cheile tale','usage.savedSub':'Cât ar fi costat aceste generări în credite','usage.publishes':'Publicări','usage.until':'Perioada curentă durează până la {date}.','set.usage':'Plan {plan} · {used} din {total} credite folosite · {left} rămase','set.usageUnlimited':'Plan {plan} · {used} credite folosite · nelimitat',
 'set.biz':'Detalii de firmă pentru aplicațiile platformelor','set.bizSub':'Ce cer Meta, TikTok și LinkedIn ca să-ți înregistreze și verifice brandul: numele firmei, adresa, contactul, CUI și paginile de politici. AdPilot le citește de pe site-ul brandului.',
 'btn.pullWebsite':'Preia de pe site','set.currentBrand':'Brand: {brand}','set.noBrand':'Alege sau adaugă mai întâi un brand.',
 'set.bizReading':'Citim {site}…','set.bizSaved':'Detaliile firmei au fost salvate','set.bizNone':'Încă nu avem detalii pentru {brand}. Apasă „Preia de pe site”.',
@@ -1317,7 +1326,7 @@ el:{
 'set.image':'Εικόνες','set.video':'Βίντεο','set.byoNote':'Τα κλειδιά σας λειτουργούν πάντα εντός των ορίων του προγράμματος: το BYO διατίθεται στα επί πληρωμή προγράμματα και κάθε πρόγραμμα ορίζει πόση δημιουργία BYO επιτρέπει τον μήνα.',
 'set.key.i1':'Κλειδί API OpenAI · εικόνες','set.key.i2':'Κλειδί API Gemini · εικόνες','set.key.fal':'Κλειδί fal.ai · τα βίντεο αποδίδονται στον λογαριασμό fal.ai σας','set.key.elevenlabs':'Κλειδί API ElevenLabs · εκφώνηση','set.yourKeys':'Τα κλειδιά σας (μόνο για τον λογαριασμό σας)','set.keySet':'ορίστηκε','set.keyReplace':'•••••• (επικολλήστε για αντικατάσταση)','set.keyPaste':'Επικόλληση κλειδιού',
 'set.keyFirst':'Επικολλήστε πρώτα ένα κλειδί.','set.keySaved':'Το κλειδί αποθηκεύτηκε','set.keyRemoved':'Το κλειδί αφαιρέθηκε','set.engineSaved':'Η μηχανή ενημερώθηκε',
-'set.usage':'Πρόγραμμα {plan} · {used} από {total} μονάδες σε χρήση · απομένουν {left}','set.usageUnlimited':'Πρόγραμμα {plan} · {used} μονάδες σε χρήση · απεριόριστο',
+'usage.credits':'Μονάδες που χρησιμοποιήθηκαν','usage.left':'{left} από {total} απομένουν','usage.unlimited':'απεριόριστο','usage.own':'Δημιουργίες με δικά σας κλειδιά','usage.ownOff':'Τα δικά σας κλειδιά διατίθενται στα πληρωμένα προγράμματα','usage.saved':'Εξοικονόμηση με τα κλειδιά σας','usage.savedSub':'Τι θα κόστιζαν αυτές οι δημιουργίες σε μονάδες','usage.publishes':'Δημοσιεύσεις','usage.until':'Η τρέχουσα περίοδος διαρκεί έως {date}.','set.usage':'Πρόγραμμα {plan} · {used} από {total} μονάδες σε χρήση · απομένουν {left}','set.usageUnlimited':'Πρόγραμμα {plan} · {used} μονάδες σε χρήση · απεριόριστο',
 'set.biz':'Στοιχεία επιχείρησης για τις εφαρμογές πλατφορμών','set.bizSub':'Όσα ζητούν Meta, TikTok και LinkedIn για να καταχωρίσουν και να επαληθεύσουν τη μάρκα: επωνυμία, διεύθυνση, επικοινωνία, ΑΦΜ και σελίδες πολιτικών. Το AdPilot τα διαβάζει από τον ιστότοπο της μάρκας.',
 'btn.pullWebsite':'Άντληση από τον ιστότοπο','set.currentBrand':'Μάρκα: {brand}','set.noBrand':'Επιλέξτε ή προσθέστε πρώτα μια μάρκα.',
 'set.bizReading':'Διαβάζουμε το {site}…','set.bizSaved':'Τα στοιχεία επιχείρησης αποθηκεύτηκαν','set.bizNone':'Δεν υπάρχουν ακόμη στοιχεία για τη μάρκα {brand}. Πατήστε «Άντληση από τον ιστότοπο».',
@@ -1513,7 +1522,7 @@ fr:{
 'set.image':'Images','set.video':'Vidéo','set.byoNote':'Vos clés restent toujours dans les limites de votre forfait : le BYO est réservé aux forfaits payants et chaque forfait fixe le volume BYO autorisé par mois.',
 'set.key.i1':'Clé API OpenAI · images','set.key.i2':'Clé API Gemini · images','set.key.fal':'Clé fal.ai · les vidéos sont rendues sur votre compte fal.ai','set.key.elevenlabs':'Clé API ElevenLabs · voix off','set.yourKeys':'Vos clés (pour votre compte uniquement)','set.keySet':'définie','set.keyReplace':'•••••• (collez pour remplacer)','set.keyPaste':'Coller la clé',
 'set.keyFirst':'Collez d’abord une clé.','set.keySaved':'Clé enregistrée','set.keyRemoved':'Clé supprimée','set.engineSaved':'Moteur mis à jour',
-'set.usage':'Forfait {plan} · {used} crédits utilisés sur {total} · {left} restants','set.usageUnlimited':'Forfait {plan} · {used} crédits utilisés · illimité',
+'usage.credits':'Crédits utilisés','usage.left':'{left} sur {total} restants','usage.unlimited':'illimité','usage.own':'Générations sur vos clés','usage.ownOff':'Les clés personnelles sont disponibles sur les forfaits payants','usage.saved':'Économisé avec vos clés','usage.savedSub':'Ce que ces générations auraient coûté en crédits','usage.publishes':'Publications','usage.until':'La période en cours court jusqu’au {date}.','set.usage':'Forfait {plan} · {used} crédits utilisés sur {total} · {left} restants','set.usageUnlimited':'Forfait {plan} · {used} crédits utilisés · illimité',
 'set.biz':'Informations d’entreprise pour les apps des plateformes','set.bizSub':'Ce que Meta, TikTok et LinkedIn demandent pour enregistrer et vérifier la marque : raison sociale, adresse, contact, numéro de TVA et pages légales. AdPilot les lit sur le site de la marque.',
 'btn.pullWebsite':'Récupérer depuis le site','set.currentBrand':'Marque : {brand}','set.noBrand':'Choisissez ou ajoutez d’abord une marque.',
 'set.bizReading':'Lecture de {site}…','set.bizSaved':'Informations d’entreprise enregistrées','set.bizNone':'Aucune information pour {brand} pour l’instant. Appuyez sur « Récupérer depuis le site ».',
@@ -1709,7 +1718,7 @@ de:{
 'set.image':'Bilder','set.video':'Video','set.byoNote':'Ihre Schlüssel gelten immer innerhalb Ihres Tarifs: BYO gibt es in bezahlten Tarifen, und jeder Tarif legt fest, wie viel BYO-Generierung pro Monat möglich ist.',
 'set.key.i1':'OpenAI-API-Schlüssel · Bilder','set.key.i2':'Gemini-API-Schlüssel · Bilder','set.key.fal':'fal.ai-Schlüssel · Videos werden über Ihr fal.ai-Konto gerendert','set.key.elevenlabs':'ElevenLabs-API-Schlüssel · Sprecherstimme','set.yourKeys':'Ihre Schlüssel (nur für Ihr Konto)','set.keySet':'hinterlegt','set.keyReplace':'•••••• (zum Ersetzen einfügen)','set.keyPaste':'Schlüssel einfügen',
 'set.keyFirst':'Fügen Sie zuerst einen Schlüssel ein.','set.keySaved':'Schlüssel gespeichert','set.keyRemoved':'Schlüssel entfernt','set.engineSaved':'Engine aktualisiert',
-'set.usage':'Tarif {plan} · {used} von {total} Credits verbraucht · {left} übrig','set.usageUnlimited':'Tarif {plan} · {used} Credits verbraucht · unbegrenzt',
+'usage.credits':'Verbrauchte Credits','usage.left':'{left} von {total} übrig','usage.unlimited':'unbegrenzt','usage.own':'Generierungen mit eigenen Schlüsseln','usage.ownOff':'Eigene Schlüssel gibt es in bezahlten Tarifen','usage.saved':'Mit eigenen Schlüsseln gespart','usage.savedSub':'Was diese Generierungen in Credits gekostet hätten','usage.publishes':'Veröffentlichungen','usage.until':'Der aktuelle Zeitraum läuft bis {date}.','set.usage':'Tarif {plan} · {used} von {total} Credits verbraucht · {left} übrig','set.usageUnlimited':'Tarif {plan} · {used} Credits verbraucht · unbegrenzt',
 'set.biz':'Unternehmensangaben für Plattform-Apps','set.bizSub':'Was Meta, TikTok und LinkedIn zur Registrierung und Verifizierung der Marke verlangen: Firmenname, Adresse, Kontakt, USt-IdNr. und Rechtsseiten. AdPilot liest sie von der Website der Marke.',
 'btn.pullWebsite':'Von der Website übernehmen','set.currentBrand':'Marke: {brand}','set.noBrand':'Wählen oder ergänzen Sie zuerst eine Marke.',
 'set.bizReading':'{site} wird gelesen…','set.bizSaved':'Unternehmensangaben gespeichert','set.bizNone':'Noch keine Angaben für {brand}. Klicken Sie auf „Von der Website übernehmen“.',
@@ -3867,6 +3876,7 @@ async function loadAccount(){
   $('acctUsage').innerHTML=c.unlimited
     ? esc(t('set.usageUnlimited',{plan:_acct.plan_name||_acct.plan||'—',used:fmtNum(used)}))
     : esc(t('set.usage',{plan:_acct.plan_name||_acct.plan||'—',used:fmtNum(used),total:fmtNum(total),left:fmtNum(Number(c.remaining)||0)}));
+  renderUsage(_acct);
   ['image','video'].forEach(m=>{ const sel=$(m==='image'?'imgEngine':'vidEngine'); if(!sel) return;
     sel.innerHTML=ENGINES[m].map(e=>`<option value="${e}">${esc(t('eng.'+e))}</option>`).join('');
     sel.value=(_acct.providers&&_acct.providers[m])||ENGINES[m][0]; });
@@ -3881,6 +3891,28 @@ async function loadAccount(){
       ${set.has(p)?`<button type="button" class="btn ghost sm" data-act="delKey" data-p="${p}">${esc(t('common.remove'))}</button>`:''}</div>`).join('');
   $('topupHint').textContent='';
 }
+// Usage this period: credits used / left, own-key generations (credit equivalents) and
+// the value they saved, publishes. Tiles are built from numbers only (escaped anyway).
+function renderUsage(a){
+  const host=$('usagePanel'); if(!host||!a) return;
+  const c=a.credits||{}, b=a.byo||{}, p=a.publishes||{};
+  const used=Number(c.used)||0, left=Number(c.remaining)||0, total=used+left;
+  const tile=(cls,k,v,s,pct)=>`<div class="ut ${cls}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${s?`<div class="s">${esc(s)}</div>`:''}${pct==null?'':`<div class="ubar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></div>`}</div>`;
+  const end=a.periodEnd?new Date(Number(a.periodEnd)*1000):null;
+  const until=end&&!isNaN(end)?t('usage.until',{date:end.toLocaleDateString(LOCALE)}):'';
+  let html=tile('',t('usage.credits'),fmtNum(used),c.unlimited?t('usage.unlimited'):t('usage.left',{left:fmtNum(left),total:fmtNum(total)}),c.unlimited?null:(total?100*used/total:0));
+  if(b.allowed){
+    const bu=Number(b.used)||0, bl=b.remaining==null?null:Number(b.remaining)||0;
+    html+=tile('',t('usage.own'),fmtNum(bu),bl==null?t('usage.unlimited'):t('usage.left',{left:fmtNum(bl),total:fmtNum(bu+bl)}),bl==null?null:((bu+bl)?100*bu/(bu+bl):0));
+    html+=tile('save',t('usage.saved'),fmtEur(Number(a.byo_saved_eur)||0),t('usage.savedSub'),null);
+  } else {
+    html+=tile('',t('usage.own'),'0',t('usage.ownOff'),null);
+  }
+  const pu=Number(p.used)||0, pl=p.remaining==null?null:Number(p.remaining)||0;
+  html+=tile('',t('usage.publishes'),fmtNum(pu),pl==null?t('usage.unlimited'):t('usage.left',{left:fmtNum(pl),total:fmtNum(pu+pl)}),pl==null?null:((pu+pl)?100*pu/(pu+pl):0));
+  host.innerHTML=html+(until?`<div class="sub" style="grid-column:1/-1">${esc(until)}</div>`:'');
+}
+function fmtEur(n){ try{ return new Intl.NumberFormat(LOCALE,{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n); }catch(_){ return '€'+n.toFixed(2); } }
 CHG.saveProvider=(el)=>saveProvider(el.dataset.media);
 async function saveProvider(media){
   const engine=$(media==='image'?'imgEngine':'vidEngine').value;
