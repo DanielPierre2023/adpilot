@@ -524,6 +524,12 @@
     '.appub-conn details{margin-top:8px;font-size:13px}' +
     '.appub-conn summary{cursor:pointer;color:var(--muted);font-size:12.5px}' +
     '.appub-conn label{display:inline-flex;gap:6px;align-items:center;margin:6px 12px 0 0;font-size:13px}' +
+    '.appub-adv{margin-top:6px;font-size:13px}' +
+    '.appub-adv summary{cursor:pointer;color:var(--muted);font-size:12.5px;min-height:32px;display:flex;align-items:center}' +
+    '.appub-tok{border:1px dashed var(--line2,var(--line));border-radius:12px;padding:12px 14px;margin-top:10px}' +
+    '.appub-tok .nm{font-weight:600;margin-bottom:8px}' +
+    '.appub-tokrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:8px}' +
+    '.appub-tokrow .inp{min-width:0;width:100%}' +
     '.btn.sm{padding:6px 11px;font-size:12.5px}' +
     '.appub-toast{flex-wrap:wrap;align-items:flex-start}' +
     '.appub-toast .appub-tmsg{flex:1 1 220px;min-width:0;line-height:1.4}' +
@@ -1100,6 +1106,32 @@
         if (!conns.length) list.appendChild(h('div', { cls: 'appub-note', text: t('pub.noConn') }));
         conns.forEach(function (c) { list.appendChild(connRow(c, brands, host)); });
       }, function (e) { list.appendChild(h('div', { cls: 'appub-warn', text: e.message })); });
+    host.appendChild(tokenForm(host));
+  }
+  // Advanced, moved here from the old core "Social accounts" panel so each network has one
+  // place in Settings: connect a Facebook Page or an Instagram business account with its ID
+  // and an access token pasted by hand (POST /connections/{meta|instagram}). The token is
+  // write-only (never read back); the account then appears in the list above, with Check,
+  // Default, brand mapping and Disconnect like any other.
+  var TOKEN_TARGETS = [['meta', 'Facebook Page', 'conn.pageId', 'conn.pageHint'],
+    ['instagram', 'Instagram', 'conn.igId', 'conn.igHint']];
+  function tokenForm(host) {
+    var det = h('details', { cls: 'appub-adv' }, [h('summary', { text: t('conn.advanced') })]);
+    TOKEN_TARGETS.forEach(function (d) {
+      var target = h('input', { cls: 'inp', type: 'text', inputmode: 'numeric', placeholder: t(d[2]), 'aria-label': t(d[2]), autocomplete: 'off' });
+      var token = h('input', { cls: 'inp', type: 'password', placeholder: t('conn.token'), 'aria-label': t('conn.token'), autocomplete: 'off' });
+      var save = h('button', { cls: 'btn pri sm', type: 'button', text: t('conn.connect'), onclick: function () {
+        var id = target.value.trim(), tok = token.value.trim();
+        if (!id) { AP.toast(t('conn.idFirst'), true); target.focus(); return; }
+        api('/connections/' + encodeURIComponent(d[0]), { method: 'POST', body: { target: id, token: tok || undefined } })
+          .then(function () { AP.toast(t('conn.saved')); renderConnections(host); }, function () {});
+      } });
+      det.appendChild(h('div', { cls: 'appub-tok' }, [h('div', { cls: 'nm', text: d[1] }),
+        h('div', { cls: 'appub-tokrow' }, [target, token]),
+        h('div', { cls: 'appub-note', text: t(d[3]) }),
+        h('div', { cls: 'appub-row', style: 'margin-top:8px' }, [save])]));
+    });
+    return det;
   }
   function connRow(c, brands, host) {
     var stName = c.connected ? (c.status || 'connected') : 'needs_reconnect';

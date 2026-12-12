@@ -267,6 +267,9 @@
     '.bl-note{font-size:12px;color:var(--muted);margin-top:8px}',
     '.bl-withdraw{display:inline-block;padding:8px 14px;min-height:40px;border:2px solid var(--accent);border-radius:10px;font-family:"Space Mono",ui-monospace,monospace;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}',
     '.bl-withdraw:hover{background:var(--accent);color:#fff}',
+    '.bl-biz{display:flex;gap:9px;align-items:center;margin:10px 0 2px;font-size:13px;cursor:pointer;min-height:40px}',
+    '.bl-biz input{width:18px;height:18px;flex:none;accent-color:var(--accent)}',
+    '.bl-card .price small.bl-tax{display:block;font-family:var(--fm,monospace);font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin-top:2px}',
     '.bl-addons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin-top:10px}',
     '.bl-addon{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;background:#fff}',
     '.bl-addon b{font-size:14px}',
@@ -351,7 +354,28 @@
   }
 
   // ---- view -------------------------------------------------------------------
-  var state = { interval: 'month' };
+  var state = { interval: 'month', tax: 'incl' };
+
+  // VAT display, the same as the landing page (GET /plans "vat", from pricing_html): a
+  // consumer sees the VAT-inclusive price for their country; a business can switch to
+  // net prices (reverse charge with a valid EU VAT ID). Stripe Tax computes the charge.
+  function vatText(catalog, key) {
+    var v = catalog && catalog.vat && catalog.vat.text;
+    var row = v && (v[lang()] || v.en);
+    return row && row[key] ? String(row[key]) : '';
+  }
+  function hasVat(catalog) { return !!(catalog && catalog.vat && catalog.vat.text); }
+  function shown(catalog, net, gross) {
+    return state.tax === 'incl' && hasVat(catalog) && gross != null ? gross : net;
+  }
+  function taxTag(catalog) {
+    if (!hasVat(catalog)) return '';
+    return vatText(catalog, state.tax === 'incl' ? 'tax_incl' : 'tax_excl');
+  }
+  function vatNote(catalog) {
+    if (!hasVat(catalog)) return t('bill.exVat');
+    return vatText(catalog, state.tax === 'incl' ? 'incl' : 'excl') + ' ' + vatText(catalog, 'checkout');
+  }
 
   function perms(me) {
     me = me || {};
@@ -585,6 +609,16 @@
       tog.appendChild(c);
     });
     p.appendChild(tog);
+    if (hasVat(catalog)) {
+      var biz = h('label', 'bl-biz');
+      var cb = h('input');
+      cb.type = 'checkbox';
+      cb.checked = state.tax === 'excl';
+      cb.addEventListener('change', function () { state.tax = cb.checked ? 'excl' : 'incl'; rerender(); });
+      biz.appendChild(cb);
+      biz.appendChild(h('span', null, vatText(catalog, 'business')));
+      p.appendChild(biz);
+    }
     var cards = h('div', 'bl-cards');
     var trialPlans = catalog.trial_plans || [];
     var hasPlanSub = !!(s.subscription && ['active', 'trialing', 'past_due'].indexOf(s.subscription.status) >= 0);
@@ -596,13 +630,17 @@
       var price = h('div', 'price');
       if (pl.custom) price.textContent = t('bill.customPrice');
       else {
-        var mo = state.interval === 'year' && pl.price_annual_month_eur ? pl.price_annual_month_eur : pl.price_net_eur;
+        var yr = state.interval === 'year' && pl.price_annual_month_eur;
+        var mo = yr ? shown(catalog, pl.price_annual_month_eur, pl.price_annual_month_gross_eur)
+          : shown(catalog, pl.price_net_eur, pl.price_gross_eur);
         price.textContent = money(mo) + ' ';
         price.appendChild(h('small', null, t('bill.perMonth')));
+        if (taxTag(catalog) && pl.price_net_eur) price.appendChild(h('small', 'bl-tax', taxTag(catalog)));
       }
       card.appendChild(price);
       if (!pl.custom && state.interval === 'year' && pl.price_annual_month_eur) {
-        card.appendChild(h('div', 'bl-note', money(pl.price_annual_month_eur * 12) + ' ' + t('bill.billedYearly')));
+        var total = shown(catalog, pl.price_annual_month_eur * 12, pl.price_annual_gross_eur);
+        card.appendChild(h('div', 'bl-note', money(total) + ' ' + t('bill.billedYearly')));
       }
       var ul = h('ul');
       if (pl.custom) ul.appendChild(h('li', null, t('bill.enterprise')));
@@ -642,7 +680,7 @@
       cards.appendChild(card);
     });
     p.appendChild(cards);
-    p.appendChild(h('div', 'bl-note', t('bill.exVat')));
+    p.appendChild(h('div', 'bl-note', vatNote(catalog)));
     if (!catalog.payments_configured) p.appendChild(h('div', 'bl-note', t('bill.notConfigured')));
     else if (!can.plan) p.appendChild(h('div', 'bl-note', t('bill.noPerm')));
     return p;
@@ -659,7 +697,9 @@
           : a.addon === 'extra_brand' ? t('bill.brand1') : a.addon === 'extra_seat' ? t('bill.seat1') : a.addon;
       var box = h('div', 'bl-addon');
       box.appendChild(h('b', null, title));
-      box.appendChild(h('div', 'bl-note', money(a.price_eur) + ' · ' + (recurring ? t('bill.monthlyAddon') : t('bill.oneOff'))));
+      var tag = taxTag(catalog);
+      box.appendChild(h('div', 'bl-note', money(shown(catalog, a.price_eur, a.price_gross_eur)) + (tag ? ' ' + tag : '') +
+        ' · ' + (recurring ? t('bill.monthlyAddon') : t('bill.oneOff'))));
       var b = btn(recurring ? t('bill.add') : t('bill.buy'), 'ghost');
       var allowed = catalog.payments_configured && (recurring ? (can.plan && paid) : can.tokens);
       if (!allowed) {
@@ -676,6 +716,7 @@
     });
     p.appendChild(g);
     p.appendChild(h('div', 'bl-note', t('bill.packsNote')));
+    if (hasVat(catalog)) p.appendChild(h('div', 'bl-note', vatNote(catalog)));
     return p;
   }
 

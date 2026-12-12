@@ -292,6 +292,12 @@ def product_lock(req: ProductLockRequest, _r=Depends(require_role("editor")),
         _add_platform_usage(out.usd, used)
         ent.record_house_spend(acct["id"], out.usd)
     out.flags = flags + list(out.flags)
+    if used:
+        # EU AI Act Art. 50(2): a generated scene around the real product is marked
+        # (the product pixels are the customer's; the scene is synthetic)
+        from ..shield.provenance import mark_bytes
+
+        out.png = mark_bytes(out.png, source="compositeSynthetic")
     saved = gallery.save(out.png, account_id=aid)
     if not saved:
         raise HTTPException(500, "could not store the image")

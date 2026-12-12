@@ -235,6 +235,64 @@ def digital_source_type(data: bytes) -> Optional[str]:
 
 
 # --------------------------------------------------------------------------- #
+# Provenance records for text and API/MCP responses (Art. 50(2) for generated text)
+# --------------------------------------------------------------------------- #
+# Generated ad copy has no file to embed metadata in, so the marking travels WITH the
+# text: every creative in an API/MCP response and in an export carries this record.
+# ``digitalSourceType`` uses the same IPTC vocabulary as the media marking above, so
+# one reader understands both. Published captions are left unchanged unless the brand
+# opts in to a visible label (shield/ai_label.py).
+GENERATOR = "AdPilot"
+TEXT_SOURCE = "trainedAlgorithmicMedia"         # copy written by a generative model
+MEDIA_SOURCE = "compositeSynthetic"             # a creative/video with generated elements
+
+
+def _iso(created) -> str:
+    if isinstance(created, datetime):
+        dt = created if created.tzinfo else created.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if isinstance(created, str) and created.strip():
+        return created.strip()[:40]
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def record(content: str = "text", *, ai_generated: bool = True, source: str = TEXT_SOURCE,
+           created=None, embedded: str = "") -> dict:
+    """A machine-readable provenance record: ``{"ai_generated", "digitalSourceType",
+    "digitalSourceTypeUri", "generator", "created", "content"}`` (plus ``embedded`` when
+    the same marking is also written into the file, e.g. ``"IPTC XMP"``).
+    ``digitalSourceType`` is ``None`` for content no generative model made."""
+    if ai_generated and source not in SOURCES:
+        raise ValueError(f"unknown digital source type {source!r}")
+    out = {"ai_generated": bool(ai_generated),
+           "digitalSourceType": source if ai_generated else None,
+           "digitalSourceTypeUri": (IPTC_DST + source) if ai_generated else None,
+           "generator": GENERATOR, "created": _iso(created), "content": content}
+    if embedded and ai_generated:
+        out["embedded"] = embedded
+    return out
+
+
+def variant_record(*, text_ai: bool, image_ai: bool, created=None) -> dict:
+    """The record for one generated ad variant. The top level summarises the creative
+    (``ai_generated`` when the copy or the picture was made by a generative model;
+    ``digitalSourceType`` is the copy's when the copy is generated, else the picture's);
+    ``text`` and ``media`` describe the copy and the picture on their own."""
+    text = record("text", ai_generated=text_ai, created=created)
+    media = record("image", ai_generated=image_ai, source=MEDIA_SOURCE, created=text["created"],
+                   embedded="IPTC XMP" if image_ai else "")
+    top = text if text_ai else (media if image_ai else text)
+    out = {k: top[k] for k in ("ai_generated", "digitalSourceType", "digitalSourceTypeUri")}
+    out.update(generator=GENERATOR, created=text["created"], content="creative", text=text, media=media)
+    return out
+
+
+def media_record(content: str = "video", *, created=None, source: str = MEDIA_SOURCE) -> dict:
+    """The record for generated media whose file also carries the XMP marking."""
+    return record(content, ai_generated=True, source=source, created=created, embedded="IPTC XMP")
+
+
+# --------------------------------------------------------------------------- #
 # Optional C2PA manifest (c2pa-python)
 # --------------------------------------------------------------------------- #
 def _c2pa_files() -> tuple[str, str]:

@@ -405,9 +405,16 @@ def s_legal(fx):
         "the workspace then moves to Free.",
         "Illegal content (EU Digital Services Act): anyone can report it without an account on the "
         "[report page](/report).",
-        "AI transparency: creatives with an AI-generated picture carry the IPTC digital source type in XMP metadata, "
-        "and publishing sets the network's own AI-content label where its API offers one ({ai_label_networks}). "
-        "Under Article 50(4) of the EU AI Act, disclosing realistic synthetic content is the publisher's duty.",
+        "AI transparency (EU AI Act Article 50(2)): creatives with an AI-generated picture, generated backgrounds "
+        "and every rendered video with AI footage, a generated picture or a synthetic voice-over carry the IPTC "
+        "digital source type in XMP metadata. Generated copy carries a provenance record (ai_generated, "
+        "digitalSourceType, generator, created) in REST and MCP responses, the studio's ZIP download "
+        "(copy.csv and provenance.json) and the data export. Publishing sets the network's own AI-content label "
+        "where its API offers one ({ai_label_networks}).",
+        "Visible label (Article 50(4)): disclosing realistic synthetic content is the publisher's duty. "
+        "[[kit.aiLabel]] in [[nav.brandkit]] (off by default) appends a label to every caption AdPilot queues "
+        "for that brand, in the brand's first language or the brand's own text; captions are unchanged while it is "
+        "off.",
         "Provider: {company}, {email}. Full details: [legal notice](/legal), [terms](/terms).",
     )
 

@@ -418,7 +418,9 @@ def _store_clip(shot: dict, data: bytes, sub, aid: str) -> None:
         os.unlink(tmp)
     if secs <= 0:
         raise ValueError("the provider returned an unreadable video")
-    saved = gallery.save_video(data, account_id=aid)
+    # EU AI Act Art. 50(2): a generated clip is stored (and reachable by URL) on its own,
+    # so it carries the machine-readable marking too
+    saved = gallery.save_video(_mark(data, "trainedAlgorithmicMedia"), account_id=aid)
     if not saved:
         raise RuntimeError("could not store the clip")
     shot.update(status="done", clipId=saved[0], clipSeconds=round(secs, 3), error="")
@@ -511,6 +513,8 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
         scenes_in = []
         clip_updates = {}
         vo_any = False
+        # what in this spot a generative model made (EU AI Act Art. 50(2) marking below)
+        ai_parts = {"script"} if doc.get("script_ai", True) else set()
         for i, sc in enumerate(doc.get("scenes") or []):
             sid = sc.get("sid") or f"i{i}"
             si = SceneInput(duration=float(sc.get("duration") or 3), text=sc.get("text") or "",
@@ -532,6 +536,7 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
                     with open(p, "wb") as f:
                         f.write(data)
                     si.kind, si.path = "clip", p
+                    ai_parts.add("footage")
             if si.kind != "clip" and sc.get("asset_id") and _owned(sc.get("asset_id"), aid):
                 data = gallery.load_image(sc["asset_id"])
                 if data:
@@ -539,6 +544,8 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
                     with open(p, "wb") as f:
                         f.write(data)
                     si.kind, si.path = "image", p
+                    if _is_ai_marked(data):            # a generated picture animated in the spot
+                        ai_parts.add("image")
             if sc.get("voiceover"):
                 si.voiceover_path = _tts_file(sc["voiceover"], doc, acct, work, f"vo{i}", byo_ok=byo_ok,
                                                house_ok=house_ok)
@@ -548,6 +555,8 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
         if not vo_any and (doc.get("audio") or {}).get("voiceover_text"):
             whole_vo = _tts_file(doc["audio"]["voiceover_text"], doc, acct, work, "vo", byo_ok=byo_ok,
                                  house_ok=house_ok)
+        if vo_any or whole_vo:
+            ai_parts.add("voice")                   # synthetic speech (text-to-speech)
         total = sum(s.duration for s in scenes_in) + float((doc.get("end_card") or {}).get("duration") or 0)
         audio = doc.get("audio") or {}
         music_path = _music.track_path(audio.get("music_track") or "", total, work)
@@ -567,12 +576,17 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
                              music_volume=float(audio.get("music_volume", 0.22)), voiceover_path=whole_vo)
             out = os.path.join(work, f"out-{n}.mp4")
             info = assemble(spot, os.path.join(work, f"a{n}"), out, on_step=_beat)
+            # EU AI Act Art. 50(2): a finished spot with any generated element (the
+            # script, AI footage, a generated still, the synthetic voice-over) is marked
+            # in the file, and so is its poster frame
             with open(out, "rb") as f:
-                saved = gallery.save_video(f.read(), account_id=aid)
+                data = f.read()
+                saved = gallery.save_video(_mark(data) if ai_parts else data, account_id=aid)
             if not saved:
                 raise RuntimeError("could not store the rendered video")
             with open(info["poster"], "rb") as f:
-                poster = gallery.save(f.read(), account_id=aid)
+                data = f.read()
+                poster = gallery.save(_mark(data) if ai_parts else data, account_id=aid)
             results[aspect] = {"video_id": saved[0], "url": saved[1],
                                "poster_id": poster[0] if poster else None,
                                "poster_url": poster[1] if poster else None,
@@ -599,7 +613,8 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
               "video_id": first["video_id"], "video_url": first["url"], "poster_url": first["poster_url"],
               "credits_used": credits, "byo": rec["source"] == "byo", "degraded_scenes": degraded,
               "voiceover": "on" if (vo_any or whole_vo) else
-              ("skipped" if (doc.get("audio") or {}).get("voice") else "off")}
+              ("skipped" if (doc.get("audio") or {}).get("voice") else "off"),
+              "provenance": _provenance_record(ai_parts)}
     new_version = _write_clips_back(rec["docId"], clip_updates, aid)
     if new_version:
         result["doc_version"] = new_version
@@ -608,6 +623,38 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
     _put_meta(aid, doc, status="ready", outputs=results, videoId=first["video_id"],
               posterUrl=first["poster_url"], error=None, renderedAt=time.time())
     return result
+
+
+def _mark(data: bytes, source: str = "compositeSynthetic") -> bytes:
+    """``data`` (MP4, PNG or JPEG) with the IPTC XMP AI marking embedded
+    (shield/provenance.py; C2PA too when a certificate is configured). An MP4 gets a
+    top-level XMP ``uuid`` box appended, so ``mdat`` never moves. Unknown formats and
+    marking errors return the bytes unchanged: marking never fails a render."""
+    from ..shield import provenance
+
+    try:
+        return provenance.mark_bytes(data, source=source)
+    except Exception as e:                 # mark_bytes already swallows format errors
+        _log.warning("AI marking failed: %s", type(e).__name__)
+        return data
+
+
+def _is_ai_marked(data: bytes) -> bool:
+    from ..shield import provenance
+
+    return provenance.digital_source_type(data) is not None
+
+
+def _provenance_record(ai_parts: set) -> dict:
+    """The machine-readable record of a rendered spot (the API and the studio pass it
+    on). ``ai_parts`` lists what a generative model made: script, footage, image, voice."""
+    from ..shield import provenance
+
+    if not ai_parts:
+        return provenance.record("video", ai_generated=False)
+    out = provenance.media_record("video")
+    out["ai_elements"] = sorted(ai_parts)
+    return out
 
 
 def _billable_seconds(shot: dict) -> float:

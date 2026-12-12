@@ -491,6 +491,13 @@ C = {
                 "Relisez chaque allégation, prix et date, et comparez-les à votre offre.",
                 ("Les créations comportant une image générée par IA portent dans le fichier un marqueur lisible par "
                  "machine (le type de source numérique IPTC, dans les métadonnées XMP)."),
+                ("Les vidéos générées (séquences IA, image générée ou voix de synthèse) portent le même marqueur dans "
+                 "le fichier MP4. Les textes générés n'ont pas de fichier propre : les réponses de l'API et du MCP "
+                 "ainsi que les exports contiennent donc un enregistrement de provenance lisible par machine "
+                 "(ai_generated, digitalSourceType)."),
+                ("Une mention visible est facultative : activez [[kit.aiLabel]] dans [[nav.brandkit]] et AdPilot "
+                 "l'ajoute à chaque texte qu'il publie pour cette marque. Elle est désactivée par défaut, et les "
+                 "textes ne sont pas modifiés tant qu'elle est désactivée."),
                 ("Lors de la publication, AdPilot active l'étiquette de contenu IA propre au réseau lorsque son API en "
                  "propose une : {ai_label_networks}."),
                 ("En vertu de l'article 50, paragraphe 4, du règlement européen sur l'intelligence artificielle, un "

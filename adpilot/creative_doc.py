@@ -294,6 +294,9 @@ class VideoDoc(_DocBase):
     outputs: list[Literal["9:16", "1:1", "4:5", "16:9"]] = Field(default_factory=list, max_length=4)
     caption_style: CaptionStyle = Field(default_factory=CaptionStyle)
     title: str = Field("", max_length=120)
+    # the storyboard text (on-screen text, voice-over script) was written by a generative
+    # model: drives the EU AI Act Art. 50(2) marking of the rendered MP4 (video/pipeline.py)
+    script_ai: bool = True
 
     @model_validator(mode="after")
     def _fits(self):

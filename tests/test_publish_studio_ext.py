@@ -117,6 +117,7 @@ const R = {
        missing_scopes: ['instagram_content_publish'], brands: ['acme']}]},
   'GET /brands': [{slug: 'acme', name: 'Acme'}, {slug: 'beta', name: 'Beta'}],
   'PUT /publish/connections/instagram%3A2': {},
+  'POST /connections/meta': {platform: 'meta', connected: true},
   'GET /connect/meta/start': {url: 'https://www.facebook.com/v27.0/dialog/oauth?client_id=1'},
 };
 const AP = {
@@ -244,6 +245,17 @@ const v2 = {ad_copy: {headline: 'Two', primary_text: 'Second', extra: {image: 'h
   brandBoxes[0].checked = false; brandBoxes[1].checked = true;
   byText(igRow, 'pub.save')[0].click(); await wait(20);
   out.brandPut = lastCall('PUT', '/publish/connections/instagram%3A2').body;
+  // the advanced Page-ID-and-token form (moved from the old core "Social accounts" panel)
+  const tok = ph.querySelectorAll('.appub-tok');
+  out.tokForms = tok.map(f => f.querySelectorAll('.nm')[0].textContent);
+  byText(tok[0], 'conn.connect')[0].click(); await wait(10);
+  out.tokNoId = !lastCall('POST', '/connections/meta');
+  const ins = tok[0].querySelectorAll('input');
+  out.tokTypes = ins.map(i => i.attributes.type);
+  ins[0].value = ' 12345 '; ins[1].value = 'EAAB-token';
+  byText(tok[0], 'conn.connect')[0].click(); await wait(20);
+  out.tokPost = (lastCall('POST', '/connections/meta') || {}).body;
+  out.tokToasts = rec.toasts.filter(t => t.indexOf('conn.') >= 0);
   out.toasts = rec.toasts;
   process.stdout.write(JSON.stringify(out));
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });
@@ -289,7 +301,12 @@ def test_publish_ui_drives_the_api(tmp_path):
     assert res["href"].startswith("https://www.facebook.com/")
     assert res["brandChecks"] == [["acme", True], ["beta", False]]
     assert res["brandPut"] == {"brands": ["beta"]}
-    assert not [t for t in res["toasts"] if t.startswith("!") and t != "!pub.pastTime"]
+    # Facebook/Instagram appear once in Settings: the token form lives in this panel
+    assert res["tokForms"] == ["Facebook Page", "Instagram"]
+    assert res["tokNoId"] is True and res["tokTypes"] == ["text", "password"]
+    assert res["tokPost"] == {"target": "12345", "token": "EAAB-token"}
+    assert not [t for t in res["toasts"] if t.startswith("!") and t not in ("!pub.pastTime", "!conn.idFirst")]
+    assert res["tokToasts"] == ["!conn.idFirst", "conn.saved"]
 
 
 def test_bundle_includes_the_publish_extension(monkeypatch, tmp_path):

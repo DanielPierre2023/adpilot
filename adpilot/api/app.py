@@ -1034,6 +1034,12 @@ def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
         data["url"] = req.url
     if req.colors is not None:
         data["colors"] = [BrandColor(**c) for c in req.colors]
+    if req.ai_label is not None:
+        data["ai_label"] = bool(req.ai_label)
+    if req.ai_label_text is not None:
+        from ..shield.ai_label import clean_text
+
+        data["ai_label_text"] = clean_text(req.ai_label_text) or None
     if not data.get("languages"):           # a brand is never saved without a language
         data["languages"] = ["en"]
     return BrandProfile(**data)
@@ -1448,6 +1454,11 @@ def generate(req: GenerateRequest, request: Request):
                     _saved = gallery.save(c.extra["image"])
                     if _saved:
                         c.extra["image_id"], c.extra["image_url"] = _saved
+                # EU AI Act Art. 50(2): generated copy has no file to embed a marking in,
+                # so the variant carries a machine-readable provenance record (the API,
+                # MCP and the studio's ZIP export pass it on; captions stay unchanged)
+                c.extra["provenance"] = _provenance.variant_record(
+                    text_ai=concept["source"] == "llm", image_ai=made_ai, created=adset.created_at)
                 adset.variants.append(v)
     except BaseException:
         _ent.release(res, note="generation failed")
@@ -1751,6 +1762,21 @@ def plans(request: Request):
     out["contact_email"] = _company.EMAIL          # Enterprise / sales contact (adpilot/company.py)
 
     out["overage"] = _ov.public_offer()
+    # VAT-inclusive amounts for the visitor's country (X-Visitor-Country), computed here
+    # with the landing page's rounding so the studio's Billing view shows the same gross
+    # prices; Stripe Tax still computes the charge at checkout.
+    from .. import vat_rates as _vat
+    from ..payments import pricing_html as _ph
+
+    country = _vat.visitor_country(request)
+    out["vat"] = _ph.studio_vat(country)
+    for p in out["plans"]:
+        p["price_gross_eur"] = _ph.gross_eur(p.get("price_net_eur"), country)
+        am = p.get("price_annual_month_eur")
+        p["price_annual_month_gross_eur"] = _ph.gross_eur(am, country)
+        p["price_annual_gross_eur"] = _ph.gross_eur(am * 12, country) if am is not None else None
+    for a in out["addons"]:
+        a["price_gross_eur"] = _ph.gross_eur(a.get("price_eur"), country)
     if is_platform_admin(getattr(request.state, "user", None)):
         out["credit_cost_eur"] = billing.COST_PER_CREDIT_EUR
         out["margins"] = {"plan_min": billing.MARGIN_PLAN, "credits": billing.MARGIN_CREDITS}
@@ -2074,9 +2100,27 @@ def history(request: Request, brand: str | None = None, limit: int = 12):
             "images": images[:6],
             "created_at": a.created_at.isoformat() if a.created_at else None,
             "headline": a.variants[0].ad_copy.headline if a.variants else "",
+            "provenance": _campaign_provenance(a),
         })
     rows.sort(key=lambda r: r["created_at"] or "", reverse=True)
     return {"campaigns": rows[: max(1, limit)]}
+
+
+def _campaign_provenance(adset) -> dict:
+    """The Art. 50(2) provenance record of a saved campaign: generated when any of its
+    variants has generated copy or a generated picture. Campaigns saved before the
+    per-variant record existed are read from the copy source and image source."""
+    text_ai = image_ai = False
+    for v in adset.variants:
+        x = v.ad_copy.extra or {}
+        rec = x.get("provenance") if isinstance(x.get("provenance"), dict) else None
+        if rec:
+            text_ai = text_ai or bool((rec.get("text") or {}).get("ai_generated"))
+            image_ai = image_ai or bool((rec.get("media") or {}).get("ai_generated"))
+        else:
+            text_ai = text_ai or x.get("source") == "llm"
+            image_ai = image_ai or (x.get("image_source") not in (None, "", "branded", "none", "upload", "user"))
+    return _provenance.variant_record(text_ai=text_ai, image_ai=image_ai, created=adset.created_at)
 
 
 @app.get("/history/creatives")

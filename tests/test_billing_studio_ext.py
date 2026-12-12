@@ -141,7 +141,7 @@ def test_billing_view_renders_plans_meters_and_safe_links(tmp_path, catalog):
     assert res["errors"] == []
     text = " | ".join(res["texts"])
     for s in ("Free", "Creator", "Business", "Agency", "Agency Pro", "Manage billing", "Verify your email",
-              "Prices exclude VAT"):
+              "Prices include 19% VAT (Cyprus)."):
         assert s in text, s
     assert res["trialBtns"] == 2                       # Business + Agency carry the 14-day trial
     # the invoice number is text, never markup; only the https invoice link is rendered
@@ -402,3 +402,40 @@ def test_studio_labels_match_the_legal_labels():
     for label in ("Cancel subscription", "Anulează abonamentul", "Ακύρωση συνδρομής",
                   "Résilier l\\'abonnement", "Abonnement kündigen"):
         assert label in src
+
+
+RUN_VAT = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const v=rec.views[0]; const el=new El('div');
+  v.render(el); await tick(); await tick();
+  const texts=()=>all(el).map(e=>e._t).filter(Boolean);
+  const gross=texts();
+  const cb=all(el).find(e=>e.tagName==='INPUT'&&e.type==='checkbox');
+  cb.checked=true; (cb.listeners.change||[]).forEach(f=>f({}));
+  await tick();
+  const net=texts();
+  process.stdout.write(JSON.stringify({gross,net,errors:rec.errors}),()=>process.exit(0));
+})().catch(e=>{process.stdout.write(JSON.stringify({fatal:String(e&&e.stack||e)}),()=>process.exit(0));});
+"""
+
+
+def test_billing_view_shows_vat_inclusive_prices_like_the_landing(tmp_path, catalog):
+    """Consumers see the gross price for their country with the landing's own sentence;
+    the business switch (the landing's label) shows net prices and the reverse-charge
+    sentence. Regression: the Billing view showed only net prices."""
+    res = _run(tmp_path, catalog, run=RUN_VAT)
+    assert res["errors"] == []
+    gross, net = " | ".join(res["gross"]), " | ".join(res["net"])
+    assert "€34.51 " in res["gross"] and "incl. VAT" in res["gross"]          # Creator 29 x 1.19
+    assert "Business customer: show prices excl. VAT" in res["gross"]
+    assert "Prices include 19% VAT (Cyprus)." in gross and "calculated at checkout" in gross
+    assert "€29 " in res["net"] and "excl. VAT" in res["net"] and "€34.51 " not in res["net"]
+    assert "Prices exclude VAT. With a valid VAT ID" in net
+
+
+def test_billing_view_falls_back_to_the_net_note_without_vat_data(tmp_path, catalog):
+    old = {k: v for k, v in catalog.items() if k != "vat"}
+    res = _run(tmp_path, old)
+    assert "Prices exclude VAT; VAT is added at checkout for your country." in res["texts"]
+    assert "€29 " in res["texts"]

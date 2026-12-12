@@ -726,6 +726,15 @@ More tab is highlighted while one of those views is open. Tab labels wrap to two
 | `#vidOut`, `#videoModal` | Video spec output and dialog. |
 | `#authWrap.on` | Sign-in screen is showing. |
 
+**Corrections.** The dashboard Plan tile shows the plan name (`planLabel`, Free
+for free or trial). First-run step 3 checks `GET /publish/connections`, so any of
+the 10 connectors counts. The old Facebook/Instagram panel in Settings is merged into
+the *Publishing connections* extension panel: a collapsed *Advanced* form there
+pastes a Page / Instagram token (`POST /connections/meta|instagram`). The
+`/connections/facebook/*` OAuth routes and the `?fb=` return toast are unchanged.
+The rail and the More sheet link to Terms, Privacy and the Legal notice in the
+current language (`legalHref`).
+
 **Studio routes** (`routes_studio.py`, all account-scoped):
 
 | Route | Role | Purpose |
@@ -777,6 +786,28 @@ The studio side is `static/ext/60-intelligence.js` plus `.css`.
 - **Shield**:
   - `shield/provenance.py` writes IPTC `DigitalSourceType` into XMP (PNG, JPEG,
     MP4). It also signs C2PA when `c2pa-python` and a certificate are configured.
+  - **AI Act Art 50(2) marking points.** Every AI output is marked where it is
+    stored. Raw backgrounds are marked `trainedAlgorithmicMedia`: from
+    `POST /studio/background`, from `render/pipeline.store_background`, and for
+    video clips in `video/pipeline._store_clip`. A composite that holds an AI part
+    is marked `compositeSynthetic`: the rendered creative, the product-lock scene
+    and the assembled MP4 plus its poster. The MP4 and poster are marked only when
+    the script, footage, a still or the voice-over was generated. A motion graphic
+    built from the brand's own media with an offline script is not claimed as AI.
+    `VideoDoc.script_ai` comes from `spec.source`.
+  - **Provenance record.** `provenance.variant_record()` / `media_record()` produce
+    `{ai_generated, ai_elements, digital_source_type, generator, created_at}`.
+    The record is in `/generate` variants (`extra.provenance`), `/history`
+    (derived from `source` / `image_source` for older campaigns), agency kit jobs
+    and `list_creatives` / `get_job` over MCP, `/video` specs and
+    video results. The studio ZIP has `provenance.json` plus three extra
+    `copy.csv` columns, and the GDPR export README carries the same AI note.
+  - **Visible label (Art 50(4), opt-in).** `shield/ai_label.py`: per brand
+    `ai_label` (default off) and `ai_label_text` (≤ 60 chars, default per
+    language). When on, `routes_publish` appends it once to every queued or
+    published caption. The brand-kit hint explains what Art 50(4) requires (deep
+    fakes, and AI text on matters of public interest without human editorial
+    review). Whether to add a visible label is left to the publisher.
   - `shield/flags.py` maps `PostPayload.ai_generated` to each network's AI flag.
     Connectors call `flags.apply(payload, network)`.
   - `shield/rules.py` holds the regulated-claims packs per EU market and injects
@@ -1127,7 +1158,7 @@ credits on a client request: every grant comes from a verified webhook event.
 
 | Route | Guard | Does |
 | --- | --- | --- |
-| `GET /plans` | public | Catalog: plans, credit weights, add-ons, currency, trial, and `overage` (`available`, unit prices, cap range). |
+| `GET /plans` | public | Catalog: plans, credit weights, add-ons, currency, trial, and `overage` (`available`, unit prices, cap range). It also carries `vat` (`pricing_html.studio_vat`): the visitor's country from `X-Visitor-Country` (default CY), its rate and the landing-page texts in 5 languages. Each plan has `price_gross_eur`, `price_annual_month_gross_eur` and `price_annual_gross_eur`, and each add-on has `price_gross_eur`. The studio Billing view shows these VAT-inclusive prices by default; a business toggle switches to net. |
 | `POST /billing/checkout` | `billing.plan` (packs: `tokens.add`) | Checkout Session for a plan (`plan`, `interval` month/year), a credit pack (`pack`) or an add-on (`addon`, `quantity`). A plan change on an existing subscription returns a Customer Portal confirm link instead. |
 | `POST /billing/portal` | `billing.plan` | Customer Portal session URL. |
 | `POST /billing/webhook` | public, `Stripe-Signature` | Verifies the signature over the raw body (`STRIPE_WEBHOOK_SECRET`, 300 s tolerance), processes each `event.id` once. |

@@ -170,6 +170,14 @@ def export_data(account_id: str) -> dict:
     return data
 
 
+# EU AI Act Art. 50(2): exports say what is AI-generated and how it is marked
+AI_NOTE = ("AI-generated content: AdPilot makes ad copy, pictures and videos with generative AI. "
+           "Ad variants carry a machine-readable \"provenance\" record in data.json that says whether "
+           "the copy and the picture were generated (ai_generated, digitalSourceType from the IPTC "
+           "vocabulary, generator, created). Generated pictures and videos carry the IPTC digital "
+           "source type in embedded XMP metadata. Files you uploaded yourself are not marked.\n")
+
+
 def export_zip(account_id: str) -> bytes:
     from . import gallery
 
@@ -197,7 +205,8 @@ def export_zip(account_id: str) -> bytes:
         z.writestr("data.json", json.dumps(data, indent=2, ensure_ascii=False, default=str))
         z.writestr("README.txt", "AdPilot data export.\n\ndata.json  - your workspace data (JSON)\n"
                                  "media/     - images and videos generated in this workspace\n\n"
-                                 "Secrets (social tokens, API keys, two-factor secrets) are not included.\n")
+                                 "Secrets (social tokens, API keys, two-factor secrets) are not included.\n\n"
+                                 + AI_NOTE)
     return buf.getvalue()
 
 

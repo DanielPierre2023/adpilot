@@ -281,8 +281,9 @@ def test_studio_plan_note_is_accurate_about_overage():
     html = (ROOT / "adpilot" / "api" / "studio.html").read_text(encoding="utf-8")
     assert "never billed for overage" not in html
     assert "nie Zusatzkosten" not in html and "jamais facturé en plus" not in html
-    # the dashboard shows a readable plan name, not the raw id with underscores
-    assert "acct.plan)||'—').replace(/_/g,' ')" in html
+    # the dashboard shows the plan's display name (plan_name), never the raw id
+    assert "${esc(planLabel(acct))}" in html and "acct.plan_name" in html
+    assert "text-transform:capitalize\">${esc(((acct&&acct.plan)" not in html
 
 
 # --------------------------------------------------------------------------- #

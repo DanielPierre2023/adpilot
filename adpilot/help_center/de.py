@@ -495,6 +495,13 @@ C = {
                 "Lesen Sie jede Aussage, jeden Preis und jedes Datum und gleichen Sie sie mit Ihrem Angebot ab.",
                 ("Creatives mit einem KI-generierten Bild tragen in der Datei eine maschinenlesbare Kennzeichnung (den "
                  "IPTC Digital Source Type, in den XMP-Metadaten)."),
+                ("Generierte Videos (mit KI-Aufnahmen, einem generierten Bild oder einer synthetischen Stimme) tragen "
+                 "dieselbe Kennzeichnung in der MP4-Datei. Generierte Texte haben keine eigene Datei; deshalb "
+                 "enthalten API- und MCP-Antworten sowie Exporte einen maschinenlesbaren Herkunftsnachweis "
+                 "(ai_generated, digitalSourceType)."),
+                ("Ein sichtbarer Hinweis ist optional: Schalten Sie [[kit.aiLabel]] unter [[nav.brandkit]] ein, dann "
+                 "fügt AdPilot ihn jedem Beitragstext hinzu, den es für diese Marke veröffentlicht. Er ist "
+                 "standardmäßig aus, und solange er aus ist, werden Beitragstexte nicht verändert."),
                 ("Beim Veröffentlichen setzt AdPilot die netzwerkeigene KI-Kennzeichnung, wo dessen API eine anbietet: "
                  "{ai_label_networks}."),
                 ("Nach Artikel 50 Absatz 4 der EU-KI-Verordnung müssen Inhalte, die realistische Personen, Orte oder "

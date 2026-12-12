@@ -201,7 +201,8 @@ def test_plans_is_public_and_net_of_vat(monkeypatch, tmp_path):
     assert anon.get("/account").status_code == 401
     js = anon.get("/plans").json()
     plans = {p["plan"]: p for p in js["plans"]}
-    assert js["prices_exclude_vat"] is True and "vat" not in js
+    # the amounts stay NET (the Stripe unit_amount); the gross ones are display-only extras
+    assert js["prices_exclude_vat"] is True and js["vat"]["country"] == "CY"
     assert plans["business"]["price_net_eur"] == 79 and plans["business"]["price_annual_month_eur"] == 65
     assert {a["addon"] for a in js["addons"]} == {"credits_100", "credits_500", "credits_2000", "publishes_100",
                                                    "extra_brand", "extra_seat"}
@@ -937,3 +938,33 @@ def test_other_products_events_in_a_shared_account_are_ignored(monkeypatch, tmp_
     assert not accounts.get_tenant(aid).get("adminHold")
     writes = {"customers.create", "checkout.create", "checkout.expire", "portal.create", "subscriptions.cancel"}
     assert not [c for c in fake.calls if c[0] in writes or "refund" in c[0]]
+
+
+def test_plans_carry_gross_prices_for_the_visitors_country(monkeypatch, tmp_path):
+    """Consumers must see VAT-inclusive prices (CRD Art. 6(1)(e)): /plans adds the gross
+    amount for the visitor's country with the landing page's rounding, and the landing's
+    own VAT sentences in every language, so the studio's Billing view matches the landing."""
+    _fake, _admin, _cust, _aid = _customer(monkeypatch, tmp_path)
+    from adpilot.api.app import app
+    from adpilot.payments import pricing_html
+
+    anon = TestClient(app, base_url=BASE)
+    fi = anon.get("/plans", headers={"X-Visitor-Country": "FI"}).json()
+    plans = {p["plan"]: p for p in fi["plans"]}
+    assert fi["vat"]["country"] == "FI" and fi["vat"]["rate"] == "25.5"
+    assert plans["creator"]["price_net_eur"] == 29
+    assert plans["creator"]["price_gross_eur"] == 36.4          # 29 x 1.255 = 36.395, half-up
+    assert plans["creator"]["price_annual_month_gross_eur"] == pricing_html.gross_eur(24, "FI")
+    assert plans["creator"]["price_annual_gross_eur"] == pricing_html.gross_eur(24 * 12, "FI")
+    assert plans["free"]["price_gross_eur"] == 0
+    assert all(p["price_gross_eur"] is None for p in fi["plans"] if p.get("custom"))
+    assert {a["addon"]: a["price_gross_eur"] for a in fi["addons"]}["credits_100"] == 18.83   # 15 x 1.255
+    for lang in ("en", "ro", "el", "fr", "de"):
+        txt = fi["vat"]["text"][lang]
+        assert txt["incl"] == pricing_html.t(lang, "incl", rate=pricing_html.rate_label(pricing_html.vat_rates.rate("FI"), lang),
+                                             country=pricing_html.country_name("FI", lang))
+        assert txt["checkout"] == pricing_html.t(lang, "checkout") and txt["business"]
+    # outside the EU, or no header: the seller's country (Cyprus, 19 %)
+    us = anon.get("/plans", headers={"X-Visitor-Country": "US"}).json()
+    assert us["vat"]["country"] == "CY"
+    assert {p["plan"]: p for p in us["plans"]}["business"]["price_gross_eur"] == 94.01   # 79 x 1.19

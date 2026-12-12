@@ -98,7 +98,11 @@ def store_background(photo: Optional[bytes], account_id: str) -> Optional[str]:
         im.thumbnail((2560, 2560))
         buf = io.BytesIO()
         im.save(buf, "PNG", compress_level=3)
-        saved = gallery.save(buf.getvalue(), account_id=account_id)
+        # EU AI Act Art. 50(2): the stored raw AI photo is marked on its own (the
+        # re-encode above dropped any marking the provider wrote)
+        from ..shield.provenance import mark_bytes
+
+        saved = gallery.save(mark_bytes(buf.getvalue(), source="trainedAlgorithmicMedia"), account_id=account_id)
         return saved[0] if saved else None
     except Exception as e:
         _log.warning("background not stored: %s", type(e).__name__)

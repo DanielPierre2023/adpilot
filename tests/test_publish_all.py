@@ -357,3 +357,36 @@ def test_publish_all_posts_in_the_brands_saved_zone_before_the_browsers(env):
     # a bad request zone is still refused; with neither zone it is UTC
     assert owner.post("/publish/all", json={"brand": "acme", "variants": _variants()[:1],
                                             "timezone": "Mars/Base"}).status_code == 400
+
+
+def test_brand_ai_label_is_opt_in_and_added_once_to_queued_captions(env):
+    """EU AI Act Art. 50(4) is the publisher's duty: the visible label is a per-brand
+    switch (Brand kit), off by default. Off: captions go out exactly as written. On: the
+    label is appended once, on its own line, to every caption Publish all and Publish queue."""
+    app, admin, owner, aid = env
+    _plan(admin, aid, "business")
+    _brand(owner, "acme")
+    b = owner.get("/brands/acme").json()
+    assert b["ai_label"] is False and b["ai_label_text"] is None
+    one = [{"platform": "meta", "caption": "Meta A", "media": [_URL]}]
+    off = owner.post("/publish/all", json={"brand": "acme", "variants": one, "timezone": "Europe/Athens"}).json()
+    assert [p["caption"] for p in off["posts"]] == ["Meta A"]
+
+    r = owner.put("/brands/acme", json={"name": "Acme", "ai_label": True, "ai_label_text": " Made with AI\n "})
+    assert r.status_code == 200, r.text
+    assert r.json()["ai_label"] is True and r.json()["ai_label_text"] == "Made with AI"
+    on = owner.post("/publish/all", json={"brand": "acme", "variants": one, "timezone": "Europe/Athens"}).json()
+    assert [p["caption"] for p in on["posts"]] == ["Meta A\n\nMade with AI"]
+    one_post = owner.post("/publish", json={"brand": "acme", "platform": "meta", "caption": "Hello\n\nMade with AI",
+                                            "scheduled_for": _SOON(3)}).json()
+    assert [p["caption"] for p in one_post["posts"]] == ["Hello\n\nMade with AI"]       # never doubled
+    # an empty text falls back to the default for the brand's first language
+    owner.put("/brands/acme", json={"name": "Acme", "ai_label_text": "", "languages": ["fr"]})
+    p = owner.post("/publish", json={"brand": "acme", "platform": "meta", "caption": "Salut",
+                                     "scheduled_for": _SOON(4)}).json()
+    assert [x["caption"] for x in p["posts"]] == ["Salut\n\nGénéré par IA"]
+    # switching it off leaves captions alone again
+    owner.put("/brands/acme", json={"name": "Acme", "ai_label": False})
+    p = owner.post("/publish", json={"brand": "acme", "platform": "meta", "caption": "Plain",
+                                     "scheduled_for": _SOON(5)}).json()
+    assert [x["caption"] for x in p["posts"]] == ["Plain"]

@@ -140,6 +140,11 @@ class BrandProfile(BaseModel):
     # the full catalogue lives in the ``brand_intel`` records collection. See
     # brand.structured.compact_intel().
     site_intel: dict[str, Any] = Field(default_factory=dict)
+    # Opt-in visible "AI-generated" label on published captions (EU AI Act Art. 50(4) is
+    # the deployer's disclosure duty; off by default, see shield/ai_label.py).
+    # ``ai_label_text`` replaces the default wording (max 60 characters).
+    ai_label: bool = False
+    ai_label_text: Optional[str] = None
 
     # -- colour helpers (with sensible fallbacks so templates never break) --- #
     def _by_role(self, role: str, fallback: str) -> str:

@@ -210,6 +210,8 @@ class BrandUpsert(BaseModel):
     currency: Optional[str] = None
     notes: Optional[str] = None
     business: Optional[dict] = None        # legal/business details for platform apps
+    ai_label: Optional[bool] = None        # visible "AI-generated" caption label (shield/ai_label.py)
+    ai_label_text: Optional[str] = Field(None, max_length=200)
 
     @field_validator("url")
     @classmethod

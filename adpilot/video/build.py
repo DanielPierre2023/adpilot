@@ -127,5 +127,6 @@ def doc_from_spec(spec: dict, brand, *, doc_id: str, quality: str = "standard", 
                   "music_track": _music_for(brief) if music is None else music},
         "end_card": end_card, "language": lang, "quality": quality, "engine": engine or "",
         "outputs": list(outputs or [aspect]),
+        "script_ai": spec.get("source") != "offline",     # the template director wrote no AI text
     }
     return VideoDoc.model_validate(data)

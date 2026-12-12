@@ -369,6 +369,32 @@ def display_amount(net_cents: int, tax: str, country: str) -> int:
     return int(net_cents) if tax == "excl" else vat_rates.gross(int(net_cents), country)
 
 
+def gross_eur(net_eur, country: str) -> Optional[float]:
+    """The VAT-inclusive EUR amount for a net EUR amount (``None`` stays ``None``), with
+    the same cent rounding as the landing page (:func:`vat_rates.gross`)."""
+    if net_eur is None:
+        return None
+    return vat_rates.gross(int(round(float(net_eur) * 100)), country) / 100
+
+
+def studio_vat(country: Optional[str]) -> dict:
+    """What the studio's Billing view needs to show prices the way the landing page does:
+    the visitor's country and rate, and the landing's own VAT labels in every language
+    (``incl`` / ``excl`` / ``checkout`` / ``business`` / ``tax_incl`` / ``tax_excl``).
+    Consumers see the gross price for their country; the business view is net."""
+    c = vat_rates.normalize(country)
+    r = vat_rates.rate(c)
+    text = {}
+    for lang in LANGS:
+        text[lang] = {
+            "incl": t(lang, "incl", rate=rate_label(r, lang), country=country_name(c, lang)),
+            "excl": t(lang, "excl", cy_rate=rate_label(vat_rates.rate("CY"), lang)),
+            "checkout": t(lang, "checkout"), "business": t(lang, "business"),
+            "tax_incl": t(lang, "tax_incl"), "tax_excl": t(lang, "tax_excl"),
+        }
+    return {"country": c, "rate": format(r.normalize(), "f"), "checked": vat_rates.CHECKED, "text": text}
+
+
 # --------------------------------------------------------------------------- #
 # catalog facts (all from code)
 # --------------------------------------------------------------------------- #

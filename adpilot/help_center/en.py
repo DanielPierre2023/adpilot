@@ -453,6 +453,12 @@ C = {
                 "Read every claim, price and date, and compare it with your offer.",
                 ("Creatives with an AI-generated picture carry a machine-readable marker in the file (the IPTC "
                  "digital source type, in XMP metadata)."),
+                ("Generated videos (with AI footage, a generated picture or a synthetic voice-over) carry the same "
+                 "marker in the MP4 file. Generated copy has no file of its own, so API and MCP responses and exports "
+                 "carry a machine-readable provenance record (ai_generated, digitalSourceType)."),
+                ("A visible label is optional: switch on [[kit.aiLabel]] in [[nav.brandkit]] and AdPilot adds it to "
+                 "every caption it publishes for that brand. It is off by default, and captions are not changed while "
+                 "it is off."),
                 ("When you publish, AdPilot sets the network's own AI-content label where its API offers one: "
                  "{ai_label_networks}."),
                 ("Under Article 50(4) of the EU AI Act, content that shows realistic people, places or events that "

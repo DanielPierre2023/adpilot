@@ -477,6 +477,13 @@ C = {
                 "Citiți fiecare afirmație, preț și dată și comparați-le cu oferta dumneavoastră.",
                 ("Materialele cu o imagine generată de AI poartă în fișier un marcaj care poate fi citit automat "
                  "(tipul de sursă digitală IPTC, în metadatele XMP)."),
+                ("Videoclipurile generate (cu filmări AI, o imagine generată sau o voce sintetică) poartă același "
+                 "marcaj în fișierul MP4. Textele generate nu au un fișier propriu, așa că răspunsurile API și MCP și "
+                 "exporturile includ o înregistrare de proveniență care poate fi citită automat (ai_generated, "
+                 "digitalSourceType)."),
+                ("O etichetă vizibilă este opțională: activați [[kit.aiLabel]] în [[nav.brandkit]], iar AdPilot o "
+                 "adaugă la fiecare text pe care îl publică pentru acel brand. Este dezactivată implicit, iar textele "
+                 "nu se schimbă cât timp este dezactivată."),
                 ("La publicare, AdPilot setează eticheta proprie a rețelei pentru conținut AI acolo unde API-ul ei "
                  "oferă una: {ai_label_networks}."),
                 ("Conform articolului 50 alineatul (4) din Regulamentul UE privind inteligența artificială, "

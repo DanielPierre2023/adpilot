@@ -236,6 +236,13 @@ def studio_background(req: BackgroundRequest, request: Request, _r=Depends(requi
     finally:
         _secrets.reset_key_overrides(token)
     try:
+        if raw:
+            # EU AI Act Art. 50(2): the raw generated background is retrievable by URL on
+            # its own, so it carries the machine-readable marking too (IPTC XMP "created
+            # by a generative model"; C2PA as well when a certificate is configured)
+            from ..shield import provenance
+
+            raw = provenance.mark_bytes(raw, source="trainedAlgorithmicMedia")
         saved = gallery.save(raw, account_id=aid) if raw else None
     except BaseException:
         ent.release(res, note="background could not be stored")
@@ -252,8 +259,11 @@ def studio_background(req: BackgroundRequest, request: Request, _r=Depends(requi
         except Exception:
             pass
         ent.record_house_spend(aid, cost)
+    from ..shield import provenance
+
     return {"asset_id": saved[0], "url": saved[1], "credits_used": 0 if byo else int(round(res.per_unit)),
-            "byo": byo, "prompt": _scene(b, req)}
+            "byo": byo, "prompt": _scene(b, req),
+            "provenance": provenance.media_record("image", source="trainedAlgorithmicMedia")}
 
 
 def _scene(b, req: BackgroundRequest) -> str:
