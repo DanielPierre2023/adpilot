@@ -120,10 +120,10 @@ def test_company_facts_on_legal_terms_and_privacy(lang):
 
 
 def test_registered_office_is_never_invented(monkeypatch):
-    # not confirmed by the owner: the localized "to be published" text in the office line
-    assert company.REGISTERED_OFFICE is None
+    # published: the owner-provided address from company.py, not marked pending
     html = legal_pages.render("/legal", "en")
-    assert ('<dt>Registered office</dt><dd><span class="ps-pending">to be published</span></dd>') in html
+    assert company.REGISTERED_OFFICE and company.REGISTERED_OFFICE in _text(html)
+    assert f'<span class="ps-pending">{company.LABELS["en"]["office_pending"]}</span>' not in html
     monkeypatch.setattr(company, "REGISTERED_OFFICE", "1 Example Street, 1000 Nicosia, Cyprus")
     assert "1 Example Street, 1000 Nicosia, Cyprus" in _text(legal_pages.render("/terms", "en"))
     # unset: the localized "to be published" line in that one spot, nothing invented

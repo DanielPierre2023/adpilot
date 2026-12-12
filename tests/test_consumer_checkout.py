@@ -200,3 +200,5 @@ def test_model_texts_exist_in_every_language():
         # the registered office is never invented: the localized "to be published" until set
         if company.REGISTERED_OFFICE is None:
             assert company.LABELS[lang]["office_pending"] in f["lines"][0]
+        else:
+            assert company.REGISTERED_OFFICE in f["lines"][0]

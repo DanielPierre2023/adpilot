@@ -168,7 +168,8 @@ def test_json_ld_is_valid_and_carries_the_company_facts(client, lang):
     assert org["email"] == company.EMAIL
     assert org["address"]["addressCountry"] == "CY"
     # the owner-provided registered office (company.py), never an invented one
-    assert org["address"].get("streetAddress") == company.REGISTERED_OFFICE
+    assert {k: v for k, v in org["address"].items() if k not in ("@type", "addressCountry")} == \
+        company.office_parts() == {"streetAddress": "Sunset Valley", "postalCode": "7081", "addressLocality": "Pyla"}
     app = graph["SoftwareApplication"]
     assert app["publisher"] == {"@id": org["@id"]}
     assert app["offers"] == ph.offers() and all(o["priceCurrency"] == "EUR" for o in app["offers"])

@@ -1035,9 +1035,10 @@ and these modules disagree, the modules and their tests decide.
 written: `NAME` (ADD Individual Solutions Ltd), the legal form per locale (private
 company limited by shares, Cyprus), `REGISTRATION_NO` (HE 439793), `VAT_NO`
 (CY10439793M), `EMAIL`, `DATA_HOSTING` (Convex, eu-west-1, Ireland).
-`REGISTERED_OFFICE` is `None` until the owner provides the address; while it is,
-`registered_office(lang)` returns the localized "to be published" and nothing is
-invented. `legal_notice_lines(lang)` gives the `(label, value)` lines for the footer
+`REGISTERED_OFFICE` is the owner-confirmed address ("Sunset Valley, 7081 Pyla,
+Cyprus", 2026-12-12); `office_parts()` splits it for schema.org `PostalAddress`. Set
+to `None`, `registered_office(lang)` returns the localized "to be published" and
+nothing is invented. `legal_notice_lines(lang)` gives the `(label, value)` lines for the footer
 and `/legal` (e-Commerce Directive Art. 5; Cyprus Cap. 113 s. 103(1A)).
 `WITHDRAW_LABEL` / `CONFIRM_WITHDRAWAL_LABEL` hold the Art. 11a labels in the wording
 of each language version of Directive (EU) 2023/2673 (EN "Withdraw from contract

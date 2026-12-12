@@ -24,11 +24,10 @@ REGISTRATION_NO = "HE 439793"
 VAT_NO = "CY10439793M"
 EMAIL = "contact@add-individual-solutions.com"
 COUNTRY = "CY"                      # ISO 3166-1: Republic of Cyprus
-# Registered office (street, postcode, city). Not yet provided by the owner in the
-# brief this site is built from: keep None until the owner confirms it in writing,
-# never a guess. The pages then show the localized "to be published" text for this
-# line only.
-REGISTERED_OFFICE: Optional[str] = None
+# Registered office (street, postcode, city), provided and confirmed in writing by the
+# owner on 2026-12-12. Set it to None to fall back to the localized "to be published"
+# line (never a guess).
+REGISTERED_OFFICE: Optional[str] = "Sunset Valley, 7081 Pyla, Cyprus"
 # Where customer data is hosted (the Convex deployment region).
 DATA_HOSTING = {"provider": "Convex", "region": "eu-west-1", "location": "Ireland (EU)"}
 
