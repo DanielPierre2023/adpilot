@@ -144,6 +144,65 @@ Do these once, in this order, before opening sign-ups. Each step names where it 
     `ADPILOT_C2PA_TSA_URL` if needed).
 13. **Verify live** — `/health`, `/readyz`, `/diag` (admin), one generation, one
     publish dry-run (`POST /publish` with `"dry_run": true`), and a test purchase.
+    Open `/app` and `/admin` with the browser console open: there must be no
+    Content-Security-Policy violation (every page enforces a nonce policy without
+    `'unsafe-inline'` for scripts).
+14. **Legacy media** — run the migration below until `/ops/readyz` shows
+    `"legacy_media": {"remaining": 0, ...}`.
+
+## Legacy media migration
+
+Media saved before per-account ownership existed has no owner record. While
+`ADPILOT_SERVE_LEGACY_MEDIA` is unset (default `1`) any signed-in user who knows such
+an id can load it. The migration (`adpilot/media_migrate.py`) walks every tenant's
+campaigns, ad sets, brands and stored records for media references
+(`/gallery/<id>`, `/video/file/<id>`, `/m/<kind>/<id>`, `image_id`-style fields) and
+makes each referring tenant the owner of the legacy ids it refers to. The stored
+references stay as they are and are then served through the owner check; publishing
+keeps minting signed, expiring `/m/` URLs when a post goes out. An id referred to by
+two or more tenants is a **conflict** and stays unowned until you assign it; an id
+whose bytes are gone is **missing** and is dropped.
+
+It is idempotent (owned ids are skipped; a second run claims nothing) and resumable
+(the tenants already scanned are recorded; an interrupted run continues after the
+last one).
+
+1. **Count first** (changes nothing):
+   ```bash
+   curl -sX POST https://<host>/ops/legacy-media/migrate \
+     -H "X-Cron-Secret: $ADPILOT_CRON_SECRET" -H 'content-type: application/json' \
+     -d '{"dry_run": true, "max_tenants": 500}'
+   ```
+   `claimed` = ids that will get an owner, `conflicts`, `missing`, `remaining`.
+   (The dry run covers at most `max_tenants` tenants.)
+2. **Run** in batches until `"complete": true` (each call scans up to `max_tenants`
+   tenants, default 100, max 500, then returns; call again to resume):
+   ```bash
+   curl -sX POST https://<host>/ops/legacy-media/migrate \
+     -H "X-Cron-Secret: $ADPILOT_CRON_SECRET" -H 'content-type: application/json' \
+     -d '{"max_tenants": 100}'
+   ```
+   Run it through the deployed app (not from a laptop) so media on the container's
+   local disk is found too. Against a store reachable from your machine you can use
+   the script instead (it reads `CONVEX_URL` / `ADPILOT_BACKEND_KEY` /
+   `ADPILOT_DATA_DIR` from the environment):
+   `python scripts/migrate_legacy_media.py --dry-run`, then
+   `python scripts/migrate_legacy_media.py` (exit 0 = done with 0 remaining,
+   2 = conflicts left, 3 = scan not finished).
+3. **Check** `GET /ops/readyz` (cron secret): `legacy_media.remaining` is the number of
+   legacy references left, `serving` whether unowned media is still served.
+4. **Conflicts** — `python scripts/migrate_legacy_media.py --conflicts` lists them;
+   decide the owner and run `--assign <media_id>=<account_id>` for each. The remaining
+   count drops as you go.
+5. **Done** — once a complete run reports `remaining: 0` the server stops serving
+   unowned media by itself (within a minute; the status is cached per process), even
+   with the flag unset. You can then also set `ADPILOT_SERVE_LEGACY_MEDIA=0` (Worker
+   variable, redeploy) to make it explicit. `ADPILOT_SERVE_LEGACY_MEDIA=0` stops legacy
+   serving at any time, before or without the migration.
+
+Re-running after completion is safe; it rescans every tenant and only claims ids that
+have no owner yet. To force a fresh scan of an interrupted run, pass `"restart": true`.
+Known limit: each record collection is read newest-first up to 1000 rows per tenant.
 
 ## Scheduler (cron)
 
@@ -167,6 +226,7 @@ Set as Worker secrets / variables (all on the `CONTAINER_ENV_KEYS` allow-list):
 | `ADPILOT_REQUIRE_CONSENT` | Sign-up requires accepting the terms (default on in production). |
 | `ADPILOT_TERMS_VERSION` / `ADPILOT_PRIVACY_VERSION` | Recorded with each consent; bump when the documents change. |
 | `ADPILOT_MEDIA_RETENTION_DAYS` | Delete generated media older than N days (default 0 = keep). |
+| `ADPILOT_SERVE_LEGACY_MEDIA` | `1` (default) serves media that has no owner record to signed-in users until the legacy media migration reports 0 remaining; `0` stops it now. See "Legacy media migration". |
 | `ADPILOT_LOG_LEVEL` / `ADPILOT_LOG_FORMAT` | `INFO` / `json` in production (JSON lines with `request_id`). |
 | `ADPILOT_RATELIMIT_BACKEND` | `store` (default in production: shared across instances) or `memory`. |
 | `ADPILOT_API_INSTANCES` (var) | Spread stateless API calls over N container instances (default 1). |

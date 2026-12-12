@@ -151,9 +151,17 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
 
 ### Remaining hardening notes (not exploitable as found; recorded for follow-up)
 
-1. **Legacy unowned media**: media with no owner record is readable by any signed-in user while
-   `ADPILOT_SERVE_LEGACY_MEDIA` is unset (default `1`). Ids are 128-bit random. Set it to `0` once
-   legacy media has been migrated (`adpilot/gallery.py`).
+1. **Legacy unowned media** — fixed (2026-12-12): `adpilot/media_migrate.py` (run with
+   `scripts/migrate_legacy_media.py` or `POST /ops/legacy-media/migrate`, cron secret) binds every
+   legacy media id a tenant's stored data refers to, to that tenant; idempotent and resumable;
+   ids referred to by several tenants are listed as conflicts for the operator. `/ops/readyz`
+   reports `legacy_media.remaining`. `gallery.legacy_media_served()` stops serving unowned media
+   once a complete run reports 0 remaining, or when `ADPILOT_SERVE_LEGACY_MEDIA=0`; until then
+   the default `1` keeps old media loading. Also fixed on the way: a failed owner-index read made
+   `owner_of()` return None, so `can_access` treated owned media as legacy; it now fails closed
+   (`tests/test_legacy_media_migration.py`). Stored references are not rewritten into signed
+   URLs, because those expire after at most 7 days; signed URLs are still minted at publish time.
+   Runbook: `deploy/cloudflare/README.md`, "Legacy media migration".
 2. **Client IP fallback** — fixed: `request_ctx.client_ip` uses `CF-Connecting-IP`, then the last
    `X-Forwarded-For` entry only with `ADPILOT_TRUST_XFF=1`, else the socket peer.
 3. **Provider-returned video URLs** — fixed: `adpilot/video/fetch.py` downloads through
@@ -162,8 +170,17 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
 4. **White-label hosts** — fixed: `whitelabel.tenant_for_host` serves a host only once it is verified
    (Cloudflare `active`, or marked by a platform admin for a manual host); an unverified claim binds
    nothing. The first claimant still holds the name until it removes it.
-5. **Inline handlers**: `admin.html` still uses one inline `onclick` with an escaped value, and the
-   studio/admin pages keep the compat CSP with `'unsafe-inline'` (strict policy in Report-Only).
+5. **Inline handlers / `'unsafe-inline'`** — fixed (2026-12-12): `admin.html`'s inline handlers
+   are replaced by event delegation on `data-act` / `data-change` attributes, and every rendered
+   page (studio, admin, landing, docs, help) enforces the nonce policy: `script-src 'self'
+   'nonce-…'`, `script-src-attr 'none'`, no Report-Only fallback. Every other response
+   (review portal, legal pages, JSON, static files) gets `csp.DEFAULT`: `script-src 'self';
+   script-src-attr 'none'`. `tests/test_csp_pages.py` loads every served page, parses its policy,
+   checks each inline script against the nonce or a hash in the policy and scans every page and
+   studio script for inline handlers; `tests/e2e/test_csp_console.py` loads the studio and the
+   admin console in Chromium and asserts no CSP violation. Residual: `style-src` keeps
+   `'unsafe-inline'` because the studio and its generated markup use many `style=""`
+   attributes; inline style cannot run script.
 6. **Queued API jobs** — fixed: the job records its key id and re-checks the key when it starts
    (`apikeys.inactive_reason`: revoked, expired, plan, scope); otherwise it fails with that reason
    before any credits are reserved.
@@ -182,7 +199,8 @@ Fixed: the finding is addressed in code; the file is where to look. Partial or r
   webhook endpoint; configure Stripe Tax, invoices, Customer Portal and dunning.
 - Social and ad platforms: app credentials per network and the platform app reviews (Meta publishing
   and ads permissions, LinkedIn, TikTok, X, Pinterest, Google/YouTube, Threads).
-- Set `ADPILOT_SERVE_LEGACY_MEDIA=0` once no legacy media remains.
+- Run the legacy media migration (`deploy/cloudflare/README.md`) until `/ops/readyz` shows
+  `legacy_media.remaining: 0`; resolve any conflicts it lists.
 
 ## Second pass — external methodology (2026‑12‑09)
 

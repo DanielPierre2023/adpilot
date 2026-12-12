@@ -138,7 +138,11 @@ Collections in use:
   means the request's account.
 - `GET /gallery/{id}` and `GET /video/file/{id}` serve media only to the owning account
   (or a platform admin). Every other caller gets 404.
-- Legacy media without an owner stays readable unless `ADPILOT_SERVE_LEGACY_MEDIA=0`.
+- Legacy media without an owner stays readable to signed-in users until the legacy
+  media migration (`adpilot/media_migrate.py`, `scripts/migrate_legacy_media.py`)
+  has bound every referenced id to its tenant and reports 0 remaining, or
+  `ADPILOT_SERVE_LEGACY_MEDIA=0`. `/ops/readyz` reports the count (`legacy_media`).
+- An owner-index read failure denies access (it is never treated as legacy media).
 - For networks that download media themselves:
   - `media_urls.sign(media_id, kind, ttl)` returns `/m/{kind}/{id}?exp=&sig=`, valid
     for at most 7 days.
@@ -875,7 +879,7 @@ with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 | `ADPILOT_FB_NATIVE_SCHEDULE` | `0` keeps Facebook posts in AdPilot's queue instead of Facebook's scheduler |
 | `ADPILOT_MONTHLY_CAP` | Platform-wide house-key spend ceiling |
 | `ADPILOT_ACCOUNT_SPEND_CAP_USD`, `ADPILOT_USD_PER_CREDIT_CEILING` | Per-account house-key spend cap |
-| `ADPILOT_SERVE_LEGACY_MEDIA` | Whether unowned legacy media stays readable |
+| `ADPILOT_SERVE_LEGACY_MEDIA` | Whether unowned legacy media stays readable (default 1; off by itself once the migration reports 0 remaining) |
 | `ADPILOT_JOBS_INPROCESS` | In-process job runner (dev; or a single always-on container) |
 | `FAL_KEY`, `GEMINI_API_KEY`, `RUNWAYML_API_SECRET` | House video providers (Kling/Seedance, Veo, Runway) |
 | `ELEVENLABS_API_KEY` (or `OPENAI_API_KEY`) | Voice-over TTS |
@@ -888,7 +892,6 @@ with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 | `RESEND_API_KEY` / `SMTP_*`, `ADPILOT_EMAIL_FROM` | Reset, invite, verification and billing email |
 | `ADPILOT_LOG_FORMAT`, `ADPILOT_LOG_LEVEL`, `SENTRY_DSN` | Logs and error reporting |
 | `ADPILOT_MEDIA_RETENTION_DAYS` | Media retention, enforced by the daily maintenance cron |
-| `ADPILOT_CSP_STRICT_ALL` | Enforce the nonce CSP on studio/admin as well |
 
 The full list with defaults is in `.env.example` ("Operations").
 
@@ -912,8 +915,10 @@ The full list with defaults is in `.env.example` ("Operations").
 - `gdpr.py`: `GET /account/export` (a zip of the account's records and media),
   `DELETE /account` (erasure; Convex side in `convex/gdpr.ts`) and media
   retention.
-- `csp.py`: a per-response nonce CSP. It is enforced on landing/docs/help;
-  studio/admin get the compatible policy plus a Report-Only strict one.
+- `csp.py`: a per-response nonce CSP, enforced on every rendered page (studio, admin,
+  landing, docs, help): no `'unsafe-inline'` in `script-src`, `script-src-attr 'none'`.
+  Every other response gets `csp.DEFAULT` (same-origin external scripts only).
+  `style-src` keeps `'unsafe-inline'` for inline style attributes.
 - `netguard.guard_browser_context()`: every request the screenshot browser makes
   goes through the same SSRF rules as server-side fetches. Redirects are followed
   hop by hop, and websockets and service workers are blocked.
