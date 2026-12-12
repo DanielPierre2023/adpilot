@@ -256,6 +256,20 @@ BYO spend counts against neither.
   is given back once (claim counter `publish_hold_claims/<post>`) when the post
   leaves the queue for good — live, handed to Facebook, failed, cancelled or deleted
   (`scheduler.save_post` / `delete_post`). A retrying post keeps its hold.
+- **Billing periods.** Each post counts against the billing period in which it is
+  scheduled to go live (`publish_window(account, when)`): window 0 is the stored period
+  `[periodStart, periodEnd)`; later windows are calendar months from `periodEnd` (as
+  Stripe renews). Free has no period end (its credits are one-time) but a monthly
+  publishing allowance: months run from `periodStart` and its included publishes reset
+  once per month (`_roll_publish_window`, claim counter `publish_rolls`). The current
+  period's room is the remaining publishes minus its holds; a later period's room is
+  the plan's allowance for it minus its holds. So next month's posts never block this
+  month's (and the other way round); a reschedule into another period moves the hold
+  (402 when that period is full). A post due in a later period than the live balance
+  belongs to — a Facebook post handed to Facebook's scheduler a month early, or one
+  going out before the renewal webhook reset the balance — uses its hold in its own
+  period (`consume_hold`: it stays counted there) instead of drawing this period's
+  balance; cancelling it before it goes live gives it back there.
 - The scheduler records each publish against the post's own account and refunds
   rejected posts.
 - `POST /brands` enforces the brand limit.
@@ -928,7 +942,7 @@ credits on a client request: every grant comes from a verified webhook event.
 | `POST /billing/checkout` | `billing.plan` (packs: `tokens.add`) | Checkout Session for a plan (`plan`, `interval` month/year), a credit pack (`pack`) or an add-on (`addon`, `quantity`). A plan change on an existing subscription returns a Customer Portal confirm link instead. |
 | `POST /billing/portal` | `billing.plan` | Customer Portal session URL. |
 | `POST /billing/webhook` | public, `Stripe-Signature` | Verifies the signature over the raw body (`STRIPE_WEBHOOK_SECRET`, 300 s tolerance), processes each `event.id` once. |
-| `GET /billing/summary` | viewer | Plan, status, period end, meters, invoices (Stripe-hosted links). The publishes meter adds `scheduled` (posts queued or held, each holding a publish) and `available` (what a new post can use). |
+| `GET /billing/summary` | viewer | Plan, status, period end, meters, invoices (Stripe-hosted links). The publishes meter adds `scheduled` (posts queued or held that go live this period, each holding a publish), `available` (what a new post going live this period can use), and `later` (`[{start, end, scheduled, allowance, available}]` per later period with posts in it) with their total `scheduled_later`; the studio shows "N more in later periods". |
 | `POST /account/email/verify/start` / `confirm` | owner (`/account/*` middleware) | Email verification code (required before Free-plan generation in production when an email provider is configured). |
 | `GET /admin/api/billing` | platform admin | MRR from stored Stripe subscriptions. |
 

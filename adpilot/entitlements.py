@@ -283,7 +283,7 @@ def _ensure(aid: str, *, roll: bool = True) -> dict:
     except Exception as e:
         raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
     if per:
-        return _roll_if_due(aid, per) if roll else per
+        return _roll_publish_window(aid, _roll_if_due(aid, per)) if roll else per
     sub = _subscription(aid)
     p = plan(sub.get("plan"))
     c = sub.get("credits") or {}
@@ -699,8 +699,14 @@ def record_publish(account_id: Optional[str], n: int = 1, *, ref: str = "") -> d
 
 
 def refund_publish(account_id: Optional[str], taken: dict, *, ref: str = "") -> None:
-    """Give back publishes recorded for a post that then failed to go live."""
+    """Give back publishes recorded for a post that then failed to go live (or a
+    Facebook-scheduled post cancelled before it went live). A publish counted in a
+    later window (:func:`consume_hold`) is given back to that window."""
     aid = _norm(account_id)
+    if isinstance(taken, dict) and "hold" in taken:
+        if release_hold(aid, str(taken.get("post") or ""), taken.get("hold")):
+            _ledger(aid, "refund", "publishes", 1, ref=ref)
+        return
     s = _store()
     n = 0
     for fld, amt in (taken or {}).items():
@@ -732,27 +738,148 @@ def _epoch_key(dt: Optional[datetime]) -> str:
     return "w" + str(int(dt.timestamp())) if dt else "w0"
 
 
+def _as_utc(when) -> Optional[datetime]:
+    if when is None:
+        return None
+    if isinstance(when, datetime):
+        return (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    d = _parse_iso(str(when))
+    return d.astimezone(timezone.utc) if d else None
+
+
+def _bounds(per: dict, t: datetime) -> tuple:
+    """(start, end) of the billing window containing ``t``. Window 0 is the stored
+    period [periodStart, periodEnd); later windows are calendar months from periodEnd
+    (as Stripe renews). A plan without a period end (Free: one-time credits) has
+    monthly publishing windows from periodStart."""
+    start = _parse_iso(per.get("periodStart")) or t
+    end = _parse_iso(per.get("periodEnd"))
+    if end is None:
+        k = 0
+        while add_months(start, k + 1) <= t and k < 1200:
+            k += 1
+        return add_months(start, k), add_months(start, k + 1)
+    if t < end:
+        return start, end
+    j = 1
+    while add_months(end, j) <= t and j < 1200:
+        j += 1
+    return add_months(end, j - 1), add_months(end, j)
+
+
+def _current_bounds(per: dict, now: datetime) -> tuple:
+    """The window the live balance belongs to: the stored period (until the next one
+    is started, e.g. by Stripe's renewal webhook), or Free's current month."""
+    if per.get("periodEnd"):
+        return _parse_iso(per.get("periodStart")) or now, _parse_iso(per.get("periodEnd"))
+    return _bounds(per, now)
+
+
+def _key_epoch(key: Optional[str]) -> Optional[int]:
+    try:
+        return int(str(key)[1:]) if key and str(key).startswith("w") else None
+    except ValueError:
+        return None
+
+
+def _key_for(per: dict, start: datetime) -> str:
+    """A window's counter key: its start time. A paid period started by the renewal a
+    few seconds off the previous period's end keeps the key its posts were held
+    under then (``publishWindow``, set by :func:`start_period`)."""
+    if per.get("periodEnd") and per.get("publishWindow"):
+        ps = _parse_iso(per.get("periodStart"))
+        if ps is not None and int(ps.timestamp()) == int(start.timestamp()):
+            return str(per["publishWindow"])
+    return _epoch_key(start)
+
+
+def _window_of(per: dict, when, now: datetime) -> dict:
+    t = max(_as_utc(when) or now, now)
+    start, end = _bounds(per, t)
+    cs, _ce = _current_bounds(per, now)
+    later = int(start.timestamp()) > int(cs.timestamp())
+    return {"key": _key_for(per, start), "start": start, "end": end, "current": not later, "later": later}
+
+
 def publish_window(account_id: Optional[str], when=None) -> dict:
     """The billing window a post going live at ``when`` (None = now) counts against:
-    ``{"key", "start", "end", "current"}``."""
-    aid = _norm(account_id)
-    per = _ensure(aid)
-    start = _parse_iso(per.get("periodStart"))
-    end = _parse_iso(per.get("periodEnd"))
-    return {"key": _epoch_key(start), "start": start, "end": end, "current": True}
+    ``{"key", "start", "end", "current", "later"}``. Each scheduled post counts
+    against the period in which it is due to go live, so next month's posts never
+    use this month's room (and the other way round)."""
+    return _window_of(_ensure(_norm(account_id)), when, datetime.now(timezone.utc))
+
+
+def publish_windows(account_id: Optional[str], whens: list) -> list[dict]:
+    """:func:`publish_window` for many times at once (one read of the period)."""
+    per = _ensure(_norm(account_id))
+    now = datetime.now(timezone.utc)
+    return [_window_of(per, w, now) for w in whens]
 
 
 def _window_cap(aid: str, w: dict, p: dict) -> int:
+    """How many publishes the window holds in all: the live balance (remaining
+    included + purchased publishes) for the current period, the plan's allowance for
+    a later one."""
+    if w.get("later"):
+        return max(0, int(p["publishes"]))
     c = _counters(aid)
     return int(c.get("publishesIncludedRemaining", 0)) + int(c.get("publishesPurchasedRemaining", 0))
 
 
+def hold_is_later(account_id: Optional[str], hold: Optional[dict]) -> bool:
+    """True when the hold belongs to a billing window after the one the live balance
+    is for (a Facebook post handed over a month early, or a post going live before
+    the renewal has reset the balance): such a post uses its hold in its own window
+    (``consume_hold``) instead of this period's balance."""
+    if not isinstance(hold, dict):
+        return False
+    w = _key_epoch(hold.get("w"))
+    if w is None:
+        return False
+    aid = _norm(account_id)
+    per = _ensure(aid)
+    cs, _ce = _current_bounds(per, datetime.now(timezone.utc))
+    return w > (_key_epoch(_key_for(per, cs)) or int(cs.timestamp()))
+
+
+def consume_hold(account_id: Optional[str], post_id: str, hold: dict) -> dict:
+    """Count a post's publish in its own (later) window: the hold stays counted there
+    for good (that window's room is the plan allowance minus its holds) and nothing
+    is drawn from this period's balance. Returns the ``taken`` to store on the post;
+    :func:`refund_publish` gives it back if the post is cancelled before it goes live."""
+    return {"hold": dict(hold), "post": str(post_id)}
+
+
+def log_window_publish(account_id: Optional[str], hold: dict, *, ref: str = "") -> None:
+    """Ledger line for a publish counted in a later window (:func:`consume_hold`)."""
+    _ledger(_norm(account_id), "publish", "publishes", -1, ref=ref,
+            note=f"counted in window {(hold or {}).get('w')}")
+
+
 def publish_held(account_id: Optional[str], window_key: str) -> int:
-    """Publishes held by queued posts in a billing window."""
+    """Publishes held by queued posts in a billing window (and, in a later window,
+    by posts already counted there)."""
     try:
         return max(0, int((_store().get_counters(HOLDS, window_key, _norm(account_id)) or {}).get("held", 0)))
     except Exception as e:
         raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+
+
+def window_room(account_id: Optional[str], window_key: str) -> Optional[dict]:
+    """``{"start", "end", "current", "held", "cap", "available"}`` for a window key
+    (None for an unknown key or an unlimited plan)."""
+    aid = _norm(account_id)
+    p = plan(plan_of(aid))
+    ep = _key_epoch(window_key)
+    if p["publishes"] < 0 or ep is None:
+        return None
+    w = publish_window(aid, datetime.fromtimestamp(ep, timezone.utc))
+    if w["key"] != window_key:
+        return None
+    held = publish_held(aid, window_key)
+    cap = _window_cap(aid, w, p)
+    return {"start": _now_iso(w["start"]), "end": _now_iso(w["end"]) if w["end"] else None,
+            "current": w["current"], "held": held, "cap": cap, "available": max(0, cap - held)}
 
 
 def hold_publishes(account_id: Optional[str], n: int, *, when=None, partial: bool = False) -> dict:
@@ -889,7 +1016,7 @@ def start_period(account_id: Optional[str], plan_name: str, period_end, *, perio
             return s.get_record(BAL, PERIOD_RID, aid) or {}
     p = PLANS[pkey]
     accounts.set_plan(aid, pkey, _from_entitlements=True)
-    _ensure(aid, roll=False)
+    prev_per = _ensure(aid, roll=False)
 
     def _ts(v, default):
         if v is None:
@@ -912,6 +1039,11 @@ def start_period(account_id: Optional[str], plan_name: str, period_end, *, perio
     s.set_counter(BAL, BAL_RID, "byoUsed", 0, aid)
     s.set_counter(BAL, BAL_RID, "houseSpendUsd", 0, aid)
     rec = {"plan": pkey, "periodStart": _now_iso(start), "periodEnd": _now_iso(end)}
+    # posts scheduled into this period were held under the previous period's end
+    # (``publish_window``): keep that key when the renewal starts within a day of it
+    prev_end = _parse_iso((prev_per or {}).get("periodEnd"))
+    if prev_end is not None and abs((start - prev_end).total_seconds()) <= 86400:
+        rec["publishWindow"] = _epoch_key(prev_end)
     if paid_through is not None:
         pt = _ts(paid_through, end)
         if pt > end:
@@ -1071,6 +1203,32 @@ def _parse_iso(v) -> Optional[datetime]:
     except ValueError:
         return None
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _roll_publish_window(aid: str, per: dict) -> dict:
+    """A plan without a period end (Free: its credits are one-time) still has a
+    monthly publishing allowance ("3 publishes / month"): when a new month from
+    periodStart begins, the included publishes reset to the allowance, once per
+    window (claim counter). Posts scheduled into that month already hold their
+    publishes there (``publish_holds``), so they still count."""
+    if per.get("periodEnd") or not per.get("periodStart"):
+        return per
+    p = plan(per.get("plan"))
+    if p["publishes"] < 0:
+        return per
+    start, _end = _bounds(per, datetime.now(timezone.utc))
+    key = _epoch_key(start)
+    if per.get("publishWindow", _epoch_key(_parse_iso(per.get("periodStart")))) == key:
+        return per
+    s = _store()
+    try:
+        if int(s.add_counter(BAL, "publish_rolls", key, 1, aid)) == 1:
+            s.set_counter(BAL, BAL_RID, "publishesIncludedRemaining", max(0, p["publishes"]), aid)
+            s.set_counter(BAL, BAL_RID, "publishesUsed", 0, aid)
+            _ledger(aid, "grant_window", "publishes", max(0, p["publishes"]), note=f"publishing month {key}")
+        return s.put_record(BAL, PERIOD_RID, {**per, "publishWindow": key}, aid)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
 
 
 def _roll_if_due(aid: str, per: dict) -> dict:

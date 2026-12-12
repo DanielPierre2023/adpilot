@@ -253,3 +253,13 @@ def test_publishes_meter_counts_scheduled_posts(tmp_path, catalog):
     assert "3 of 3 · 3 scheduled · 0 left" in res["texts"], [x for x in res["texts"] if " of " in x]
     res = _run(tmp_path, catalog, {"allowance": 3, "includedRemaining": 3, "remaining": 3})
     assert "0 of 3 · 3 left" in res["texts"]                # an older server: unchanged
+
+
+def test_publishes_meter_shows_posts_scheduled_for_later_periods(tmp_path, catalog):
+    """Posts going live in a later billing period count there: this period's meter
+    shows them apart, so "1 scheduled · 2 left" is what this month can still use."""
+    res = _run(tmp_path, catalog, {"allowance": 3, "includedRemaining": 3, "remaining": 3,
+                                   "scheduled": 1, "available": 2, "scheduled_later": 3,
+                                   "later": [{"scheduled": 3, "allowance": 3, "available": 0}]})
+    assert "1 of 3 · 1 scheduled · 2 left · 3 more in later periods" in res["texts"], \
+        [x for x in res["texts"] if " of " in x]

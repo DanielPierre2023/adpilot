@@ -45,7 +45,10 @@ Status machine::
   failed attempt gives it back. The hold is given back when the post leaves the
   queue for good (live, handed to Facebook, failed, cancelled or deleted:
   ``save_post`` / ``delete_post``), once. A natively scheduled post keeps its
-  publish; it is refunded if the post is cancelled before it goes live.
+  publish; it is refunded if the post is cancelled before it goes live. A post whose
+  hold is in a later billing period than the live balance (handed to Facebook a
+  month early) counts there (``entitlements.consume_hold``) instead of drawing this
+  period's balance.
 * **Fairness.** ``process_due`` takes due posts round-robin per account, at most
   ``per_account`` each per run, and stops starting new posts after ``deadline``.
 
@@ -293,6 +296,31 @@ def committed_publishes(account_id: Optional[str] = None) -> int:
     return n
 
 
+def committed_by_window(account_id: Optional[str] = None) -> dict:
+    """Queued or held posts per billing window they go live in:
+    ``{window_key: {"n": posts, "unheld": posts without a publish hold}}``. A post
+    created before holds existed is placed by its scheduled time."""
+    from .. import entitlements as _ent
+
+    rows: list = []
+    for st in COMMITTED:
+        try:
+            rows += _store().list_records(COLLECTION, _scope(account_id), where={"status": st}, limit=1000)
+        except Exception:
+            pass
+    loose = [r for r in rows if not (r.get("pub_hold") or {}).get("w")]
+    keys = {id(r): w["key"] for r, w in zip(loose, _ent.publish_windows(
+        _scope(account_id), [r.get("scheduled_for") for r in loose]))} if loose else {}
+    out: dict = {}
+    for r in rows:
+        k = (r.get("pub_hold") or {}).get("w") or keys.get(id(r))
+        slot = out.setdefault(k, {"n": 0, "unheld": 0})
+        slot["n"] += 1
+        if id(r) in keys:
+            slot["unheld"] += 1
+    return out
+
+
 def post_id_for(account_id: str, idempotency_key: str, destination: str) -> str:
     """A deterministic id: the same request key + destination yields the same post."""
     h = hashlib.sha256(f"{account_id}|{idempotency_key}|{destination}".encode()).hexdigest()
@@ -475,9 +503,16 @@ def process_post(rec: dict, publisher: Optional[Callable[[dict], dict]] = None, 
     cur = save_post({**cur, "claims": int(cur.get("claims") or 0) + 1, "status": "publishing",
                      "attempts": attempt, "lease_until": now.timestamp() + LEASE_S})
     ref = f"post:{pid}:{cur['claims']}"
+    hold = cur.get("pub_hold")
+    in_window = False
     try:
         _ent.require_active(acct)
-        taken = _ent.record_publish(acct, 1, ref=ref)
+        if hold and _ent.hold_is_later(acct, hold):
+            # due in a later billing period (handed to Facebook early, or the renewal
+            # has not reset the balance yet): it counts there, not against this period
+            taken, in_window = _ent.consume_hold(acct, pid, hold), True
+        else:
+            taken = _ent.record_publish(acct, 1, ref=ref)
     except _ent.QuotaExceeded as e:
         return _finish(cur, status="failed", error=e.detail, error_kind="quota",
                        result={"ok": False, "error": e.detail, "code": e.code})
@@ -500,7 +535,10 @@ def process_post(rec: dict, publisher: Optional[Callable[[dict], dict]] = None, 
         _log.warning("publisher raised for post %s: %s", pid, type(e).__name__)
         res = {"ok": False, "error": f"{type(e).__name__}: {str(e)[:150]}", "error_kind": "transient"}
     ok = bool(res.get("ok"))
-    if not ok:
+    if ok and in_window:                # the hold stays counted in its own period
+        cur = {**cur, "pub_hold": None}
+        _ent.log_window_publish(acct, hold, ref=ref)
+    if not ok and not in_window:
         try:
             _ent.refund_publish(acct, taken, ref=ref)
         except Exception as e:
@@ -514,6 +552,7 @@ def process_post(rec: dict, publisher: Optional[Callable[[dict], dict]] = None, 
                        permalink=res.get("permalink"), publish_taken=taken, error_kind=None)
     if ok:
         return _finish(cur, **base, status="posted", remote_id=res.get("remote_id"),
+                       publish_taken=taken if in_window else cur.get("publish_taken"),
                        permalink=res.get("permalink"), posted_at=_iso(), error_kind=None,
                        ig_container=None, ig_children=None)
     kind = res.get("error_kind") or ("auth" if res.get("needs_connect") else "transient")

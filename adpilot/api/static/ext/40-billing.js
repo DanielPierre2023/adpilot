@@ -19,6 +19,7 @@
       'bill.hold': 'This account is on hold. Contact support.',
       'bill.manage': 'Manage billing', 'bill.manageHint': 'Payment method, invoices, tax ID, cancel or change plan.',
       'bill.scheduledN.one': '{n} scheduled', 'bill.scheduledN.few': '{n} scheduled', 'bill.scheduledN.other': '{n} scheduled',
+      'bill.laterN.one': '{n} more in later periods', 'bill.laterN.few': '{n} more in later periods', 'bill.laterN.other': '{n} more in later periods',
       'bill.usage': 'Usage this period', 'bill.credits': 'Credits', 'bill.publishes': 'Publishes',
       'bill.byo': 'Generations with your own keys', 'bill.brands': 'Brands', 'bill.seats': 'Seats',
       'bill.unlimited': 'Unlimited', 'bill.of': 'of', 'bill.left': 'left', 'bill.purchased': 'purchased',
@@ -55,6 +56,7 @@
       'bill.hold': 'Contul este suspendat. Contactează suportul.',
       'bill.manage': 'Gestionează facturarea', 'bill.manageHint': 'Metodă de plată, facturi, cod fiscal, anulare sau schimbare plan.',
       'bill.scheduledN.one': '{n} programată', 'bill.scheduledN.few': '{n} programate', 'bill.scheduledN.other': '{n} programate',
+      'bill.laterN.one': 'încă {n} în perioadele următoare', 'bill.laterN.few': 'încă {n} în perioadele următoare', 'bill.laterN.other': 'încă {n} în perioadele următoare',
       'bill.usage': 'Consum în această perioadă', 'bill.credits': 'Credite', 'bill.publishes': 'Publicări',
       'bill.byo': 'Generări cu cheile tale', 'bill.brands': 'Branduri', 'bill.seats': 'Locuri',
       'bill.unlimited': 'Nelimitat', 'bill.of': 'din', 'bill.left': 'rămase', 'bill.purchased': 'cumpărate',
@@ -91,6 +93,7 @@
       'bill.hold': 'Ο λογαριασμός είναι σε αναστολή. Επικοινωνήστε με την υποστήριξη.',
       'bill.manage': 'Διαχείριση χρέωσης', 'bill.manageHint': 'Τρόπος πληρωμής, τιμολόγια, ΑΦΜ, ακύρωση ή αλλαγή προγράμματος.',
       'bill.scheduledN.one': '{n} προγραμματισμένη', 'bill.scheduledN.few': '{n} προγραμματισμένες', 'bill.scheduledN.other': '{n} προγραμματισμένες',
+      'bill.laterN.one': 'άλλη {n} σε επόμενες περιόδους', 'bill.laterN.few': 'άλλες {n} σε επόμενες περιόδους', 'bill.laterN.other': 'άλλες {n} σε επόμενες περιόδους',
       'bill.usage': 'Χρήση αυτής της περιόδου', 'bill.credits': 'Μονάδες', 'bill.publishes': 'Δημοσιεύσεις',
       'bill.byo': 'Δημιουργίες με δικά σας κλειδιά', 'bill.brands': 'Μάρκες', 'bill.seats': 'Θέσεις',
       'bill.unlimited': 'Απεριόριστο', 'bill.of': 'από', 'bill.left': 'απομένουν', 'bill.purchased': 'αγορασμένες',
@@ -127,6 +130,7 @@
       'bill.hold': 'Ce compte est suspendu. Contactez le support.',
       'bill.manage': 'Gérer la facturation', 'bill.manageHint': 'Moyen de paiement, factures, n° de TVA, résiliation ou changement d\'offre.',
       'bill.scheduledN.one': '{n} programmée', 'bill.scheduledN.few': '{n} programmées', 'bill.scheduledN.other': '{n} programmées',
+      'bill.laterN.one': '{n} autre sur les périodes suivantes', 'bill.laterN.few': '{n} autres sur les périodes suivantes', 'bill.laterN.other': '{n} autres sur les périodes suivantes',
       'bill.usage': 'Utilisation sur la période', 'bill.credits': 'Crédits', 'bill.publishes': 'Publications',
       'bill.byo': 'Générations avec vos clés', 'bill.brands': 'Marques', 'bill.seats': 'Utilisateurs',
       'bill.unlimited': 'Illimité', 'bill.of': 'sur', 'bill.left': 'restants', 'bill.purchased': 'achetés',
@@ -163,6 +167,7 @@
       'bill.hold': 'Dieses Konto ist gesperrt. Bitte wenden Sie sich an den Support.',
       'bill.manage': 'Abrechnung verwalten', 'bill.manageHint': 'Zahlungsmethode, Rechnungen, USt-IdNr., Kündigung oder Tarifwechsel.',
       'bill.scheduledN.one': '{n} geplant', 'bill.scheduledN.few': '{n} geplant', 'bill.scheduledN.other': '{n} geplant',
+      'bill.laterN.one': '{n} weitere in späteren Zeiträumen', 'bill.laterN.few': '{n} weitere in späteren Zeiträumen', 'bill.laterN.other': '{n} weitere in späteren Zeiträumen',
       'bill.usage': 'Nutzung in diesem Zeitraum', 'bill.credits': 'Credits', 'bill.publishes': 'Veröffentlichungen',
       'bill.byo': 'Generierungen mit eigenen Schlüsseln', 'bill.brands': 'Marken', 'bill.seats': 'Plätze',
       'bill.unlimited': 'Unbegrenzt', 'bill.of': 'von', 'bill.left': 'übrig', 'bill.purchased': 'gekauft',
@@ -415,8 +420,11 @@
       var pal = Math.max(0, pb.allowance || 0) + Math.max(0, pb.purchasedRemaining || 0);
       var sch = Math.max(0, Number(pb.scheduled) || 0);
       var left = Math.max(0, pb.available != null ? pb.available : (pb.remaining || 0));
+      // posts going live in a later billing period count against that period, not this one
+      var later = Math.max(0, Number(pb.scheduled_later) || 0);
       g.appendChild(meter(t('bill.publishes'), Math.max(0, pal - left), pal,
-        (sch ? tn('bill.scheduledN', sch) + ' · ' : '') + num(left) + ' ' + t('bill.left')));
+        (sch ? tn('bill.scheduledN', sch) + ' · ' : '') + num(left) + ' ' + t('bill.left') +
+        (later ? ' · ' + tn('bill.laterN', later) : '')));
     }
     var byo = mt.byo || {};
     if (byo.allowed) g.appendChild(meter(t('bill.byo'), byo.used, byo.cap));

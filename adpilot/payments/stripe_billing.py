@@ -710,20 +710,45 @@ def _https(u: Any) -> Optional[str]:
 
 
 def _publishes_meter(aid: str, pubs: dict) -> dict:
-    """The publishes meter plus the posts already scheduled (queued or held): they hold a
-    publish each until they go live (``entitlements.check_publish(committed=)``), so
-    ``available`` is what a new post can still use."""
+    """The publishes meter, with the posts already scheduled (queued or held) counted
+    in the billing period each one goes live in.
+
+    * ``scheduled``: posts going live this period; each holds a publish until then.
+    * ``available``: what a new post going live this period can still use (the
+      remaining publishes minus this period's holds).
+    * ``later``: one entry per later period with posts in it, ``{start, end,
+      scheduled, allowance, available}`` (a later period's room is the plan's
+      allowance for it); ``scheduled_later`` is their total."""
     out = dict(pubs or {})
+    scheduled, held, later = 0, 0, []
     try:
+        from .. import entitlements
         from ..publish import scheduler
 
-        n = scheduler.committed_publishes(aid)
+        by = scheduler.committed_by_window(aid)
+        if not out.get("unlimited"):
+            cur = entitlements.publish_window(aid)
+            ce = entitlements._key_epoch(cur["key"]) or 0
+            held = entitlements.publish_held(aid, cur["key"])
+            for key in sorted(by, key=lambda k: entitlements._key_epoch(k) or 0):
+                ep = entitlements._key_epoch(key) or 0
+                room = entitlements.window_room(aid, key) if ep > ce else None
+                if room is None or room["current"]:
+                    # this period (or an earlier one whose posts now go out in this one)
+                    scheduled += by[key]["n"]
+                    held += by[key]["unheld"] if key == cur["key"] else by[key]["n"]
+                    continue
+                later.append({"start": room["start"], "end": room["end"], "scheduled": by[key]["n"],
+                              "allowance": room["cap"], "available": max(0, room["available"] - by[key]["unheld"])})
+        else:
+            scheduled = sum(v["n"] for v in by.values())
     except Exception as e:                      # store hiccup: show the meter without it
         _log.warning("billing summary: scheduled count unavailable (%s)", type(e).__name__)
-        n = 0
-    out["scheduled"] = n
+    out["scheduled"] = scheduled
     rem = out.get("remaining")
-    out["available"] = None if rem is None else max(0, int(rem) - n)
+    out["available"] = None if rem is None else max(0, int(rem) - max(held, 0))
+    out["later"] = later
+    out["scheduled_later"] = sum(x["scheduled"] for x in later)
     return out
 
 
