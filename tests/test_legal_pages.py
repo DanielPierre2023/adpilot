@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pathlib
 import re
-from html import unescape
+from html import escape, unescape
 from html.parser import HTMLParser
 
 import pytest
@@ -380,3 +380,28 @@ def test_custom_plan_limits_are_by_contract_in_the_terms(lang):
         row = re.search(r"<tr><th scope=\"row\">" + re.escape(p["name"]) + r"</th>(.*?)</tr>", html).group(1)
         assert row.count(pricing_html.t(lang, "by_contract")) == 5
         assert f"{p['credits']:,}".replace(",", " ") not in row and f"{p['credits']:,}" not in row
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_privacy_covers_paid_ads_and_every_networks_scopes(lang):
+    """GDPR Art. 13(1)(c): the Meta Ads connection (scopes, ad-account data, campaign
+    figures, purposes) and each connected network's scopes, read from the code."""
+    from adpilot import kb
+    from adpilot.ads import accounts as ad_accounts
+
+    html = legal_pages.render("/privacy", lang)
+    assert 'id="ads"' in html and 'id="scopes"' in html
+    ads = _text(html.split('id="ads"', 1)[1].split("</section>", 1)[0])
+    assert ", ".join(ad_accounts.NETWORKS["meta"]["scopes"]) in ads
+    table = html.split('id="scopes"', 1)[1].split("</section>", 1)[0]
+    for r in kb.network_rows():
+        assert escape(r["name"]) in table and all(escape(sc) in table for sc in r["scopes"])
+    assert "Meta Ads" in table
+
+
+@pytest.mark.parametrize("lang,wrong", [("en", "meant for businesses"), ("ro", "se adresează întreprinderilor"),
+                                        ("el", "απευθύνεται σε επιχειρήσεις"), ("fr", "s'adresse aux entreprises"),
+                                        ("de", "richtet sich an Unternehmen")])
+def test_privacy_children_clause_does_not_exclude_consumers(lang, wrong):
+    t = _text(legal_pages.render("/privacy", lang))
+    assert wrong not in t and "18" in t

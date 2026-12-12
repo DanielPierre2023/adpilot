@@ -20,6 +20,7 @@ C = {
         "w_motion": "Motion design (animation de modèle, sans séquence IA), par tranche de {s} secondes",
         "w_copy": "Texte publicitaire",
         "q_standard": "standard", "q_premium": "premium", "q_4k": "4K", "q_draft": "brouillon",
+        "th_network": "Réseau", "th_scopes": "Autorisations (scopes OAuth)", "scopes_caption": "Autorisations demandées par réseau",
         "th_provider": "Prestataire", "th_purpose": "Finalité", "th_location": "Lieu",
         "th_safeguard": "Garantie pour les transferts",
         "p_hosting": "Hébergement, diffusion des contenus et protection contre les attaques",
@@ -400,6 +401,33 @@ C = {
                 ("Les jetons sont chiffrés au repos (AES-256-GCM), ne sont jamais affichés dans le navigateur et ne "
                  "sont jamais écrits dans les journaux."),
             ]),
+            ("ads", "Données de publicité payante (Meta Ads)", [
+                ("Si le propriétaire du compte connecte un compte publicitaire Meta pour des campagnes payantes (une "
+                 "connexion distincte de celle de la publication), nous recevons via Facebook Login un jeton d'accès "
+                 "avec les autorisations {ads_scopes}, ainsi que les listes des comptes publicitaires (identifiant, "
+                 "nom, devise, statut, fuseau horaire), des pages Facebook (avec leur compte Instagram associé) et des "
+                 "pixels auxquels le jeton a accès. Vous choisissez ensuite le compte publicitaire, la page et le "
+                 "pixel utilisés par AdPilot."),
+                ("Nous utilisons cette connexion uniquement pour ce que vous nous demandez : créer, démarrer, mettre "
+                 "en pause et terminer les campagnes que vous lancez depuis AdPilot, dans la limite du budget et du "
+                 "plafond de dépenses mensuel que vous fixez. Pour chaque campagne lancée, nous lisons les chiffres "
+                 "de Meta par publicité et par jour — impressions, couverture, répétition, clics, dépenses, "
+                 "conversions et revenus — pour vous présenter des rapports, mettre les campagnes en pause lorsque "
+                 "votre plafond mensuel est atteint et repérer les publicités dont les résultats baissent (lassitude "
+                 "publicitaire). Ces chiffres sont des statistiques sur vos campagnes ; nous ne recevons pas de "
+                 "données sur les personnes qui ont vu vos publicités."),
+                ("Base juridique : article 6, paragraphe 1, point b), du RGPD (le contrat). Le jeton est chiffré au "
+                 "repos (AES-256-GCM) et n'est jamais affiché dans le navigateur. La déconnexion du compte "
+                 "publicitaire supprime la connexion et son jeton ; les chiffres des campagnes restent dans votre "
+                 "compte et sont effacés avec lui."),
+            ]),
+            ("scopes", "Autorisations demandées à chaque réseau", [
+                ("Lorsque vous connectez un réseau, AdPilot ne demande que les autorisations indiquées ici et ne les "
+                 "utilise qu'aux fins décrites ci-dessus : lister les comptes au nom desquels vous pouvez publier, "
+                 "publier ou programmer vos publications, lire leur identifiant et leur lien, vérifier la connexion "
+                 "et supprimer une publication que vous annulez."),
+                ("scopes",),
+            ]),
             ("recipients", "Destinataires et sous-traitants", [
                 ("Ces prestataires traitent des données à caractère personnel pour notre compte, selon nos "
                  "instructions (article 28 du RGPD). Les prestataires d'IA reçoivent le contenu des requêtes de "
@@ -484,7 +512,8 @@ C = {
                  "les fichiers médias récupérés par les réseaux sociaux."),
             ]),
             ("children", "Enfants", [
-                "AdPilot s'adresse aux entreprises et n'est pas destiné aux personnes de moins de 18 ans.",
+                ("AdPilot n'est pas destiné aux personnes de moins de 18 ans ; vous devez avoir au moins 18 ans pour "
+                 "ouvrir un compte."),
             ]),
             ("changes", "Modification de la présente politique", [
                 ("Nous publions les modifications sur cette page. Nous informons les titulaires de compte par e-mail "

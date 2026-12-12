@@ -19,6 +19,7 @@ C = {
         "w_image": "Image, {q}", "w_video": "Video, {q}, per {s} seconds",
         "w_motion": "Motion graphic (template animation, no AI footage), per {s} seconds", "w_copy": "Ad copy",
         "q_standard": "standard", "q_premium": "premium", "q_4k": "4K", "q_draft": "draft",
+        "th_network": "Network", "th_scopes": "Permissions (OAuth scopes)", "scopes_caption": "Permissions requested per network",
         "th_provider": "Provider", "th_purpose": "Purpose", "th_location": "Location",
         "th_safeguard": "Safeguard for transfers",
         "p_hosting": "Hosting, content delivery and protection against attacks",
@@ -359,6 +360,29 @@ C = {
                  "advertising profiles."),
                 "Tokens are encrypted at rest (AES-256-GCM), never shown in the browser and never written to logs.",
             ]),
+            ("ads", "Paid advertising data (Meta Ads)", [
+                ("If the account owner connects a Meta ad account for paid campaigns (a connection separate from "
+                 "publishing), we receive through Facebook Login an access token with the permissions {ads_scopes}, "
+                 "and the lists of ad accounts (id, name, currency, status, time zone), Facebook Pages (with their "
+                 "linked Instagram account) and pixels the token can reach. You then choose the ad account, Page and "
+                 "pixel AdPilot uses."),
+                ("We use this connection only to do what you ask: create, start, pause and end the campaigns you "
+                 "launch from AdPilot, within the budget and the monthly spend cap you set. For each launched "
+                 "campaign we read Meta's figures per ad and day — impressions, reach, frequency, clicks, spend, "
+                 "conversions and revenue — to show you reports, pause campaigns when your monthly spend cap is "
+                 "reached and detect ads whose results are declining (ad fatigue). These figures are statistics "
+                 "about your campaigns; we do not receive data about the individual people who saw your ads."),
+                ("Legal basis: Article 6(1)(b) GDPR (the contract). The token is encrypted at rest (AES-256-GCM) and "
+                 "never shown in the browser. Disconnecting the ad account deletes the connection and its token; the "
+                 "campaign figures stay with your account and are erased when the account is deleted."),
+            ]),
+            ("scopes", "Permissions requested from each network", [
+                ("When you connect a network, AdPilot asks only for the permissions listed here and uses them only "
+                 "for the purposes described above: listing the accounts you may post as, publishing or scheduling "
+                 "your posts, reading back their id and link, checking the connection and deleting a post you "
+                 "cancel."),
+                ("scopes",),
+            ]),
             ("recipients", "Recipients and processors", [
                 ("These service providers process personal data on our behalf, on our instructions (Article 28 "
                  "GDPR). The AI providers receive the content of your generation requests (for example the brand "
@@ -431,7 +455,9 @@ C = {
                  "each account's data; role-based access; and signed, expiring links for media that social networks "
                  "download."),
             ]),
-            ("children", "Children", ["AdPilot is meant for businesses and is not intended for anyone under 18."]),
+            ("children", "Children", [
+                "AdPilot is not intended for anyone under 18; you must be at least 18 to open an account.",
+            ]),
             ("changes", "Changes to this policy", [
                 ("We publish changes on this page. We inform account owners by email of material changes before "
                  "they take effect."),

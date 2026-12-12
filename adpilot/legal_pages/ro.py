@@ -20,6 +20,7 @@ C = {
         "w_motion": "Grafică animată (animație pe șablon, fără filmări AI), la fiecare {s} secunde",
         "w_copy": "Text publicitar",
         "q_standard": "standard", "q_premium": "premium", "q_4k": "4K", "q_draft": "schiță",
+        "th_network": "Rețea", "th_scopes": "Permisiuni (scopuri OAuth)", "scopes_caption": "Permisiunile solicitate fiecărei rețele",
         "th_provider": "Furnizor", "th_purpose": "Scop", "th_location": "Locație",
         "th_safeguard": "Garanție pentru transferuri",
         "p_hosting": "Găzduire, livrarea conținutului și protecție împotriva atacurilor",
@@ -386,6 +387,32 @@ C = {
                 ("Tokenurile sunt criptate în repaus (AES-256-GCM), nu sunt afișate niciodată în browser și nu sunt "
                  "scrise niciodată în jurnale."),
             ]),
+            ("ads", "Datele privind publicitatea plătită (Meta Ads)", [
+                ("Dacă proprietarul contului conectează un cont publicitar Meta pentru campanii plătite (o conexiune "
+                 "separată de cea pentru publicare), primim prin Facebook Login un token de acces cu permisiunile "
+                 "{ads_scopes}, precum și listele conturilor publicitare (ID, nume, monedă, stare, fus orar), ale "
+                 "paginilor de Facebook (cu contul de Instagram asociat) și ale pixelilor la care are acces tokenul. "
+                 "Alegeți apoi contul publicitar, pagina și pixelul pe care le folosește AdPilot."),
+                ("Folosim această conexiune doar pentru ceea ce ne cereți: crearea, pornirea, întreruperea și "
+                 "încheierea campaniilor pe care le lansați din AdPilot, în limita bugetului și a plafonului lunar de "
+                 "cheltuieli stabilite de dumneavoastră. Pentru fiecare campanie lansată citim indicatorii raportați "
+                 "de Meta pentru fiecare anunț și zi — afișări, acoperire, frecvență, clicuri, cheltuieli, conversii "
+                 "și venituri — pentru a vă arăta rapoarte, a întrerupe campaniile când plafonul lunar de cheltuieli "
+                 "este atins și a detecta anunțurile ale căror rezultate scad (oboseala anunțurilor). Acești "
+                 "indicatori sunt statistici despre campaniile dumneavoastră; nu primim date despre persoanele care "
+                 "au văzut anunțurile."),
+                ("Temei juridic: articolul 6 alineatul (1) litera (b) din RGPD (contractul). Tokenul este criptat în "
+                 "repaus (AES-256-GCM) și nu este afișat niciodată în browser. Deconectarea contului publicitar "
+                 "șterge conexiunea și tokenul; indicatorii campaniilor rămân în contul dumneavoastră și sunt șterși "
+                 "odată cu acesta."),
+            ]),
+            ("scopes", "Permisiunile solicitate fiecărei rețele", [
+                ("Când conectați o rețea, AdPilot solicită doar permisiunile enumerate aici și le folosește doar în "
+                 "scopurile descrise mai sus: listarea conturilor în numele cărora puteți publica, publicarea sau "
+                 "programarea postărilor, citirea ID-ului și a linkului acestora, verificarea conexiunii și "
+                 "ștergerea unei postări pe care o anulați."),
+                ("scopes",),
+            ]),
             ("recipients", "Destinatari și persoane împuternicite", [
                 ("Acești furnizori de servicii prelucrează date cu caracter personal în numele nostru, conform "
                  "instrucțiunilor noastre (articolul 28 din RGPD). Furnizorii de AI primesc conținutul cererilor de "
@@ -460,7 +487,9 @@ C = {
                  "a datelor fiecărui cont; acces pe bază de roluri; și linkuri semnate, cu expirare, pentru fișierele "
                  "media descărcate de rețelele sociale."),
             ]),
-            ("children", "Copii", ["AdPilot se adresează întreprinderilor și nu este destinat persoanelor sub 18 ani."]),
+            ("children", "Copii", [
+                "AdPilot nu este destinat persoanelor sub 18 ani; trebuie să aveți cel puțin 18 ani pentru a deschide un cont.",
+            ]),
             ("changes", "Modificarea acestei politici", [
                 ("Publicăm modificările pe această pagină. Informăm titularii de cont prin e-mail despre modificările "
                  "importante înainte de intrarea lor în vigoare."),

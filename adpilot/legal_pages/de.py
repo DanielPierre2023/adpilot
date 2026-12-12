@@ -20,6 +20,7 @@ C = {
         "w_motion": "Motion Graphics (Vorlagenanimation, kein KI-Filmmaterial), je angefangene {s} Sekunden",
         "w_copy": "Werbetext",
         "q_standard": "Standard", "q_premium": "Premium", "q_4k": "4K", "q_draft": "Entwurf",
+        "th_network": "Netzwerk", "th_scopes": "Berechtigungen (OAuth-Scopes)", "scopes_caption": "Angeforderte Berechtigungen je Netzwerk",
         "th_provider": "Anbieter", "th_purpose": "Zweck", "th_location": "Standort",
         "th_safeguard": "Garantie für Übermittlungen",
         "p_hosting": "Hosting, Auslieferung der Inhalte und Schutz vor Angriffen",
@@ -398,6 +399,32 @@ C = {
                 ("Die Tokens werden im Ruhezustand verschlüsselt (AES-256-GCM), nie im Browser angezeigt und nie in "
                  "Protokolle geschrieben."),
             ]),
+            ("ads", "Daten zu bezahlter Werbung (Meta Ads)", [
+                ("Verbindet der Kontoinhaber ein Meta-Werbekonto für bezahlte Kampagnen (eine vom Veröffentlichen "
+                 "getrennte Verbindung), erhalten wir über Facebook Login ein Zugriffstoken mit den Berechtigungen "
+                 "{ads_scopes} sowie die Listen der Werbekonten (ID, Name, Währung, Status, Zeitzone), der "
+                 "Facebook-Seiten (mit dem verknüpften Instagram-Konto) und der Pixel, auf die das Token zugreifen "
+                 "kann. Anschließend wählen Sie das Werbekonto, die Seite und das Pixel, die AdPilot verwendet."),
+                ("Wir nutzen diese Verbindung nur für das, worum Sie uns bitten: die Kampagnen, die Sie aus AdPilot "
+                 "starten, anzulegen, zu starten, zu pausieren und zu beenden, im Rahmen des Budgets und der "
+                 "monatlichen Ausgabengrenze, die Sie festlegen. Für jede gestartete Kampagne lesen wir die Zahlen "
+                 "von Meta je Anzeige und Tag — Impressionen, Reichweite, Frequenz, Klicks, Ausgaben, Conversions und "
+                 "Umsatz —, um Ihnen Berichte anzuzeigen, Kampagnen bei Erreichen Ihrer monatlichen Ausgabengrenze "
+                 "zu pausieren und Anzeigen zu erkennen, deren Ergebnisse nachlassen (Anzeigenermüdung). Diese Zahlen "
+                 "sind Statistiken über Ihre Kampagnen; Daten über die einzelnen Personen, die Ihre Anzeigen gesehen "
+                 "haben, erhalten wir nicht."),
+                ("Rechtsgrundlage: Artikel 6 Absatz 1 Buchstabe b DSGVO (der Vertrag). Das Token wird im Ruhezustand "
+                 "verschlüsselt (AES-256-GCM) und nie im Browser angezeigt. Wenn Sie das Werbekonto trennen, werden "
+                 "die Verbindung und ihr Token gelöscht; die Kampagnenzahlen bleiben in Ihrem Konto und werden mit "
+                 "ihm gelöscht."),
+            ]),
+            ("scopes", "Bei jedem Netzwerk angeforderte Berechtigungen", [
+                ("Wenn Sie ein Netzwerk verbinden, fordert AdPilot nur die hier aufgeführten Berechtigungen an und "
+                 "nutzt sie nur zu den oben beschriebenen Zwecken: die Konten aufzulisten, in deren Namen Sie "
+                 "veröffentlichen können, Ihre Beiträge zu veröffentlichen oder einzuplanen, deren ID und Link "
+                 "auszulesen, die Verbindung zu prüfen und einen Beitrag zu löschen, den Sie zurücknehmen."),
+                ("scopes",),
+            ]),
             ("recipients", "Empfänger und Auftragsverarbeiter", [
                 ("Diese Dienstleister verarbeiten personenbezogene Daten in unserem Auftrag und nach unseren "
                  "Weisungen (Art. 28 DSGVO). KI-Anbieter erhalten den Inhalt von Generierungsanfragen (zum Beispiel "
@@ -479,7 +506,8 @@ C = {
                  "ablaufende Links für Mediendateien, die soziale Netzwerke abrufen."),
             ]),
             ("children", "Kinder", [
-                "AdPilot richtet sich an Unternehmen und ist nicht für Personen unter 18 Jahren bestimmt.",
+                ("AdPilot ist nicht für Personen unter 18 Jahren bestimmt; um ein Konto zu eröffnen, müssen Sie "
+                 "mindestens 18 Jahre alt sein."),
             ]),
             ("changes", "Änderungen dieser Erklärung", [
                 ("Änderungen veröffentlichen wir auf dieser Seite. Über wesentliche Änderungen informieren wir "

@@ -196,6 +196,20 @@ def weights_table(lang: str) -> str:
     return _table([_ui(lang, "th_output"), _ui(lang, "th_cost")], rows)
 
 
+def scopes_table(lang: str) -> str:
+    """The OAuth permissions AdPilot asks each network for, read from the connectors
+    (adpilot/kb.py network_rows) and the Meta ad-account connection, so the privacy
+    policy cannot drift from the code."""
+    from .. import kb
+    from ..ads import accounts as ad_accounts
+
+    rows = [[r["name"], ", ".join(r["scopes"]) or "—"] for r in kb.network_rows()]
+    for spec in ad_accounts.NETWORKS.values():
+        if spec.get("oauth"):
+            rows.append([spec["display"], ", ".join(spec["scopes"])])
+    return _table([_ui(lang, "th_network"), _ui(lang, "th_scopes")], rows, _ui(lang, "scopes_caption"))
+
+
 def processors_table(lang: str) -> str:
     hosting = company.DATA_HOSTING
     rows = []
@@ -293,7 +307,14 @@ def facts(lang: str) -> dict[str, str]:
         "a11y_date": escape(ACCESSIBILITY_DATE),
         "to_confirm": f'<span class="ps-pending">{escape(_ui(lang, "to_confirm"))}</span>',
         "dsa_langs": escape(_ui(lang, "dsa_langs")),
+        "ads_scopes": escape(", ".join(_ad_scopes())),
     }
+
+
+def _ad_scopes() -> list[str]:
+    from ..ads import accounts as ad_accounts
+
+    return list(ad_accounts.NETWORKS["meta"]["scopes"])
 
 
 def _fill(text: str, f: dict[str, str]) -> str:
@@ -320,6 +341,8 @@ def _block(b, lang: str, f: dict, country: str) -> str:
         return weights_table(lang)
     if kind == "processors":
         return processors_table(lang)
+    if kind == "scopes":
+        return scopes_table(lang)
     if kind == "storage":
         return storage_table(lang)
     if kind == "withdrawal":
