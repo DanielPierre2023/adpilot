@@ -9,8 +9,10 @@ and can be re-cut like any video, and the ``video.presenter`` job runs:
     *standard* video per 15 s block of speech that was actually produced.
 
 House-only by design: the avatar model exists only on the house aggregator, whose key is
-sent to its own host and nowhere else; a customer's own keys are never used here and the
-spend is counted against the house budget. Output URLs are untrusted. Record shapes are
+sent to its own host and nowhere else; a customer's own keys are never used here. The
+house spend ceilings (per account and platform-wide) are checked before the spot is
+reserved and again before the avatar submit, and the spend is recorded at the submit
+(the vendor bills from then on, even when the clip later fails or never downloads). Output URLs are untrusted. Record shapes are
 the pipeline's (``video_renders`` / ``video_meta``), so lists, status, reconcile and the
 settlement rule (exactly one of commit / release) are shared with normal renders.
 """
@@ -112,6 +114,8 @@ def start(doc: dict, account_id: Optional[str], *, image_id: str, script: str, v
     aid = pl._aid(account_id)
     est = estimate_seconds(script)
     units = pl.blocks(est)
+    if not pl._house_budget_ok(aid, _provider().avatar_cost_usd(est)):
+        raise ent.QuotaExceeded("The monthly video spend cap is reached — try again next period.")
     res = ent.reserve(aid, "video", units, quality=QUALITY, duration_s=pl.BLOCK, byo=False,
                       meta={"route": "presenter", "doc": doc["id"]})
     rid = "r" + _rand.token_hex(11)
@@ -188,10 +192,16 @@ def _tick(ctx: jobs.JobContext, rec: dict, aid: str) -> dict:
             raise jobs.PermanentError("no voice engine is configured for the presenter")
         rec["speechSeconds"] = round(_seconds_of(audio, ".mp3") or float(pr.get("estimatedSeconds") or 0), 2)
         ctx.progress(20, "filming the presenter")
+        usd = p.avatar_cost_usd(float(rec["speechSeconds"] or 0))
+        if not pl._house_budget_ok(aid, usd):              # the house ceilings, as for every house shot
+            raise jobs.PermanentError("the house spend ceiling is reached")
         try:
             sub = p.submit_avatar(image, _mime(image), audio, pr.get("prompt") or "", key)
         except vr.ProviderRejected as e:
             raise jobs.PermanentError(str(e)) from None
+        # the vendor bills from the submit on, whether or not the clip is ever fetched
+        pl._record_spend(aid, usd)
+        rec["spendUsd"] = usd
         rec["sub"], rec["stage"] = sub.to_dict(), "poll"
         pl._save(rec, aid)
         raise jobs.Reschedule(pl.POLL_S, "waiting for the presenter engine")
@@ -253,7 +263,8 @@ def _store_and_bill(ctx: jobs.JobContext, rec: dict, aid: str, p) -> dict:
         raise RuntimeError("the billing store is unavailable")           # retried by the job
     if res and claim:
         ent.commit(res, used_units=used, ref=f"presenter:{rec['docId']}:{rec['id']}")
-        pl._record_spend(aid, p.avatar_cost_usd(float(rec.get("speechSeconds") or seconds)))
+        if not rec.get("spendUsd"):                  # submitted before spend was counted at submit
+            pl._record_spend(aid, p.avatar_cost_usd(float(rec.get("speechSeconds") or seconds)))
     credits = int(round(res.per_unit * used)) if (res and res.status == "committed") else 0
     result = {"doc_id": rec["docId"], "render_id": rec["id"], "outputs": results,
               "video_id": out["video_id"], "video_url": out["url"], "poster_url": out["poster_url"],

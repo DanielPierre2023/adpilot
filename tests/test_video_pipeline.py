@@ -510,6 +510,73 @@ def test_presenter_spot_fails_cleanly_when_the_voice_is_missing(env, monkeypatch
     assert v["meta"]["status"] == "failed" and v["render"]["status"] == "failed"
 
 
+def _presenter_env(env, monkeypatch, ws):
+    from adpilot import gallery
+    from adpilot.video import tts
+
+    monkeypatch.setenv("WAVESPEED_API_KEY", "house-ws-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "house-oa-key")
+    monkeypatch.setattr(env["vr"], "_http", ws)
+    monkeypatch.setattr(env["vr"], "_http_bytes", ws.upload)
+    monkeypatch.setattr(tts, "synth", lambda *a, **k: b"ID3fake-mp3")
+    img_id, _ = gallery.save(_png(), account_id=env["aid"])
+    return {"brand": "demo", "image_id": img_id, "voice": "warm",
+            "script": "Hi, I'm Mara from Demo. This is the bag I carry every single day, and it still looks new."}
+
+
+def test_presenter_spot_respects_the_house_spend_ceilings(env, monkeypatch):
+    """Presenter spots run on the house engine, so the account's house spend cap and the
+    platform cap apply as for every house shot: refused before anything is reserved, and
+    re-checked before the (billed) avatar submit — a spot over the ceiling fails and
+    releases its credits without reaching the vendor."""
+    from adpilot import entitlements as ent
+
+    e, aid, c, ws = env["e"], env["aid"], env["cust"], FakeWaveSpeed()
+    body = _presenter_env(env, monkeypatch, ws)
+    before = e.available(aid)
+    monkeypatch.setenv("ADPILOT_ACCOUNT_SPEND_CAP_USD", "0.5")         # below one spot
+    r = c.post("/videos/presenter", json=body)
+    assert r.status_code in (402, 429), r.text
+    assert e.available(aid) == before
+    monkeypatch.delenv("ADPILOT_ACCOUNT_SPEND_CAP_USD")
+    r = c.post("/videos/presenter", json=body)
+    assert r.status_code == 202, r.text
+    assert e.available(aid) == before - 55
+    monkeypatch.setenv("ADPILOT_ACCOUNT_SPEND_CAP_USD", "0.5")         # the ceiling is hit meanwhile
+    _drain(env)
+    job = _job(env, r.json()["job_id"])
+    assert job["status"] == "failed" and "ceiling" in (job["error"] or "")
+    assert not [x for x in ws.calls if x["method"] == "POST"]          # never submitted to the vendor
+    assert e.available(aid) == before                                  # released
+    assert float(ent.snapshot(aid).get("houseSpendUsd") or 0) == 0
+
+
+class FailingWaveSpeed(FakeWaveSpeed):
+    def __call__(self, method, url, *, headers, json_body=None, timeout=60):
+        if method == "POST":
+            return super().__call__(method, url, headers=headers, json_body=json_body, timeout=timeout)
+        self.calls.append({"method": method, "url": url, "body": json_body})
+        return 200, {"code": 200, "data": {"status": "failed", "error": "model error", "outputs": []}}
+
+
+def test_presenter_spend_is_recorded_at_submit_even_when_the_clip_fails(env, monkeypatch):
+    """The vendor bills the avatar job from the submit on: a spot that fails at poll is
+    not billed to the customer, but its house spend is still counted."""
+    from adpilot import entitlements as ent
+
+    e, aid, c, ws = env["e"], env["aid"], env["cust"], FailingWaveSpeed()
+    body = _presenter_env(env, monkeypatch, ws)
+    before = e.available(aid)
+    r = c.post("/videos/presenter", json=body)
+    assert r.status_code == 202, r.text
+    _drain(env)
+    job = _job(env, r.json()["job_id"])
+    assert job["status"] == "failed"
+    assert len([x for x in ws.calls if x["method"] == "POST"]) == 1
+    assert e.available(aid) == before                                  # the customer is not billed
+    assert float(ent.snapshot(aid)["houseSpendUsd"]) > 0               # ... but the house spend counts
+
+
 # --------------------------------------------------------------------------- #
 # HTTP Range on /video/file
 # --------------------------------------------------------------------------- #
