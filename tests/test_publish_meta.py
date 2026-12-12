@@ -882,3 +882,29 @@ def test_facebook_delete_not_confirmed_is_not_reported_as_deleted(env):
     fake.on("DELETE", "111_4", {"success": False})
     assert c.delete(f"/publish/posts/{pid}").status_code == 502
     assert c.get(f"/publish/posts/{pid}").status_code == 200
+
+
+def test_delete_of_a_scheduled_facebook_post_is_kept_when_facebook_keeps_it(env):
+    """Regression: DELETE /publish/posts/{id} with ?force=true dropped a post handed to
+    Facebook's scheduler although Facebook refused the delete, so it still went live
+    with no trace here. It is now kept and the reason given, as in the batch Undo."""
+    from adpilot.publish import scheduler
+
+    c, fake = env
+    _connect()
+    fake.on("POST", "111/feed", {"id": "111_9"})
+    when = (datetime.now(timezone.utc) + timedelta(hours=3)).replace(microsecond=0)
+    post = c.post("/publish", json={"brand": "demo", "caption": "Later", "destinations": ["meta:111"],
+                                    "scheduled_for": when.isoformat()}).json()["posts"][0]
+    assert post["status"] == "scheduled_remote"
+    fake.on("DELETE", "111_9", graph_error(1, "unknown", status=500))
+    for path in (f"/publish/posts/{post['id']}", f"/publish/posts/{post['id']}?force=true"):
+        r = c.delete(path)
+        assert r.status_code == 409 and r.headers["X-AdPilot-Code"] == "remote_delete_kept", r.text
+        assert "would still go live" in str(r.json()["detail"])
+    assert scheduler.get_post(post["id"])["status"] == "scheduled_remote"
+    # once Facebook confirms the delete it goes
+    fake.on("DELETE", "111_9", {"success": True})
+    r = c.delete(f"/publish/posts/{post['id']}")
+    assert r.status_code == 200 and r.json()["remote_deleted"] is True
+    assert scheduler.get_post(post["id"]) is None

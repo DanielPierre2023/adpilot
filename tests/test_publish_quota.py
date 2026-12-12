@@ -79,3 +79,25 @@ def test_unlimited_plans_are_not_capped(plan_name):
     from adpilot import entitlements
 
     assert entitlements.publish_room("default", committed=10_000) is None
+
+
+def test_delete_does_not_remove_a_post_a_runner_just_claimed(env):
+    """Regression: DELETE /publish/posts/{id} checked the status and then deleted, so a
+    runner that had just claimed the post (status not yet saved as publishing) sent it
+    while it was deleted here. The delete now takes the runner's claim first."""
+    from adpilot.publish import scheduler
+
+    app, admin, owner, aid = env
+    _brand(owner, "acme")
+    pid = owner.post("/publish", json={"brand": "acme", "platform": "meta", "caption": "x",
+                                       "scheduled_for": _SOON()}).json()["posts"][0]["id"]
+    assert scheduler._claim(scheduler.get_post(pid, aid)) is not None      # a runner owns it now
+    r = owner.delete(f"/publish/posts/{pid}")
+    assert r.status_code == 409 and r.headers["X-AdPilot-Code"] == "busy"
+    assert scheduler.get_post(pid, aid)["status"] == "scheduled"
+    # an unclaimed post is cancelled (and claimed, so a runner arriving later loses it)
+    pid2 = owner.post("/publish", json={"brand": "acme", "platform": "meta", "caption": "y",
+                                        "scheduled_for": _SOON(3)}).json()["posts"][0]["id"]
+    rec = scheduler.get_post(pid2, aid)
+    assert owner.delete(f"/publish/posts/{pid2}").status_code == 200
+    assert scheduler.get_post(pid2, aid) is None and scheduler._claim(rec) is None

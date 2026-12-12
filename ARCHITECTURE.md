@@ -436,8 +436,13 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   failed, never re-sent.
 - Every publish is checked and recorded against the post's account entitlements.
 - Collections: `posts`, `post_claims` (counters), `publish_prefs`, `meta_deletions`.
-- Calendar: `GET /publish/posts?start=&end=`, `PATCH` (reschedule), `DELETE`
-  (removes a Facebook-scheduled post remotely first), `POST .../retry`.
+- Calendar: `GET /publish/posts?start=&end=`, `PATCH` (reschedule), `DELETE`, `POST .../retry`.
+  `DELETE /publish/posts/{id}` follows the batch Undo's rules: a queued post is first
+  claimed (`scheduler.take_for_cancel`; a runner that owns it wins and the answer is
+  409 `busy`), and a Facebook-scheduled post is removed only once Facebook confirms
+  the delete — otherwise it is kept and the answer is 409 `remote_delete_kept` with
+  the network's note, even with `?force=true` (it would still go live). `force` only
+  removes a post that is already live when the network refuses to delete it.
 - Studio UI: `static/ext/40-publish.js` (Publish sheet, Calendar view, Publishing
   connections panel). `window.AdPilotPublish.open(ctx)` opens the sheet;
   `window.AdPilotPublish.publishAll({brand, variants})` is the results bar's one-click

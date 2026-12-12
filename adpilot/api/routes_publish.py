@@ -9,7 +9,7 @@ callbacks.
 | ``GET /publish/posts`` | viewer | Calendar: ``?brand=&status=&start=&end=`` |
 | ``GET /publish/posts/{id}`` | viewer | One post |
 | ``PATCH /publish/posts/{id}`` | campaigns.manage | Edit caption / reschedule (drag in the calendar) |
-| ``DELETE /publish/posts/{id}`` | campaigns.manage | Cancel; deletes the remote post where the network allows |
+| ``DELETE /publish/posts/{id}`` | campaigns.manage | Cancel (claims a queued post first); deletes the remote post where the network allows, keeps a Facebook-scheduled one Facebook would not delete |
 | ``POST /publish/posts/{id}/retry`` | campaigns.manage | Re-queue a failed post and send it |
 | ``GET /publish/destinations`` | viewer | Connections usable for ``?brand=``, last-used first |
 | ``GET /publish/specs`` | viewer | Caption / media limits per network |
@@ -727,13 +727,41 @@ def _cancel_remote(p: dict, aid: str, force: bool = False) -> dict:
 @router.delete("/publish/posts/{pid}")
 def publish_delete(pid: str, force: bool = False, _p=Depends(require_perm("campaigns.manage")),
                    user=Depends(current_user), aid=Depends(current_account_id)):
+    """Cancel one post, with the batch Undo's rules: a queued post is claimed first
+    (``scheduler.take_for_cancel``), so a runner sending it at that moment keeps it
+    (409 ``busy``) rather than publishing a deleted post; a post handed to Facebook's
+    scheduler is removed only when Facebook confirms the delete, otherwise it is
+    kept (409 ``remote_delete_kept``, even with ``force``: it would still go live).
+    ``force`` removes a live post here when the network refuses to delete it."""
     p = _visible_post(pid, aid, user)
     if not p:
         raise _bad(404, "unknown post", "unknown_post")
-    if p.get("status") == "publishing":
-        raise _bad(409, "this post is being published right now; try again in a minute", "busy")
-    remote = _cancel_remote(p, aid, force=force)
+    st = p.get("status")
+    busy = _bad(409, "this post is being published right now; try again in a minute", "busy")
+    claimed = False
+    if st == "publishing":
+        raise busy
+    if st in _sched.QUEUED:
+        owned = _sched.take_for_cancel(p)
+        if owned is None:                       # a runner owns it: it is on its way
+            raise busy
+        p, claimed = owned, True
+        remote: dict = {"remote_deleted": None}
+    elif st == "scheduled_remote":
+        remote = _cancel_remote(p, aid, force=True)
+        if not remote.get("remote_deleted"):
+            note = remote.get("note") or "the network did not confirm the delete"
+            raise _bad(409, "Facebook did not delete the scheduled post, so it would still go live; "
+                            f"it is kept here ({note})", "remote_delete_kept", post_status=st)
+    else:
+        remote = _cancel_remote(p, aid, force=force)
     if not _sched.delete_post(pid, aid):
+        if claimed:                             # never left claimed and queued
+            try:
+                _sched.save_post({**p, "status": "canceled"})
+                return {"ok": True, "id": pid, **remote}
+            except Exception as e:
+                _log.warning("post %s could not be cancelled: %s", pid, type(e).__name__)
         raise _bad(404, "unknown post", "unknown_post")
     return {"ok": True, "id": pid, **remote}
 
