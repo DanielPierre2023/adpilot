@@ -257,6 +257,17 @@ def _caption_for(req: PublishIn, c: dict) -> str:
     return req.captions.get(c.get("id") or "") or req.captions.get(c.get("platform") or "") or req.caption
 
 
+def _gate_note(platform: str) -> Optional[str]:
+    """The partner-approval note of a gated network the platform app is not yet approved
+    for (posts to it would only fail at go-live, after taking a publish); else None."""
+    from ..publish import base
+
+    conn = base.get(platform or "")
+    if conn is None or conn.is_approved():
+        return None
+    return conn.approval_note or f"{conn.display or conn.name} has not approved AdPilot's app yet"
+
+
 def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
           ) -> tuple[list[dict], list[MediaRef], Optional[str], Optional[str]]:
     from .. import clients as _clients
@@ -279,7 +290,10 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
         net = c.get("platform") or ""
         cap = _caption_for(req, c)
         issues = _specs.validate(net, req.format, cap, media, link=link)
-        if not c.get("token"):
+        gate = _gate_note(net)
+        if gate:                        # the root cause first: nothing else can be fixed here
+            issues.insert(0, {"level": "error", "code": "approval_required", "message": gate})
+        elif not c.get("token"):
             issues.append({"level": "error", "code": "needs_connect", "message": "connect this account first"})
         elif c.get("status") == "needs_reconnect":
             issues.append({"level": "error", "code": "needs_reconnect",
@@ -576,6 +590,11 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
             continue
         for c in matched:
             net = c.get("platform") or ""
+            gate = _gate_note(net)
+            if gate:                    # partner-gated network not approved yet: never queued
+                skipped.append({"variant": i, "network": net, "destination": c.get("id"),
+                                "reason": "approval_required", "message": gate})
+                continue
             issues = _specs.errors(_specs.validate(net, fmt, v.caption, media, link=link))
             if issues:
                 skipped.append({"variant": i, "network": net, "destination": c.get("id"),
@@ -595,6 +614,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
     fresh = [pr for pr in pairs if not (req.idempotency_key and _sched.get_post(_pid(pr), aid))]
     _plan_times(pairs, aid, tz)
     limited = 0
+    cap_hit = False
     grants: dict = {}
     if fresh:
         # every new post holds a publish in the billing period it goes live in: one
@@ -606,6 +626,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
         except _ent.EntitlementError as e:
             raise _ent.http_error(e) from None
         by_win: dict = {}
+        current = {w["key"] for w in wins if w.get("current")}
         for pr, w in zip(fresh, wins):
             pr["win"] = w["key"]
             by_win.setdefault(w["key"], []).append(pr)
@@ -623,6 +644,11 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
             grants[key] = _Grant(aid, g)
             room = g["n"] if g["window"] else len(prs)
             drop.update(id(pr) for pr in prs[room:])
+            if room < len(prs) and key in current and not cap_hit:
+                try:                    # this period's overage covered what it could
+                    cap_hit = _ent._ov_publish_room(aid) is not None
+                except _ent.EntitlementError:
+                    pass
         if refused is not None and len(drop) == len(fresh):
             raise _ent.http_error(refused) from None
         limited = len(drop)
@@ -676,6 +702,8 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
             "summary": {"count": len(posts), "networks": nets, "destinations": len(order), "timezone": tz,
                         "first": whens[0] if whens else None, "last": whens[-1] if whens else None,
                         "spacing_minutes": _slots.SPACING_S // 60, "limited_by_quota": limited,
+                        # what stopped the rest: the plan's allowance, or the overage spending cap
+                        "limited_by": ("overage_cap" if cap_hit else "plan") if limited else None,
                         "skipped": skipped}}
 
 
@@ -974,7 +1002,10 @@ def _dest_view(c: dict) -> dict:
     pub["network_glyph"] = meta.get("glyph") or ""
     pub["brand_color"] = meta.get("brand_color") or ""
     pub["supports"] = conn.describe()["supports"] if conn else {}
-    pub["usable"] = bool(c.get("token")) and c.get("status") != "needs_reconnect"
+    gate = _gate_note(c.get("platform") or "")
+    pub["availability"] = "approval_required" if gate else "available"
+    pub["availability_note"] = gate or ""
+    pub["usable"] = not gate and bool(c.get("token")) and c.get("status") != "needs_reconnect"
     return pub
 
 

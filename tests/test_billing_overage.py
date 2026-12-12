@@ -580,3 +580,46 @@ def test_a_refund_after_the_cancel_window_credits_the_customer(monkeypatch, tmp_
                           attempt=1)
     assert bo._cancel_job(ctx)["skipped"] == "already undone"
     assert len(fake.named("customers.balance_transactions.create")) == 1
+
+
+def test_publish_all_says_the_overage_cap_stopped_the_rest(monkeypatch, tmp_path):
+    """Regression (browser e2e): with overage on, "Publish all" scheduled what the cap
+    covered and reported the rest as "did not fit your plan's publishing limit"; the
+    summary now says which limit stopped them (``limited_by``)."""
+    fake, admin, owner, aid = _setup(monkeypatch, tmp_path)
+    from adpilot import entitlements as e
+    from adpilot.publish import connections, scheduler
+
+    monkeypatch.setattr(scheduler, "process_post", lambda rec, *a, **k: rec)
+    connections.save_connection({"platform": "meta", "token": "PT", "target": "111", "name": "Page"}, aid)
+    connections.invalidate()
+    assert owner.post("/brands", json={"slug": "acme", "name": "Acme", "url": "https://acme.example.com"}).status_code == 200
+    variants = [{"platform": "meta", "caption": f"post {i}", "media": []} for i in range(7)]
+    _drain(e, aid)
+    # overage off: the plan's allowance is what stops them (402: nothing at all is left)
+    r = owner.post("/publish/all", json={"brand": "acme", "timezone": "UTC", "variants": variants[:1]})
+    assert r.status_code == 402
+    # on, with a 10 EUR cap at 2 EUR a publish: 5 go, 2 are stopped by the cap
+    assert owner.put("/billing/overage", json={"enabled": True, "cap_eur": 10}).status_code == 200
+    r = owner.post("/publish/all", json={"brand": "acme", "timezone": "UTC", "variants": variants})
+    assert r.status_code == 200, r.text
+    sm = r.json()["summary"]
+    assert sm["count"] == 5 and sm["limited_by_quota"] == 2 and sm["limited_by"] == "overage_cap"
+
+
+def test_publish_all_limited_by_the_plan_says_so(monkeypatch, tmp_path):
+    fake, admin, owner, aid = _setup(monkeypatch, tmp_path, plan=None)            # Free: 3 publishes
+    from adpilot.publish import connections, scheduler
+
+    monkeypatch.setattr(scheduler, "process_post", lambda rec, *a, **k: rec)
+    connections.save_connection({"platform": "meta", "token": "PT", "target": "111", "name": "Page"}, aid)
+    connections.invalidate()
+    assert owner.post("/brands", json={"slug": "acme", "name": "Acme", "url": "https://acme.example.com"}).status_code == 200
+    r = owner.post("/publish/all", json={"brand": "acme", "timezone": "UTC", "variants": [
+        {"platform": "meta", "caption": f"post {i}", "media": []} for i in range(4)]})
+    assert r.status_code == 200, r.text
+    sm = r.json()["summary"]
+    assert sm["count"] == 3 and sm["limited_by_quota"] == 1 and sm["limited_by"] == "plan"
+    full = owner.post("/publish/all", json={"brand": "acme", "timezone": "UTC", "variants": [
+        {"platform": "meta", "caption": "one", "media": []}]})
+    assert full.status_code == 402
