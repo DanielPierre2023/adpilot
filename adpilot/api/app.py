@@ -316,19 +316,13 @@ async def _auth_guard(request: Request, call_next):
 
 # --------------------------------------------------------------------------- #
 # Security headers — applied to every response (defense-in-depth).
-# CSP permits inline <script>/<style> because the studio UI uses inline event
-# handlers and inline styles; that gap is mitigated by universal output escaping
-# (esc()) and the absence of eval(). Moving to per-request nonces is a tracked
-# hardening item. Everything else (framing, plugins, base-uri, form targets) is
-# locked down. See SECURITY_AUDIT.md.
+# No response allows inline script: rendered pages (studio, admin, landing, docs,
+# help) carry a per-response nonce policy set by adpilot/csp.py, and everything else
+# gets csp.DEFAULT (same-origin external scripts only, script-src-attr 'none').
+# style-src keeps 'unsafe-inline' (inline style attributes; cannot run script).
+# Framing, plugins, base-uri and form targets are locked down. See SECURITY_AUDIT.md.
 # --------------------------------------------------------------------------- #
-_CSP = (
-    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
-    "form-action 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; "
-    "font-src 'self'; "
-    "style-src 'self' 'unsafe-inline'; "
-    "script-src 'self' 'unsafe-inline'; connect-src 'self'"
-)
+from ..csp import DEFAULT as _CSP  # noqa: E402
 
 
 @app.middleware("http")

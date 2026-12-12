@@ -1,20 +1,30 @@
-"""Content-Security-Policy with per-response script nonces (SEC2-20).
+"""Content-Security-Policy: no ``'unsafe-inline'`` for scripts anywhere (SEC2-20).
 
-Pages served from ``adpilot/api/*.html`` get a fresh nonce on every response: each
-``<script>`` tag is stamped with it and the policy allows only ``'self'`` and that
-nonce — no ``'unsafe-inline'``, and ``script-src-attr 'none'`` so inline event
-handlers and ``javascript:`` URLs are refused by the browser.
+Every HTML page the app renders from ``adpilot/api/*.html`` gets a fresh nonce on
+each response: every ``<script>`` tag is stamped with it and the enforced policy
+allows only ``'self'`` and that nonce, with ``script-src-attr 'none'`` so inline
+event handlers (``onclick=`` ...) and ``javascript:`` URLs are refused by the
+browser. The pages wire their events with ``addEventListener`` / delegation on
+``data-*`` attributes instead.
 
-Pages that still use inline handlers (the studio and the admin console) keep the
-compatible policy as the enforced header and carry the strict one as
-``Content-Security-Policy-Report-Only``, so violations show up in the browser
-console while the handlers are moved to ``addEventListener``. Flip a page to strict
-by adding it to ``STRICT_PAGES`` (or set ``ADPILOT_CSP_STRICT_ALL=1``) once its
-inline handlers are gone — ``tests/test_ops_csp.py`` fails if a strict page has any.
+Every other response (JSON, static files, the review portal, the legal pages, the
+data-deletion status page) gets :data:`DEFAULT`, which allows external scripts from
+``'self'`` only — no inline script at all. A page that needs inline script must be
+served through :func:`page_response`.
+
+``style-src`` keeps ``'unsafe-inline'``: the studio and the generated markup set
+hundreds of ``style=""`` attributes (layout of rendered creatives, progress bars,
+colour swatches), and moving them all to classes is impractical. Inline style
+cannot execute script, so this is a styling-injection residual, not a script one.
+
+``tests/test_csp_pages.py`` loads every served page, parses its policy and checks
+that each inline script is authorised by the nonce (or a hash) and that no inline
+handler remains.
 """
 from __future__ import annotations
 
-import os
+import base64
+import hashlib
 import re
 import secrets
 
@@ -24,12 +34,11 @@ _BASE = (
     "font-src 'self'; "              # fonts are self-hosted (/static/fonts)
     "style-src 'self' 'unsafe-inline'; connect-src 'self'"
 )
-# the policy every non-page response and the legacy pages get (unchanged behaviour)
-COMPAT = _BASE + "; script-src 'self' 'unsafe-inline'"
-
-STRICT_PAGES = {"landing.html", "docs.html", "help.html"}
+# every non-page response: external same-origin scripts only, no inline script or handler
+DEFAULT = _BASE + "; script-src 'self'; script-src-attr 'none'"
 
 _SCRIPT_TAG = re.compile(r"<script(?![^>]*\bnonce=)", re.IGNORECASE)
+_INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
 
 
 def new_nonce() -> str:
@@ -45,16 +54,20 @@ def stamp(html: str, nonce: str) -> str:
     return _SCRIPT_TAG.sub(f'<script nonce="{nonce}"', html)
 
 
-def is_strict(page_name: str) -> bool:
-    if os.environ.get("ADPILOT_CSP_STRICT_ALL", "").strip().lower() in ("1", "true", "yes"):
-        return True
-    return page_name in STRICT_PAGES
+def script_hash(body: str) -> str:
+    """The CSP source expression (``'sha256-…'``) that allows an inline script body."""
+    digest = hashlib.sha256(body.encode("utf-8")).digest()
+    return "'sha256-" + base64.b64encode(digest).decode("ascii") + "'"
+
+
+def inline_script_hashes(html: str) -> list[str]:
+    """The hash source of every inline ``<script>`` in ``html`` (for checks and audits)."""
+    return [script_hash(m.group(1)) for m in _INLINE_SCRIPT.finditer(html)]
 
 
 def headers_for(page_name: str, nonce: str) -> dict:
-    if is_strict(page_name):
-        return {"Content-Security-Policy": strict(nonce)}
-    return {"Content-Security-Policy": COMPAT, "Content-Security-Policy-Report-Only": strict(nonce)}
+    """The policy headers for a rendered page (every page gets the strict policy)."""
+    return {"Content-Security-Policy": strict(nonce)}
 
 
 def page_response(html: str, page_name: str):
