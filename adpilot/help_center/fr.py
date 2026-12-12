@@ -145,6 +145,30 @@ C = {
                  "[[ed.rebuild]]."),
             ],
         },
+        "product": {
+            "title": "Studio photo produit",
+            "intro": ("Une seule photo produit devient des packshots et des scènes lifestyle pour vos "
+                      "publicités, avec le vrai produit conservé."),
+            "steps": [
+                "Ouvrez [[px.nav]] et, si vous le souhaitez, choisissez la marque.",
+                "[[px.photo]] : appuyez sur [[px.pick]] et importez une photo nette du produit.",
+                ("[[px.scenes]] : choisissez jusqu'à {px_scenes} scènes prédéfinies, ou décrivez une scène "
+                 "dans [[px.custom]]."),
+                ("[[px.mode]] : [[px.modeComposite]] garde les vrais pixels du produit sur une scène "
+                 "générée ; [[px.modeEdit]] laisse un modèle d'image peindre la scène autour du produit, "
+                 "et un résultat qui modifie le produit est remplacé par une scène générée."),
+                ("Appuyez sur [[px.make]]. Les images apparaissent sous [[px.results]] et dans vos médias "
+                 "; [[px.download]] en enregistre une."),
+            ],
+            "notes": [
+                ("Chaque scène est facturée comme une image IA, uniquement lorsqu'une image est réellement "
+                 "produite ; ce qu'une exécution n'utilise pas vous est rendu. Avec votre propre clé "
+                 "OpenAI ou Gemini sur une offre payante, l'exécution utilise uniquement votre clé et "
+                 "votre allocation de clés personnelles."),
+                ("Les images avec une scène générée portent dans le fichier le marqueur IA lisible par "
+                 "machine (le type de source numérique IPTC compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Spots vidéo",
             "intro": ("Des vidéos de {min_s} à {max_s} secondes avec voix off, musique, sous-titres et carton final, "
@@ -161,10 +185,24 @@ C = {
                  "[[vx.captions]] et réglez le [[vx.endCard]]."),
                 ("[[vx.saveRender]] refait uniquement les plans modifiés et ne facture que ceux-là. Les modifications "
                  "de texte ou d'ordre sont gratuites."),
+                ("[[vx.animate]] sur une publicité transforme son image en un clip de {animate_card_s} "
+                 "secondes, sans carton final ni son, facturé comme une tranche vidéo de {block_s} "
+                 "secondes, en qualité standard ({w_standard} crédits) lorsqu'elle est disponible. Le clip "
+                 "s'ouvre dans [[vx.nav]]."),
+                ("[[vx.pr]] : une personne de votre photo dit votre texte (jusqu'à {pr_chars} caractères) "
+                 "avec une voix AdPilot. Les spots avec présentateur utilisent toujours des crédits "
+                 "AdPilot, jamais vos propres clés : qualité standard, {w_standard} crédits par tranche de "
+                 "{block_s} secondes de parole commencée."),
             ],
             "notes": [
                 ("Un plan qu'aucun moteur vidéo n'a pu produire est remplacé par une couleur de la marque et n'est pas "
                  "facturé ; si le rendu complet échoue, les crédits vous sont rendus."),
+                ("Chaque vidéo générée porte dans le fichier MP4 le marqueur IA lisible par machine. Un "
+                 "spot avec présentateur montre une personne réaliste prononçant des paroles qu'elle n'a "
+                 "jamais dites ; c'est donc un hypertrucage : lorsque vous le publiez, vous devez signaler "
+                 "qu'il est généré par IA (article 50, paragraphe 4, du règlement européen sur l'IA), par "
+                 "exemple avec [[kit.aiLabel]] dans [[nav.brandkit]]. Le formulaire du présentateur "
+                 "indique si la mention est activée pour la marque."),
             ],
         },
         "intel": {
@@ -386,6 +424,10 @@ C = {
                 ("Lorsque les crédits sont épuisés, les textes et les visuels de marque continuent de fonctionner ; "
                  "les images IA et la vidéo attendent la période suivante ou un pack de crédits. Changer d'offre "
                  "nécessite l'autorisation [[perm.billing.plan]], acheter des crédits [[perm.tokens.add]]."),
+                ("[[nav.settings]] affiche l'utilisation de la période en cours : [[usage.credits]], "
+                 "[[usage.own]], [[usage.saved]] (ce que ces générations auraient coûté en crédits) et "
+                 "[[usage.publishes]]. Les clés personnelles sont acceptées uniquement pour OpenAI ou "
+                 "Gemini (images), ElevenLabs (voix off) et fal.ai (vidéo)."),
             ],
             "trial": ("{trial_plans} commencent par un essai de {trial_days} jours, une seule fois par espace de "
                       "travail et uniquement s'il n'a jamais eu d'abonnement. Une carte est requise ; si aucune n'est "
@@ -504,6 +546,9 @@ C = {
                  "contenu montrant des personnes, des lieux ou des événements réalistes susceptibles d'être pris pour "
                  "réels doit être signalé comme généré ou manipulé par IA. Cette obligation vous incombe en tant "
                  "qu'éditeur."),
+                ("Les images du studio produit avec une scène générée, les clips animés et les spots avec "
+                 "présentateur portent le même marqueur. Leurs enregistrements dans l'API indiquent aussi "
+                 "ce qui a été généré, et celui d'un spot avec présentateur le signale comme hypertrucage."),
             ],
             "notes": [
                 "Les images créées sur l'offre Free portent un filigrane.",

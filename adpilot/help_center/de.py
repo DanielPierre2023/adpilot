@@ -149,6 +149,31 @@ C = {
                  "ältere Anzeige, deren Text Teil des Bildes ist, lässt sich mit [[ed.rebuild]] in Ebenen umwandeln."),
             ],
         },
+        "product": {
+            "title": "Produktfoto-Studio",
+            "intro": ("Aus einem einzigen Produktfoto werden Packshots und Lifestyle-Szenen für Ihre "
+                      "Anzeigen, wobei das echte Produkt erhalten bleibt."),
+            "steps": [
+                "Öffnen Sie [[px.nav]] und wählen Sie optional die Marke.",
+                ("[[px.photo]]: Klicken Sie auf [[px.pick]] und laden Sie ein scharfes Foto des Produkts "
+                 "hoch."),
+                ("[[px.scenes]]: Wählen Sie bis zu {px_scenes} vorgefertigte Szenen oder beschreiben Sie "
+                 "eine Szene unter [[px.custom]]."),
+                ("[[px.mode]]: [[px.modeComposite]] behält die echten Produktpixel auf einer generierten "
+                 "Szene; [[px.modeEdit]] lässt ein Bildmodell die Szene um das Produkt malen, und ein "
+                 "Ergebnis, das das Produkt verändert, wird durch eine generierte Szene ersetzt."),
+                ("Klicken Sie auf [[px.make]]. Die Bilder erscheinen unter [[px.results]] und in Ihren "
+                 "Medien; [[px.download]] speichert ein Bild."),
+            ],
+            "notes": [
+                ("Jede Szene wird wie ein KI-Bild berechnet, nur wenn ein Bild tatsächlich entsteht; was "
+                 "ein Durchlauf nicht verbraucht, erhalten Sie zurück. Mit Ihrem eigenen OpenAI- oder "
+                 "Gemini-Schlüssel in einem bezahlten Tarif nutzt der Durchlauf nur Ihren Schlüssel und "
+                 "Ihr Kontingent für eigene Schlüssel."),
+                ("Bilder mit einer generierten Szene tragen in der Datei die maschinenlesbare "
+                 "KI-Kennzeichnung (den IPTC-Digital-Source-Type compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Videospots",
             "intro": ("Videos von {min_s} bis {max_s} Sekunden mit Sprecherstimme, Musik, Untertiteln und Endkarte, "
@@ -165,10 +190,24 @@ C = {
                  "legen Sie die [[vx.endCard]] fest."),
                 ("[[vx.saveRender]] erstellt nur die geänderten Shots neu und berechnet nur diese. Änderungen an Text "
                  "oder Reihenfolge sind kostenlos."),
+                ("[[vx.animate]] an einer Anzeige macht aus ihrem Bild einen Clip von {animate_card_s} "
+                 "Sekunden ohne Endkarte und ohne Ton, berechnet als ein Videoblock von {block_s} "
+                 "Sekunden, in Standardqualität ({w_standard} Credits), sofern verfügbar. Der Clip öffnet "
+                 "sich unter [[vx.nav]]."),
+                ("[[vx.pr]]: Eine Person aus Ihrem Foto spricht Ihr Skript (bis zu {pr_chars} Zeichen) mit "
+                 "einer AdPilot-Stimme. Presenter-Spots laufen immer über AdPilot-Credits, nie über Ihre "
+                 "eigenen Schlüssel: Qualität Standard, {w_standard} Credits je angefangene {block_s} "
+                 "Sekunden Sprache."),
             ],
             "notes": [
                 ("Ein Shot, den keine Video-Engine erstellen konnte, wird durch eine Markenfarbe ersetzt und nicht "
                  "berechnet; schlägt das gesamte Rendering fehl, erhalten Sie die Credits zurück."),
+                ("Jedes generierte Video trägt in der MP4-Datei die maschinenlesbare KI-Kennzeichnung. Ein "
+                 "Presenter-Spot zeigt eine realistische Person, die Worte sagt, die sie nie gesagt hat, "
+                 "und gilt daher als Deepfake: Wenn Sie ihn veröffentlichen, müssen Sie offenlegen, dass "
+                 "er KI-generiert ist (Art. 50 Abs. 4 der KI-Verordnung der EU), zum Beispiel mit "
+                 "[[kit.aiLabel]] unter [[nav.brandkit]]. Das Presenter-Formular zeigt, ob der Hinweis für "
+                 "die Marke eingeschaltet ist."),
             ],
         },
         "intel": {
@@ -390,6 +429,10 @@ C = {
                 ("Wenn die Credits aufgebraucht sind, funktionieren Texte und Markengrafiken weiter; KI-Bilder und "
                  "Video warten auf den nächsten Zeitraum oder ein Credit-Paket. Ein Tarifwechsel erfordert die "
                  "Berechtigung [[perm.billing.plan]], der Kauf von Credits [[perm.tokens.add]]."),
+                ("[[nav.settings]] zeigt die Nutzung des aktuellen Zeitraums: [[usage.credits]], "
+                 "[[usage.own]], [[usage.saved]] (was diese Generierungen in Credits gekostet hätten) und "
+                 "[[usage.publishes]]. Eigene Schlüssel werden nur für OpenAI oder Gemini (Bilder), "
+                 "ElevenLabs (Sprecherstimme) und fal.ai (Video) akzeptiert."),
             ],
             "trial": ("{trial_plans} beginnen mit einer {trial_days}-tägigen Testphase, einmal pro Arbeitsbereich und nur, "
                       "wenn dieser noch nie ein Abonnement hatte. Eine Karte ist erforderlich; ist am Ende der "
@@ -508,6 +551,9 @@ C = {
                 ("Nach Artikel 50 Absatz 4 der EU-KI-Verordnung müssen Inhalte, die realistische Personen, Orte oder "
                  "Ereignisse zeigen und für echt gehalten werden könnten, als KI-generiert oder manipuliert offengelegt "
                  "werden. Diese Pflicht liegt bei Ihnen als Veröffentlichendem."),
+                ("Bilder aus dem Produktstudio mit generierter Szene, animierte Clips und Presenter-Spots "
+                 "tragen dieselbe Kennzeichnung. Ihre Datensätze in der API nennen außerdem, was generiert "
+                 "wurde, und der Datensatz eines Presenter-Spots kennzeichnet ihn als Deepfake."),
             ],
             "notes": [
                 "Im Tarif Free erstellte Bilder tragen ein Wasserzeichen.",

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import re
 from html import escape
+from pathlib import Path
 from typing import Optional
 
 from . import company, public_site
@@ -144,7 +145,34 @@ def facts(lang: str = "en") -> dict:
         "withdraw_label": company.WITHDRAW_LABEL[lang],
         "company": company.NAME, "email": company.EMAIL,
     })
+    fx.update(_media_facts())
     return fx
+
+
+def _media_facts() -> dict:
+    """Bounds of the product photo studio, Animate and presenter spots, read from the code."""
+    out = {"px_scenes": 4, "animate_min": 5, "animate_max": 10, "animate_card_s": 6, "pr_min_s": 4,
+           "pr_max_s": 120, "pr_chars": 1200}
+    try:                       # the clip length the studio's Animate button asks for
+        js = (Path(__file__).resolve().parent / "api" / "static" / "ext" / "30-video.js").read_text(encoding="utf-8")
+        m = re.search(r"image_id: imageId, duration: (\d+)", js)
+        if m:
+            out["animate_card_s"] = int(m.group(1))
+    except OSError:
+        pass
+    try:
+        from .api.routes_product import MAX_SCENES
+        from .api.routes_video import AnimateCreate
+        from .video import presenter
+
+        dur = AnimateCreate.model_fields["duration"].metadata
+        out.update(px_scenes=MAX_SCENES, pr_min_s=presenter.MIN_S, pr_max_s=presenter.MAX_S,
+                   pr_chars=presenter.MAX_SCRIPT,
+                   animate_min=next(int(m.ge) for m in dur if getattr(m, "ge", None) is not None),
+                   animate_max=next(int(m.le) for m in dur if getattr(m, "le", None) is not None))
+    except Exception:          # the API routers need FastAPI; the docs never fail on it
+        pass
+    return out
 
 
 def _api_rate() -> int:

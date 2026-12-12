@@ -135,6 +135,28 @@ C = {
                  "part of the picture can be turned into layers with [[ed.rebuild]]."),
             ],
         },
+        "product": {
+            "title": "Product photo studio",
+            "intro": ("One product photo becomes packshots and lifestyle scenes for your ads, with the "
+                      "real product kept."),
+            "steps": [
+                "Open [[px.nav]] and, optionally, choose the brand.",
+                "[[px.photo]]: press [[px.pick]] and upload a clear photo of the product.",
+                "[[px.scenes]]: choose up to {px_scenes} presets, or describe a scene in [[px.custom]].",
+                ("[[px.mode]]: [[px.modeComposite]] keeps the real product pixels on a generated scene; "
+                 "[[px.modeEdit]] lets an image model paint the scene around the product, and a result "
+                 "that changes the product is replaced by a generated scene."),
+                ("Press [[px.make]]. The pictures appear under [[px.results]] and in your media; "
+                 "[[px.download]] saves one."),
+            ],
+            "notes": [
+                ("Each scene is billed like an AI picture, only when a picture is actually made; what a "
+                 "run does not use is given back. With your own OpenAI or Gemini key on a paid plan, the "
+                 "run uses only your key and your own-key allowance."),
+                ("Pictures with a generated scene carry the machine-readable AI marker in the file (the "
+                 "IPTC digital source type compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Video spots",
             "intro": ("Videos of {min_s} to {max_s} seconds with voice-over, music, captions and an end card, edited "
@@ -149,10 +171,21 @@ C = {
                  "voice-over line, shot prompt and length; add [[vx.captions]] and set the [[vx.endCard]]."),
                 ("[[vx.saveRender]] makes only the shots you changed again and charges only for those. Changes to "
                  "text or order are free."),
+                ("[[vx.animate]] on an ad turns its picture into a {animate_card_s}-second clip without "
+                 "end card or sound, billed as one {block_s}-second video block, at standard quality "
+                 "({w_standard} credits) when available. The clip opens under [[vx.nav]]."),
+                ("[[vx.pr]]: a person from your photo says your script (up to {pr_chars} characters) in a "
+                 "house voice. Presenter spots always run on AdPilot credits, never on your own keys: "
+                 "standard quality, {w_standard} credits per started {block_s} seconds of speech."),
             ],
             "notes": [
                 ("A shot that no video engine could make is replaced by a brand colour and is not charged; if the "
                  "whole render fails, the credits are given back."),
+                ("Every generated video carries the machine-readable AI marker in the MP4 file. A "
+                 "presenter spot shows a realistic person saying words they never said, so it counts as a "
+                 "deep fake: when you publish it, you must disclose that it is AI-generated (Article 50(4) "
+                 "of the EU AI Act), for example with [[kit.aiLabel]] in [[nav.brandkit]]. The presenter "
+                 "form shows whether the label is on for the brand."),
             ],
         },
         "intel": {
@@ -360,6 +393,10 @@ C = {
                 ("When credits run out, copy and branded graphics keep working; AI pictures and video wait for the "
                  "next period or a credit pack. Changing the plan needs the permission [[perm.billing.plan]], "
                  "buying credits [[perm.tokens.add]]."),
+                ("[[nav.settings]] shows the usage of the current period: [[usage.credits]], "
+                 "[[usage.own]], [[usage.saved]] (what those generations would have cost in credits) and "
+                 "[[usage.publishes]]. Own keys are accepted for OpenAI or Gemini (pictures), ElevenLabs "
+                 "(voice-over) and fal.ai (video) only."),
             ],
             "trial": ("{trial_plans} start with a {trial_days}-day trial, once per workspace and only if it never had "
                       "a subscription. A card is required; if none is on file when the trial ends, the trial is "
@@ -465,6 +502,9 @@ C = {
                 ("Under Article 50(4) of the EU AI Act, content that shows realistic people, places or events that "
                  "could be taken as real must be disclosed as AI-generated or manipulated. That duty is yours as "
                  "the publisher."),
+                ("Product studio pictures with a generated scene, animated clips and presenter spots carry "
+                 "the same marker. Their records in the API also say what was generated, and a presenter "
+                 "spot's record marks it as a deep fake."),
             ],
             "notes": [
                 "Pictures made on the Free plan carry a watermark.",

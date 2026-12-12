@@ -161,7 +161,8 @@ STRINGS: dict[str, dict[str, str]] = {
                       "renew each month. When credits run out, copy and branded graphics still work; AI images and "
                       "video wait for the next period or a credit pack."),
         "q_byo": "Can I use my own AI provider keys?",
-        "a_byo": ("Yes, on paid plans. Generations with your own keys draw from a separate monthly allowance "
+        "a_byo": ("Yes, on paid plans, for OpenAI or Gemini (pictures), ElevenLabs (voice-over) and fal.ai "
+                  "(video). Generations with your own keys draw from a separate monthly allowance "
                   "instead of your credits ({byo_list} credits per month); publishing still counts against your "
                   "publishes. On Free, saved keys are not used."),
         "q_export": "Can I take my data with me?",
@@ -318,7 +319,8 @@ STRINGS: dict[str, dict[str, str]] = {
                       "creditele se termină, textele și graficele de brand funcționează în continuare; imaginile și "
                       "video-urile AI așteaptă perioada următoare sau un pachet de credite."),
         "q_byo": "Pot folosi propriile chei de la furnizorii de AI?",
-        "a_byo": ("Da, pe planurile plătite. Generările cu cheile proprii folosesc o alocare lunară separată, nu "
+        "a_byo": ("Da, pe planurile plătite, pentru OpenAI sau Gemini (imagini), ElevenLabs (voce) și fal.ai "
+                  "(video). Generările cu cheile proprii folosesc o alocare lunară separată, nu "
                   "creditele ({byo_list} credite pe lună); publicările se contorizează în continuare. Pe planul "
                   "Gratuit, cheile salvate nu sunt folosite."),
         "q_export": "Îmi pot lua datele cu mine?",
@@ -481,7 +483,8 @@ STRINGS: dict[str, dict[str, str]] = {
                       "λειτουργούν· οι εικόνες και τα βίντεο AI περιμένουν την επόμενη περίοδο ή ένα πακέτο "
                       "μονάδων."),
         "q_byo": "Μπορώ να χρησιμοποιήσω δικά μου κλειδιά παρόχων AI;",
-        "a_byo": ("Ναι, στα προγράμματα επί πληρωμή. Οι δημιουργίες με δικά σας κλειδιά χρησιμοποιούν ξεχωριστό "
+        "a_byo": ("Ναι, στα προγράμματα επί πληρωμή, για OpenAI ή Gemini (εικόνες), ElevenLabs (εκφώνηση) και "
+                  "fal.ai (βίντεο). Οι δημιουργίες με δικά σας κλειδιά χρησιμοποιούν ξεχωριστό "
                   "μηνιαίο όριο αντί για τις μονάδες σας ({byo_list} μονάδες ανά μήνα)· οι δημοσιεύσεις "
                   "εξακολουθούν να μετρούν. Στο Δωρεάν, τα αποθηκευμένα κλειδιά δεν χρησιμοποιούνται."),
         "q_export": "Μπορώ να πάρω τα δεδομένα μου μαζί μου;",
@@ -643,7 +646,8 @@ STRINGS: dict[str, dict[str, str]] = {
                       "les textes et les visuels de marque fonctionnent toujours ; les images et vidéos IA "
                       "attendent la période suivante ou un pack de crédits."),
         "q_byo": "Puis-je utiliser mes propres clés de fournisseurs d'IA ?",
-        "a_byo": ("Oui, avec les offres payantes. Les générations avec vos propres clés utilisent une allocation "
+        "a_byo": ("Oui, avec les offres payantes, pour OpenAI ou Gemini (images), ElevenLabs (voix off) et "
+                  "fal.ai (vidéo). Les générations avec vos propres clés utilisent une allocation "
                   "mensuelle distincte au lieu de vos crédits ({byo_list} crédits par mois) ; les publications "
                   "restent décomptées. Avec l'offre Gratuit, les clés enregistrées ne sont pas utilisées."),
         "q_export": "Puis-je récupérer mes données ?",
@@ -804,7 +808,8 @@ STRINGS: dict[str, dict[str, str]] = {
                       "monatlich. Sind die Credits aufgebraucht, funktionieren Texte und Markengrafiken weiter; "
                       "KI-Bilder und -Videos warten auf den nächsten Zeitraum oder ein Credit-Paket."),
         "q_byo": "Kann ich eigene Schlüssel von KI-Anbietern verwenden?",
-        "a_byo": ("Ja, in den kostenpflichtigen Tarifen. Generierungen mit eigenen Schlüsseln nutzen ein eigenes "
+        "a_byo": ("Ja, in den kostenpflichtigen Tarifen, für OpenAI oder Gemini (Bilder), ElevenLabs (Sprecher) "
+                  "und fal.ai (Video). Generierungen mit eigenen Schlüsseln nutzen ein eigenes "
                   "monatliches Kontingent statt Ihrer Credits ({byo_list} Credits pro Monat); Veröffentlichungen "
                   "zählen weiterhin. Im kostenlosen Tarif werden gespeicherte Schlüssel nicht verwendet."),
         "q_export": "Kann ich meine Daten mitnehmen?",

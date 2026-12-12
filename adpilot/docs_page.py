@@ -183,8 +183,12 @@ def s_create(fx):
         "never more AI images than the remaining credits cover. Advanced options allow 1 to {max_variants} variants.",
         "Each variant appears as soon as it is ready; a failed slot can be retried on its own. When no credits are "
         "left, copy is still written and branded graphics replace AI images. Copy is never charged.",
-        "Workspaces on paid plans can add their own AI provider keys ([[perm.keys.manage]]); generations with an own "
-        "key count against the plan's own-key allowance instead of credits (see the plan table).",
+        "Workspaces on paid plans can add their own AI provider keys ([[perm.keys.manage]]) in [[nav.settings]], "
+        "for four vendors only: OpenAI or Gemini (pictures), ElevenLabs (voice-over) and fal.ai (video); any other "
+        "vendor is refused. Generations with an own key count against the plan's own-key allowance instead of "
+        "credits (see the plan table). Presenter spots never use an own key. The usage panel in [[nav.settings]] "
+        "shows [[usage.credits]], [[usage.own]] with [[usage.saved]] (what those generations would have cost in "
+        "credits) and [[usage.publishes]] for the current period.",
     ) + _h3("Editor") + _ps(
         fx,
         "Every creative has four sizes (Feed 4:5, Square 1:1, Story 9:16, Landscape 1.91:1), each with its own layer "
@@ -192,6 +196,15 @@ def s_create(fx):
         "layout to all sizes; per-network character counters; a brand-rule check on [[ed.saveCopy]]; background "
         "upload, original picture, brand colour or [[ed.bgGenerate]] (an AI background without text, {img_std} "
         "credit). Exports are PNG. Legacy creatives with baked-in text can be rebuilt as layers ([[ed.rebuild]]).",
+    ) + _h3("Product photo studio") + _ps(
+        fx,
+        "[[px.nav]] turns one product photo into 1 to {px_scenes} scenes per run: presets (packshot, lifestyle, "
+        "outdoor, flat lay, luxury, seasonal) or a scene described in words. [[px.modeComposite]] keeps the real "
+        "product pixels on a generated scene; [[px.modeEdit]] lets an image-edit model render the scene around the "
+        "product and is checked for drift (a rejected edit falls back to a generated scene). Runs as a job and is "
+        "metered as AI pictures: the units a run may need are reserved first (two per edit scene) and only the "
+        "pictures actually generated are charged; the rest is released. With an own OpenAI or Gemini key on a plan "
+        "that allows it, the run uses only that key and the own-key allowance.",
     ) + _h3("Video") + _ps(
         fx,
         "Spots of {min_s} to {max_s} seconds with voice-over, music, captions and an end card, edited on a "
@@ -199,6 +212,15 @@ def s_create(fx):
         "footage), draft {w_draft}, standard {w_standard}, premium {w_premium}, 4K {w_4k}. Re-rendering charges only "
         "the shots that changed; a shot no engine could produce falls back to a brand colour and is not charged, and "
         "a failed render is refunded. Video is not available on Free.",
+        "[[vx.animate]] on a creative card turns its saved picture into one {animate_card_s}-second image-to-video "
+        "clip without end card or sound (POST /videos/animate accepts {animate_min} to {animate_max} seconds and a "
+        "quality; the card asks for standard when it is available). It is billed as one {block_s}-second block at "
+        "that quality, on the account's own fal.ai key when the plan allows it, and edited like any spot.",
+        "[[vx.pr]] (presenter spot): a person's photo says a script of up to {pr_chars} characters through a "
+        "talking-avatar model with a house voice, {pr_min_s} to {pr_max_s} seconds of speech. It runs on AdPilot's "
+        "engines only, never on an own key, and is billed as standard video ({w_standard} credits) per started "
+        "{block_s} seconds of speech produced. The result shows a realistic person saying words they never said, "
+        "so the studio shows the Article 50(4) disclosure note next to it (see Legal).",
     ) + _h3("Intelligence") + _ul(
         fx,
         "[[ip.scoreTitle]]: a 0–100 score with a breakdown and one-click fixes; approvals and rejections feed the "
@@ -408,14 +430,18 @@ def s_legal(fx):
         "[report page](/report).",
         "AI transparency (EU AI Act Article 50(2)): creatives with an AI-generated picture, generated backgrounds "
         "and every rendered video with AI footage, a generated picture or a synthetic voice-over carry the IPTC "
-        "digital source type in XMP metadata. Generated copy carries a provenance record (ai_generated, "
-        "digitalSourceType, generator, created) in REST and MCP responses, the studio's ZIP download "
-        "(copy.csv and provenance.json) and the data export. Publishing sets the network's own AI-content label "
-        "where its API offers one ({ai_label_networks}).",
+        "digital source type in XMP metadata: trainedAlgorithmicMedia for raw model output (backgrounds, "
+        "generated video clips, the Animate clip, presenter spots) and compositeSynthetic for composites with a "
+        "generated part (creatives, product photo studio pictures with a generated scene, assembled spots). A "
+        "picture or spot with nothing generated is not marked. Generated copy carries a provenance record "
+        "(ai_generated, digitalSourceType, generator, created) in REST and MCP responses, the studio's ZIP download "
+        "(copy.csv and provenance.json) and the data export; product photo studio pictures and rendered videos "
+        "carry the same record in their job results, and a presenter spot's record also says deep_fake: true. "
+        "Publishing sets the network's own AI-content label where its API offers one ({ai_label_networks}).",
         "Visible label (Article 50(4)): disclosing realistic synthetic content is the publisher's duty. "
         "[[kit.aiLabel]] in [[nav.brandkit]] (off by default) appends a label to every caption AdPilot queues "
         "for that brand, in the brand's first language or the brand's own text; captions are unchanged while it is "
-        "off.",
+        "off. The presenter form says whether the chosen brand has the label on.",
         "Provider: {company}, {email}. Full details: [legal notice](/legal), [terms](/terms).",
     )
 

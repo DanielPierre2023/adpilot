@@ -140,6 +140,29 @@ C = {
                  "la care textul face parte din imagine, poate fi transformată în straturi cu [[ed.rebuild]]."),
             ],
         },
+        "product": {
+            "title": "Studio foto de produs",
+            "intro": ("O singură fotografie de produs devine packshot-uri și scene lifestyle pentru "
+                      "reclamele dumneavoastră, cu produsul real păstrat."),
+            "steps": [
+                "Deschideți [[px.nav]] și, opțional, alegeți brandul.",
+                "[[px.photo]]: apăsați [[px.pick]] și încărcați o fotografie clară a produsului.",
+                ("[[px.scenes]]: alegeți până la {px_scenes} scene predefinite sau descrieți o scenă în "
+                 "[[px.custom]]."),
+                ("[[px.mode]]: [[px.modeComposite]] păstrează pixelii reali ai produsului pe o scenă "
+                 "generată; [[px.modeEdit]] lasă un model de imagine să picteze scena în jurul produsului, "
+                 "iar un rezultat care schimbă produsul este înlocuit cu o scenă generată."),
+                ("Apăsați [[px.make]]. Imaginile apar la [[px.results]] și în fișierele media; "
+                 "[[px.download]] salvează o imagine."),
+            ],
+            "notes": [
+                ("Fiecare scenă se taxează ca o imagine AI, doar când imaginea este realizată efectiv; ce "
+                 "nu folosește o rulare vă este returnat. Cu propria cheie OpenAI sau Gemini pe un plan "
+                 "plătit, rularea folosește doar cheia dumneavoastră și alocarea pentru chei proprii."),
+                ("Imaginile cu o scenă generată poartă în fișier marcajul AI care poate fi citit automat "
+                 "(tipul de sursă digitală IPTC compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Spoturi video",
             "intro": ("Videoclipuri de {min_s} până la {max_s} secunde, cu voce, muzică, subtitrări și cadru final, "
@@ -156,10 +179,24 @@ C = {
                  "[[vx.endCard]]."),
                 ("[[vx.saveRender]] reface doar cadrele modificate și taxează doar pentru acestea. Modificările de "
                  "text sau de ordine sunt gratuite."),
+                ("[[vx.animate]] pe o reclamă transformă imaginea ei într-un clip de {animate_card_s} "
+                 "secunde, fără cadru final și fără sunet, taxat ca un interval video de {block_s} "
+                 "secunde, la calitate standard ({w_standard} credite) când este disponibilă. Clipul se "
+                 "deschide în [[vx.nav]]."),
+                ("[[vx.pr]]: o persoană din fotografia dumneavoastră rostește scenariul (până la "
+                 "{pr_chars} de caractere) cu o voce AdPilot. Spoturile cu prezentator rulează întotdeauna "
+                 "pe credite AdPilot, niciodată pe cheile proprii: calitate standard, {w_standard} credite "
+                 "pentru fiecare interval început de {block_s} secunde de vorbire."),
             ],
             "notes": [
                 ("Un cadru pe care niciun motor video nu l-a putut realiza este înlocuit cu o culoare a brandului și "
                  "nu se taxează; dacă întreaga randare eșuează, creditele vă sunt returnate."),
+                ("Fiecare videoclip generat poartă în fișierul MP4 marcajul AI care poate fi citit "
+                 "automat. Un spot cu prezentator arată o persoană realistă care rostește cuvinte pe care "
+                 "nu le-a spus niciodată, deci este un deepfake: la publicare trebuie să declarați că este "
+                 "generat de AI (articolul 50 alineatul (4) din Regulamentul UE privind inteligența "
+                 "artificială), de exemplu cu [[kit.aiLabel]] din [[nav.brandkit]]. Formularul pentru "
+                 "prezentator arată dacă eticheta este activată pentru brand."),
             ],
         },
         "intel": {
@@ -374,6 +411,10 @@ C = {
                 ("Când creditele se termină, textele și graficele cu brandul funcționează în continuare; imaginile AI "
                  "și video așteaptă perioada următoare sau un pachet de credite. Schimbarea planului necesită "
                  "permisiunea [[perm.billing.plan]], iar cumpărarea de credite [[perm.tokens.add]]."),
+                ("[[nav.settings]] arată consumul perioadei curente: [[usage.credits]], [[usage.own]], "
+                 "[[usage.saved]] (cât ar fi costat aceste generări în credite) și [[usage.publishes]]. "
+                 "Cheile proprii sunt acceptate doar pentru OpenAI sau Gemini (imagini), ElevenLabs (voce) "
+                 "și fal.ai (video)."),
             ],
             "trial": ("{trial_plans} încep cu o perioadă de probă de {trial_days} zile, o singură dată pentru fiecare "
                       "spațiu de lucru și doar dacă acesta nu a avut niciodată un abonament. Este necesar un card; "
@@ -489,6 +530,9 @@ C = {
                 ("Conform articolului 50 alineatul (4) din Regulamentul UE privind inteligența artificială, "
                  "conținutul care arată persoane, locuri sau evenimente realiste ce ar putea fi luate drept reale "
                  "trebuie declarat ca fiind generat sau manipulat de AI. Această obligație vă revine ca editor."),
+                ("Imaginile din studioul de produs cu o scenă generată, clipurile animate și spoturile cu "
+                 "prezentator poartă același marcaj. Înregistrările lor din API spun și ce a fost generat, "
+                 "iar înregistrarea unui spot cu prezentator îl marchează ca deepfake."),
             ],
             "notes": [
                 "Imaginile create pe planul Free au un filigran.",
