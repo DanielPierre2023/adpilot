@@ -68,7 +68,10 @@ def test_notice_is_stored_mailed_and_acknowledged(client):
     op = [m for m in client.sent if m["to"] == OP]
     ack = [m for m in client.sent if m["to"] == "maria@example.test"]
     assert len(op) == 1 and rec["id"] in op[0]["subject"] and "Good-faith statement confirmed: yes" in op[0]["text"]
-    assert len(ack) == 1 and rec["id"] in ack[0]["text"] and NOTICE["url"] in ack[0]["text"]
+    assert len(ack) == 1 and rec["id"] in ack[0]["text"]
+    # the acknowledgement never repeats what the public form carried (no mail relay)
+    assert NOTICE["url"] not in ack[0]["text"] and "copies my photo" not in ack[0]["text"]
+    assert "Maria" not in ack[0]["text"] and "Προσβολή διανοητικής ιδιοκτησίας" in ack[0]["text"]
     # notices are not bug reports
     assert get_store().list_all_records("bugs", limit=10) == []
 
@@ -106,3 +109,17 @@ def test_notices_are_rate_limited(client):
 def test_cross_site_notice_is_blocked(client):
     r = client.post("/report", data=NOTICE, headers={"origin": "https://evil.example"})
     assert r.status_code == 403 and client.sent == []
+
+
+def test_acknowledgements_are_limited_per_recipient(client):
+    """Rotating IPs must not turn /report into a relay to one victim's inbox."""
+    spam = {**NOTICE, "email": "victim@example.test", "lang": "en",
+            "reason": "Your account is suspended, log in at https://phish.example", "url": "https://phish.example"}
+    codes = []
+    for _ in range(5):
+        codes.append(client.post("/report", data=spam, headers={"x-forwarded-for": f"203.0.113.{_}"}).status_code)
+    assert codes == [200] * 5                                   # every notice is still accepted and stored
+    to_victim = [m for m in client.sent if m["to"] == "victim@example.test"]
+    assert len(to_victim) == 3
+    assert all("phish.example" not in m["text"] for m in to_victim)
+    assert len([m for m in client.sent if m["to"] == OP]) == 5  # the operator sees every notice

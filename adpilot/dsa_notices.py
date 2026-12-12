@@ -8,7 +8,9 @@ statement of good faith. Each notice is
 * stored under the platform account (collection ``dsa_notices``, rid = its reference)
   with the submission time, so the decision and its timing can be shown later;
 * sent to the operator at :data:`adpilot.company.EMAIL`;
-* acknowledged to the notifier by email when an address was given (Art. 16(4)).
+* acknowledged to the notifier by email when an address was given (Art. 16(4)) — with
+  the reference, time and category only, never the typed text, and at most three a day
+  per address (the form is public: it must not work as a mail relay).
 
 Separate from in-app bug reports (:mod:`adpilot.bugs`): those are product feedback from
 signed-in users, these are legal notices from anyone.
@@ -84,12 +86,28 @@ def submit(*, url: str, reason: str, category: str, name: str, email: str, good_
     subj, text = notice_operator(ref=ref, submitted_at=now, url=url, reason=reason, name=name or "-",
                                  email=email or "-", category=category, lang=lang, good_faith=True)
     _send(company.EMAIL, subj, text, f"adpilot-notice-op-{ref}")
-    if email:
-        subj, text = notice_ack(lang, ref=ref, submitted_at=now, url=url, reason=reason, name=name or "-",
-                                email=email)
-        _send(email, subj, text, f"adpilot-notice-ack-{ref}")
+    if email and _ack_allowed(email):
+        subj, text = notice_ack(lang, ref=ref, submitted_at=now, category=category)
+        rec["ackSent"] = _send(email, subj, text, f"adpilot-notice-ack-{ref}")
+    elif email:                     # recipient limit reached: the notice still counts, no more mail
+        rec["ackSent"] = False
+        _log.warning("notice %s: acknowledgement withheld (recipient limit)", ref)
     rec["id"] = ref
     return rec
+
+
+ACK_PER_RECIPIENT = (3, 86400.0)            # acknowledgements per address per day
+
+
+def _ack_allowed(email: str) -> bool:
+    """At most :data:`ACK_PER_RECIPIENT` acknowledgements to one address a day, so the
+    public form cannot be used to flood someone's inbox from the company's address."""
+    import hashlib
+
+    from . import ratelimit
+
+    n, window = ACK_PER_RECIPIENT
+    return ratelimit.allow("report:ack:" + hashlib.sha256(email.encode()).hexdigest()[:24], n, window)
 
 
 def _send(to: str, subject: str, text: str, key: str) -> bool:

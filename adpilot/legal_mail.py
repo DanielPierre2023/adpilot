@@ -63,7 +63,8 @@ _T = {
         "r.foot": "A refund usually reaches your account within 5 to 10 business days.",
         "n.subject": "We received your notice about content on AdPilot",
         "n.intro": ("This confirms that we received your notice on {when} (reference {ref}). We will review it and "
-                    "inform you of our decision. Your notice:"),
+                    "inform you of our decision. For your protection this email does not repeat what was "
+                    "entered in the form; your notice is kept under this reference."),
         "n.url": "Content (URL or reference)", "n.reason": "Why you consider it illegal",
         "n.name": "Your name", "n.email": "Your email",
         "sign": "{company}",
@@ -111,7 +112,8 @@ _T = {
         "r.foot": "De regulă, rambursarea ajunge în cont în 5–10 zile lucrătoare.",
         "n.subject": "Am primit notificarea dumneavoastră privind un conținut de pe AdPilot",
         "n.intro": ("Confirmăm primirea notificării dumneavoastră la {when} (referința {ref}). O vom analiza și vă "
-                    "vom comunica decizia. Notificarea dumneavoastră:"),
+                    "vom comunica decizia. Pentru protecția dumneavoastră, acest e-mail nu reproduce ce s-a "
+                    "introdus în formular; notificarea este păstrată sub această referință."),
         "n.url": "Conținutul (URL sau referință)", "n.reason": "De ce considerați conținutul ilegal",
         "n.name": "Numele dumneavoastră", "n.email": "E-mailul dumneavoastră",
         "sign": "{company}",
@@ -158,7 +160,9 @@ _T = {
         "r.foot": "Η επιστροφή συνήθως εμφανίζεται στον λογαριασμό σας εντός 5 έως 10 εργάσιμων ημερών.",
         "n.subject": "Λάβαμε την αναφορά σας για περιεχόμενο στο AdPilot",
         "n.intro": ("Επιβεβαιώνουμε ότι λάβαμε την αναφορά σας στις {when} (αριθμός αναφοράς {ref}). Θα την "
-                    "εξετάσουμε και θα σας ενημερώσουμε για την απόφασή μας. Η αναφορά σας:"),
+                    "εξετάσουμε και θα σας ενημερώσουμε για την απόφασή μας. Για την προστασία σας, το παρόν "
+                    "μήνυμα δεν επαναλαμβάνει όσα καταχωρίστηκαν στη φόρμα· η αναφορά σας τηρείται με αυτόν "
+                    "τον αριθμό αναφοράς."),
         "n.url": "Περιεχόμενο (URL ή στοιχεία αναφοράς)", "n.reason": "Γιατί θεωρείτε ότι είναι παράνομο",
         "n.name": "Ονοματεπώνυμο", "n.email": "Email",
         "sign": "{company}",
@@ -207,7 +211,9 @@ _T = {
         "r.foot": "Un remboursement apparaît généralement sur votre compte sous 5 à 10 jours ouvrés.",
         "n.subject": "Nous avons reçu votre signalement concernant un contenu sur AdPilot",
         "n.intro": ("Nous confirmons la réception de votre signalement le {when} (référence {ref}). Nous allons "
-                    "l'examiner et vous informer de notre décision. Votre signalement :"),
+                    "l'examiner et vous informer de notre décision. Pour votre protection, ce message ne reprend "
+                    "pas ce qui a été saisi dans le formulaire ; votre signalement est conservé sous cette "
+                    "référence."),
         "n.url": "Contenu (URL ou référence)", "n.reason": "Pourquoi vous estimez ce contenu illicite",
         "n.name": "Votre nom", "n.email": "Votre e-mail",
         "sign": "{company}",
@@ -256,7 +262,8 @@ _T = {
         "r.foot": "Eine Erstattung ist in der Regel innerhalb von 5 bis 10 Werktagen auf Ihrem Konto.",
         "n.subject": "Wir haben Ihre Meldung zu Inhalten auf AdPilot erhalten",
         "n.intro": ("Hiermit bestätigen wir den Eingang Ihrer Meldung am {when} (Referenz {ref}). Wir prüfen sie und "
-                    "teilen Ihnen unsere Entscheidung mit. Ihre Meldung:"),
+                    "teilen Ihnen unsere Entscheidung mit. Zu Ihrem Schutz wiederholt diese E-Mail nicht, was im "
+                    "Formular eingegeben wurde; Ihre Meldung ist unter dieser Referenz gespeichert."),
         "n.url": "Inhalt (URL oder Referenz)", "n.reason": "Warum Sie den Inhalt für rechtswidrig halten",
         "n.name": "Ihr Name", "n.email": "Ihre E-Mail-Adresse",
         "sign": "{company}",
@@ -370,12 +377,16 @@ def withdrawal_result(lang: Optional[str], *, submitted_at, outcomes: Iterable[d
     return t(lang, "r.subject"), "\n\n".join(parts)
 
 
-def notice_ack(lang: Optional[str], *, ref: str, submitted_at, url: str, reason: str, name: str,
-               email: str) -> tuple[str, str]:
+def notice_ack(lang: Optional[str], *, ref: str, submitted_at, category: str = "other", **_ignored) -> tuple[str, str]:
+    """The Art. 16(4) confirmation of receipt. It carries only what AdPilot itself
+    sets — the reference, the time and the category chosen from a fixed list — never
+    the free text, URL or name typed into the public form: the form must not be usable
+    to send arbitrary text to any address under the company's name."""
+    from .legal_forms import CATEGORIES, r
+
     lang = norm_lang(lang)
-    rows = [f"{t(lang, 'n.url')}: {url}", f"{t(lang, 'n.reason')}: {reason}",
-            f"{t(lang, 'n.name')}: {name}", f"{t(lang, 'n.email')}: {email}"]
-    parts = [t(lang, "n.intro", when=when(submitted_at, lang), ref=ref), "\n".join(rows)]
+    cat = r(lang, "cat." + (category if category in CATEGORIES else "other"))
+    parts = [t(lang, "n.intro", when=when(submitted_at, lang), ref=ref), f"{r(lang, 'category')}: {cat}"]
     parts += _foot(lang)
     return t(lang, "n.subject"), "\n\n".join(parts)
 
