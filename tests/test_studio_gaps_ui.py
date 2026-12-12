@@ -204,7 +204,7 @@ def test_extension_api_errors_keep_the_servers_detail():
     ("Something went wrong on our side") instead of the server's detail."""
     api = _block("  api:async function(path,opts){", "  },")
     js = _DOM + _i18n() + "let LOCALE='en';\n" + "\n".join(_pick(n) for n in (
-        "t", "hasCodeMsg", "codeMsg", "errMsg", "errText", "toastSrc", "i18nKeyOf", "toastText", "toast")) + r"""
+        "t", "hasCodeMsg", "codeMsg", "errMsg", "errText", "respErr", "toastSrc", "i18nKeyOf", "toastText", "toast")) + r"""
 function announce(){}
 const host=mk('div','toasts');
 const RESP={};
@@ -257,3 +257,86 @@ console.log(JSON.stringify({called:called}));
     for bid in ("pubAllBtn", "pubMoreBtn"):
         tag = re.search(r'<button[^>]*id="' + bid + r'"[^>]*>', html).group(0)
         assert "data-gated" in tag, bid
+
+
+@needs_node
+def test_the_run_panel_follows_a_language_change():
+    """The progress panel ("Reading your site", "9 ads ready", "Stopped") stayed in the
+    language the run started in after the user switched language."""
+    assert "relabelRun()" in _pick("rerenderAll")
+    js = _DOM + _i18n() + "let LOCALE='en';\n" + "\n".join(_pick(n) for n in ("t", "tn", "fmtNum")) + "\n" + r"""
+const ACT={}; let RUN=null, SLOTS=[], current=null;
+function esc(s){ return String(s); } function announce(){} function pubGate(){} function renderSlots(){}
+function refreshCredits(){} function toast(){}
+function readyCount(){ return SLOTS.filter(s=>s.state==='ready').length; }
+global.AbortController=class{ abort(){} };
+['run','runTitle','runNote','runTime','results','rTitle'].forEach(id=>mk('div',id));
+['runCancel','qcBtn','genBtn'].forEach(id=>mk('button',id));
+const bar=mk('div','runBar'); bar.appendChild(document.createElement('span'));
+const ul=mk('ul','runStages');
+Object.defineProperty(ul,'innerHTML',{set(h){ ul.childNodes=[];
+  h.replace(/<li data-s="(\w+)">([^<]*)<\/li>/g,(m,s,txt)=>{ const li=document.createElement('li'); li.dataset.s=s; li.textContent=txt; ul.appendChild(li); }); }});
+document.querySelectorAll=sel=>sel.indexOf('#runStages')===0?ul.childNodes.filter(li=>li.matchesSimple(sel.split(' ')[1].split('.')[0])&&(sel.indexOf('.')<0||li.classList.contains(sel.split('.').pop()))):[];
+document.querySelector=sel=>sel[0]==='#'&&sel.indexOf(' ')<0?document.body.querySelector(sel):(document.querySelectorAll(sel)[0]||null);
+""" + "\n".join(_pick(n) for n in ("runTitleText", "relabelRun", "beginRun", "stage", "progress", "endRun")) + "\n" + _pick_act("cancelRun") + r"""
+const stages=()=>ul.childNodes.map(li=>li.textContent);
+const out={};
+// a finished run
+let run=beginRun(['read','plan','write']); stage(run,'write');
+SLOTS=[{state:'ready'},{state:'ready'}]; run.total=2; endRun(run,true);
+out.en=[stages(), $('runTitle').textContent];
+LOCALE='el'; relabelRun();
+out.el=[stages(), $('runTitle').textContent];
+// a stopped run keeps its note translated too
+LOCALE='en'; run=beginRun(['read','write']); SLOTS=[{state:'pending'}]; ACT.cancelRun();
+out.stoppedEn=[$('runTitle').textContent, $('runNote').textContent, SLOTS[0].why];
+LOCALE='de'; relabelRun();
+out.stoppedDe=[$('runTitle').textContent, $('runNote').textContent];
+clearInterval(run.timer);
+process.stdout.write(JSON.stringify(out));
+"""
+    res = _run(js)
+    en_stages, en_title = res["en"]
+    el_stages, el_title = res["el"]
+    assert en_stages[0] != el_stages[0] and en_title != el_title
+    assert not any(s.isascii() for s in el_stages), el_stages
+    assert any("Ͱ" <= ch <= "Ͽ" for ch in el_title), el_title
+    assert res["stoppedEn"][2] == ""          # the slot label comes from the live table
+    assert res["stoppedDe"][0] == "Gestoppt"
+    assert res["stoppedDe"][1] != res["stoppedEn"][1] and res["stoppedDe"][1]
+
+
+@needs_node
+def test_every_grantable_permission_has_a_label_in_all_five_languages():
+    """The Team panel showed raw keys ("perm.keys.manage", "perm.ads.spend",
+    "perm.clients.manage") next to the agency permissions' checkboxes."""
+    from adpilot.auth import PERMISSIONS
+
+    table = _run(_i18n() + "\nprocess.stdout.write(JSON.stringify(I18N));")
+    for lang in ("en", "ro", "el", "fr", "de"):
+        missing = [p for p in PERMISSIONS if not table[lang].get("perm." + p)]
+        assert missing == [], (lang, missing)
+
+
+@needs_node
+def test_a_validation_error_is_shown_as_a_sentence_in_the_ui_language_not_raw_json():
+    """A FastAPI 422 (a list of field errors) was toasted as raw JSON, in English only."""
+    js = _i18n() + "let LOCALE='en';\n" + "\n".join(_pick(n) for n in ("t", "hasCodeMsg", "codeMsg", "errMsg", "respErr", "api")) + r"""
+const body = JSON.stringify({detail: [
+  {type: 'too_short', loc: ['body', 'variants'], msg: 'List should have at least 1 item after validation, not 0'},
+  {type: 'string_too_long', loc: ['body', 'caption'], msg: 'String should have at most 2200 characters'}]});
+global.fetch = async () => ({ok: false, status: 422, headers: {get: () => null}, text: async () => body});
+(async () => {
+  let e; try { await api('/publish/all', 'POST', {variants: []}); } catch (x) { e = x; }
+  const out = {en: e.message, code: e.code};
+  LOCALE = 'de'; out.de = errMsg(e);
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+    assert "respErr(r,raw,data)" in _script().split("api:async function(path,opts){", 1)[1].split("i18n:Object.freeze", 1)[0]
+    res = _run(js)
+    assert res["code"] == "invalid_request"
+    for lang in ("en", "de"):
+        assert "{" not in res[lang] and "too_short" not in res[lang], res[lang]
+        assert "variants" in res[lang] and "caption" in res[lang], res[lang]
+    assert res["en"] != res["de"]

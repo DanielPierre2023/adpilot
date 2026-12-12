@@ -212,7 +212,7 @@ const $=id=>'#'+id; const document={getElementById:()=>null};
 const localStorage={setItem(){}};
 let ACTIVE='ext-billing'; function activeView(){ return ACTIVE; }
 ['renderUserMenu','renderBrandMenu','renderObjectives','renderPlats','updateCost','setCrumb','renderBrand','renderSlots',
- 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n','layoutNav','retranslateToasts'].forEach(n=>{ globalThis[n]=()=>{}; });
+ 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n','layoutNav','relabelRun','retranslateToasts'].forEach(n=>{ globalThis[n]=()=>{}; });
 """ + _pick("rerenderAll") + "\n" + _pick("setLocale") + r"""
 setLocale('ro');
 console.log(JSON.stringify(log));

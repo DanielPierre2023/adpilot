@@ -54,6 +54,10 @@
       'pub.allLimited.one': '{n} more did not fit your plan’s publishing limit.',
       'pub.allLimited.few': '{n} more did not fit your plan’s publishing limit.',
       'pub.allLimited.other': '{n} more did not fit your plan’s publishing limit.',
+      'pub.allCapLimited.one': '{n} more did not fit your monthly overage cap.',
+      'pub.allCapLimited.few': '{n} more did not fit your monthly overage cap.',
+      'pub.allCapLimited.other': '{n} more did not fit your monthly overage cap.',
+      'pub.noVariantForDest': 'None of the variants is for the networks you picked. Untick “Publish all variants” to post this creative there.',
       'pub.allSkipped.one': '{n} variant has no connected account for its network.',
       'pub.allSkipped.few': '{n} variants have no connected account for their network.',
       'pub.allSkipped.other': '{n} variants have no connected account for their network.',
@@ -108,6 +112,10 @@
       'pub.allLimited.one': 'Încă {n} nu a încăput în limita de publicare a planului.',
       'pub.allLimited.few': 'Încă {n} nu au încăput în limita de publicare a planului.',
       'pub.allLimited.other': 'Încă {n} nu au încăput în limita de publicare a planului.',
+      'pub.allCapLimited.one': 'Încă {n} nu a încăput în plafonul lunar pentru depășiri.',
+      'pub.allCapLimited.few': 'Încă {n} nu au încăput în plafonul lunar pentru depășiri.',
+      'pub.allCapLimited.other': 'Încă {n} nu au încăput în plafonul lunar pentru depășiri.',
+      'pub.noVariantForDest': 'Niciuna dintre variante nu este pentru rețelele alese. Debifează „Publică toate variantele” ca să publici această creație acolo.',
       'pub.allSkipped.one': '{n} variantă nu are un cont conectat pentru rețeaua ei.',
       'pub.allSkipped.few': '{n} variante nu au un cont conectat pentru rețeaua lor.',
       'pub.allSkipped.other': '{n} de variante nu au un cont conectat pentru rețeaua lor.',
@@ -159,9 +167,13 @@
       'pub.allHeld.one': '{n} ανάρτηση στάλθηκε στον πελάτη για έγκριση.',
       'pub.allHeld.few': '{n} αναρτήσεις στάλθηκαν στον πελάτη για έγκριση.',
       'pub.allHeld.other': '{n} αναρτήσεις στάλθηκαν στον πελάτη για έγκριση.',
-      'pub.allLimited.one': 'Ακόμη {n} δεν χώρεσε στο όριο δημοσιεύσεων του πακέτου σας.',
-      'pub.allLimited.few': 'Ακόμη {n} δεν χώρεσαν στο όριο δημοσιεύσεων του πακέτου σας.',
-      'pub.allLimited.other': 'Ακόμη {n} δεν χώρεσαν στο όριο δημοσιεύσεων του πακέτου σας.',
+      'pub.allLimited.one': 'Ακόμη {n} δεν χώρεσε στο όριο δημοσιεύσεων του προγράμματός σας.',
+      'pub.allLimited.few': 'Ακόμη {n} δεν χώρεσαν στο όριο δημοσιεύσεων του προγράμματός σας.',
+      'pub.allLimited.other': 'Ακόμη {n} δεν χώρεσαν στο όριο δημοσιεύσεων του προγράμματός σας.',
+      'pub.allCapLimited.one': 'Ακόμη {n} δεν χώρεσε στο μηνιαίο όριο υπέρβασης.',
+      'pub.allCapLimited.few': 'Ακόμη {n} δεν χώρεσαν στο μηνιαίο όριο υπέρβασης.',
+      'pub.allCapLimited.other': 'Ακόμη {n} δεν χώρεσαν στο μηνιαίο όριο υπέρβασης.',
+      'pub.noVariantForDest': 'Καμία παραλλαγή δεν είναι για τα δίκτυα που επιλέξατε. Καταργήστε την επιλογή «Δημοσίευση όλων των παραλλαγών» για να δημοσιεύσετε εκεί αυτό το δημιουργικό.',
       'pub.allSkipped.one': '{n} παραλλαγή δεν έχει συνδεδεμένο λογαριασμό για το δίκτυό της.',
       'pub.allSkipped.few': '{n} παραλλαγές δεν έχουν συνδεδεμένο λογαριασμό για το δίκτυό τους.',
       'pub.allSkipped.other': '{n} παραλλαγές δεν έχουν συνδεδεμένο λογαριασμό για το δίκτυό τους.',
@@ -216,6 +228,10 @@
       'pub.allLimited.one': '{n} de plus ne tenait pas dans la limite de publication de votre offre.',
       'pub.allLimited.few': '{n} de plus ne tenaient pas dans la limite de publication de votre offre.',
       'pub.allLimited.other': '{n} de plus ne tenaient pas dans la limite de publication de votre offre.',
+      'pub.allCapLimited.one': '{n} de plus ne tenait pas dans votre plafond mensuel de dépassement.',
+      'pub.allCapLimited.few': '{n} de plus ne tenaient pas dans votre plafond mensuel de dépassement.',
+      'pub.allCapLimited.other': '{n} de plus ne tenaient pas dans votre plafond mensuel de dépassement.',
+      'pub.noVariantForDest': 'Aucune variante n’est destinée aux réseaux choisis. Décochez « Publier toutes les variantes » pour y publier cette création.',
       'pub.allSkipped.one': '{n} variante n’a pas de compte connecté pour son réseau.',
       'pub.allSkipped.few': '{n} variantes n’ont pas de compte connecté pour leur réseau.',
       'pub.allSkipped.other': '{n} variantes n’ont pas de compte connecté pour leur réseau.',
@@ -270,6 +286,10 @@
       'pub.allLimited.one': '{n} weiterer passte nicht mehr in das Veröffentlichungslimit Ihres Tarifs.',
       'pub.allLimited.few': '{n} weitere passten nicht mehr in das Veröffentlichungslimit Ihres Tarifs.',
       'pub.allLimited.other': '{n} weitere passten nicht mehr in das Veröffentlichungslimit Ihres Tarifs.',
+      'pub.allCapLimited.one': '{n} weiterer passte nicht mehr in Ihr monatliches Limit für Mehrverbrauch.',
+      'pub.allCapLimited.few': '{n} weitere passten nicht mehr in Ihr monatliches Limit für Mehrverbrauch.',
+      'pub.allCapLimited.other': '{n} weitere passten nicht mehr in Ihr monatliches Limit für Mehrverbrauch.',
+      'pub.noVariantForDest': 'Keine Variante ist für die gewählten Netzwerke. Deaktivieren Sie „Alle Varianten veröffentlichen“, um dieses Creative dort zu posten.',
       'pub.allSkipped.one': '{n} Variante hat kein verbundenes Konto für ihr Netzwerk.',
       'pub.allSkipped.few': '{n} Varianten haben kein verbundenes Konto für ihr Netzwerk.',
       'pub.allSkipped.other': '{n} Varianten haben kein verbundenes Konto für ihr Netzwerk.',
@@ -282,6 +302,27 @@
   };
   Object.keys(L).forEach(function (lang) { if (AP.i18n && AP.i18n.add) AP.i18n.add(lang, L[lang]); });
   function t(k) { return AP.t ? AP.t(k) : k; }
+  // A refused publish, kept in the sheet: in the current language (a coded API error is
+  // rebuilt from its code), and again after every language switch.
+  function refusalText(e) {
+    if (!(e && e.status && e.message)) return t('pub.failed');
+    var m = AP.errMsg ? AP.errMsg(e) : e.message;
+    return String(m || e.message).slice(0, 300);
+  }
+  // Text that stays on screen after it was written (a refusal in the sheet, the "Publish
+  // all" toast): each entry repaints itself after a language switch while it is shown.
+  var liveText = [];
+  function attached(el) { for (var n = el; n; n = n.parentNode) { if (n === document.body) return true; } return false; }
+  function keepTranslated(el, paint) { liveText.push({ el: el, paint: paint }); }
+  if (AP.on) AP.on('locale:changed', function () {
+    liveText = liveText.filter(function (r) { return attached(r.el); });
+    liveText.forEach(function (r) { r.paint(); });
+  });
+  // "Needs Snap partner approval" (the networks panel's strings), else the generic note
+  function gateNote(platform) {
+    var k = 'net.approval.' + String(platform || '').toLowerCase(), s = t(k);
+    return s && s !== k ? s : t('net.approval');
+  }
 
   // -------------------------------------------------------- pure helpers --
   var TZ_CACHE = {};
@@ -603,7 +644,10 @@
         var row = h('label', { cls: 'appub-dest' + (d.usable ? '' : ' off') }, [cb,
           netBadge(d.platform, d),
           h('span', { cls: 'nm', text: d.name || d.username || d.target || d.id })]);
-        if (!d.usable) {
+        if (!d.usable && d.availability === 'approval_required') {
+          // a partner-gated network not approved yet: say why, reconnecting would not help
+          row.appendChild(h('span', { cls: 'appub-note', text: gateNote(d.platform) }));
+        } else if (!d.usable) {
           row.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.reconnect'), onclick: function (e) { e.preventDefault(); startConnect(); } }));
         }
         left.appendChild(row);
@@ -771,7 +815,11 @@
       if (st.busy || !validate()) return;
       st.busy = true; goBtn.disabled = true; checkBtn.disabled = true; goBtn.textContent = t('pub.sending');
       var jobs = st.all ? variantJobs() : [payload()];
-      if (!jobs.length) { AP.toast(t('pub.pickDest'), true); st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); return; }
+      if (!jobs.length) {
+        // destinations are picked, but none of them is a network any variant is for
+        AP.toast(t(st.all && payload().destinations.length ? 'pub.noVariantForDest' : 'pub.pickDest'), true);
+        st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); return;
+      }
       var posts = [];
       var chain = Promise.resolve();
       if (errBox && errBox.parentNode) errBox.parentNode.removeChild(errBox);
@@ -797,9 +845,10 @@
         if (calendar.refresh) calendar.refresh();
       }, function (e) {
         // keep the reason in the sheet (the toast fades): e.g. the plan's publish limit
-        var msg = e && e.status && e.message ? String(e.message).slice(0, 300) : t('pub.failed');
-        errBox = h('div', { cls: 'appub-iss' }, [h('div', { cls: 'error', role: 'alert', text: msg })]);
+        var line = h('div', { cls: 'error', role: 'alert', text: refusalText(e) });
+        errBox = h('div', { cls: 'appub-iss' }, [line]);
         result.appendChild(errBox);
+        keepTranslated(line, function () { line.textContent = refusalText(e); });
       }).then(function () { st.busy = false; goBtn.disabled = false; checkBtn.disabled = false; syncGo(); });
     });
 
@@ -1143,16 +1192,21 @@
     var notes = [];
     var nets = Object.keys(sm.networks || {}).map(function (p) { return netInfo(p, state.labels).label + ' ' + sm.networks[p]; });
     if (nets.length) notes.push(nets.join(' · '));
-    if (sm.limited_by_quota) notes.push(plural('pub.allLimited', sm.limited_by_quota));
+    if (sm.limited_by_quota) notes.push(plural(sm.limited_by === 'overage_cap' ? 'pub.allCapLimited' : 'pub.allLimited', sm.limited_by_quota));
     if ((sm.skipped || []).length) notes.push(plural('pub.allSkipped', sm.skipped.length));
     return { main: main, notes: notes };
   }
   function batchToast(res) {
     var host = document.querySelector('#toasts') || document.body;
-    var m = batchMessage(res);
     var box = h('div', { cls: 'toast appub-toast', role: 'status', 'aria-live': 'polite' });
-    var msg = h('div', { cls: 'appub-tmsg' }, [h('span', { text: m.main })]);
-    m.notes.forEach(function (x) { msg.appendChild(h('small', { text: x })); });
+    var msg = h('div', { cls: 'appub-tmsg' });
+    function paintMsg() {
+      var mm = batchMessage(res);
+      while (msg.firstChild) msg.removeChild(msg.firstChild);
+      msg.appendChild(h('span', { text: mm.main }));
+      mm.notes.forEach(function (x) { msg.appendChild(h('small', { text: x })); });
+    }
+    paintMsg();
     var timer = null;
     // Keyboard users: the toast sits at the end of the page, dozens of Tabs away, and goes
     // in 15 s. When Publish all was pressed from the keyboard, focus moves to the toast
@@ -1178,11 +1232,14 @@
         AP.toast(kept ? plural('pub.undoneKept', kept, { canceled: (r && r.canceled) || 0 }) : t('pub.undone'));
       }, function () { undo.disabled = false; });
     } });
-    var acts = h('div', { cls: 'appub-tacts' }, [
-      undo,
-      h('button', { type: 'button', text: t('pub.viewCalendar'), onclick: function () { dismiss(); openCalendar(); } }),
-      h('button', { type: 'button', text: '×', 'aria-label': t('pub.close'), onclick: dismiss })]);
+    var cal = h('button', { type: 'button', text: t('pub.viewCalendar'), onclick: function () { dismiss(); openCalendar(); } });
+    var close = h('button', { type: 'button', text: '×', 'aria-label': t('pub.close'), onclick: dismiss });
+    var acts = h('div', { cls: 'appub-tacts' }, [undo, cal, close]);
     box.appendChild(msg); box.appendChild(acts);
+    keepTranslated(box, function () {
+      paintMsg();
+      undo.textContent = t('pub.undo'); cal.textContent = t('pub.viewCalendar'); close.setAttribute('aria-label', t('pub.close'));
+    });
     host.appendChild(box);
     box.addEventListener('focusin', pause);
     box.addEventListener('focusout', function (e) { if (!box.contains(e.relatedTarget)) arm(); });
