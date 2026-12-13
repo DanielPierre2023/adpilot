@@ -337,7 +337,9 @@ def test_phone_keeps_the_bottom_tab_bar_and_a_compact_top_bar():
     css = _css()
     i = css.index("@media (max-width:900px){")
     phone = css[i:css.index("@media (prefers-reduced-motion", i)]
-    assert ".top .tabbar,.top .addbrand,.top .credits,.topmore{display:none!important}" in phone
+    assert ".top .tabbar,.top .addbrand,.topmore{display:none!important}" in phone
+    # the approved phone top bar keeps a compact credits pill (ring + number, no word)
+    assert ".top .credits" not in phone and ".credits .t{display:none}" in phone
     assert ".side{position:fixed;left:0;right:0;bottom:0" in phone
     assert ".nav a.ovf{display:none!important}" in phone
 
@@ -346,9 +348,15 @@ def test_editors_keep_solid_work_surfaces():
     css = _css()
     assert re.search(r"\.ed\{[^}]*--panel:var\(--work\)", css) or "--work" in _block(css, ".ed-right{")
     static = ROOT / "adpilot" / "api" / "static"
-    for f, root in (("video-editor.css", ".vx{"), ("product-studio.css", ".px{")):
+    # the work surfaces themselves (editor, video tiles, product photo + outputs) are solid;
+    # the list and form chrome around them is glass like the rest of the studio
+    for f, root in (("video-editor.css", ".vx-ed,.vx-item,.vx-foot{"), ("product-studio.css", ".px-drop,.px-out,.px-runs{")):
         block = _block((static / f).read_text(), root)
         assert "--panel:var(--work)" in block and "--field:var(--work2)" in block, f
+    vx = (static / "video-editor.css").read_text()
+    assert "--work" not in _block(vx, ".vx{")                       # chrome stays glass
+    assert "backdrop-filter:none" in _block(vx, ".vx-ed .vx-card{")  # no glass inside the editor
+    assert "background:#000" in _block(vx, ".vx-prev video{")       # the preview letterbox is neutral
 
 
 def test_studio_script_declares_each_function_once():

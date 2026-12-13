@@ -210,6 +210,10 @@ const v2 = {ad_copy: {headline: 'Two', primary_text: 'Second', extra: {image: 'h
   const host = document.createElement('div'); document.body.appendChild(host);
   rec.views[0].render(host); await wait(20);
   out.calQuery = lastCall('GET', '/publish/posts').path;
+  // status key under the grid: the chip colours, named with the existing status strings
+  out.legend = host.querySelectorAll('.appub-legend span').map(s => [s.className, s.textContent]);
+  out.calHost = host.classList.contains('appub-cal');
+  out.navBtns = host.querySelectorAll('button').filter(b => b.classList.contains('nav')).map(b => b.attributes['aria-label']);
   const chips = host.querySelectorAll('.appub-chip');
   out.chips = chips.map(c => [c.attributes.draggable || null, c.textContent]);
   const dayKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -305,6 +309,9 @@ def test_publish_ui_drives_the_api(tmp_path):
     assert res["fromCard"] == ["Two\n\nSecond"]
     assert res["fromVideo"] == [{"type": "video", "url": "/video/file/vv1"}]
     assert "start=" in res["calQuery"] and "end=" in res["calQuery"]
+    assert res["legend"] == [["scheduled", "pub.status.scheduled"], ["posted", "pub.status.posted"],
+                             ["awaiting_approval", "pub.status.awaiting_approval"], ["failed", "pub.status.failed"]]
+    assert res["calHost"] is True and res["navBtns"] == ["pub.prev", "pub.next"]
     assert sorted(str(d) for d, _ in res["chips"]) == ["None", "true"]
     p = res["patch"]
     assert p and p["path"] == "/publish/posts/p1" and p["day"] == p["want"]

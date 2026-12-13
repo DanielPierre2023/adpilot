@@ -238,7 +238,7 @@
       var cfg = await AP.api('/product-studio/runs?limit=1', { quiet: true });
       if (cfg && cfg.credits_per_image) CREDITS = cfg.credits_per_image;
     } catch (e) { /* keep the defaults */ }
-    var card = h('div', { cls: 'px-card' }, [h('h2', { text: T('px.title') }), h('p', { cls: 'px-sub', text: T('px.sub') })]);
+    var card = h('div', { cls: 'px-card' });   // the view head above carries the title and subline
     // photo
     var input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
     var preview = h('img', { alt: '' }); preview.style.display = 'none';
@@ -365,7 +365,7 @@
 
   async function render(el) {
     S.root = el; clear(el);
-    var wrap = h('div', { cls: 'px' }, [h('h1', { text: T('px.title') })]);
+    var wrap = h('div', { cls: 'px' }, [h('h1', { text: T('px.title') }), h('p', { cls: 'px-sub px-lede', text: T('px.sub') })]);
     el.appendChild(wrap);
     wrap.appendChild(await form(wrap));
     recent(wrap);

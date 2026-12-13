@@ -112,7 +112,7 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '.ix-wrap{display:grid;gap:16px;max-width:1100px}' +
+    '.ix-wrap{display:grid;gap:16px}' +
     '.ix-card{background:var(--panel);border:1px solid var(--glass-b);border-radius:var(--r-card);padding:20px 22px;min-width:0;box-shadow:var(--shadow);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}' +
     '.ix-card h3{font-family:var(--fd);font-size:17px;margin:0 0 8px;position:relative;padding-bottom:9px}' +
     '.ix-card h3::after{content:"";position:absolute;left:0;bottom:0;width:26px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--clay))}' +

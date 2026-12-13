@@ -648,7 +648,10 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   `--pop`/`--pop-solid` sheets and menus, `--ink`/`--muted` text, `--accent` fill under
   white text, `--accent2` accent as text, `--ok-ink`/`--bad`/`--warn-ink` status text on
   `--ok-soft`/`--bad-soft`/`--warn-soft`, `--solid`/`--on-solid` dark pills. Editors put
-  their work area on `--work`/`--work2` (solid in both themes, no glass).
+  their work area on `--work`/`--work2` (solid in both themes, no glass); creatives sit on
+  `--stage` (opaque neutral grey, `--stage-grid` for the canvas grid). Secondary text that
+  sits straight on the scene, with no panel behind it, uses `--on-scene` (+ `--scene-shadow`),
+  not `--muted`; a danger button fills with `--bad-btn`.
 
 ### 10. Video — `adpilot/video/*`, `adpilot/providers/video_router.py`, `adpilot/api/routes_video.py`
 
@@ -756,6 +759,26 @@ awaiting approval, failed in the last 14 days or needing a reconnect) and the av
 (`#meBtn`), which opens the account menu (`#acctMenu`: theme, `#uiLang`, Settings, Help,
 Report a problem, legal links, `#navAdmin`, Sign out). 901-1100 px: the tabs get their
 own scrolling row and the rail becomes a horizontal strip.
+
+*Tokens and fallbacks.* Every colour is a custom property defined twice, in
+`:root,[data-theme="dusk"]` and `[data-theme="day"]` (the list is the comment above
+`:root`). Glass degrades in the same pairs: `@supports not (backdrop-filter)` gives
+near-opaque panels and `prefers-reduced-transparency` opaque ones, each written as
+`:root:not([data-theme="day"])` + `[data-theme="day"]` setting the same variables (so a
+Dusk value never leaks into Daylight); `prefers-reduced-motion` stops animation.
+
+*One frame.* `--frame` (1240 px) and `--fx` (its inset from the window edge) place the top
+bar, the floating rail (at `left:var(--fx)`) and every `.content` view (padding
+`var(--fx)` right, `--cl` = `--fx` + 84 px left, clearing the rail). Tablet sets
+`--fx`/`--cl` to 18 px on `:root`, phone overrides `.content` padding. Views and
+extension roots do not cap their own width, so every page shares the same left and right
+edges; reading columns (Settings `.settings-col`, Help `.hp`) narrow from the left edge.
+
+*Extension views in the shell.* `AP.registerView` inserts a `.nav a[data-view="ext-<id>"]`
+by `order`; `renderShell()` then shows it as a top tab if it is in `PRIMARY_VIEWS`
+(dashboard, studio, ext-calendar, brandkit, ext-billing), otherwise as a round rail button
+(label = tooltip `#railTip` + accessible name), grouped by order (breaks at 50 and 80).
+Phones show the first tabs in the bottom bar and the rest in the More sheet.
 
 **Dashboard (Glass stage 2).** `#view-dashboard` is a grid of cards rendered by
 `loadDashboard()` from real data only: `/account`, `/billing/summary?invoices=false`

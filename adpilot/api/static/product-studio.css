@@ -2,9 +2,11 @@
    The form cards are glass like every other panel; the product photo (drop zone) and the
    generated pictures sit on SOLID, neutral work surfaces so creatives are judged on a
    neutral ground. */
-.px{max-width:1120px}
+.px{max-width:none}
 .px-drop,.px-out,.px-runs{--panel:var(--work);--tile:var(--work2);--field:var(--work2);--line:var(--work-line);--line2:var(--work-line2)}
-.px h1{font-family:var(--fd);font-size:24px;font-weight:800;letter-spacing:-.01em;margin-bottom:4px}
+.px h1{font-family:var(--fd);font-size:24px;font-weight:800;letter-spacing:-.02em;margin-bottom:4px}
+/* the subline sits straight on the scene: full ink for 4.5:1 over the glows */
+.px .px-lede{color:var(--ink);margin-bottom:16px;max-width:760px}
 .px-card{background:var(--panel);border:1px solid var(--glass-b);border-radius:var(--r-card);padding:20px 22px;margin-bottom:18px;box-shadow:var(--shadow);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}
 .px-card h2{font-family:var(--fd);font-size:16px;font-weight:700;margin-bottom:6px;position:relative;padding-bottom:9px}
 .px-card h2::after{content:"";position:absolute;left:0;bottom:0;width:26px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--clay))}

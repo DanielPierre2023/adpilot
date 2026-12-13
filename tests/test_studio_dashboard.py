@@ -254,6 +254,27 @@ process.stdout.write(JSON.stringify({rows,none:none.map(r=>r.act),unl,free,html:
     assert 'data-act="topup"' in res["html"] and 'width:10%' in res["html"]
 
 
+@needs_node
+def test_publishes_row_counts_scheduled_posts_like_billing():
+    """Scheduled posts already hold a publish each (Billing shows "3 of 3 · 4 scheduled · 0
+    left"): the dashboard row must not show headroom that is not there."""
+    res = _run(r"""
+const full=dashPlanRows({plan:'free'},{meters:{publishes:{unlimited:false,allowance:3,purchasedRemaining:0,used:0,
+  remaining:3,scheduled:4,available:0}}},{},1);
+const some=dashPlanRows({plan:'starter'},{meters:{publishes:{unlimited:false,allowance:30,purchasedRemaining:10,used:5,
+  remaining:35,scheduled:1,available:34}}},{},1);
+const unl=dashPlanRows({plan:'agency'},{meters:{publishes:{unlimited:true,used:2,scheduled:1}}},{},1);
+const pick=r=>r.find(x=>x.k==='publishes');
+process.stdout.write(JSON.stringify({full:pick(full),some:pick(some),unl:pick(unl)}));
+""")
+    f = res["full"]
+    assert f["v"] == "3" and f["small"] == "of 3 this month · 4 scheduled"
+    assert f["bar"] == 100 and f["led"] == "bad" and f["barCls"] == "bad"
+    s = res["some"]                                                # 40 in all, 34 still free
+    assert s["v"] == "6" and s["small"] == "of 40 this month · 1 scheduled" and s["bar"] == 15 and s["led"] == ""
+    assert res["unl"]["small"] == "this month · unlimited · 1 scheduled" and res["unl"]["bar"] is None
+
+
 # ---- campaign tiles ----------------------------------------------------------------------
 @needs_node
 def test_campaign_tile_shows_progress_only_with_real_posts():

@@ -258,7 +258,7 @@
 
   var css = h('style', { text:
     '.hp{max-width:900px}.hp h1{font-family:var(--fd);font-size:24px;font-weight:800;letter-spacing:-.01em;margin-bottom:4px}' +
-    '.hp-sub{font-size:13px;color:var(--muted);margin-bottom:16px}' +
+    '.hp-sub{font-size:13px;color:var(--ink);margin-bottom:16px}' +
     '.hp-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}' +
     '.hp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}' +
     '.hp-card h2{font-family:var(--fd);font-size:17px;font-weight:700;margin:0}.hp-card h3{font-family:var(--fd);font-size:14.5px;font-weight:700;margin:14px 0 4px}' +

@@ -41,10 +41,20 @@
 .ip-btn[disabled]{opacity:.55;cursor:default;filter:none}
 .ip-chip{display:inline-block;font-family:var(--fm);font-size:10.5px;letter-spacing:.03em;padding:3px 8px;border-radius:99px;
   background:var(--accent-soft);color:var(--accent2);margin:2px 4px 2px 0}
-.ip-chip.warn{background:var(--warn-soft);color:var(--warn-ink)} .ip-chip.bad{background:var(--bad-soft);color:var(--bad)}
+.ip-chip.warn{background:var(--warn-soft);color:var(--warn-ink)}
+/* chips are outlined, not filled: a tinted fill under tinted text drops under 4.5:1 on Dusk tiles */
+.ip-chip{background:transparent;box-shadow:inset 0 0 0 1px var(--accent-line)}
+.ip-chip.warn{background:transparent;box-shadow:inset 0 0 0 1px var(--warn-line)}
+.ip-chip.bad{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad-line)}
+.ip-chip.ok{background:transparent;box-shadow:inset 0 0 0 1px var(--ok)}
 .ip-chip.ok{background:var(--ok-soft);color:var(--ok-ink)}
 
-.ip-wrap{max-width:980px}
+.ip-wrap{max-width:none}
+/* page head on the scene: same scale as the other studio views; the subline and empty
+   notes sit straight on the scene, so they use full ink (4.5:1 even over the bright glows) */
+.ip-wrap>.ip-h{font-size:24px;font-weight:800;margin-bottom:4px}
+.ip-wrap>.ip-sub{color:var(--ink);margin-bottom:16px}
+.ip-wrap>.ip-empty{color:var(--ink)}
 .ip-panel{background:var(--panel);border:1px solid var(--glass-b);border-radius:var(--r-card);padding:20px 22px;margin-bottom:18px;
   box-shadow:var(--shadow);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}
 .ip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 16px}
@@ -100,5 +110,6 @@
   .ip-tone input[type=range]{grid-row:2;grid-column:1/-1}
   .ip-tone .ip-tone-v{grid-row:3;grid-column:1/-1}
   .ip-panel{padding:16px 14px}
+  .ip-wrap>.ip-h{font-size:21px}
   .ip-grid{grid-template-columns:1fr}
 }

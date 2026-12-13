@@ -248,7 +248,7 @@
 
   // ---- styles (Machine design system tokens from the studio) --------------------
   var css = [
-    '.bl-wrap{max-width:1040px}',
+    '.bl-wrap{max-width:none}',
     '.bl-wrap .panel{max-width:none}',
     '.bl-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}',
     '.bl-k{font-family:var(--fm);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
@@ -285,7 +285,7 @@
     '.bl-up{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:130;box-sizing:border-box;',
     /* left:50% leaves a shrink-to-fit box only half the viewport: size it to its content */
     'width:max-content;max-width:min(560px,calc(100vw - 24px));',
-    'background:var(--side);color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 30px rgba(20,24,42,.25)}',
+    'background:var(--side);color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:var(--shadow-float)}',
     '.bl-up span{flex:1 1 200px;font-size:13.5px}',
     '.bl-up .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}',
     '@media (max-width:480px){.bl-card .price{font-size:24px}.bl-inv .opt{display:none}.bl-big{font-size:22px}}'
@@ -491,6 +491,19 @@
     return m;
   }
 
+  // A remaining-style meter: full bar = all left; turns red at 10% or less.
+  function meterLeft(label, left, total, extra) {
+    var m = h('div', 'bl-meter');
+    m.appendChild(h('div', 'bl-k', label));
+    var bar = h('div', 'bar'); var fill = h('i');
+    var pct = total > 0 ? Math.max(0, Math.min(100, Math.round(100 * left / total))) : 0;
+    fill.style.width = pct + '%';
+    if (pct <= 10) fill.className = 'low';
+    bar.appendChild(fill); m.appendChild(bar);
+    m.appendChild(h('div', 'v', t('usage.left', { left: num(left), total: num(total) }) + (extra ? ' · ' + extra : '')));
+    return m;
+  }
+
   function usagePanel(s) {
     var p = panel(t('bill.usage'));
     var g = h('div', 'bl-meters');
@@ -498,9 +511,11 @@
     var c = mt.credits || {};
     if (c.unlimited) g.appendChild(meter(t('bill.credits'), c.used, null));
     else {
-      var inc = c.includedRemaining || 0, al = Math.max(0, c.allowance || 0);
-      g.appendChild(meter(t('bill.credits'), Math.max(0, al - inc), al,
-        (c.purchasedRemaining ? num(c.purchasedRemaining) + ' ' + t('bill.purchased') + ' · ' : '') + num(c.remaining || 0) + ' ' + t('bill.left')));
+      // credits read as a fuel gauge, as on the dashboard and the top-bar ring: the bar
+      // shows what is LEFT of the allowance plus purchased credits ("10 of 10 left")
+      var al = Math.max(0, c.allowance || 0), bought = Math.max(0, c.purchasedRemaining || 0);
+      g.appendChild(meterLeft(t('bill.credits'), Math.max(0, c.remaining || 0), al + bought,
+        bought ? num(bought) + ' ' + t('bill.purchased') : ''));
     }
     var pb = mt.publishes || {};
     if (pb.unlimited) g.appendChild(meter(t('bill.publishes'), pb.used, null));
