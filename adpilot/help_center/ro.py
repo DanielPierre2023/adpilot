@@ -225,6 +225,28 @@ C = {
             ],
             "notes": [],
         },
+        "plan": {
+            "title": "Planificați o campanie: obiectiv, buget, perioadă și piețe",
+            "intro": ("[[cp.nav]] transformă un obiectiv într-un plan datat de creative. Dați un obiectiv, un buget, o "
+                      "perioadă, rețelele și piețele; AdPilot așază sloturile în trei faze (lansare, construire, impuls), "
+                      "pune un creativ două zile înaintea fiecărei sărbători locale și împarte bugetul pe sloturi."),
+            "steps": [
+                ("Deschideți [[cp.nav]], apăsați [[cp.new]], alegeți brandul și completați [[cp.objective]], "
+                 "[[cp.budget]], perioada, [[cp.cadence]], rețelele și până la opt piețe. Apăsați [[cp.make]]."),
+                ("Verificați sloturile: fiecare are o zi, o rețea, un format, o temă și un cârlig. Le puteți schimba "
+                 "direct în listă; mutarea unei date păstrează planul ordonat. [[cp.skip]] scoate un slot fără a-l șterge."),
+                ("Când se apropie ziua unui slot, apăsați [[cp.generate]]: slotul devine un brief și creativele sunt "
+                 "generate pentru acea rețea și piață, în limba brandului. [[cp.openCreate]] le arată în Creează pentru "
+                 "editare, programare sau publicare."),
+                ("Fiecare slot planificat apare și în [[pub.calendar]] ca o etichetă punctată. Trageți-o pe altă zi "
+                 "pentru a o muta; apăsați pe ea pentru a deschide planul la acel slot."),
+            ],
+            "notes": [
+                ("Planificarea folosește o singură generare de text; creativele se taxează când le generați, slot cu slot, "
+                 "astfel încât un plan nu consumă niciodată alocarea în avans. Bugetele apar în moneda brandului și sunt o "
+                 "împărțire a cheltuielilor dumneavoastră media; AdPilot nu le cheltuiește."),
+            ],
+        },
         "connect": {
             "title": "Conectarea conturilor sociale",
             "intro": ("Vă autentificați pe site-ul fiecărei rețele; AdPilot nu vă vede niciodată parola și păstrează "

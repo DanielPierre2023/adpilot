@@ -215,6 +215,28 @@ C = {
             ],
             "notes": [],
         },
+        "plan": {
+            "title": "Plan a campaign: objective, budget, period and markets",
+            "intro": ("[[cp.nav]] turns a goal into a dated plan of creatives. You give an objective, a budget, a period, "
+                      "the networks and the markets; AdPilot lays out the slots in three phases (launch, build, push), "
+                      "puts a creative two days before each local holiday, and splits the budget across the slots."),
+            "steps": [
+                ("Open [[cp.nav]], press [[cp.new]], choose the brand and fill in [[cp.objective]], [[cp.budget]], "
+                 "the period, [[cp.cadence]], the networks and up to eight markets. Press [[cp.make]]."),
+                ("Review the slots: each has a day, a network, a format, a theme and a hook. Change any of them "
+                 "inline; moving a date keeps the plan sorted. [[cp.skip]] drops a slot without deleting it."),
+                ("When a slot's day comes close, press [[cp.generate]]: the slot becomes a brief and the creatives "
+                 "are generated for that network and market, in the brand's language. [[cp.openCreate]] shows them "
+                 "in Create for editing, scheduling or publishing."),
+                ("Every planned slot also appears in [[pub.calendar]] as a dashed chip. Drag it to another day to "
+                 "move it; click it to open the plan at that slot."),
+            ],
+            "notes": [
+                ("Planning uses one text generation; the creatives are billed when you generate them, one slot at a "
+                 "time, so a plan never spends your allowance in advance. Budgets are shown in the brand's currency "
+                 "and are a split for your media spend; AdPilot does not spend them."),
+            ],
+        },
         "connect": {
             "title": "Connect your social accounts",
             "intro": ("You sign in on each network's own site; AdPilot never sees your password and stores the access "

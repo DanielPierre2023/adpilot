@@ -232,6 +232,29 @@ C = {
             ],
             "notes": [],
         },
+        "plan": {
+            "title": "Planifier une campagne : objectif, budget, période et marchés",
+            "intro": ("[[cp.nav]] transforme un objectif en plan daté de créations. Vous donnez un objectif, un budget, une "
+                      "période, les réseaux et les marchés ; AdPilot répartit les créneaux en trois phases (lancement, "
+                      "construction, poussée), place une création deux jours avant chaque fête locale et partage le budget "
+                      "entre les créneaux."),
+            "steps": [
+                ("Ouvrez [[cp.nav]], appuyez sur [[cp.new]], choisissez la marque et renseignez [[cp.objective]], "
+                 "[[cp.budget]], la période, [[cp.cadence]], les réseaux et jusqu'à huit marchés. Appuyez sur [[cp.make]]."),
+                ("Relisez les créneaux : chacun a un jour, un réseau, un format, un thème et une accroche. Modifiez-les "
+                 "directement dans la liste ; déplacer une date garde le plan trié. [[cp.skip]] écarte un créneau sans le supprimer."),
+                ("Quand le jour d'un créneau approche, appuyez sur [[cp.generate]] : le créneau devient un brief et les "
+                 "créations sont générées pour ce réseau et ce marché, dans la langue de la marque. [[cp.openCreate]] les "
+                 "affiche dans Créer pour les modifier, les programmer ou les publier."),
+                ("Chaque créneau planifié apparaît aussi dans [[pub.calendar]] sous forme de puce en pointillés. Glissez-la "
+                 "vers un autre jour pour la déplacer ; cliquez dessus pour ouvrir le plan à ce créneau."),
+            ],
+            "notes": [
+                ("La planification utilise une seule génération de texte ; les créations sont facturées quand vous les générez, "
+                 "créneau par créneau, si bien qu'un plan ne consomme jamais votre quota à l'avance. Les budgets sont affichés "
+                 "dans la devise de la marque et répartissent vos dépenses média ; AdPilot ne les dépense pas."),
+            ],
+        },
         "connect": {
             "title": "Connecter vos comptes sociaux",
             "intro": ("Vous vous connectez sur le site de chaque réseau ; AdPilot ne voit jamais votre mot de passe et "

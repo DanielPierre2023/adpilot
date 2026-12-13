@@ -19,6 +19,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_media,
     routes_networks,
     routes_ops,
+    routes_planner,
     routes_public,
     routes_product,
     routes_publish,
@@ -47,5 +48,6 @@ ROUTERS: list = [
     routes_product.router,        # /product-studio/shots (job), /product-studio/runs
     routes_ops.router,            # auth lifecycle, invites, GDPR export/erase, ops metrics, maintenance
     routes_intelligence.router,   # /score/*, /memory/*, /shield/*, /radar/*, /expand/* (intelligence)
+    routes_planner.router,        # /plans: campaign planner (dated creative slots for the Calendar)
     routes_agency.router,         # agency: clients, approvals + /review, ads, API keys, /mcp
 ]

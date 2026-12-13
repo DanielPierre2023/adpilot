@@ -237,6 +237,29 @@ C = {
             ],
             "notes": [],
         },
+        "plan": {
+            "title": "Eine Kampagne planen: Ziel, Budget, Zeitraum und Märkte",
+            "intro": ("[[cp.nav]] macht aus einem Ziel einen datierten Plan von Creatives. Sie geben Ziel, Budget, Zeitraum, "
+                      "Netzwerke und Märkte an; AdPilot verteilt die Slots auf drei Phasen (Start, Aufbau, Schub), setzt zwei "
+                      "Tage vor jedem lokalen Feiertag ein Creative und teilt das Budget auf die Slots auf."),
+            "steps": [
+                ("Öffnen Sie [[cp.nav]], klicken Sie auf [[cp.new]], wählen Sie die Marke und füllen Sie [[cp.objective]], "
+                 "[[cp.budget]], den Zeitraum, [[cp.cadence]], die Netzwerke und bis zu acht Märkte aus. Klicken Sie auf [[cp.make]]."),
+                ("Prüfen Sie die Slots: Jeder hat einen Tag, ein Netzwerk, ein Format, ein Thema und einen Aufhänger. Ändern "
+                 "Sie alles direkt in der Liste; ein verschobenes Datum hält den Plan sortiert. [[cp.skip]] nimmt einen Slot "
+                 "heraus, ohne ihn zu löschen."),
+                ("Rückt der Tag eines Slots näher, klicken Sie auf [[cp.generate]]: Der Slot wird zum Brief, und die Creatives "
+                 "werden für dieses Netzwerk und diesen Markt in der Sprache der Marke erzeugt. [[cp.openCreate]] zeigt sie in "
+                 "Erstellen zum Bearbeiten, Planen oder Veröffentlichen."),
+                ("Jeder geplante Slot erscheint auch im [[pub.calendar]] als gestrichelter Chip. Ziehen Sie ihn auf einen "
+                 "anderen Tag, um ihn zu verschieben; klicken Sie ihn an, um den Plan an dieser Stelle zu öffnen."),
+            ],
+            "notes": [
+                ("Die Planung verwendet eine einzige Texterzeugung; die Creatives werden erst beim Erzeugen abgerechnet, Slot für "
+                 "Slot, sodass ein Plan Ihr Kontingent nie im Voraus verbraucht. Budgets werden in der Währung der Marke angezeigt "
+                 "und teilen Ihre Mediaausgaben auf; AdPilot gibt sie nicht aus."),
+            ],
+        },
         "connect": {
             "title": "Social-Media-Konten verbinden",
             "intro": ("Sie melden sich auf der Website des jeweiligen Netzwerks an; AdPilot sieht Ihr Passwort nie und "

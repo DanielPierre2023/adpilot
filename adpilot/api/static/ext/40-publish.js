@@ -30,7 +30,7 @@
       'pub.retry': 'Retry', 'pub.delete': 'Delete', 'pub.reschedule': 'Reschedule', 'pub.save': 'Save', 'pub.close': 'Close',
       'pub.confirmDelete': 'Delete this post? If Facebook holds it as scheduled, it is cancelled there too.',
       'pub.confirmForce': 'The network did not confirm the removal. Remove it from AdPilot anyway?',
-      'pub.deleted': 'Deleted', 'pub.moved': 'Rescheduled', 'pub.empty': 'Nothing planned in this period.',
+      'pub.deleted': 'Deleted', 'pub.moved': 'Rescheduled', 'pub.planned': 'Planned creative', 'pub.planMoved': 'Slot moved', 'pub.empty': 'Nothing planned in this period.',
       'pub.notMovable': 'This post can no longer be moved.', 'pub.dragHint': 'Drag a post to another day to reschedule it.',
       'pub.connections': 'Publishing connections',
       'pub.connSub': 'Facebook Pages and Instagram accounts AdPilot can publish to. Map each one to the brands that use it; an unmapped account is available to every brand.',
@@ -88,7 +88,7 @@
       'pub.retry': 'Reîncearcă', 'pub.delete': 'Șterge', 'pub.reschedule': 'Reprogramează', 'pub.save': 'Salvează', 'pub.close': 'Închide',
       'pub.confirmDelete': 'Ștergi această postare? Dacă Facebook o are programată, este anulată și acolo.',
       'pub.confirmForce': 'Rețeaua nu a confirmat ștergerea. O elimini oricum din AdPilot?',
-      'pub.deleted': 'Șters', 'pub.moved': 'Reprogramat', 'pub.empty': 'Nimic planificat în această perioadă.',
+      'pub.deleted': 'Șters', 'pub.moved': 'Reprogramat', 'pub.planned': 'Creativ planificat', 'pub.planMoved': 'Slot mutat', 'pub.empty': 'Nimic planificat în această perioadă.',
       'pub.notMovable': 'Această postare nu mai poate fi mutată.', 'pub.dragHint': 'Trage o postare în altă zi pentru a o reprograma.',
       'pub.connections': 'Conexiuni de publicare',
       'pub.connSub': 'Paginile Facebook și conturile Instagram în care AdPilot poate publica. Asociază fiecare cont cu brandurile care îl folosesc; un cont neasociat e disponibil pentru toate brandurile.',
@@ -146,7 +146,7 @@
       'pub.retry': 'Ξανά', 'pub.delete': 'Διαγραφή', 'pub.reschedule': 'Αλλαγή ώρας', 'pub.save': 'Αποθήκευση', 'pub.close': 'Κλείσιμο',
       'pub.confirmDelete': 'Διαγραφή αυτής της ανάρτησης; Αν είναι προγραμματισμένη στο Facebook, ακυρώνεται κι εκεί.',
       'pub.confirmForce': 'Το δίκτυο δεν επιβεβαίωσε τη διαγραφή. Να αφαιρεθεί από το AdPilot ούτως ή άλλως;',
-      'pub.deleted': 'Διαγράφηκε', 'pub.moved': 'Η ώρα άλλαξε', 'pub.empty': 'Τίποτα προγραμματισμένο σε αυτό το διάστημα.',
+      'pub.deleted': 'Διαγράφηκε', 'pub.moved': 'Η ώρα άλλαξε', 'pub.planned': 'Προγραμματισμένο δημιουργικό', 'pub.planMoved': 'Η θέση μετακινήθηκε', 'pub.empty': 'Τίποτα προγραμματισμένο σε αυτό το διάστημα.',
       'pub.notMovable': 'Αυτή η ανάρτηση δεν μπορεί πια να μετακινηθεί.', 'pub.dragHint': 'Σύρετε μια ανάρτηση σε άλλη μέρα για να αλλάξετε την ώρα της.',
       'pub.connections': 'Συνδέσεις δημοσίευσης',
       'pub.connSub': 'Σελίδες Facebook και λογαριασμοί Instagram όπου μπορεί να δημοσιεύει το AdPilot. Αντιστοιχίστε τον καθένα με τις μάρκες που τον χρησιμοποιούν· ένας λογαριασμός χωρίς αντιστοίχιση είναι διαθέσιμος σε όλες.',
@@ -204,7 +204,7 @@
       'pub.retry': 'Réessayer', 'pub.delete': 'Supprimer', 'pub.reschedule': 'Reprogrammer', 'pub.save': 'Enregistrer', 'pub.close': 'Fermer',
       'pub.confirmDelete': 'Supprimer cette publication ? Si Facebook la détient en programmation, elle y est aussi annulée.',
       'pub.confirmForce': 'Le réseau n’a pas confirmé la suppression. La retirer d’AdPilot quand même ?',
-      'pub.deleted': 'Supprimée', 'pub.moved': 'Reprogrammée', 'pub.empty': 'Rien de prévu sur cette période.',
+      'pub.deleted': 'Supprimée', 'pub.moved': 'Reprogrammée', 'pub.planned': 'Création planifiée', 'pub.planMoved': 'Créneau déplacé', 'pub.empty': 'Rien de prévu sur cette période.',
       'pub.notMovable': 'Cette publication ne peut plus être déplacée.', 'pub.dragHint': 'Faites glisser une publication vers un autre jour pour la reprogrammer.',
       'pub.connections': 'Connexions de publication',
       'pub.connSub': 'Les Pages Facebook et comptes Instagram sur lesquels AdPilot peut publier. Associez chacun aux marques qui l’utilisent ; un compte non associé est disponible pour toutes les marques.',
@@ -262,7 +262,7 @@
       'pub.retry': 'Erneut versuchen', 'pub.delete': 'Löschen', 'pub.reschedule': 'Neu planen', 'pub.save': 'Speichern', 'pub.close': 'Schließen',
       'pub.confirmDelete': 'Diesen Beitrag löschen? Wenn Facebook ihn geplant hat, wird er auch dort storniert.',
       'pub.confirmForce': 'Das Netzwerk hat das Löschen nicht bestätigt. Trotzdem aus AdPilot entfernen?',
-      'pub.deleted': 'Gelöscht', 'pub.moved': 'Neu geplant', 'pub.empty': 'In diesem Zeitraum ist nichts geplant.',
+      'pub.deleted': 'Gelöscht', 'pub.moved': 'Neu geplant', 'pub.planned': 'Geplantes Creative', 'pub.planMoved': 'Slot verschoben', 'pub.empty': 'In diesem Zeitraum ist nichts geplant.',
       'pub.notMovable': 'Dieser Beitrag kann nicht mehr verschoben werden.', 'pub.dragHint': 'Ziehen Sie einen Beitrag auf einen anderen Tag, um ihn neu zu planen.',
       'pub.connections': 'Veröffentlichungs-Verbindungen',
       'pub.connSub': 'Facebook-Seiten und Instagram-Konten, auf denen AdPilot veröffentlichen kann. Ordnen Sie jedes Konto den Marken zu, die es nutzen; ein nicht zugeordnetes Konto steht allen Marken zur Verfügung.',
@@ -518,6 +518,8 @@
     '.appub-chip.posted{border-left-color:var(--ok)}.appub-chip.failed,.appub-chip.needs_reconnect{border-left-color:var(--bad)}' +
     '.appub-chip.scheduled,.appub-chip.scheduled_remote,.appub-chip.pending{border-left-color:var(--accent)}' +
     '.appub-chip.retrying,.appub-chip.processing,.appub-chip.publishing{border-left-color:#D97706}' +
+    '.appub-chip.planned{border:1px dashed var(--accent);border-left:3px solid var(--accent);background:#fff}' +
+    '.appub-chip.planned.generated,.appub-chip.planned.scheduled,.appub-chip.planned.done{border-style:solid;border-color:var(--ok);background:var(--ok-soft)}' +
     '.appub-conn{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}' +
     '.appub-conn .top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}' +
     '.appub-conn .top .nm{font-weight:600;flex:1;min-width:140px}' +
@@ -978,7 +980,11 @@
     var q = '/publish/posts?start=' + encodeURIComponent(r[0].toISOString()) + '&end=' + encodeURIComponent(r[1].toISOString());
     if (calendar.scope === 'brand' && b && b.slug) q += '&brand=' + encodeURIComponent(b.slug);
     if (calendar.status) q += '&status=' + encodeURIComponent(calendar.status);
-    Promise.all([api(q, { quiet: true }), specs()]).then(function (all) {
+    // planned creatives (campaign planner slots) sit beside the real posts
+    var pq = '/campaign-plans/slots?start=' + dayKey(r[0]) + '&end=' + dayKey(addDays(r[1], -1));
+    if (calendar.scope === 'brand' && b && b.slug) pq += '&brand=' + encodeURIComponent(b.slug);
+    var planned = api(pq, { quiet: true }).then(null, function () { return { slots: [] }; });
+    Promise.all([api(q, { quiet: true }), specs(), planned]).then(function (all) {
       var res = all[0];
       var posts = ((res && res.posts) || []).slice().sort(function (a, c) { return String(postTime(a)).localeCompare(String(postTime(c))); });
       var any = false;
@@ -990,6 +996,13 @@
         any = true;
         cell.classList.remove('empty');
         cell.appendChild(chip(p, when));
+      });
+      ((all[2] && all[2].slots) || []).forEach(function (sl) {
+        var cell = days[sl.date];
+        if (!cell || sl.status === 'skipped') return;
+        any = true;
+        cell.classList.remove('empty');
+        cell.appendChild(planChip(sl));
       });
       if (!any) grid.appendChild(h('div', { cls: 'appub-note', style: 'grid-column:1/-1;padding:10px', text: t('pub.empty') }));
     }, function (e) { host.appendChild(h('div', { cls: 'appub-warn', text: e.message })); });
@@ -1012,6 +1025,17 @@
     });
     return c;
   }
+  // a campaign-plan slot: opens the plan at that slot; dragging it moves the slot's day
+  function planChip(sl) {
+    var c = h('div', { role: 'button', tabindex: '0', cls: 'appub-chip planned ' + (sl.status || ''), draggable: 'true',
+      title: t('pub.planned') + ' · ' + (sl.platform || '') + (sl.holiday ? ' · ' + sl.holiday : '') },
+      [h('span', { cls: 'tm', text: '◇' }), netBadge(sl.platform), h('span', { cls: 'tx', text: sl.theme || sl.hook || '' })]);
+    function go() { if (W.AdPilotPlanner) W.AdPilotPlanner.open(sl.plan_id, sl.sid); }
+    c.addEventListener('click', go);
+    c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    c.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', sl.sid); e.dataTransfer.effectAllowed = 'move'; calendar.drag = sl; });
+    return c;
+  }
   function wireDrop(cell, day) {
     cell.addEventListener('dragover', function (e) { if (calendar.drag) { e.preventDefault(); cell.classList.add('over'); } });
     cell.addEventListener('dragleave', function () { cell.classList.remove('over'); });
@@ -1019,6 +1043,14 @@
       e.preventDefault(); cell.classList.remove('over');
       var p = calendar.drag; calendar.drag = null;
       if (!p) return;
+      if (p.plan_id) {                                   // a planned creative: move its day
+        var nk = dayKey(day);
+        if (nk === p.date) return;
+        api('/campaign-plans/' + encodeURIComponent(p.plan_id) + '/slots/' + encodeURIComponent(p.sid),
+          { method: 'PATCH', body: { date: nk } })
+          .then(function () { AP.toast(t('pub.planMoved')); calendar.refresh(); }, function () { calendar.refresh(); });
+        return;
+      }
       var old = new Date(postTime(p));
       var nd = new Date(day.getFullYear(), day.getMonth(), day.getDate(), old.getHours(), old.getMinutes());
       if (dayKey(nd) === dayKey(old)) return;
