@@ -14,7 +14,7 @@ Submit the two use cases that are already on the app, with these permissions
 | Permission | Why AdPilot needs it (paste into the review form) |
 | --- | --- |
 | `pages_show_list` | To list the Facebook Pages the person manages so they can pick which Page AdPilot may post to. Shown once, in the "Publishing connections" panel. |
-| `pages_read_engagement` | To read the connected Page's name, picture and the Instagram professional account linked to it, and to read the reactions, comments and reach of posts AdPilot published, shown in the Calendar and in Ads & analytics. |
+| `pages_read_engagement` | To read the connected Page's name, picture and the Instagram professional account linked to it, and because Meta requires it next to `pages_manage_posts` for publishing as the Page. AdPilot reads no comments, reactions or follower data. |
 | `pages_manage_posts` | To publish and schedule the photo, video and text posts the person approves in AdPilot to their own Page, and to delete a post they withdraw. Nothing is posted without the person pressing Publish or scheduling it in the Calendar. |
 | `instagram_basic` | To show the Instagram professional account linked to the chosen Page (username and id) so the person can pick it as a destination. |
 | `instagram_content_publish` | To publish the images, carousels and Reels the person approves in AdPilot to that Instagram account. |
@@ -66,7 +66,7 @@ that skip a step, so follow the order exactly.
 | 6 | A creative card → Publish | The publish sheet opens: tick the Facebook Page, click **Check** (preview shows the caption and the link line), click **Publish now**. The result row shows "Posted" with a "View post" link. |
 | 7 | Click "View post" | The post is open on facebook.com on the test Page, with the image and caption. This demonstrates `pages_manage_posts`. |
 | 8 | Back in AdPilot, same creative → Publish | Tick the Instagram account this time, Check, Publish now. Open "View post": the post on instagram.com. This demonstrates `instagram_content_publish`. |
-| 9 | Studio → Calendar | Show the two posts in the calendar, open one, show the reactions/reach numbers (`pages_read_engagement`). |
+| 9 | Studio → Calendar | Show the two posts in the calendar with their "View post" links, and the Reschedule / Delete actions on one of them (`pages_manage_posts` also covers deleting a post the person withdraws). |
 | 10 | Settings → Publishing connections → Disconnect | Click Disconnect on the Page, confirm. The panel is empty again, so the reviewer sees the person can revoke access inside the app. |
 
 Length: 3 to 5 minutes. Upload the file in the review form of each use case
@@ -93,7 +93,7 @@ Email: <reviewer email>      Password: <reviewer password>
 5. On any creative click Publish, tick the Facebook Page, click Check, then Publish now.
    Click "View post" to see it on Facebook.  -> pages_manage_posts
 6. Repeat step 5 and tick the Instagram account.  -> instagram_content_publish
-7. Click Calendar: both posts are listed with their engagement.  -> pages_read_engagement
+7. Click Calendar: both posts are listed with their links; a post can be deleted there.
 8. Settings -> Publishing connections -> Disconnect removes the stored token.
 
 No Facebook data is used for anything but the actions above. Page tokens are stored
@@ -110,7 +110,7 @@ Replace "Demo brand" with the brand name you added to the reviewer account.
 | Does the app sell or share data with third parties? | No. |
 | Where is data stored? | Cloudflare (EU region) and Convex, encrypted at rest; Page tokens encrypted with a key held only by the backend. |
 | How long? | Until the person disconnects the account, deletes their AdPilot account, or Meta sends a deauthorize/data-deletion request. |
-| Data deletion request callback | `https://adpilot.daniel-dobos.workers.dev/meta/data-deletion`, status page `/meta/data-deletion/status?id=…`. |
+| Data deletion request callback | `https://adpilot.daniel-dobos.workers.dev/meta/data-deletion`, status page `/meta/data-deletion/status?code=…`. |
 | Deauthorize callback | `https://adpilot.daniel-dobos.workers.dev/meta/deauthorize`. |
 | Privacy policy / terms | `https://adpilot.daniel-dobos.workers.dev/privacy` and `/terms`. |
 | Platform | Website only. No SDK, no native app. |
