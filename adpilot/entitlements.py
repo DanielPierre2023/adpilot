@@ -104,13 +104,47 @@ PLAN_ALIASES = {"trial": "free", "starter": "creator", "growth": "business", "pr
                 "scale": "agency_pro"}
 
 # credit weights per unit. Video weights are per 15 seconds (longer = more blocks).
+# Every weight is at least twice the house cost of the item (strategy, Dec 2026: the
+# floor is the Agency Pro annual plan fully used, 0.107 EUR per credit).
 CREDIT_WEIGHTS: dict[str, dict[str, int]] = {
-    "image": {"standard": 1, "premium": 3, "4k": 5},
-    # "motion": the labelled template "motion graphic" (stills + text, no AI footage)
-    "video": {"motion": 2, "draft": 25, "standard": 55, "premium": 130, "4k": 200},
+    # "cartoon": a still restyled in the brand's cartoon style; "remix": a static ad
+    # remade from a reference ad (new copy, the brand's product and colours)
+    "image": {"standard": 1, "premium": 3, "4k": 5, "cartoon": 2, "remix": 3},
+    # "motion": the labelled template "motion graphic" (stills + text, no AI footage).
+    # "clone" / "clone_hd": a video ad remade in the format of a reference (720p / 1080p);
+    # "restyle" / "restyle_hd": the customer's own ad re-shot in a new look (720p / 1080p).
+    # A presenter spot is "standard"; the premium presenter tier is "premium".
+    "video": {"motion": 2, "draft": 25, "standard": 55, "premium": 130, "4k": 200,
+              "clone": 55, "clone_hd": 80, "restyle": 65, "restyle_hd": 130},
+    # one-time casting: a brand mascot sheet / a generated presenter (portraits + voice)
+    "cast": {"mascot": 4, "presenter": 12},
     "copy": {"standard": 0},
 }
 VIDEO_BLOCK_SECONDS = 15
+
+# Creative features by plan (approved Dec 2026). Counts are per BRAND and -1 = unlimited:
+# "mascots" / "presenters" are how many cast characters a brand may keep. "cartoon_trial"
+# is the number of watermarked cartoon stills the Free plan may make in total.
+PLAN_FEATURES: dict[str, dict] = {
+    "free": {"cartoon": True, "cartoon_trial": 2, "mascots": 0, "remix": False, "clone": False,
+             "restyle": False, "presenters": 0, "premium_presenter": False},
+    "creator": {"cartoon": True, "cartoon_trial": 0, "mascots": 1, "remix": True, "clone": False,
+                "restyle": False, "presenters": 1, "premium_presenter": False},
+    "business": {"cartoon": True, "cartoon_trial": 0, "mascots": 3, "remix": True, "clone": True,
+                 "restyle": True, "presenters": 3, "premium_presenter": True},
+    "agency": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
+               "restyle": True, "presenters": 10, "premium_presenter": True},
+    "agency_pro": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
+                   "restyle": True, "presenters": -1, "premium_presenter": True},
+    "enterprise": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
+                   "restyle": True, "presenters": -1, "premium_presenter": True},
+    "owner": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
+              "restyle": True, "presenters": -1, "premium_presenter": True},
+}
+FEATURE_KEYS = ("cartoon", "cartoon_trial", "mascots", "remix", "clone", "restyle", "presenters",
+                "premium_presenter")
+for _k, _p in PLANS.items():
+    _p["features"] = dict(PLAN_FEATURES[_k])
 
 # add-ons (EUR ex VAT). kind -> what it grants.
 ADDONS: dict[str, dict] = {
@@ -193,6 +227,36 @@ def plan(name: Optional[str]) -> dict:
 
 def is_purchasable(name: str) -> bool:
     return (name or "") in PURCHASABLE_PLANS
+
+
+def feature(plan_name: Optional[str], key: str):
+    """A plan's value for a creative feature (see PLAN_FEATURES)."""
+    if key not in FEATURE_KEYS:
+        raise ValueError(f"unknown feature {key!r}")
+    return plan(plan_name)["features"][key]
+
+
+# what to call a feature in an entitlement error (tenant-facing, no provider names)
+_FEATURE_LABEL = {"cartoon": "Cartoon style", "remix": "Ad remix", "clone": "Video ad clone",
+                  "restyle": "Own-ad restyle", "premium_presenter": "The premium presenter tier",
+                  "mascots": "Brand mascots", "presenters": "Generated presenters"}
+
+
+def require_feature(account_id: Optional[str], key: str) -> dict:
+    """Raise NotEntitled unless the account's plan includes ``key``; returns the plan."""
+    p = plan(plan_of(_norm(account_id)))
+    v = p["features"].get(key)
+    if v is False or v == 0:
+        raise NotEntitled(f"{_FEATURE_LABEL.get(key, key)} isn't included in the {p['name']} plan — "
+                          "upgrade to use it.")
+    return p
+
+
+def cast_limit(account_id: Optional[str], key: str) -> int:
+    """How many cast ``key`` ("mascots" / "presenters") a brand may keep (-1 = unlimited)."""
+    if key not in ("mascots", "presenters"):
+        raise ValueError(f"unknown cast kind {key!r}")
+    return int(plan(plan_of(_norm(account_id)))["features"][key])
 
 
 def credits_for(kind: str, units: int = 1, *, quality: str = "standard",
@@ -505,7 +569,7 @@ def snapshot(account_id: Optional[str]) -> dict:
                 "used": int(c.get("byoUsed", 0))},
         "limits": {"brands": brand_limit(aid, _plan=p, _c=c), "seats": seat_limit(aid, _plan=p, _c=c),
                    "video": bool(p["video"]), "watermark": bool(p["watermark"]),
-                   "paid_networks": list(p["paid_networks"])},
+                   "paid_networks": list(p["paid_networks"]), "features": dict(p["features"])},
         "houseSpendUsd": round(float(c.get("houseSpendUsd", 0) or 0), 4),
     }
 

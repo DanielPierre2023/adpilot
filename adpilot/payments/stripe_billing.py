@@ -273,6 +273,65 @@ def catalog_items() -> dict[str, dict]:
     return out
 
 
+def product_description(spec: dict) -> str:
+    """The one-line description the Stripe product carries (what the plan or add-on
+    includes), so Stripe's catalogue, invoices and the customer portal show the same
+    level as the landing page and the studio. Plain ASCII punctuation, under 400 chars."""
+    ent = _ent()
+    if spec["kind"] != "plan":
+        g, q = spec["grants"], spec["qty"]
+        return {"credits": f"{q} AdPilot credits, one-time; they never expire while the account is active.",
+                "publishes": f"{q} extra publishes, one-time.",
+                "brands": "One extra brand on the current plan, per month.",
+                "seats": "One extra seat on the current plan, per month."}.get(g, spec["name"])
+    p = ent.PLANS[spec["plan"]]
+    f = p["features"]
+
+    def n(v, unit):
+        if v < 0:
+            return unit + " without a fixed limit (fair use)"
+        return f"{v} {unit[:-1] if v == 1 and unit.endswith('s') and ' ' not in unit else unit}"
+
+    parts = [f"{n(p['credits'], 'credits')} and {n(p['publishes'], 'publishes')} per month; "
+             f"{n(p['brands'], 'brands')}, {n(p['seats'], 'seats')}"]
+    tools = ["Video"] if p["video"] else []
+    if p["byo"]:
+        tools.append("own API keys")
+    if f["cartoon"]:
+        tools.append("cartoon style")
+    if f["remix"]:
+        tools.append("static ad remix")
+    if f["clone"]:
+        tools.append("video ad clone")
+    if f["restyle"]:
+        tools.append("own-ad restyle")
+    if f["mascots"]:
+        tools.append(n(f["mascots"], "mascots") + " per brand")
+    if f["presenters"]:
+        tools.append(n(f["presenters"], "presenters") + " per brand" + (", premium tier" if f["premium_presenter"] else ""))
+    nets = list(p["paid_networks"])
+    if nets:
+        tools.append("paid ads on " + ("all networks" if len(nets) >= len(ent.ALL_NETWORKS) else ", ".join(nets)))
+    if tools:
+        parts.append("; ".join(tools))
+    return (". ".join(parts) + ".")[:400]
+
+
+def product_metadata(spec: dict) -> dict[str, str]:
+    """Stripe product metadata mirroring the catalogue (strings, as Stripe stores them)."""
+    ent = _ent()
+    if spec["kind"] != "plan":
+        return {"adpilot_grants": spec["grants"], "adpilot_qty": str(spec["qty"])}
+    p = ent.PLANS[spec["plan"]]
+    md = {"adpilot_plan": spec["plan"], "adpilot_credits": str(p["credits"]), "adpilot_publishes": str(p["publishes"]),
+          "adpilot_brands": str(p["brands"]), "adpilot_seats": str(p["seats"]),
+          "adpilot_video": "1" if p["video"] else "0", "adpilot_byo_cap": str(p["byo_gen_cap"])}
+    for k in ent.FEATURE_KEYS:
+        v = p["features"][k]
+        md["adpilot_" + k] = str(int(v)) if not isinstance(v, bool) else ("1" if v else "0")
+    return md
+
+
 def _addon_name(addon: str, spec: dict) -> str:
     return {"credits": f"AdPilot {spec['qty']} credits", "publishes": f"AdPilot +{spec['qty']} publishes",
             "brands": "AdPilot extra brand", "seats": "AdPilot extra seat"}.get(spec["grants"], addon)
