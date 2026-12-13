@@ -46,6 +46,7 @@
       'bill.invoices': 'Invoices', 'bill.noInvoices': 'No invoices yet.', 'bill.view': 'View', 'bill.pdf': 'PDF',
       'bill.redirecting': 'Opening secure checkout…', 'bill.notConfigured': 'Payments are not available yet.',
       'bill.noPerm': 'Only the account owner (or a member with billing rights) can change the plan.',
+      'bill.house': 'This is the platform operator\'s own workspace; it is never billed. To test checkout, sign up with a separate customer account (another email address).',
       'bill.success': 'Payment received — your plan updates in a few seconds.', 'bill.cancel': 'Checkout cancelled.',
       'bill.updated': 'Billing updated.',
       'bill.verify': 'Verify your email', 'bill.verifyHint': 'The Free plan needs a verified email before you can generate.',
@@ -94,6 +95,7 @@
       'bill.invoices': 'Facturi', 'bill.noInvoices': 'Nicio factură încă.', 'bill.view': 'Vezi', 'bill.pdf': 'PDF',
       'bill.redirecting': 'Se deschide plata securizată…', 'bill.notConfigured': 'Plățile nu sunt disponibile încă.',
       'bill.noPerm': 'Doar proprietarul contului (sau un membru cu drept de facturare) poate schimba planul.',
+      'bill.house': 'Acesta este spațiul de lucru al operatorului platformei; nu se facturează niciodată. Pentru a testa plata, creați un cont de client separat (altă adresă de e-mail).',
       'bill.success': 'Plata a fost primită — planul se actualizează în câteva secunde.', 'bill.cancel': 'Plata a fost anulată.',
       'bill.updated': 'Facturarea a fost actualizată.',
       'bill.verify': 'Verifică adresa de email', 'bill.verifyHint': 'Planul Gratuit cere un email verificat înainte de generare.',
@@ -142,6 +144,7 @@
       'bill.invoices': 'Τιμολόγια', 'bill.noInvoices': 'Δεν υπάρχουν τιμολόγια ακόμη.', 'bill.view': 'Προβολή', 'bill.pdf': 'PDF',
       'bill.redirecting': 'Άνοιγμα ασφαλούς πληρωμής…', 'bill.notConfigured': 'Οι πληρωμές δεν είναι ακόμη διαθέσιμες.',
       'bill.noPerm': 'Μόνο ο κάτοχος του λογαριασμού (ή μέλος με δικαίωμα χρέωσης) μπορεί να αλλάξει πρόγραμμα.',
+      'bill.house': 'Αυτός είναι ο χώρος εργασίας του διαχειριστή της πλατφόρμας· δεν χρεώνεται ποτέ. Για να δοκιμάσετε την πληρωμή, δημιουργήστε ξεχωριστό λογαριασμό πελάτη (με άλλη διεύθυνση email).',
       'bill.success': 'Η πληρωμή ελήφθη — το πρόγραμμα ενημερώνεται σε λίγα δευτερόλεπτα.', 'bill.cancel': 'Η πληρωμή ακυρώθηκε.',
       'bill.updated': 'Η χρέωση ενημερώθηκε.',
       'bill.verify': 'Επαλήθευση email', 'bill.verifyHint': 'Το Δωρεάν πρόγραμμα απαιτεί επαληθευμένο email πριν από τη δημιουργία.',
@@ -190,6 +193,7 @@
       'bill.invoices': 'Factures', 'bill.noInvoices': 'Aucune facture pour l\'instant.', 'bill.view': 'Voir', 'bill.pdf': 'PDF',
       'bill.redirecting': 'Ouverture du paiement sécurisé…', 'bill.notConfigured': 'Les paiements ne sont pas encore disponibles.',
       'bill.noPerm': 'Seul le propriétaire du compte (ou un membre autorisé) peut changer d\'offre.',
+      'bill.house': 'Ceci est l\'espace de travail de l\'exploitant de la plateforme ; il n\'est jamais facturé. Pour tester le paiement, créez un compte client distinct (autre adresse e-mail).',
       'bill.success': 'Paiement reçu — votre offre est mise à jour dans quelques secondes.', 'bill.cancel': 'Paiement annulé.',
       'bill.updated': 'Facturation mise à jour.',
       'bill.verify': 'Vérifiez votre e-mail', 'bill.verifyHint': 'L\'offre Gratuite nécessite un e-mail vérifié avant de générer.',
@@ -238,6 +242,7 @@
       'bill.invoices': 'Rechnungen', 'bill.noInvoices': 'Noch keine Rechnungen.', 'bill.view': 'Ansehen', 'bill.pdf': 'PDF',
       'bill.redirecting': 'Sichere Zahlung wird geöffnet…', 'bill.notConfigured': 'Zahlungen sind noch nicht verfügbar.',
       'bill.noPerm': 'Nur der Kontoinhaber (oder ein Mitglied mit Abrechnungsrecht) kann den Tarif ändern.',
+      'bill.house': 'Dies ist der eigene Arbeitsbereich des Plattformbetreibers; er wird nie abgerechnet. Um den Bezahlvorgang zu testen, registrieren Sie ein separates Kundenkonto (andere E-Mail-Adresse).',
       'bill.success': 'Zahlung erhalten — Ihr Tarif wird in wenigen Sekunden aktualisiert.', 'bill.cancel': 'Bezahlung abgebrochen.',
       'bill.updated': 'Abrechnung aktualisiert.',
       'bill.verify': 'E-Mail bestätigen', 'bill.verifyHint': 'Der kostenlose Tarif erfordert vor dem Generieren eine bestätigte E-Mail.',
@@ -690,9 +695,9 @@
         var label = hasPlanSub ? t('bill.switch')
           : (trialPlans.indexOf(pl.plan) >= 0 && s.trial_available && s.trial_days ? tn('bill.trial', s.trial_days) : t('bill.choose'));
         b = btn(label, 'pri');
-        if (!can.plan || !catalog.payments_configured) {
+        if (s.billable === false || !can.plan || !catalog.payments_configured) {
           b.disabled = true;
-          b.title = !can.plan ? t('bill.noPerm') : t('bill.notConfigured');
+          b.title = s.billable === false ? t('bill.house') : !can.plan ? t('bill.noPerm') : t('bill.notConfigured');
         } else {
           b.addEventListener('click', function () { checkout({ plan: pl.plan, interval: state.interval }, b); });
         }
@@ -702,7 +707,8 @@
     });
     p.appendChild(cards);
     p.appendChild(h('div', 'bl-note', vatNote(catalog)));
-    if (!catalog.payments_configured) p.appendChild(h('div', 'bl-note', t('bill.notConfigured')));
+    if (s.billable === false) p.appendChild(h('div', 'bl-note', t('bill.house')));
+    else if (!catalog.payments_configured) p.appendChild(h('div', 'bl-note', t('bill.notConfigured')));
     else if (!can.plan) p.appendChild(h('div', 'bl-note', t('bill.noPerm')));
     return p;
   }
@@ -739,10 +745,10 @@
       box.appendChild(h('div', 'bl-note', money(shown(catalog, a.price_eur, a.price_gross_eur)) + (tag ? ' ' + tag : '') +
         ' · ' + (recurring ? t('bill.monthlyAddon') : t('bill.oneOff'))));
       var b = btn(recurring ? t('bill.add') : t('bill.buy'), 'ghost');
-      var allowed = catalog.payments_configured && (recurring ? (can.plan && paid) : can.tokens);
+      var allowed = s.billable !== false && catalog.payments_configured && (recurring ? (can.plan && paid) : can.tokens);
       if (!allowed) {
         b.disabled = true;
-        b.title = !catalog.payments_configured ? t('bill.notConfigured') : (recurring && !paid ? t('bill.up.plan') : t('bill.noPerm'));
+        b.title = s.billable === false ? t('bill.house') : !catalog.payments_configured ? t('bill.notConfigured') : (recurring && !paid ? t('bill.up.plan') : t('bill.noPerm'));
       } else {
         b.addEventListener('click', function () {
           var body = a.grants === 'credits' ? { pack: a.qty } : { addon: a.addon, quantity: 1 };
