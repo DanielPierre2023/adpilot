@@ -338,8 +338,10 @@ def test_phone_keeps_the_bottom_tab_bar_and_a_compact_top_bar():
     i = css.index("@media (max-width:900px){")
     phone = css[i:css.index("@media (prefers-reduced-motion", i)]
     assert ".top .tabbar,.top .addbrand,.topmore{display:none!important}" in phone
-    # the approved phone top bar keeps a compact credits pill (ring + number, no word)
-    assert ".top .credits" not in phone and ".credits .t{display:none}" in phone
+    # the approved phone top bar keeps a compact credits pill (ring + number, no visible word;
+    # the word is visually hidden so the name stays "1,234 credits")
+    assert ".top .credits" not in phone and ".credits .t{position:absolute;width:1px" in phone
+    assert ".credits .t{display:none}" not in phone
     assert ".side{position:fixed;left:0;right:0;bottom:0" in phone
     assert ".nav a.ovf{display:none!important}" in phone
 

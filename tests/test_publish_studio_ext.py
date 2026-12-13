@@ -236,9 +236,11 @@ const v2 = {ad_copy: {headline: 'Two', primary_text: 'Second', extra: {image: 'h
   const wq = new URLSearchParams(lastCall('GET', '/publish/posts').path.split('?')[1]);
   out.weekSpanDays = (Date.parse(wq.get('end')) - Date.parse(wq.get('start'))) / 86400e3;
   // calendar:goto (the dashboard's mini calendar): an impossible date is ignored; a real
-  // one moves the view to that day and marks it (class focus + aria-current)
+  // one moves the view to that day and marks it (class focus + hidden pub.focusDay text;
+  // aria-current="date" stays reserved for today, it means "the current date")
   const focusOf = (hh) => hh.querySelectorAll('.appub-day').filter(c => c.classList.contains('focus'))
-    .map(c => [c.dataset.day, c.attributes['aria-current'] || null]);
+    .map(c => [c.dataset.day, c.attributes['aria-current'] || null,
+               c.querySelectorAll('.sr-only').map(x => x.textContent).join('')]);
   rec.handlers['calendar:goto'].forEach(fn => fn({date: '2031-02-31', scope: 'all'}));
   rec.handlers['calendar:goto'].forEach(fn => fn({date: '<img src=x>', scope: 'all'}));
   const gh1 = document.createElement('div'); document.body.appendChild(gh1);
@@ -319,7 +321,7 @@ def test_publish_ui_drives_the_api(tmp_path):
     assert res["detailText"] is True and res["deleted"] is True
     assert res["weekSpanDays"] == 7
     assert res["gotoBad"] == []                                    # impossible / hostile dates ignored
-    assert res["gotoFocus"] == [["2031-05-04", "date"]]
+    assert res["gotoFocus"] == [["2031-05-04", None, "pub.focusDay"]]   # not today: no aria-current
     start, end, brand = res["gotoRange"]
     assert start <= "2031-05-04" < end and brand is None           # scope 'all': every brand
     assert res["warns"] == ["pub.warnApp", "pub.warnScheduler"]

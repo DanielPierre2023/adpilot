@@ -45,7 +45,7 @@
   }
   :root,[data-theme="dusk"]{
     color-scheme:dark;
-    --bg:#1A2840; --ink:#F4F7FC; --text:var(--ink); --muted:rgba(226,233,246,.80); --ink-soft:rgba(240,244,252,.88);
+    --bg:#1A2840; --ink:#F4F7FC; --text:var(--ink); --muted:rgba(226,233,246,.90); --ink-soft:rgba(240,244,252,.94);
     --glass:rgba(22,30,52,.42); --glass-b:rgba(255,255,255,.16); --filter:blur(26px) saturate(150%);
     --panel:rgba(22,30,52,.52); --inner:rgba(255,255,255,.07); --inner2:rgba(255,255,255,.13);
     --line:rgba(255,255,255,.16); --line2:rgba(255,255,255,.28);
@@ -54,15 +54,15 @@
     --work:#151C2F; --work2:#1C2439; --work-line:rgba(255,255,255,.12); --work-line2:rgba(255,255,255,.22);
     --accent:#0E7D9C; --accent2:#7FD6EC; --accent-soft:rgba(26,168,206,.18); --accent-line:rgba(26,168,206,.55);
     --clay:#E0B079; --ok:#43D08F; --ok-ink:#8DEBBE; --ok-soft:rgba(67,208,143,.16);
-    --bad:#FFB0B0; --bad-solid:#C23434; --bad-soft:rgba(242,114,114,.16); --bad-line:rgba(255,158,158,.45);
-    --warn-ink:#F3C68E; --warn-soft:rgba(224,176,121,.17); --warn-line:rgba(243,198,142,.45);
+    --bad:#FFC4C4; --bad-solid:#C23434; --bad-soft:rgba(242,114,114,.16); --bad-line:rgba(255,158,158,.45);
+    --warn-ink:#F8D6A8; --warn-soft:rgba(224,176,121,.17); --warn-line:rgba(243,198,142,.45);
     --side:rgba(12,16,32,.88); --side2:rgba(255,255,255,.09); --side-ink:rgba(255,255,255,.92); --side-muted:rgba(226,233,246,.72);
     --rail:rgba(11,15,30,.46); --rail-b:rgba(255,255,255,.12);
     --grid:rgba(150,205,225,.10);
     --shadow-card:0 18px 44px rgba(4,8,20,.30),inset 0 1px 0 rgba(255,255,255,.10);
     --shadow-float:0 10px 26px rgba(2,6,16,.38); --shadow-btn:0 4px 14px rgba(2,6,16,.22); --shadow:var(--shadow-card);
     --focus:rgba(255,255,255,.92); --scrim:rgba(5,9,20,.58);
-    --on-scene:rgba(240,244,252,.94); --scene-shadow:0 1px 10px rgba(6,10,22,.55);
+    --on-scene:#fff; --scene-shadow:0 1px 10px rgba(6,10,22,.55);
     --stage:#1B1E25; --stage-grid:rgba(255,255,255,.045); --bad-btn:rgba(58,16,24,.66);
   }
   [data-theme="day"]{
@@ -84,7 +84,7 @@
     --shadow-card:0 18px 40px rgba(30,45,80,.13),0 0 0 1px rgba(19,23,42,.05),inset 0 1px 0 #fff;
     --shadow-float:0 10px 26px rgba(30,45,80,.18); --shadow-btn:0 4px 14px rgba(30,45,80,.12); --shadow:var(--shadow-card);
     --focus:#0E7D9C; --scrim:rgba(16,20,35,.42);
-    --on-scene:#3F4759; --scene-shadow:none;
+    --on-scene:#2B3245; --scene-shadow:none;
     --stage:#E1E4E9; --stage-grid:rgba(19,23,42,.06); --bad-btn:#FEECEC;
   }
   /* graceful glass: no backdrop-filter -> near-opaque surfaces; reduced transparency -> opaque */
@@ -123,12 +123,12 @@
   .sc-grid{inset:0;background:repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 44px),repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px 44px);-webkit-mask-image:radial-gradient(80% 75% at 50% 40%,#000 30%,transparent 85%);mask-image:radial-gradient(80% 75% at 50% 40%,#000 30%,transparent 85%)}
   .sc-glow{border-radius:50%;filter:blur(70px)}
   .sc-glow.a{left:-6%;top:-12%;width:46vw;height:46vw;background:radial-gradient(circle,rgba(26,168,206,.50),transparent 65%)}
-  .sc-glow.b{right:-10%;bottom:-18%;width:44vw;height:44vw;background:radial-gradient(circle,rgba(224,176,121,.42),transparent 65%)}
+  .sc-glow.b{right:-10%;bottom:-18%;width:44vw;height:44vw;background:radial-gradient(circle,rgba(224,176,121,.30),transparent 65%)}
   .sc-glow.c{left:38%;top:30%;width:30vw;height:30vw;background:radial-gradient(circle,rgba(99,120,220,.24),transparent 70%)}
   [data-theme="day"] .sc-glow.a{background:radial-gradient(circle,rgba(26,168,206,.28),transparent 65%)}
   [data-theme="day"] .sc-glow.b{background:radial-gradient(circle,rgba(224,176,121,.34),transparent 65%)}
   [data-theme="day"] .sc-glow.c{background:radial-gradient(circle,rgba(120,140,230,.12),transparent 70%)}
-  .sc-prism{right:3%;top:14%;width:min(50vw,720px);aspect-ratio:1;opacity:.5}
+  .sc-prism{right:3%;top:14%;width:min(50vw,720px);aspect-ratio:1;opacity:.38}
   .sc-prism.small{right:auto;left:-6%;top:auto;bottom:-14%;width:min(30vw,420px);opacity:.38;transform:rotate(-24deg)}
   [data-theme="day"] .sc-prism{opacity:.32}[data-theme="day"] .sc-prism.small{opacity:.24}
   .sc-rings{left:50%;top:6%;width:min(70vw,980px);aspect-ratio:1;transform:translateX(-30%);border-radius:50%;border:1px dashed rgba(170,215,232,.16)}
@@ -260,7 +260,8 @@
   /* compact desktop: keep the three top-bar zones on one line */
   @media (min-width:1101px) and (max-width:1360px){
     .top{grid-template-columns:auto minmax(0,1fr) auto}
-    .topbrand .nm,.topbrand .sep,.credits .t{display:none}
+    .topbrand .nm,.topbrand .sep{display:none}
+    .credits .t{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}  /* visually hidden, still the pill's name ("1,234 credits") */
     .tab{padding:0 14px 0 12px}
   }
   @media (min-width:1101px) and (max-width:1220px){ .tab svg.ic{display:none} .tab{padding:0 14px} }
@@ -887,7 +888,7 @@
     .top-l{flex:1;min-width:0}
     .top .tabbar,.top .addbrand,.topmore{display:none!important}
     .credits{height:40px;padding:0 11px 0 8px;gap:6px}
-    .credits .t{display:none}
+    .credits .t{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
     .topbrand{max-width:100%;padding:0 12px 0 5px;height:42px}
     .topbrand .nm,.topbrand .sep{display:none}
     .topbrand .cur{max-width:42vw}
@@ -1047,8 +1048,10 @@
               <span class="db-cal-m" id="dashCalM" aria-live="polite"></span>
               <button type="button" class="db-btn db-sm" data-act="dashCalNav" data-n="1" data-i18n-aria="dash.nextMonth" aria-label="Next month"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>
-            <div class="db-wd" id="dashWd" aria-hidden="true"></div>
-            <div class="db-days" id="dashDays" role="grid"></div>
+            <div id="dashGrid" role="grid">
+              <div class="db-wd" id="dashWd" role="row"></div>
+              <div class="db-days" id="dashDays" role="rowgroup"></div>
+            </div>
             <div class="db-calnote" id="dashCalNote" role="status"></div>
             <div class="db-legend" id="dashLegend"></div>
           </section>
@@ -2085,7 +2088,7 @@ fr:{
 'dash.seatsUnl':'{n} places · illimité','dash.team':'Équipe et marques','dash.keysT':'Vos clés IA','dash.keysNone':'Aucune ajoutée',
 'dash.keysN.one':'{n} clé ajoutée','dash.keysN.other':'{n} clés ajoutées','dash.optional':'facultatif','dash.keysPlan':'sur les forfaits supérieurs',
 'dash.addKeys':'Ajouter vos propres clés','dash.calTitle':'Calendrier de publication','dash.prevMonth':'Mois précédent','dash.nextMonth':'Mois suivant',
-'dash.today':'aujourd’hui','dash.lg.sched':'Programmée','dash.lg.pub':'Publiée','dash.lg.hold':'À valider',
+'dash.today':'aujourd’hui','dash.lg.sched':'Programmées','dash.lg.pub':'Publiées','dash.lg.hold':'À valider',
 'dash.lg.fail':'Échec','dash.activity':'Activité','dash.allActivity':'Toute l’activité','dash.pin':'Épingler : {what}',
 'dash.unpin':'Désépingler : {what}','dash.act.posted.one':'Une publication est en ligne sur {nets}.','dash.act.posted.other':'{n} publications sont en ligne sur {nets}.','dash.act.failed.one':'Une publication a échoué sur {nets}. Ouvrez-la pour réessayer.',
 'dash.act.failed.other':'{n} publications ont échoué sur {nets}. Ouvrez-les pour réessayer.','dash.act.reconnect.one':'Une publication attend : reconnectez {nets} pour l’envoyer.','dash.act.reconnect.other':'{n} publications attendent : reconnectez {nets} pour les envoyer.','dash.act.held.one':'Une publication attend la validation du client.',
@@ -3041,9 +3044,14 @@ function openAcct(el){
   closeBrandMenu();
   const r=b.getBoundingClientRect();
   m.hidden=false;
-  m.style.top=Math.round(r.bottom+8)+'px'; m.style.right=Math.max(8,Math.round(innerWidth-r.right))+'px';
+  const top=Math.round(r.bottom+8);
+  m.style.top=top+'px'; m.style.right=Math.max(8,Math.round(innerWidth-r.right))+'px';
+  // the box is fixed: cap it at the space below the button so its last rows scroll into view
+  m.style.maxHeight=Math.max(160,innerHeight-top-12)+'px';
   b.setAttribute('aria-expanded','true'); syncThemeControls();
-  setTimeout(()=>{ const f=[...m.querySelectorAll(FOCUSABLE)].find(x=>x.offsetParent!==null); if(f) f.focus(); },30);
+  // start on the theme that is selected (a radio group's focus stop), not the first radio
+  setTimeout(()=>{ const vis=x=>x&&x.offsetParent!==null, c=m.querySelector('input[name=themeQuick]:checked');
+    const f=vis(c)?c:[...m.querySelectorAll(FOCUSABLE)].find(vis); if(f) f.focus(); },30);
 }
 function closeAcct(refocus){
   const m=$('acctMenu'); if(!m||m.hidden) return;
@@ -3066,8 +3074,10 @@ function renderCredits(acct){
   $('topCreditsN').textContent=unl?'∞':fmtNum(left);
   const ring=$('topCreditsRing'); if(ring) ring.style.setProperty('--p',pct+'%');
   el.classList.toggle('low',!unl&&pct<=10);
+  // the visible "1,234 credits" stays the accessible name (WCAG 2.5.3 label in name); the
+  // total is the description, from the title
   const lbl=unl?t('dash.unlimited'):t('acct.creditsLeft',{n:fmtNum(left),total:fmtNum(total)});
-  el.setAttribute('aria-label',lbl); el.setAttribute('title',lbl);
+  el.removeAttribute('aria-label'); el.setAttribute('title',lbl);
   el.hidden=false;
 }
 async function refreshTopCredits(){ try{ _acct=await api('/account'); }catch(_){ return; } renderCredits(_acct); }
@@ -4120,9 +4130,22 @@ function dashSkelTiles(){ return [0,1,2].map(()=>'<div class="db-tile skel db-sk
 function dashErrHTML(){ return `<div class="db-err" role="status"><span>${esc(t('dash.loadFail'))}</span><button type="button" class="btn ghost sm" data-act="dashRetry">${esc(t('dash.retry'))}</button></div>`; }
 function dashBrandNames(){ const n={}; brands.forEach(b=>{ n[b.slug]=b.name; }); return n; }
 function dashCan(perm){ const u=currentUser||{}; return !!(u.role==='owner'||u.platformAdmin||(u.permissions||[]).indexOf(perm)>=0); }
-function dashStore(kind){ return 'adpilot.dash.'+kind+':'+String((currentUser&&(currentUser.id||currentUser.email))||'me'); }
-function dashLoadSet(kind){ try{ const v=JSON.parse(localStorage.getItem(dashStore(kind))||'[]'); return Array.isArray(v)?v.filter(x=>typeof x==='string').slice(0,200):[]; }catch(_){ return []; } }
-function dashSaveSet(kind,list){ try{ localStorage.setItem(dashStore(kind),JSON.stringify(list.slice(-200))); }catch(_){} }
+// Storage keys are a fixed prefix plus the signed-in user's opaque id (never the email: the
+// key name is readable by anything on the device). Without an id nothing is written; the
+// choice lives in memory for this page view only. Listed on the privacy / cookie pages.
+const DASH_STARS_KEY='adpilot.dash.stars';
+const DASH_PINS_KEY='adpilot.dash.pins';
+const DASH_MEM={stars:[],pins:[]};
+function dashUid(){ const id=currentUser&&currentUser.id; return (typeof id==='string'||typeof id==='number')&&String(id)?String(id):''; }
+function dashCleanSet(v){ return Array.isArray(v)?v.filter(x=>typeof x==='string').slice(0,200):[]; }
+function dashLoadSet(kind){
+  const u=dashUid(); if(!u) return dashCleanSet(DASH_MEM[kind]);
+  try{ const raw=kind==='pins'?localStorage.getItem(DASH_PINS_KEY+':'+u):localStorage.getItem(DASH_STARS_KEY+':'+u); return dashCleanSet(JSON.parse(raw||'[]')); }catch(_){ return []; }
+}
+function dashSaveSet(kind,list){
+  const v=list.slice(-200), u=dashUid(); if(!u){ DASH_MEM[kind==='pins'?'pins':'stars']=v; return; }
+  try{ if(kind==='pins') localStorage.setItem(DASH_PINS_KEY+':'+u,JSON.stringify(v)); else localStorage.setItem(DASH_STARS_KEY+':'+u,JSON.stringify(v)); }catch(_){}
+}
 function dashToggleSet(kind,id){ const s=dashLoadSet(kind), i=s.indexOf(id); if(i>=0) s.splice(i,1); else s.push(id); dashSaveSet(kind,s); return i<0; }
 
 function dashRenderHead(){
@@ -4159,7 +4182,7 @@ function dashRenderBrand(){
   const sw=cols.length?`<span class="db-sw" aria-hidden="true">${cols.map(c=>`<i style="background:${esc(c)}"></i>`).join('')}</span>`:'';
   const kitTxt=langs.length?langs.join(' · '):'';
   const kitLabel=[cols.length?t('dash.colorsN',{n:cols.length}):'',langs.length?t('dash.langs',{list:langs.join(', ')}):''].filter(Boolean).join('. ');
-  const sched=DASH.posts?`<div class="db-anchor"><button type="button" class="db-kpill click" data-act="dashSched" aria-expanded="false" aria-haspopup="dialog">${esc(t('dash.scheduled'))} <span class="db-count">${esc(fmtNum(up.length))}</span></button></div>`:'';
+  const sched=DASH.posts?`<div class="db-anchor"><button type="button" class="db-kpill click" data-act="dashSched" aria-expanded="false">${esc(t('dash.scheduled'))} <span class="db-count">${esc(fmtNum(up.length))}</span></button></div>`:'';
   box.innerHTML=`<div class="db-brand-h">
       <div class="db-mono" aria-hidden="true"${mono?` style="--mono:${esc(mono)}"`:''}><span>${esc(initials(b.name))}</span></div>
       <div class="db-who"><span class="mono">${esc(t('dash.curBrand'))}</span><h2 class="db-bn">${esc(b.name)}</h2>${tag?`<p class="db-btag">${esc(tag)}</p>`:''}</div>
@@ -4197,9 +4220,9 @@ function dashRenderPlan(){
   const can={credits:!!_EXT.views.billing&&dashCan('tokens.add'),calendar:!!_EXT.views.calendar,team:dashCan('members.manage'),keys:dashCan('members.manage')};
   box.innerHTML=dashPlanRows(DASH.acct,DASH.sum,can,brands.length).map(dashRowHTML).join('');
 }
-function dashWeekdays(){
-  try{ const f=new Intl.DateTimeFormat(LOCALE,{weekday:'short'}); return [0,1,2,3,4,5,6].map(i=>f.format(new Date(2024,0,1+i))); }
-  catch(_){ return ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']; }
+function dashWeekdays(len){
+  try{ const f=new Intl.DateTimeFormat(LOCALE,{weekday:len||'short'}); return [0,1,2,3,4,5,6].map(i=>f.format(new Date(2024,0,1+i))); }
+  catch(_){ return len==='long'?['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']; }
 }
 // A month's posts: from the dashboard's own window when it covers the month, else from
 // GET /publish/posts for that month (DASH.months: false while loading, null on failure).
@@ -4223,7 +4246,10 @@ function dashRenderCal(){
   let mt=''; try{ mt=new Intl.DateTimeFormat(LOCALE,{month:'long',year:'numeric'}).format(new Date(c.y,c.m,1)); }catch(_){ mt=(c.m+1)+'/'+c.y; }
   mt=mt.charAt(0).toLocaleUpperCase(LOCALE)+mt.slice(1);
   $('dashCalM').textContent=mt;
-  $('dashWd').innerHTML=dashWeekdays().map(w=>`<span>${esc(w)}</span>`).join('');
+  // the weekday row is the grid's column-header row (screen-reader table navigation names
+  // the weekday); the long name is the header's accessible name
+  const wdl=dashWeekdays('long');
+  $('dashWd').innerHTML=dashWeekdays().map((w,i)=>`<span role="columnheader" aria-label="${esc(wdl[i])}">${esc(w)}</span>`).join('');
   const posts=dashMonthPosts(c.y,c.m);
   const note=$('dashCalNote');
   const mk=c.y+'-'+c.m, inWin=DASH.win&&new Date(c.y,c.m,1).getTime()>=DASH.win[0]&&new Date(c.y,c.m+1,1).getTime()<=DASH.win[1];
@@ -4236,7 +4262,7 @@ function dashRenderCal(){
   const focusKey=(flat.find(x=>x.sel)||flat.find(x=>x.today)||flat[0]).key;
   let lf=null; try{ lf=new Intl.DateTimeFormat(LOCALE,{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }catch(_){}
   const LG={sched:'dash.lg.sched',pub:'dash.lg.pub',hold:'dash.lg.hold',fail:'dash.lg.fail'};
-  $('dashDays').setAttribute('aria-label',mt);
+  $('dashGrid').setAttribute('aria-label',mt);
   $('dashDays').innerHTML=rows.map(r=>'<div class="db-week" role="row">'+r.map(x=>{
     if(!x) return '<span class="db-day pad" role="gridcell" aria-hidden="true"></span>';
     const parts=[lf?lf.format(new Date(c.y,c.m,x.d)):x.key];
@@ -4367,11 +4393,13 @@ function dashOpenPop(btn,cls,html,role,label,lift){
 }
 ACT.dashRetry=()=>loadDashboard();
 ACT.dashMode=()=>{ dashClosePop(false); DASH.mode=DASH.mode==='recent'?'sched':'recent'; dashRenderCamp(); };
+// a disclosure, not a dialog: the list opens right after its button (aria-expanded), focus
+// stays on the button and the next Tab reaches the list; Escape / outside click close it
 ACT.dashSched=el=>{
   const now=DASH.now||Date.now(), up=current?dashUpcoming(DASH.posts,now,current.slug).slice(0,5):[];
   const li=up.map(p=>{ const ms=dashMs(dashPostTime(p)), s=dashStatusOf(p,now), cap=String(p.caption||'').split('\n')[0].trim();
     return `<li class="db-pi"><span class="bar ${s==='hold'?'hold':''}" aria-hidden="true"></span><span><strong>${esc((cap.length>60?cap.slice(0,59)+'…':cap)||p.target_name||dashNet(p.platform))}</strong>${esc([dashNet(p.platform),fmtDate(ms,{weekday:'short',day:'numeric',month:'short'})+' · '+dashTime(ms),s==='hold'?t('dash.st.hold'):''].filter(Boolean).join(' · '))}</span></li>`; }).join('');
-  dashOpenPop(el,'db-sched',`<p class="db-pop-t">${esc(t('dash.nextPosts'))}</p>${li?`<ul>${li}</ul>`:`<p class="none">${esc(t('dash.noneScheduled'))}</p>`}`,'dialog',t('dash.nextPosts'),[$('dashBrand')]);
+  dashOpenPop(el,'db-sched',`<p class="db-pop-t">${esc(t('dash.nextPosts'))}</p>${li?`<ul>${li}</ul>`:`<p class="none">${esc(t('dash.noneScheduled'))}</p>`}`,'region',t('dash.nextPosts'),[$('dashBrand')]);
 };
 ACT.dashBrandMenu=el=>{
   const items=[{act:'dashSwitch',icon:'swap',label:t('dash.switchBrand')},{act:'goKit',icon:'palette',label:t('dash.kitEdit')},{act:'openAdd',icon:'plus',label:t('acct.addBrand'),cls:'editor-up'}];
@@ -4380,7 +4408,9 @@ ACT.dashBrandMenu=el=>{
 ACT.dashSwitch=()=>{ const b=$('topBrand'); if(b) setTimeout(()=>ACT.brandMenu(b),0); };
 ACT.dashGoView=el=>switchView(el.dataset.view);
 ACT.dashGoCal=()=>switchView('ext-calendar');
-function dashGoSettings(id){ switchView('settings'); setTimeout(()=>{ const p=$(id); if(p&&p.scrollIntoView) p.scrollIntoView({behavior:'smooth',block:'start'}); },80); }
+// an explicit smooth scroll ignores the CSS reduced-motion rule, so ask the media query
+function scrollBehavior(){ try{ return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'; }catch(_){ return 'auto'; } }
+function dashGoSettings(id){ switchView('settings'); setTimeout(()=>{ const p=$(id); if(p&&p.scrollIntoView) p.scrollIntoView({behavior:scrollBehavior(),block:'start'}); },80); }
 ACT.dashGoTeam=()=>dashGoSettings('teamPanel');
 ACT.dashGoKeys=()=>dashGoSettings('keysPanel');
 ACT.dashTileMenu=el=>{
@@ -4403,7 +4433,7 @@ async function dashOpenTile(i,then){
 ACT.dashTileOpen=el=>dashOpenTile(+el.dataset.i);
 ACT.dashOpenC=el=>dashOpenTile(+el.dataset.i);
 ACT.dashOpenDay=el=>{ const m=DASH.tiles[+el.dataset.i]; if(m) dashGoDay(m.day); };
-function dashFocusPublish(){ const b=$('pubAllBtn'); if(b&&!b.classList.contains('hide')){ if(b.scrollIntoView) b.scrollIntoView({behavior:'smooth',block:'center'}); b.focus(); } }
+function dashFocusPublish(){ const b=$('pubAllBtn'); if(b&&!b.classList.contains('hide')){ if(b.scrollIntoView) b.scrollIntoView({behavior:scrollBehavior(),block:'center'}); b.focus(); } }
 ACT.dashRepub=el=>dashOpenTile(+el.dataset.i,dashFocusPublish);
 ACT.dashDl=el=>dashOpenTile(+el.dataset.i,()=>{ const b=$('dlAllBtn'); if(b&&(window.__variants||[]).length) ACT.downloadAll(b); });
 ACT.dashPublish=async()=>{

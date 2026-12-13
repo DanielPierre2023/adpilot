@@ -2402,7 +2402,7 @@ def admin_overview(request: Request):
     from ..users import list_users
 
     users = list_users()
-    roles = {"owner": 0, "member": 0, "viewer": 0}
+    roles = {"owner": 0, "editor": 0, "member": 0, "viewer": 0}
     platform_admins = 0
     for u in users:
         if u.get("platformAdmin"):

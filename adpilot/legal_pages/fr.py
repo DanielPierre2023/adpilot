@@ -47,6 +47,8 @@ C = {
         "s_theme": "L'apparence choisie pour le studio (Crépuscule ou Plein jour).",
         "s_brand": "La marque sur laquelle vous avez travaillé en dernier dans le studio.",
         "s_ob": "Le fait que vous ayez suivi ou passé la présentation du studio.",
+        "s_dash_stars": "Les campagnes que vous avez marquées d'une étoile sur le tableau de bord. Une liste par utilisateur connecté, nommée d'après l'identifiant interne du compte (jamais votre e-mail).",
+        "s_dash_pins": "Les activités que vous avez épinglées sur le tableau de bord. Une liste par utilisateur connecté, nommée d'après l'identifiant interne du compte (jamais votre e-mail).",
         "s_rlang": "La langue d'une page de relecture partagée.",
         "s_rname": "Le nom que vous saisissez sur une page de relecture partagée.",
         "s_rtoken": "La clé d'accès d'un lien de relecture, tant que la page est ouverte.",

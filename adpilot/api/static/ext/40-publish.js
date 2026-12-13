@@ -21,7 +21,7 @@
       'pub.pickDest': 'Choose at least one destination', 'pub.pickTime': 'Pick a date and time',
       'pub.pastTime': 'That time is in the past', 'pub.noMedia': 'This creative has no saved image, so it will be posted as text.',
       'pub.viewPost': 'View post', 'pub.calendar': 'Calendar', 'pub.month': 'Month', 'pub.week': 'Week',
-      'pub.today': 'Today', 'pub.prev': 'Previous', 'pub.next': 'Next', 'pub.allStatuses': 'All statuses',
+      'pub.today': 'Today', 'pub.focusDay': 'Selected day', 'pub.prev': 'Previous', 'pub.next': 'Next', 'pub.allStatuses': 'All statuses',
       'pub.thisBrand': 'This brand', 'pub.allBrandsFilter': 'All brands',
       'pub.status.pending': 'Pending', 'pub.status.scheduled': 'Scheduled', 'pub.status.scheduled_remote': 'Scheduled on Facebook',
       'pub.status.processing': 'Processing', 'pub.status.publishing': 'Publishing', 'pub.status.retrying': 'Retrying',
@@ -79,7 +79,7 @@
       'pub.pickDest': 'Alege cel puțin o destinație', 'pub.pickTime': 'Alege data și ora',
       'pub.pastTime': 'Ora aleasă este în trecut', 'pub.noMedia': 'Această creație nu are o imagine salvată, așa că va fi publicată ca text.',
       'pub.viewPost': 'Vezi postarea', 'pub.calendar': 'Calendar', 'pub.month': 'Lună', 'pub.week': 'Săptămână',
-      'pub.today': 'Azi', 'pub.prev': 'Înapoi', 'pub.next': 'Înainte', 'pub.allStatuses': 'Toate stările',
+      'pub.today': 'Azi', 'pub.focusDay': 'Ziua aleasă', 'pub.prev': 'Înapoi', 'pub.next': 'Înainte', 'pub.allStatuses': 'Toate stările',
       'pub.thisBrand': 'Acest brand', 'pub.allBrandsFilter': 'Toate brandurile',
       'pub.status.pending': 'În așteptare', 'pub.status.scheduled': 'Programată', 'pub.status.scheduled_remote': 'Programată pe Facebook',
       'pub.status.processing': 'Se procesează', 'pub.status.publishing': 'Se publică', 'pub.status.retrying': 'Se reîncearcă',
@@ -137,7 +137,7 @@
       'pub.pickDest': 'Επιλέξτε τουλάχιστον έναν προορισμό', 'pub.pickTime': 'Επιλέξτε ημερομηνία και ώρα',
       'pub.pastTime': 'Η ώρα αυτή έχει περάσει', 'pub.noMedia': 'Αυτό το δημιουργικό δεν έχει αποθηκευμένη εικόνα, οπότε θα δημοσιευτεί ως κείμενο.',
       'pub.viewPost': 'Προβολή ανάρτησης', 'pub.calendar': 'Ημερολόγιο', 'pub.month': 'Μήνας', 'pub.week': 'Εβδομάδα',
-      'pub.today': 'Σήμερα', 'pub.prev': 'Προηγούμενο', 'pub.next': 'Επόμενο', 'pub.allStatuses': 'Όλες οι καταστάσεις',
+      'pub.today': 'Σήμερα', 'pub.focusDay': 'Επιλεγμένη ημέρα', 'pub.prev': 'Προηγούμενο', 'pub.next': 'Επόμενο', 'pub.allStatuses': 'Όλες οι καταστάσεις',
       'pub.thisBrand': 'Αυτή η μάρκα', 'pub.allBrandsFilter': 'Όλες οι μάρκες',
       'pub.status.pending': 'Σε αναμονή', 'pub.status.scheduled': 'Προγραμματισμένη', 'pub.status.scheduled_remote': 'Προγραμματισμένη στο Facebook',
       'pub.status.processing': 'Σε επεξεργασία', 'pub.status.publishing': 'Δημοσιεύεται', 'pub.status.retrying': 'Νέα προσπάθεια',
@@ -195,7 +195,7 @@
       'pub.pickDest': 'Choisissez au moins une destination', 'pub.pickTime': 'Choisissez une date et une heure',
       'pub.pastTime': 'Cette heure est déjà passée', 'pub.noMedia': 'Cette création n’a pas d’image enregistrée : elle sera publiée en texte.',
       'pub.viewPost': 'Voir la publication', 'pub.calendar': 'Calendrier', 'pub.month': 'Mois', 'pub.week': 'Semaine',
-      'pub.today': 'Aujourd’hui', 'pub.prev': 'Précédent', 'pub.next': 'Suivant', 'pub.allStatuses': 'Tous les statuts',
+      'pub.today': 'Aujourd’hui', 'pub.focusDay': 'Jour sélectionné', 'pub.prev': 'Précédent', 'pub.next': 'Suivant', 'pub.allStatuses': 'Tous les statuts',
       'pub.thisBrand': 'Cette marque', 'pub.allBrandsFilter': 'Toutes les marques',
       'pub.status.pending': 'En attente', 'pub.status.scheduled': 'Programmée', 'pub.status.scheduled_remote': 'Programmée sur Facebook',
       'pub.status.processing': 'En traitement', 'pub.status.publishing': 'Publication en cours', 'pub.status.retrying': 'Nouvel essai',
@@ -253,7 +253,7 @@
       'pub.pickDest': 'Wählen Sie mindestens ein Ziel', 'pub.pickTime': 'Wählen Sie Datum und Uhrzeit',
       'pub.pastTime': 'Dieser Zeitpunkt liegt in der Vergangenheit', 'pub.noMedia': 'Dieses Creative hat kein gespeichertes Bild und wird als Text gepostet.',
       'pub.viewPost': 'Beitrag ansehen', 'pub.calendar': 'Kalender', 'pub.month': 'Monat', 'pub.week': 'Woche',
-      'pub.today': 'Heute', 'pub.prev': 'Zurück', 'pub.next': 'Weiter', 'pub.allStatuses': 'Alle Status',
+      'pub.today': 'Heute', 'pub.focusDay': 'Ausgewählter Tag', 'pub.prev': 'Zurück', 'pub.next': 'Weiter', 'pub.allStatuses': 'Alle Status',
       'pub.thisBrand': 'Diese Marke', 'pub.allBrandsFilter': 'Alle Marken',
       'pub.status.pending': 'Ausstehend', 'pub.status.scheduled': 'Geplant', 'pub.status.scheduled_remote': 'Bei Facebook geplant',
       'pub.status.processing': 'In Verarbeitung', 'pub.status.publishing': 'Wird veröffentlicht', 'pub.status.retrying': 'Neuer Versuch',
@@ -1002,7 +1002,12 @@
         [h('span', { cls: 'dn', text: calendar.mode === 'week' || window.innerWidth <= 640
           ? d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }) : String(d.getDate()) })]);
       cell.dataset.day = dayKey(d);
-      if (calendar.focus && dayKey(d) === calendar.focus) { cell.classList.add('focus'); cell.setAttribute('aria-current', 'date'); }
+      // aria-current="date" means today; the day the dashboard opened is named in hidden text
+      if (dayKey(d) === today) cell.setAttribute('aria-current', 'date');
+      if (calendar.focus && dayKey(d) === calendar.focus) {
+        cell.classList.add('focus');
+        cell.appendChild(h('span', { cls: 'sr-only', text: t('pub.focusDay') }));
+      }
       wireDrop(cell, new Date(d.getTime()));
       days[dayKey(d)] = cell;
       grid.appendChild(cell);
@@ -1249,7 +1254,9 @@
     if (W.switchView) W.switchView('settings');
     setTimeout(function () {
       var el = document.querySelector('#ext-set-publish-connections') || document.querySelector('#ext-set-networks');
-      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var still = false;   // reduced motion: an explicit 'smooth' would ignore the CSS rule
+      try { still = !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) {}
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
       var b = el && el.querySelector && el.querySelector('button');
       if (b && b.focus) b.focus();
     }, 60);

@@ -47,6 +47,8 @@ C = {
         "s_theme": "Aspectul ales pentru studio (Amurg sau Lumină de zi).",
         "s_brand": "Brandul la care ați lucrat ultima dată în studio.",
         "s_ob": "Faptul că ați parcurs sau ați sărit prezentarea studioului.",
+        "s_dash_stars": "Campaniile marcate cu stea pe panou. O listă pentru fiecare utilizator autentificat, denumită după ID-ul intern al contului (niciodată după e-mail).",
+        "s_dash_pins": "Activitățile fixate pe panou. O listă pentru fiecare utilizator autentificat, denumită după ID-ul intern al contului (niciodată după e-mail).",
         "s_rlang": "Limba unei pagini de revizuire partajate.",
         "s_rname": "Numele pe care îl introduceți pe o pagină de revizuire partajată.",
         "s_rtoken": "Cheia de acces a unui link de revizuire, cât timp pagina este deschisă.",

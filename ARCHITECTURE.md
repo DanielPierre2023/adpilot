@@ -760,6 +760,13 @@ awaiting approval, failed in the last 14 days or needing a reconnect) and the av
 Report a problem, legal links, `#navAdmin`, Sign out). 901-1100 px: the tabs get their
 own scrolling row and the rail becomes a horizontal strip.
 
+*Top tabs are navigation, not ARIA tabs (deliberate).* Each tab switches to a view with
+its own deep link (`#dashboard`, `#ext-calendar`, ...), so `#tabBar` is a
+`<nav aria-label="Sections">` of `<a href="#view">` links: the active one carries
+`aria-current="page"`, Tab moves between them, and there is no `role="tablist"`/`tab`,
+`aria-selected` or arrow-key roving (ARIA Authoring Practices: tabs are for panels on one
+page, site sections are links). `tests/e2e/test_glass_a11y.py` keeps it that way.
+
 *Tokens and fallbacks.* Every colour is a custom property defined twice, in
 `:root,[data-theme="dusk"]` and `[data-theme="day"]` (the list is the comment above
 `:root`). Glass degrades in the same pairs: `@supports not (backdrop-filter)` gives
@@ -791,12 +798,12 @@ strip (`renderOnboarding`, pill steps, hidden when done), the brand card (palett
 monogram, quick actions gated by role and by which extensions are present, *Scheduled N*
 popover), Recent campaigns / Scheduled posts tiles (a campaign's posts are found by the
 gallery ids they carry; the progress bar appears only when it has posts; the favourite
-star is saved per user in `localStorage["adpilot.dash.stars:<user>"]`), Plan & usage rows
+star is saved per user in `localStorage["adpilot.dash.stars:<user id>"]`, never keyed by the email; listed on the privacy / cookie pages), Plan & usage rows
 (actions only for `tokens.add` / `members.manage`), a Monday-first publishing calendar
 tinted by scheduler status (failed > needs approval > scheduled > published; a click
 emits `calendar:goto` when the calendar supports it) and an Activity feed (posts live /
 failed / waiting for a reconnect, grouped per publish batch, and approvals; pins in
-`localStorage["adpilot.dash.pins:<user>"]`). Pure helpers (`dashMonthGrid`,
+`localStorage["adpilot.dash.pins:<user id>"]`). Pure helpers (`dashMonthGrid`,
 `dashStatusOf`, `dashDayMap`, `dashCounts`, `dashActivity`, `dashPlanRows`,
 `dashCampaignTile`) are covered by `tests/test_studio_dashboard.py`.
 

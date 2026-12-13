@@ -46,6 +46,8 @@ C = {
         "s_theme": "Die gewählte Darstellung des Studios (Dämmerung oder Tageslicht).",
         "s_brand": "Die Marke, an der Sie im Studio zuletzt gearbeitet haben.",
         "s_ob": "Ob Sie die Einführung in das Studio durchlaufen oder übersprungen haben.",
+        "s_dash_stars": "Kampagnen, die Sie im Dashboard mit einem Stern markiert haben. Eine Liste je angemeldetem Nutzer, benannt nach der internen Konto-ID (nie nach Ihrer E-Mail-Adresse).",
+        "s_dash_pins": "Aktivitäten, die Sie im Dashboard angeheftet haben. Eine Liste je angemeldetem Nutzer, benannt nach der internen Konto-ID (nie nach Ihrer E-Mail-Adresse).",
         "s_rlang": "Die Sprache einer geteilten Freigabeseite.",
         "s_rname": "Der Name, den Sie auf einer geteilten Freigabeseite eingeben.",
         "s_rtoken": "Der Zugangsschlüssel eines Freigabelinks, solange die Seite geöffnet ist.",

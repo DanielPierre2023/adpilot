@@ -43,6 +43,8 @@ C = {
         "s_theme": "The look you chose for the studio (Dusk or Daylight).",
         "s_brand": "The brand you last worked on in the studio.",
         "s_ob": "That you finished or skipped the studio introduction.",
+        "s_dash_stars": "Campaigns you starred on the dashboard. One list per signed-in user, named with the account's internal ID (never your email).",
+        "s_dash_pins": "Activity entries you pinned on the dashboard. One list per signed-in user, named with the account's internal ID (never your email).",
         "s_rlang": "The language of a shared review page.",
         "s_rname": "The name you enter on a shared review page.",
         "s_rtoken": "The access key of a review link while the review page is open.",

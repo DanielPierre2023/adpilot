@@ -145,7 +145,8 @@ def test_tablet_grid_phone_credits_scene_labels_and_onboarding_fade():
     assert ".sc-dim.a{left:12px;bottom:12px}" in css
     phone = css[css.index("@media (max-width:900px){\n    body"):]
     phone = phone[:phone.index("@media (prefers-reduced-motion")]
-    assert ".top .credits" not in phone and ".credits .t{display:none}" in phone
+    assert ".top .credits" not in phone and ".credits .t{position:absolute;width:1px" in phone
+    assert ".credits .t{display:none}" not in css               # visually hidden, still in the name
     assert ".db-ob-steps.fade{-webkit-mask-image:linear-gradient(" in css
     html = STUDIO.read_text(encoding="utf-8")
     assert "function obFade(){" in html and "obFade();\n}" in html
@@ -174,3 +175,121 @@ def test_ui_smoke_takes_whole_view_screenshots_at_1440():
     assert "DESKTOP = (1440, 900)" in src
     assert "def _full_shot(" in src and "set_viewport_size" in src
     assert "_full_shot(page, str(shots /" in src
+
+
+# ==== round 2 (findings 13-24) ==========================================================
+def _tok(theme: str) -> dict[str, str]:
+    head = ':root,[data-theme="dusk"]{' if theme == "dusk" else '[data-theme="day"]{'
+    return dict(re.findall(r"(--[\w-]+):([^;]+);", _block_after(_css(), head.rstrip("{"))))
+
+
+def _rgba(v: str):
+    v = v.strip()
+    if v.startswith("#"):
+        x = v[1:]
+        return (int(x[0:2], 16), int(x[2:4], 16), int(x[4:6], 16), 1.0)
+    p = [float(q) for q in re.match(r"rgba?\(([^)]*)\)", v).group(1).split(",")]
+    return (p[0], p[1], p[2], p[3] if len(p) > 3 else 1.0)
+
+
+def _over(top, bottom):
+    a = top[3]
+    return tuple(top[i] * a + bottom[i] * (1 - a) for i in range(3)) + (1.0,)
+
+
+def _rl(c):
+    def ch(x):
+        x /= 255
+        return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
+
+
+def _cr(a, b):
+    x, y = sorted((_rl(a), _rl(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+# ---- 16. small status text on its tinted fill, and muted labels on hover fills -----------
+def test_status_text_on_tinted_fills_keeps_4_5_to_1_on_the_brightest_panel():
+    # the brightest rendered glass-panel pixel measured in Chromium (Dusk: the clay glow
+    # through the blurred, saturated panel), plus the Daylight panel over white
+    brightest = {"dusk": (86, 67, 55, 1.0), "day": (255, 255, 255, 1.0)}
+    pairs = (("--bad", "--bad-soft"), ("--warn-ink", "--warn-soft"), ("--muted", "--wash"),
+             ("--muted", "--inner2"), ("--muted", "--inner"), ("--ok-ink", "--ok-soft"))
+    for theme, panel in brightest.items():
+        tok = _tok(theme)
+        for fg, fill in pairs:
+            bg = _over(_rgba(tok[fill]), panel)
+            r = _cr(_over(_rgba(tok[fg]), bg), bg)
+            assert r >= 4.5, (theme, fg, fill, round(r, 2))
+    # muted stays below the secondary ink in the Dusk hierarchy
+    dusk = _tok("dusk")
+    assert _rgba(dusk["--muted"])[3] <= _rgba(dusk["--ink-soft"])[3]
+
+
+# ---- 15. text straight on the scene (measured per pixel in tests/e2e/test_glass_a11y.py)
+def test_on_scene_tokens_and_the_dimmer_scene_behind_the_content():
+    assert _tok("dusk")["--on-scene"] == "#fff" and _tok("day")["--on-scene"] == "#2B3245"
+    css = _css()
+    assert "rgba(224,176,121,.30),transparent 65%)}" in css                 # Dusk clay glow
+    assert re.search(r"\.sc-prism\{[^}]*opacity:\.38\}", css)
+
+
+# ---- 17. account menu: focus the selected theme, cap the height under the button ---------
+def test_account_menu_focuses_the_checked_theme_and_caps_its_height():
+    html = STUDIO.read_text(encoding="utf-8")
+    body = html[html.index("function openAcct("):html.index("function closeAcct(")]
+    assert "m.querySelector('input[name=themeQuick]:checked')" in body
+    assert "m.style.maxHeight=Math.max(160,innerHeight-top-12)+'px'" in body
+
+
+# ---- 18. credits pill: the visible text is the accessible name --------------------------
+def test_credits_pill_keeps_its_visible_text_as_the_name():
+    html = STUDIO.read_text(encoding="utf-8")
+    body = html[html.index("function renderCredits("):html.index("async function refreshTopCredits(")]
+    assert "setAttribute('aria-label'" not in body and "el.removeAttribute('aria-label')" in body
+    assert "el.setAttribute('title',lbl)" in body
+
+
+# ---- 19. mini calendar: weekday column headers inside the grid ---------------------------
+def test_mini_calendar_weekday_row_is_the_grids_header_row():
+    html = STUDIO.read_text(encoding="utf-8")
+    assert re.search(r'<div id="dashGrid" role="grid">\s*<div class="db-wd" id="dashWd" role="row"></div>\s*'
+                     r'<div class="db-days" id="dashDays" role="rowgroup"></div>\s*</div>', html)
+    assert '<span role="columnheader" aria-label="${esc(wdl[i])}">${esc(w)}</span>' in html
+    assert "$('dashGrid').setAttribute('aria-label',mt)" in html
+
+
+# ---- 21. Scheduled popover is a disclosure, not a dialog --------------------------------
+def test_scheduled_popover_is_a_disclosure_region():
+    html = STUDIO.read_text(encoding="utf-8")
+    assert 'data-act="dashSched" aria-expanded="false">' in html
+    assert 'data-act="dashSched" aria-expanded="false" aria-haspopup' not in html
+    body = html[html.index("ACT.dashSched=el=>{"):html.index("ACT.dashBrandMenu=")]
+    assert ",'region',t('dash.nextPosts')," in body and "'dialog'" not in body
+
+
+# ---- 22. programmatic smooth scrolling honours prefers-reduced-motion --------------------
+def test_no_unconditional_smooth_scrolling():
+    files = [STUDIO] + sorted(EXT.glob("*.js"))
+    for p in files:
+        s = p.read_text(encoding="utf-8")
+        assert not re.search(r"behavior\s*:\s*['\"]smooth['\"]", s), p.name
+    assert "prefers-reduced-motion: reduce" in (EXT / "40-publish.js").read_text(encoding="utf-8")
+    assert "function scrollBehavior(){" in STUDIO.read_text(encoding="utf-8")
+
+
+# ---- 23. French calendar legend names the categories in the plural -----------------------
+def test_french_legend_uses_plural_category_labels():
+    html = STUDIO.read_text(encoding="utf-8")
+    assert "'dash.lg.sched':'Programmées','dash.lg.pub':'Publiées'" in html
+
+
+# ---- 24. publish calendar: aria-current="date" is today only ------------------------------
+def test_publish_calendar_marks_today_not_the_focused_day_as_current():
+    js = (EXT / "40-publish.js").read_text(encoding="utf-8")
+    assert "if (dayKey(d) === today) cell.setAttribute('aria-current', 'date');" in js
+    body = js[js.index("if (calendar.focus && dayKey(d) === calendar.focus) {"):]
+    body = body[:body.index("wireDrop(cell")]
+    assert "aria-current" not in body and "t('pub.focusDay')" in body and "cls: 'sr-only'" in body
+    assert js.count("'pub.focusDay':") == len(LANGS)

@@ -38,7 +38,7 @@ setTimeout(() => {
   const t = el('toast'), b = el('block');
   process.stdout.write(JSON.stringify({blocked: !b.classList.has('hide'), title: el('blockTitle').textContent,
     msg: el('blockMsg').textContent, link: el('blockLink').attrs.href || null, linkText: el('blockLink').textContent,
-    toast: t.textContent, bad: t.style.background === '#C2453B'}));
+    toast: t.textContent, bad: t.style.background === '#C2453B', kpis: el('kpis').innerHTML}));
 }, 20);
 """
 
@@ -78,3 +78,15 @@ def test_other_failures_show_the_servers_detail_not_a_generic_sentence():
 def test_a_customer_owner_is_still_told_the_console_is_not_theirs():
     r = _boot({"/auth/me": {**ME, "body": {**ME["body"], "platformAdmin": False}}})
     assert r["blocked"] is True and "platform administrator only" in r["msg"] and r["link"] is None
+
+
+def test_users_card_counts_a_missing_role_as_zero_not_undefined():
+    # the overview reports roles as counted: "editor" may be absent and "member" is the same rank
+    ov = {"status": 200, "body": {"users": {"total": 3, "by_role": {"owner": 1, "member": 2, "viewer": 0}},
+                                  "accounts": {"total": 1, "by_plan": {}}, "revenue": {"mrr_eur": 0},
+                                  "bugs": {"open": 0, "total": 0}}}
+    r = _boot({"/auth/me": ME, "/admin/api/overview": ov})
+    assert "undefined" not in r["kpis"] and "NaN" not in r["kpis"]
+    assert "1 owner · 2 editor · 0 viewer" in r["kpis"]
+    ov["body"]["users"] = {"total": 0}
+    assert "0 owner · 0 editor · 0 viewer" in _boot({"/auth/me": ME, "/admin/api/overview": ov})["kpis"]
