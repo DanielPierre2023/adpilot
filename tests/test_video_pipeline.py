@@ -503,7 +503,7 @@ def test_presenter_spot_is_a_talking_avatar_clip_on_house_credits(env, monkeypat
     assert spoken and spoken[0][1] == "warm" and spoken[0][3] == "house"      # house voice, never the tenant's
     assert [u["mime"] for u in ws.ups] == ["image/png", "audio/mpeg"]
     submit = [x for x in ws.calls if x["method"] == "POST"]
-    assert len(submit) == 1 and submit[0]["url"].endswith("/bytedance/omni-human-2.0")
+    assert len(submit) == 1 and submit[0]["url"].endswith("/heygen/avatar-6/turbo")
     assert submit[0]["body"]["image"].startswith("https://") and submit[0]["body"]["audio"].startswith("https://")
     assert env["fetched"][-1] == "https://cdn.wavespeed.example/p.mp4"        # output url fetched without the key
     res = job["result"]
@@ -576,7 +576,7 @@ def test_presenter_spot_respects_the_house_spend_ceilings(env, monkeypatch):
     r = c.post("/videos/presenter", json=body)
     assert r.status_code == 202, r.text
     assert e.available(aid) == before - 55
-    monkeypatch.setenv("ADPILOT_ACCOUNT_SPEND_CAP_USD", "0.5")         # the ceiling is hit meanwhile
+    monkeypatch.setenv("ADPILOT_ACCOUNT_SPEND_CAP_USD", "0.01")        # the ceiling is hit meanwhile
     _drain(env)
     job = _job(env, r.json()["job_id"])
     assert job["status"] == "failed" and "ceiling" in (job["error"] or "")
@@ -595,8 +595,10 @@ class FailingWaveSpeed(FakeWaveSpeed):
 
 def test_presenter_spend_is_recorded_at_submit_even_when_the_clip_fails(env, monkeypatch):
     """The vendor bills the avatar job from the submit on: a spot that fails at poll is
-    not billed to the customer, but its house spend is still counted."""
+    not billed to the customer, but its house spend is still counted. A failed render
+    hands the speech to the next engine of the chain first (each submit counts)."""
     from adpilot import entitlements as ent
+    from adpilot.providers import video_router as vr
 
     e, aid, c, ws = env["e"], env["aid"], env["cust"], FailingWaveSpeed()
     body = _presenter_env(env, monkeypatch, ws)
@@ -606,7 +608,9 @@ def test_presenter_spend_is_recorded_at_submit_even_when_the_clip_fails(env, mon
     _drain(env)
     job = _job(env, r.json()["job_id"])
     assert job["status"] == "failed"
-    assert len([x for x in ws.calls if x["method"] == "POST"]) == 1
+    chain = vr.get_provider("wavespeed").avatar_chain()
+    posts = [x["url"].rsplit("/api/v3/", 1)[1] for x in ws.calls if x["method"] == "POST"]
+    assert posts == chain and len(chain) == 2                          # every engine tried once
     assert e.available(aid) == before                                  # the customer is not billed
     assert float(ent.snapshot(aid)["houseSpendUsd"]) > 0               # ... but the house spend counts
 

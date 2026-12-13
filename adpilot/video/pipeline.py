@@ -150,6 +150,12 @@ def start_render(doc: dict, account_id: Optional[str], *, initial: bool = False,
             "byo": source == "byo", "shots_to_generate": len(shots), "quality": quality}
 
 
+def save_storyboard(doc: dict, account_id: Optional[str]) -> None:
+    """List ``doc`` under Videos as a storyboard awaiting its first render: no reservation,
+    no job. POST /videos/{id}/render turns it into a (billed) render later."""
+    _put_meta(_aid(account_id), doc, status="storyboard")
+
+
 def _put_meta(aid: str, doc: dict, **fields) -> None:
     s = _store()
     try:

@@ -11,7 +11,10 @@ from .. import entitlements as ent
 
 # per-account requests per minute for the LLM-backed intelligence features
 _RATE = {"score": ("ADPILOT_RATE_SCORE_PER_MIN", 30), "radar": ("ADPILOT_RATE_RADAR_PER_MIN", 4),
-         "expand": ("ADPILOT_RATE_EXPAND_PER_MIN", 6), "memory": ("ADPILOT_RATE_MEMORY_PER_MIN", 60)}
+         "expand": ("ADPILOT_RATE_EXPAND_PER_MIN", 6), "memory": ("ADPILOT_RATE_MEMORY_PER_MIN", 60),
+         "plan": ("ADPILOT_RATE_PLAN_PER_MIN", 6), "cast": ("ADPILOT_RATE_CAST_PER_MIN", 4),
+         "remix": ("ADPILOT_RATE_REMIX_PER_MIN", 6), "upload_video": ("ADPILOT_RATE_UPLOAD_VIDEO_PER_MIN", 10),
+         "cartoon": ("ADPILOT_RATE_CARTOON_PER_MIN", 10)}
 
 
 def rate_limit(kind: str, aid: str) -> None:

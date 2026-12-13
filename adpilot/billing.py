@@ -103,6 +103,7 @@ def plans() -> list[dict]:
             "byo": p["byo"], "byo_gen_cap": p["byo_gen_cap"],
             "paid_networks": list(p["paid_networks"]), "watermark": p["watermark"],
             "custom": bool(p.get("custom")),
+            "features": dict(p["features"]),
             "margin_at_full_use": plan_margin(key),
             "purchasable": is_purchasable(key),
         })

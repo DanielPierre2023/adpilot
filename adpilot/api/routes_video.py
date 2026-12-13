@@ -66,9 +66,11 @@ class AnimateCreate(BaseModel):
 
 
 class PresenterCreate(BaseModel):
-    """A presenter spot: one of the account's own photos says the script."""
+    """A presenter spot: one of the account's own photos — or a cast presenter — says the script."""
     brand: str = Field(min_length=1, max_length=80)
-    image_id: str = Field(min_length=8, max_length=128)
+    image_id: Optional[str] = Field(None, min_length=8, max_length=128)      # an own gallery photo ...
+    presenter_id: Optional[str] = Field(None, min_length=8, max_length=64)   # ... or a cast presenter
+    tier: Literal["standard", "premium"] = "standard"
     script: str = Field(min_length=10, max_length=_presenter.MAX_SCRIPT)
     voice: str = Field("warm", min_length=1, max_length=32)
     aspect: Literal["9:16", "1:1", "4:5", "16:9"] = "9:16"
@@ -83,6 +85,7 @@ class VideoCreate(VideoRequest):
     outputs: Optional[list[Literal["9:16", "1:1", "4:5", "16:9"]]] = Field(None, max_length=4)
     voice: Optional[str] = Field(None, max_length=32)       # "" = no voice-over
     music: Optional[str] = Field(None, pattern=r"^[a-z0-9_-]{0,32}$")   # "" = none, None = auto
+    render: bool = True            # False: save the directed storyboard for review, bill and render later
 
 
 def _doc_or_404(doc_id: str, aid: str, user: Optional[dict]) -> dict:
@@ -116,7 +119,11 @@ def _estimate(doc: dict, aid: str) -> dict:
 
     q = doc.get("quality") or "standard"
     if q == "motion":
-        return {"generate_seconds": 0, "credits": 0}
+        # re-assembling a motion graphic is free; its first render bills the duration
+        if (pl.get_meta(doc["id"], aid) or {}).get("renderId"):
+            return {"generate_seconds": 0, "credits": 0}
+        units = pl.blocks(float(doc.get("duration") or 0))
+        return {"generate_seconds": 0, "credits": ent.credits_for("video", units, quality="motion") if units else 0}
     secs = sum(s["seconds"] for s in pl.shots_needed(doc, aid))
     units = pl.blocks(secs)
     return {"generate_seconds": round(secs, 2),
@@ -212,11 +219,22 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
         _log.warning("storyboard -> video document failed: %s", e)
         raise HTTPException(400, "the storyboard could not be turned into a video")
     saved = cd.save_doc(doc, aid)
+    spec["engine"] = engine or vr.alias_of(accounts.provider_for(acct, "video")) or ""
+    from ..shield import provenance
+
+    if not req.render:
+        # the editable storyboard step: the document is saved for review, nothing is reserved
+        # or queued until POST /videos/{id}/render; the estimate says what that will cost
+        pl.save_storyboard(saved, aid)
+        spec.update(video_doc_id=doc_id, doc_version=saved.get("version"), status="storyboard",
+                    estimate=_estimate(saved, aid), doc=_public_doc(saved),
+                    mode="motion graphic" if req.quality == "motion" else "ai video")
+        spec["provenance"] = provenance.record("text", ai_generated=spec.get("source") == "llm")
+        return JSONResponse(spec, status_code=200)
     try:
         out = pl.start_render(saved, aid, initial=True)
     except ent.EntitlementError as e:
         raise ent.http_error(e) from None
-    spec["engine"] = engine or vr.alias_of(accounts.provider_for(acct, "video")) or ""
     spec.update(video_doc_id=doc_id, doc_version=saved.get("version"), job_id=out["job_id"],
                 render_id=out["render_id"], status_url=f"/jobs/{out['job_id']}", status="queued",
                 credits_reserved=out["credits_reserved"], quality=out["quality"], byo=out["byo"],
@@ -224,8 +242,6 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
                 mode="motion graphic" if req.quality == "motion" else "ai video")
     # EU AI Act Art. 50(2): the script/storyboard text carries a machine-readable record;
     # the rendered MP4 is marked in the file itself (video/pipeline.py)
-    from ..shield import provenance
-
     spec["provenance"] = provenance.record("text", ai_generated=spec.get("source") == "llm")
     return JSONResponse(spec, status_code=202)
 
@@ -323,12 +339,30 @@ def video_presenter(req: PresenterCreate, request: Request, _p=Depends(require_p
         raise ent.http_error(ent.NotEntitled(
             f"Video isn't available on the {plan_spec['name']} plan — upgrade to a paid plan "
             "to generate video spots."))
-    image_id = gallery.clean_id(req.image_id)
-    if not image_id or not pl._owned(image_id, aid):
-        raise HTTPException(404, "unknown image")
-    if req.voice not in {v["id"] for v in tts.VOICES if v["id"]}:
+    from ..video import casting as _casting
+
+    voice = req.voice
+    cast_id = None
+    if req.presenter_id:
+        cast = _casting.get(aid, req.presenter_id)
+        if not cast or cast.get("brand") != req.brand:
+            raise HTTPException(404, "unknown presenter")
+        image_id = _casting.face_of(cast)
+        if not image_id or not pl._owned(image_id, aid):
+            raise HTTPException(409, {"message": "This presenter is not ready yet.", "code": "presenter_not_ready"})
+        cast_id = cast["id"]
+        if "voice" not in req.model_fields_set and cast.get("voice"):
+            voice = str(cast["voice"])
+    else:
+        image_id = gallery.clean_id(req.image_id or "")
+        if not image_id or not pl._owned(image_id, aid):
+            raise HTTPException(404, "unknown image")
+    if voice not in {v["id"] for v in tts.VOICES if v["id"]}:
         raise HTTPException(422, "unknown voice")
-    if not _presenter.available():
+    if req.tier == "premium" and not plan_spec["features"]["premium_presenter"]:
+        raise ent.http_error(ent.NotEntitled(
+            f"The premium presenter tier isn't included in the {plan_spec['name']} plan — upgrade to use it."))
+    if not _presenter.available(req.tier):
         raise HTTPException(503, {"message": "Presenter videos are not available right now.",
                                   "code": "presenter_unavailable"})
     script = " ".join(req.script.split())
@@ -338,7 +372,8 @@ def video_presenter(req: PresenterCreate, request: Request, _p=Depends(require_p
         left = ent.available(aid)
     except Exception:
         left = None
-    need = ent.credits_for("video", 1, quality=_presenter.QUALITY)
+    quality = _presenter.quality_for(req.tier)
+    need = ent.credits_for("video", 1, quality=quality)
     if left is not None and left < need:
         raise ent.http_error(ent.QuotaExceeded(
             f"Not enough credits: a presenter spot needs at least {need}, {left} left. "
@@ -349,25 +384,25 @@ def video_presenter(req: PresenterCreate, request: Request, _p=Depends(require_p
     try:
         doc = cd.VideoDoc(
             id=doc_id, brand=req.brand, title=title[:120], aspect=req.aspect, duration=float(seconds),
-            quality=_presenter.QUALITY, engine="", language=(getattr(b, "language", None) or "en"),
+            quality=quality, engine="", language=(getattr(b, "language", None) or "en"),
             outputs=[req.aspect], end_card=None,
             scenes=[cd.Scene(sid="s1", duration=float(seconds), prompt=(req.prompt or "")[:600],
                              source="image", asset_id=image_id, transition="cut")],
-            audio=cd.Audio(voiceover_text=script, voice=req.voice, music_track=""))
+            audio=cd.Audio(voiceover_text=script, voice=voice, music_track=""))
     except ValidationError as e:
         _log.warning("presenter -> video document failed: %s", e)
         raise HTTPException(400, "the presenter spot could not be set up")
     saved = cd.save_doc(doc, aid)
     try:
-        out = _presenter.start(saved, aid, image_id=image_id, script=script, voice=req.voice,
-                               prompt=req.prompt or "")
+        out = _presenter.start(saved, aid, image_id=image_id, script=script, voice=voice,
+                               prompt=req.prompt or "", tier=req.tier, cast_id=cast_id)
     except ent.EntitlementError as e:
         raise ent.http_error(e) from None
     return JSONResponse({"video_doc_id": doc_id, "doc_version": saved.get("version"), "job_id": out["job_id"],
                          "render_id": out["render_id"], "status_url": f"/jobs/{out['job_id']}",
                          "status": "queued", "credits_reserved": out["credits_reserved"],
-                         "quality": out["quality"], "byo": False, "seconds_estimated": out["seconds_estimated"],
-                         "mode": "presenter"}, status_code=202)
+                         "quality": out["quality"], "tier": req.tier, "presenter_id": cast_id, "byo": False,
+                         "seconds_estimated": out["seconds_estimated"], "mode": "presenter"}, status_code=202)
 
 
 @router.get("/videos")
@@ -495,7 +530,8 @@ def video_render(doc_id: str, request: Request, _p=Depends(require_perm("campaig
         if job and job.get("status") in ("queued", "running"):
             raise HTTPException(409, {"detail": "this video is already rendering", "job_id": job["id"]})
     try:
-        out = pl.start_render(rec, aid, initial=False)
+        # a storyboard that was never rendered is billed as a first render (motion blocks included)
+        out = pl.start_render(rec, aid, initial=not meta.get("renderId"))
     except ent.EntitlementError as e:
         raise ent.http_error(e) from None
     return JSONResponse({**out, "video_doc_id": doc_id, "status_url": f"/jobs/{out['job_id']}",
@@ -544,14 +580,24 @@ def video_catalog(_r=Depends(require_role("viewer")), aid=Depends(current_accoun
                           "label": "motion graphic" if q == "motion" else q,
                           "engines": engines, "byo_engines": byo,
                           "available": q == "motion" or bool(engines or byo)})
+    from ..video import casting as _casting
+
     pr_credits = ent.credits_for("video", 1, quality=_presenter.QUALITY)
+    prem_credits = ent.credits_for("video", 1, quality=_presenter.quality_for("premium"))
+    feats = p["features"]
     return {"video_in_plan": bool(p["video"]), "qualities": qualities, "music": music.catalog(),
             "voices": tts.VOICES,
             # presenter spots run on the house engines only (credits), never on an own key
             "presenter": {"available": _presenter.available(), "credits_per_15s": pr_credits,
                           "eur_per_15s": round(billing.credits_to_eur(pr_credits), 2),
                           "words_per_second": _presenter.WORDS_PER_S, "max_script_chars": _presenter.MAX_SCRIPT,
-                          "min_seconds": _presenter.MIN_S, "max_seconds": _presenter.MAX_S},
+                          "min_seconds": _presenter.MIN_S, "max_seconds": _presenter.MAX_S,
+                          # the premium tier (plan feature + a premium engine) and casting
+                          "premium_in_plan": bool(feats["premium_presenter"]),
+                          "premium_available": bool(feats["premium_presenter"]) and _presenter.available("premium"),
+                          "premium_credits_per_15s": prem_credits,
+                          "cast_available": _casting.available(), "cast_credits": _casting.fee(),
+                          "cast_limit_per_brand": int(feats["presenters"])},
             "voiceover_available": tts.available("house") or (p["byo"] and tts.available("byo", acct)),
             "byo_video_key": any(q["byo_engines"] for q in qualities),
             "byo_remaining": ent.available(aid, byo=True) if p["byo"] else 0,

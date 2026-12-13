@@ -38,6 +38,7 @@ catalog), so the app and Stripe agree.
 from __future__ import annotations
 
 import argparse
+from typing import Optional
 import os
 import sys
 from pathlib import Path
@@ -70,20 +71,34 @@ def check_key(key: str) -> None:
         raise SystemExit("refusing to run with a non-test key: this script only sets up TEST mode")
 
 
-def ensure_product(client, pid: str, name: str, dry: bool) -> str:
+def ensure_product(client, pid: str, name: str, dry: bool, spec: Optional[dict] = None) -> str:
+    """The Stripe product for a catalogue item: created if missing; an existing one gets
+    the catalogue's current description and metadata when they differ (``spec`` given),
+    so Stripe shows the same plan level as the landing page and the studio."""
     import stripe
 
+    desc = sb.product_description(spec) if spec else ""
+    md = {"adpilot_product": pid, **(sb.product_metadata(spec) if spec else {})}
     try:
-        _plain(client.v1.products.retrieve(pid))
-        return pid
+        cur = _plain(client.v1.products.retrieve(pid)) or {}
     except stripe.InvalidRequestError as e:
         if getattr(e, "code", None) != "resource_missing":
             raise
+        cur = None
+    if cur is not None:
+        if spec and ((cur.get("description") or "") != desc or {**(cur.get("metadata") or {})} != md):
+            if dry:
+                print(f"# would update product {pid} description and metadata")
+            else:
+                client.v1.products.update(pid, params={"description": desc, "metadata": md})
+        return pid
     if dry:
         print(f"# would create product {pid} ({name})")
         return pid
-    client.v1.products.create(params={"id": pid, "name": name, "tax_code": TAX_CODE,
-                                      "metadata": {"adpilot_product": pid}})
+    params = {"id": pid, "name": name, "tax_code": TAX_CODE, "metadata": md}
+    if desc:
+        params["description"] = desc
+    client.v1.products.create(params=params)
     return pid
 
 
@@ -254,7 +269,7 @@ def run(argv=None, client=None) -> dict:
     env: dict[str, str] = {}
     plan_prices: dict[str, list] = {}
     for item, spec in sb.catalog_items().items():
-        pid = ensure_product(client, product_id(spec), spec["name"], args.dry_run)
+        pid = ensure_product(client, product_id(spec), spec["name"], args.dry_run, spec)
         price = ensure_price(client, item, spec, pid, args.dry_run)
         env[spec["env"]] = price
         if spec["kind"] == "plan":

@@ -19,9 +19,13 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_media,
     routes_networks,
     routes_ops,
+    routes_planner,
+    routes_presenters,
     routes_public,
     routes_product,
     routes_publish,
+    routes_remix,
+    routes_cartoon,
     routes_render,
     routes_seo,
     routes_static,
@@ -47,5 +51,9 @@ ROUTERS: list = [
     routes_product.router,        # /product-studio/shots (job), /product-studio/runs
     routes_ops.router,            # auth lifecycle, invites, GDPR export/erase, ops metrics, maintenance
     routes_intelligence.router,   # /score/*, /memory/*, /shield/*, /radar/*, /expand/* (intelligence)
+    routes_planner.router,        # /plans: campaign planner (dated creative slots for the Calendar)
+    routes_presenters.router,     # /presenters: cast synthetic presenters per brand (job), list, patch, delete
+    routes_remix.router,          # /remix/static|clone|restyle (jobs), /remix/runs, /media/upload-video
+    routes_cartoon.router,        # /cartoon/stills (job), /cartoon/runs, /mascots/cast (job), /mascots
     routes_agency.router,         # agency: clients, approvals + /review, ads, API keys, /mcp
 ]

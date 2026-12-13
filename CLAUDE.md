@@ -14,9 +14,13 @@ image / video with failover, stdlib auth (PBKDF2 + HS256), credit-based billing.
 
 ## Capabilities wired into this project
 
-Lightweight skill packs are **vendored** under `.claude/skills/` (work with no install).
+Nineteen skill packs are **vendored** under `.claude/skills/` (work with no install;
+pinned commits, licenses and the one omission are in `.claude/THIRD_PARTY_NOTICES.md`,
+and `tests/test_vendored_skills.py` fails if this table and that folder drift apart).
+They come from three repos: obra/superpowers (workflow), anthropics/skills
+(frontend, design, testing, skill/MCP authoring) and cloudflare/security-audit-skill.
 All ten source repos are referenced in `.claude-plugin/marketplace.json`; add the
-marketplace and install the heavier ones on demand:
+marketplace and install the heavier, non-vendored ones on demand:
 
 ```
 /plugin marketplace add .

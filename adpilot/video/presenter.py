@@ -32,7 +32,8 @@ from . import pipeline as pl
 _log = logging.getLogger("adpilot.video.presenter")
 
 JOB_KIND = "video.presenter"
-QUALITY = "standard"            # the credit tier a presenter spot is billed at
+QUALITY = "standard"            # the credit tier a standard presenter spot is billed at
+TIER_QUALITY = {"standard": "standard", "premium": "premium"}   # presenter tier -> credit tier
 WORDS_PER_S = 2.5               # a calm commercial read (≈150 words per minute)
 MIN_S, MAX_S = 4, 120
 MAX_SCRIPT = 1200
@@ -45,14 +46,18 @@ def _provider():
     return vr.get_provider("wavespeed")
 
 
-def available() -> bool:
-    """A house aggregator key, a talking-avatar model and a house voice engine."""
+def quality_for(tier: str) -> str:
+    return TIER_QUALITY.get(tier or "standard", QUALITY)
+
+
+def available(tier: str = "standard") -> bool:
+    """A house aggregator key, a talking-avatar model for the tier and a house voice engine."""
     from ..providers import video_router as vr
     from . import tts
 
     try:
         p = _provider()
-        return bool(vr.house_key(p) and p.avatar_model() and tts.available("house"))
+        return bool(vr.house_key(p) and p.avatar_chain(tier) and tts.available("house"))
     except Exception:
         return False
 
@@ -106,23 +111,29 @@ def provenance_record() -> dict:
 # Start
 # --------------------------------------------------------------------------- #
 def start(doc: dict, account_id: Optional[str], *, image_id: str, script: str, voice: str,
-          prompt: str = "") -> dict:
-    """Reserve the spot's credits (standard video, per 15 s block of the estimated
-    speech) and queue the job. Raises EntitlementError before anything is queued."""
+          prompt: str = "", tier: str = "standard", cast_id: Optional[str] = None) -> dict:
+    """Reserve the spot's credits (the tier's video quality, per 15 s block of the
+    estimated speech) and queue the job. Raises EntitlementError before anything is queued."""
     from .. import entitlements as ent
 
     aid = pl._aid(account_id)
+    tier = tier if tier in TIER_QUALITY else "standard"
+    quality = quality_for(tier)
+    p = _provider()
+    chain = p.avatar_chain(tier)
     est = estimate_seconds(script)
     units = pl.blocks(est)
-    if not pl._house_budget_ok(aid, _provider().avatar_cost_usd(est)):
+    worst = max([p.avatar_cost_usd(est, m) for m in chain] or [p.avatar_cost_usd(est)])
+    if not pl._house_budget_ok(aid, worst):
         raise ent.QuotaExceeded("The monthly video spend cap is reached — try again next period.")
-    res = ent.reserve(aid, "video", units, quality=QUALITY, duration_s=pl.BLOCK, byo=False,
-                      meta={"route": "presenter", "doc": doc["id"]})
+    res = ent.reserve(aid, "video", units, quality=quality, duration_s=pl.BLOCK, byo=False,
+                      meta={"route": "presenter", "doc": doc["id"], "tier": tier})
     rid = "r" + _rand.token_hex(11)
     rec = {"docId": doc["id"], "docVersion": doc.get("version"), "doc": doc, "status": "queued",
-           "stage": "voice", "mode": "presenter", "quality": QUALITY, "source": "house", "engine": "",
+           "stage": "voice", "mode": "presenter", "quality": quality, "source": "house", "engine": "",
            "presenter": {"imageId": image_id, "script": script[:MAX_SCRIPT], "voice": voice,
-                         "prompt": (prompt or "")[:600], "estimatedSeconds": est},
+                         "prompt": (prompt or "")[:600], "estimatedSeconds": est, "tier": tier,
+                         "castId": cast_id, "models": chain, "modelIndex": 0},
            "reservationId": res.id, "unitsReserved": res.units, "creditsReserved": res.credits,
            "shots": [], "sub": None, "speechSeconds": None,
            "createdAt": time.time(), "result": None, "error": None}
@@ -135,7 +146,7 @@ def start(doc: dict, account_id: Optional[str], *, image_id: str, script: str, v
         raise
     pl._put_meta(aid, doc, status="rendering", jobId=job["id"], renderId=rid, mode="presenter")
     return {"job_id": job["id"], "render_id": rid, "credits_reserved": res.credits, "byo": False,
-            "quality": QUALITY, "seconds_estimated": est}
+            "quality": quality, "tier": tier, "seconds_estimated": est}
 
 
 # --------------------------------------------------------------------------- #
@@ -192,16 +203,33 @@ def _tick(ctx: jobs.JobContext, rec: dict, aid: str) -> dict:
             raise jobs.PermanentError("no voice engine is configured for the presenter")
         rec["speechSeconds"] = round(_seconds_of(audio, ".mp3") or float(pr.get("estimatedSeconds") or 0), 2)
         ctx.progress(20, "filming the presenter")
-        usd = p.avatar_cost_usd(float(rec["speechSeconds"] or 0))
-        if not pl._house_budget_ok(aid, usd):              # the house ceilings, as for every house shot
-            raise jobs.PermanentError("the house spend ceiling is reached")
-        try:
-            sub = p.submit_avatar(image, _mime(image), audio, pr.get("prompt") or "", key)
-        except vr.ProviderRejected as e:
-            raise jobs.PermanentError(str(e)) from None
-        # the vendor bills from the submit on, whether or not the clip is ever fetched
-        pl._record_spend(aid, usd)
-        rec["spendUsd"] = usd
+        # the tier's model chain: a model that refuses the request hands over to the next
+        # one; a model whose render later fails does too (see the poll stage)
+        chain = list(pr.get("models") or p.avatar_chain(pr.get("tier") or "standard"))
+        start_at = int(pr.get("modelIndex") or 0)
+        if not chain:
+            raise jobs.PermanentError("no presenter engine is configured")
+        sub, last_err = None, ""
+        for i in range(start_at, len(chain)):
+            model = chain[i]
+            usd = p.avatar_cost_usd(float(rec["speechSeconds"] or 0), model)
+            if not pl._house_budget_ok(aid, usd):          # the house ceilings, as for every house shot
+                raise jobs.PermanentError("the house spend ceiling is reached")
+            try:
+                sub = p.submit_avatar(image, _mime(image), audio, pr.get("prompt") or "", key, model=model)
+            except (vr.ProviderRejected, vr.ProviderError) as e:
+                last_err = str(e)
+                _log.info("presenter engine %d of %d refused %s: %s", i + 1, len(chain), rec["id"], type(e).__name__)
+                continue
+            # the vendor bills from the submit on, whether or not the clip is ever fetched
+            pl._record_spend(aid, usd)
+            rec["spendUsd"] = round(float(rec.get("spendUsd") or 0) + usd, 4)
+            pr["modelIndex"] = i
+            pr["models"] = chain
+            rec["presenter"] = pr
+            break
+        if sub is None:
+            raise jobs.PermanentError(last_err or "no presenter engine accepted the spot")
         rec["sub"], rec["stage"] = sub.to_dict(), "poll"
         pl._save(rec, aid)
         raise jobs.Reschedule(pl.POLL_S, "waiting for the presenter engine")
@@ -219,6 +247,14 @@ def _tick(ctx: jobs.JobContext, rec: dict, aid: str) -> dict:
             ctx.progress(min(85, 30 + int(5 * (ctx.attempt + 1))), "filming the presenter")
             raise jobs.Reschedule(pl.POLL_S, "waiting for the presenter engine")
         if res.state != "done" or not res.url:
+            chain = list(pr.get("models") or [])
+            nxt = int(pr.get("modelIndex") or 0) + 1
+            if nxt < len(chain):                     # failover: the next engine re-films the same speech
+                _log.info("presenter engine %d failed for %s; trying %d of %d", nxt, rec["id"], nxt + 1, len(chain))
+                pr["modelIndex"] = nxt
+                rec["presenter"], rec["sub"], rec["stage"] = pr, None, "voice"
+                pl._save(rec, aid)
+                raise jobs.Reschedule(1.0, "switching presenter engine")
             raise jobs.PermanentError(res.error or "the presenter engine returned no video")
         rec["stage"] = "store"
         rec["clipUrl"] = res.url
@@ -269,7 +305,8 @@ def _store_and_bill(ctx: jobs.JobContext, rec: dict, aid: str, p) -> dict:
     result = {"doc_id": rec["docId"], "render_id": rec["id"], "outputs": results,
               "video_id": out["video_id"], "video_url": out["url"], "poster_url": out["poster_url"],
               "credits_used": credits, "byo": False, "degraded_scenes": [], "voiceover": "on",
-              "mode": "presenter", "seconds": round(seconds, 2), "provenance": provenance_record()}
+              "mode": "presenter", "tier": pr.get("tier") or "standard", "presenter_id": pr.get("castId"),
+              "seconds": round(seconds, 2), "provenance": provenance_record()}
     rec.update(status="succeeded", stage="done", result=result)
     rec.pop("clipUrl", None)
     pl._save(rec, aid)

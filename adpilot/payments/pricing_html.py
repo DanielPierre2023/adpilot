@@ -109,6 +109,16 @@ PT: dict[str, dict[str, str]] = {
         "cmp_paid_meta": "Paid ads on Meta (Facebook, Instagram)",
         "cmp_agency": "Client workspaces, approvals, white-label", "cmp_api": "REST API and MCP server",
         "cmp_trial": "Free trial", "cmp_trial_val": "{d} days",
+        "w_img_cartoon": "Image, cartoon style", "w_img_remix": "Static ad remix (from a reference ad)",
+        "w_vid_clone": "Video ad clone, 720p", "w_vid_clone_hd": "Video ad clone, 1080p",
+        "w_vid_restyle": "Own-ad restyle, 720p", "w_vid_restyle_hd": "Own-ad restyle, 1080p",
+        "w_cast_mascot": "Brand mascot sheet (one-time)", "w_cast_presenter": "Presenter casting (one-time)",
+        "w_presenter_note": ("A presenter spot is charged at the standard video rate; the premium presenter tier "
+                             "at the premium rate."),
+        "cmp_cartoon": "Cartoon style", "cmp_cartoon_trial": "{n} watermarked stills",
+        "cmp_mascots": "Brand mascots", "cmp_remix": "Static ad remix", "cmp_clone": "Video ad clone",
+        "cmp_restyle": "Own-ad restyle", "cmp_presenters": "Generated presenters",
+        "cmp_premium_presenter": "Premium presenter tier", "per_brand": "{n} per brand", "unlimited": "no fixed limit (fair use)",
         "scroll_hint": "Scroll the table sideways to see every plan.",
     },
     "ro": {
@@ -158,6 +168,19 @@ PT: dict[str, dict[str, str]] = {
         "cmp_agency": "Spații de lucru pentru clienți, aprobări, white-label",
         "cmp_api": "API REST și server MCP",
         "cmp_trial": "Probă gratuită", "cmp_trial_val": "{d} zile",
+        "w_img_cartoon": "Imagine, stil desen animat",
+        "w_img_remix": "Remix de reclamă statică (după o reclamă de referință)",
+        "w_vid_clone": "Clonă de reclamă video, 720p", "w_vid_clone_hd": "Clonă de reclamă video, 1080p",
+        "w_vid_restyle": "Restilizarea reclamei proprii, 720p", "w_vid_restyle_hd": "Restilizarea reclamei proprii, 1080p",
+        "w_cast_mascot": "Fișă de mascotă a brandului (o singură dată)",
+        "w_cast_presenter": "Casting de prezentator (o singură dată)",
+        "w_presenter_note": ("Un spot cu prezentator se taxează la tariful video standard; nivelul premium pentru "
+                             "prezentatori, la tariful premium."),
+        "cmp_cartoon": "Stil desen animat", "cmp_cartoon_trial": "{n} imagini cu filigran",
+        "cmp_mascots": "Mascote de brand", "cmp_remix": "Remix de reclamă statică", "cmp_clone": "Clonă de reclamă video",
+        "cmp_restyle": "Restilizarea reclamei proprii", "cmp_presenters": "Prezentatori generați",
+        "cmp_premium_presenter": "Nivel premium pentru prezentatori", "per_brand": "{n} pe brand",
+        "unlimited": "fără limită fixă (utilizare rezonabilă)",
         "scroll_hint": "Derulați tabelul lateral pentru a vedea toate planurile.",
     },
     "el": {
@@ -208,6 +231,19 @@ PT: dict[str, dict[str, str]] = {
         "cmp_agency": "Χώροι εργασίας πελατών, εγκρίσεις, white-label",
         "cmp_api": "REST API και διακομιστής MCP",
         "cmp_trial": "Δωρεάν δοκιμή", "cmp_trial_val": "{d} ημέρες",
+        "w_img_cartoon": "Εικόνα, στιλ καρτούν",
+        "w_img_remix": "Remix στατικής διαφήμισης (από διαφήμιση αναφοράς)",
+        "w_vid_clone": "Κλώνος διαφήμισης βίντεο, 720p", "w_vid_clone_hd": "Κλώνος διαφήμισης βίντεο, 1080p",
+        "w_vid_restyle": "Ανανέωση ύφους δικής σας διαφήμισης, 720p",
+        "w_vid_restyle_hd": "Ανανέωση ύφους δικής σας διαφήμισης, 1080p",
+        "w_cast_mascot": "Φύλλο μασκότ της μάρκας (εφάπαξ)", "w_cast_presenter": "Casting παρουσιαστή (εφάπαξ)",
+        "w_presenter_note": ("Ένα σποτ με παρουσιαστή χρεώνεται με την τυπική τιμή βίντεο· το premium επίπεδο "
+                             "παρουσιαστών με την τιμή premium."),
+        "cmp_cartoon": "Στιλ καρτούν", "cmp_cartoon_trial": "{n} εικόνες με υδατογράφημα",
+        "cmp_mascots": "Μασκότ μάρκας", "cmp_remix": "Remix στατικής διαφήμισης",
+        "cmp_clone": "Κλώνος διαφήμισης βίντεο", "cmp_restyle": "Ανανέωση ύφους δικής σας διαφήμισης",
+        "cmp_presenters": "Παραγόμενοι παρουσιαστές", "cmp_premium_presenter": "Premium επίπεδο παρουσιαστών",
+        "per_brand": "{n} ανά μάρκα", "unlimited": "χωρίς σταθερό όριο (εύλογη χρήση)",
         "scroll_hint": "Κυλήστε τον πίνακα οριζόντια για να δείτε όλα τα προγράμματα.",
     },
     "fr": {
@@ -259,6 +295,20 @@ PT: dict[str, dict[str, str]] = {
         "cmp_agency": "Espaces clients, validations, marque blanche",
         "cmp_api": "API REST et serveur MCP",
         "cmp_trial": "Essai gratuit", "cmp_trial_val": "{d} jours",
+        "w_img_cartoon": "Image, style dessin animé",
+        "w_img_remix": "Remix d'annonce statique (d'après une annonce de référence)",
+        "w_vid_clone": "Clone d'annonce vidéo, 720p", "w_vid_clone_hd": "Clone d'annonce vidéo, 1080p",
+        "w_vid_restyle": "Relooking de votre propre annonce, 720p",
+        "w_vid_restyle_hd": "Relooking de votre propre annonce, 1080p",
+        "w_cast_mascot": "Planche de mascotte de marque (une seule fois)",
+        "w_cast_presenter": "Casting de présentateur (une seule fois)",
+        "w_presenter_note": ("Un spot avec présentateur est décompté au tarif vidéo standard ; le niveau "
+                             "présentateur premium, au tarif premium."),
+        "cmp_cartoon": "Style dessin animé", "cmp_cartoon_trial": "{n} visuels filigranés",
+        "cmp_mascots": "Mascottes de marque", "cmp_remix": "Remix d'annonce statique",
+        "cmp_clone": "Clone d'annonce vidéo", "cmp_restyle": "Relooking de votre propre annonce",
+        "cmp_presenters": "Présentateurs générés", "cmp_premium_presenter": "Niveau présentateur premium",
+        "per_brand": "{n} par marque", "unlimited": "sans limite fixe (usage raisonnable)",
         "scroll_hint": "Faites défiler le tableau horizontalement pour voir toutes les offres.",
     },
     "de": {
@@ -308,6 +358,19 @@ PT: dict[str, dict[str, str]] = {
         "cmp_agency": "Kunden-Workspaces, Freigaben, White-Label",
         "cmp_api": "REST-API und MCP-Server",
         "cmp_trial": "Kostenloser Test", "cmp_trial_val": "{d} Tage",
+        "w_img_cartoon": "Bild, Cartoon-Stil",
+        "w_img_remix": "Remix einer statischen Anzeige (nach einer Referenzanzeige)",
+        "w_vid_clone": "Klon einer Videoanzeige, 720p", "w_vid_clone_hd": "Klon einer Videoanzeige, 1080p",
+        "w_vid_restyle": "Neuer Look für Ihre eigene Anzeige, 720p",
+        "w_vid_restyle_hd": "Neuer Look für Ihre eigene Anzeige, 1080p",
+        "w_cast_mascot": "Marken-Maskottchen-Bogen (einmalig)", "w_cast_presenter": "Presenter-Casting (einmalig)",
+        "w_presenter_note": ("Ein Presenter-Spot wird zum Standard-Videotarif berechnet, die "
+                             "Premium-Presenter-Stufe zum Premium-Tarif."),
+        "cmp_cartoon": "Cartoon-Stil", "cmp_cartoon_trial": "{n} Bilder mit Wasserzeichen",
+        "cmp_mascots": "Marken-Maskottchen", "cmp_remix": "Remix statischer Anzeigen",
+        "cmp_clone": "Klon einer Videoanzeige", "cmp_restyle": "Neuer Look für eigene Anzeigen",
+        "cmp_presenters": "Generierte Presenter", "cmp_premium_presenter": "Premium-Presenter-Stufe",
+        "per_brand": "{n} pro Marke", "unlimited": "ohne feste Grenze (Fair Use)",
         "scroll_hint": "Scrollen Sie die Tabelle seitlich, um alle Tarife zu sehen.",
     },
 }
@@ -614,6 +677,7 @@ def weights_table(lang: str, cat: Optional[dict] = None) -> str:
     items = [("w_copy", w["copy"]["standard"])]
     items += [(f"w_img_{k}", v) for k, v in w["image"].items()]
     items += [(f"w_vid_{k}", v) for k, v in w["video"].items()]
+    items += [(f"w_cast_{k}", v) for k, v in w.get("cast", {}).items()]
     rows = "".join(
         f'<tr><th scope="row">{_e(t(lang, k))}</th>'
         f'<td>{_e(fmt_int(v, lang) if v else t(lang, "w_free"))}</td></tr>' for k, v in items)
@@ -622,7 +686,8 @@ def weights_table(lang: str, cat: Optional[dict] = None) -> str:
             f'<table class="wtable"><caption class="sr">{_e(t(lang, "weights_cap"))}</caption>'
             f'<thead><tr><th scope="col">{_e(t(lang, "w_item"))}</th><th scope="col">{_e(t(lang, "w_credits"))}</th>'
             f'</tr></thead><tbody>{rows}</tbody></table>'
-            f'<p class="pr-small">{_e(t(lang, "w_note", s=cat["video_block_s"], min=lo, max=hi))}</p>')
+            f'<p class="pr-small">{_e(t(lang, "w_note", s=cat["video_block_s"], min=lo, max=hi))} '
+            f'{_e(t(lang, "w_presenter_note"))}</p>')
 
 
 def compare_table(lang: str, cat: Optional[dict] = None) -> str:
@@ -647,6 +712,25 @@ def compare_table(lang: str, cat: Optional[dict] = None) -> str:
             return no
         return contract if p.get("custom") else t(lang, "byo_val", n=fmt_int(p["byo_gen_cap"], lang))
 
+    def feat(p, key):
+        return yes if (p.get("features") or {}).get(key) else no
+
+    def count(p, key):
+        """Cast characters per brand: unlimited / none / n per brand (custom: by contract)."""
+        n = int((p.get("features") or {}).get(key) or 0)
+        if p.get("custom"):
+            return contract
+        if n < 0:
+            return t(lang, "unlimited")
+        return no if n == 0 else t(lang, "per_brand", n=fmt_int(n, lang))
+
+    def cartoon(p):
+        f = p.get("features") or {}
+        if not f.get("cartoon"):
+            return no
+        trial = int(f.get("cartoon_trial") or 0)
+        return t(lang, "cmp_cartoon_trial", n=fmt_int(trial, lang)) if trial else yes
+
     days = cat["trial_days"]
     rows = [
         (t(lang, "credits_month"), credits),
@@ -654,6 +738,13 @@ def compare_table(lang: str, cat: Optional[dict] = None) -> str:
         (t(lang, "brands"), lambda p: num(p, "brands")),
         (t(lang, "seats"), lambda p: num(p, "seats")),
         (t(lang, "video"), lambda p: yes if p.get("video") else no),
+        (t(lang, "cmp_cartoon"), cartoon),
+        (t(lang, "cmp_mascots"), lambda p: count(p, "mascots")),
+        (t(lang, "cmp_remix"), lambda p: feat(p, "remix")),
+        (t(lang, "cmp_clone"), lambda p: feat(p, "clone")),
+        (t(lang, "cmp_restyle"), lambda p: feat(p, "restyle")),
+        (t(lang, "cmp_presenters"), lambda p: count(p, "presenters")),
+        (t(lang, "cmp_premium_presenter"), lambda p: feat(p, "premium_presenter")),
         (t(lang, "byo"), byo),
         (t(lang, "watermark"), lambda p: yes if p.get("watermark") else no),
         (t(lang, "cmp_paid_meta"), lambda p: yes if "meta" in (p.get("paid_networks") or []) else no),

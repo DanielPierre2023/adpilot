@@ -215,7 +215,7 @@ def test_catalog_items_match_approved_pricing():
 
     items = sb.catalog_items()
     assert items["plan:creator:month"]["amount"] == 2900 and items["plan:creator:year"]["amount"] == 24 * 12 * 100
-    assert items["plan:agency_pro:year"]["amount"] == 375 * 12 * 100
+    assert items["plan:agency_pro:year"]["amount"] == 399 * 12 * 100
     assert items["addon:credits_2000"]["amount"] == 29900 and items["addon:extra_seat"]["recurring"] is True
     assert items["addon:credits_100"]["recurring"] is False
     assert "plan:free:month" not in items and "plan:enterprise:month" not in items and "plan:owner:month" not in items

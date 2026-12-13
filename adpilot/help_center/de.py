@@ -177,6 +177,68 @@ C = {
                  "KI-Kennzeichnung (den IPTC-Digital-Source-Type compositeSynthetic)."),
             ],
         },
+        "remix": {
+            "title": "Anzeigen-Remix",
+            "intro": ("Eine neue Anzeige aus einer vorhandenen: Geben Sie einem Ihrer Bilder einen neuen Stil, klonen "
+                      "Sie das Format eines Referenzvideos mit Ihrem eigenen Produkt oder verleihen Sie Ihrem eigenen "
+                      "Clip einen neuen Look. Remixe laufen immer über AdPilot-Credits, nie über Ihre eigenen Schlüssel."),
+            "steps": [
+                "Öffnen Sie [[rx.nav]] und wählen Sie [[rx.tab.static]], [[rx.tab.clone]] oder [[rx.tab.restyle]].",
+                ("[[rx.tab.static]]: Laden Sie eines Ihrer Bilder hoch, beschreiben Sie, was sich ändern soll, und "
+                 "fügen Sie optional bis zu {remix_refs} Produktbilder hinzu, die die Engine originalgetreu halten "
+                 "muss. {remix_credits} Credits pro Bild."),
+                ("[[rx.tab.clone]]: Laden Sie ein Referenzvideo hoch (MP4, bis {video_upload_mb} MB), beschreiben Sie "
+                 "die neue Anzeige oder schreiben Sie ihr Skript, wählen Sie die Länge (bis {clone_max_s} Sekunden) und "
+                 "setzen Sie das Häkchen bei der Rechtebestätigung. {clone_credits} Credits pro angefangenem "
+                 "{block_s}-Sekunden-Block, {clone_hd_credits} in HD."),
+                ("[[rx.tab.restyle]]: Laden Sie Ihren eigenen Clip hoch (bis {restyle_max_s} Sekunden werden "
+                 "verwendet), beschreiben Sie den neuen Look und setzen Sie das Häkchen bei der Rechtebestätigung. "
+                 "{restyle_credits} Credits, {restyle_hd_credits} in HD; der Originalton bleibt, sofern Sie "
+                 "[[rx.keepAudio]] nicht ausschalten."),
+                ("Drücken Sie die Schaltfläche. Beschreibung und Skript durchlaufen zuerst den Compliance-Schutz mit "
+                 "den eigenen Regeln der Marke: Ein blockierter Text wird abgelehnt, bevor ein Credit bewegt wird, mit "
+                 "den Gründen in einer Liste. Das Ergebnis erscheint unter [[rx.recent]] und in Ihrer Galerie oder bei "
+                 "Ihren Videos; ein fehlgeschlagener Remix wird erstattet."),
+            ],
+            "notes": [
+                ("Klonen Sie nur Anzeigen, die Ihnen gehören oder für die Sie eine Lizenz besitzen; die Bestätigung "
+                 "wird mit dem Remix gespeichert. Ein Klon ist neues KI-Material und trägt die maschinenlesbare "
+                 "KI-Markierung in der Datei (trainedAlgorithmicMedia); ein umgestalteter Clip oder ein remixtes Bild "
+                 "wird als Bearbeitung Ihres eigenen Materials markiert (compositeSynthetic). Wenn Sie einen Klon "
+                 "veröffentlichen, weisen Sie darauf hin, dass er KI-generiert ist."),
+                "Der Bild-Remix ist ab dem Plan Creator enthalten, Klonen und Umgestalten ab dem Plan Business.",
+            ],
+        },
+        "cartoon": {
+            "title": "Cartoon-Stil und Maskottchen",
+            "intro": ("Jedes Ihrer Bilder als Cartoon neu gezeichnet — {cartoon_styles} Looks, Ihr Produkt und Ihr "
+                      "Text bleiben wie sie sind — und ein eigenes Maskottchen, das Ihre Marke behält und in jedes "
+                      "Bild setzen kann. Beides läuft über AdPilot-Credits, nie über Ihre eigenen Schlüssel."),
+            "steps": [
+                "Öffnen Sie [[ct.nav]] und wählen Sie [[ct.tab.still]] oder [[ct.tab.mascots]].",
+                ("[[ct.tab.still]]: Laden Sie eines Ihrer Bilder hoch, wählen Sie einen Look, ergänzen Sie optional "
+                 "einen kurzen Hinweis und ein Format, und wählen Sie unter [[ct.mascot]] ein Maskottchen, wenn "
+                 "die Marke eines hat. {cartoon_credits} Credits pro Bild; das Ergebnis erscheint unter "
+                 "[[ct.recent]] und in Ihrer Galerie."),
+                ("[[ct.tab.mascots]]: Geben Sie dem Maskottchen einen Namen, beschreiben Sie es (oder laden Sie "
+                 "eine vorhandene Zeichnung hoch) und drücken Sie die Schaltfläche. Die Engine zeichnet ein "
+                 "Basisbild und {mascot_poses} weitere Posen derselben Figur — einmalig {mascot_credits} Credits "
+                 "pro Maskottchen. Klicken Sie auf ein Bild des Bogens, damit jedes Cartoon-Bild es kopiert "
+                 "([[ct.m.useRef]])."),
+                ("Ihr Hinweis und die Beschreibung des Maskottchens durchlaufen zuerst den Compliance-Schutz mit "
+                 "den Regeln der Marke: Ein blockierter Text wird abgelehnt, bevor ein Credit bewegt wird, mit den "
+                 "Gründen. Ein fehlgeschlagenes Bild oder Maskottchen wird erstattet."),
+            ],
+            "notes": [
+                ("Der Free-Plan enthält {cartoon_trial} Cartoon-Bilder zum Ausprobieren; wie seine anderen Bilder "
+                 "tragen sie ein Wasserzeichen. Maskottchen sind ab dem Creator-Plan enthalten, mit einer vom Plan "
+                 "festgelegten Anzahl pro Marke."),
+                ("Zwei hauseigene Engines zeichnen die Bilder in Ausfallreihenfolge; ein Maskottchen-Bogen ist "
+                 "neues synthetisches Bildmaterial und trägt in jeder Datei die maschinenlesbare KI-Kennzeichnung "
+                 "(trainedAlgorithmicMedia), ein Cartoon-Bild ist als Bearbeitung Ihres eigenen Bildes markiert "
+                 "(compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Videospots",
             "intro": ("Videos von {min_s} bis {max_s} Sekunden mit Sprecherstimme, Musik, Untertiteln und Endkarte, "
@@ -185,7 +247,11 @@ C = {
             "steps": [
                 "Öffnen Sie [[vx.nav]] und klicken Sie auf [[vx.new]].",
                 ("Wählen Sie Marke, Plattform, Länge, Format und Qualität sowie optional Sprecherstimme, Musik und ein "
-                 "kurzes Briefing und klicken Sie dann auf [[vx.create]]."),
+                 "kurzes Briefing und klicken Sie dann auf [[vx.direct]], um zuerst das Storyboard zu prüfen, oder "
+                 "auf [[vx.create]], um sofort zu rendern."),
+                ("Unter [[vx.sb.title]] ist noch nichts gerendert oder abgerechnet: Ändern Sie Bildschirmtext, "
+                 "Sprechertext und Shot-Prompts jeder Szene, ordnen Sie Szenen neu oder entfernen Sie sie, und "
+                 "klicken Sie dann auf [[vx.render]]. Die Fußzeile zeigt, was das erste Rendern kostet."),
                 ("Credits je angefangene {block_s} Sekunden: Motion Graphic {w_motion} (Markenbilder und Text, ohne "
                  "KI-Filmmaterial), Entwurf {w_draft}, Standard {w_standard}, Premium {w_premium}, 4K {w_4k}."),
                 ("Ziehen Sie in der [[vx.timeline]] des Editors die Szenen, um sie neu anzuordnen, und ändern Sie "
@@ -201,6 +267,10 @@ C = {
                  "einer AdPilot-Stimme. Presenter-Spots laufen immer über AdPilot-Credits, nie über Ihre "
                  "eigenen Schlüssel: Qualität Standard, {w_standard} Credits je angefangene {block_s} "
                  "Sekunden Sprache."),
+                ("[[vx.cast.tab]]: Statt eines Fotos beschreiben Sie einen Presenter, und AdPilot castet eine "
+                 "synthetische Person für die Marke (vier Porträts, einmalig {cast_credits} Credits); die Marke "
+                 "hält so viele Presenter, wie ihr Plan erlaubt, und dreht sie immer wieder. Die Stufe Premium "
+                 "({w_premium} Credits je angefangene {block_s} Sekunden) ist ab dem Plan Business enthalten."),
             ],
             "notes": [
                 ("Ein Shot, den keine Video-Engine erstellen konnte, wird durch eine Markenfarbe ersetzt und nicht "
@@ -232,6 +302,29 @@ C = {
                  "([[intel.read]])."),
             ],
             "notes": [],
+        },
+        "plan": {
+            "title": "Eine Kampagne planen: Ziel, Budget, Zeitraum und Märkte",
+            "intro": ("[[cp.nav]] macht aus einem Ziel einen datierten Plan von Creatives. Sie geben Ziel, Budget, Zeitraum, "
+                      "Netzwerke und Märkte an; AdPilot verteilt die Slots auf drei Phasen (Start, Aufbau, Schub), setzt zwei "
+                      "Tage vor jedem lokalen Feiertag ein Creative und teilt das Budget auf die Slots auf."),
+            "steps": [
+                ("Öffnen Sie [[cp.nav]], klicken Sie auf [[cp.new]], wählen Sie die Marke und füllen Sie [[cp.objective]], "
+                 "[[cp.budget]], den Zeitraum, [[cp.cadence]], die Netzwerke und bis zu acht Märkte aus. Klicken Sie auf [[cp.make]]."),
+                ("Prüfen Sie die Slots: Jeder hat einen Tag, ein Netzwerk, ein Format, ein Thema und einen Aufhänger. Ändern "
+                 "Sie alles direkt in der Liste; ein verschobenes Datum hält den Plan sortiert. [[cp.skip]] nimmt einen Slot "
+                 "heraus, ohne ihn zu löschen."),
+                ("Rückt der Tag eines Slots näher, klicken Sie auf [[cp.generate]]: Der Slot wird zum Brief, und die Creatives "
+                 "werden für dieses Netzwerk und diesen Markt in der Sprache der Marke erzeugt. [[cp.openCreate]] zeigt sie in "
+                 "Erstellen zum Bearbeiten, Planen oder Veröffentlichen."),
+                ("Jeder geplante Slot erscheint auch im [[pub.calendar]] als gestrichelter Chip. Ziehen Sie ihn auf einen "
+                 "anderen Tag, um ihn zu verschieben; klicken Sie ihn an, um den Plan an dieser Stelle zu öffnen."),
+            ],
+            "notes": [
+                ("Die Planung verwendet eine einzige Texterzeugung; die Creatives werden erst beim Erzeugen abgerechnet, Slot für "
+                 "Slot, sodass ein Plan Ihr Kontingent nie im Voraus verbraucht. Budgets werden in der Währung der Marke angezeigt "
+                 "und teilen Ihre Mediaausgaben auf; AdPilot gibt sie nicht aus."),
+            ],
         },
         "connect": {
             "title": "Social-Media-Konten verbinden",

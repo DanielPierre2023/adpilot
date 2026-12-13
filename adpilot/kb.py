@@ -161,6 +161,20 @@ def _media_facts() -> dict:
     except OSError:
         pass
     try:
+        from .video import remix
+
+        out.update(clone_max_s=remix._provider().CLONE_MAX_S, restyle_max_s=remix._provider().RESTYLE_MAX_S,
+                   video_upload_mb=remix.VIDEO_UPLOAD_MAX_BYTES // (1024 * 1024), remix_refs=remix.MAX_REFS["static"],
+                   clone_refs=remix.MAX_REFS["clone"])
+    except Exception:
+        out.update(clone_max_s=60, restyle_max_s=15, video_upload_mb=32, remix_refs=4, clone_refs=6)
+    try:
+        from .video import cartoon
+
+        out.update(cartoon_styles=len(cartoon.STYLES), mascot_poses=len(cartoon.POSES))
+    except Exception:
+        out.update(cartoon_styles=9, mascot_poses=4)
+    try:
         from .api.routes_product import MAX_SCENES
         from .api.routes_video import AnimateCreate
         from .video import presenter

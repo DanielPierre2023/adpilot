@@ -130,7 +130,7 @@ def test_concrete_prices_cyprus_and_germany():
         "free": "€0", "creator": "€34.51", "business": "€94.01", "agency": "€236.81", "agency_pro": "€534.31"}
     s = _parse(ph.section("de", "DE", "excl", "year"))
     amt = {b["plan"]: b["amt"] for b in s.boxes}
-    assert amt["creator"] == "24 €" and amt["agency_pro"] == "375 €"
+    assert amt["creator"] == "24 €" and amt["agency_pro"] == "399 €"
     assert "288 €" in [b for b in s.boxes if b["plan"] == "creator"][0]["sub"]
 
 

@@ -170,7 +170,7 @@ BYO generation counts against the plan's `byo_gen_cap`, never against credits.
 | `creator` | 29 | 24 | 150 | 30 | 1 | 1 | 300 |
 | `business` | 79 | 65 | 500 | 120 | 3 | 3 | 1200 |
 | `agency` | 199 | 165 | 1400 | 400 | 10 | 5 | 4000 |
-| `agency_pro` | 449 | 375 | 3500 | 1200 | 30 | 15 | 12000 |
+| `agency_pro` | 449 | 399 | 3500 | 1200 | 30 | 15 | 12000 |
 
 - `free` has no video, no BYO, and a watermark.
 - Paid-launch networks: `creator` Meta only; `business` Meta, Google, TikTok,
@@ -672,10 +672,15 @@ with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.
 `_http_bytes`): WaveSpeed.ai (`WAVESPEED_API_KEY`; one model per quality in
 `ADPILOT_WAVESPEED_MODEL_<Q>`, defaults MiniMax H3 / Seedance 2.5 flash / Veo 3.1 fast;
 submit `{model}/{text|image}-to-video`, poll `predictions/{id}/result`, start frames are
-uploaded first and passed as the upload's https URL; also the talking-avatar model for
-presenter spots, `ADPILOT_WAVESPEED_AVATAR_MODEL`, default `bytedance/omni-human-2.0`:
-photo + mp3 uploaded, `POST {model}`, same poll — `adpilot/video/presenter.py`, house
-only, billed per 15 s of speech), Google Veo
+uploaded first and passed as the upload's https URL; also the talking-avatar engines for
+presenter spots: the standard chain `ADPILOT_WAVESPEED_AVATAR_MODEL` → `_AVATAR_FALLBACK`
+(defaults `heygen/avatar-6/turbo` → `bytedance/omni-human-2.0`; a refusing or failing
+engine hands the speech to the next) and the premium tier `_AVATAR_PREMIUM` (default
+`bytedance/seedance-2.5-flash/talking-avatar`, 130 credits): photo + mp3 uploaded,
+`POST {model}`, same poll — `adpilot/video/presenter.py`, house only, billed per 15 s of
+speech; and the casting portraits `ADPILOT_WAVESPEED_PORTRAIT_MODEL` (default
+`google/nano-banana-3/text-to-image`, 2k, four takes per presenter, falls back to the
+house image chain — `adpilot/video/casting.py`, one-time `cast/presenter` fee)), Google Veo
 (Gemini API long-running operations; OFF unless a model id is set per quality in
 `ADPILOT_VEO_MODEL_<Q>` — the Veo 3.1 preview ids were shut down in the Gemini API on
 2026-10-22 and Google's replacement, `gemini-omni-1.2-flash`, uses the Interactions API,
@@ -724,7 +729,15 @@ captions, order, trims, music, voice and end card re-assemble for free.
 | --- | --- | --- |
 | `POST /video` | campaigns.manage, active account | Direct + queue a render (202) |
 | `POST /videos/animate` | campaigns.manage, active account | Animate a creative: one 5–10 s image-to-video scene from a gallery image, as a normal VideoDoc + render (202); metered as video |
-| `POST /videos/presenter` | campaigns.manage, active account | Presenter spot: an own photo says a script through the house talking-avatar model + house voice (202, `video.presenter` job); metered as standard video per 15 s of speech, never on an own key; 503 `presenter_unavailable` when off |
+| `POST /videos/presenter` | campaigns.manage, active account | Presenter spot: an own photo (`image_id`) or a cast presenter (`presenter_id`, 409 `presenter_not_ready`) says a script through the house talking-avatar chain + house voice (202, `video.presenter` job); `tier` standard or premium (402 when the plan lacks it); metered as video of the tier's quality per 15 s of speech, never on an own key; 503 `presenter_unavailable` when off |
+| `POST /presenters/cast` | editor, active account | Cast a synthetic presenter for a brand from a brief: four AI-marked portraits (202, `presenter.cast` job), one-time `cast/presenter` fee; 402 `not_in_plan` / `cast_limit` (per-brand number by plan), 503 `casting_unavailable` |
+| `GET /presenters?brand=` · `PATCH /presenters/{id}` · `DELETE /presenters/{id}` | viewer · editor · editor | The brand's cast presenters (status, portraits, chosen face, limit per brand, fee) · rename or choose the face · forget (portraits stay for spots already made) |
+| `POST /remix/static` | campaigns.manage, active account | Ad remix of an own picture from a prompt (+ up to 4 own reference pictures) on the house image-edit model (202, `remix.run` job); `image/remix` credits; 402 `not_in_plan`, 422 `compliance_blocked` (the Compliance shield refused the text; issues in the detail), 503 `remix_unavailable` |
+| `POST /remix/clone` · `POST /remix/restyle` | campaigns.manage, active account | A new ad in the format of an uploaded reference video (prompt and/or script, 8–60 s, 720p/1080p, own product pictures) · the account's own clip (≤ 15 s) in a new look; both need `rights_confirmed: true` (422 `rights_required`) and pass the Compliance shield; `video/clone[_hd]` resp. `video/restyle[_hd]` credits per started 15 s block; results AI-marked (clone `trainedAlgorithmicMedia`, restyle `compositeSynthetic`) |
+| `POST /cartoon/stills` | campaigns.manage, active account | One of the account's own pictures redrawn in a cartoon look (9 styles; optional note, format and one of the brand's mascots) on the house image-edit model with a second edit model as the failover (202, `cartoon.run` job); `image/cartoon` credits; the Free plan's stills are watermarked and capped (402 `cartoon_trial`); 422 `compliance_blocked`, 503 `cartoon_unavailable` |
+| `GET /cartoon/runs?brand=` · `DELETE /cartoon/runs/{id}` | viewer · editor | The account's stills + the catalog (in the plan, available, credits, styles, the trial) + the brand's ready mascots · hide a still |
+| `POST /mascots/cast` · `GET /mascots?brand=` · `PATCH /mascots/{id}` · `DELETE /mascots/{id}` | campaigns.manage · viewer · editor · editor | A brand mascot from a name + brief (or the brand's own drawing): a base picture (portrait model, else the house image chain) plus 4 poses on the house character model (202, `mascot.cast` job), `cast/mascot` credits once, a per-brand number set by the plan (402 `not_in_plan` / `cast_limit`); every sheet picture AI-marked `trainedAlgorithmicMedia` · list · rename / choose the reference picture · forget |
+| `GET /remix/runs?brand=` · `DELETE /remix/runs/{id}` · `POST /media/upload-video` | viewer · editor · campaigns.manage | The account's remixes + the catalog (per mode: in the plan, available, credits, limits) · hide a run · store an MP4 (raw body ≤ 32 MB, `ftyp` sniffed, duration probed) for the owner account |
 | `GET /videos`, `GET /videos/{id}` | viewer | List; document + latest render + re-render estimate |
 | `PUT /videos/{id}?expected_version=` | editor | Save an edit (409 on a stale version) |
 | `POST /videos/{id}/render` | campaigns.manage, active account | Re-render changed scenes (202; 409 while rendering) |

@@ -34,6 +34,10 @@
       'bill.perMonth': '/ month', 'bill.billedYearly': 'billed yearly', 'bill.exVat': 'Prices exclude VAT; VAT is added at checkout for your country.',
       'bill.creditsMo.one': '{n} credit / month', 'bill.creditsMo.few': '{n} credits / month', 'bill.creditsMo.other': '{n} credits / month', 'bill.publishesMo.one': '{n} publish / month', 'bill.publishesMo.few': '{n} publishes / month', 'bill.publishesMo.other': '{n} publishes / month', 'bill.brandsN.one': '{n} brand', 'bill.brandsN.few': '{n} brands', 'bill.brandsN.other': '{n} brands',
       'bill.seatsN.one': '{n} seat', 'bill.seatsN.few': '{n} seats', 'bill.seatsN.other': '{n} seats', 'bill.video': 'Video', 'bill.noVideo': 'No video', 'bill.byoN.one': '{n} own-key generation', 'bill.byoN.few': '{n} own-key generations', 'bill.byoN.other': '{n} own-key generations',
+      'bill.feat.cartoon': 'Cartoon style', 'bill.feat.cartoonTrial.one': '{n} cartoon still to try (watermarked)', 'bill.feat.cartoonTrial.few': '{n} cartoon stills to try (watermarked)', 'bill.feat.cartoonTrial.other': '{n} cartoon stills to try (watermarked)',
+      'bill.feat.remix': 'Static ad remix', 'bill.feat.clone': 'Video ad clone', 'bill.feat.restyle': 'Own-ad restyle', 'bill.feat.premiumPresenter': 'Premium presenter tier',
+      'bill.feat.mascotsN.one': '{n} mascot per brand', 'bill.feat.mascotsN.few': '{n} mascots per brand', 'bill.feat.mascotsN.other': '{n} mascots per brand', 'bill.feat.mascotsAll': 'Mascots: no fixed limit (fair use)',
+      'bill.feat.presentersN.one': '{n} presenter per brand', 'bill.feat.presentersN.few': '{n} presenters per brand', 'bill.feat.presentersN.other': '{n} presenters per brand', 'bill.feat.presentersAll': 'Presenters: no fixed limit (fair use)',
       'bill.choose': 'Choose', 'bill.isCurrent': 'Current plan', 'bill.trial.one': 'Start {n}-day trial', 'bill.trial.few': 'Start {n}-day trial', 'bill.trial.other': 'Start {n}-day trial',
       'bill.switch': 'Switch plan', 'bill.contact': 'Contact us', 'bill.enterprise': 'Custom price and limits, set by contract.', 'bill.customPrice': 'Custom price',
       'bill.addons': 'Credits & add-ons', 'bill.pack.one': '{n} credit', 'bill.pack.few': '{n} credits', 'bill.pack.other': '{n} credits', 'bill.pub100': '+100 publishes',
@@ -79,6 +83,10 @@
       'bill.perMonth': '/ lună', 'bill.billedYearly': 'facturat anual', 'bill.exVat': 'Prețurile nu includ TVA; TVA-ul țării tale se adaugă la plată.',
       'bill.creditsMo.one': '{n} credit / lună', 'bill.creditsMo.few': '{n} credite / lună', 'bill.creditsMo.other': '{n} de credite / lună', 'bill.publishesMo.one': '{n} publicare / lună', 'bill.publishesMo.few': '{n} publicări / lună', 'bill.publishesMo.other': '{n} de publicări / lună', 'bill.brandsN.one': '{n} brand', 'bill.brandsN.few': '{n} branduri', 'bill.brandsN.other': '{n} de branduri',
       'bill.seatsN.one': '{n} loc', 'bill.seatsN.few': '{n} locuri', 'bill.seatsN.other': '{n} de locuri', 'bill.video': 'Video', 'bill.noVideo': 'Fără video', 'bill.byoN.one': '{n} generare cu chei proprii', 'bill.byoN.few': '{n} generări cu chei proprii', 'bill.byoN.other': '{n} de generări cu chei proprii',
+      'bill.feat.cartoon': 'Stil desen animat', 'bill.feat.cartoonTrial.one': '{n} imagine desen animat de probă (cu filigran)', 'bill.feat.cartoonTrial.few': '{n} imagini desen animat de probă (cu filigran)', 'bill.feat.cartoonTrial.other': '{n} de imagini desen animat de probă (cu filigran)',
+      'bill.feat.remix': 'Remix de reclamă statică', 'bill.feat.clone': 'Clonă de reclamă video', 'bill.feat.restyle': 'Restilizarea reclamei proprii', 'bill.feat.premiumPresenter': 'Nivel premium pentru prezentatori',
+      'bill.feat.mascotsN.one': '{n} mascotă pe brand', 'bill.feat.mascotsN.few': '{n} mascote pe brand', 'bill.feat.mascotsN.other': '{n} de mascote pe brand', 'bill.feat.mascotsAll': 'Mascote: fără limită fixă (utilizare rezonabilă)',
+      'bill.feat.presentersN.one': '{n} prezentator pe brand', 'bill.feat.presentersN.few': '{n} prezentatori pe brand', 'bill.feat.presentersN.other': '{n} de prezentatori pe brand', 'bill.feat.presentersAll': 'Prezentatori: fără limită fixă (utilizare rezonabilă)',
       'bill.choose': 'Alege', 'bill.isCurrent': 'Planul curent', 'bill.trial.one': 'Începe proba de {n} zi', 'bill.trial.few': 'Începe proba de {n} zile', 'bill.trial.other': 'Începe proba de {n} de zile',
       'bill.switch': 'Schimbă planul', 'bill.contact': 'Contactează-ne', 'bill.enterprise': 'Preț și limite personalizate, stabilite prin contract.', 'bill.customPrice': 'Preț personalizat',
       'bill.addons': 'Credite și suplimente', 'bill.pack.one': '{n} credit', 'bill.pack.few': '{n} credite', 'bill.pack.other': '{n} de credite', 'bill.pub100': '+100 publicări',
@@ -124,6 +132,10 @@
       'bill.perMonth': '/ μήνα', 'bill.billedYearly': 'χρέωση ετησίως', 'bill.exVat': 'Οι τιμές δεν περιλαμβάνουν ΦΠΑ· ο ΦΠΑ της χώρας σας προστίθεται στο ταμείο.',
       'bill.creditsMo.one': '{n} μονάδα / μήνα', 'bill.creditsMo.few': '{n} μονάδες / μήνα', 'bill.creditsMo.other': '{n} μονάδες / μήνα', 'bill.publishesMo.one': '{n} δημοσίευση / μήνα', 'bill.publishesMo.few': '{n} δημοσιεύσεις / μήνα', 'bill.publishesMo.other': '{n} δημοσιεύσεις / μήνα', 'bill.brandsN.one': '{n} μάρκα', 'bill.brandsN.few': '{n} μάρκες', 'bill.brandsN.other': '{n} μάρκες',
       'bill.seatsN.one': '{n} θέση', 'bill.seatsN.few': '{n} θέσεις', 'bill.seatsN.other': '{n} θέσεις', 'bill.video': 'Βίντεο', 'bill.noVideo': 'Χωρίς βίντεο', 'bill.byoN.one': '{n} δημιουργία με δικά κλειδιά', 'bill.byoN.few': '{n} δημιουργίες με δικά κλειδιά', 'bill.byoN.other': '{n} δημιουργίες με δικά κλειδιά',
+      'bill.feat.cartoon': 'Στιλ καρτούν', 'bill.feat.cartoonTrial.one': '{n} δοκιμαστική εικόνα καρτούν (με υδατογράφημα)', 'bill.feat.cartoonTrial.few': '{n} δοκιμαστικές εικόνες καρτούν (με υδατογράφημα)', 'bill.feat.cartoonTrial.other': '{n} δοκιμαστικές εικόνες καρτούν (με υδατογράφημα)',
+      'bill.feat.remix': 'Remix στατικής διαφήμισης', 'bill.feat.clone': 'Κλώνος διαφήμισης βίντεο', 'bill.feat.restyle': 'Ανανέωση ύφους δικής σας διαφήμισης', 'bill.feat.premiumPresenter': 'Premium επίπεδο παρουσιαστών',
+      'bill.feat.mascotsN.one': '{n} μασκότ ανά μάρκα', 'bill.feat.mascotsN.few': '{n} μασκότ ανά μάρκα', 'bill.feat.mascotsN.other': '{n} μασκότ ανά μάρκα', 'bill.feat.mascotsAll': 'Μασκότ: χωρίς σταθερό όριο (εύλογη χρήση)',
+      'bill.feat.presentersN.one': '{n} παρουσιαστής ανά μάρκα', 'bill.feat.presentersN.few': '{n} παρουσιαστές ανά μάρκα', 'bill.feat.presentersN.other': '{n} παρουσιαστές ανά μάρκα', 'bill.feat.presentersAll': 'Παρουσιαστές: χωρίς σταθερό όριο (εύλογη χρήση)',
       'bill.choose': 'Επιλογή', 'bill.isCurrent': 'Τρέχον πρόγραμμα', 'bill.trial.one': 'Δοκιμή {n} ημέρας', 'bill.trial.few': 'Δοκιμή {n} ημερών', 'bill.trial.other': 'Δοκιμή {n} ημερών',
       'bill.switch': 'Αλλαγή προγράμματος', 'bill.contact': 'Επικοινωνία', 'bill.enterprise': 'Τιμή και όρια κατά παραγγελία, βάσει σύμβασης.', 'bill.customPrice': 'Τιμή κατόπιν συμφωνίας',
       'bill.addons': 'Μονάδες και πρόσθετα', 'bill.pack.one': '{n} μονάδα', 'bill.pack.few': '{n} μονάδες', 'bill.pack.other': '{n} μονάδες', 'bill.pub100': '+100 δημοσιεύσεις',
@@ -169,6 +181,10 @@
       'bill.perMonth': '/ mois', 'bill.billedYearly': 'facturé annuellement', 'bill.exVat': 'Prix hors TVA ; la TVA de votre pays est ajoutée au paiement.',
       'bill.creditsMo.one': '{n} crédit / mois', 'bill.creditsMo.few': '{n} crédits / mois', 'bill.creditsMo.other': '{n} crédits / mois', 'bill.publishesMo.one': '{n} publication / mois', 'bill.publishesMo.few': '{n} publications / mois', 'bill.publishesMo.other': '{n} publications / mois', 'bill.brandsN.one': '{n} marque', 'bill.brandsN.few': '{n} marques', 'bill.brandsN.other': '{n} marques',
       'bill.seatsN.one': '{n} utilisateur', 'bill.seatsN.few': '{n} utilisateurs', 'bill.seatsN.other': '{n} utilisateurs', 'bill.video': 'Vidéo', 'bill.noVideo': 'Sans vidéo', 'bill.byoN.one': '{n} génération avec vos clés', 'bill.byoN.few': '{n} générations avec vos clés', 'bill.byoN.other': '{n} générations avec vos clés',
+      'bill.feat.cartoon': 'Style dessin animé', 'bill.feat.cartoonTrial.one': '{n} visuel dessin animé à essayer (filigrané)', 'bill.feat.cartoonTrial.few': '{n} visuels dessin animé à essayer (filigranés)', 'bill.feat.cartoonTrial.other': '{n} visuels dessin animé à essayer (filigranés)',
+      'bill.feat.remix': 'Remix d\'annonce statique', 'bill.feat.clone': 'Clone d\'annonce vidéo', 'bill.feat.restyle': 'Relooking de votre propre annonce', 'bill.feat.premiumPresenter': 'Niveau présentateur premium',
+      'bill.feat.mascotsN.one': '{n} mascotte par marque', 'bill.feat.mascotsN.few': '{n} mascottes par marque', 'bill.feat.mascotsN.other': '{n} mascottes par marque', 'bill.feat.mascotsAll': 'Mascottes : sans limite fixe (usage raisonnable)',
+      'bill.feat.presentersN.one': '{n} présentateur par marque', 'bill.feat.presentersN.few': '{n} présentateurs par marque', 'bill.feat.presentersN.other': '{n} présentateurs par marque', 'bill.feat.presentersAll': 'Présentateurs : sans limite fixe (usage raisonnable)',
       'bill.choose': 'Choisir', 'bill.isCurrent': 'Offre actuelle', 'bill.trial.one': 'Essai de {n} jour', 'bill.trial.few': 'Essai de {n} jours', 'bill.trial.other': 'Essai de {n} jours',
       'bill.switch': 'Changer d\'offre', 'bill.contact': 'Nous contacter', 'bill.enterprise': 'Prix et limites sur mesure, fixés par contrat.', 'bill.customPrice': 'Prix sur mesure',
       'bill.addons': 'Crédits et options', 'bill.pack.one': '{n} crédit', 'bill.pack.few': '{n} crédits', 'bill.pack.other': '{n} crédits', 'bill.pub100': '+100 publications',
@@ -214,6 +230,10 @@
       'bill.perMonth': '/ Monat', 'bill.billedYearly': 'jährliche Abrechnung', 'bill.exVat': 'Preise zzgl. MwSt.; die MwSt. Ihres Landes wird beim Bezahlen hinzugefügt.',
       'bill.creditsMo.one': '{n} Credit / Monat', 'bill.creditsMo.few': '{n} Credits / Monat', 'bill.creditsMo.other': '{n} Credits / Monat', 'bill.publishesMo.one': '{n} Veröffentlichung / Monat', 'bill.publishesMo.few': '{n} Veröffentlichungen / Monat', 'bill.publishesMo.other': '{n} Veröffentlichungen / Monat', 'bill.brandsN.one': '{n} Marke', 'bill.brandsN.few': '{n} Marken', 'bill.brandsN.other': '{n} Marken',
       'bill.seatsN.one': '{n} Platz', 'bill.seatsN.few': '{n} Plätze', 'bill.seatsN.other': '{n} Plätze', 'bill.video': 'Video', 'bill.noVideo': 'Kein Video', 'bill.byoN.one': '{n} Generierung mit eigenen Schlüsseln', 'bill.byoN.few': '{n} Generierungen mit eigenen Schlüsseln', 'bill.byoN.other': '{n} Generierungen mit eigenen Schlüsseln',
+      'bill.feat.cartoon': 'Cartoon-Stil', 'bill.feat.cartoonTrial.one': '{n} Cartoon-Bild zum Ausprobieren (mit Wasserzeichen)', 'bill.feat.cartoonTrial.few': '{n} Cartoon-Bilder zum Ausprobieren (mit Wasserzeichen)', 'bill.feat.cartoonTrial.other': '{n} Cartoon-Bilder zum Ausprobieren (mit Wasserzeichen)',
+      'bill.feat.remix': 'Remix statischer Anzeigen', 'bill.feat.clone': 'Klon einer Videoanzeige', 'bill.feat.restyle': 'Neuer Look für eigene Anzeigen', 'bill.feat.premiumPresenter': 'Premium-Presenter-Stufe',
+      'bill.feat.mascotsN.one': '{n} Maskottchen pro Marke', 'bill.feat.mascotsN.few': '{n} Maskottchen pro Marke', 'bill.feat.mascotsN.other': '{n} Maskottchen pro Marke', 'bill.feat.mascotsAll': 'Maskottchen: ohne feste Grenze (Fair Use)',
+      'bill.feat.presentersN.one': '{n} Presenter pro Marke', 'bill.feat.presentersN.few': '{n} Presenter pro Marke', 'bill.feat.presentersN.other': '{n} Presenter pro Marke', 'bill.feat.presentersAll': 'Presenter: ohne feste Grenze (Fair Use)',
       'bill.choose': 'Auswählen', 'bill.isCurrent': 'Aktueller Tarif', 'bill.trial.one': '{n} Tag testen', 'bill.trial.few': '{n} Tage testen', 'bill.trial.other': '{n} Tage testen',
       'bill.switch': 'Tarif wechseln', 'bill.contact': 'Kontakt', 'bill.enterprise': 'Individueller Preis und individuelle Limits, vertraglich vereinbart.', 'bill.customPrice': 'Individueller Preis',
       'bill.addons': 'Credits und Zusatzoptionen', 'bill.pack.one': '{n} Credit', 'bill.pack.few': '{n} Credits', 'bill.pack.other': '{n} Credits', 'bill.pub100': '+100 Veröffentlichungen',
@@ -671,6 +691,7 @@
         ul.appendChild(h('li', null, tn('bill.brandsN', pl.brands) + ' · ' + tn('bill.seatsN', pl.seats)));
         ul.appendChild(h('li', null, pl.video ? t('bill.video') : t('bill.noVideo')));
         if (pl.byo) ul.appendChild(h('li', null, tn('bill.byoN', pl.byo_gen_cap)));
+        featureLines(pl.features || {}).forEach(function (line) { ul.appendChild(h('li', null, line)); });
       }
       card.appendChild(ul);
       var b;
@@ -705,6 +726,23 @@
     else if (!catalog.payments_configured) p.appendChild(h('div', 'bl-note', t('bill.notConfigured')));
     else if (!can.plan) p.appendChild(h('div', 'bl-note', t('bill.noPerm')));
     return p;
+  }
+
+  // The creative features a plan includes (entitlements.PLAN_FEATURES): cartoon style (or
+  // the Free trial stills), remix / clone / restyle, and how many cast characters a brand keeps.
+  function featureLines(f) {
+    var out = [];
+    if (f.cartoon) out.push(f.cartoon_trial > 0 ? tn('bill.feat.cartoonTrial', f.cartoon_trial) : t('bill.feat.cartoon'));
+    var tools = [];
+    if (f.remix) tools.push(t('bill.feat.remix'));
+    if (f.clone) tools.push(t('bill.feat.clone'));
+    if (f.restyle) tools.push(t('bill.feat.restyle'));
+    if (tools.length) out.push(tools.join(' · '));
+    if (f.mascots < 0) out.push(t('bill.feat.mascotsAll'));
+    else if (f.mascots > 0) out.push(tn('bill.feat.mascotsN', f.mascots));
+    if (f.presenters < 0) out.push(t('bill.feat.presentersAll') + (f.premium_presenter ? ' · ' + t('bill.feat.premiumPresenter') : ''));
+    else if (f.presenters > 0) out.push(tn('bill.feat.presentersN', f.presenters) + (f.premium_presenter ? ' · ' + t('bill.feat.premiumPresenter') : ''));
+    return out;
   }
 
   function addonsPanel(catalog, s, can) {

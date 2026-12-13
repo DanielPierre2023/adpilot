@@ -159,6 +159,59 @@ C = {
                  "IPTC digital source type compositeSynthetic)."),
             ],
         },
+        "remix": {
+            "title": "Ad remix",
+            "intro": ("A new ad from one you already have: restyle one of your pictures, clone the format of a "
+                      "reference video with your own product, or give your own clip a new look. Remixes always run "
+                      "on AdPilot credits, never on your own keys."),
+            "steps": [
+                "Open [[rx.nav]] and choose [[rx.tab.static]], [[rx.tab.clone]] or [[rx.tab.restyle]].",
+                ("[[rx.tab.static]]: upload one of your pictures, describe what should change and optionally add up "
+                 "to {remix_refs} product pictures the engine must keep true. {remix_credits} credits per picture."),
+                ("[[rx.tab.clone]]: upload a reference video (MP4, up to {video_upload_mb} MB), describe the new ad "
+                 "or write its script, choose the length (up to {clone_max_s} seconds) and tick the rights "
+                 "confirmation. {clone_credits} credits per started {block_s} seconds, {clone_hd_credits} in HD."),
+                ("[[rx.tab.restyle]]: upload your own clip (up to {restyle_max_s} seconds are used), describe the new "
+                 "look and tick the rights confirmation. {restyle_credits} credits, {restyle_hd_credits} in HD; the "
+                 "original sound stays unless you turn [[rx.keepAudio]] off."),
+                ("Press the button. The prompt and script first pass the Compliance shield with the brand's own "
+                 "rules: a text it blocks is refused before any credit moves, with the reasons listed. The result "
+                 "appears under [[rx.recent]] and in your gallery or videos; a failed remix is refunded."),
+            ],
+            "notes": [
+                ("Clone only ads you own or hold a licence for; the confirmation is stored with the remix. A clone "
+                 "is new AI footage and carries the machine-readable AI marker in the file (trainedAlgorithmicMedia); "
+                 "a restyled clip or a remixed picture is marked as an edit of your own media (compositeSynthetic). "
+                 "When you publish a clone, disclose that it is AI-generated."),
+                "Picture remix is included from the Creator plan, cloning and restyling from the Business plan.",
+            ],
+        },
+        "cartoon": {
+            "title": "Cartoon style and mascots",
+            "intro": ("Any of your pictures redrawn as a cartoon — {cartoon_styles} looks, your product and text kept as "
+                      "they are — and an original mascot your brand keeps and can place into every picture. Both run "
+                      "on AdPilot credits, never on your own keys."),
+            "steps": [
+                "Open [[ct.nav]] and choose [[ct.tab.still]] or [[ct.tab.mascots]].",
+                ("[[ct.tab.still]]: upload one of your pictures, pick a look, optionally add a short note and a "
+                 "format, and choose a mascot under [[ct.mascot]] if the brand has one. {cartoon_credits} credits "
+                 "per picture; the result appears under [[ct.recent]] and in your gallery."),
+                ("[[ct.tab.mascots]]: give the mascot a name, describe it (or upload a drawing you already have) "
+                 "and press the button. The engine draws a base picture and {mascot_poses} more poses of the same "
+                 "character — {mascot_credits} credits once per mascot. Click a picture of the sheet to make it the "
+                 "one every still copies ([[ct.m.useRef]])."),
+                ("Your note and the mascot's description first pass the Compliance shield with the brand's own "
+                 "rules: a text it blocks is refused before any credit moves, with the reasons listed. A failed "
+                 "picture or mascot is refunded."),
+            ],
+            "notes": [
+                ("The Free plan includes {cartoon_trial} cartoon stills to try; like its other pictures they carry a "
+                 "watermark. Mascots are included from the Creator plan, with a number per brand set by the plan."),
+                ("Two house engines draw the stills in failover order; a mascot sheet is new synthetic artwork and "
+                 "carries the machine-readable AI marker in every file (trainedAlgorithmicMedia), a cartoon still is "
+                 "marked as an edit of your own picture (compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Video spots",
             "intro": ("Videos of {min_s} to {max_s} seconds with voice-over, music, captions and an end card, edited "
@@ -166,7 +219,11 @@ C = {
             "steps": [
                 "Open [[vx.nav]] and press [[vx.new]].",
                 ("Choose the brand, platform, length, format and quality, and optionally voice-over, music and a "
-                 "short brief, then press [[vx.create]]."),
+                 "short brief, then press [[vx.direct]] to review the storyboard first, or [[vx.create]] to "
+                 "render straight away."),
+                ("In [[vx.sb.title]] nothing is rendered or billed yet: change the on-screen text, the voice-over "
+                 "and the shot prompts of every scene, reorder or remove scenes, then press [[vx.render]]. The "
+                 "footer shows what the first render will cost."),
                 ("Credits per started {block_s} seconds: motion graphic {w_motion} (brand pictures and text, no AI "
                  "footage), draft {w_draft}, standard {w_standard}, premium {w_premium}, 4K {w_4k}."),
                 ("In the editor's [[vx.timeline]], drag scenes to reorder them and change each scene's text, "
@@ -179,6 +236,10 @@ C = {
                 ("[[vx.pr]]: a person from your photo says your script (up to {pr_chars} characters) in a "
                  "house voice. Presenter spots always run on AdPilot credits, never on your own keys: "
                  "standard quality, {w_standard} credits per started {block_s} seconds of speech."),
+                ("[[vx.cast.tab]]: instead of a photo, describe a presenter and AdPilot casts a synthetic "
+                 "person for the brand (four portraits, {cast_credits} credits once); the brand keeps as many "
+                 "presenters as its plan allows and films them again and again. The premium tier "
+                 "({w_premium} credits per started {block_s} seconds) is included from the Business plan."),
             ],
             "notes": [
                 ("A shot that no video engine could make is replaced by a brand colour and is not charged; if the "
@@ -210,6 +271,28 @@ C = {
                  "([[intel.read]])."),
             ],
             "notes": [],
+        },
+        "plan": {
+            "title": "Plan a campaign: objective, budget, period and markets",
+            "intro": ("[[cp.nav]] turns a goal into a dated plan of creatives. You give an objective, a budget, a period, "
+                      "the networks and the markets; AdPilot lays out the slots in three phases (launch, build, push), "
+                      "puts a creative two days before each local holiday, and splits the budget across the slots."),
+            "steps": [
+                ("Open [[cp.nav]], press [[cp.new]], choose the brand and fill in [[cp.objective]], [[cp.budget]], "
+                 "the period, [[cp.cadence]], the networks and up to eight markets. Press [[cp.make]]."),
+                ("Review the slots: each has a day, a network, a format, a theme and a hook. Change any of them "
+                 "inline; moving a date keeps the plan sorted. [[cp.skip]] drops a slot without deleting it."),
+                ("When a slot's day comes close, press [[cp.generate]]: the slot becomes a brief and the creatives "
+                 "are generated for that network and market, in the brand's language. [[cp.openCreate]] shows them "
+                 "in Create for editing, scheduling or publishing."),
+                ("Every planned slot also appears in [[pub.calendar]] as a dashed chip. Drag it to another day to "
+                 "move it; click it to open the plan at that slot."),
+            ],
+            "notes": [
+                ("Planning uses one text generation; the creatives are billed when you generate them, one slot at a "
+                 "time, so a plan never spends your allowance in advance. Budgets are shown in the brand's currency "
+                 "and are a split for your media spend; AdPilot does not spend them."),
+            ],
         },
         "connect": {
             "title": "Connect your social accounts",

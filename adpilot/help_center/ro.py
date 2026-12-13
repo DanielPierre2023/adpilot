@@ -165,6 +165,64 @@ C = {
                  "(tipul de sursă digitală IPTC compositeSynthetic)."),
             ],
         },
+        "remix": {
+            "title": "Remix de reclame",
+            "intro": ("O reclamă nouă dintr-una pe care o aveți deja: restilizați una dintre imaginile dumneavoastră, "
+                      "clonați formatul unui videoclip de referință cu propriul produs sau dați clipului propriu un "
+                      "aspect nou. Remixurile rulează întotdeauna pe creditele AdPilot, niciodată pe cheile proprii."),
+            "steps": [
+                "Deschideți [[rx.nav]] și alegeți [[rx.tab.static]], [[rx.tab.clone]] sau [[rx.tab.restyle]].",
+                ("[[rx.tab.static]]: încărcați una dintre imaginile dumneavoastră, descrieți ce trebuie să se schimbe "
+                 "și, opțional, adăugați până la {remix_refs} imagini de produs pe care motorul trebuie să le păstreze "
+                 "fidel. {remix_credits} credite per imagine."),
+                ("[[rx.tab.clone]]: încărcați un videoclip de referință (MP4, până la {video_upload_mb} MB), descrieți "
+                 "noua reclamă sau scrieți scriptul, alegeți durata (până la {clone_max_s} secunde) și bifați "
+                 "confirmarea drepturilor. {clone_credits} credite per bloc început de {block_s} secunde, "
+                 "{clone_hd_credits} în HD."),
+                ("[[rx.tab.restyle]]: încărcați propriul clip (se folosesc până la {restyle_max_s} secunde), descrieți "
+                 "noul aspect și bifați confirmarea drepturilor. {restyle_credits} credite, {restyle_hd_credits} în HD; "
+                 "sunetul original rămâne dacă nu dezactivați [[rx.keepAudio]]."),
+                ("Apăsați butonul. Descrierea și scriptul trec mai întâi prin scutul de conformitate cu regulile "
+                 "brandului: un text blocat este refuzat înainte ca vreun credit să se mute, cu motivele listate. "
+                 "Rezultatul apare la [[rx.recent]] și în galerie sau la videoclipuri; un remix eșuat este rambursat."),
+            ],
+            "notes": [
+                ("Clonați doar reclame pe care le dețineți sau pentru care aveți licență; confirmarea este stocată "
+                 "împreună cu remixul. O clonă este material AI nou și poartă marcajul AI citibil de mașină în fișier "
+                 "(trainedAlgorithmicMedia); un clip restilizat sau o imagine remixată este marcată ca editare a "
+                 "propriului material (compositeSynthetic). Când publicați o clonă, menționați că este generată cu AI."),
+                "Remixul de imagine este inclus de la planul Creator, clonarea și restilizarea de la planul Business.",
+            ],
+        },
+        "cartoon": {
+            "title": "Stil desen animat și mascote",
+            "intro": ("Oricare dintre imaginile dumneavoastră redesenată ca desen animat — {cartoon_styles} stiluri, cu "
+                      "produsul și textul păstrate — și o mascotă originală pe care brandul dumneavoastră o păstrează "
+                      "și o poate pune în orice imagine. Ambele rulează pe credite AdPilot, niciodată pe cheile "
+                      "dumneavoastră."),
+            "steps": [
+                "Deschideți [[ct.nav]] și alegeți [[ct.tab.still]] sau [[ct.tab.mascots]].",
+                ("[[ct.tab.still]]: încărcați una dintre imaginile dumneavoastră, alegeți un stil, adăugați opțional "
+                 "o notă scurtă și un format și alegeți o mascotă la [[ct.mascot]] dacă brandul are una. "
+                 "{cartoon_credits} credite per imagine; rezultatul apare la [[ct.recent]] și în galerie."),
+                ("[[ct.tab.mascots]]: dați mascotei un nume, descrieți-o (sau încărcați un desen pe care îl aveți "
+                 "deja) și apăsați butonul. Motorul desenează o imagine de bază și încă {mascot_poses} ipostaze ale "
+                 "aceluiași personaj — {mascot_credits} credite, o singură dată per mascotă. Apăsați pe o imagine "
+                 "din planșă ca să devină cea pe care o copiază fiecare imagine ([[ct.m.useRef]])."),
+                ("Nota dumneavoastră și descrierea mascotei trec mai întâi prin scutul de conformitate cu regulile "
+                 "brandului: un text blocat este refuzat înainte să se mute vreun credit, cu motivele listate. O "
+                 "imagine sau o mascotă eșuată este rambursată."),
+            ],
+            "notes": [
+                ("Planul Free include {cartoon_trial} imagini desen animat de probă; ca și celelalte imagini ale "
+                 "lui, poartă un filigran. Mascotele sunt incluse de la planul Creator, cu un număr pe brand stabilit "
+                 "de plan."),
+                ("Două motoare ale casei desenează imaginile, în ordine de rezervă; o planșă de mascotă este "
+                 "grafică sintetică nouă și poartă marcajul AI citibil de mașină în fiecare fișier "
+                 "(trainedAlgorithmicMedia), iar o imagine desen animat este marcată ca editare a imaginii "
+                 "dumneavoastră (compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Spoturi video",
             "intro": ("Videoclipuri de {min_s} până la {max_s} secunde, cu voce, muzică, subtitrări și cadru final, "
@@ -172,7 +230,11 @@ C = {
             "steps": [
                 "Deschideți [[vx.nav]] și apăsați [[vx.new]].",
                 ("Alegeți brandul, platforma, durata, formatul și calitatea și, opțional, vocea, muzica și o scurtă "
-                 "descriere, apoi apăsați [[vx.create]]."),
+                 "descriere, apoi apăsați [[vx.direct]] pentru a verifica mai întâi storyboard-ul sau "
+                 "[[vx.create]] pentru a randa direct."),
+                ("În [[vx.sb.title]] nimic nu este încă randat sau facturat: modificați textul de pe ecran, vocea "
+                 "și prompturile cadrelor fiecărei scene, reordonați sau ștergeți scene, apoi apăsați [[vx.render]]. "
+                 "Subsolul arată cât va costa prima randare."),
                 ("Credite pentru fiecare interval început de {block_s} secunde: grafică animată {w_motion} (imagini "
                  "și text ale brandului, fără filmare AI), schiță {w_draft}, standard {w_standard}, premium "
                  "{w_premium}, 4K {w_4k}."),
@@ -189,6 +251,11 @@ C = {
                  "{pr_chars} de caractere) cu o voce AdPilot. Spoturile cu prezentator rulează întotdeauna "
                  "pe credite AdPilot, niciodată pe cheile proprii: calitate standard, {w_standard} credite "
                  "pentru fiecare interval început de {block_s} secunde de vorbire."),
+                ("[[vx.cast.tab]]: în loc de fotografie, descrieți un prezentator și AdPilot distribuie o "
+                 "persoană sintetică pentru brand (patru portrete, {cast_credits} credite, o singură dată); "
+                 "brandul păstrează atâția prezentatori cât permite planul și îi filmează din nou și din nou. "
+                 "Nivelul premium ({w_premium} credite pentru fiecare interval început de {block_s} secunde) "
+                 "este inclus începând cu planul Business."),
             ],
             "notes": [
                 ("Un cadru pe care niciun motor video nu l-a putut realiza este înlocuit cu o culoare a brandului și "
@@ -220,6 +287,28 @@ C = {
                  "reale ([[intel.read]])."),
             ],
             "notes": [],
+        },
+        "plan": {
+            "title": "Planificați o campanie: obiectiv, buget, perioadă și piețe",
+            "intro": ("[[cp.nav]] transformă un obiectiv într-un plan datat de creative. Dați un obiectiv, un buget, o "
+                      "perioadă, rețelele și piețele; AdPilot așază sloturile în trei faze (lansare, construire, impuls), "
+                      "pune un creativ două zile înaintea fiecărei sărbători locale și împarte bugetul pe sloturi."),
+            "steps": [
+                ("Deschideți [[cp.nav]], apăsați [[cp.new]], alegeți brandul și completați [[cp.objective]], "
+                 "[[cp.budget]], perioada, [[cp.cadence]], rețelele și până la opt piețe. Apăsați [[cp.make]]."),
+                ("Verificați sloturile: fiecare are o zi, o rețea, un format, o temă și un cârlig. Le puteți schimba "
+                 "direct în listă; mutarea unei date păstrează planul ordonat. [[cp.skip]] scoate un slot fără a-l șterge."),
+                ("Când se apropie ziua unui slot, apăsați [[cp.generate]]: slotul devine un brief și creativele sunt "
+                 "generate pentru acea rețea și piață, în limba brandului. [[cp.openCreate]] le arată în Creează pentru "
+                 "editare, programare sau publicare."),
+                ("Fiecare slot planificat apare și în [[pub.calendar]] ca o etichetă punctată. Trageți-o pe altă zi "
+                 "pentru a o muta; apăsați pe ea pentru a deschide planul la acel slot."),
+            ],
+            "notes": [
+                ("Planificarea folosește o singură generare de text; creativele se taxează când le generați, slot cu slot, "
+                 "astfel încât un plan nu consumă niciodată alocarea în avans. Bugetele apar în moneda brandului și sunt o "
+                 "împărțire a cheltuielilor dumneavoastră media; AdPilot nu le cheltuiește."),
+            ],
         },
         "connect": {
             "title": "Conectarea conturilor sociale",
