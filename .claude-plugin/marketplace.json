@@ -2,13 +2,13 @@
   "name": "adpilot-capabilities",
   "owner": { "name": "Everphone / AdPilot" },
   "metadata": {
-    "description": "External Claude capabilities wired into the AdPilot project — security, design/frontend, workflow, memory and stack tooling. Add this marketplace (`/plugin marketplace add .`) then install what you need. The lightweight skill packs are also vendored directly under .claude/skills/ so they work with no install."
+    "description": "External Claude capabilities wired into the AdPilot project — security, design/frontend, workflow, memory and stack tooling. Add this marketplace (`/plugin marketplace add .`) then install what you need. Nineteen skills from superpowers, anthropics/skills and security-audit are vendored under .claude/skills/ (see .claude/THIRD_PARTY_NOTICES.md); the other plugins install from here."
   },
   "plugins": [
     { "name": "superpowers", "source": { "source": "github", "repo": "obra/superpowers" },
       "description": "Engineering workflow skills: brainstorming, writing-plans, TDD, systematic-debugging, code-review, verification-before-completion, subagent-driven development. (Also vendored under .claude/skills/.)" },
     { "name": "anthropic-skills", "source": { "source": "github", "repo": "anthropics/skills" },
-      "description": "Official skills: frontend-design, canvas-design, brand-guidelines, theme-factory, web-artifacts-builder, webapp-testing, docx/pptx/pdf/xlsx, mcp-builder, skill-creator. (Frontend/design/testing subset vendored under .claude/skills/.)" },
+      "description": "Official skills: frontend-design, canvas-design, brand-guidelines, theme-factory, web-artifacts-builder, webapp-testing, docx/pptx/pdf/xlsx, mcp-builder, skill-creator. (frontend-design, canvas-design, theme-factory, brand-guidelines, web-artifacts-builder, webapp-testing, skill-creator and mcp-builder are vendored under .claude/skills/.)" },
     { "name": "security-audit", "source": { "source": "github", "repo": "cloudflare/security-audit-skill" },
       "description": "Cloudflare's security-audit methodology: recon, coverage-led hunting, adversarial validation, target-neutral reporting. (Vendored under .claude/skills/security-audit/.)" },
     { "name": "claude-code-security-review", "source": { "source": "github", "repo": "anthropics/claude-code-security-review" },
