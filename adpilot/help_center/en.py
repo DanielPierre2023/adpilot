@@ -159,6 +159,33 @@ C = {
                  "IPTC digital source type compositeSynthetic)."),
             ],
         },
+        "remix": {
+            "title": "Ad remix",
+            "intro": ("A new ad from one you already have: restyle one of your pictures, clone the format of a "
+                      "reference video with your own product, or give your own clip a new look. Remixes always run "
+                      "on AdPilot credits, never on your own keys."),
+            "steps": [
+                "Open [[rx.nav]] and choose [[rx.tab.static]], [[rx.tab.clone]] or [[rx.tab.restyle]].",
+                ("[[rx.tab.static]]: upload one of your pictures, describe what should change and optionally add up "
+                 "to {remix_refs} product pictures the engine must keep true. {remix_credits} credits per picture."),
+                ("[[rx.tab.clone]]: upload a reference video (MP4, up to {video_upload_mb} MB), describe the new ad "
+                 "or write its script, choose the length (up to {clone_max_s} seconds) and tick the rights "
+                 "confirmation. {clone_credits} credits per started {block_s} seconds, {clone_hd_credits} in HD."),
+                ("[[rx.tab.restyle]]: upload your own clip (up to {restyle_max_s} seconds are used), describe the new "
+                 "look and tick the rights confirmation. {restyle_credits} credits, {restyle_hd_credits} in HD; the "
+                 "original sound stays unless you turn [[rx.keepAudio]] off."),
+                ("Press the button. The prompt and script first pass the Compliance shield with the brand's own "
+                 "rules: a text it blocks is refused before any credit moves, with the reasons listed. The result "
+                 "appears under [[rx.recent]] and in your gallery or videos; a failed remix is refunded."),
+            ],
+            "notes": [
+                ("Clone only ads you own or hold a licence for; the confirmation is stored with the remix. A clone "
+                 "is new AI footage and carries the machine-readable AI marker in the file (trainedAlgorithmicMedia); "
+                 "a restyled clip or a remixed picture is marked as an edit of your own media (compositeSynthetic). "
+                 "When you publish a clone, disclose that it is AI-generated."),
+                "Picture remix is included from the Creator plan, cloning and restyling from the Business plan.",
+            ],
+        },
         "video": {
             "title": "Video spots",
             "intro": ("Videos of {min_s} to {max_s} seconds with voice-over, music, captions and an end card, edited "

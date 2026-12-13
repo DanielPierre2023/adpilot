@@ -903,6 +903,9 @@ def facts(lang: str, cat: Optional[dict] = None) -> dict:
         "w_motion": w["video"]["motion"], "w_draft": w["video"]["draft"], "w_standard": w["video"]["standard"],
         "w_premium": w["video"]["premium"], "w_4k": fi(w["video"]["4k"]),
         "cast_credits": w.get("cast", {}).get("presenter", 0), "mascot_credits": w.get("cast", {}).get("mascot", 0),
+        "remix_credits": w["image"].get("remix", 0), "clone_credits": w["video"].get("clone", 0),
+        "clone_hd_credits": w["video"].get("clone_hd", 0), "restyle_credits": w["video"].get("restyle", 0),
+        "restyle_hd_credits": w["video"].get("restyle_hd", 0),
         # networks a customer can connect today (Meta = Facebook + Instagram, one connector);
         # those still waiting for partner approval are listed, marked, but not counted
         "networks": sum(1 for _n, gated in networks() if not gated),

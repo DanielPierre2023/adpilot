@@ -165,6 +165,35 @@ C = {
                  "(tipul de sursă digitală IPTC compositeSynthetic)."),
             ],
         },
+        "remix": {
+            "title": "Remix de reclame",
+            "intro": ("O reclamă nouă dintr-una pe care o aveți deja: restilizați una dintre imaginile dumneavoastră, "
+                      "clonați formatul unui videoclip de referință cu propriul produs sau dați clipului propriu un "
+                      "aspect nou. Remixurile rulează întotdeauna pe creditele AdPilot, niciodată pe cheile proprii."),
+            "steps": [
+                "Deschideți [[rx.nav]] și alegeți [[rx.tab.static]], [[rx.tab.clone]] sau [[rx.tab.restyle]].",
+                ("[[rx.tab.static]]: încărcați una dintre imaginile dumneavoastră, descrieți ce trebuie să se schimbe "
+                 "și, opțional, adăugați până la {remix_refs} imagini de produs pe care motorul trebuie să le păstreze "
+                 "fidel. {remix_credits} credite per imagine."),
+                ("[[rx.tab.clone]]: încărcați un videoclip de referință (MP4, până la {video_upload_mb} MB), descrieți "
+                 "noua reclamă sau scrieți scriptul, alegeți durata (până la {clone_max_s} secunde) și bifați "
+                 "confirmarea drepturilor. {clone_credits} credite per bloc început de {block_s} secunde, "
+                 "{clone_hd_credits} în HD."),
+                ("[[rx.tab.restyle]]: încărcați propriul clip (se folosesc până la {restyle_max_s} secunde), descrieți "
+                 "noul aspect și bifați confirmarea drepturilor. {restyle_credits} credite, {restyle_hd_credits} în HD; "
+                 "sunetul original rămâne dacă nu dezactivați [[rx.keepAudio]]."),
+                ("Apăsați butonul. Descrierea și scriptul trec mai întâi prin scutul de conformitate cu regulile "
+                 "brandului: un text blocat este refuzat înainte ca vreun credit să se mute, cu motivele listate. "
+                 "Rezultatul apare la [[rx.recent]] și în galerie sau la videoclipuri; un remix eșuat este rambursat."),
+            ],
+            "notes": [
+                ("Clonați doar reclame pe care le dețineți sau pentru care aveți licență; confirmarea este stocată "
+                 "împreună cu remixul. O clonă este material AI nou și poartă marcajul AI citibil de mașină în fișier "
+                 "(trainedAlgorithmicMedia); un clip restilizat sau o imagine remixată este marcată ca editare a "
+                 "propriului material (compositeSynthetic). Când publicați o clonă, menționați că este generată cu AI."),
+                "Remixul de imagine este inclus de la planul Creator, clonarea și restilizarea de la planul Business.",
+            ],
+        },
         "video": {
             "title": "Spoturi video",
             "intro": ("Videoclipuri de {min_s} până la {max_s} secunde, cu voce, muzică, subtitrări și cadru final, "

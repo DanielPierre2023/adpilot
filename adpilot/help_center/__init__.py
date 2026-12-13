@@ -41,7 +41,7 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "api" / "help.html"
 # (group, articles) in page order
 STRUCTURE: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("start", ("account", "first", "publishall")),
-    ("create", ("brandkit", "editor", "product", "video", "intel", "plan")),
+    ("create", ("brandkit", "editor", "product", "remix", "video", "intel", "plan")),
     ("publish", ("connect", "sheet", "calendar", "holds", "ads")),
     ("team", ("team", "clients", "whitelabel", "api")),
     ("billing", ("billing", "vat", "overage", "cancel")),

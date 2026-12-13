@@ -226,6 +226,17 @@ def s_create(fx):
         "chain has two engines in failover order. Cast presenters (POST /presenters/cast, GET /presenters) are "
         "synthetic people a brand keeps: four AI-marked portraits for a one-time {cast_credits}-credit fee, a "
         "per-brand number set by the plan, then filmed with presenter_id instead of a photo.",
+        "[[rx.nav]] (ad remix, house engines only): POST /remix/static edits one of the account's own pictures from "
+        "a prompt (+ up to {remix_refs} own reference pictures), {remix_credits} image credits; POST /remix/clone "
+        "makes a new ad in the format of an uploaded reference video (POST /media/upload-video, MP4 up to "
+        "{video_upload_mb} MB; 8 to {clone_max_s} seconds; prompt and/or script; up to {clone_refs} product pictures), "
+        "{clone_credits} video credits per started {block_s}-second block ({clone_hd_credits} in 1080p); "
+        "POST /remix/restyle gives the account's own clip (up to {restyle_max_s} seconds) a new look, "
+        "{restyle_credits} credits ({restyle_hd_credits} in 1080p), source audio kept unless keep_audio is false. "
+        "Clone and restyle need rights_confirmed: true (422 rights_required otherwise); every prompt and script first "
+        "passes the Compliance shield with the brand's rules (422 compliance_blocked with the issues; nothing is "
+        "reserved). GET /remix/runs lists the runs with the catalog (what the plan includes, availability, credits); "
+        "a clone is marked trainedAlgorithmicMedia, a static remix or restyle compositeSynthetic.",
     ) + _h3("Intelligence") + _ul(
         fx,
         "[[ip.scoreTitle]]: a 0–100 score with a breakdown and one-click fixes; approvals and rejections feed the "

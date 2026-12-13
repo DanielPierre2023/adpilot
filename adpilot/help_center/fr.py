@@ -172,6 +172,37 @@ C = {
                  "machine (le type de source numérique IPTC compositeSynthetic)."),
             ],
         },
+        "remix": {
+            "title": "Remix de publicités",
+            "intro": ("Une nouvelle publicité à partir d’une existante : restylez l’une de vos images, clonez le format "
+                      "d’une vidéo de référence avec votre propre produit, ou donnez un nouveau look à votre propre "
+                      "clip. Les remix fonctionnent toujours avec les crédits AdPilot, jamais avec vos propres clés."),
+            "steps": [
+                "Ouvrez [[rx.nav]] et choisissez [[rx.tab.static]], [[rx.tab.clone]] ou [[rx.tab.restyle]].",
+                ("[[rx.tab.static]] : importez l’une de vos images, décrivez ce qui doit changer et ajoutez, si vous le "
+                 "souhaitez, jusqu’à {remix_refs} images du produit que le moteur doit respecter fidèlement. "
+                 "{remix_credits} crédits par image."),
+                ("[[rx.tab.clone]] : importez une vidéo de référence (MP4, {video_upload_mb} Mo max), décrivez la "
+                 "nouvelle publicité ou écrivez son script, choisissez la durée (jusqu’à {clone_max_s} secondes) et "
+                 "cochez la confirmation des droits. {clone_credits} crédits par bloc de {block_s} secondes commencé, "
+                 "{clone_hd_credits} en HD."),
+                ("[[rx.tab.restyle]] : importez votre propre clip (jusqu’à {restyle_max_s} secondes sont utilisées), "
+                 "décrivez le nouveau rendu et cochez la confirmation des droits. {restyle_credits} crédits, "
+                 "{restyle_hd_credits} en HD ; le son d’origine est conservé sauf si vous désactivez [[rx.keepAudio]]."),
+                ("Appuyez sur le bouton. La description et le script passent d’abord par le bouclier de conformité "
+                 "avec les règles de la marque : un texte bloqué est refusé avant qu’un seul crédit ne bouge, avec la "
+                 "liste des raisons. Le résultat apparaît sous [[rx.recent]] et dans votre galerie ou vos vidéos ; un "
+                 "remix échoué est remboursé."),
+            ],
+            "notes": [
+                ("Ne clonez que des publicités dont vous êtes propriétaire ou pour lesquelles vous détenez une licence ; "
+                 "la confirmation est enregistrée avec le remix. Un clone est une nouvelle séquence IA et porte le "
+                 "marqueur IA lisible par machine dans le fichier (trainedAlgorithmicMedia) ; un clip restylé ou une "
+                 "image remixée est marqué comme une modification de votre propre média (compositeSynthetic). Lorsque "
+                 "vous publiez un clone, indiquez qu’il est généré par IA."),
+                "Le remix d’image est inclus à partir de l’offre Creator, le clonage et le restylage à partir de l’offre Business.",
+            ],
+        },
         "video": {
             "title": "Spots vidéo",
             "intro": ("Des vidéos de {min_s} à {max_s} secondes avec voix off, musique, sous-titres et carton final, "

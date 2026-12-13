@@ -515,7 +515,7 @@ class WaveSpeedProvider(VideoProvider):
         return d if isinstance(d, dict) else {}
 
     def _upload(self, image: bytes, mime: str, key: str, name: str = "frame") -> str:
-        ext = {"image/jpeg": "jpg", "image/webp": "webp", "audio/mpeg": "mp3"}.get(mime, "png")
+        ext = {"image/jpeg": "jpg", "image/webp": "webp", "audio/mpeg": "mp3", "video/mp4": "mp4"}.get(mime, "png")
         st, body = _http_bytes("POST", f"{self.BASE}/media/upload/binary",
                                headers={"Authorization": f"Bearer {key}", "Content-Type": mime,
                                         "file": f"{name}.{ext}"}, data=image, timeout=90)
@@ -692,6 +692,170 @@ class WaveSpeedProvider(VideoProvider):
         if not self._ID_RE.match(rid):
             raise ProviderError("wavespeed: no prediction id in the response")
         return Submitted(self.name, model, rid, 0)
+
+    # -- remix (ad remix studio): three edit models on the house aggregator.
+    # static  = Nano Banana 3 edit: the account's own picture(s) + a prompt -> a new still
+    #           ($0.05 1k / $0.07 2k / $0.14 4k, + $0.005 per reference picture);
+    # clone   = Copycat Clone: one reference video (the customer confirms the rights) + a
+    #           prompt / script (+ own product pictures) -> a new ad in the same format
+    #           (fixed + per-second list price, billed on the requested duration);
+    # restyle = Wan 3.0 video edit: the customer's own clip (<= 15 s) + a prompt -> the same
+    #           clip restyled ($0.05 / $0.10 / $0.20 per billed second at 480p / 720p / 1080p,
+    #           billed seconds = input + output).
+    # Model names are configurable (ADPILOT_WAVESPEED_IMAGE_EDIT_MODEL / _CLONE_MODEL /
+    # _RESTYLE_MODEL; "none" = off), must match _MODEL_RE, and never reach a tenant.
+    IMAGE_EDIT_MODEL = "google/nano-banana-3/edit"
+    IMAGE_EDIT_USD = {"1k": 0.05, "2k": 0.07, "4k": 0.14}
+    IMAGE_EDIT_REF_USD = 0.005
+    IMAGE_EDIT_ASPECTS = ("1:1", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9")
+    IMAGE_EDIT_MAX_IMAGES = 6
+    CLONE_MODEL = "wavespeed-ai/copycat/clone"
+    VIDEO_EDIT_RESOLUTIONS = ("480p", "720p", "1080p")
+    # list price (USD) of a clone at (duration, resolution): the vendor's own four durations;
+    # another duration is charged at the next listed duration up
+    CLONE_USD = {8: {"480p": 1.10, "720p": 1.50, "1080p": 2.30}, 15: {"480p": 1.45, "720p": 2.20, "1080p": 3.70},
+                 30: {"480p": 2.20, "720p": 3.70, "1080p": 6.70}, 60: {"480p": 3.70, "720p": 6.70, "1080p": 12.70}}
+    CLONE_MIN_S, CLONE_MAX_S = 8, 60
+    CLONE_MAX_REFS = 6
+    RESTYLE_MODEL = "alibaba/wan-3.0/video-edit"
+    RESTYLE_USD = {"480p": 0.05, "720p": 0.10, "1080p": 0.20}      # per billed second
+    RESTYLE_MIN_S, RESTYLE_MAX_S = 2, 15                             # output; input is trimmed to 15 s
+    RESTYLE_MAX_REFS = 10
+
+    def _remix_model(self, env_name: str, default: str) -> str:
+        m = _env(env_name, default).strip()
+        if m.lower() in ("none", "off", "-"):
+            return ""
+        return m if self._MODEL_RE.match(m) else ""
+
+    def image_edit_model(self) -> str:
+        return self._remix_model("ADPILOT_WAVESPEED_IMAGE_EDIT_MODEL", self.IMAGE_EDIT_MODEL)
+
+    def clone_model(self) -> str:
+        return self._remix_model("ADPILOT_WAVESPEED_CLONE_MODEL", self.CLONE_MODEL)
+
+    def restyle_model(self) -> str:
+        return self._remix_model("ADPILOT_WAVESPEED_RESTYLE_MODEL", self.RESTYLE_MODEL)
+
+    @staticmethod
+    def _usd_override(env_name: str) -> Optional[float]:
+        raw = _env(env_name, "")
+        if not raw:
+            return None
+        try:
+            return float(raw)
+        except ValueError:
+            return None
+
+    def image_edit_cost_usd(self, resolution: str = "2k", images: int = 1) -> float:
+        """List price of one edited still (``ADPILOT_WAVESPEED_IMAGE_EDIT_USD`` overrides it)."""
+        per = self._usd_override("ADPILOT_WAVESPEED_IMAGE_EDIT_USD")
+        if per is None:
+            per = self.IMAGE_EDIT_USD.get(resolution, self.IMAGE_EDIT_USD["2k"]) + \
+                self.IMAGE_EDIT_REF_USD * max(1, int(images))
+        return round(per, 4)
+
+    def clone_seconds(self, seconds: float) -> int:
+        return int(min(self.CLONE_MAX_S, max(self.CLONE_MIN_S, int(seconds or 0))))
+
+    def clone_cost_usd(self, seconds: float, resolution: str = "720p") -> float:
+        """List price of a clone of ``seconds`` at ``resolution`` (``ADPILOT_WAVESPEED_CLONE_USD``
+        is a per-second override; the list price steps at 8 / 15 / 30 / 60 s)."""
+        secs = self.clone_seconds(seconds)
+        res = resolution if resolution in self.VIDEO_EDIT_RESOLUTIONS else "720p"
+        per = self._usd_override("ADPILOT_WAVESPEED_CLONE_USD")
+        if per is not None:
+            return round(per * secs, 4)
+        step = next((d for d in sorted(self.CLONE_USD) if secs <= d), self.CLONE_MAX_S)
+        return round(self.CLONE_USD[step][res], 4)
+
+    def restyle_cost_usd(self, input_seconds: float, output_seconds: float, resolution: str = "720p") -> float:
+        """List price of a restyle: (normalized input + output) seconds x the per-second rate
+        (``ADPILOT_WAVESPEED_RESTYLE_USD`` overrides the rate). An unknown input length is
+        charged as the 15 s maximum; output 0 = follows the input."""
+        res = resolution if resolution in self.VIDEO_EDIT_RESOLUTIONS else "720p"
+        per = self._usd_override("ADPILOT_WAVESPEED_RESTYLE_USD")
+        if per is None:
+            per = self.RESTYLE_USD[res]
+        inp = float(input_seconds) if input_seconds and input_seconds > 0 else float(self.RESTYLE_MAX_S)
+        inp = min(float(self.RESTYLE_MAX_S), max(1.0, inp))
+        out = min(float(self.RESTYLE_MAX_S), max(float(self.RESTYLE_MIN_S), float(output_seconds or inp)))
+        return round(per * (inp + out), 4)
+
+    def _submit_json(self, model: str, payload: dict, key: str, seconds: int = 0) -> Submitted:
+        st, body = _http("POST", f"{self.BASE}/{model}", headers=self._hdr(key), json_body=payload, timeout=90)
+        rid = str(self._data(st, body, "wavespeed").get("id") or "")
+        if not self._ID_RE.match(rid):
+            raise ProviderError("wavespeed: no prediction id in the response")
+        return Submitted(self.name, model, rid, seconds)
+
+    def submit_image_edit(self, images: list, prompt: str, key: str, *, aspect: str = "",
+                          resolution: str = "2k") -> Submitted:
+        """Upload the pictures (``(bytes, mime)`` pairs; the first is the one edited) and start
+        the image-edit model; same poll (the result url is a picture)."""
+        model = self.image_edit_model()
+        if not model:
+            raise ProviderRejected("wavespeed: no image-edit model configured (ADPILOT_WAVESPEED_IMAGE_EDIT_MODEL)")
+        if not images or not (prompt or "").strip():
+            raise ProviderRejected("wavespeed: an image remix needs a picture and a prompt")
+        urls = [self._upload(data, mime, key, f"remix{i}") for i, (data, mime) in
+                enumerate(images[:self.IMAGE_EDIT_MAX_IMAGES])]
+        payload: dict = {"images": urls, "prompt": prompt.strip()[:4000],
+                         "resolution": resolution if resolution in self.IMAGE_EDIT_USD else "2k",
+                         "output_format": "png"}
+        if aspect in self.IMAGE_EDIT_ASPECTS:
+            payload["aspect_ratio"] = aspect
+        return self._submit_json(model, payload, key)
+
+    def submit_clone(self, video: bytes, prompt: str, key: str, *, script: str = "", seconds: int = 15,
+                     resolution: str = "720p", aspect: str = "9:16", language: str = "",
+                     reference_images: Optional[list] = None, captions: bool = True) -> Submitted:
+        """Upload the reference video (and the own product pictures) and start the clone."""
+        model = self.clone_model()
+        if not model:
+            raise ProviderRejected("wavespeed: no clone model configured (ADPILOT_WAVESPEED_CLONE_MODEL)")
+        if not video or not ((prompt or "").strip() or (script or "").strip()):
+            raise ProviderRejected("wavespeed: a clone needs a reference video and a prompt or script")
+        secs = self.clone_seconds(seconds)
+        video_url = self._upload(video, "video/mp4", key, "reference")
+        payload: dict = {"reference_videos": [video_url], "duration": secs,
+                         "resolution": resolution if resolution in self.VIDEO_EDIT_RESOLUTIONS else "720p",
+                         "aspect_ratio": "16:9" if aspect == "16:9" else "9:16", "captions": bool(captions)}
+        if (prompt or "").strip():
+            payload["prompt"] = prompt.strip()[:4000]
+        if (script or "").strip():
+            payload["script"] = script.strip()[:5000]
+        if language and re.match(r"^[A-Za-z][A-Za-z -]{1,31}$", language):
+            payload["language"] = language
+        refs = [self._upload(d, m, key, f"product{i}") for i, (d, m) in
+                enumerate((reference_images or [])[:self.CLONE_MAX_REFS])]
+        if refs:
+            payload["reference_images"] = refs
+        return self._submit_json(model, payload, key, secs)
+
+    def submit_video_edit(self, video: bytes, prompt: str, key: str, *, seconds: int = 0,
+                          resolution: str = "720p", keep_audio: bool = True,
+                          reference_images: Optional[list] = None) -> Submitted:
+        """Upload the customer's own clip (and reference pictures) and start the restyle.
+        ``seconds`` 0 = the output follows the input length."""
+        model = self.restyle_model()
+        if not model:
+            raise ProviderRejected("wavespeed: no video-edit model configured (ADPILOT_WAVESPEED_RESTYLE_MODEL)")
+        if not video or not (prompt or "").strip():
+            raise ProviderRejected("wavespeed: a restyle needs a video and a prompt")
+        video_url = self._upload(video, "video/mp4", key, "own")
+        payload: dict = {"prompt": prompt.strip()[:4000], "video": video_url,
+                         "resolution": resolution if resolution in self.VIDEO_EDIT_RESOLUTIONS else "720p",
+                         "generate_audio": not keep_audio, "enable_prompt_expansion": False}
+        secs = 0
+        if seconds:
+            secs = int(min(self.RESTYLE_MAX_S, max(self.RESTYLE_MIN_S, int(seconds))))
+            payload["duration"] = secs
+        refs = [self._upload(d, m, key, f"ref{i}") for i, (d, m) in
+                enumerate((reference_images or [])[:self.RESTYLE_MAX_REFS])]
+        if refs:
+            payload["reference_images"] = refs
+        return self._submit_json(model, payload, key, secs)
 
     def poll(self, sub: Submitted, key: str) -> PollResult:
         if not self._ID_RE.match(sub.ref):

@@ -177,6 +177,38 @@ C = {
                  "KI-Kennzeichnung (den IPTC-Digital-Source-Type compositeSynthetic)."),
             ],
         },
+        "remix": {
+            "title": "Anzeigen-Remix",
+            "intro": ("Eine neue Anzeige aus einer vorhandenen: Geben Sie einem Ihrer Bilder einen neuen Stil, klonen "
+                      "Sie das Format eines Referenzvideos mit Ihrem eigenen Produkt oder verleihen Sie Ihrem eigenen "
+                      "Clip einen neuen Look. Remixe laufen immer über AdPilot-Credits, nie über Ihre eigenen Schlüssel."),
+            "steps": [
+                "Öffnen Sie [[rx.nav]] und wählen Sie [[rx.tab.static]], [[rx.tab.clone]] oder [[rx.tab.restyle]].",
+                ("[[rx.tab.static]]: Laden Sie eines Ihrer Bilder hoch, beschreiben Sie, was sich ändern soll, und "
+                 "fügen Sie optional bis zu {remix_refs} Produktbilder hinzu, die die Engine originalgetreu halten "
+                 "muss. {remix_credits} Credits pro Bild."),
+                ("[[rx.tab.clone]]: Laden Sie ein Referenzvideo hoch (MP4, bis {video_upload_mb} MB), beschreiben Sie "
+                 "die neue Anzeige oder schreiben Sie ihr Skript, wählen Sie die Länge (bis {clone_max_s} Sekunden) und "
+                 "setzen Sie das Häkchen bei der Rechtebestätigung. {clone_credits} Credits pro angefangenem "
+                 "{block_s}-Sekunden-Block, {clone_hd_credits} in HD."),
+                ("[[rx.tab.restyle]]: Laden Sie Ihren eigenen Clip hoch (bis {restyle_max_s} Sekunden werden "
+                 "verwendet), beschreiben Sie den neuen Look und setzen Sie das Häkchen bei der Rechtebestätigung. "
+                 "{restyle_credits} Credits, {restyle_hd_credits} in HD; der Originalton bleibt, sofern Sie "
+                 "[[rx.keepAudio]] nicht ausschalten."),
+                ("Drücken Sie die Schaltfläche. Beschreibung und Skript durchlaufen zuerst den Compliance-Schutz mit "
+                 "den eigenen Regeln der Marke: Ein blockierter Text wird abgelehnt, bevor ein Credit bewegt wird, mit "
+                 "den Gründen in einer Liste. Das Ergebnis erscheint unter [[rx.recent]] und in Ihrer Galerie oder bei "
+                 "Ihren Videos; ein fehlgeschlagener Remix wird erstattet."),
+            ],
+            "notes": [
+                ("Klonen Sie nur Anzeigen, die Ihnen gehören oder für die Sie eine Lizenz besitzen; die Bestätigung "
+                 "wird mit dem Remix gespeichert. Ein Klon ist neues KI-Material und trägt die maschinenlesbare "
+                 "KI-Markierung in der Datei (trainedAlgorithmicMedia); ein umgestalteter Clip oder ein remixtes Bild "
+                 "wird als Bearbeitung Ihres eigenen Materials markiert (compositeSynthetic). Wenn Sie einen Klon "
+                 "veröffentlichen, weisen Sie darauf hin, dass er KI-generiert ist."),
+                "Der Bild-Remix ist ab dem Plan Creator enthalten, Klonen und Umgestalten ab dem Plan Business.",
+            ],
+        },
         "video": {
             "title": "Videospots",
             "intro": ("Videos von {min_s} bis {max_s} Sekunden mit Sprecherstimme, Musik, Untertiteln und Endkarte, "
