@@ -228,18 +228,27 @@ def test_wavespeed_talking_avatar_uploads_photo_and_speech_then_polls(vr, monkey
     assert ups[1]["headers"]["file"].endswith(".mp3") and ups[0]["data"] == b"\x89PNGphoto"
     assert all(u["headers"]["Authorization"] == "Bearer wk" and "wk" not in u["url"] for u in ups)
     c = rec.calls[0]
-    assert c["url"] == "https://api.wavespeed.ai/api/v3/bytedance/omni-human-2.0"
+    assert c["url"] == "https://api.wavespeed.ai/api/v3/heygen/avatar-6/turbo"       # the default engine
     assert c["body"] == {"image": "https://d2p7pge43lyniu.cloudfront.net/u1",
-                         "audio": "https://d2p7pge43lyniu.cloudfront.net/u2", "prompt": "warm, light smile"}
+                         "audio": "https://d2p7pge43lyniu.cloudfront.net/u2", "prompt": "warm, light smile",
+                         "resolution": "1080p"}
     assert c["headers"]["Authorization"] == "Bearer wk" and "wk" not in c["url"]
     assert sub.provider == "wavespeed" and sub.ref == "pred_avatar_0001"
     assert p.poll(sub, "wk").url == "https://cdn.example/out.mp4"
-    assert p.avatar_cost_usd(2.5) == 0.4 and p.avatar_cost_usd(12) == 1.2      # 4 s minimum, $0.10 / s
+    assert p.avatar_cost_usd(2.5) == 0.24 and p.avatar_cost_usd(12) == 0.72    # 4 s minimum, $0.06 / s
+    # the fallback engine takes the same inputs without a resolution and is priced on its own
+    assert p.avatar_cost_usd(2.5, "bytedance/omni-human-2.0") == 0.4
+    assert p.avatar_cost_usd(12, "bytedance/omni-human-2.0") == 1.2
+    assert p.avatar_chain() == ["heygen/avatar-6/turbo", "bytedance/omni-human-2.0"]
+    assert p.avatar_chain("premium") == ["bytedance/seedance-2.5-flash/talking-avatar"]
+    assert p.avatar_cost_usd(12, p.avatar_chain("premium")[0]) == 3.6
     # no photo or speech -> refused before any upload; a bad model name is ignored
     with pytest.raises(vr.ProviderRejected):
         p.submit_avatar(b"", "image/png", b"ID3", "", "wk")
     monkeypatch.setenv("ADPILOT_WAVESPEED_AVATAR_MODEL", "../evil")
-    assert p.avatar_model() == ""
+    assert p.avatar_chain() == ["bytedance/omni-human-2.0"]            # the bad name is dropped
+    monkeypatch.setenv("ADPILOT_WAVESPEED_AVATAR_FALLBACK", "none")
+    assert p.avatar_chain() == [] and p.avatar_model() == ""
 
 
 def test_wavespeed_models_are_configurable_per_quality_and_priced(vr, monkeypatch):

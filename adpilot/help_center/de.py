@@ -205,6 +205,10 @@ C = {
                  "einer AdPilot-Stimme. Presenter-Spots laufen immer über AdPilot-Credits, nie über Ihre "
                  "eigenen Schlüssel: Qualität Standard, {w_standard} Credits je angefangene {block_s} "
                  "Sekunden Sprache."),
+                ("[[vx.cast.tab]]: Statt eines Fotos beschreiben Sie einen Presenter, und AdPilot castet eine "
+                 "synthetische Person für die Marke (vier Porträts, einmalig {cast_credits} Credits); die Marke "
+                 "hält so viele Presenter, wie ihr Plan erlaubt, und dreht sie immer wieder. Die Stufe Premium "
+                 "({w_premium} Credits je angefangene {block_s} Sekunden) ist ab dem Plan Business enthalten."),
             ],
             "notes": [
                 ("Ein Shot, den keine Video-Engine erstellen konnte, wird durch eine Markenfarbe ersetzt und nicht "

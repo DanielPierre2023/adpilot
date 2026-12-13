@@ -657,10 +657,15 @@ with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.
 `_http_bytes`): WaveSpeed.ai (`WAVESPEED_API_KEY`; one model per quality in
 `ADPILOT_WAVESPEED_MODEL_<Q>`, defaults MiniMax H3 / Seedance 2.5 flash / Veo 3.1 fast;
 submit `{model}/{text|image}-to-video`, poll `predictions/{id}/result`, start frames are
-uploaded first and passed as the upload's https URL; also the talking-avatar model for
-presenter spots, `ADPILOT_WAVESPEED_AVATAR_MODEL`, default `bytedance/omni-human-2.0`:
-photo + mp3 uploaded, `POST {model}`, same poll — `adpilot/video/presenter.py`, house
-only, billed per 15 s of speech), Google Veo
+uploaded first and passed as the upload's https URL; also the talking-avatar engines for
+presenter spots: the standard chain `ADPILOT_WAVESPEED_AVATAR_MODEL` → `_AVATAR_FALLBACK`
+(defaults `heygen/avatar-6/turbo` → `bytedance/omni-human-2.0`; a refusing or failing
+engine hands the speech to the next) and the premium tier `_AVATAR_PREMIUM` (default
+`bytedance/seedance-2.5-flash/talking-avatar`, 130 credits): photo + mp3 uploaded,
+`POST {model}`, same poll — `adpilot/video/presenter.py`, house only, billed per 15 s of
+speech; and the casting portraits `ADPILOT_WAVESPEED_PORTRAIT_MODEL` (default
+`google/nano-banana-3/text-to-image`, 2k, four takes per presenter, falls back to the
+house image chain — `adpilot/video/casting.py`, one-time `cast/presenter` fee)), Google Veo
 (Gemini API long-running operations; OFF unless a model id is set per quality in
 `ADPILOT_VEO_MODEL_<Q>` — the Veo 3.1 preview ids were shut down in the Gemini API on
 2026-10-22 and Google's replacement, `gemini-omni-1.2-flash`, uses the Interactions API,
@@ -709,7 +714,9 @@ captions, order, trims, music, voice and end card re-assemble for free.
 | --- | --- | --- |
 | `POST /video` | campaigns.manage, active account | Direct + queue a render (202) |
 | `POST /videos/animate` | campaigns.manage, active account | Animate a creative: one 5–10 s image-to-video scene from a gallery image, as a normal VideoDoc + render (202); metered as video |
-| `POST /videos/presenter` | campaigns.manage, active account | Presenter spot: an own photo says a script through the house talking-avatar model + house voice (202, `video.presenter` job); metered as standard video per 15 s of speech, never on an own key; 503 `presenter_unavailable` when off |
+| `POST /videos/presenter` | campaigns.manage, active account | Presenter spot: an own photo (`image_id`) or a cast presenter (`presenter_id`, 409 `presenter_not_ready`) says a script through the house talking-avatar chain + house voice (202, `video.presenter` job); `tier` standard or premium (402 when the plan lacks it); metered as video of the tier's quality per 15 s of speech, never on an own key; 503 `presenter_unavailable` when off |
+| `POST /presenters/cast` | editor, active account | Cast a synthetic presenter for a brand from a brief: four AI-marked portraits (202, `presenter.cast` job), one-time `cast/presenter` fee; 402 `not_in_plan` / `cast_limit` (per-brand number by plan), 503 `casting_unavailable` |
+| `GET /presenters?brand=` · `PATCH /presenters/{id}` · `DELETE /presenters/{id}` | viewer · editor · editor | The brand's cast presenters (status, portraits, chosen face, limit per brand, fee) · rename or choose the face · forget (portraits stay for spots already made) |
 | `GET /videos`, `GET /videos/{id}` | viewer | List; document + latest render + re-render estimate |
 | `PUT /videos/{id}?expected_version=` | editor | Save an edit (409 on a stale version) |
 | `POST /videos/{id}/render` | campaigns.manage, active account | Re-render changed scenes (202; 409 while rendering) |

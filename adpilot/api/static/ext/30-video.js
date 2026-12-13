@@ -32,6 +32,7 @@
       'vx.perBlock': '{n} credits / 15 s', 'vx.degraded': '{n} scene(s) used brand colour instead of AI footage (not billed).',
       'vx.animate': 'Animate', 'vx.animate.noImage': 'This creative has no saved picture to animate yet.', 'vx.animate.started': 'Animating your creative — the clip is rendering under Videos.',
       'vx.pr': 'Presenter', 'vx.pr.title': 'Presenter video', 'vx.pr.sub': 'A person from your photo says your script — a UGC-style spot, filmed by AdPilot\'s engines and billed in credits.', 'vx.pr.photo': 'Presenter photo', 'vx.pr.pick': 'Choose a photo (PNG, JPEG or WebP, up to 10 MB)', 'vx.pr.replace': 'Replace photo', 'vx.pr.script': 'Script', 'vx.pr.scriptPh': 'What the presenter says — 2 to 4 sentences work best.', 'vx.pr.voice': 'Voice', 'vx.pr.direction': 'Delivery (optional)', 'vx.pr.directionPh': 'Warm and confident, light smile, natural hand gestures', 'vx.pr.headline': 'Title (optional)', 'vx.pr.est': '≈ {s} s of speech · {n} credits', 'vx.pr.make': 'Film the presenter', 'vx.pr.needPhoto': 'Add a presenter photo first.', 'vx.pr.needScript': 'Write a script of at least 10 characters.', 'vx.pr.badFile': 'That file is not a PNG, JPEG or WebP picture.', 'vx.pr.tooBig': 'That picture is over 10 MB.', 'vx.pr.unavailable': 'Presenter videos are not available right now.', 'vx.pr.house': 'Presenter spots render on AdPilot credits ({n} credits per 15 s of speech), never on your own keys.', 'vx.pr.started': 'Filming your presenter — the spot is rendering under Videos.', 'vx.pr.ai': 'A presenter spot shows a realistic person saying words they never said: a deep fake under the EU AI Act. AdPilot marks the video file as AI-generated. As the publisher you must disclose it visibly when you publish it (Art. 50(4)); the AI label in Brand kit adds that disclosure to every caption published for this brand.', 'vx.pr.labelOn': 'The AI label is on for this brand: captions published for it carry the disclosure.', 'vx.pr.labelOff': 'The AI label is off for this brand. Switch it on in Brand kit before you publish this spot.',
+      'vx.cast.tab': 'Cast presenter', 'vx.cast.own': 'Your photo', 'vx.cast.pick': 'Presenter', 'vx.cast.none': 'No cast presenter for this brand yet — cast one below.', 'vx.cast.new': 'New presenter', 'vx.cast.name': 'Name', 'vx.cast.namePh': 'Mara', 'vx.cast.brief': 'Who is the presenter?', 'vx.cast.briefPh': 'A woman in her thirties, warm smile, short dark hair, linen shirt — 12 to 400 characters.', 'vx.cast.go': 'Cast for {n} credits', 'vx.cast.started': 'Casting — four portraits are on the way.', 'vx.cast.limit': 'Your plan keeps up to {n} cast presenters per brand; the casting fee is {c} credits, one time.', 'vx.cast.limitAll': 'Your plan keeps cast presenters per brand without a fixed limit (fair use); the casting fee is {c} credits, one time.', 'vx.cast.full': 'This brand keeps the plan\'s number of presenters. Forget one to cast another, or upgrade.', 'vx.cast.needPick': 'Choose a presenter first.', 'vx.cast.notReady': 'This presenter is not ready yet.', 'vx.cast.needBrief': 'Describe the presenter in at least 12 characters.', 'vx.cast.forget': 'Forget presenter', 'vx.cast.unavailable': 'Casting is not available right now — use your own photo.', 'vx.cast.ai': 'A cast presenter is a synthetic person: no real person is shown. The spot is still marked as AI-generated and must be disclosed when published.', 'vx.cast.tier': 'Tier', 'vx.cast.tierStd': 'Standard · {n} credits per 15 s', 'vx.cast.tierPro': 'Premium · {n} credits per 15 s', 'vx.cast.tierLocked': 'Premium — not in your plan',
       'vx.cmp.title': 'What 15 s of video costs', 'vx.cmp.quality': 'Quality', 'vx.cmp.house': 'AdPilot engines', 'vx.cmp.own': 'Your fal.ai key', 'vx.cmp.credits': '{n} credits (≈ €{eur})', 'vx.cmp.usd': '≈ ${n} on your fal.ai bill', 'vx.cmp.na': 'not available',
       'vx.cmp.runsOwn': 'This video renders on your own fal.ai key — {n} own-key render credits left this period.', 'vx.cmp.runsOwnUnlimited': 'This video renders on your own fal.ai key.', 'vx.cmp.runsHouse': 'This video renders on AdPilot credits.', 'vx.cmp.note': 'Own-key prices are the vendors\' list prices for clean footage, billed by fal.ai to your account; AdPilot credits include direction, voice-over, music and mixing. Add or remove your fal.ai key under Settings.',
       'vx.vskip': 'Voice-over skipped: no voice engine is configured.', 'vx.drag': 'Drag scenes to reorder; tap to edit.',
@@ -66,6 +67,7 @@
       'vx.perBlock': '{n} credite / 15 s', 'vx.degraded': '{n} scenă(e) au folosit culoarea brandului în loc de filmare AI (nefacturat).',
       'vx.animate': 'Animează', 'vx.animate.noImage': 'Această reclamă nu are încă o imagine salvată de animat.', 'vx.animate.started': 'Reclama se animează — clipul se randează în Videoclipuri.',
       'vx.pr': 'Prezentator', 'vx.pr.title': 'Video cu prezentator', 'vx.pr.sub': 'O persoană din fotografia ta rostește scenariul — un spot în stil UGC, filmat de motoarele AdPilot și facturat în credite.', 'vx.pr.photo': 'Fotografia prezentatorului', 'vx.pr.pick': 'Alege o fotografie (PNG, JPEG sau WebP, până la 10 MB)', 'vx.pr.replace': 'Înlocuiește fotografia', 'vx.pr.script': 'Scenariu', 'vx.pr.scriptPh': 'Ce spune prezentatorul — 2 până la 4 propoziții merg cel mai bine.', 'vx.pr.voice': 'Voce', 'vx.pr.direction': 'Interpretare (opțional)', 'vx.pr.directionPh': 'Caldă și sigură, zâmbet discret, gesturi naturale', 'vx.pr.headline': 'Titlu (opțional)', 'vx.pr.est': '≈ {s} s de vorbire · {n} credite', 'vx.pr.make': 'Filmează prezentatorul', 'vx.pr.needPhoto': 'Adaugă mai întâi o fotografie a prezentatorului.', 'vx.pr.needScript': 'Scrie un scenariu de cel puțin 10 caractere.', 'vx.pr.badFile': 'Fișierul nu este o imagine PNG, JPEG sau WebP.', 'vx.pr.tooBig': 'Imaginea depășește 10 MB.', 'vx.pr.unavailable': 'Videoclipurile cu prezentator nu sunt disponibile momentan.', 'vx.pr.house': 'Spoturile cu prezentator se randează pe credite AdPilot ({n} credite la 15 s de vorbire), niciodată pe cheile tale.', 'vx.pr.started': 'Prezentatorul se filmează — spotul se randează la Videoclipuri.', 'vx.pr.ai': 'Un spot cu prezentator arată o persoană realistă care rostește cuvinte pe care nu le-a spus niciodată: un deepfake conform Regulamentului UE privind IA. AdPilot marchează fișierul video ca generat cu AI. Ca publicator, trebuie să dezvălui acest lucru în mod vizibil când îl publici (art. 50 alin. (4)); eticheta AI din Kitul de brand adaugă această dezvăluire la fiecare text publicat pentru acest brand.', 'vx.pr.labelOn': 'Eticheta AI este activată pentru acest brand: textele publicate pentru el conțin dezvăluirea.', 'vx.pr.labelOff': 'Eticheta AI este dezactivată pentru acest brand. Activeaz-o din Kitul de brand înainte să publici acest spot.',
+      'vx.cast.tab': 'Prezentator distribuit', 'vx.cast.own': 'Fotografia ta', 'vx.cast.pick': 'Prezentator', 'vx.cast.none': 'Niciun prezentator distribuit pentru acest brand încă — creează unul mai jos.', 'vx.cast.new': 'Prezentator nou', 'vx.cast.name': 'Nume', 'vx.cast.namePh': 'Mara', 'vx.cast.brief': 'Cine este prezentatorul?', 'vx.cast.briefPh': 'O femeie de treizeci și ceva de ani, zâmbet cald, păr scurt și închis, cămașă de in — 12 până la 400 de caractere.', 'vx.cast.go': 'Distribuie pentru {n} credite', 'vx.cast.started': 'Casting în curs — patru portrete sunt pe drum.', 'vx.cast.limit': 'Planul tău păstrează până la {n} prezentatori distribuiți pe brand; taxa de casting este de {c} credite, o singură dată.', 'vx.cast.limitAll': 'Planul tău păstrează prezentatori distribuiți pe brand fără limită fixă (utilizare rezonabilă); taxa de casting este de {c} credite, o singură dată.', 'vx.cast.full': 'Acest brand păstrează numărul de prezentatori din plan. Uită unul pentru a distribui altul sau fă upgrade.', 'vx.cast.needPick': 'Alege mai întâi un prezentator.', 'vx.cast.notReady': 'Acest prezentator nu este gata încă.', 'vx.cast.needBrief': 'Descrie prezentatorul în cel puțin 12 caractere.', 'vx.cast.forget': 'Uită prezentatorul', 'vx.cast.unavailable': 'Castingul nu este disponibil momentan — folosește propria fotografie.', 'vx.cast.ai': 'Un prezentator distribuit este o persoană sintetică: nu este arătată nicio persoană reală. Spotul este totuși marcat ca generat cu AI și trebuie dezvăluit la publicare.', 'vx.cast.tier': 'Nivel', 'vx.cast.tierStd': 'Standard · {n} credite la 15 s', 'vx.cast.tierPro': 'Premium · {n} credite la 15 s', 'vx.cast.tierLocked': 'Premium — nu este inclus în planul tău',
       'vx.cmp.title': 'Cât costă 15 s de video', 'vx.cmp.quality': 'Calitate', 'vx.cmp.house': 'Motoarele AdPilot', 'vx.cmp.own': 'Cheia ta fal.ai', 'vx.cmp.credits': '{n} credite (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ pe factura ta fal.ai', 'vx.cmp.na': 'indisponibil',
       'vx.cmp.runsOwn': 'Acest video se randează pe cheia ta fal.ai — {n} credite de randare pe cheie proprie rămase în această perioadă.', 'vx.cmp.runsOwnUnlimited': 'Acest video se randează pe cheia ta fal.ai.', 'vx.cmp.runsHouse': 'Acest video se randează pe creditele AdPilot.', 'vx.cmp.note': 'Prețurile pe cheie proprie sunt prețurile de listă ale furnizorilor pentru filmare brută, facturate de fal.ai contului tău; creditele AdPilot includ regia, vocea, muzica și mixajul. Adaugă sau șterge cheia fal.ai din Setări.',
       'vx.vskip': 'Vocea a fost omisă: niciun motor de voce configurat.', 'vx.drag': 'Trage scenele pentru reordonare; atinge pentru editare.',
@@ -100,6 +102,7 @@
       'vx.perBlock': '{n} μονάδες / 15 s', 'vx.degraded': '{n} σκηνή(ές) χρησιμοποίησαν χρώμα μάρκας αντί για λήψη AI (χωρίς χρέωση).',
       'vx.animate': 'Κίνηση', 'vx.animate.noImage': 'Αυτό το δημιουργικό δεν έχει ακόμη αποθηκευμένη εικόνα για κίνηση.', 'vx.animate.started': 'Το δημιουργικό αποκτά κίνηση — το κλιπ αποδίδεται στα Βίντεο.',
       'vx.pr': 'Παρουσιαστής', 'vx.pr.title': 'Βίντεο με παρουσιαστή', 'vx.pr.sub': 'Ένα πρόσωπο από τη φωτογραφία σας λέει το κείμενό σας — σποτ σε στιλ UGC, γυρισμένο από τις μηχανές AdPilot και χρεωμένο σε μονάδες.', 'vx.pr.photo': 'Φωτογραφία παρουσιαστή', 'vx.pr.pick': 'Επιλέξτε φωτογραφία (PNG, JPEG ή WebP, έως 10 MB)', 'vx.pr.replace': 'Αλλαγή φωτογραφίας', 'vx.pr.script': 'Κείμενο', 'vx.pr.scriptPh': 'Τι λέει ο παρουσιαστής — 2 έως 4 προτάσεις λειτουργούν καλύτερα.', 'vx.pr.voice': 'Φωνή', 'vx.pr.direction': 'Ερμηνεία (προαιρετικό)', 'vx.pr.directionPh': 'Ζεστή και σίγουρη, ελαφρύ χαμόγελο, φυσικές χειρονομίες', 'vx.pr.headline': 'Τίτλος (προαιρετικό)', 'vx.pr.est': '≈ {s} s ομιλίας · {n} μονάδες', 'vx.pr.make': 'Γύρισμα παρουσιαστή', 'vx.pr.needPhoto': 'Προσθέστε πρώτα μια φωτογραφία παρουσιαστή.', 'vx.pr.needScript': 'Γράψτε κείμενο τουλάχιστον 10 χαρακτήρων.', 'vx.pr.badFile': 'Το αρχείο δεν είναι εικόνα PNG, JPEG ή WebP.', 'vx.pr.tooBig': 'Η εικόνα ξεπερνά τα 10 MB.', 'vx.pr.unavailable': 'Τα βίντεο με παρουσιαστή δεν είναι διαθέσιμα αυτή τη στιγμή.', 'vx.pr.house': 'Τα σποτ με παρουσιαστή αποδίδονται με μονάδες AdPilot ({n} μονάδες ανά 15 s ομιλίας), ποτέ με τα δικά σας κλειδιά.', 'vx.pr.started': 'Ο παρουσιαστής γυρίζεται — το σποτ αποδίδεται στα Βίντεο.', 'vx.pr.ai': 'Ένα σποτ με παρουσιαστή δείχνει ένα ρεαλιστικό πρόσωπο να λέει λόγια που δεν είπε ποτέ: πρόκειται για deepfake κατά τον Κανονισμό της ΕΕ για την τεχνητή νοημοσύνη. Το AdPilot επισημαίνει το αρχείο βίντεο ως παραγόμενο από τεχνητή νοημοσύνη. Ως εκδότης, πρέπει να το γνωστοποιείτε με ορατό τρόπο όταν το δημοσιεύετε (άρθρο 50 παρ. 4)· η ένδειξη AI στην Ταυτότητα μάρκας προσθέτει αυτή τη γνωστοποίηση σε κάθε λεζάντα που δημοσιεύεται για αυτή τη μάρκα.', 'vx.pr.labelOn': 'Η ένδειξη AI είναι ενεργή για αυτή τη μάρκα: οι λεζάντες που δημοσιεύονται για αυτήν περιέχουν τη γνωστοποίηση.', 'vx.pr.labelOff': 'Η ένδειξη AI είναι ανενεργή για αυτή τη μάρκα. Ενεργοποιήστε την στην Ταυτότητα μάρκας πριν δημοσιεύσετε αυτό το σποτ.',
+      'vx.cast.tab': 'Παρουσιαστής από casting', 'vx.cast.own': 'Η φωτογραφία σας', 'vx.cast.pick': 'Παρουσιαστής', 'vx.cast.none': 'Δεν υπάρχει ακόμη παρουσιαστής από casting για αυτή τη μάρκα — δημιουργήστε έναν παρακάτω.', 'vx.cast.new': 'Νέος παρουσιαστής', 'vx.cast.name': 'Όνομα', 'vx.cast.namePh': 'Μάρα', 'vx.cast.brief': 'Ποιος είναι ο παρουσιαστής;', 'vx.cast.briefPh': 'Μια γυναίκα γύρω στα τριάντα, ζεστό χαμόγελο, κοντά σκούρα μαλλιά, λινό πουκάμισο — 12 έως 400 χαρακτήρες.', 'vx.cast.go': 'Casting για {n} μονάδες', 'vx.cast.started': 'Το casting ξεκίνησε — τέσσερα πορτρέτα είναι καθ\' οδόν.', 'vx.cast.limit': 'Το πλάνο σας κρατά έως {n} παρουσιαστές από casting ανά μάρκα· το τέλος casting είναι {c} μονάδες, εφάπαξ.', 'vx.cast.limitAll': 'Το πλάνο σας κρατά παρουσιαστές από casting ανά μάρκα χωρίς σταθερό όριο (εύλογη χρήση)· το τέλος casting είναι {c} μονάδες, εφάπαξ.', 'vx.cast.full': 'Αυτή η μάρκα κρατά τον αριθμό παρουσιαστών του πλάνου. Διαγράψτε έναν για να κάνετε νέο casting ή αναβαθμίστε.', 'vx.cast.needPick': 'Επιλέξτε πρώτα έναν παρουσιαστή.', 'vx.cast.notReady': 'Αυτός ο παρουσιαστής δεν είναι ακόμη έτοιμος.', 'vx.cast.needBrief': 'Περιγράψτε τον παρουσιαστή με τουλάχιστον 12 χαρακτήρες.', 'vx.cast.forget': 'Διαγραφή παρουσιαστή', 'vx.cast.unavailable': 'Το casting δεν είναι διαθέσιμο αυτή τη στιγμή — χρησιμοποιήστε τη δική σας φωτογραφία.', 'vx.cast.ai': 'Ένας παρουσιαστής από casting είναι συνθετικό πρόσωπο: δεν εμφανίζεται κανένα πραγματικό πρόσωπο. Το σποτ επισημαίνεται ωστόσο ως παραγόμενο από τεχνητή νοημοσύνη και πρέπει να γνωστοποιείται κατά τη δημοσίευση.', 'vx.cast.tier': 'Επίπεδο', 'vx.cast.tierStd': 'Standard · {n} μονάδες ανά 15 s', 'vx.cast.tierPro': 'Premium · {n} μονάδες ανά 15 s', 'vx.cast.tierLocked': 'Premium — δεν περιλαμβάνεται στο πλάνο σας',
       'vx.cmp.title': 'Τι κοστίζουν 15 s βίντεο', 'vx.cmp.quality': 'Ποιότητα', 'vx.cmp.house': 'Μηχανές AdPilot', 'vx.cmp.own': 'Το κλειδί fal.ai σας', 'vx.cmp.credits': '{n} μονάδες (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ στον λογαριασμό fal.ai σας', 'vx.cmp.na': 'μη διαθέσιμο',
       'vx.cmp.runsOwn': 'Αυτό το βίντεο αποδίδεται στο δικό σας κλειδί fal.ai — απομένουν {n} μονάδες απόδοσης με δικό κλειδί αυτή την περίοδο.', 'vx.cmp.runsOwnUnlimited': 'Αυτό το βίντεο αποδίδεται στο δικό σας κλειδί fal.ai.', 'vx.cmp.runsHouse': 'Αυτό το βίντεο αποδίδεται με μονάδες AdPilot.', 'vx.cmp.note': 'Οι τιμές με δικό κλειδί είναι οι τιμές καταλόγου των προμηθευτών για καθαρό υλικό, που χρεώνει το fal.ai στον λογαριασμό σας· οι μονάδες AdPilot περιλαμβάνουν σκηνοθεσία, εκφώνηση, μουσική και μίξη. Προσθέστε ή αφαιρέστε το κλειδί fal.ai στις Ρυθμίσεις.',
       'vx.vskip': 'Η αφήγηση παραλείφθηκε: δεν έχει ρυθμιστεί μηχανή φωνής.', 'vx.drag': 'Σύρετε τις σκηνές για αναδιάταξη· πατήστε για επεξεργασία.',
@@ -134,6 +137,7 @@
       'vx.perBlock': '{n} crédits / 15 s', 'vx.degraded': '{n} scène(s) en couleur de marque au lieu d’un plan IA (non facturé).',
       'vx.animate': 'Animer', 'vx.animate.noImage': 'Cette création n’a pas encore d’image enregistrée à animer.', 'vx.animate.started': 'Votre création s’anime — le clip est en cours de rendu dans Vidéos.',
       'vx.pr': 'Présentateur', 'vx.pr.title': 'Vidéo avec présentateur', 'vx.pr.sub': 'Une personne de votre photo dit votre texte — un spot façon UGC, filmé par les moteurs AdPilot et facturé en crédits.', 'vx.pr.photo': 'Photo du présentateur', 'vx.pr.pick': 'Choisir une photo (PNG, JPEG ou WebP, 10 Mo max.)', 'vx.pr.replace': 'Remplacer la photo', 'vx.pr.script': 'Texte', 'vx.pr.scriptPh': 'Ce que dit le présentateur — 2 à 4 phrases fonctionnent le mieux.', 'vx.pr.voice': 'Voix', 'vx.pr.direction': 'Interprétation (facultatif)', 'vx.pr.directionPh': 'Chaleureux et assuré, léger sourire, gestes naturels', 'vx.pr.headline': 'Titre (facultatif)', 'vx.pr.est': '≈ {s} s de parole · {n} crédits', 'vx.pr.make': 'Filmer le présentateur', 'vx.pr.needPhoto': 'Ajoutez d’abord une photo du présentateur.', 'vx.pr.needScript': 'Écrivez un texte d’au moins 10 caractères.', 'vx.pr.badFile': 'Ce fichier n’est pas une image PNG, JPEG ou WebP.', 'vx.pr.tooBig': 'Cette image dépasse 10 Mo.', 'vx.pr.unavailable': 'Les vidéos avec présentateur ne sont pas disponibles pour le moment.', 'vx.pr.house': 'Les spots avec présentateur sont rendus en crédits AdPilot ({n} crédits par 15 s de parole), jamais sur vos propres clés.', 'vx.pr.started': 'Tournage du présentateur — le spot est en rendu dans Vidéos.', 'vx.pr.ai': 'Un spot avec présentateur montre une personne réaliste prononçant des paroles qu’elle n’a jamais dites : un hypertrucage au sens du règlement européen sur l’IA. AdPilot marque le fichier vidéo comme généré par IA. En tant qu’éditeur, vous devez le signaler de manière visible lorsque vous le publiez (art. 50, par. 4) ; la mention IA du Kit de marque ajoute ce signalement à chaque texte publié pour cette marque.', 'vx.pr.labelOn': 'La mention IA est activée pour cette marque : les textes publiés pour elle portent le signalement.', 'vx.pr.labelOff': 'La mention IA est désactivée pour cette marque. Activez-la dans le Kit de marque avant de publier ce spot.',
+      'vx.cast.tab': 'Présentateur casté', 'vx.cast.own': 'Votre photo', 'vx.cast.pick': 'Présentateur', 'vx.cast.none': 'Aucun présentateur casté pour cette marque pour l’instant — créez-en un ci-dessous.', 'vx.cast.new': 'Nouveau présentateur', 'vx.cast.name': 'Nom', 'vx.cast.namePh': 'Mara', 'vx.cast.brief': 'Qui est le présentateur ?', 'vx.cast.briefPh': 'Une femme d’une trentaine d’années, sourire chaleureux, cheveux courts et foncés, chemise en lin — 12 à 400 caractères.', 'vx.cast.go': 'Caster pour {n} crédits', 'vx.cast.started': 'Casting en cours — quatre portraits arrivent.', 'vx.cast.limit': 'Votre offre conserve jusqu’à {n} présentateurs castés par marque ; les frais de casting sont de {c} crédits, une seule fois.', 'vx.cast.limitAll': 'Votre offre conserve des présentateurs castés par marque sans limite fixe (usage raisonnable) ; les frais de casting sont de {c} crédits, une seule fois.', 'vx.cast.full': 'Cette marque conserve le nombre de présentateurs de l’offre. Oubliez-en un pour caster un autre, ou passez à l’offre supérieure.', 'vx.cast.needPick': 'Choisissez d’abord un présentateur.', 'vx.cast.notReady': 'Ce présentateur n’est pas encore prêt.', 'vx.cast.needBrief': 'Décrivez le présentateur en au moins 12 caractères.', 'vx.cast.forget': 'Oublier le présentateur', 'vx.cast.unavailable': 'Le casting n’est pas disponible pour le moment — utilisez votre propre photo.', 'vx.cast.ai': 'Un présentateur casté est une personne synthétique : aucune personne réelle n’est montrée. Le spot est tout de même marqué comme généré par IA et doit être signalé lors de la publication.', 'vx.cast.tier': 'Niveau', 'vx.cast.tierStd': 'Standard · {n} crédits par 15 s', 'vx.cast.tierPro': 'Premium · {n} crédits par 15 s', 'vx.cast.tierLocked': 'Premium — non inclus dans votre offre',
       'vx.cmp.title': 'Ce que coûtent 15 s de vidéo', 'vx.cmp.quality': 'Qualité', 'vx.cmp.house': 'Moteurs AdPilot', 'vx.cmp.own': 'Votre clé fal.ai', 'vx.cmp.credits': '{n} crédits (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ sur votre facture fal.ai', 'vx.cmp.na': 'indisponible',
       'vx.cmp.runsOwn': 'Cette vidéo est rendue sur votre propre clé fal.ai — {n} crédits de rendu sur clé personnelle restants cette période.', 'vx.cmp.runsOwnUnlimited': 'Cette vidéo est rendue sur votre propre clé fal.ai.', 'vx.cmp.runsHouse': 'Cette vidéo est rendue avec des crédits AdPilot.', 'vx.cmp.note': 'Les prix sur clé personnelle sont les tarifs publics des fournisseurs pour des plans bruts, facturés par fal.ai à votre compte ; les crédits AdPilot incluent la direction, la voix off, la musique et le mixage. Ajoutez ou retirez votre clé fal.ai dans Réglages.',
       'vx.vskip': 'Voix off ignorée : aucun moteur de voix configuré.', 'vx.drag': 'Glissez les scènes pour les réordonner ; touchez pour modifier.',
@@ -168,6 +172,7 @@
       'vx.perBlock': '{n} Credits / 15 s', 'vx.degraded': '{n} Szene(n) mit Markenfarbe statt KI-Footage (nicht berechnet).',
       'vx.animate': 'Animieren', 'vx.animate.noImage': 'Dieses Creative hat noch kein gespeichertes Bild zum Animieren.', 'vx.animate.started': 'Ihr Creative wird animiert — der Clip rendert unter Videos.',
       'vx.pr': 'Presenter', 'vx.pr.title': 'Presenter-Video', 'vx.pr.sub': 'Eine Person aus Ihrem Foto spricht Ihren Text — ein Spot im UGC-Stil, gedreht von den AdPilot-Engines und in Credits abgerechnet.', 'vx.pr.photo': 'Presenter-Foto', 'vx.pr.pick': 'Foto wählen (PNG, JPEG oder WebP, bis 10 MB)', 'vx.pr.replace': 'Foto ersetzen', 'vx.pr.script': 'Text', 'vx.pr.scriptPh': 'Was der Presenter sagt — 2 bis 4 Sätze funktionieren am besten.', 'vx.pr.voice': 'Stimme', 'vx.pr.direction': 'Vortrag (optional)', 'vx.pr.directionPh': 'Warm und sicher, leichtes Lächeln, natürliche Gesten', 'vx.pr.headline': 'Titel (optional)', 'vx.pr.est': '≈ {s} s Sprache · {n} Credits', 'vx.pr.make': 'Presenter drehen', 'vx.pr.needPhoto': 'Fügen Sie zuerst ein Presenter-Foto hinzu.', 'vx.pr.needScript': 'Schreiben Sie einen Text mit mindestens 10 Zeichen.', 'vx.pr.badFile': 'Die Datei ist kein PNG-, JPEG- oder WebP-Bild.', 'vx.pr.tooBig': 'Das Bild ist größer als 10 MB.', 'vx.pr.unavailable': 'Presenter-Videos sind derzeit nicht verfügbar.', 'vx.pr.house': 'Presenter-Spots werden mit AdPilot-Credits gerendert ({n} Credits je 15 s Sprache), nie mit Ihren eigenen Schlüsseln.', 'vx.pr.started': 'Ihr Presenter wird gedreht — der Spot rendert unter Videos.', 'vx.pr.ai': 'Ein Presenter-Spot zeigt eine realistische Person, die Worte sagt, die sie nie gesagt hat: ein Deepfake im Sinne der KI-Verordnung der EU. AdPilot kennzeichnet die Videodatei als KI-generiert. Als Veröffentlicher müssen Sie dies bei der Veröffentlichung sichtbar offenlegen (Art. 50 Abs. 4); der KI-Hinweis im Markenkit fügt diese Offenlegung jedem für diese Marke veröffentlichten Beitragstext hinzu.', 'vx.pr.labelOn': 'Der KI-Hinweis ist für diese Marke eingeschaltet: Für sie veröffentlichte Beitragstexte enthalten die Offenlegung.', 'vx.pr.labelOff': 'Der KI-Hinweis ist für diese Marke ausgeschaltet. Schalten Sie ihn im Markenkit ein, bevor Sie diesen Spot veröffentlichen.',
+      'vx.cast.tab': 'Gecasteter Presenter', 'vx.cast.own': 'Ihr Foto', 'vx.cast.pick': 'Presenter', 'vx.cast.none': 'Für diese Marke gibt es noch keinen gecasteten Presenter — casten Sie unten einen.', 'vx.cast.new': 'Neuer Presenter', 'vx.cast.name': 'Name', 'vx.cast.namePh': 'Mara', 'vx.cast.brief': 'Wer ist der Presenter?', 'vx.cast.briefPh': 'Eine Frau in ihren Dreißigern, warmes Lächeln, kurzes dunkles Haar, Leinenhemd — 12 bis 400 Zeichen.', 'vx.cast.go': 'Für {n} Credits casten', 'vx.cast.started': 'Casting läuft — vier Porträts sind unterwegs.', 'vx.cast.limit': 'Ihr Plan hält bis zu {n} gecastete Presenter je Marke; die Casting-Gebühr beträgt einmalig {c} Credits.', 'vx.cast.limitAll': 'Ihr Plan hält gecastete Presenter je Marke ohne feste Grenze (Fair Use); die Casting-Gebühr beträgt einmalig {c} Credits.', 'vx.cast.full': 'Diese Marke hält bereits die Anzahl an Presentern Ihres Plans. Vergessen Sie einen, um einen weiteren zu casten, oder wechseln Sie den Plan.', 'vx.cast.needPick': 'Wählen Sie zuerst einen Presenter.', 'vx.cast.notReady': 'Dieser Presenter ist noch nicht bereit.', 'vx.cast.needBrief': 'Beschreiben Sie den Presenter mit mindestens 12 Zeichen.', 'vx.cast.forget': 'Presenter vergessen', 'vx.cast.unavailable': 'Casting ist derzeit nicht verfügbar — verwenden Sie Ihr eigenes Foto.', 'vx.cast.ai': 'Ein gecasteter Presenter ist eine synthetische Person: Es wird keine reale Person gezeigt. Der Spot wird trotzdem als KI-generiert gekennzeichnet und muss bei der Veröffentlichung offengelegt werden.', 'vx.cast.tier': 'Stufe', 'vx.cast.tierStd': 'Standard · {n} Credits je 15 s', 'vx.cast.tierPro': 'Premium · {n} Credits je 15 s', 'vx.cast.tierLocked': 'Premium — nicht in Ihrem Plan enthalten',
       'vx.cmp.title': 'Was 15 s Video kosten', 'vx.cmp.quality': 'Qualität', 'vx.cmp.house': 'AdPilot-Engines', 'vx.cmp.own': 'Ihr fal.ai-Schlüssel', 'vx.cmp.credits': '{n} Credits (≈ {eur} €)', 'vx.cmp.usd': '≈ {n} $ auf Ihrer fal.ai-Rechnung', 'vx.cmp.na': 'nicht verfügbar',
       'vx.cmp.runsOwn': 'Dieses Video wird über Ihren eigenen fal.ai-Schlüssel gerendert — {n} Render-Credits auf eigenem Schlüssel in diesem Zeitraum übrig.', 'vx.cmp.runsOwnUnlimited': 'Dieses Video wird über Ihren eigenen fal.ai-Schlüssel gerendert.', 'vx.cmp.runsHouse': 'Dieses Video wird mit AdPilot-Credits gerendert.', 'vx.cmp.note': 'Preise auf eigenem Schlüssel sind die Listenpreise der Anbieter für reines Footage, von fal.ai Ihrem Konto berechnet; AdPilot-Credits enthalten Regie, Sprecherstimme, Musik und Mischung. Fügen Sie Ihren fal.ai-Schlüssel unter Einstellungen hinzu oder entfernen Sie ihn.',
       'vx.vskip': 'Sprecher übersprungen: keine Sprach-Engine konfiguriert.', 'vx.drag': 'Szenen zum Umordnen ziehen; antippen zum Bearbeiten.',
@@ -428,6 +433,10 @@
       r.readAsDataURL(file);
     });
   }
+  function castTag(st) {
+    var m = { queued: 'queued', running: 'rendering', ready: 'ready', failed: 'failed' };
+    return statusTag(m[st] || 'queued');
+  }
   async function presenterForm() {
     var cat, brands;
     try { cat = await catalog(); brands = await AP.api('/brands', { quiet: true }); }
@@ -436,6 +445,8 @@
     var card = h('div', { cls: 'vx-card' }, [h('h2', { text: T('vx.pr.title') }), h('div', { cls: 'vx-note', text: T('vx.pr.sub') })]);
     if (!pr.available) { card.appendChild(h('div', { cls: 'vx-note vx-runs', text: T('vx.pr.unavailable') })); return card; }
     var f = {}, photo = { dataUrl: '', name: '' };
+    // source: a cast presenter the brand keeps (synthetic person) or an own photo
+    var src = { kind: pr.cast_available ? 'cast' : 'own', picked: null, list: [], limit: num(pr.cast_limit_per_brand, 0) };
     f.brand = select((brands || []).map(function (b) { return { id: b.slug, label: b.name || b.slug }; }), (brands[0] || {}).slug);
     f.file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', style: 'display:none' });
     var preview = h('img', { alt: '' }); preview.style.display = 'none';
@@ -453,31 +464,146 @@
     f.aspect = select([{ id: '9:16', label: '9:16' }, { id: '1:1', label: '1:1' }, { id: '4:5', label: '4:5' }, { id: '16:9', label: '16:9' }], '9:16');
     f.headline = h('input', { cls: 'inp', maxlength: 120 });
     f.direction = h('input', { cls: 'inp', maxlength: 600, placeholder: T('vx.pr.directionPh') });
+    // tier: the premium engine when the house has it; locked when the plan does not include it
+    var tiers = [{ id: 'standard', label: T('vx.cast.tierStd', { n: pr.credits_per_15s || 0 }) }];
+    if (pr.premium_available) {
+      tiers.push(pr.premium_in_plan ? { id: 'premium', label: T('vx.cast.tierPro', { n: pr.premium_credits_per_15s || 0 }) }
+                                    : { id: 'premium', label: T('vx.cast.tierLocked'), disabled: true });
+    }
+    f.tier = select(tiers, 'standard');
+    function rate() { return f.tier.value === 'premium' ? (pr.premium_credits_per_15s || 0) : (pr.credits_per_15s || 0); }
     var est = h('div', { cls: 'vx-note' });
     function syncEst() {
       var words = (f.script.value.match(/\S+/g) || []).length;
       var secs = Math.min(pr.max_seconds || 120, Math.max(pr.min_seconds || 4, Math.round(words / (pr.words_per_second || 2.5))));
       var blocks = Math.max(1, Math.ceil(secs / 15));
-      est.textContent = T('vx.pr.est', { s: secs, n: blocks * (pr.credits_per_15s || 0) });
+      est.textContent = T('vx.pr.est', { s: secs, n: blocks * rate() });
     }
-    f.script.addEventListener('input', syncEst); syncEst();
+    f.script.addEventListener('input', syncEst); f.tier.addEventListener('change', syncEst); syncEst();
+
+    // ---- the cast pane: the brand's presenters as tiles + a mini form to cast a new one ----
+    var tabs = h('div', { cls: 'vx-tabs', role: 'tablist' });
+    var tabCast = h('button', { type: 'button', text: T('vx.cast.tab') });
+    var tabOwn = h('button', { type: 'button', text: T('vx.cast.own') });
+    var paneCast = h('div', {}), paneOwn = lbl('vx.pr.photo', drop);
+    function showSrc(kind) {
+      src.kind = kind;
+      tabCast.className = kind === 'cast' ? 'on' : ''; tabOwn.className = kind === 'own' ? 'on' : '';
+      paneCast.style.display = kind === 'cast' ? '' : 'none'; paneOwn.style.display = kind === 'own' ? '' : 'none';
+    }
+    tabCast.addEventListener('click', function () { showSrc('cast'); });
+    tabOwn.addEventListener('click', function () { showSrc('own'); });
+    tabs.appendChild(tabCast); tabs.appendChild(tabOwn);
+    var tiles = h('div', { cls: 'vx-tiles' });
+    var castNote = h('div', { cls: 'vx-note' });
+    var newBtn = h('button', { cls: 'btn ghost sm', type: 'button', text: T('vx.cast.new') });
+    var mini = h('div', { cls: 'vx-modal-note' }); mini.style.display = 'none';
+    var castSeq = 0;
+    function drawTiles() {
+      clear(tiles);
+      if (!src.list.length) { tiles.appendChild(h('div', { cls: 'vx-note', text: T('vx.cast.none') })); }
+      src.list.forEach(function (p) {
+        var face = (p.portraits || []).filter(function (x) { return x.image_id === p.chosen_image_id; })[0] || (p.portraits || [])[0];
+        var img = h('img', { alt: '' });
+        if (face && face.url) img.src = face.url; else img.style.display = 'none';
+        var tile = h('button', { type: 'button', cls: 'vx-tile' + (src.picked === p.id ? ' on' : ''), 'aria-pressed': src.picked === p.id ? 'true' : 'false' },
+          [img, h('div', { cls: 'nm', text: p.name || T('vx.pr') }), castTag(p.status)]);
+        tile.addEventListener('click', function () {
+          src.picked = p.id;
+          if (p.voice) f.voice.value = p.voice;
+          drawTiles();
+        });
+        tiles.appendChild(tile);
+      });
+      var full = src.limit >= 0 && src.list.length >= src.limit;
+      newBtn.style.display = full ? 'none' : '';
+      castNote.textContent = full ? T('vx.cast.full')
+        : (src.limit < 0 ? T('vx.cast.limitAll', { c: pr.cast_credits || 0 }) : T('vx.cast.limit', { n: src.limit, c: pr.cast_credits || 0 }));
+    }
+    async function loadCast() {
+      var seq = ++castSeq, slug = f.brand.value;
+      if (!slug || !pr.cast_available) return;
+      try {
+        var r = await AP.api('/presenters?brand=' + encodeURIComponent(slug), { quiet: true });
+        if (seq !== castSeq) return;
+        src.list = r.presenters || []; src.limit = num(r.limit_per_brand, src.limit);
+        if (src.picked && !src.list.some(function (p) { return p.id === src.picked; })) src.picked = null;
+        if (!src.picked) { var ready = src.list.filter(function (p) { return p.status === 'ready'; })[0]; if (ready) src.picked = ready.id; }
+        drawTiles();
+      } catch (e) { /* the note stays */ }
+    }
+    var m = {};
+    m.name = h('input', { cls: 'inp', maxlength: 60, placeholder: T('vx.cast.namePh') });
+    m.brief = h('textarea', { cls: 'inp', maxlength: 400, placeholder: T('vx.cast.briefPh') });
+    m.voice = select((cat.voices || []).filter(function (v) { return v.id; }).map(function (v) { return { id: v.id, label: v.label }; }), 'warm');
+    var castGo = h('button', { cls: 'btn pri sm', type: 'button', text: T('vx.cast.go', { n: pr.cast_credits || 0 }) });
+    var castBox = progressBox(); castBox.el.style.display = 'none';
+    castGo.addEventListener('click', async function () {
+      if (m.brief.value.trim().length < 12) { AP.toast(T('vx.cast.needBrief'), true); return; }
+      castGo.disabled = true;
+      try {
+        var r = await AP.api('/presenters/cast', { method: 'POST', body: { brand: f.brand.value, brief: m.brief.value.trim(),
+          name: m.name.value.trim() || null, voice: m.voice.value } });
+        AP.toast(T('vx.cast.started'));
+        src.picked = r.id; m.brief.value = ''; m.name.value = '';
+        castBox.el.style.display = ''; castBox.bar.style.width = '4%'; castBox.msg.textContent = T('vx.queuedMsg');
+        await loadCast();
+        pollJob(r.job_id, castBox, function () { castBox.el.style.display = 'none'; loadCast(); });
+      } catch (e) { /* toasted */ } finally { castGo.disabled = false; }
+    });
+    mini.appendChild(h('div', { cls: 'vx-grid' }, [lbl('vx.cast.name', m.name), lbl('vx.pr.voice', m.voice)]));
+    mini.appendChild(lbl('vx.cast.brief', m.brief));
+    mini.appendChild(h('div', { cls: 'vx-row', style: 'margin-top:8px' }, [castGo]));
+    newBtn.addEventListener('click', function () { mini.style.display = mini.style.display === 'none' ? '' : 'none'; });
+    var forget = h('button', { cls: 'btn ghost sm', type: 'button', text: T('vx.cast.forget') });
+    forget.addEventListener('click', async function () {
+      if (!src.picked) { AP.toast(T('vx.cast.needPick'), true); return; }
+      forget.disabled = true;
+      try { await AP.api('/presenters/' + encodeURIComponent(src.picked), { method: 'DELETE' }); src.picked = null; await loadCast(); }
+      catch (e) { /* toasted */ } finally { forget.disabled = false; }
+    });
+    if (pr.cast_available) {
+      paneCast.appendChild(h('label', { cls: 'vx-lbl', text: T('vx.cast.pick') }));
+      paneCast.appendChild(tiles);
+      paneCast.appendChild(castNote);
+      paneCast.appendChild(h('div', { cls: 'vx-row', style: 'margin-top:8px' }, [newBtn, forget]));
+      paneCast.appendChild(mini);
+      paneCast.appendChild(castBox.el);
+      paneCast.appendChild(h('div', { cls: 'vx-note', text: T('vx.cast.ai') }));
+    } else {
+      paneCast.appendChild(h('div', { cls: 'vx-note', text: T('vx.cast.unavailable') }));
+    }
+
     var go = h('button', { cls: 'btn pri', type: 'button', text: T('vx.pr.make') });
     go.addEventListener('click', async function () {
-      if (!photo.dataUrl) { AP.toast(T('vx.pr.needPhoto'), true); return; }
       if (f.script.value.trim().length < 10) { AP.toast(T('vx.pr.needScript'), true); return; }
+      var body = { brand: f.brand.value, script: f.script.value.trim(), voice: f.voice.value, tier: f.tier.value,
+        aspect: f.aspect.value, headline: f.headline.value.trim() || null, prompt: f.direction.value.trim() || null };
+      if (src.kind === 'cast') {
+        var p = src.list.filter(function (x) { return x.id === src.picked; })[0];
+        if (!p) { AP.toast(T('vx.cast.needPick'), true); return; }
+        if (p.status !== 'ready') { AP.toast(T('vx.cast.notReady'), true); return; }
+        body.presenter_id = p.id;
+      } else if (!photo.dataUrl) { AP.toast(T('vx.pr.needPhoto'), true); return; }
       go.disabled = true;
       try {
-        var up = await AP.api('/media/upload', { method: 'POST', body: { image: photo.dataUrl } });
-        var body = { brand: f.brand.value, image_id: up.id, script: f.script.value.trim(), voice: f.voice.value,
-          aspect: f.aspect.value, headline: f.headline.value.trim() || null, prompt: f.direction.value.trim() || null };
+        if (!body.presenter_id) {
+          var up = await AP.api('/media/upload', { method: 'POST', body: { image: photo.dataUrl } });
+          body.image_id = up.id;
+        }
         var r = await AP.api('/videos/presenter', { method: 'POST', body: body });
         AP.toast(T('vx.pr.started'));
         S.mode = 'edit';
         await openDoc(r.video_doc_id, r.job_id);
       } catch (e) { /* toasted */ } finally { go.disabled = false; }
     });
-    card.appendChild(h('div', { cls: 'vx-grid' }, [lbl('vx.brand', f.brand), lbl('vx.pr.voice', f.voice), lbl('vx.aspect', f.aspect), lbl('vx.pr.headline', f.headline)]));
-    card.appendChild(lbl('vx.pr.photo', drop));
+    var grid = [lbl('vx.brand', f.brand), lbl('vx.pr.voice', f.voice), lbl('vx.aspect', f.aspect), lbl('vx.pr.headline', f.headline)];
+    if (tiers.length > 1) grid.push(lbl('vx.cast.tier', f.tier));
+    card.appendChild(h('div', { cls: 'vx-grid' }, grid));
+    card.appendChild(tabs);
+    card.appendChild(paneCast);
+    card.appendChild(paneOwn);
+    showSrc(src.kind);
     card.appendChild(lbl('vx.pr.script', f.script));
     card.appendChild(lbl('vx.pr.direction', f.direction));
     card.appendChild(est);
@@ -496,7 +622,8 @@
         if (seq === labelSeq) label.textContent = T(b && b.ai_label ? 'vx.pr.labelOn' : 'vx.pr.labelOff');
       } catch (e) { /* the note above still explains the duty */ }
     }
-    f.brand.addEventListener('change', syncLabel); syncLabel();
+    f.brand.addEventListener('change', function () { syncLabel(); src.picked = null; loadCast(); });
+    syncLabel(); loadCast();
     card.appendChild(h('div', { cls: 'vx-note vx-ai', role: 'note', text: T('vx.pr.ai') }));
     card.appendChild(label);
     card.appendChild(h('div', { cls: 'vx-row', style: 'margin-top:12px' }, [go]));

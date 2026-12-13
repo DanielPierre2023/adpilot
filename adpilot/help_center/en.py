@@ -183,6 +183,10 @@ C = {
                 ("[[vx.pr]]: a person from your photo says your script (up to {pr_chars} characters) in a "
                  "house voice. Presenter spots always run on AdPilot credits, never on your own keys: "
                  "standard quality, {w_standard} credits per started {block_s} seconds of speech."),
+                ("[[vx.cast.tab]]: instead of a photo, describe a presenter and AdPilot casts a synthetic "
+                 "person for the brand (four portraits, {cast_credits} credits once); the brand keeps as many "
+                 "presenters as its plan allows and films them again and again. The premium tier "
+                 "({w_premium} credits per started {block_s} seconds) is included from the Business plan."),
             ],
             "notes": [
                 ("A shot that no video engine could make is replaced by a brand colour and is not charged; if the "

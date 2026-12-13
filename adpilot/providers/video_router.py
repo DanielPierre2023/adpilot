@@ -572,35 +572,121 @@ class WaveSpeedProvider(VideoProvider):
             raise ProviderError("wavespeed: no prediction id in the response")
         return Submitted(self.name, model, rid, secs)
 
-    # -- talking avatar (presenter spots): a person photo + speech -> a clip of them saying it
-    AVATAR_MODEL = "bytedance/omni-human-2.0"
-    AVATAR_USD_PER_S = 0.10          # list price per second of audio; billed from 4 s
+    # -- talking avatar (presenter spots): a person photo + speech -> a clip of them saying it.
+    # Two tiers, each a chain the presenter job walks on a rejection or a failed render:
+    # standard = HeyGen Avatar 6 Turbo (1080p, $0.06/s) then OmniHuman 2.0 ($0.10/s);
+    # premium = Seedance 2.5 Flash talking avatar (720p, $0.30/s). Prices are per second
+    # of speech; every vendor bills from a 4 s minimum. Model names are configurable but
+    # must match _MODEL_RE; a bad name is ignored (the chain skips it).
+    AVATAR_MODEL = "heygen/avatar-6/turbo"
+    AVATAR_FALLBACK = "bytedance/omni-human-2.0"
+    AVATAR_PREMIUM = "bytedance/seedance-2.5-flash/talking-avatar"
+    AVATAR_USD = {"heygen": 0.06, "omni-human": 0.10, "seedance": 0.30, "infinitetalk": 0.08}
+    AVATAR_USD_PER_S = 0.10          # unknown family: the dearest standard-tier rate
     AVATAR_MIN_S, AVATAR_MAX_S = 4, 300
+    AVATAR_MAX_BY_FAMILY = {"heygen": 600, "seedance": 120}
+    AVATAR_TIERS = ("standard", "premium")
 
-    def avatar_model(self) -> str:
-        m = _env("ADPILOT_WAVESPEED_AVATAR_MODEL", self.AVATAR_MODEL)
-        return m if self._MODEL_RE.match(m) else ""
+    @staticmethod
+    def avatar_family(model: str) -> str:
+        m = (model or "").lower()
+        for fam in ("heygen", "omni-human", "seedance", "infinitetalk"):
+            if fam in m:
+                return fam
+        return "generic"
 
-    def avatar_cost_usd(self, seconds: float) -> float:
-        try:
-            per = float(_env("ADPILOT_WAVESPEED_AVATAR_USD", str(self.AVATAR_USD_PER_S)))
-        except ValueError:
-            per = self.AVATAR_USD_PER_S
-        secs = min(float(self.AVATAR_MAX_S), max(float(self.AVATAR_MIN_S), float(seconds or 0)))
+    def avatar_model(self, tier: str = "standard") -> str:
+        """The first model of the tier's chain ("" when none is configured)."""
+        chain = self.avatar_chain(tier)
+        return chain[0] if chain else ""
+
+    def avatar_chain(self, tier: str = "standard") -> list[str]:
+        """The models tried in order for a presenter tier (env overrides, bad names dropped)."""
+        if tier == "premium":
+            names = [_env("ADPILOT_WAVESPEED_AVATAR_PREMIUM", self.AVATAR_PREMIUM)]
+        else:
+            names = [_env("ADPILOT_WAVESPEED_AVATAR_MODEL", self.AVATAR_MODEL),
+                     _env("ADPILOT_WAVESPEED_AVATAR_FALLBACK", self.AVATAR_FALLBACK)]
+        out: list[str] = []
+        for m in names:
+            m = (m or "").strip()
+            if m and m.lower() not in ("none", "off", "-") and self._MODEL_RE.match(m) and m not in out:
+                out.append(m)
+        return out
+
+    def avatar_cost_usd(self, seconds: float, model: Optional[str] = None) -> float:
+        """List price of ``seconds`` of speech on ``model`` (default: the standard tier's
+        first model); ``ADPILOT_WAVESPEED_AVATAR_USD`` overrides the per-second rate."""
+        model = model or self.avatar_model()
+        fam = self.avatar_family(model)
+        per = self.AVATAR_USD.get(fam, self.AVATAR_USD_PER_S)
+        raw = _env("ADPILOT_WAVESPEED_AVATAR_USD", "")
+        if raw:
+            try:
+                per = float(raw)
+            except ValueError:
+                pass
+        cap = float(self.AVATAR_MAX_BY_FAMILY.get(fam, self.AVATAR_MAX_S))
+        secs = min(cap, max(float(self.AVATAR_MIN_S), float(seconds or 0)))
         return round(secs * per, 4)
 
-    def submit_avatar(self, image: bytes, mime: str, audio: bytes, prompt: str, key: str) -> Submitted:
+    def avatar_body(self, model: str, image_url: str, audio_url: str, prompt: str) -> dict:
+        """The request body in the model's own vocabulary (all talking-avatar models on the
+        aggregator take ``image`` + ``audio``; HeyGen and Seedance also take a resolution)."""
+        fam = self.avatar_family(model)
+        payload: dict = {"image": image_url, "audio": audio_url}
+        if fam == "heygen":
+            payload["resolution"] = "1080p"
+        elif fam == "seedance":
+            payload["resolution"] = "720p"
+        if prompt:
+            payload["prompt"] = prompt[:1000]
+        return payload
+
+    def submit_avatar(self, image: bytes, mime: str, audio: bytes, prompt: str, key: str,
+                      model: Optional[str] = None) -> Submitted:
         """Upload the photo and the speech, then start the avatar model; same poll."""
-        model = self.avatar_model()
-        if not model:
+        model = model or self.avatar_model()
+        if not model or not self._MODEL_RE.match(model):
             raise ProviderRejected("wavespeed: no talking-avatar model configured (ADPILOT_WAVESPEED_AVATAR_MODEL)")
         if not image or not audio:
             raise ProviderRejected("wavespeed: a presenter needs a photo and speech")
         image_url = self._upload(image, mime, key, "presenter")
         audio_url = self._upload(audio, "audio/mpeg", key, "speech")
-        payload: dict = {"image": image_url, "audio": audio_url}
-        if prompt:
-            payload["prompt"] = prompt[:1000]
+        st, body = _http("POST", f"{self.BASE}/{model}", headers=self._hdr(key),
+                         json_body=self.avatar_body(model, image_url, audio_url, prompt), timeout=90)
+        rid = str(self._data(st, body, "wavespeed").get("id") or "")
+        if not self._ID_RE.match(rid):
+            raise ProviderError("wavespeed: no prediction id in the response")
+        return Submitted(self.name, model, rid, 0)
+
+    # -- portraits (presenter casting): a text brief -> a photoreal portrait of a person who
+    # does not exist. 2k output ($0.07 list) so the face holds up as the avatar model's
+    # reference; PNG so nothing is lost before the AI marker is written into the file.
+    PORTRAIT_MODEL = "google/nano-banana-3/text-to-image"
+    PORTRAIT_USD = 0.07
+    PORTRAIT_ASPECTS = ("4:5", "1:1", "3:4", "9:16")
+
+    def portrait_model(self) -> str:
+        m = _env("ADPILOT_WAVESPEED_PORTRAIT_MODEL", self.PORTRAIT_MODEL).strip()
+        if m.lower() in ("none", "off", "-"):
+            return ""
+        return m if self._MODEL_RE.match(m) else ""
+
+    def portrait_cost_usd(self) -> float:
+        try:
+            return round(float(_env("ADPILOT_WAVESPEED_PORTRAIT_USD", str(self.PORTRAIT_USD))), 4)
+        except ValueError:
+            return self.PORTRAIT_USD
+
+    def submit_portrait(self, prompt: str, aspect: str, key: str) -> Submitted:
+        model = self.portrait_model()
+        if not model:
+            raise ProviderRejected("wavespeed: no portrait model configured (ADPILOT_WAVESPEED_PORTRAIT_MODEL)")
+        if not (prompt or "").strip():
+            raise ProviderRejected("wavespeed: a portrait needs a brief")
+        payload = {"prompt": prompt[:2000], "aspect_ratio": aspect if aspect in self.PORTRAIT_ASPECTS else "4:5",
+                   "resolution": "2k", "output_format": "png"}
         st, body = _http("POST", f"{self.BASE}/{model}", headers=self._hdr(key), json_body=payload, timeout=90)
         rid = str(self._data(st, body, "wavespeed").get("id") or "")
         if not self._ID_RE.match(rid):

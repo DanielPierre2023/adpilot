@@ -572,6 +572,7 @@ BODY_BRAND_ROUTES = [
     ("POST", "/autopilot/launch", {"brand": _H}),
     ("POST", "/autopilot/optimize", {"brand": _H}),
     ("POST", "/brands", {"slug": _H, "name": "taken over"}),
+    ("POST", "/presenters/cast", {"brand": _H, "brief": "a woman in her thirties with a warm smile"}),
     ("POST", "/publish/preview", {"brand": _H, "caption": "x"}),
     ("POST", "/publish", {"brand": _H, "caption": "x"}),
     ("POST", "/publish/all", {"brand": _H, "variants": [{"platform": "meta", "caption": "x"}]}),

@@ -193,6 +193,11 @@ C = {
                  "{pr_chars} de caractere) cu o voce AdPilot. Spoturile cu prezentator rulează întotdeauna "
                  "pe credite AdPilot, niciodată pe cheile proprii: calitate standard, {w_standard} credite "
                  "pentru fiecare interval început de {block_s} secunde de vorbire."),
+                ("[[vx.cast.tab]]: în loc de fotografie, descrieți un prezentator și AdPilot distribuie o "
+                 "persoană sintetică pentru brand (patru portrete, {cast_credits} credite, o singură dată); "
+                 "brandul păstrează atâția prezentatori cât permite planul și îi filmează din nou și din nou. "
+                 "Nivelul premium ({w_premium} credite pentru fiecare interval început de {block_s} secunde) "
+                 "este inclus începând cu planul Business."),
             ],
             "notes": [
                 ("Un cadru pe care niciun motor video nu l-a putut realiza este înlocuit cu o culoare a brandului și "

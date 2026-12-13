@@ -61,6 +61,13 @@
 .vx-cmpbox{margin-top:10px}
 .vx-drop{border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center;background:repeating-linear-gradient(0deg,transparent 0 43px,var(--grid) 43px 44px),repeating-linear-gradient(90deg,transparent 0 43px,var(--grid) 43px 44px)}
 .vx-drop:hover,.vx-drop:focus-within{border-color:var(--accent)}
+.vx-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin:6px 0 4px}
+.vx-tiles > .vx-note{grid-column:1 / -1;margin:0}
+.vx-tile{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;font:inherit;color:var(--ink)}
+.vx-tile img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:var(--accent-soft)}
+.vx-tile .nm{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vx-tile:hover,.vx-tile:focus-visible{border-color:var(--accent)}
+.vx-tile.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .vx-drop img{max-width:100%;max-height:240px;border-radius:10px;display:block;margin:0 auto 8px;background:#fff}
 .vx-cmp{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .vx-cmp th{font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;text-align:left;padding:8px 10px;background:#F3F5F9;border-bottom:1px solid var(--line)}
@@ -83,6 +90,7 @@
 @media (max-width:860px){.vx-ed{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){
   .vx-card{padding:14px}
+  .vx-tiles{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
   .vx-cmp th,.vx-cmp td{padding:6px 6px;font-size:12px}
   .vx-cap{grid-template-columns:54px 54px minmax(0,1fr) 30px}
   .vx-sb{grid-template-columns:minmax(0,1fr)}

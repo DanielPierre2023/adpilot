@@ -200,6 +200,11 @@ C = {
                  "avec une voix AdPilot. Les spots avec présentateur utilisent toujours des crédits "
                  "AdPilot, jamais vos propres clés : qualité standard, {w_standard} crédits par tranche de "
                  "{block_s} secondes de parole commencée."),
+                ("[[vx.cast.tab]] : au lieu d'une photo, décrivez un présentateur et AdPilot caste une personne "
+                 "synthétique pour la marque (quatre portraits, {cast_credits} crédits une seule fois) ; la "
+                 "marque conserve autant de présentateurs que son offre le permet et les filme encore et "
+                 "encore. Le niveau premium ({w_premium} crédits par tranche de {block_s} secondes de parole "
+                 "commencée) est inclus à partir de l'offre Business."),
             ],
             "notes": [
                 ("Un plan qu'aucun moteur vidéo n'a pu produire est remplacé par une couleur de la marque et n'est pas "

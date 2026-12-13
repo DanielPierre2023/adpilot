@@ -221,7 +221,11 @@ def s_create(fx):
         "talking-avatar model with a house voice, {pr_min_s} to {pr_max_s} seconds of speech. It runs on AdPilot's "
         "engines only, never on an own key, and is billed as standard video ({w_standard} credits) per started "
         "{block_s} seconds of speech produced. The result shows a realistic person saying words they never said, "
-        "so the studio shows the Article 50(4) disclosure note next to it (see Legal).",
+        "so the studio shows the Article 50(4) disclosure note next to it (see Legal). Two tiers: standard and, "
+        "from the Business plan, premium ({w_premium} credits per block) on a higher-fidelity engine; the standard "
+        "chain has two engines in failover order. Cast presenters (POST /presenters/cast, GET /presenters) are "
+        "synthetic people a brand keeps: four AI-marked portraits for a one-time {cast_credits}-credit fee, a "
+        "per-brand number set by the plan, then filmed with presenter_id instead of a photo.",
     ) + _h3("Intelligence") + _ul(
         fx,
         "[[ip.scoreTitle]]: a 0–100 score with a breakdown and one-click fixes; approvals and rejections feed the "
