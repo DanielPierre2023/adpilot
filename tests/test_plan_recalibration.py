@@ -39,11 +39,13 @@ def test_new_credit_weights_match_the_approved_table():
 
 
 def test_every_weight_is_at_least_twice_the_house_cost_floor():
-    """Price >= 2x house cost at the floor (Agency Pro annual fully used, 0.107 EUR/credit):
-    a credit must never buy an item whose house cost is above 0.0535 EUR per credit."""
+    """Price >= 2x house cost at the floor (Agency Pro annual fully used, 0.114 EUR/credit):
+    a credit must never buy an item whose house cost is above 0.057 EUR per credit."""
     from adpilot import entitlements as e
 
-    floor_eur_per_credit = 375.0 / 3500          # Agency Pro annual, fully used
+    ap = e.PLANS["agency_pro"]
+    assert ap["price_annual_month_eur"] == 399.0 and ap["credits"] == 3500      # the Dec 2026 decision
+    floor_eur_per_credit = ap["price_annual_month_eur"] / ap["credits"]          # Agency Pro annual, fully used
     max_cost_per_credit = floor_eur_per_credit / 2
     # verified house costs (USD, Dec 2026 list prices) at 0.92 USD->EUR
     usd = {("image", "cartoon"): 0.075, ("image", "remix"): 0.115, ("cast", "mascot"): 0.20,

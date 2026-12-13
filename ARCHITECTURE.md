@@ -170,7 +170,7 @@ BYO generation counts against the plan's `byo_gen_cap`, never against credits.
 | `creator` | 29 | 24 | 150 | 30 | 1 | 1 | 300 |
 | `business` | 79 | 65 | 500 | 120 | 3 | 3 | 1200 |
 | `agency` | 199 | 165 | 1400 | 400 | 10 | 5 | 4000 |
-| `agency_pro` | 449 | 375 | 3500 | 1200 | 30 | 15 | 12000 |
+| `agency_pro` | 449 | 399 | 3500 | 1200 | 30 | 15 | 12000 |
 
 - `free` has no video, no BYO, and a watermark.
 - Paid-launch networks: `creator` Meta only; `business` Meta, Google, TikTok,

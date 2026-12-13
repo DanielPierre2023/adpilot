@@ -81,7 +81,7 @@ PLANS: dict[str, dict] = {
                "credits": 1400, "publishes": 400, "brands": 10, "seats": 5,
                "video": True, "byo": True, "byo_gen_cap": 4000, "watermark": False,
                "paid_networks": ALL_NETWORKS, "purchasable": True},
-    "agency_pro": {"name": "Agency Pro", "price_net_eur": 449.0, "price_annual_month_eur": 375.0,
+    "agency_pro": {"name": "Agency Pro", "price_net_eur": 449.0, "price_annual_month_eur": 399.0,
                    "credits": 3500, "publishes": 1200, "brands": 30, "seats": 15,
                    "video": True, "byo": True, "byo_gen_cap": 12000, "watermark": False,
                    "paid_networks": ALL_NETWORKS, "purchasable": True},
