@@ -44,6 +44,7 @@ C = {
                       "uniquement aux pages d'inscription."),
         "s_ack": "Mémorise que vous avez fermé l'avis relatif aux cookies.",
         "s_locale": "La langue choisie pour l'interface.",
+        "s_theme": "L'apparence choisie pour le studio (Crépuscule ou Plein jour).",
         "s_brand": "La marque sur laquelle vous avez travaillé en dernier dans le studio.",
         "s_ob": "Le fait que vous ayez suivi ou passé la présentation du studio.",
         "s_rlang": "La langue d'une page de relecture partagée.",

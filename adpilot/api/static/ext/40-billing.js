@@ -253,16 +253,16 @@
     '.bl-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}',
     '.bl-k{font-family:var(--fm);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
     '.bl-big{font-family:var(--fd);font-size:26px;font-weight:700;letter-spacing:-.02em}',
-    '.bl-pill{font-family:var(--fm);font-size:11px;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}',
-    '.bl-pill.bad{background:#FDECEC;color:#B91C1C}',
-    '.bl-warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:#FDECEC;color:#7F1D1D;font-size:13px}',
+    '.bl-pill{font-family:var(--fm);font-size:11px;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent2)}',
+    '.bl-pill.bad{background:var(--bad-soft);color:var(--bad)}',
+    '.bl-warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bad-soft);color:var(--bad);font-size:13px}',
     '.bl-meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:14px;margin-top:10px}',
     '.bl-meter .bar{height:8px;border-radius:6px;background:var(--grid);overflow:hidden;margin:6px 0 4px}',
     '.bl-meter .bar i{display:block;height:100%;background:var(--accent)}',
     '.bl-meter .bar i.low{background:var(--bad)}',
     '.bl-meter .v{font-size:13px}',
     '.bl-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin-top:12px}',
-    '.bl-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}',
+    '.bl-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--tile);display:flex;flex-direction:column;gap:8px}',
     '.bl-card.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}',
     '.bl-card h3{font-family:var(--fd);font-size:17px;letter-spacing:-.01em}',
     '.bl-card .price{font-family:var(--fd);font-size:28px;font-weight:700}',
@@ -270,18 +270,18 @@
     '.bl-card ul{list-style:none;padding:0;margin:0;font-size:13px;display:flex;flex-direction:column;gap:4px}',
     '.bl-card .btn{justify-content:center;margin-top:auto}',
     '.bl-note{font-size:12px;color:var(--muted);margin-top:8px}',
-    '.bl-withdraw{display:inline-block;padding:8px 14px;min-height:40px;border:2px solid var(--accent);border-radius:10px;font-family:"Space Mono",ui-monospace,monospace;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}',
+    '.bl-withdraw{display:inline-block;padding:8px 14px;min-height:40px;border:2px solid var(--accent);border-radius:10px;font-family:"Space Mono",ui-monospace,monospace;font-size:13px;font-weight:700;color:var(--accent2);text-decoration:none}',
     '.bl-withdraw:hover{background:var(--accent);color:#fff}',
     '.bl-biz{display:flex;gap:9px;align-items:center;margin:10px 0 2px;font-size:13px;cursor:pointer;min-height:40px}',
     '.bl-biz input{width:18px;height:18px;flex:none;accent-color:var(--accent)}',
     '.bl-card .price small.bl-tax{display:block;font-family:var(--fm,monospace);font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin-top:2px}',
     '.bl-addons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin-top:10px}',
-    '.bl-addon{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;background:#fff}',
+    '.bl-addon{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--tile)}',
     '.bl-addon b{font-size:14px}',
     '.bl-inv{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}',
     '.bl-inv td,.bl-inv th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}',
     '.bl-inv th{font-family:var(--fm);font-size:11px;font-weight:400;color:var(--muted);text-transform:uppercase}',
-    '.bl-inv a{color:var(--accent)}',
+    '.bl-inv a{color:var(--accent2)}',
     '.bl-up{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:130;box-sizing:border-box;',
     /* left:50% leaves a shrink-to-fit box only half the viewport: size it to its content */
     'width:max-content;max-width:min(560px,calc(100vw - 24px));',
@@ -794,7 +794,7 @@
     }).catch(function () { cache = null; draw(el); });
   }
 
-  AP.registerView({ id: 'billing', label: 'bill.nav', icon: 'chart', order: 80, render: render });
+  AP.registerView({ id: 'billing', label: 'bill.nav', icon: 'card', order: 80, render: render });
 
   function openView() {
     var a = document.querySelector('.nav a[data-view="ext-billing"]');

@@ -343,7 +343,7 @@ def test_a_rejected_edit_is_charged_as_one_picture_plus_its_fallback_and_the_hel
     for lang, c in CONTENT.items():
         note = next(v for k, v in _walk(c) if k == "product" and "notes" in v)["notes"][0]
         assert "[[px.modeEdit]]" in note, lang                   # the edit-mode charge is spelled out
-    assert "rejected edit counts as one picture plus" in Path(docs_page.__file__).read_text(encoding="utf-8")
+    assert "rejected edit counts as one picture plus" in Path(docs_page.en.__file__).read_text(encoding="utf-8")
     src = Path("adpilot/api/static/ext/35-product.js").read_text(encoding="utf-8")
     assert "mode.value === 'edit' ? ' ' + T('px.costEdit')" in src
 

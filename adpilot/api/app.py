@@ -2630,7 +2630,7 @@ def admin_page():
 
 @app.get("/docs", response_class=_HTMLResponse)
 def docs_page(request: Request):
-    """Technical documentation, English (adpilot/docs_page.py): plans, networks, roles,
+    """Technical documentation (adpilot/docs_page/, EN/RO/EL/FR/DE): plans, networks, roles,
     API routes and limits are rendered from the code; served through public_site."""
     from .. import docs_page as _docs
 

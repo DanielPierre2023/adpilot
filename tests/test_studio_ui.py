@@ -88,7 +88,11 @@ def test_dialogs_have_dialog_semantics_and_a_name():
     dialogs = re.findall(r'<div[^>]*role="(?:alert)?dialog"[^>]*>', html)
     assert len(dialogs) >= 7
     for tag in dialogs:
-        assert 'aria-modal="true"' in tag, tag
+        # the account menu is the one non-modal popover (Esc / outside click close it)
+        if 'id="acctMenu"' in tag:
+            assert 'aria-modal="false"' in tag, tag
+        else:
+            assert 'aria-modal="true"' in tag, tag
         assert "aria-labelledby=" in tag or "aria-label=" in tag, tag
     for live in ('id="toasts"', 'id="liveStatus"', 'id="liveAlert"'):
         assert live in html
@@ -210,9 +214,9 @@ function _extCall(fn,a){ fn(a); }
 function _extEmit(ev,d){ (_EXT.handlers[ev]||[]).forEach(fn=>_extCall(fn,d)); }
 const $=id=>'#'+id; const document={getElementById:()=>null};
 const localStorage={setItem(){}};
-let ACTIVE='ext-billing'; function activeView(){ return ACTIVE; }
+let ACTIVE='ext-billing'; function activeView(){ return ACTIVE; } var _acct=null;
 ['renderUserMenu','renderBrandMenu','renderObjectives','renderPlats','updateCost','setCrumb','renderBrand','renderSlots',
- 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n','layoutNav','relabelRun','retranslateToasts'].forEach(n=>{ globalThis[n]=()=>{}; });
+ 'loadDashboard','renderKit','loadSettings','edRenderAll','applyI18n','layoutNav','relabelRun','retranslateToasts','renderCredits'].forEach(n=>{ globalThis[n]=()=>{}; });
 """ + _pick("rerenderAll") + "\n" + _pick("setLocale") + r"""
 setLocale('ro');
 console.log(JSON.stringify(log));
@@ -268,6 +272,7 @@ views.forEach(v=>{ const a=document.createElement('a'); a.dataset.view=v; a.appe
 const admin=document.createElement('a'); admin.setAttribute('id','navAdmin'); nav.appendChild(admin);
 const more=document.createElement('button'); more.setAttribute('id','navMore'); more.hidden=true; nav.appendChild(more);
 const list=document.createElement('nav'); list.setAttribute('id','moreNav'); list.hidden=true; document.body.appendChild(list);
+let SHELL=0; function renderShell(){ SHELL++; }
 """ + _pick("layoutNav").replace("function layoutNav", "const NAV_TABS=4;\nfunction layoutNav") + r"""
 const snap=()=>({tabs:[...nav.querySelectorAll('a')].filter(a=>a.dataset.view&&!a.classList.contains('ovf')&&a.style.display!=='none').map(a=>a.dataset.view),
   moreHidden:more.hidden, moreOn:more.classList.contains('on'), moreCur:more.getAttribute('aria-current'),
@@ -279,7 +284,7 @@ layoutNav(); out.active=snap();
 list.querySelectorAll('a')[1].click(); out.calls=calls.slice();
 MOBILE=false; layoutNav(); out.desktop=snap();
 MOBILE=true; nav.querySelectorAll('a').filter(a=>['ext-radar','settings'].indexOf(a.dataset.view)>=0).forEach(a=>{ a.style.display='none'; });
-layoutNav(); out.five=snap();
+layoutNav(); out.five=snap(); out.shell=SHELL;
 console.log(JSON.stringify(out));
 """
     out = json.loads(_run_node(js))
@@ -292,6 +297,7 @@ console.log(JSON.stringify(out));
     assert out["calls"] == ["close:moreModal", "view:ext-radar"]
     d = out["desktop"]
     assert len(d["tabs"]) == 7 and d["moreHidden"] is True and d["listHidden"] is True
+    assert out["shell"] == 4                 # the top tabs / rail follow every layout pass
     f = out["five"]                         # five views fit: no More tab at all
     assert f["tabs"] == ["dashboard", "studio", "brandkit", "ext-calendar", "ext-billing"] and f["moreHidden"] is True
 

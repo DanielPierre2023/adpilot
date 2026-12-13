@@ -2,16 +2,19 @@
 
 Signs up a fresh owner against ``--base`` (a local server by default, see
 ``tests/e2e/test_ui_smoke.py`` for the fixture that starts one), opens **every** Studio
-view — core and extension — at desktop (1400 px) and phone (390 px) width, and fails on:
+view — core and extension — at desktop (1400 px) and phone (390 px) width, in both UI
+themes ("dusk", the default, and "day"; ``--theme`` picks one), and fails on:
 
 * a page error or an ``error``-level console message,
 * an element wider than the viewport (horizontal overflow) inside the open view,
 * an empty view (nothing rendered),
-* the admin console not reaching its loaded state (or not showing the two-factor card).
+* the admin console not reaching its loaded state (or not showing the two-factor card),
+* the saved theme not being applied, or the shell (top tabs, account button) missing.
 
-Screenshots of every view land in ``--shots`` (default: none). Usage::
+Screenshots of every view land in ``--shots`` (default: none) as
+``<desk|phone>-<theme>-<view>.png``. Usage::
 
-    python scripts/ui_smoke.py --base http://127.0.0.1:8765 --shots /tmp/shots
+    python scripts/ui_smoke.py --base http://127.0.0.1:8765 --shots /tmp/shots [--theme day]
 
 Exit status 0 = clean, 1 = findings (printed one per line), 2 = could not run.
 """
@@ -26,6 +29,7 @@ import urllib.request
 from pathlib import Path
 
 DESKTOP = (1400, 900)
+THEMES = ("dusk", "day")
 PHONE = (390, 844)
 IGNORED_CONSOLE = (
     "Failed to load resource",            # blocked external fonts / 4xx the app handles itself
@@ -72,7 +76,7 @@ def _overflow(page, view: str, width: int) -> list[str]:
     return out
 
 
-def run(base: str, shots: Path | None, headless: bool = True) -> list[str]:
+def run(base: str, shots: Path | None, headless: bool = True, themes=THEMES) -> list[str]:
     from playwright.sync_api import sync_playwright
 
     findings: list[str] = []
@@ -83,9 +87,12 @@ def run(base: str, shots: Path | None, headless: bool = True) -> list[str]:
             browser = p.chromium.launch(headless=headless)
         except Exception:                      # a pre-installed Chromium at the conventional path
             browser = p.chromium.launch(headless=headless, executable_path="/opt/pw-browsers/chromium")
-        for (w, h), label in ((DESKTOP, "desk"), (PHONE, "phone")):
+        for theme, ((w, h), size) in [(t, s) for t in themes for s in ((DESKTOP, "desk"), (PHONE, "phone"))]:
+            label = f"{size}-{theme}"
             ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1,
                                       is_mobile=(w < 500), has_touch=(w < 500))
+            # the saved theme, as the Settings > Appearance switch stores it
+            ctx.add_init_script(f"try{{localStorage.setItem('adpilot.theme',{json.dumps(theme)})}}catch(e){{}}")
             # no external network: fonts etc. answer empty
             ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base)
                       else r.fulfill(status=204, body=""))
@@ -103,6 +110,13 @@ def run(base: str, shots: Path | None, headless: bool = True) -> list[str]:
             page.fill("#auth_pw", password)
             page.click("#authBtn")
             page.wait_for_selector("#authWrap.on", state="hidden", timeout=20000)
+            got = page.evaluate("document.documentElement.getAttribute('data-theme')")
+            if got != theme:
+                findings.append(f"{label}: theme {theme!r} not applied (data-theme={got!r})")
+            shell = page.evaluate("({tabs: document.querySelectorAll('#tabBar .tab').length,"
+                                  " me: !!(document.getElementById('meBtn') || {}).offsetParent})")
+            if not shell["me"] or (size == "desk" and shell["tabs"] < 3):
+                findings.append(f"{label}: shell incomplete: {shell}")
             views = _views(page)
             if len(views) < 8:
                 findings.append(f"{label}: only {len(views)} views registered: {views}")
@@ -141,9 +155,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base", default="http://127.0.0.1:8765")
     ap.add_argument("--shots", default=None, help="directory for screenshots")
+    ap.add_argument("--theme", choices=THEMES, default=None, help="run one theme only (default: both)")
     a = ap.parse_args(argv)
     try:
-        findings = run(a.base.rstrip("/"), Path(a.shots) if a.shots else None)
+        findings = run(a.base.rstrip("/"), Path(a.shots) if a.shots else None,
+                       themes=(a.theme,) if a.theme else THEMES)
     except Exception as e:  # noqa: BLE001 - report, don't trace
         print(f"could not run: {type(e).__name__}: {e}")
         return 2

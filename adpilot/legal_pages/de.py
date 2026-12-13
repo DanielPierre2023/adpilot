@@ -43,6 +43,7 @@ C = {
                       "Registrierungsseiten gesendet."),
         "s_ack": "Speichert, dass Sie den Cookie-Hinweis geschlossen haben.",
         "s_locale": "Die gewählte Sprache der Oberfläche.",
+        "s_theme": "Die gewählte Darstellung des Studios (Dämmerung oder Tageslicht).",
         "s_brand": "Die Marke, an der Sie im Studio zuletzt gearbeitet haben.",
         "s_ob": "Ob Sie die Einführung in das Studio durchlaufen oder übersprungen haben.",
         "s_rlang": "Die Sprache einer geteilten Freigabeseite.",

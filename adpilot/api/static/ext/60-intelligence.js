@@ -841,8 +841,8 @@
     ]));
   }
 
-  AP.registerView({ id: 'ip-memory', label: 'ip.nav.memory', icon: 'spark', order: 60, render: renderMemory });
-  AP.registerView({ id: 'ip-radar', label: 'ip.nav.radar', icon: 'chart', order: 61, render: renderRadar });
-  AP.registerView({ id: 'ip-markets', label: 'ip.nav.markets', icon: 'link', order: 62, render: renderMarkets });
-  AP.registerView({ id: 'ip-compliance', label: 'ip.nav.compliance', icon: 'grid', order: 63, render: renderCompliance });
+  AP.registerView({ id: 'ip-memory', label: 'ip.nav.memory', icon: 'brain', order: 60, render: renderMemory });
+  AP.registerView({ id: 'ip-radar', label: 'ip.nav.radar', icon: 'radar', order: 61, render: renderRadar });
+  AP.registerView({ id: 'ip-markets', label: 'ip.nav.markets', icon: 'globe', order: 62, render: renderMarkets });
+  AP.registerView({ id: 'ip-compliance', label: 'ip.nav.compliance', icon: 'shield', order: 63, render: renderCompliance });
 })(window.AdPilot);

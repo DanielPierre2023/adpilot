@@ -1,5 +1,5 @@
-"""Shared building blocks of the knowledge-base pages: ``/docs`` (English, technical,
-:mod:`adpilot.docs_page`) and ``/help`` (EN/RO/EL/FR/DE, :mod:`adpilot.help_center`).
+"""Shared building blocks of the knowledge-base pages: ``/docs`` (technical,
+:mod:`adpilot.docs_page`) and ``/help`` (:mod:`adpilot.help_center`), both EN/RO/EL/FR/DE.
 
 Every number and list the two pages state comes from code, never from the text:
 

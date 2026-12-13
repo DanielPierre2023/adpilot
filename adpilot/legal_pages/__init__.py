@@ -59,7 +59,8 @@ PROCESSORS: tuple[tuple[str, str, str, str, str], ...] = (
 
 # Browser storage: (name, type, purpose key, duration key, category). Cookie names and
 # lifetimes come from the code; the web-storage keys are checked against the front-end.
-LOCAL_KEYS = ("ap_cookie_ack", "adpilot_locale", "adpilot_brand", "adpilot_ob_done", "adpilot.review.lang")
+LOCAL_KEYS = ("ap_cookie_ack", "adpilot_locale", "adpilot.theme", "adpilot_brand", "adpilot_ob_done",
+              "adpilot.review.lang")
 SESSION_KEYS = ("adpilot.review.name", "adpilot.review.token")
 
 
@@ -73,6 +74,7 @@ def storage() -> list[tuple[str, str, str, str, str]]:
         (consent.COOKIE, "t_cookie", "s_consent", f"d_minutes:{minutes}", "cat_necessary"),
         ("ap_cookie_ack", "t_local", "s_ack", "d_until_clear", "cat_functional"),
         ("adpilot_locale", "t_local", "s_locale", "d_until_clear", "cat_functional"),
+        ("adpilot.theme", "t_local", "s_theme", "d_until_clear", "cat_functional"),
         ("adpilot_brand", "t_local", "s_brand", "d_until_clear", "cat_functional"),
         ("adpilot_ob_done", "t_local", "s_ob", "d_until_clear", "cat_functional"),
         ("adpilot.review.lang", "t_local", "s_rlang", "d_until_clear", "cat_functional"),

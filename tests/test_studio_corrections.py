@@ -88,10 +88,13 @@ console.log(JSON.stringify(a));"""
     assert _node(js) == ["/terms?lang=de", "/privacy?lang=de", "/legal?lang=de", "/terms", "/legal"]
     html = _html()
     for path, key in (("/terms", "legal.terms"), ("/privacy", "legal.privacy"), ("/legal", "legal.notice")):
-        # once in the side rail (desktop) and once in the More sheet (phones)
+        # once in the account menu (avatar, every width) and once in the More sheet (phones)
         assert html.count(f'<a href="{path}" data-legal=') == 2
         assert html.count(f'data-i18n="{key}"') == 2
-    assert ".side .legalrow" in html and 'rel="noopener"' in html
+    assert ".acct .legalrow" in html or ".legalrow{" in html
+    acct = html[html.index('id="acctMenu"'):]
+    acct = acct[:acct.index('<div class="main">')]
+    assert acct.count('data-legal=') == 3 and 'class="legalrow"' in acct and 'rel="noopener"' in html
 
 
 def test_brand_kit_has_the_opt_in_ai_label_and_saves_it():

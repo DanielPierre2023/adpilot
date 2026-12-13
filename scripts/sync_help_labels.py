@@ -54,11 +54,17 @@ def used_keys() -> list[str]:
     for c in CONTENT.values():
         for s in _strings(c):
             keys.update(kb.labels_used(s))
-    for f in (ROOT / "adpilot" / "api" / "docs.html", ROOT / "adpilot" / "docs_page.py"):
+    from adpilot import docs_page
+
+    for c in docs_page.CONTENT.values():                          # docs text, every language
+        for s in _strings(c):
+            keys.update(kb.labels_used(s))
+    for f in (ROOT / "adpilot" / "api" / "docs.html", ROOT / "adpilot" / "docs_page" / "__init__.py"):
         if f.exists():
             keys.update(kb.labels_used(f.read_text(encoding="utf-8")))
     keys.update("perm." + p for p in auth.PERMISSIONS)          # help: permissions block
     keys.update("pub.status." + s for s in scheduler.STATUSES)   # help: statuses block
+    keys.update("role." + r for r in docs_page.ROLE_KEYS)       # docs: roles table
     return sorted(keys)
 
 

@@ -231,6 +231,21 @@ const v2 = {ad_copy: {headline: 'Two', primary_text: 'Second', extra: {image: 'h
   host.querySelectorAll('.appub-seg')[0].childNodes[1].click(); await wait(20);      // week view
   const wq = new URLSearchParams(lastCall('GET', '/publish/posts').path.split('?')[1]);
   out.weekSpanDays = (Date.parse(wq.get('end')) - Date.parse(wq.get('start'))) / 86400e3;
+  // calendar:goto (the dashboard's mini calendar): an impossible date is ignored; a real
+  // one moves the view to that day and marks it (class focus + aria-current)
+  const focusOf = (hh) => hh.querySelectorAll('.appub-day').filter(c => c.classList.contains('focus'))
+    .map(c => [c.dataset.day, c.attributes['aria-current'] || null]);
+  rec.handlers['calendar:goto'].forEach(fn => fn({date: '2031-02-31', scope: 'all'}));
+  rec.handlers['calendar:goto'].forEach(fn => fn({date: '<img src=x>', scope: 'all'}));
+  const gh1 = document.createElement('div'); document.body.appendChild(gh1);
+  rec.views[0].render(gh1); await wait(20);
+  out.gotoBad = focusOf(gh1);
+  rec.handlers['calendar:goto'].forEach(fn => fn({date: '2031-05-04', scope: 'all'}));
+  const gh2 = document.createElement('div'); document.body.appendChild(gh2);
+  rec.views[0].render(gh2); await wait(20);
+  const gq = new URLSearchParams(lastCall('GET', '/publish/posts').path.split('?')[1]);
+  out.gotoRange = [gq.get('start'), gq.get('end'), gq.get('brand')];
+  out.gotoFocus = focusOf(gh2);
 
   // --- connections panel -----------------------------------------------------------
   const ph = document.createElement('div'); document.body.appendChild(ph);
@@ -296,6 +311,10 @@ def test_publish_ui_drives_the_api(tmp_path):
     assert (p["hours"], p["minutes"]) == (10, 15) and p["tz"] == "Europe/Bucharest"
     assert res["detailText"] is True and res["deleted"] is True
     assert res["weekSpanDays"] == 7
+    assert res["gotoBad"] == []                                    # impossible / hostile dates ignored
+    assert res["gotoFocus"] == [["2031-05-04", "date"]]
+    start, end, brand = res["gotoRange"]
+    assert start <= "2031-05-04" < end and brand is None           # scope 'all': every brand
     assert res["warns"] == ["pub.warnApp", "pub.warnScheduler"]
     assert res["connRows"] == ["pub.conn.connected", "pub.conn.needs_reconnect"]
     assert res["href"].startswith("https://www.facebook.com/")

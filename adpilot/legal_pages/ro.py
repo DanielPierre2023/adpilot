@@ -44,6 +44,7 @@ C = {
                       "înregistrare."),
         "s_ack": "Reține că ați închis notificarea despre cookie-uri.",
         "s_locale": "Limba aleasă pentru interfață.",
+        "s_theme": "Aspectul ales pentru studio (Amurg sau Lumină de zi).",
         "s_brand": "Brandul la care ați lucrat ultima dată în studio.",
         "s_ob": "Faptul că ați parcurs sau ați sărit prezentarea studioului.",
         "s_rlang": "Limba unei pagini de revizuire partajate.",

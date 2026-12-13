@@ -40,6 +40,7 @@ C = {
                       "acceptance is recorded with your new account. Only sent to the sign-up pages."),
         "s_ack": "Remembers that you closed the cookie notice.",
         "s_locale": "The language you chose for the interface.",
+        "s_theme": "The look you chose for the studio (Dusk or Daylight).",
         "s_brand": "The brand you last worked on in the studio.",
         "s_ob": "That you finished or skipped the studio introduction.",
         "s_rlang": "The language of a shared review page.",
