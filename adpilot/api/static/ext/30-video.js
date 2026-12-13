@@ -37,6 +37,10 @@
       'vx.vskip': 'Voice-over skipped: no voice engine is configured.', 'vx.drag': 'Drag scenes to reorder; tap to edit.',
       'vx.name': 'Title', 'vx.open': 'Open in video editor', 'vx.queuedMsg': 'Queued — rendering starts shortly.',
       'vx.noPreview': 'The preview appears here after the first render.', 'vx.unavailable': 'not configured',
+      'vx.direct': 'Direct the storyboard', 'vx.st.storyboard': 'Storyboard', 'vx.sb.ready': 'Storyboard ready — review the scenes, then press Render.',
+      'vx.sb.title': 'Storyboard review', 'vx.sb.note': 'Nothing has been rendered or billed yet. Edit the on-screen text, the voice-over and the shot prompts below, reorder or remove scenes, then press Render.',
+      'vx.sb.cost': 'First render: {n} credits ({s} s of footage)', 'vx.sb.costMotion': 'First render: {n} credits — motion graphic, no AI footage',
+      'vx.sb.hint': 'Tap a scene in the timeline for its colour, picture source, transition and length.',
       'vx.clip': 'footage', 'vx.newShot': 'new shot'
     },
     ro: {
@@ -67,6 +71,10 @@
       'vx.vskip': 'Vocea a fost omisă: niciun motor de voce configurat.', 'vx.drag': 'Trage scenele pentru reordonare; atinge pentru editare.',
       'vx.name': 'Titlu', 'vx.open': 'Deschide în editorul video', 'vx.queuedMsg': 'În coadă — randarea începe în curând.',
       'vx.noPreview': 'Previzualizarea apare aici după prima randare.', 'vx.unavailable': 'neconfigurat',
+      'vx.direct': 'Regizează storyboard-ul', 'vx.st.storyboard': 'Storyboard', 'vx.sb.ready': 'Storyboard gata — verifică scenele, apoi apasă Randează.',
+      'vx.sb.title': 'Verificarea storyboard-ului', 'vx.sb.note': 'Nimic nu a fost randat sau facturat încă. Modifică textul de pe ecran, vocea și prompturile cadrelor de mai jos, reordonează sau șterge scene, apoi apasă Randează.',
+      'vx.sb.cost': 'Prima randare: {n} credite ({s} s de filmare)', 'vx.sb.costMotion': 'Prima randare: {n} credite — grafică animată, fără filmare AI',
+      'vx.sb.hint': 'Atinge o scenă din cronologie pentru culoare, sursa imaginii, tranziție și durată.',
       'vx.clip': 'filmare', 'vx.newShot': 'cadru nou'
     },
     el: {
@@ -97,6 +105,10 @@
       'vx.vskip': 'Η αφήγηση παραλείφθηκε: δεν έχει ρυθμιστεί μηχανή φωνής.', 'vx.drag': 'Σύρετε τις σκηνές για αναδιάταξη· πατήστε για επεξεργασία.',
       'vx.name': 'Τίτλος', 'vx.open': 'Άνοιγμα στον επεξεργαστή', 'vx.queuedMsg': 'Σε αναμονή — η απόδοση ξεκινά σύντομα.',
       'vx.noPreview': 'Η προεπισκόπηση εμφανίζεται μετά την πρώτη απόδοση.', 'vx.unavailable': 'μη ρυθμισμένο',
+      'vx.direct': 'Σκηνοθέτησε το storyboard', 'vx.st.storyboard': 'Storyboard', 'vx.sb.ready': 'Το storyboard είναι έτοιμο — ελέγξτε τις σκηνές και πατήστε Απόδοση.',
+      'vx.sb.title': 'Έλεγχος storyboard', 'vx.sb.note': 'Δεν έχει αποδοθεί ούτε χρεωθεί τίποτα ακόμη. Αλλάξτε το κείμενο οθόνης, την αφήγηση και τις οδηγίες κάθε λήψης παρακάτω, αλλάξτε σειρά ή αφαιρέστε σκηνές και μετά πατήστε Απόδοση.',
+      'vx.sb.cost': 'Πρώτη απόδοση: {n} μονάδες ({s} s λήψεων)', 'vx.sb.costMotion': 'Πρώτη απόδοση: {n} μονάδες — κινούμενα γραφικά, χωρίς λήψεις AI',
+      'vx.sb.hint': 'Πατήστε μια σκηνή στο χρονολόγιο για χρώμα, πηγή εικόνας, μετάβαση και διάρκεια.',
       'vx.clip': 'λήψη', 'vx.newShot': 'νέα λήψη'
     },
     fr: {
@@ -127,6 +139,10 @@
       'vx.vskip': 'Voix off ignorée : aucun moteur de voix configuré.', 'vx.drag': 'Glissez les scènes pour les réordonner ; touchez pour modifier.',
       'vx.name': 'Titre', 'vx.open': 'Ouvrir dans l’éditeur vidéo', 'vx.queuedMsg': 'En file — le rendu commence bientôt.',
       'vx.noPreview': 'L’aperçu apparaît ici après le premier rendu.', 'vx.unavailable': 'non configuré',
+      'vx.direct': 'Mettre en scène le storyboard', 'vx.st.storyboard': 'Storyboard', 'vx.sb.ready': 'Storyboard prêt — relisez les scènes, puis cliquez sur Rendre.',
+      'vx.sb.title': 'Relecture du storyboard', 'vx.sb.note': 'Rien n\'a encore été rendu ni facturé. Modifiez le texte à l\'écran, la voix off et les prompts des plans ci-dessous, réordonnez ou supprimez des scènes, puis cliquez sur Rendre.',
+      'vx.sb.cost': 'Premier rendu : {n} crédits ({s} s de plans)', 'vx.sb.costMotion': 'Premier rendu : {n} crédits — motion design, sans plans IA',
+      'vx.sb.hint': 'Touchez une scène de la timeline pour sa couleur, sa source d\'image, sa transition et sa durée.',
       'vx.clip': 'plan', 'vx.newShot': 'nouveau plan'
     },
     de: {
@@ -157,6 +173,10 @@
       'vx.vskip': 'Sprecher übersprungen: keine Sprach-Engine konfiguriert.', 'vx.drag': 'Szenen zum Umordnen ziehen; antippen zum Bearbeiten.',
       'vx.name': 'Titel', 'vx.open': 'Im Video-Editor öffnen', 'vx.queuedMsg': 'In der Warteschlange — das Rendern beginnt gleich.',
       'vx.noPreview': 'Die Vorschau erscheint hier nach dem ersten Rendern.', 'vx.unavailable': 'nicht konfiguriert',
+      'vx.direct': 'Storyboard entwerfen', 'vx.st.storyboard': 'Storyboard', 'vx.sb.ready': 'Storyboard fertig – prüfen Sie die Szenen und klicken Sie dann auf Rendern.',
+      'vx.sb.title': 'Storyboard prüfen', 'vx.sb.note': 'Noch nichts wurde gerendert oder abgerechnet. Ändern Sie unten Bildschirmtext, Sprechertext und Shot-Prompts, ordnen Sie Szenen neu oder entfernen Sie sie, und klicken Sie dann auf Rendern.',
+      'vx.sb.cost': 'Erstes Rendern: {n} Credits ({s} s Footage)', 'vx.sb.costMotion': 'Erstes Rendern: {n} Credits – Motion Graphic, kein KI-Footage',
+      'vx.sb.hint': 'Tippen Sie eine Szene in der Zeitleiste an für Farbe, Bildquelle, Übergang und Länge.',
       'vx.clip': 'Footage', 'vx.newShot': 'neuer Shot'
     }
   };
@@ -209,7 +229,7 @@
   function round2(n) { return Math.round(n * 100) / 100; }
   function hex(c) { return /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? c : '#0f172a'; }
   function statusTag(st) {
-    var m = { rendering: 'run', ready: 'ok', failed: 'bad', queued: 'run' };
+    var m = { rendering: 'run', ready: 'ok', failed: 'bad', queued: 'run', storyboard: 'sb' };
     return h('span', { cls: 'vx-tag ' + (m[st] || ''), text: T('vx.st.' + (m[st] ? st : 'queued')) });
   }
   function progressBox() {
@@ -364,29 +384,35 @@
       outs.appendChild(h('label', { cls: 'vx-chk' }, [h('input', { type: 'checkbox', value: a, 'data-out': a }), a]));
     });
     f.brief = h('textarea', { cls: 'inp', maxlength: 2000 });
-    var go = h('button', { cls: 'btn pri', type: 'button', text: T('vx.create') });
-    go.addEventListener('click', async function () {
+    // two ways in: direct the storyboard and review it before anything is billed (default),
+    // or direct and render in one go
+    var go = h('button', { cls: 'btn pri', type: 'button', text: T('vx.direct') });
+    var now = h('button', { cls: 'btn ghost', type: 'button', text: T('vx.create') });
+    async function submit(renderNow) {
       var outputs = [f.aspect.value];
       outs.querySelectorAll('input:checked').forEach(function (c) { if (outputs.indexOf(c.value) < 0) outputs.push(c.value); });
       var body = { brand: f.brand.value, focus: f.focus.value.trim() || null, platform: f.platform.value,
         duration: parseInt(f.duration.value, 10), aspect: f.aspect.value, quality: f.quality.value,
         engine: f.engine.value || null, voice: f.voice.value, outputs: outputs.slice(0, 4),
-        user_brief: f.brief.value.trim() ? { message: f.brief.value.trim() } : null };
+        user_brief: f.brief.value.trim() ? { message: f.brief.value.trim() } : null, render: !!renderNow };
       if (f.music.value !== '*') body.music = f.music.value;
-      go.disabled = true;
+      go.disabled = now.disabled = true;
       try {
         var r = await AP.api('/video', { method: 'POST', body: body });
         S.mode = 'edit';
-        await openDoc(r.video_doc_id, r.job_id);
-      } catch (e) { /* toasted */ } finally { go.disabled = false; }
-    });
+        if (!r.job_id) AP.toast(T('vx.sb.ready'));
+        await openDoc(r.video_doc_id, r.job_id || null);
+      } catch (e) { /* toasted */ } finally { go.disabled = now.disabled = false; }
+    }
+    go.addEventListener('click', function () { submit(false); });
+    now.addEventListener('click', function () { submit(true); });
     return h('div', { cls: 'vx-card' }, [
       h('h2', { text: T('vx.new') }),
       h('div', { cls: 'vx-grid' }, [lbl('vx.brand', f.brand), lbl('vx.focus', f.focus), lbl('vx.platform', f.platform),
         lbl('vx.length', f.duration), lbl('vx.aspect', f.aspect), lbl('vx.quality', f.quality), lbl('vx.engine', f.engine),
         lbl('vx.voice', f.voice), lbl('vx.music', f.music)]),
       note, side, cmp, lbl('vx.outputs', outs), lbl('vx.brief', f.brief),
-      h('div', { cls: 'vx-row', style: 'margin-top:12px' }, [go])]);
+      h('div', { cls: 'vx-row', style: 'margin-top:12px' }, [go, now])]);
   }
 
   // ---- presenter spot: a photo + a script -> a talking presenter (house engines, credits) ----
@@ -510,8 +536,12 @@
 
   function footer() {
     var f = S.ui.cost; if (!f) return;
+    var est = S.est || {};
     if (S.dirty) f.textContent = T('vx.unsaved');
-    else if (S.est && S.est.credits) f.textContent = T('vx.cost', { n: S.est.credits, s: S.est.generate_seconds });
+    else if (S.meta.status === 'storyboard') {
+      f.textContent = S.doc.quality === 'motion' ? T('vx.sb.costMotion', { n: est.credits || 0 })
+        : T('vx.sb.cost', { n: est.credits || 0, s: est.generate_seconds || 0 });
+    } else if (est.credits) f.textContent = T('vx.cost', { n: est.credits, s: est.generate_seconds });
     else f.textContent = T('vx.costFree');
   }
 
@@ -556,6 +586,8 @@
         prev.appendChild(h('div', { cls: 'vx-row', style: 'margin-top:8px' }, [dl,
           h('span', { cls: 'vx-sub', text: (o.width || '') + '×' + (o.height || '') + ' · ' + round2(num(o.duration, 0)) + ' s' })]));
       }
+    } else if (S.meta.status === 'storyboard') {
+      prev.appendChild(h('div', { cls: 'vx-note vx-ai vx-sb-note', role: 'note', text: T('vx.sb.note') }));
     } else {
       prev.appendChild(h('div', { cls: 'vx-empty', text: T('vx.noPreview') }));
     }
@@ -569,6 +601,13 @@
     if (S.render && S.render.status === 'failed' && S.render.error) prev.appendChild(h('div', { cls: 'vx-note', text: T('vx.st.failed') + ': ' + S.render.error }));
     S.ui.progress = h('div', {}); prev.appendChild(S.ui.progress);
     left.appendChild(prev);
+
+    // storyboard review: every beat's words on one page, before the first render
+    if (S.meta.status === 'storyboard') {
+      S.ui.sb = h('div', {});
+      left.appendChild(h('div', { cls: 'vx-card' }, [h('h2', { text: T('vx.sb.title') }), h('div', { cls: 'vx-sub', text: T('vx.sb.hint') }), S.ui.sb]));
+      drawStoryboard();
+    }
 
     // timeline
     var tl = h('div', { cls: 'vx-card' }, [h('h2', { text: T('vx.timeline') }), h('div', { cls: 'vx-sub', text: T('vx.drag') })]);
@@ -589,13 +628,48 @@
     // footer
     S.ui.cost = h('span', { cls: 'vx-sub grow' });
     var save = h('button', { cls: 'btn ghost', type: 'button', text: T('vx.save'), onclick: function () { saveDoc(false); } });
-    var rnd = h('button', { cls: 'btn pri', type: 'button', text: T('vx.saveRender'), onclick: function () { saveDoc(true); } });
+    var rnd = h('button', { cls: 'btn pri', type: 'button', text: T(S.meta.status === 'storyboard' ? 'vx.render' : 'vx.saveRender'),
+      onclick: function () { saveDoc(true); } });
     wrap.appendChild(h('div', { cls: 'vx-foot' }, [S.ui.cost, save, rnd]));
     footer();
   }
 
+  // an edit typed in the storyboard card: the strip and the scene panel follow, the card
+  // itself is left alone so the field keeps its focus
+  function sbEdit(redrawStrip) {
+    S.sbTyping = true;
+    try { changed(redrawStrip); drawPanel(); } finally { S.sbTyping = false; }
+  }
+  function drawStoryboard() {
+    var host = S.ui.sb; if (!host) return; clear(host);
+    var scenes = S.doc.scenes || [];
+    scenes.forEach(function (sc, i) {
+      var row = h('div', { cls: 'vx-sb' + (i === S.sel ? ' on' : ''), role: 'group', 'aria-label': T('vx.scene') + ' ' + (i + 1) });
+      var sw = h('div', { cls: 'sw' }); sw.style.background = hex(sc.color);
+      row.appendChild(h('div', { cls: 'vx-sb-n' }, [sw, h('b', { text: 'S' + (i + 1) }),
+        h('span', { cls: 'vx-sub', text: round2(num(sc.duration, 3)) + ' s' })]));
+      var text = h('input', { cls: 'inp', value: sc.text || '', maxlength: 300, 'aria-label': T('vx.text'), placeholder: T('vx.text') });
+      text.addEventListener('input', function () { sc.text = text.value; S.sel = i; sbEdit(true); });
+      var vo = h('textarea', { cls: 'inp', maxlength: 600, 'aria-label': T('vx.vo'), placeholder: T('vx.vo') }); vo.value = sc.voiceover || '';
+      vo.addEventListener('input', function () { sc.voiceover = vo.value; S.sel = i; sbEdit(true); });
+      var fields = h('div', { cls: 'vx-sb-f' }, [text, vo]);
+      if ((sc.source || 'generated') === 'generated' && S.doc.quality !== 'motion') {
+        var prompt = h('textarea', { cls: 'inp', maxlength: 4000, 'aria-label': T('vx.prompt'), placeholder: T('vx.prompt') }); prompt.value = sc.prompt || '';
+        prompt.addEventListener('input', function () { sc.prompt = prompt.value; S.sel = i; sbEdit(false); });
+        fields.appendChild(prompt);
+      }
+      row.appendChild(fields);
+      host.appendChild(row);
+    });
+    var ec = S.doc.end_card;
+    if (ec) host.appendChild(h('div', { cls: 'vx-sb end' }, [h('div', { cls: 'vx-sb-n' }, [h('b', { text: T('vx.endCard') }),
+      h('span', { cls: 'vx-sub', text: round2(num(ec.duration, 2)) + ' s' })]),
+      h('div', { cls: 'vx-sb-f' }, [h('div', { text: ec.headline || '' }), h('div', { cls: 'vx-sub', text: ec.cta || '' })])]));
+  }
+
   function drawStrip() {
     var strip = S.ui.strip; if (!strip) return; clear(strip);
+    if (S.ui.sb && !S.sbTyping) drawStoryboard();   // not while the user types in it
     var scenes = S.doc.scenes || [];
     var total = scenes.reduce(function (a, s) { return a + num(s.duration, 3); }, 0) || 1;
     scenes.forEach(function (sc, i) {

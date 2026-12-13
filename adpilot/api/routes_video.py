@@ -83,6 +83,7 @@ class VideoCreate(VideoRequest):
     outputs: Optional[list[Literal["9:16", "1:1", "4:5", "16:9"]]] = Field(None, max_length=4)
     voice: Optional[str] = Field(None, max_length=32)       # "" = no voice-over
     music: Optional[str] = Field(None, pattern=r"^[a-z0-9_-]{0,32}$")   # "" = none, None = auto
+    render: bool = True            # False: save the directed storyboard for review, bill and render later
 
 
 def _doc_or_404(doc_id: str, aid: str, user: Optional[dict]) -> dict:
@@ -116,7 +117,11 @@ def _estimate(doc: dict, aid: str) -> dict:
 
     q = doc.get("quality") or "standard"
     if q == "motion":
-        return {"generate_seconds": 0, "credits": 0}
+        # re-assembling a motion graphic is free; its first render bills the duration
+        if (pl.get_meta(doc["id"], aid) or {}).get("renderId"):
+            return {"generate_seconds": 0, "credits": 0}
+        units = pl.blocks(float(doc.get("duration") or 0))
+        return {"generate_seconds": 0, "credits": ent.credits_for("video", units, quality="motion") if units else 0}
     secs = sum(s["seconds"] for s in pl.shots_needed(doc, aid))
     units = pl.blocks(secs)
     return {"generate_seconds": round(secs, 2),
@@ -212,11 +217,22 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
         _log.warning("storyboard -> video document failed: %s", e)
         raise HTTPException(400, "the storyboard could not be turned into a video")
     saved = cd.save_doc(doc, aid)
+    spec["engine"] = engine or vr.alias_of(accounts.provider_for(acct, "video")) or ""
+    from ..shield import provenance
+
+    if not req.render:
+        # the editable storyboard step: the document is saved for review, nothing is reserved
+        # or queued until POST /videos/{id}/render; the estimate says what that will cost
+        pl.save_storyboard(saved, aid)
+        spec.update(video_doc_id=doc_id, doc_version=saved.get("version"), status="storyboard",
+                    estimate=_estimate(saved, aid), doc=_public_doc(saved),
+                    mode="motion graphic" if req.quality == "motion" else "ai video")
+        spec["provenance"] = provenance.record("text", ai_generated=spec.get("source") == "llm")
+        return JSONResponse(spec, status_code=200)
     try:
         out = pl.start_render(saved, aid, initial=True)
     except ent.EntitlementError as e:
         raise ent.http_error(e) from None
-    spec["engine"] = engine or vr.alias_of(accounts.provider_for(acct, "video")) or ""
     spec.update(video_doc_id=doc_id, doc_version=saved.get("version"), job_id=out["job_id"],
                 render_id=out["render_id"], status_url=f"/jobs/{out['job_id']}", status="queued",
                 credits_reserved=out["credits_reserved"], quality=out["quality"], byo=out["byo"],
@@ -224,8 +240,6 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
                 mode="motion graphic" if req.quality == "motion" else "ai video")
     # EU AI Act Art. 50(2): the script/storyboard text carries a machine-readable record;
     # the rendered MP4 is marked in the file itself (video/pipeline.py)
-    from ..shield import provenance
-
     spec["provenance"] = provenance.record("text", ai_generated=spec.get("source") == "llm")
     return JSONResponse(spec, status_code=202)
 
@@ -495,7 +509,8 @@ def video_render(doc_id: str, request: Request, _p=Depends(require_perm("campaig
         if job and job.get("status") in ("queued", "running"):
             raise HTTPException(409, {"detail": "this video is already rendering", "job_id": job["id"]})
     try:
-        out = pl.start_render(rec, aid, initial=False)
+        # a storyboard that was never rendered is billed as a first render (motion blocks included)
+        out = pl.start_render(rec, aid, initial=not meta.get("renderId"))
     except ent.EntitlementError as e:
         raise ent.http_error(e) from None
     return JSONResponse({**out, "video_doc_id": doc_id, "status_url": f"/jobs/{out['job_id']}",

@@ -172,7 +172,11 @@ C = {
             "steps": [
                 "Deschideți [[vx.nav]] și apăsați [[vx.new]].",
                 ("Alegeți brandul, platforma, durata, formatul și calitatea și, opțional, vocea, muzica și o scurtă "
-                 "descriere, apoi apăsați [[vx.create]]."),
+                 "descriere, apoi apăsați [[vx.direct]] pentru a verifica mai întâi storyboard-ul sau "
+                 "[[vx.create]] pentru a randa direct."),
+                ("În [[vx.sb.title]] nimic nu este încă randat sau facturat: modificați textul de pe ecran, vocea "
+                 "și prompturile cadrelor fiecărei scene, reordonați sau ștergeți scene, apoi apăsați [[vx.render]]. "
+                 "Subsolul arată cât va costa prima randare."),
                 ("Credite pentru fiecare interval început de {block_s} secunde: grafică animată {w_motion} (imagini "
                  "și text ale brandului, fără filmare AI), schiță {w_draft}, standard {w_standard}, premium "
                  "{w_premium}, 4K {w_4k}."),

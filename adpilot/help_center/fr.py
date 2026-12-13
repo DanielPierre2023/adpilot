@@ -179,7 +179,11 @@ C = {
             "steps": [
                 "Ouvrez [[vx.nav]] et appuyez sur [[vx.new]].",
                 ("Choisissez la marque, la plateforme, la durée, le format et la qualité et, si vous le souhaitez, la "
-                 "voix off, la musique et un court brief, puis appuyez sur [[vx.create]]."),
+                 "voix off, la musique et un court brief, puis appuyez sur [[vx.direct]] pour relire d'abord le "
+                 "storyboard, ou sur [[vx.create]] pour rendre tout de suite."),
+                ("Dans [[vx.sb.title]], rien n'est encore rendu ni facturé : modifiez le texte à l'écran, la voix "
+                 "off et les consignes de plan de chaque scène, réordonnez ou supprimez des scènes, puis appuyez "
+                 "sur [[vx.render]]. Le pied de page indique le coût du premier rendu."),
                 ("Crédits par tranche de {block_s} secondes commencée : motion design {w_motion} (images et textes de "
                  "la marque, sans séquences IA), brouillon {w_draft}, standard {w_standard}, premium {w_premium}, "
                  "4K {w_4k}."),

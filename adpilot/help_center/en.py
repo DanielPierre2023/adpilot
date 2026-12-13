@@ -166,7 +166,11 @@ C = {
             "steps": [
                 "Open [[vx.nav]] and press [[vx.new]].",
                 ("Choose the brand, platform, length, format and quality, and optionally voice-over, music and a "
-                 "short brief, then press [[vx.create]]."),
+                 "short brief, then press [[vx.direct]] to review the storyboard first, or [[vx.create]] to "
+                 "render straight away."),
+                ("In [[vx.sb.title]] nothing is rendered or billed yet: change the on-screen text, the voice-over "
+                 "and the shot prompts of every scene, reorder or remove scenes, then press [[vx.render]]. The "
+                 "footer shows what the first render will cost."),
                 ("Credits per started {block_s} seconds: motion graphic {w_motion} (brand pictures and text, no AI "
                  "footage), draft {w_draft}, standard {w_standard}, premium {w_premium}, 4K {w_4k}."),
                 ("In the editor's [[vx.timeline]], drag scenes to reorder them and change each scene's text, "

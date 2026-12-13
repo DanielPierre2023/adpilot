@@ -185,7 +185,11 @@ C = {
             "steps": [
                 "Öffnen Sie [[vx.nav]] und klicken Sie auf [[vx.new]].",
                 ("Wählen Sie Marke, Plattform, Länge, Format und Qualität sowie optional Sprecherstimme, Musik und ein "
-                 "kurzes Briefing und klicken Sie dann auf [[vx.create]]."),
+                 "kurzes Briefing und klicken Sie dann auf [[vx.direct]], um zuerst das Storyboard zu prüfen, oder "
+                 "auf [[vx.create]], um sofort zu rendern."),
+                ("Unter [[vx.sb.title]] ist noch nichts gerendert oder abgerechnet: Ändern Sie Bildschirmtext, "
+                 "Sprechertext und Shot-Prompts jeder Szene, ordnen Sie Szenen neu oder entfernen Sie sie, und "
+                 "klicken Sie dann auf [[vx.render]]. Die Fußzeile zeigt, was das erste Rendern kostet."),
                 ("Credits je angefangene {block_s} Sekunden: Motion Graphic {w_motion} (Markenbilder und Text, ohne "
                  "KI-Filmmaterial), Entwurf {w_draft}, Standard {w_standard}, Premium {w_premium}, 4K {w_4k}."),
                 ("Ziehen Sie in der [[vx.timeline]] des Editors die Szenen, um sie neu anzuordnen, und ändern Sie "
