@@ -203,6 +203,37 @@ C = {
                 "Le remix d’image est inclus à partir de l’offre Creator, le clonage et le restylage à partir de l’offre Business.",
             ],
         },
+        "cartoon": {
+            "title": "Style dessin animé et mascottes",
+            "intro": ("N’importe laquelle de vos images redessinée en dessin animé — {cartoon_styles} styles, votre "
+                      "produit et votre texte conservés — et une mascotte originale que votre marque garde et peut "
+                      "placer dans chaque image. Les deux fonctionnent avec des crédits AdPilot, jamais avec vos "
+                      "propres clés."),
+            "steps": [
+                "Ouvrez [[ct.nav]] et choisissez [[ct.tab.still]] ou [[ct.tab.mascots]].",
+                ("[[ct.tab.still]] : envoyez une de vos images, choisissez un style, ajoutez éventuellement une "
+                 "courte note et un format, et choisissez une mascotte sous [[ct.mascot]] si la marque en a une. "
+                 "{cartoon_credits} crédits par image ; le résultat apparaît sous [[ct.recent]] et dans votre "
+                 "galerie."),
+                ("[[ct.tab.mascots]] : donnez un nom à la mascotte, décrivez-la (ou envoyez un dessin que vous avez "
+                 "déjà) et appuyez sur le bouton. Le moteur dessine une image de base et {mascot_poses} poses "
+                 "supplémentaires du même personnage — {mascot_credits} crédits une seule fois par mascotte. "
+                 "Cliquez sur une image de la planche pour en faire celle que chaque visuel copie "
+                 "([[ct.m.useRef]])."),
+                ("Votre note et la description de la mascotte passent d’abord par le bouclier de conformité avec "
+                 "les règles de la marque : un texte bloqué est refusé avant tout mouvement de crédit, avec les "
+                 "raisons. Un visuel ou une mascotte en échec est remboursé."),
+            ],
+            "notes": [
+                ("L’offre Free comprend {cartoon_trial} visuels dessin animé à essayer ; comme ses autres images, "
+                 "ils portent un filigrane. Les mascottes sont incluses à partir de l’offre Creator, avec un nombre "
+                 "par marque fixé par l’offre."),
+                ("Deux moteurs maison dessinent les visuels, l’un prenant le relais de l’autre ; une planche de "
+                 "mascotte est une création synthétique nouvelle et porte le marqueur IA lisible par machine dans "
+                 "chaque fichier (trainedAlgorithmicMedia), un visuel dessin animé est marqué comme une "
+                 "modification de votre propre image (compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Spots vidéo",
             "intro": ("Des vidéos de {min_s} à {max_s} secondes avec voix off, musique, sous-titres et carton final, "

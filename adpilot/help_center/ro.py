@@ -194,6 +194,35 @@ C = {
                 "Remixul de imagine este inclus de la planul Creator, clonarea și restilizarea de la planul Business.",
             ],
         },
+        "cartoon": {
+            "title": "Stil desen animat și mascote",
+            "intro": ("Oricare dintre imaginile dumneavoastră redesenată ca desen animat — {cartoon_styles} stiluri, cu "
+                      "produsul și textul păstrate — și o mascotă originală pe care brandul dumneavoastră o păstrează "
+                      "și o poate pune în orice imagine. Ambele rulează pe credite AdPilot, niciodată pe cheile "
+                      "dumneavoastră."),
+            "steps": [
+                "Deschideți [[ct.nav]] și alegeți [[ct.tab.still]] sau [[ct.tab.mascots]].",
+                ("[[ct.tab.still]]: încărcați una dintre imaginile dumneavoastră, alegeți un stil, adăugați opțional "
+                 "o notă scurtă și un format și alegeți o mascotă la [[ct.mascot]] dacă brandul are una. "
+                 "{cartoon_credits} credite per imagine; rezultatul apare la [[ct.recent]] și în galerie."),
+                ("[[ct.tab.mascots]]: dați mascotei un nume, descrieți-o (sau încărcați un desen pe care îl aveți "
+                 "deja) și apăsați butonul. Motorul desenează o imagine de bază și încă {mascot_poses} ipostaze ale "
+                 "aceluiași personaj — {mascot_credits} credite, o singură dată per mascotă. Apăsați pe o imagine "
+                 "din planșă ca să devină cea pe care o copiază fiecare imagine ([[ct.m.useRef]])."),
+                ("Nota dumneavoastră și descrierea mascotei trec mai întâi prin scutul de conformitate cu regulile "
+                 "brandului: un text blocat este refuzat înainte să se mute vreun credit, cu motivele listate. O "
+                 "imagine sau o mascotă eșuată este rambursată."),
+            ],
+            "notes": [
+                ("Planul Free include {cartoon_trial} imagini desen animat de probă; ca și celelalte imagini ale "
+                 "lui, poartă un filigran. Mascotele sunt incluse de la planul Creator, cu un număr pe brand stabilit "
+                 "de plan."),
+                ("Două motoare ale casei desenează imaginile, în ordine de rezervă; o planșă de mascotă este "
+                 "grafică sintetică nouă și poartă marcajul AI citibil de mașină în fiecare fișier "
+                 "(trainedAlgorithmicMedia), iar o imagine desen animat este marcată ca editare a imaginii "
+                 "dumneavoastră (compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Spoturi video",
             "intro": ("Videoclipuri de {min_s} până la {max_s} secunde, cu voce, muzică, subtitrări și cadru final, "

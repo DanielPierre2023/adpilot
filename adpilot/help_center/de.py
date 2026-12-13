@@ -209,6 +209,36 @@ C = {
                 "Der Bild-Remix ist ab dem Plan Creator enthalten, Klonen und Umgestalten ab dem Plan Business.",
             ],
         },
+        "cartoon": {
+            "title": "Cartoon-Stil und Maskottchen",
+            "intro": ("Jedes Ihrer Bilder als Cartoon neu gezeichnet — {cartoon_styles} Looks, Ihr Produkt und Ihr "
+                      "Text bleiben wie sie sind — und ein eigenes Maskottchen, das Ihre Marke behält und in jedes "
+                      "Bild setzen kann. Beides läuft über AdPilot-Credits, nie über Ihre eigenen Schlüssel."),
+            "steps": [
+                "Öffnen Sie [[ct.nav]] und wählen Sie [[ct.tab.still]] oder [[ct.tab.mascots]].",
+                ("[[ct.tab.still]]: Laden Sie eines Ihrer Bilder hoch, wählen Sie einen Look, ergänzen Sie optional "
+                 "einen kurzen Hinweis und ein Format, und wählen Sie unter [[ct.mascot]] ein Maskottchen, wenn "
+                 "die Marke eines hat. {cartoon_credits} Credits pro Bild; das Ergebnis erscheint unter "
+                 "[[ct.recent]] und in Ihrer Galerie."),
+                ("[[ct.tab.mascots]]: Geben Sie dem Maskottchen einen Namen, beschreiben Sie es (oder laden Sie "
+                 "eine vorhandene Zeichnung hoch) und drücken Sie die Schaltfläche. Die Engine zeichnet ein "
+                 "Basisbild und {mascot_poses} weitere Posen derselben Figur — einmalig {mascot_credits} Credits "
+                 "pro Maskottchen. Klicken Sie auf ein Bild des Bogens, damit jedes Cartoon-Bild es kopiert "
+                 "([[ct.m.useRef]])."),
+                ("Ihr Hinweis und die Beschreibung des Maskottchens durchlaufen zuerst den Compliance-Schutz mit "
+                 "den Regeln der Marke: Ein blockierter Text wird abgelehnt, bevor ein Credit bewegt wird, mit den "
+                 "Gründen. Ein fehlgeschlagenes Bild oder Maskottchen wird erstattet."),
+            ],
+            "notes": [
+                ("Der Free-Plan enthält {cartoon_trial} Cartoon-Bilder zum Ausprobieren; wie seine anderen Bilder "
+                 "tragen sie ein Wasserzeichen. Maskottchen sind ab dem Creator-Plan enthalten, mit einer vom Plan "
+                 "festgelegten Anzahl pro Marke."),
+                ("Zwei hauseigene Engines zeichnen die Bilder in Ausfallreihenfolge; ein Maskottchen-Bogen ist "
+                 "neues synthetisches Bildmaterial und trägt in jeder Datei die maschinenlesbare KI-Kennzeichnung "
+                 "(trainedAlgorithmicMedia), ein Cartoon-Bild ist als Bearbeitung Ihres eigenen Bildes markiert "
+                 "(compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Videospots",
             "intro": ("Videos von {min_s} bis {max_s} Sekunden mit Sprecherstimme, Musik, Untertiteln und Endkarte, "

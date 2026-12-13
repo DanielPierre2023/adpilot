@@ -237,6 +237,16 @@ def s_create(fx):
         "passes the Compliance shield with the brand's rules (422 compliance_blocked with the issues; nothing is "
         "reserved). GET /remix/runs lists the runs with the catalog (what the plan includes, availability, credits); "
         "a clone is marked trainedAlgorithmicMedia, a static remix or restyle compositeSynthetic.",
+        "[[ct.nav]] (cartoon style pack, house engines only): POST /cartoon/stills redraws one of the account's own "
+        "pictures in one of {cartoon_styles} looks (style, an optional note, format, optionally one of the brand's "
+        "mascots), {cartoon_credits} image credits, two edit engines in failover order; the Free plan has "
+        "{cartoon_trial} watermarked stills to try (402 cartoon_trial after that). POST /mascots/cast makes a brand "
+        "mascot from a name and a brief (or the brand's own drawing as image_id): a base picture plus {mascot_poses} "
+        "poses of the same character on the house character model, {mascot_credits} credits once, a number per "
+        "brand set by the plan (402 cast_limit); GET /mascots, PATCH /mascots/{{id}} (name, chosen_image_id), "
+        "DELETE /mascots/{{id}}. Notes and briefs pass the Compliance shield (422 compliance_blocked). "
+        "GET /cartoon/runs lists the stills with the catalog (plan, availability, credits, styles, trial) and the "
+        "brand's ready mascots; a still is marked compositeSynthetic, a mascot sheet trainedAlgorithmicMedia.",
     ) + _h3("Intelligence") + _ul(
         fx,
         "[[ip.scoreTitle]]: a 0–100 score with a breakdown and one-click fixes; approvals and rejections feed the "

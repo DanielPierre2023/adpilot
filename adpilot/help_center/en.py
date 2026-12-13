@@ -186,6 +186,32 @@ C = {
                 "Picture remix is included from the Creator plan, cloning and restyling from the Business plan.",
             ],
         },
+        "cartoon": {
+            "title": "Cartoon style and mascots",
+            "intro": ("Any of your pictures redrawn as a cartoon — {cartoon_styles} looks, your product and text kept as "
+                      "they are — and an original mascot your brand keeps and can place into every picture. Both run "
+                      "on AdPilot credits, never on your own keys."),
+            "steps": [
+                "Open [[ct.nav]] and choose [[ct.tab.still]] or [[ct.tab.mascots]].",
+                ("[[ct.tab.still]]: upload one of your pictures, pick a look, optionally add a short note and a "
+                 "format, and choose a mascot under [[ct.mascot]] if the brand has one. {cartoon_credits} credits "
+                 "per picture; the result appears under [[ct.recent]] and in your gallery."),
+                ("[[ct.tab.mascots]]: give the mascot a name, describe it (or upload a drawing you already have) "
+                 "and press the button. The engine draws a base picture and {mascot_poses} more poses of the same "
+                 "character — {mascot_credits} credits once per mascot. Click a picture of the sheet to make it the "
+                 "one every still copies ([[ct.m.useRef]])."),
+                ("Your note and the mascot's description first pass the Compliance shield with the brand's own "
+                 "rules: a text it blocks is refused before any credit moves, with the reasons listed. A failed "
+                 "picture or mascot is refunded."),
+            ],
+            "notes": [
+                ("The Free plan includes {cartoon_trial} cartoon stills to try; like its other pictures they carry a "
+                 "watermark. Mascots are included from the Creator plan, with a number per brand set by the plan."),
+                ("Two house engines draw the stills in failover order; a mascot sheet is new synthetic artwork and "
+                 "carries the machine-readable AI marker in every file (trainedAlgorithmicMedia), a cartoon still is "
+                 "marked as an edit of your own picture (compositeSynthetic)."),
+            ],
+        },
         "video": {
             "title": "Video spots",
             "intro": ("Videos of {min_s} to {max_s} seconds with voice-over, music, captions and an end card, edited "

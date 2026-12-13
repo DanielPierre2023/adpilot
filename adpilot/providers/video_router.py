@@ -709,6 +709,17 @@ class WaveSpeedProvider(VideoProvider):
     IMAGE_EDIT_REF_USD = 0.005
     IMAGE_EDIT_ASPECTS = ("1:1", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9")
     IMAGE_EDIT_MAX_IMAGES = 6
+    # cartoon style pack: the same image-edit model first, then Seedream 5.5 edit as the
+    # failover ($0.019 1k / $0.03325 2k / $0.07505 3k, + $0.0076 per input picture);
+    # mascots: Ideogram Character (one reference picture -> the same character again;
+    # $0.10 / $0.15 / $0.20 per picture at Turbo / Default / Quality rendering speed).
+    IMAGE_EDIT_FALLBACK_MODEL = "bytedance/seedream-v5.5/edit"
+    IMAGE_EDIT_FALLBACK_USD = {"1k": 0.019, "2k": 0.03325, "3k": 0.07505}
+    IMAGE_EDIT_FALLBACK_REF_USD = 0.0076
+    MASCOT_MODEL = "ideogram-ai/ideogram-character"
+    MASCOT_USD = {"Turbo": 0.10, "Default": 0.15, "Quality": 0.20}
+    MASCOT_STYLES = ("Auto", "Fiction", "Realistic")
+    MASCOT_ASPECTS = ("1:1", "16:9", "9:16", "4:3", "3:4")
     CLONE_MODEL = "wavespeed-ai/copycat/clone"
     VIDEO_EDIT_RESOLUTIONS = ("480p", "720p", "1080p")
     # list price (USD) of a clone at (duration, resolution): the vendor's own four durations;
@@ -730,6 +741,12 @@ class WaveSpeedProvider(VideoProvider):
 
     def image_edit_model(self) -> str:
         return self._remix_model("ADPILOT_WAVESPEED_IMAGE_EDIT_MODEL", self.IMAGE_EDIT_MODEL)
+
+    def image_edit_fallback_model(self) -> str:
+        return self._remix_model("ADPILOT_WAVESPEED_IMAGE_EDIT_FALLBACK_MODEL", self.IMAGE_EDIT_FALLBACK_MODEL)
+
+    def mascot_model(self) -> str:
+        return self._remix_model("ADPILOT_WAVESPEED_MASCOT_MODEL", self.MASCOT_MODEL)
 
     def clone_model(self) -> str:
         return self._remix_model("ADPILOT_WAVESPEED_CLONE_MODEL", self.CLONE_MODEL)
@@ -753,6 +770,22 @@ class WaveSpeedProvider(VideoProvider):
         if per is None:
             per = self.IMAGE_EDIT_USD.get(resolution, self.IMAGE_EDIT_USD["2k"]) + \
                 self.IMAGE_EDIT_REF_USD * max(1, int(images))
+        return round(per, 4)
+
+    def image_edit_fallback_cost_usd(self, resolution: str = "2k", images: int = 1) -> float:
+        """List price of one still on the failover edit model
+        (``ADPILOT_WAVESPEED_IMAGE_EDIT_FALLBACK_USD`` overrides it)."""
+        per = self._usd_override("ADPILOT_WAVESPEED_IMAGE_EDIT_FALLBACK_USD")
+        if per is None:
+            per = self.IMAGE_EDIT_FALLBACK_USD.get(resolution, self.IMAGE_EDIT_FALLBACK_USD["2k"]) + \
+                self.IMAGE_EDIT_FALLBACK_REF_USD * max(1, int(images))
+        return round(per, 4)
+
+    def mascot_cost_usd(self, speed: str = "Default") -> float:
+        """List price of one mascot picture (``ADPILOT_WAVESPEED_MASCOT_USD`` overrides it)."""
+        per = self._usd_override("ADPILOT_WAVESPEED_MASCOT_USD")
+        if per is None:
+            per = self.MASCOT_USD.get(speed, self.MASCOT_USD["Default"])
         return round(per, 4)
 
     def clone_seconds(self, seconds: float) -> int:
@@ -790,10 +823,11 @@ class WaveSpeedProvider(VideoProvider):
         return Submitted(self.name, model, rid, seconds)
 
     def submit_image_edit(self, images: list, prompt: str, key: str, *, aspect: str = "",
-                          resolution: str = "2k") -> Submitted:
+                          resolution: str = "2k", model: Optional[str] = None) -> Submitted:
         """Upload the pictures (``(bytes, mime)`` pairs; the first is the one edited) and start
-        the image-edit model; same poll (the result url is a picture)."""
-        model = self.image_edit_model()
+        the image-edit model (``model`` = another edit model with the same body, e.g. the
+        cartoon failover); same poll (the result url is a picture)."""
+        model = self.image_edit_model() if model is None else (model if self._MODEL_RE.match(model) else "")
         if not model:
             raise ProviderRejected("wavespeed: no image-edit model configured (ADPILOT_WAVESPEED_IMAGE_EDIT_MODEL)")
         if not images or not (prompt or "").strip():
@@ -805,6 +839,21 @@ class WaveSpeedProvider(VideoProvider):
                          "output_format": "png"}
         if aspect in self.IMAGE_EDIT_ASPECTS:
             payload["aspect_ratio"] = aspect
+        return self._submit_json(model, payload, key)
+
+    def submit_mascot(self, image: bytes, prompt: str, key: str, *, mime: str = "image/png", style: str = "Fiction",
+                      speed: str = "Default", aspect: str = "1:1") -> Submitted:
+        """Upload the mascot's reference picture and ask the character model for the same
+        character in a new pose / scene (``prompt``); same poll (the result url is a picture)."""
+        model = self.mascot_model()
+        if not model:
+            raise ProviderRejected("wavespeed: no mascot model configured (ADPILOT_WAVESPEED_MASCOT_MODEL)")
+        if not image or not (prompt or "").strip():
+            raise ProviderRejected("wavespeed: a mascot picture needs the reference and a prompt")
+        payload = {"prompt": prompt.strip()[:2000], "image": self._upload(image, mime, key, "mascot"),
+                   "style": style if style in self.MASCOT_STYLES else "Fiction",
+                   "rendering_speed": speed if speed in self.MASCOT_USD else "Default",
+                   "aspect_ratio": aspect if aspect in self.MASCOT_ASPECTS else "1:1"}
         return self._submit_json(model, payload, key)
 
     def submit_clone(self, video: bytes, prompt: str, key: str, *, script: str = "", seconds: int = 15,

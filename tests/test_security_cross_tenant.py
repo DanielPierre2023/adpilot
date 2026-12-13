@@ -586,6 +586,8 @@ BODY_BRAND_ROUTES = [
     ("POST", "/remix/static", {"brand": _H, "image_id": "imgopen0001", "prompt": "same scene, our product"}),
     ("POST", "/remix/clone", {"brand": _H, "video_id": "vidopen0001", "prompt": "same ad, our product", "rights_confirmed": True}),
     ("POST", "/remix/restyle", {"brand": _H, "video_id": "vidopen0001", "prompt": "a watercolour look", "rights_confirmed": True}),
+    ("POST", "/cartoon/stills", {"brand": _H, "image_id": "imgopen0001", "style": "flat"}),
+    ("POST", "/mascots/cast", {"brand": _H, "brief": "a cheerful orange fox in a scarf"}),
     ("PUT", "/studio/copy/{key}", {"brand": _H, "headline": "x"}),
     ("POST", "/score/variant", {"brand": _H, "variant": {"headline": "x", "primary_text": "y"}}),
     ("POST", "/shield/check", {"brand": _H, "text": "x"}),
