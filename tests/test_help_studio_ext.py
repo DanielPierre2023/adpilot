@@ -51,7 +51,7 @@ def test_i18n_tables_are_in_sync():
     for lang in ("en", "ro", "el", "fr", "de"):
         block = re.search(rf"\n    {lang}: \{{(.*?)\n    \}}", SRC, re.DOTALL).group(1)
         for word in ("Variables and Secrets", "ADPILOT_BACKEND_KEY", "ADPILOT_META_AD_LIBRARY_TOKEN", "META_APP_ID",
-                     "facebook.com/ID", "tools/explorer", "/connections/facebook/callback", "Deploy"):
+                     "facebook.com/ID", "tools/explorer", "/connections/facebook/callback", "/connect/meta/callback", "Deploy"):
             assert word in block, (lang, word)
 
 

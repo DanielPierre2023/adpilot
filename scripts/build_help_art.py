@@ -174,7 +174,7 @@ def cloudflare():
 def meta_app():
     p = [text(70, 118, "My Apps  ›  AdPilot  ›  Facebook Login for Business  ›  Settings", size=12, fill=MUTED),
          text(70, 148, "Client OAuth settings", size=18, weight=700, family=FD),
-         field(70, 188, 660, "Valid OAuth Redirect URIs", "https://your-host/connections/facebook/callback"),
+         field(70, 188, 660, "Valid OAuth Redirect URIs", "https://your-host/connect/meta/callback  +  …/connections/facebook/callback"),
          text(70, 250, "App settings › Basic", size=10.5, mono=True, upper=True, fill=MUTED, weight=700),
          field(70, 280, 300, "App ID", "1234567890123456"), field(430, 280, 300, "App secret", "", secret=True),
          text(70, 350, "App domains: your-host          Privacy policy URL: https://your-host/privacy", size=12.5, fill=MUTED),

@@ -152,6 +152,20 @@ def _check_link(link: Optional[str]) -> Optional[str]:
     return link.strip()
 
 
+def _with_link(caption: str, link: Optional[str], brand, net: str, media: list) -> str:
+    """A post with media gets the website link in its caption behind a short call to
+    action in the brand's language (media posts show no link card); the variant's link,
+    else the brand's landing page. Text posts keep the link as a link card."""
+    from ..publish import link_line as _ll
+
+    if not media:
+        return caption
+    lnk = _ll.link_for(link, brand)
+    if not lnk:
+        return caption
+    return _ll.apply(caption, lnk, _ll.language_of(brand), caption_max=_specs.spec(net).get("caption_max"))
+
+
 def _brands(aid: str) -> dict:
     from ..config import load_brands
 
@@ -290,7 +304,8 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
     plan = []
     for c in dests:
         net = c.get("platform") or ""
-        cap = _ai_label.apply(_caption_for(req, c), bprof)      # opt-in visible label (Art. 50(4))
+        cap = _with_link(_caption_for(req, c), link, bprof, net, media)
+        cap = _ai_label.apply(cap, bprof)                       # opt-in visible label (Art. 50(4))
         issues = _specs.validate(net, req.format, cap, media, link=link)
         gate = _gate_note(net)
         if gate:                        # the root cause first: nothing else can be fixed here
@@ -599,7 +614,8 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
                 skipped.append({"variant": i, "network": net, "destination": c.get("id"),
                                 "reason": "approval_required", "message": gate})
                 continue
-            caption = _ai_label.apply(v.caption, bprof)          # opt-in visible label (Art. 50(4))
+            caption = _with_link(v.caption, link, bprof, net, media)
+            caption = _ai_label.apply(caption, bprof)            # opt-in visible label (Art. 50(4))
             issues = _specs.errors(_specs.validate(net, fmt, caption, media, link=link))
             if issues:
                 skipped.append({"variant": i, "network": net, "destination": c.get("id"),
