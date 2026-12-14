@@ -155,6 +155,7 @@ C = {
         "create": {
             "title": "Erstellen: Kampagnen, Editor, Video, Intelligence",
             "p": [
+                ("Hinter jeder Generierung sitzt der Kreativrat von AdPilot: ein Markenstratege, ein Marketingstratege, ein SEO- und GEO-Spezialist, ein Spezialist für soziale Netzwerke und Viralität, ein Spezialist für Mediabudgets, ein Chef-Texter, ein Markt- und Wettbewerbsanalyst, ein muttersprachlicher Linguist für jede angebotene Sprache, ein Art Director und Fotograf, ein Regisseur, ein Comedy-Autor und Charakterdesigner, ein Presenter-Coach und ein kreatives Prüfgremium. Sie teilen eine Messlatte — nichts Gewöhnliches, eine Geschichte mit Erleichterung, konkret und wahr, muttersprachlich in der Zielsprache, passend zum Netzwerk — und das Prüfgremium schreibt alles um, was eine kompetente menschliche Agentur hätte schreiben können."),
                 ("Der Ablauf mit zwei Klicks ([[nav.studio]] → [[qc.urlLabel]] → [[qc.go]]) liest die Website, "
                  "speichert die Marke oder verwendet sie wieder und generiert die Kampagne. Standardwerte: das aus der "
                  "Website abgeleitete Ziel, bis zu zwei verbundene Netzwerke (Meta, wenn keines verbunden ist), die "

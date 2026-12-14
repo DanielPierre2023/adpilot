@@ -272,7 +272,7 @@ class EndCard(_M):
 
 class CaptionStyle(_M):
     enabled: bool = True
-    style: Literal["box", "highlight", "oneword", "slam", "topline"] = "box"   # adpilot.video.captions.STYLES
+    style: Literal["box", "highlight", "oneword", "slam", "topline"] = "highlight"   # adpilot.video.captions.STYLES
     position: Literal["top", "center", "bottom"] = "bottom"
     accent: str = Field("#ffd60a", pattern=_COLOR)              # the lit / key word
     font_family: str = Field("Inter", pattern=_FONT)

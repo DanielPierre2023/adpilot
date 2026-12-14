@@ -914,7 +914,7 @@
   var CAP_STYLES = ['box', 'highlight', 'oneword', 'slam', 'topline'];
   function captionStyle() {
     var cs = S.doc.caption_style = S.doc.caption_style || { enabled: true, position: 'bottom' };
-    if (CAP_STYLES.indexOf(cs.style) < 0) cs.style = 'box';
+    if (CAP_STYLES.indexOf(cs.style) < 0) cs.style = 'highlight';
     var on = h('input', { type: 'checkbox', checked: cs.enabled !== false });
     on.addEventListener('change', function () { cs.enabled = on.checked; changed(false); });
     var pos = select(['top', 'center', 'bottom'].map(function (x) { return { id: x, label: T('vx.pos.' + x) }; }), cs.position || 'bottom',

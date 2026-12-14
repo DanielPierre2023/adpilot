@@ -296,13 +296,17 @@ def _action_link(soup: BeautifulSoup, base_url: str) -> Optional[str]:
 # --------------------------------------------------------------------------- #
 # The top-tier TARGET-INTELLIGENCE prompt (doc prompt 1)
 # --------------------------------------------------------------------------- #
-TARGET_INTEL_SYSTEM = (
-    "You are a world-class brand strategist and conversion researcher. You read "
-    "one section of a company's website and decide what it is FOR as an advertising "
-    "target and how an ad for it must behave. You use only the page and the brand — "
-    "you invent nothing. You never default to the homepage for a subscription, "
-    "donation or purchase: the destination must be the real action page."
-)
+def _intel_system(task: str) -> str:
+    from ..specialists import council
+
+    return council("brand", "strategy", "seo", "market", "critic", task=task)
+
+
+TARGET_INTEL_SYSTEM = _intel_system(
+    "Read one section of a company's website and decide what it is FOR as an advertising target and how "
+    "an ad for it must behave: its purpose, the real objective, the audience, the proof, the voice. Use "
+    "only the page and the brand — invent nothing. Never default to the homepage for a subscription, "
+    "donation or purchase: the destination must be the real action page.")
 
 _BLOCKING_FLAGS = {"offsite_link", "crypto_address", "instruction_text"}
 

@@ -228,7 +228,7 @@ def test_caption_style_rejects_an_unknown_style_and_a_bad_colour():
 
     from adpilot.creative_doc import CaptionStyle
 
-    assert CaptionStyle().style == "box" and CaptionStyle(style="slam").accent == "#ffd60a"
+    assert CaptionStyle().style == "highlight" and CaptionStyle(style="slam").accent == "#ffd60a"
     with pytest.raises(ValidationError):
         CaptionStyle(style="rainbow")
     with pytest.raises(ValidationError):

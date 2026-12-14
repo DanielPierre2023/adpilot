@@ -391,14 +391,14 @@ def _fenced_notes(brand: BrandProfile) -> str:
 
 
 def _llm_prompt(brand: BrandProfile, spec: PlatformSpec, objective: Objective, n: int, language: str) -> tuple[str, str]:
-    system = (
-        "You are a world-class direct-response performance marketer. You write scroll-stopping, "
-        "SPECIFIC ad copy that sounds like a real brand — never generic AI filler. You ground every "
-        "line in the brief's real value props, products and proof. You BAN empty buzzwords such as: "
-        "cutting-edge, unlock, elevate, seamless, take it to the next level, in today's world, "
-        "game-changer, revolutionize, empower, synergy, best-in-class. You match the brand's voice "
-        "and never exceed the character limits."
-    )
+    from ..specialists import council
+
+    system = council(
+        "brand", "strategy", "social", "copy", "linguist", "critic", language=language, story="copy",
+        platform=getattr(spec.platform, "value", spec.platform),
+        task=("Write scroll-stopping, SPECIFIC ad copy that sounds like this real brand — never generic AI "
+              "filler. Ground every line in the brief's real value props, products and proof, match the "
+              "brand's voice and never exceed the character limits."))
     user = f"""Write {n} distinct, high-CTR ad variants for {spec.label}.
 
 BRAND: {brand.name}
@@ -419,6 +419,7 @@ RULES:
 - Hard character limits: headline<={spec.copy.headline or 60}, primary_text<={spec.copy.primary_text or 200}, description<={spec.copy.description or 90}.
 - Allowed CTAs only: {', '.join(spec.ctas)}.
 - Each variant uses a DIFFERENT angle: benefit, proof, offer, curiosity, how-to.
+- Each variant carries its own micro-story: the audience's exact moment, the turn, the relief — in the customer's words, with one concrete detail a stranger would notice.
 
 Return ONLY JSON: {{"variants":[{{"angle","headline","primary_text","description","cta"}}]}}"""
     return system, user

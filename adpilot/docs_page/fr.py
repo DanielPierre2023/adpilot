@@ -147,6 +147,7 @@ C = {
         "create": {
             "title": "Créer : campagnes, éditeur, vidéo, intelligence",
             "p": [
+                ("Derrière chaque génération siège le conseil créatif d'AdPilot : un stratège de marque, un stratège marketing, un spécialiste SEO et GEO, un spécialiste des réseaux sociaux et de la viralité, un spécialiste des budgets média, un chef de rédaction, un analyste des marchés et des concurrents, un linguiste natif pour chaque langue proposée, un directeur artistique et photographe, un réalisateur, un auteur comique et designer de personnages, un coach de présentateurs et un comité de revue créative. Ils partagent une seule exigence — rien de banal, une histoire avec un soulagement, concret et vrai, natif dans la langue cible, adapté au réseau — et le comité réécrit tout ce qu'une agence humaine compétente aurait pu écrire."),
                 ("Le parcours en deux clics ([[nav.studio]] → [[qc.urlLabel]] → [[qc.go]]) lit le site, enregistre "
                  "ou réutilise la marque et génère la campagne. Par défaut : l'objectif déduit du site, jusqu'à deux "
                  "réseaux connectés (Meta si aucun n'est connecté), la première langue du site et jusqu'à trois "

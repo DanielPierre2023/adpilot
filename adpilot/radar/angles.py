@@ -111,12 +111,19 @@ _SCHEMA = {
     },
 }
 
-_SYSTEM = (
-    "You are a paid-social strategist analysing competitors' ads. For every ad give its main angle "
-    f"({', '.join(ANGLES)}), its hook type ({', '.join(HOOKS)}), its offer ({', '.join(OFFERS)}) and a "
-    "one-line summary. Then group the ads into at most 8 clusters of the same message, each with a short "
-    "label, its angle, the ad indexes and one insight about what the cluster is betting on. "
-    'Reply with JSON: {"ads":[{"i","angle","hook","offer","summary"}],"clusters":[{"label","angle","ads","insight"}]}.')
+def _radar_system() -> str:
+    from ..specialists import council
+
+    return council(
+        "market", "strategy", "social", "critic",
+        task=("Analyse competitors' ads as a paid-social strategist. For every ad give its main angle "
+              f"({', '.join(ANGLES)}), its hook type ({', '.join(HOOKS)}), its offer ({', '.join(OFFERS)}) and a "
+              "one-line summary. Then group the ads into at most 8 clusters of the same message, each with a short "
+              "label, its angle, the ad indexes and one insight about what the cluster is betting on. "
+              'Reply with JSON: {"ads":[{"i","angle","hook","offer","summary"}],"clusters":[{"label","angle","ads","insight"}]}.'))
+
+
+_SYSTEM = _radar_system()
 
 
 def ad_text(ad: dict) -> str:
@@ -209,13 +216,20 @@ _COUNTER_SCHEMA = {
                    "concept": {"type": "string"}, "headline_idea": {"type": "string"}, "why": {"type": "string"}},
 }
 
-_COUNTER_SYSTEM = (
-    "You are a creative strategist. Given a competitor's ad, design a counter-concept for OUR brand that "
-    "wins the same customer without naming or disparaging the competitor: pick the angle and hook that "
-    "out-position it (a more specific benefit, stronger proof, a sharper offer, or an angle the competitor "
-    "leaves open), describe the concept in 1-3 sentences, give a headline idea and say why it should beat "
-    "the competitor's ad. Only use claims our brand can support. "
-    'Reply with JSON: {"angle","hook","concept","headline_idea","why"}.')
+def _counter_system() -> str:
+    from ..specialists import council
+
+    return council(
+        "market", "strategy", "copy", "critic", story="copy",
+        task=("Given a competitor's ad, design a counter-concept for OUR brand that wins the same customer "
+              "without naming or disparaging the competitor: pick the angle and hook that out-position it (a "
+              "more specific benefit, stronger proof, a sharper offer, or an angle the competitor leaves open), "
+              "describe the concept in 1-3 sentences as a story the customer feels, give a headline idea and say "
+              "why it should beat the competitor's ad. Only use claims our brand can support. "
+              'Reply with JSON: {"angle","hook","concept","headline_idea","why"}.'))
+
+
+_COUNTER_SYSTEM = _counter_system()
 
 _COUNTER_ANGLE = {"offer": "proof", "urgency": "benefit", "proof": "comparison", "benefit": "proof",
                   "pain": "how", "how": "proof", "curiosity": "benefit", "comparison": "proof",

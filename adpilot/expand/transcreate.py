@@ -37,14 +37,23 @@ SCHEMA = {
                    ("headline", "primary_text", "description", "cta", "visual_prompt", "cultural_notes")},
 }
 
-SYSTEM = (
-    "You are a native senior copywriter and art director in the target market. Transcreate the ad for this "
-    "market: write as a native would (idiom, register, local references), do not translate word by word, "
-    "keep every factual claim, number and offer true to the original, and use the local price format given. "
-    "Mention a local occasion only if it fits naturally. Write a visual prompt for the image generator that "
-    "adapts the original visual to the market (local settings, people, season, architecture, light) without "
-    "stereotypes or flags. Add short cultural notes for the brand team (in English). "
-    'Reply with JSON: {"headline","primary_text","description","cta","visual_prompt","cultural_notes"}.')
+def system_for(language: str) -> str:
+    """The council for a market variant: linguist of ``language``, market analyst, copy chief, art."""
+    from ..specialists import council
+
+    return council(
+        "market", "copy", "linguist", "art", "critic", language=language, story="copy",
+        task=("Transcreate the ad for this market as a native senior copywriter and art director would: "
+              "write as a native (idiom, register, local references), never word by word; keep every "
+              "factual claim, number and offer true to the original; use the local price format given. "
+              "Mention a local occasion only if it fits naturally. Write a visual prompt for the image "
+              "generator that adapts the original visual to the market (local settings, people, season, "
+              "architecture, light) without stereotypes or flags. Add short cultural notes for the brand "
+              "team (in English). "
+              'Reply with JSON: {"headline","primary_text","description","cta","visual_prompt","cultural_notes"}.'))
+
+
+SYSTEM = system_for("en")
 
 
 def _season(d: date) -> str:
@@ -83,7 +92,7 @@ def localise(base: dict, market: str, *, router=None, base_language: str = "en",
             fence("ORIGINAL_AD", "\n".join(f"{k}: {v}" for k, v in copy.items() if v) +
                   "\nvisual: " + clean(base.get("visual_prompt"), 800), 5000),
         ])
-        reply = ask_json(router, SYSTEM, user, Native, max_tokens=1500, schema=SCHEMA)
+        reply = ask_json(router, system_for(lc.language), user, Native, max_tokens=1500, schema=SCHEMA)
         if reply is not None:
             out = reply.model_dump()
             source = "llm"

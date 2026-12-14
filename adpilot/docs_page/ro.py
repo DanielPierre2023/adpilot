@@ -154,6 +154,7 @@ C = {
         "create": {
             "title": "Creare: campanii, editor, video, inteligență",
             "p": [
+                ("În spatele fiecărei generări stă consiliul creativ AdPilot: un strateg de brand, un strateg de marketing, un specialist SEO și GEO, un specialist în social media și viralitate, un specialist în bugete media, un șef de copywriting, un analist de piețe și concurenți, un lingvist nativ pentru fiecare limbă oferită, un director artistic și fotograf, un regizor, un scenarist de comedie și designer de personaje, un coach pentru prezentatori și un consiliu de revizuire creativă. Au o singură ștachetă — nimic banal, o poveste cu o eliberare, concret și adevărat, nativ în limba țintă, potrivit rețelei — iar consiliul de revizuire rescrie tot ce ar fi putut scrie o agenție umană competentă."),
                 ("Fluxul în două clicuri ([[nav.studio]] → [[qc.urlLabel]] → [[qc.go]]) citește site-ul, salvează "
                  "sau refolosește brandul și generează campania. Implicit: obiectivul dedus din site, până la două "
                  "rețele conectate (Meta, dacă nu este conectată niciuna), prima limbă a site-ului și până la trei "

@@ -144,6 +144,7 @@ C = {
         "create": {
             "title": "Creating: campaigns, editor, video, intelligence",
             "p": [
+                ("Behind every generation sits AdPilot's creative council: a brand strategist, a marketing strategist, an SEO and GEO specialist, a social and virality specialist, a media budget specialist, a copy chief, a market and competitor analyst, a native linguist for every offered language, an art director and photographer, a film director, a comedy writer and character designer, a presenter coach and a creative review board. They share one bar — nothing common, a story with a relief, specific and true, native in the target language, fit for the network — and the review board rewrites anything a competent human agency could have written."),
                 ("The two-click flow ([[nav.studio]] → [[qc.urlLabel]] → [[qc.go]]) reads the site, saves or reuses "
                  "the brand and generates the campaign. Defaults: the objective inferred from the site, up to two "
                  "connected networks (Meta when none is connected), the site's first language and up to three "

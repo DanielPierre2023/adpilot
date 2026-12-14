@@ -881,6 +881,26 @@ confirm overwrite), renders the first one and stores its URL with the copy edits
 focus return); every string goes through `t()` / `tn()` and exists in all five
 tables (`tests/test_studio_ui.py` enforces key and placeholder parity).
 
+### 11b. The creative council — `adpilot/specialists.py`
+
+Every LLM prompt in the product is composed by `specialists.council(*roles, language=, task=,
+story=, platform=)`: the named specialists (brand strategist, marketing strategist, SEO + GEO,
+social + virality, media budget, copy chief, market + competitor analyst, native linguist, art
+director + photographer, film director, comedy writer + character designer, presenter coach,
+creative review board), then the shared bar (nothing common, a story with a relief, specificity,
+truth, native language, platform fit, the cliché ban), the linguist's note for the language, the
+story rules for the medium, the platform's virality rules and finally the call's own task.
+Composition is deterministic per arguments so the Anthropic prompt-cache breakpoint on the system
+prompt is hit on repeat calls; the brand memory leads it (`MemoryRouter`) and the untrusted rule
+closes it (`with_rule`). Call sites: `generate/copy.py`, `generate/director.py` (director +
+critic, which now rewrites anything under 8/10), `generate/video_director.py`,
+`expand/transcreate.py`, `planner.py`, `brand/extractor.py`, `brand/intelligence.py`,
+`brand/structured.py`, `radar/angles.py`, `score/judge.py`. Non-LLM prompts share the same
+standards: cartoon stills carry the studio's story direction and mascots the character-design
+appeal rules (`video/cartoon.py`); presenter spots get the coach's delivery direction
+(`specialists.presenter_direction`); captions default to the lit spoken word (`highlight`).
+`tests/test_specialists.py` asserts that every prompt carries the council.
+
 ### 12. Intelligence — `adpilot/score`, `brand_memory.py`, `shield`, `radar`, `expand`
 
 Routes live in `adpilot/api/routes_intelligence.py` (it includes `routes_score.py`).
