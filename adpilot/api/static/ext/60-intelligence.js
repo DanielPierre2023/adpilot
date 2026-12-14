@@ -246,7 +246,7 @@
 
   if (!document.getElementById('ip-css')) {
     var ln = document.createElement('link');
-    ln.id = 'ip-css'; ln.rel = 'stylesheet'; ln.href = '/static/ext/60-intelligence.css';
+    ln.id = 'ip-css'; ln.rel = 'stylesheet'; ln.href = typeof AP.cssHref === 'function' ? AP.cssHref('/static/ext/60-intelligence.css') : '/static/ext/60-intelligence.css';  // versioned URL
     document.head.appendChild(ln);
   }
 

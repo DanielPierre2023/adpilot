@@ -3,13 +3,14 @@
 Signs up a fresh owner against ``--base`` (a local server by default, see
 ``tests/e2e/test_ui_smoke.py`` for the fixture that starts one), opens **every** Studio
 view — core and extension — at desktop (1440 px) and phone (390 px) width, in both UI
-themes ("dusk", the default, and "day"; ``--theme`` picks one), and fails on:
+themes ("day", Daylight, the default, and "dusk"; ``--theme`` picks one), and fails on:
 
 * a page error or an ``error``-level console message,
 * an element wider than the viewport (horizontal overflow) inside the open view,
 * an empty view (nothing rendered),
 * the admin console not reaching its loaded state (or not showing the two-factor card),
-* the saved theme not being applied, or the shell (top tabs, account button) missing.
+* the saved theme not being applied, or the shell (top tabs, account button) missing,
+* on desktop, the rail toggle not expanding the side panel to readable labels (and back).
 
 Screenshots of every view land in ``--shots`` (default: none) as
 ``<desk|phone>-<theme>-<view>.png``, each the whole view top to bottom (the body does not
@@ -31,7 +32,7 @@ import urllib.request
 from pathlib import Path
 
 DESKTOP = (1440, 900)
-THEMES = ("dusk", "day")
+THEMES = ("day", "dusk")
 PHONE = (390, 844)
 IGNORED_CONSOLE = (
     "Failed to load resource",            # blocked external fonts / 4xx the app handles itself
@@ -101,6 +102,32 @@ def _full_shot(page, path: str, view: str | None, w: int, h: int, cap: int = 900
             page.wait_for_timeout(150)
 
 
+_RAIL_JS = """() => { const b = document.getElementById('railTog'); if (!b || !b.offsetParent) return {missing: true};
+  const links = [...document.querySelectorAll('.nav a[data-view]')].filter(a => getComputedStyle(a).display !== 'none');
+  return {aria: b.getAttribute('aria-expanded'), rail: document.documentElement.getAttribute('data-rail'),
+          hidden: links.filter(a => { const s = a.querySelector('span'); const r = s.getBoundingClientRect();
+                                      return r.width < 8 || s.scrollWidth > s.clientWidth + 1; }).map(a => a.dataset.view)}; }"""
+
+
+def _rail_check(page) -> list[str]:
+    """Desktop: the rail toggle expands the panel (every label readable) and collapses it again."""
+    out: list[str] = []
+    st = page.evaluate(_RAIL_JS)
+    if st.get("missing"):
+        return ["rail toggle missing"]
+    page.click("#railTog")
+    page.wait_for_timeout(450)
+    st = page.evaluate(_RAIL_JS)
+    if st["aria"] != "true" or st["rail"] != "open" or st["hidden"]:
+        out.append(f"rail did not expand to readable labels: {st}")
+    page.click("#railTog")
+    page.wait_for_timeout(450)
+    st = page.evaluate(_RAIL_JS)
+    if st["aria"] != "false" or st["rail"] is not None:
+        out.append(f"rail did not collapse: {st}")
+    return out
+
+
 def run(base: str, shots: Path | None, headless: bool = True, themes=THEMES) -> list[str]:
     from playwright.sync_api import sync_playwright
 
@@ -142,6 +169,8 @@ def run(base: str, shots: Path | None, headless: bool = True, themes=THEMES) -> 
                                   " me: !!(document.getElementById('meBtn') || {}).offsetParent})")
             if not shell["me"] or (size == "desk" and shell["tabs"] < 3):
                 findings.append(f"{label}: shell incomplete: {shell}")
+            if size == "desk":
+                findings.extend(f"{label}: {f}" for f in _rail_check(page))
             views = _views(page)
             if len(views) < 8:
                 findings.append(f"{label}: only {len(views)} views registered: {views}")

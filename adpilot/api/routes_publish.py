@@ -807,6 +807,26 @@ def publish_posts(brand: Optional[str] = None, status: Optional[str] = None, sta
     return {"posts": [_post_view(p) for p in rows if allowed is None or p.get("brand") in allowed]}
 
 
+@router.get("/publish/attention")
+def publish_attention(days: int = 14, _r=Depends(require_role("viewer")), user=Depends(current_user),
+                      aid=Depends(current_account_id)):
+    """The studio bell in one call: how many posts wait for a client's approval, failed in
+    the last ``days`` days (1–90) and need an account reconnected. Counts only, the same
+    rows GET /publish/posts?status=… would list (agency members: their clients only)."""
+    from datetime import datetime, timedelta, timezone
+
+    from .. import clients as _clients
+
+    days = max(1, min(90, int(days)))
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    allowed = _clients.allowed_brands(user)
+    out = {}
+    for st, start in (("awaiting_approval", None), ("failed", since), ("needs_reconnect", None)):
+        rows = _sched.list_posts(status=st, account_id=aid, start=start)
+        out[st] = sum(1 for p in rows if allowed is None or p.get("brand") in allowed)
+    return out
+
+
 @router.get("/publish/posts/{pid}")
 def publish_post_get(pid: str, _r=Depends(require_role("viewer")), user=Depends(current_user),
                      aid=Depends(current_account_id)):

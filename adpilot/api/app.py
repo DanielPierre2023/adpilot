@@ -841,11 +841,11 @@ def platforms():
 
 @app.get("/brands")
 def brands(request: Request):
-    from .. import clients as _clients
+    from .studio_page import brand_list
 
-    allowed = _clients.allowed_brands(getattr(request.state, "user", None))   # agency client access
-    return [{"slug": b.slug, "name": b.name, "url": b.url} for b in load_brands().values()
-            if allowed is None or b.slug in allowed]
+    # agency client access: a member limited to some clients sees only theirs. The same
+    # list is embedded in the studio page's boot payload (adpilot/api/studio_page.py).
+    return brand_list(getattr(request.state, "user", None))
 
 
 @app.get("/brands/{slug}", response_model=BrandProfile)
@@ -2616,9 +2616,13 @@ def landing_page(request: Request):
 
 
 @app.get("/app", response_class=_HTMLResponse)
-def studio_page():
-    """The product — the multi-brand studio (gates content client-side via /auth/me)."""
-    return _csp_page(_STUDIO_HTML)
+def studio_page(request: Request):
+    """The product — the multi-brand studio (gates content client-side via /auth/me).
+    Served split and versioned, with the signed-in user's boot data embedded
+    (adpilot/api/studio_page.py)."""
+    from . import studio_page as _sp
+
+    return _sp.respond(request)
 
 
 @app.get("/admin", response_class=_HTMLResponse)

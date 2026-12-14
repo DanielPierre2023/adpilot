@@ -30,8 +30,13 @@ def test_static_serves_known_types_with_cache_headers(client):
     r = client.get("/static/ext/10-copy-caption.js")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/javascript")
-    assert r.headers["cache-control"] == "public, max-age=3600" and r.headers["etag"]
+    # unversioned: revalidate (no-cache + ETag); the current ?v= is immutable (adpilot/assets.py)
+    assert r.headers["cache-control"] == "no-cache" and r.headers["etag"]
     assert r.headers["x-content-type-options"] == "nosniff"
+    from adpilot import assets
+
+    rv = client.get("/static/ext/10-copy-caption.js?v=" + assets.version("ext/10-copy-caption.js"))
+    assert rv.headers["cache-control"] == "public, max-age=31536000, immutable"
     r2 = client.get("/static/ext/10-copy-caption.js", headers={"If-None-Match": r.headers["etag"]})
     assert r2.status_code == 304
 

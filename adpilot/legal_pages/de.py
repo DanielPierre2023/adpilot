@@ -48,6 +48,7 @@ C = {
         "s_ack": "Speichert, dass Sie den Cookie-Hinweis geschlossen haben.",
         "s_locale": "Die gewählte Sprache der Oberfläche.",
         "s_theme": "Die gewählte Darstellung des Studios (Dämmerung oder Tageslicht).",
+        "s_rail": "Ob Sie das Seitenmenü des Studios mit Beschriftungen ausgeklappt oder auf Symbole eingeklappt lassen.",
         "s_brand": "Die Marke, an der Sie im Studio zuletzt gearbeitet haben.",
         "s_ob": "Ob Sie die Einführung in das Studio durchlaufen oder übersprungen haben.",
         "s_dash_stars": "Kampagnen, die Sie im Dashboard mit einem Stern markiert haben. Eine Liste je angemeldetem Nutzer, benannt nach der internen Konto-ID (nie nach Ihrer E-Mail-Adresse).",

@@ -139,7 +139,7 @@
       '.net-state.ok{color:var(--ok)} .net-state.bad{color:var(--bad)}',
       '.net-acts{display:flex;gap:8px;flex-wrap:wrap}',
       '.net-pick{display:flex;gap:8px;flex-wrap:wrap;width:100%;padding-left:48px}',
-      '.net-pick select{flex:1;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-family:var(--fb);font-size:13.5px;background:var(--field)}',
+      '.net-pick select{flex:1;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 30px 8px 10px;font-family:var(--fb);font-size:13.5px;background-color:var(--field);color:var(--ink)}',
       '@media (max-width:480px){.net-pick{padding-left:0}.net-pick select{flex:1 1 100%}.net-acts{width:100%}.net-acts .btn{flex:1;justify-content:center}}'
     ].join('');
     document.head.appendChild(s);

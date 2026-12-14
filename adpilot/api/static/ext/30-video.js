@@ -195,7 +195,7 @@
 
   if (!document.getElementById('vx-css')) {
     var css = document.createElement('link');
-    css.id = 'vx-css'; css.rel = 'stylesheet'; css.href = '/static/video-editor.css';
+    css.id = 'vx-css'; css.rel = 'stylesheet'; css.href = typeof AP.cssHref === 'function' ? AP.cssHref('/static/video-editor.css') : '/static/video-editor.css';  // versioned URL
     document.head.appendChild(css);
   }
 
@@ -753,12 +753,13 @@
     right.appendChild(settingsCard());
     right.appendChild(endCardCard());
 
-    // footer
+    // footer: the last item of the right column (sticky at the bottom of the window while
+    // that column scrolls), so it never covers the timeline or the scene being edited
     S.ui.cost = h('span', { cls: 'vx-sub grow' });
     var save = h('button', { cls: 'btn ghost', type: 'button', text: T('vx.save'), onclick: function () { saveDoc(false); } });
     var rnd = h('button', { cls: 'btn pri', type: 'button', text: T(S.meta.status === 'storyboard' ? 'vx.render' : 'vx.saveRender'),
       onclick: function () { saveDoc(true); } });
-    wrap.appendChild(h('div', { cls: 'vx-foot' }, [S.ui.cost, save, rnd]));
+    right.appendChild(h('div', { cls: 'vx-foot' }, [S.ui.cost, h('div', { cls: 'vx-foot-b' }, [save, rnd])]));
     footer();
   }
 

@@ -94,7 +94,7 @@ def test_pictures_are_served_with_safe_types_and_the_view_is_in_the_bundle(clien
         assert r.headers.get("x-content-type-options") == "nosniff"
     bundle = client.get("/app/extensions.js").text
     assert "registerView({ id: 'help'" in bundle
-    assert "help:'<circle" in client.get("/app").text          # the nav icon the view asks for
+    assert "help:'<circle" in client.get("/app/studio.js").text   # the nav icon the view asks for
 
 
 HEAD = r"""

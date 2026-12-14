@@ -308,6 +308,13 @@ Custom domain: once the zone is on Cloudflare, add
 production, under `env.staging` for staging), set `ADPILOT_PUBLIC_ORIGIN` and
 `ADPILOT_ALLOWED_ORIGINS` to it, and add WAF / Bot Fight rules on `/auth/*`.
 
+Edge cache for the studio's versioned files: the Worker (`withEdgeCache` in
+`worker/index.ts`) serves GET `/static/*` and `/app/{studio,extensions}.{js,css}` with
+a `?v=<content hash>` from `caches.default` once the container answered them
+`immutable`. It never caches `/app` HTML or the API. The Cache API does nothing on
+`*.workers.dev`, so this edge cache starts working only on a custom domain or route.
+The browser-side immutable caching works on `workers.dev` as well.
+
 ## Backups and restore drill
 
 Backups: enable **scheduled backups** in the Convex dashboard (Settings → Backups:

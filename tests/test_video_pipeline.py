@@ -981,3 +981,150 @@ def test_concurrent_settlements_refund_a_failed_render_once(env, monkeypatch):
     pl._fail(dict(rec), aid, "runner lost")
     pl._fail(dict(rec), aid, "runner lost")
     assert e.available(aid) == before
+
+
+# --------------------------------------------------------------------------- #
+# Live-store numbers + clean failure messages (CEO report: "Eșuat: TypeError: list
+# indices must be integers or slices, not float" on a storyboard -> render)
+# --------------------------------------------------------------------------- #
+def _as_convex_numbers(v):
+    """What the Convex store hands back: every JSON number is a float64, so an int
+    written as ``0`` is read as ``0.0`` (bools stay bools)."""
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int):
+        return float(v)
+    if isinstance(v, dict):
+        return {k: _as_convex_numbers(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_as_convex_numbers(x) for x in v]
+    return v
+
+
+@pytest.fixture
+def convex_numbers(monkeypatch):
+    from adpilot.store.jsonstore import JSONStore
+
+    for name in ("get_record", "list_records", "list_all_records", "get_counters"):
+        orig = getattr(JSONStore, name)
+        monkeypatch.setattr(JSONStore, name,
+                            (lambda o: lambda self, *a, **k: _as_convex_numbers(o(self, *a, **k)))(orig))
+
+
+def test_storyboard_render_and_rerender_work_when_the_store_returns_floats(env, convex_numbers):
+    """Regression: the shot plan's scene ``index`` came back from Convex as 0.0 and
+    ``doc["scenes"][0.0]`` failed every render with generated footage."""
+    e, aid, cust = env["e"], env["aid"], env["cust"]
+    r = cust.post("/video", json={"brand": "demo", "platform": "meta", "duration": 8, "aspect": "9:16",
+                                  "quality": "draft", "render": False})
+    assert r.status_code == 200, r.text
+    did = r.json()["video_doc_id"]
+    before = e.available(aid)
+    r = cust.post(f"/videos/{did}/render")
+    assert r.status_code == 202, r.text
+    j = r.json()
+    assert j["shots_to_generate"] >= 2
+    _drain(env)
+    job = _job(env, j["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["credits_used"] == j["credits_reserved"] and not job["result"]["degraded_scenes"]
+    assert e.available(aid) == before - j["credits_reserved"]
+    # re-render after editing one scene's prompt: only that scene is generated
+    cur = cust.get(f"/videos/{did}").json()["doc"]
+    cur["scenes"][-1]["prompt"] = "The product on a marble table, slow push-in"
+    assert cust.put(f"/videos/{did}", json=cur).status_code == 200
+    r = cust.post(f"/videos/{did}/render")
+    assert r.status_code == 202 and r.json()["shots_to_generate"] == 1, r.text
+    _drain(env)
+    assert _job(env, r.json()["job_id"])["status"] == "succeeded"
+    d = cust.get(f"/videos/{did}").json()
+    assert d["render"]["status"] == "succeeded" and d["meta"]["status"] == "ready"
+
+
+def test_scene_lookup_tolerates_float_indices_and_missing_scenes():
+    from adpilot.video import pipeline as pl
+
+    doc = {"scenes": [{"sid": "a", "prompt": "one"}, {"sid": "b", "prompt": "two"}, {"prompt": "three"}]}
+    assert pl._scene_of(doc, {"sid": "b", "index": 0.0})["prompt"] == "two"      # by sid first
+    assert pl._scene_of(doc, {"sid": "i2", "index": 2.0})["prompt"] == "three"   # unnamed scene
+    assert pl._scene_of(doc, {"sid": "gone", "index": 1.0})["prompt"] == "two"   # float index
+    assert pl._scene_of(doc, {"sid": "gone", "index": 7.0}) is None
+    assert pl._scene_of(doc, {"sid": "gone", "index": "x"}) is None
+    assert pl._scene_of(doc, {"sid": "gone", "index": float("nan")}) is None
+    assert pl._as_int(3.0) == 3 and pl._as_int("2") == 2 and pl._as_int(True) == -1
+
+
+def test_an_unexpected_render_error_never_reaches_the_person(env, monkeypatch, caplog):
+    """A crash inside the render is logged with its traceback on the server; the job,
+    the render, the video list and the editor show a plain sentence with a message
+    code, and the reserved credits are all returned."""
+    import logging
+
+    import adpilot.video.pipeline as pl
+
+    e, aid, cust = env["e"], env["aid"], env["cust"]
+    before = e.available(aid)
+
+    def boom(*a, **k):
+        raise TypeError("list indices must be integers or slices, not float")
+
+    monkeypatch.setattr(pl, "_assemble_and_store", boom)
+    out = _create(env)
+    assert e.available(aid) == before - 25
+    with caplog.at_level(logging.WARNING, logger="adpilot.video.pipeline"):
+        _drain(env, max_ticks=80)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "failed"
+    d = cust.get(f"/videos/{out['video_doc_id']}").json()
+    row = [v for v in cust.get("/videos").json()["videos"] if v["docId"] == out["video_doc_id"]][0]
+    shown = [job["error"], d["render"]["error"], d["meta"]["error"], row["error"]]
+    for text in shown:
+        assert "TypeError" not in text and "list indices" not in text and "float" not in text, text
+    assert pl.ERROR_MESSAGES[pl.ERR_RENDER_FAILED] in job["error"]
+    assert d["render"]["error"] == pl.ERROR_MESSAGES[pl.ERR_RENDER_FAILED]
+    assert d["render"]["error_code"] == d["meta"]["errorCode"] == row["errorCode"] == "render_failed"
+    assert e.available(aid) == before                              # every reserved credit is back
+    assert "list indices must be integers" in caplog.text           # the detail is in the server log
+    # a new render clears the old failure
+    monkeypatch.undo()
+    monkeypatch.setattr(env["vr"], "_http", env["fal"])
+    r = cust.post(f"/videos/{out['video_doc_id']}/render")
+    assert r.status_code == 202, r.text
+    row = [v for v in cust.get("/videos").json()["videos"] if v["docId"] == out["video_doc_id"]][0]
+    assert row["status"] == "rendering" and row["error"] is None and row["errorCode"] is None
+
+
+def test_a_raw_error_stored_by_an_older_release_is_shown_clean(env):
+    """Renders that already failed with the raw TypeError (before this fix) read back
+    as the plain sentence, in the editor and in the list."""
+    from adpilot.video import pipeline as pl
+
+    aid, cust = env["aid"], env["cust"]
+    out = _create(env)
+    raw = "TypeError: list indices must be integers or slices, not float"
+    rec = pl.get_render(out["render_id"], aid)
+    pl._save({**rec, "status": "failed", "error": raw}, aid)
+    pl._put_meta(aid, rec["doc"], status="failed", error=raw)
+    d = cust.get(f"/videos/{out['video_doc_id']}").json()
+    row = [v for v in cust.get("/videos").json()["videos"] if v["docId"] == out["video_doc_id"]][0]
+    for text in (d["render"]["error"], d["meta"]["error"], row["error"]):
+        assert text == pl.ERROR_MESSAGES[pl.ERR_RENDER_FAILED]
+    assert d["render"]["error_code"] == row["errorCode"] == "render_failed"
+
+
+def test_public_error_unit():
+    from adpilot.video import pipeline as pl
+
+    failed, slow = pl.ERROR_MESSAGES["render_failed"], pl.ERROR_MESSAGES["render_timeout"]
+    assert pl.public_error("TypeError: list indices must be integers or slices, not float") == failed
+    assert pl.public_error("adpilot.store.records.RecordError: boom") == failed
+    assert pl.public_error("PermanentError: the house spend ceiling is reached") == "the house spend ceiling is reached"
+    assert pl.public_error("PermanentError: KeyError: 'x'") == failed
+    assert pl.public_error("the job waited too long") == slow
+    assert pl.public_error("the job runner stopped before the job finished") == \
+        "the job runner stopped before the job finished"
+    assert pl.public_error("") is None and pl.public_error(None) is None
+    assert pl.error_code("ZeroDivisionError: division by zero") == "render_failed"
+    assert pl.error_code("PermanentError: the job waited too long") == "render_timeout"
+    assert pl.error_code(failed) == "render_failed"
+    assert pl.error_code("the presenter photo is gone") is None

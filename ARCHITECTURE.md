@@ -48,7 +48,7 @@ attaches the user and account when a valid cookie is present. The endpoint must
 authenticate the request itself, for example with a signature or a cron secret.
 
 Registered public paths: `/publish/run-due`, `/m/`, `/jobs/run`, `/static/`,
-`/app/extensions.js`, `/billing/webhook` (Stripe signature), `/plans` (public catalog),
+`/app/extensions.js`, `/app/studio.js`, `/app/studio.css`, `/billing/webhook` (Stripe signature), `/plans` (public catalog),
 `/meta/deauthorize`, `/meta/data-deletion`, `/meta/data-deletion/status` (Meta
 signed_request), the public-site legal pages `/privacy`, `/terms`, `/legal`, `/cookies`,
 `/accessibility`, `/withdraw`, `/report` (`routes_public.py`), the ops account steps `/auth/consent`,
@@ -597,13 +597,78 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 - `GET /static/{path}` serves files from `adpilot/api/static/`.
   - Only explicitly mapped MIME types are served.
   - Traversal, dot-files and unknown types return 404.
-  - Headers: `Cache-Control: public, max-age=3600`, an ETag, and `nosniff`.
+  - Headers: an ETag, `nosniff` and the cache rule below.
 - `GET /app/extensions.js` concatenates `adpilot/api/static/ext/*.js` in file-name
-  order.
+  order (rebuilt only when an ext file is added, removed or changed).
   - Each file runs in its own function scope, inside try/catch, so one broken
     extension cannot stop the others.
-  - Headers: ETag and `no-cache`.
-  - The studio loads it **after** the core script.
+  - The studio loads it **after** the core script (`/app/studio.js`).
+- An extension that injects a stylesheet sets `link.href = AP.cssHref('/static/x.css')`
+  (falling back to the bare path when `cssHref` is missing), so it gets the versioned URL.
+
+**Asset versioning and caching** (`adpilot/assets.py`, `routes_static.py`):
+
+- Every CSS/JS file a page loads is referenced as `<path>?v=<hash>`, the first 16 hex
+  digits of the SHA-256 of its bytes. The hash is computed once per process and
+  recomputed only when the file's size or mtime changes. `csp.page_response` stamps
+  `?v=` on every `href|src="/static/….css|js"` of every rendered page. `/app` also
+  carries `#apAssets` (`application/json`, `{"/static/x.css": "<hash>"}`) for the
+  stylesheets the extensions inject. `AdPilot.cssHref(path)` reads it.
+- A request carrying the **current** `?v=` gets
+  `Cache-Control: public, max-age=31536000, immutable`. Browsers and the edge keep it
+  for a year and never revalidate. A deploy that changes a file changes its URL, so a
+  browser can no longer combine a new page with an old stylesheet (the cause of the
+  "mixed build" screenshots: `max-age=3600` on unversioned URLs).
+- No `?v=`, or an old or unknown one, gets `no-cache` plus an ETag (304 when it
+  matches). A stale page can therefore never pin an old file.
+- Fonts (`.woff2`/`.woff`) get `public, max-age=31536000` and images get
+  `public, max-age=2592000` (30 days). They get a new file name when they change.
+- Nothing user-specific is ever immutable. Only files shipped with the app are
+  versioned.
+- Edge cache (`deploy/cloudflare/worker/index.ts`, `withEdgeCache`): the Worker keeps
+  GET `/static/*` and `/app/{studio,extensions}.{js,css}` responses in
+  `caches.default`. It does so only when the only query parameter is `v=<16 hex>` and
+  the origin answered 200 `immutable` with no Set-Cookie. The key is the full URL,
+  never cookies. It never caches `/app` HTML, the API, or an old `?v=`. The Cache API
+  has no effect on `*.workers.dev` hostnames; it works once the Worker has a route or
+  a custom domain.
+
+**The studio page, served split** (`adpilot/api/studio_page.py`):
+
+- `studio.html` stays the single source file. At serve time (once per process,
+  rebuilt when the file changes), the big inline `<style>` becomes
+  `/app/studio.css?v=` and the big inline `<script>` becomes `/app/studio.js?v=`. The
+  script is a classic blocking script in the same place, so script order and
+  semantics are unchanged.
+- The pre-paint theme script stays inline with the response nonce (no flash). CSP
+  stays strict: `script-src 'self' 'nonce-…'`.
+- `<head>` gets preloads for studio.js, extensions.js and the four latin font files.
+  They come after the stylesheets: a classic script waits for every stylesheet before
+  it, so CSS must not queue behind a preload.
+- `/app` went from about 570 KB to about 45 KB. `scripts/check_js.py` checks the
+  served studio.js, the bundle and the served page's inline blocks.
+- **Boot payload.** When the request has a valid session, `/app` embeds
+  `<script type="application/json" id="apBoot">{"me": …, "brands": …}</script>`:
+  exactly what `/auth/me` and `/brands` return to that user (agency members: their
+  clients only). It is JSON-escaped (`<`, `>`, `&`, U+2028/9 as `\uXXXX`), so a
+  brand name cannot end the block.
+  - Such a response is `Cache-Control: no-store, private`. Every `/app` response has
+    `Vary: Cookie`. Without a session there is no payload and the page is `no-cache`.
+  - The studio reads the payload once (`bootTake`), then removes the element. It waits
+    for `DOMContentLoaded`, so the extensions register their views first, then starts
+    without the `/auth/me` and `/brands` round trips.
+  - When the payload is missing or invalid, the studio fetches both as before.
+- **Start-up calls.** On the dashboard, the selected brand's detail (`/brands/<slug>`)
+  is requested together with the dashboard cards, not before them. The list entry
+  shows until the detail arrives, then `dashBrandLoaded()` redraws.
+  - `/publish/connections` for the checklist goes out with the cards (skipped once the
+    checklist is dismissed or done).
+  - The bell's three `/publish/posts?status=…` queries are one
+    `GET /publish/attention` (`{awaiting_approval, failed (last 14 days),
+    needs_reconnect}` counts).
+  - Measure with `python scripts/perf_load.py --serve` (Chromium with 300 ms latency
+    per request; cold and warm reload; request count, serial depth, time to "dashboard
+    data rendered").
 - To add an extension, drop a file such as `adpilot/api/static/ext/30-my-feature.js`.
   The sample is `ext/10-copy-caption.js`.
 - Shipped extensions: `10-copy-caption.js`, `30-networks.js`, `30-video.js`,
@@ -624,10 +689,11 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 | `api(path, {method, body, quiet})` | Same-origin JSON fetch with the session cookie. Resolves to parsed JSON. On error it throws `Error(message)` with `.status`, `.data`, `.code` and `.detail` (the server's English text), and shows a toast unless `quiet` (the message itself, never a generic sentence for its HTTP status). `message` is the translation of the error's machine code (`err.code.<code>` in the i18n table), else the English detail. |
 | `esc(s)`, `safeUrl(u, kind)` | Escape for HTML / allow only http(s) and same-origin URLs. **Every value rendered into `innerHTML` goes through `esc()`.** |
 | `t(key)` | Translated string for the current UI language. Falls back to English, then to the key. |
+| `cssHref(path)` | The versioned URL of a stylesheet under `/static` (`path + '?v=<hash>'` from `#apAssets`; the bare path when unknown). Use it for every `<link href>` an extension injects. |
 | `i18n.add(lang, dict)` | Add strings for `en`, `ro`, `el`, `fr` or `de`. Ship all five together. |
 | `toast(msg, bad)` | Show a status toast. |
 | `generating()` | True while the studio is still generating (a run or a single-card retry): an "all variants" action must wait, it would see only the finished ones. |
-| `theme()` | The UI theme: `dusk` (default) or `day`. Listen for `theme:changed` to redraw anything painted with raw colours (canvas, charts). |
+| `theme()` | The UI theme: `day` (Daylight, the default) or `dusk`. Listen for `theme:changed` to redraw anything painted with raw colours (canvas, charts). |
 | `registerView({id, label, icon, order, render(el)})` | Adds a rail link and a `#view-ext-<id>` section. `render(el)` runs each time the view opens. `id` matches `[a-z][a-z0-9-]{0,31}`. `icon` is one of grid, calendar, chart, image, video, users, link, spark, help, brain, radar, globe, shield, card, remix, cartoon, plan, gear, dot. Dashboard, Create, Calendar (`calendar`), Brand kit and Billing (`billing`) are the top tabs; every other view is an icon in the rail, grouped by `order` (< 50 make, 50-79 grow, 80+ account). |
 | `registerCardAction({id, label, order, onClick(variant, ctx)})` | Adds a button on each generated creative card. `ctx` is `{index, brand, card}`. |
 | `registerSettingsPanel({id, title, order, render(el)})` | Adds a panel to Settings. `render(el)` runs each time Settings opens. |
@@ -760,7 +826,8 @@ stopped slot has its own retry (`n_variants=1`). *Publish all* is one click: it 
 `window.AdPilotPublish.publishAll(...)` (spaced schedule + Undo toast, section 8);
 *More options* opens the publish sheet (`window.AdPilotPublish.open(...)`).
 
-**Shell (AdPilot Glass).** Two themes on `<html data-theme="dusk|day">` (default dusk),
+**Shell (AdPilot Glass).** Two themes on `<html data-theme="day|dusk">` (default `day`,
+Daylight; a missing or invalid saved value falls back to it, a saved `dusk` is kept),
 saved in `localStorage["adpilot.theme"]` and applied by an inline head script before the
 first paint; Settings > Appearance and the account menu switch it (`setTheme`). The
 `.nav` stays the single source of truth for views (`switchView`, `layoutNav`,
@@ -772,6 +839,19 @@ awaiting approval, failed in the last 14 days or needing a reconnect) and the av
 (`#meBtn`), which opens the account menu (`#acctMenu`: theme, `#uiLang`, Settings, Help,
 Report a problem, legal links, `#navAdmin`, Sign out). 901-1100 px: the tabs get their
 own scrolling row and the rail becomes a horizontal strip.
+
+*Expandable rail (desktop > 1100 px).* `#railTog` (a `<button>` at the top of the rail,
+`aria-expanded`, `aria-controls="railNav"`, translated `rail.expand` / `rail.collapse`
+label and title) sets `<html data-rail="open">`: the rail grows to `--rail-open` (248 px)
+and every item shows its icon and label (wrapping, never truncated; the groups keep their
+separators); the tooltip `#railTip` only runs while collapsed. From 1280 px the open panel
+pushes the frame (`--cl` = `--fx` + 248 + 26 px), leaving views at least ~990 px, wider
+than the narrowest collapsed desktop view (977 px at 1101 px); the choice is saved in
+`localStorage["adpilot.rail"]` (`open` / `closed`, default closed) and the head script
+re-applies it before the first paint. From 1101 to 1279 px there is no room to push: the
+panel opens over the content with a scrim (`#railScrim`), only for the moment (not saved),
+and closes on Esc, an outside click or any navigation (`switchView`). Tablet and phone
+ignore it.
 
 *Top tabs are navigation, not ARIA tabs (deliberate).* Each tab switches to a view with
 its own deep link (`#dashboard`, `#ext-calendar`, ...), so `#tabBar` is a
@@ -786,10 +866,16 @@ page, site sections are links). `tests/e2e/test_glass_a11y.py` keeps it that way
 near-opaque panels and `prefers-reduced-transparency` opaque ones, each written as
 `:root:not([data-theme="day"])` + `[data-theme="day"]` setting the same variables (so a
 Dusk value never leaks into Daylight); `prefers-reduced-motion` stops animation.
+Form fields are hardened against an unstyled or stale extension sheet: the shared `.inp`
+/ `.pick` fill, ink and select chevron are restated at `html[data-theme]` specificity
+(image, `no-repeat` and position in one rule per theme), and every native text field,
+select and textarea gets `--field` / `--ink` / `--field-b` at zero specificity
+(`:where`), range sliders a themed track and thumb; `color-scheme` (dark = Dusk, light =
+Daylight) on `<html>` themes the native popups and pickers.
 
 *One frame.* `--frame` (1240 px) and `--fx` (its inset from the window edge) place the top
 bar, the floating rail (at `left:var(--fx)`) and every `.content` view (padding
-`var(--fx)` right, `--cl` = `--fx` + 84 px left, clearing the rail). Tablet sets
+`var(--fx)` right, `--cl` = `--fx` + 84 px left, clearing the collapsed rail). Tablet sets
 `--fx`/`--cl` to 18 px on `:root`, phone overrides `.content` padding. Views and
 extension roots do not cap their own width, so every page shares the same left and right
 edges; reading columns (Settings `.settings-col`, Help `.hp`) narrow from the left edge.

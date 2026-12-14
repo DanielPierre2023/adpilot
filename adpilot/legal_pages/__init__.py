@@ -61,7 +61,7 @@ PROCESSORS: tuple[tuple[str, str, str, str, str], ...] = (
 # lifetimes come from the code; the web-storage keys are checked against the front-end.
 # A key may also be used as a prefix, "<key>:<opaque user id>" (the dashboard keeps one list
 # per signed-in user); tests/test_legal_pages.py only accepts that form for a listed key.
-LOCAL_KEYS = ("ap_cookie_ack", "adpilot_locale", "adpilot.theme", "adpilot_brand", "adpilot_ob_done",
+LOCAL_KEYS = ("ap_cookie_ack", "adpilot_locale", "adpilot.theme", "adpilot.rail", "adpilot_brand", "adpilot_ob_done",
               "adpilot.dash.stars", "adpilot.dash.pins", "adpilot.review.lang")
 SESSION_KEYS = ("adpilot.review.name", "adpilot.review.token")
 
@@ -77,6 +77,7 @@ def storage() -> list[tuple[str, str, str, str, str]]:
         ("ap_cookie_ack", "t_local", "s_ack", "d_until_clear", "cat_functional"),
         ("adpilot_locale", "t_local", "s_locale", "d_until_clear", "cat_functional"),
         ("adpilot.theme", "t_local", "s_theme", "d_until_clear", "cat_functional"),
+        ("adpilot.rail", "t_local", "s_rail", "d_until_clear", "cat_functional"),
         ("adpilot_brand", "t_local", "s_brand", "d_until_clear", "cat_functional"),
         ("adpilot_ob_done", "t_local", "s_ob", "d_until_clear", "cat_functional"),
         ("adpilot.dash.stars", "t_local", "s_dash_stars", "d_until_clear", "cat_functional"),

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-theme="dusk">
+<html lang="en" data-theme="day">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AdPilot</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='5 4 54 54'><defs><linearGradient id='t' x1='16' y1='4' x2='22' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%231AA8CE'/><stop offset='1' stop-color='%230B6378'/></linearGradient><linearGradient id='c' x1='42' y1='4' x2='48' y2='58' gradientUnits='userSpaceOnUse'><stop offset='0' stop-color='%23E0B079'/><stop offset='1' stop-color='%23B6814B'/></linearGradient></defs><polygon points='32,4 9,58 32,45.5' fill='url(%23t)'/><polygon points='32,4 55,58 32,45.5' fill='url(%23c)'/></svg>">
-<script>(function(){var t="dusk";try{var v=localStorage.getItem("adpilot.theme");if(v==="day"||v==="dusk")t=v;}catch(e){}document.documentElement.setAttribute("data-theme",t);})();</script>
+<script>(function(){var d=document.documentElement,t="day",r=null;try{var v=localStorage.getItem("adpilot.theme");if(v==="day"||v==="dusk")t=v;r=localStorage.getItem("adpilot.rail");}catch(e){}d.setAttribute("data-theme",t);try{if(r==="open"&&window.matchMedia&&window.matchMedia("(min-width:1280px)").matches)d.setAttribute("data-rail","open");}catch(e){}})();</script>
 <link rel="stylesheet" href="/static/fonts/fonts.css">
 <style>
   /* The renderer's own fonts (served by /studio/fonts), so the editor preview matches the export. */
@@ -14,7 +14,7 @@
   @font-face{font-family:"AdPilot Poppins";src:url(/studio/fonts/Poppins-Bold.ttf) format("truetype");font-weight:100 900;font-display:swap}
   /* ===== AdPilot Glass (Machine design system): frosted glass over a drawn blueprint scene.
      Archivo display + Space Mono labels + Hanken Grotesk body, teal accent, clay second
-     colour, 44px grid. Two themes on <html data-theme>: "dusk" (default) and "day"; the
+     colour, 44px grid. Two themes on <html data-theme>: "day" (Daylight, the default) and "dusk"; the
      head script applies the saved choice (localStorage "adpilot.theme") before first paint.
      Views and extensions use these tokens, never raw colours, so both themes stay readable:
        --bg page base           --panel card surface (glass)     --ink text   --muted 2nd text
@@ -182,6 +182,38 @@
     .nav a.grp{margin-top:9px}
     .nav a.grp::before{content:"";position:absolute;top:-9px;left:6px;right:6px;height:1px;background:rgba(255,255,255,.16)}
   }
+  /* expandable rail (desktop > 1100px): the toggle at the top of the rail opens a labelled
+     side panel (icon + label per view, same groups) and closes it back to icons. State on
+     <html data-rail="open"> (saved as localStorage "adpilot.rail", see the shell script).
+     From 1280px the panel pushes the shared content frame (--cl) right: views keep at least
+     ~990px, more than the narrowest collapsed desktop view (977px at 1101px), so nothing
+     sits under it. From 1101 to 1279px there is no room to push: it opens over the content
+     with a scrim and closes on Esc, an outside click or navigation. */
+  .railtog,.railscrim{display:none}
+  @media (min-width:1101px){
+    :root{--rail-open:248px}
+    .side{transition:width var(--speed) var(--ease),border-radius var(--speed) var(--ease)}
+    .railtog{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;margin:0 0 17px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.26);background:transparent;color:var(--side-ink);cursor:pointer;transition:background-color var(--speed) var(--ease)}
+    .railtog:hover{background:rgba(255,255,255,.14)}
+    .railtog::after{content:"";position:absolute;left:6px;right:6px;bottom:-9px;height:1px;background:rgba(255,255,255,.16)}
+    .railtog svg.ic{width:17px;height:17px;stroke-width:2;transition:transform var(--speed) var(--ease)}
+    [data-rail="open"] .railtog svg.ic{transform:rotate(180deg)}
+    [data-rail="open"] .side{width:var(--rail-open);align-items:stretch;padding:9px;border-radius:24px}
+    [data-rail="open"] .railtog::after{left:0;right:0}
+    [data-rail="open"] .nav{align-items:stretch}
+    [data-rail="open"] .nav a{width:auto;height:auto;min-height:40px;justify-content:flex-start;gap:12px;padding:5px 14px 5px 11px;border-radius:20px}
+    [data-rail="open"] .nav a>span{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;overflow-wrap:break-word;min-width:0;font-size:13.5px;line-height:1.25}
+    [data-rail="open"] .nav a.grp::before{left:0;right:0}
+    .railscrim{position:fixed;inset:0;z-index:29;background:var(--scrim)}
+  }
+  @media (min-width:1280px){
+    [data-rail="open"]{--cl:calc(var(--fx) + var(--rail-open) + 26px)}
+    .content{transition:padding-left var(--speed) var(--ease)}
+  }
+  @media (min-width:1101px) and (max-width:1279px){
+    [data-rail="open"] .railscrim{display:block;animation:railfade .2s var(--ease) both}
+    [data-rail="open"] .side{box-shadow:var(--shadow-float),var(--shadow-card)}
+  }
 
   /* ===== top bar: brand pill, add brand, primary tabs (sliding pill), credits, bell, account ===== */
   .main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -299,6 +331,7 @@
   .iconbtn:hover{background:var(--inner2)}
   .top .topmore{display:none}
   @keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.97)}}
+  @keyframes railfade{from{opacity:0}}
 
   /* ===== content ===== */
   .content{flex:1;overflow:auto;padding:12px var(--fx) var(--cb) var(--cl);min-height:0}
@@ -330,9 +363,33 @@
   .inp::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
   textarea.inp{min-height:76px;resize:vertical;line-height:1.45}
   select.inp,select.pick{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23C9D3E3' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
-  [data-theme="day"] select.inp,[data-theme="day"] select.pick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234A5366' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
   .pick{border:1px solid var(--field-b);border-radius:12px;padding:8px 12px;font-size:13.5px;font-weight:500;background-color:var(--field);font-family:inherit;color:var(--ink);min-height:40px}
   .inp:focus,.pick:focus{border-color:var(--accent-line)}
+  /* Hardened field look. (1) The shared .inp/.pick fill, ink and chevron are restated at
+     html[data-theme] specificity, above any one-class extension rule (".rx .inp"): an older
+     cached extension sheet cannot turn a field white under Dusk ink or tile the chevron (the
+     image, repeat and position are always set together, in one rule per theme, with the
+     room the chevron needs on the right). (2) Every
+     native text field, select and textarea gets the theme's fill, ink and border at zero
+     specificity, so one that no sheet styles stays readable; color-scheme on <html> (dark =
+     Dusk, light = Daylight) themes the native popups, spinners and date pickers. */
+  html[data-theme] .inp,html[data-theme] .pick{background-color:var(--field);color:var(--ink)}
+  html[data-theme] select.inp,html[data-theme] select.pick{padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23C9D3E3' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px}
+  html[data-theme="day"] select.inp,html[data-theme="day"] select.pick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234A5366' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px}
+  :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=submit],[type=button],[type=reset],[type=image],[type=hidden]),select,textarea){background-color:var(--field);color:var(--ink);border:1px solid var(--field-b);border-radius:10px}
+  /* every single-line select draws the same chevron as .inp (a native arrow differs per OS
+     and browser); an extension rule that sets its own padding adds padding-right:30px */
+  :where(select:not([multiple],[size])){-webkit-appearance:none;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23C9D3E3' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px}
+  :where([data-theme="day"] select:not([multiple],[size])){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234A5366' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px}
+  :where(input[type=checkbox],input[type=radio],progress){accent-color:var(--accent)}
+  :where(input[type=file])::file-selector-button{font:inherit;color:var(--ink);background-color:var(--field);border:1px solid var(--field-b);border-radius:999px;padding:6px 12px;margin-right:10px;cursor:pointer}
+  /* range sliders: a themed track and thumb (Chromium paints the native track white on Dusk) */
+  :where(input[type=range]){-webkit-appearance:none;appearance:none;background:transparent;min-height:24px;cursor:pointer}
+  :where(input[type=range])::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:var(--wash);box-shadow:inset 0 0 0 1px var(--line2)}
+  :where(input[type=range])::-moz-range-track{height:6px;border-radius:99px;background:var(--wash);box-shadow:inset 0 0 0 1px var(--line2)}
+  :where(input[type=range])::-moz-range-progress{height:6px;border-radius:99px;background:var(--accent)}
+  :where(input[type=range])::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--accent);border:2px solid var(--pop-solid);box-shadow:0 0 0 1px var(--accent-line),var(--shadow-btn)}
+  :where(input[type=range])::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--pop-solid);box-shadow:0 0 0 1px var(--accent-line)}
   .field-err{color:var(--bad);font-size:12.5px;margin-top:6px;min-height:0}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
@@ -895,7 +952,8 @@
     .rbtn{width:40px;height:40px}
     .mebtn{width:42px;height:42px}
     .top .crumb{display:none}
-    .content{padding:6px 14px 40px}
+    :root{--cb:40px}
+    .content{padding:6px 14px var(--cb)}
     .qc{padding:18px 16px;border-radius:16px}
     .qc h1{font-size:19px}
     .qc-form .btn{width:100%}
@@ -950,7 +1008,8 @@
 
   <aside class="side" data-i18n-aria="a11y.tools" aria-label="Tools">
     <div class="brandmark"><div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#apmark"/></svg></div><div class="nm">AdPilot</div></div>
-    <nav class="nav" data-i18n-aria="a11y.mainNav" aria-label="Main">
+    <button type="button" class="railtog" id="railTog" data-act="toggleRail" aria-expanded="false" aria-controls="railNav" aria-label="Expand menu" title="Expand menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <nav class="nav" id="railNav" data-i18n-aria="a11y.mainNav" aria-label="Main">
       <a href="#dashboard" data-view="dashboard" data-order="0" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span data-i18n="nav.dashboard">Dashboard</span></a>
       <a href="#studio" data-view="studio" data-order="1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg><span data-i18n="nav.studio">Create</span></a>
       <a href="#brandkit" data-view="brandkit" data-order="2"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.6"/><circle cx="12" cy="7.5" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 0-4"/></svg><span data-i18n="nav.brandkit">Brand kit</span></a>
@@ -966,6 +1025,7 @@
   </aside>
   <div class="menu" id="brandMenu" role="menu" data-i18n-aria="brand.switch" aria-label="Switch brand"></div>
   <div class="railtip" id="railTip" aria-hidden="true"></div>
+  <div class="railscrim" id="railScrim" aria-hidden="true"></div>
 
   <!-- ACCOUNT MENU (avatar): who, theme, language, settings, help, report, admin, legal, sign out -->
   <div class="acct" id="acctMenu" role="dialog" aria-modal="false" data-i18n-aria="acct.title" aria-label="Account" hidden>
@@ -976,8 +1036,8 @@
     <div class="acct-sec">
       <span class="mono" id="thQuickLbl" data-i18n="theme.title">Appearance</span>
       <div class="seg2" role="radiogroup" aria-labelledby="thQuickLbl">
-        <label><input type="radio" name="themeQuick" value="dusk" data-change="setTheme"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span data-i18n="theme.dusk">Dusk</span></span></label>
         <label><input type="radio" name="themeQuick" value="day" data-change="setTheme"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg><span data-i18n="theme.day">Daylight</span></span></label>
+        <label><input type="radio" name="themeQuick" value="dusk" data-change="setTheme"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span data-i18n="theme.dusk">Dusk</span></span></label>
       </div>
     </div>
     <div class="langrow"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--muted)"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><label for="uiLang" class="sr-only" data-i18n="lang.label">Language</label><select class="inp" id="uiLang" data-change="setLocale"></select></div>
@@ -1157,8 +1217,8 @@
           <h2 id="themeTitle" data-i18n="theme.title">Appearance</h2>
           <p class="sub" data-i18n="theme.sub">Choose how the studio looks on this device. Your choice is saved in this browser.</p>
           <div class="themepick" role="radiogroup" aria-labelledby="themeTitle">
-            <label class="thopt"><input type="radio" name="theme" value="dusk" data-change="setTheme"><span class="thsw dusk" aria-hidden="true"></span><span class="tht"><b data-i18n="theme.dusk">Dusk</b><span data-i18n="theme.duskSub">Deep blue glass, easy on the eyes. The default.</span></span><span class="thck" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></label>
-            <label class="thopt"><input type="radio" name="theme" value="day" data-change="setTheme"><span class="thsw day" aria-hidden="true"></span><span class="tht"><b data-i18n="theme.day">Daylight</b><span data-i18n="theme.daySub">Light, airy glass for bright rooms.</span></span><span class="thck" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></label>
+            <label class="thopt"><input type="radio" name="theme" value="day" data-change="setTheme"><span class="thsw day" aria-hidden="true"></span><span class="tht"><b data-i18n="theme.day">Daylight</b><span data-i18n="theme.daySub">Light, airy glass for bright rooms. The default.</span></span><span class="thck" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></label>
+            <label class="thopt"><input type="radio" name="theme" value="dusk" data-change="setTheme"><span class="thsw dusk" aria-hidden="true"></span><span class="tht"><b data-i18n="theme.dusk">Dusk</b><span data-i18n="theme.duskSub">Deep blue glass, easy on the eyes.</span></span><span class="thck" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></label>
           </div>
         </div>
         <div class="panel owner-only" id="teamPanel" data-perm="members.manage">
@@ -1401,7 +1461,7 @@ const UI_LANGS=[['en','English'],['ro','Română'],['el','Ελληνικά'],['f
 const I18N={
 en:{
 'a11y.skip':'Skip to content','a11y.mainNav':'Main','a11y.moreNav':'More pages',
-'a11y.tools':'Tools','a11y.primaryNav':'Sections','acct.title':'Account','acct.menu':'{name}, account menu','acct.help':'Help','acct.addBrand':'Add brand','acct.credits':'credits','acct.creditsLeft':'{n} of {total} credits left','acct.bell':'Approvals and notices','acct.bellN.one':'Approvals and notices: {n} item needs you','acct.bellN.other':'Approvals and notices: {n} items need you','theme.title':'Appearance','theme.sub':'Choose how the studio looks on this device. Your choice is saved in this browser.','theme.dusk':'Dusk','theme.duskSub':'Deep blue glass, easy on the eyes. The default.','theme.day':'Daylight','theme.daySub':'Light, airy glass for bright rooms.',
+'a11y.tools':'Tools','rail.expand':'Expand menu','rail.collapse':'Collapse menu','a11y.primaryNav':'Sections','acct.title':'Account','acct.menu':'{name}, account menu','acct.help':'Help','acct.addBrand':'Add brand','acct.credits':'credits','acct.creditsLeft':'{n} of {total} credits left','acct.bell':'Approvals and notices','acct.bellN.one':'Approvals and notices: {n} item needs you','acct.bellN.other':'Approvals and notices: {n} items need you','theme.title':'Appearance','theme.sub':'Choose how the studio looks on this device. Your choice is saved in this browser.','theme.dusk':'Dusk','theme.duskSub':'Deep blue glass, easy on the eyes.','theme.day':'Daylight','theme.daySub':'Light, airy glass for bright rooms. The default.',
 'nav.dashboard':'Dashboard','nav.studio':'Create','nav.brandkit':'Brand kit','nav.settings':'Settings','nav.admin':'Admin console',
 'brand.loading':'Loading…','brand.switch':'Switch brand','brand.none':'No brands yet','brand.noneYet':'No brand yet',
 'brand.count.one':'{n} brand · switch','brand.count.other':'{n} brands · switch','brand.langs.one':'{n} language','brand.langs.other':'{n} languages',
@@ -1620,7 +1680,7 @@ en:{
 },
 ro:{
 'a11y.skip':'Sari la conținut','a11y.mainNav':'Principal','a11y.moreNav':'Alte pagini',
-'a11y.tools':'Instrumente','a11y.primaryNav':'Secțiuni','acct.title':'Cont','acct.menu':'{name}, meniul contului','acct.help':'Ajutor','acct.addBrand':'Adaugă brand','acct.credits':'credite','acct.creditsLeft':'{n} din {total} credite rămase','acct.bell':'Aprobări și notificări','acct.bellN.one':'Aprobări și notificări: {n} element te așteaptă','acct.bellN.few':'Aprobări și notificări: {n} elemente te așteaptă','acct.bellN.other':'Aprobări și notificări: {n} de elemente te așteaptă','theme.title':'Aspect','theme.sub':'Alege cum arată studioul pe acest dispozitiv. Alegerea se salvează în acest browser.','theme.dusk':'Amurg','theme.duskSub':'Sticlă albastru-închis, odihnitoare pentru ochi. Implicit.','theme.day':'Lumină de zi','theme.daySub':'Sticlă luminoasă, aerisită, pentru camere luminoase.',
+'a11y.tools':'Instrumente','rail.expand':'Extinde meniul','rail.collapse':'Restrânge meniul','a11y.primaryNav':'Secțiuni','acct.title':'Cont','acct.menu':'{name}, meniul contului','acct.help':'Ajutor','acct.addBrand':'Adaugă brand','acct.credits':'credite','acct.creditsLeft':'{n} din {total} credite rămase','acct.bell':'Aprobări și notificări','acct.bellN.one':'Aprobări și notificări: {n} element te așteaptă','acct.bellN.few':'Aprobări și notificări: {n} elemente te așteaptă','acct.bellN.other':'Aprobări și notificări: {n} de elemente te așteaptă','theme.title':'Aspect','theme.sub':'Alege cum arată studioul pe acest dispozitiv. Alegerea se salvează în acest browser.','theme.dusk':'Amurg','theme.duskSub':'Sticlă albastru-închis, odihnitoare pentru ochi.','theme.day':'Lumină de zi','theme.daySub':'Sticlă luminoasă, aerisită, pentru camere luminoase. Implicit.',
 'nav.dashboard':'Panou','nav.studio':'Creează','nav.brandkit':'Kit de brand','nav.settings':'Setări','nav.admin':'Consola de administrare',
 'brand.loading':'Se încarcă…','brand.switch':'Schimbă brandul','brand.none':'Niciun brand încă','brand.noneYet':'Niciun brand încă',
 'brand.count.one':'{n} brand · schimbă','brand.count.few':'{n} branduri · schimbă','brand.count.other':'{n} de branduri · schimbă',
@@ -1843,7 +1903,7 @@ ro:{
 },
 el:{
 'a11y.skip':'Μετάβαση στο περιεχόμενο','a11y.mainNav':'Κύριο μενού','a11y.moreNav':'Περισσότερες σελίδες',
-'a11y.tools':'Εργαλεία','a11y.primaryNav':'Ενότητες','acct.title':'Λογαριασμός','acct.menu':'{name}, μενού λογαριασμού','acct.help':'Βοήθεια','acct.addBrand':'Προσθήκη μάρκας','acct.credits':'μονάδες','acct.creditsLeft':'Απομένουν {n} από {total} μονάδες','acct.bell':'Εγκρίσεις και ειδοποιήσεις','acct.bellN.one':'Εγκρίσεις και ειδοποιήσεις: {n} στοιχείο σας περιμένει','acct.bellN.other':'Εγκρίσεις και ειδοποιήσεις: {n} στοιχεία σας περιμένουν','theme.title':'Εμφάνιση','theme.sub':'Επιλέξτε πώς φαίνεται το στούντιο σε αυτή τη συσκευή. Η επιλογή αποθηκεύεται σε αυτό το πρόγραμμα περιήγησης.','theme.dusk':'Σούρουπο','theme.duskSub':'Βαθύ μπλε γυαλί, ξεκούραστο για τα μάτια. Η προεπιλογή.','theme.day':'Φως ημέρας','theme.daySub':'Φωτεινό, ανάλαφρο γυαλί για φωτεινούς χώρους.',
+'a11y.tools':'Εργαλεία','rail.expand':'Ανάπτυξη μενού','rail.collapse':'Σύμπτυξη μενού','a11y.primaryNav':'Ενότητες','acct.title':'Λογαριασμός','acct.menu':'{name}, μενού λογαριασμού','acct.help':'Βοήθεια','acct.addBrand':'Προσθήκη μάρκας','acct.credits':'μονάδες','acct.creditsLeft':'Απομένουν {n} από {total} μονάδες','acct.bell':'Εγκρίσεις και ειδοποιήσεις','acct.bellN.one':'Εγκρίσεις και ειδοποιήσεις: {n} στοιχείο σας περιμένει','acct.bellN.other':'Εγκρίσεις και ειδοποιήσεις: {n} στοιχεία σας περιμένουν','theme.title':'Εμφάνιση','theme.sub':'Επιλέξτε πώς φαίνεται το στούντιο σε αυτή τη συσκευή. Η επιλογή αποθηκεύεται σε αυτό το πρόγραμμα περιήγησης.','theme.dusk':'Σούρουπο','theme.duskSub':'Βαθύ μπλε γυαλί, ξεκούραστο για τα μάτια.','theme.day':'Φως ημέρας','theme.daySub':'Φωτεινό, ανάλαφρο γυαλί για φωτεινούς χώρους. Η προεπιλογή.',
 'nav.dashboard':'Πίνακας','nav.studio':'Δημιουργία','nav.brandkit':'Ταυτότητα μάρκας','nav.settings':'Ρυθμίσεις','nav.admin':'Κονσόλα διαχείρισης',
 'brand.loading':'Φόρτωση…','brand.switch':'Αλλαγή μάρκας','brand.none':'Καμία μάρκα ακόμη','brand.noneYet':'Καμία μάρκα ακόμη',
 'brand.count.one':'{n} μάρκα · αλλαγή','brand.count.other':'{n} μάρκες · αλλαγή','brand.langs.one':'{n} γλώσσα','brand.langs.other':'{n} γλώσσες',
@@ -2062,7 +2122,7 @@ el:{
 },
 fr:{
 'a11y.skip':'Aller au contenu','a11y.mainNav':'Navigation principale','a11y.moreNav':'Autres pages',
-'a11y.tools':'Outils','a11y.primaryNav':'Rubriques','acct.title':'Compte','acct.menu':'{name}, menu du compte','acct.help':'Aide','acct.addBrand':'Ajouter une marque','acct.credits':'crédits','acct.creditsLeft':'{n} crédits restants sur {total}','acct.bell':'Validations et alertes','acct.bellN.one':'Validations et alertes : {n} élément vous attend','acct.bellN.other':'Validations et alertes : {n} éléments vous attendent','theme.title':'Apparence','theme.sub':'Choisissez l’apparence du studio sur cet appareil. Votre choix est enregistré dans ce navigateur.','theme.dusk':'Crépuscule','theme.duskSub':'Verre bleu profond, reposant pour les yeux. Par défaut.','theme.day':'Plein jour','theme.daySub':'Verre clair et lumineux pour les pièces claires.',
+'a11y.tools':'Outils','rail.expand':'Déplier le menu','rail.collapse':'Replier le menu','a11y.primaryNav':'Rubriques','acct.title':'Compte','acct.menu':'{name}, menu du compte','acct.help':'Aide','acct.addBrand':'Ajouter une marque','acct.credits':'crédits','acct.creditsLeft':'{n} crédits restants sur {total}','acct.bell':'Validations et alertes','acct.bellN.one':'Validations et alertes : {n} élément vous attend','acct.bellN.other':'Validations et alertes : {n} éléments vous attendent','theme.title':'Apparence','theme.sub':'Choisissez l’apparence du studio sur cet appareil. Votre choix est enregistré dans ce navigateur.','theme.dusk':'Crépuscule','theme.duskSub':'Verre bleu profond, reposant pour les yeux.','theme.day':'Plein jour','theme.daySub':'Verre clair et lumineux pour les pièces claires. Par défaut.',
 'nav.dashboard':'Tableau de bord','nav.studio':'Créer','nav.brandkit':'Kit de marque','nav.settings':'Paramètres','nav.admin':'Console d’administration',
 'brand.loading':'Chargement…','brand.switch':'Changer de marque','brand.none':'Aucune marque pour l’instant','brand.noneYet':'Aucune marque pour l’instant',
 'brand.count.one':'{n} marque · changer','brand.count.other':'{n} marques · changer','brand.langs.one':'{n} langue','brand.langs.other':'{n} langues',
@@ -2281,7 +2341,7 @@ fr:{
 },
 de:{
 'a11y.skip':'Zum Inhalt springen','a11y.mainNav':'Hauptnavigation','a11y.moreNav':'Weitere Seiten',
-'a11y.tools':'Werkzeuge','a11y.primaryNav':'Bereiche','acct.title':'Konto','acct.menu':'{name}, Kontomenü','acct.help':'Hilfe','acct.addBrand':'Marke hinzufügen','acct.credits':'Credits','acct.creditsLeft':'{n} von {total} Credits übrig','acct.bell':'Freigaben und Hinweise','acct.bellN.one':'Freigaben und Hinweise: {n} Eintrag wartet auf Sie','acct.bellN.other':'Freigaben und Hinweise: {n} Einträge warten auf Sie','theme.title':'Darstellung','theme.sub':'Wählen Sie, wie das Studio auf diesem Gerät aussieht. Ihre Wahl wird in diesem Browser gespeichert.','theme.dusk':'Dämmerung','theme.duskSub':'Tiefblaues Glas, angenehm für die Augen. Standard.','theme.day':'Tageslicht','theme.daySub':'Helles, luftiges Glas für helle Räume.',
+'a11y.tools':'Werkzeuge','rail.expand':'Menü ausklappen','rail.collapse':'Menü einklappen','a11y.primaryNav':'Bereiche','acct.title':'Konto','acct.menu':'{name}, Kontomenü','acct.help':'Hilfe','acct.addBrand':'Marke hinzufügen','acct.credits':'Credits','acct.creditsLeft':'{n} von {total} Credits übrig','acct.bell':'Freigaben und Hinweise','acct.bellN.one':'Freigaben und Hinweise: {n} Eintrag wartet auf Sie','acct.bellN.other':'Freigaben und Hinweise: {n} Einträge warten auf Sie','theme.title':'Darstellung','theme.sub':'Wählen Sie, wie das Studio auf diesem Gerät aussieht. Ihre Wahl wird in diesem Browser gespeichert.','theme.dusk':'Dämmerung','theme.duskSub':'Tiefblaues Glas, angenehm für die Augen.','theme.day':'Tageslicht','theme.daySub':'Helles, luftiges Glas für helle Räume. Standard.',
 'nav.dashboard':'Übersicht','nav.studio':'Erstellen','nav.brandkit':'Markenkit','nav.settings':'Einstellungen','nav.admin':'Admin-Konsole',
 'brand.loading':'Wird geladen…','brand.switch':'Marke wechseln','brand.none':'Noch keine Marken','brand.noneYet':'Noch keine Marken',
 'brand.count.one':'{n} Marke · wechseln','brand.count.other':'{n} Marken · wechseln','brand.langs.one':'{n} Sprache','brand.langs.other':'{n} Sprachen',
@@ -2534,7 +2594,7 @@ function applyI18n(root){
   r.querySelectorAll('[data-i18n-aria]').forEach(el=>{ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
   r.querySelectorAll('[data-i18n-title]').forEach(el=>{ el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });
   r.querySelectorAll('a[data-legal]').forEach(el=>{ el.setAttribute('href', legalHref(el.getAttribute('data-legal'))); });
-  if(!root) document.documentElement.setAttribute('lang', LOCALE);
+  if(!root){ document.documentElement.setAttribute('lang', LOCALE); syncRail(); }
 }
 // The public legal pages in the studio language (the site's ?lang= scheme, public_site.py).
 const LEGAL_PATHS={terms:'/terms',privacy:'/privacy',legal:'/legal'};
@@ -2749,6 +2809,27 @@ function confirmDlg(msg,okLabel,danger){
 }
 ACT.confirmYes=()=>{ const r=CONFIRM.resolve; CONFIRM.resolve=null; closeDialog('confirmModal'); if(r) r(true); };
 
+// ---- data the server embeds in /app (adpilot/api/studio_page.py) ----------------
+// #apAssets: {"/static/x.css": "<content hash>"} for the stylesheets extensions inject;
+// cssHref() turns a path into its versioned URL (immutable-cached, never stale after a
+// deploy). #apBoot: what /auth/me and /brands return for this session, so a signed-in
+// load skips those round trips; read once, and anything missing or malformed means the
+// studio fetches it as before.
+function _jsonBlock(id){ try{ const el=document.getElementById(id); if(!el) return null; const v=JSON.parse(el.textContent||'null'); el.remove(); return v; }catch(_){ return null; } }
+const ASSETS=(()=>{ const m=_jsonBlock('apAssets'); return m&&typeof m==='object'&&!Array.isArray(m)?m:{}; })();
+function cssHref(path){
+  const p=String(path==null?'':path), v=ASSETS[p];
+  return (p.indexOf('/static/')===0&&typeof v==='string'&&/^[0-9a-f]{16}$/.test(v))?p+'?v='+v:p;
+}
+const BOOT=(()=>{ const b=_jsonBlock('apBoot'); return b&&typeof b==='object'&&!Array.isArray(b)?b:{}; })();
+function bootTake(k){
+  if(!(k in BOOT)) return undefined;
+  const v=BOOT[k]; delete BOOT[k];
+  if(k==='me') return v&&typeof v==='object'&&!Array.isArray(v)&&(v.id||v.email)?v:undefined;
+  if(k==='brands') return Array.isArray(v)?v.filter(b=>b&&typeof b==='object'&&typeof b.slug==='string'&&b.slug):undefined;
+  return v;
+}
+
 // ---- extension API (window.AdPilot) -----------------------------------------
 // Stable surface for studio extensions served from /app/extensions.js (files in
 // adpilot/api/static/ext/*.js, loaded in name order after this script). Documented in
@@ -2804,11 +2885,13 @@ document.addEventListener('click',ev=>{
 window.AdPilot=Object.freeze({
   version:1,
   esc:esc, t:t,
+  // the versioned URL of a stylesheet under /static (append to <link href>)
+  cssHref:cssHref,
   // an api() error's message in the current language (rebuilt from its code when it has one)
   errMsg:e=>errMsg(e)||'', toast:(m,bad)=>toast((typeof m==='function'||(m&&typeof m==='object'))?m:String(m==null?'':m),!!bad,true), safeUrl:safeUrl,
   // true while a generation (or a single-card retry) is still running: "all variants" waits
   generating:()=>genBusy(),
-  // the UI theme: 'dusk' (default) or 'day'; listen with AdPilot.on('theme:changed', fn)
+  // the UI theme: 'day' (default) or 'dusk'; listen with AdPilot.on('theme:changed', fn)
   theme:()=>normTheme(document.documentElement.getAttribute('data-theme')),
   // fetch JSON with the session cookie; throws Error(detail) and toasts it unless opts.quiet
   api:async function(path,opts){
@@ -2922,6 +3005,7 @@ function switchView(v){
   if(CORE_VIEWS.indexOf(v)<0&&!(v.indexOf('ext-')===0&&_EXT.views[v.slice(4)])) v='dashboard';
   document.querySelectorAll('.nav a').forEach(a=>{ const on=a.dataset.view===v; a.classList.toggle('on',on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   layoutNav();
+  closeRailOverlay(false);
   CORE_VIEWS.concat(Object.keys(_EXT.views).map(id=>'ext-'+id)).forEach(name=>{const el=$('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
   try{ if(location.hash!=='#'+v) history.replaceState(null,'','#'+v); }catch(_){}
   setCrumb(v);
@@ -2944,11 +3028,11 @@ function setCrumb(v){
 // ---- AdPilot Glass shell: theme, primary tabs, rail groups, account menu, credits, bell ----
 // The .nav stays the single source of truth (switchView / layoutNav / registerView keep
 // working unchanged); renderShell() derives the top tab bar (primary views) and the rail
-// groups from it after every layoutNav(). Theme: <html data-theme="dusk|day">, saved in
-// localStorage "adpilot.theme" (missing or invalid => dusk), applied before first paint by
+// groups from it after every layoutNav(). Theme: <html data-theme="day|dusk">, saved in
+// localStorage "adpilot.theme" (missing or invalid => day, Daylight), applied before first paint by
 // the head script, changed from Settings > Appearance or the account menu.
-const THEME_KEY='adpilot.theme', THEMES=['dusk','day'];
-function normTheme(v){ return THEMES.indexOf(v)>=0?v:'dusk'; }
+const THEME_KEY='adpilot.theme', THEMES=['day','dusk'];
+function normTheme(v){ return THEMES.indexOf(v)>=0?v:'day'; }
 function getTheme(){ let v=null; try{ v=localStorage.getItem(THEME_KEY); }catch(_){} return normTheme(v); }
 function syncThemeControls(){
   const v=normTheme(document.documentElement.getAttribute('data-theme'));
@@ -2962,6 +3046,48 @@ function setTheme(v){
   _extEmit('theme:changed',v);
 }
 CHG.setTheme=el=>setTheme(el.value);
+// Expandable rail (desktop > 1100px, see the CSS above .railtog): <html data-rail="open">
+// shows the labelled panel. From 1280px it pushes the content frame and the choice is saved
+// in localStorage "adpilot.rail" ("open" / "closed"; missing => closed), re-applied before
+// first paint by the head script. From 1101 to 1279px it is an overlay with a scrim: it opens
+// for the moment only (not saved) and closes on Esc, an outside click or navigation.
+const RAIL_KEY='adpilot.rail';
+function railMq(q){ try{ return !!(window.matchMedia&&window.matchMedia(q).matches); }catch(_){ return false; } }
+function railWide(){ return railMq('(min-width:1280px)'); }
+function railDesk(){ return railMq('(min-width:1101px)'); }
+function railOpen(){ return document.documentElement.getAttribute('data-rail')==='open'; }
+function railOverlay(){ return railOpen()&&railDesk()&&!railWide(); }
+function railSaved(){ let v=null; try{ v=localStorage.getItem(RAIL_KEY); }catch(_){} return v==='open'; }
+function setRail(open,save){
+  const d=document.documentElement;
+  if(open) d.setAttribute('data-rail','open'); else d.removeAttribute('data-rail');
+  if(save){ try{ localStorage.setItem(RAIL_KEY,open?'open':'closed'); }catch(_){} }
+  hideRailTip(); syncRail();
+}
+function syncRail(){
+  const b=document.getElementById('railTog'); if(!b) return;   // also runs from applyI18n, before $ exists
+  const open=railOpen(), lbl=t(open?'rail.collapse':'rail.expand');
+  b.setAttribute('aria-expanded',open?'true':'false'); b.setAttribute('aria-label',lbl); b.setAttribute('title',lbl);
+}
+ACT.toggleRail=()=>setRail(!railOpen(),railWide());
+function closeRailOverlay(refocus){
+  if(!railOverlay()) return false;
+  setRail(false,false);
+  if(refocus){ const b=$('railTog'); if(b) b.focus(); }
+  return true;
+}
+(function(){
+  document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&closeRailOverlay(true)) ev.stopPropagation(); },true);
+  document.addEventListener('pointerdown',ev=>{ if(railOverlay()&&!(ev.target.closest&&ev.target.closest('.side'))) closeRailOverlay(false); },true);
+  // the saved choice follows the window: a pushed panel never turns into an overlay on a
+  // narrower window, and it comes back once there is room again
+  window.addEventListener('resize',()=>{
+    if(!railDesk()){ if(railOpen()) setRail(false,false); return; }
+    if(railWide()){ if(railSaved()&&!railOpen()) setRail(true,false); }
+    else if(railOpen()&&railSaved()) setRail(false,false);
+  });
+  syncRail();
+})();
 // Primary views live in the top tab bar (in this order) when registered; every other view
 // (core or extension, current and future) is an icon in the floating rail, grouped by its
 // order range: make (< 50), grow (50-79), account (80+).
@@ -3023,6 +3149,7 @@ function positionTabPill(){
   if(nav&&tip){
     const show=a=>{
       if(!a||(window.matchMedia&&window.matchMedia('(max-width:900px)').matches)) return;
+      if(railOpen()&&railDesk()) return;              // the expanded panel shows every label
       const sp=a.querySelector('span'); tip.textContent=sp?sp.textContent:'';
       const r=a.getBoundingClientRect(), side=window.matchMedia&&window.matchMedia('(min-width:1101px)').matches;
       const w=tip.offsetWidth, h=tip.offsetHeight;
@@ -3090,9 +3217,11 @@ let _bell=null, _bellAt=0;
 async function refreshBell(){
   if(!currentUser||Date.now()-_bellAt<5000) return;
   _bellAt=Date.now();
-  const since=new Date(Date.now()-14*864e5).toISOString();
-  const count=s=>api('/publish/posts?status='+s+(s==='failed'?'&start='+encodeURIComponent(since):'')).then(r=>((r&&r.posts)||[]).length,()=>0);
-  try{ const n=await Promise.all(['awaiting_approval','failed','needs_reconnect'].map(count)); _bell=n[0]+n[1]+n[2]; }catch(_){ _bell=null; }
+  // one call: GET /publish/attention counts posts awaiting approval, failed in the last
+  // 14 days and needing a reconnect (it used to be three /publish/posts queries)
+  try{ const r=await api('/publish/attention','GET',undefined,{quiet:true})||{};
+    _bell=['awaiting_approval','failed','needs_reconnect'].reduce((n,k)=>n+(Math.max(0,parseInt(r[k],10))||0),0); }
+  catch(_){ _bell=null; }
   renderBell();
 }
 function renderBell(){
@@ -3103,14 +3232,18 @@ function renderBell(){
 }
 
 // ---- brands -----------------------------------------------------------------------------
-async function loadBrands(sel){
-  try{ brands=await api('/brands'); }catch(e){ brands=[]; }
+// opts.list: the brand list when the caller already has it (boot data); opts.early: show
+// the list entry as the current brand right away, while its detail loads.
+async function loadBrands(sel,opts){
+  opts=opts||{};
+  if(Array.isArray(opts.list)) brands=opts.list;
+  else{ try{ brands=await api('/brands'); }catch(e){ brands=[]; } }
   if(!Array.isArray(brands)) brands=[];
   renderBrandMenu();
   if(brands.length){
     let want=sel||(current&&current.slug)||''; if(!want){ try{ want=localStorage.getItem('adpilot_brand')||''; }catch(_){} }
     const idx=want?brands.findIndex(b=>b.slug===want):0;
-    await pickBrand(idx<0?0:idx,{quiet:true});
+    await pickBrand(idx<0?0:idx,{quiet:true,early:!!opts.early});
   } else { current=null; renderBrandHeader(); renderStudioState(); }
 }
 function renderBrandMenu(){
@@ -3147,6 +3280,7 @@ async function pickBrand(i,opts){
   const b=brands[i]; if(!b) return;
   const changed=!current||current.slug!==b.slug;
   try{ localStorage.setItem('adpilot_brand',b.slug); }catch(_){}
+  if(opts&&opts.early&&!current) current=b;   // first load: the list entry until the detail arrives
   try{ current=await api('/brands/'+encodeURIComponent(b.slug)); }catch(e){ current=b; }
   if(changed){ category="Brand"; clearResults(); }
   renderBrandMenu();
@@ -4305,6 +4439,10 @@ async function loadDashboard(){
   const lo=Math.min(m0,now-14*864e5), hi=Math.max(m1,now+92*864e5);
   DASH.months={};
   ['acct','sum','hist','posts','appr'].forEach(k=>{ DASH.st[k]='pend'; });
+  // the first-run checklist's "social account" step, fetched with the other cards (not
+  // after /history); skipped once the checklist was dismissed or completed
+  DASH.hasCamp=undefined;
+  DASH.conn=obDismissed()?Promise.resolve(false):api('/publish/connections','GET',undefined,{quiet:true}).then(anyConnected,()=>false);
   dashClosePop(false);
   dashRenderAll();
   refreshBell();
@@ -4324,8 +4462,14 @@ async function loadDashboard(){
     take('appr','/approvals',v=>(v&&Array.isArray(v.approvals))?v.approvals:[])
   ];
   await jobs[2];
-  if(seq===DASH.seq) renderOnboarding((DASH.hist||[]).length>0);
+  if(seq===DASH.seq){ DASH.hasCamp=(DASH.hist||[]).length>0; renderOnboarding(DASH.hasCamp); }
   await Promise.all(jobs);
+}
+// The selected brand's detail arrived after the dashboard's first render (it loads in
+// parallel on start-up): redraw the cards that show it.
+function dashBrandLoaded(){
+  dashRenderAll();
+  if(DASH.hasCamp!==undefined) renderOnboarding(DASH.hasCamp);
 }
 // The plan's display name (GET /account plan_name, from entitlements), never the raw id;
 // Free is translated, paid plan names are product names.
@@ -4341,11 +4485,12 @@ function planLabel(acct){
 function anyConnected(r){ return ((r&&r.connections)||[]).some(c=>c&&c.connected); }
 // First-run checklist: brand -> first campaign -> social account -> brand kit, shown as
 // the onboarding strip of pill steps (the first open step is highlighted); hidden when done.
+function obDismissed(){ try{ return localStorage.getItem('adpilot_ob_done')==='1'; }catch(_){ return false; } }
 async function renderOnboarding(hasCampaign){
   const box=$('onboard'), list=$('obList');
-  let dismissed=false; try{ dismissed=localStorage.getItem('adpilot_ob_done')==='1'; }catch(_){}
+  const dismissed=obDismissed();
   let connected=false;
-  try{ connected=anyConnected(await api('/publish/connections')); }catch(_){}
+  try{ connected=!!(await (DASH.conn||Promise.resolve(false))); }catch(_){}
   const kitDone=!!(current&&(current.colors||[]).length&&current.logo_url);
   const steps=[
     {k:'brand',done:brands.length>0,act:'newCampaign'},
@@ -5453,7 +5598,15 @@ function initI18n(){
 CHG.setLocale=(el)=>setLocale(el.value);
 async function boot(){
   initI18n();
-  try{ currentUser=await api('/auth/me'); }catch(e){ currentUser=null; }
+  const me=bootTake('me');
+  if(me){
+    // signed in (boot data): let /app/extensions.js, the next script, register its views
+    // before the first view renders, as it always did while /auth/me was in flight
+    if(document.readyState==='loading') await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
+    currentUser=me;
+  } else {
+    try{ currentUser=await api('/auth/me'); }catch(e){ currentUser=null; }
+  }
   if(currentUser){ await onAuthed(); } else { await showAuth(); }
   // result of a Facebook OAuth round-trip (/connections/facebook/callback → /app?fb=…)
   const fbp=new URLSearchParams(location.search).get('fb');
@@ -5467,9 +5620,20 @@ async function boot(){
 async function onAuthed(){
   $('authWrap').classList.remove('on');
   applyRole(); applyPermissions(); renderUserMenu();
-  await loadBrands();
+  let list=bootTake('brands');
+  if(!list){ try{ list=await api('/brands'); }catch(e){ list=[]; } }
   const h=(location.hash||'').slice(1);
-  switchView(h&&(CORE_VIEWS.indexOf(h)>=0||h.indexOf('ext-')===0)?h:(brands.length?'dashboard':'studio'));
+  const view=h&&(CORE_VIEWS.indexOf(h)>=0||h.indexOf('ext-')===0)?h:(Array.isArray(list)&&list.length?'dashboard':'studio');
+  if(view==='dashboard'){
+    // the dashboard's own calls go out together with the selected brand's detail
+    const picked=loadBrands(undefined,{list,early:true});
+    switchView(view);
+    await picked;
+    if(activeView()==='dashboard') dashBrandLoaded();
+  } else {
+    await loadBrands(undefined,{list});
+    switchView(view);
+  }
   syncThemeControls();
   if(activeView()!=='dashboard'){ refreshTopCredits(); refreshBell(); }
   if(!brands.length) setTimeout(()=>{ const i=$('qcUrl'); if(i) i.focus(); },100);

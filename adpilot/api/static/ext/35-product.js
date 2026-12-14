@@ -114,7 +114,7 @@
   }
   if (!document.getElementById('px-css')) {
     var css = document.createElement('link');
-    css.id = 'px-css'; css.rel = 'stylesheet'; css.href = '/static/product-studio.css';
+    css.id = 'px-css'; css.rel = 'stylesheet'; css.href = typeof AP.cssHref === 'function' ? AP.cssHref('/static/product-studio.css') : '/static/product-studio.css';  // versioned URL
     document.head.appendChild(css);
   }
 

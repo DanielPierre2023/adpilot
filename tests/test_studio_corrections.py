@@ -62,7 +62,8 @@ def test_first_run_checklist_counts_any_connected_network():
 console.log(JSON.stringify([anyConnected({connections:[{platform:'pinterest',connected:true}]}),
   anyConnected({connections:[{platform:'reddit',connected:false}]}), anyConnected({}), anyConnected(null)]));"""
     assert _node(js) == [True, False, False, False]
-    assert "connected=anyConnected(await api('/publish/connections'))" in _script()
+    # fetched with the other dashboard cards (in parallel), read by the checklist
+    assert "api('/publish/connections','GET',undefined,{quiet:true}).then(anyConnected" in _script()
 
 
 def test_each_network_appears_once_in_settings():

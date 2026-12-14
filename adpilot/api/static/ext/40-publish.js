@@ -475,6 +475,7 @@
     '.appub-count.bad{color:var(--bad)}' +
     '.appub-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
     '.appub-row select,.appub-row input[type=datetime-local]{border:1px solid var(--field-b);border-radius:12px;padding:8px 10px;font:inherit;font-size:13.5px;background-color:var(--field);color:var(--ink);max-width:100%;min-height:40px}' +
+    '.appub-row select{padding-right:30px}' +
     '.appub-seg{display:inline-flex;border:1px solid var(--field-b);border-radius:999px;overflow:hidden;background:var(--field)}' +
     '.appub-seg button{border:0;background:transparent;padding:8px 14px;min-height:38px;font:inherit;font-size:13px;cursor:pointer;color:var(--muted)}' +
     '.appub-seg button.on{background:var(--accent);color:#fff}' +
@@ -507,6 +508,7 @@
     '.appub-cal-tb .btn.sm{min-height:40px;min-width:40px;padding:0 14px;border-radius:999px;font-size:13px;justify-content:center}' +
     '.appub-cal-tb .btn.sm.nav{flex:0 0 40px;width:40px;padding:0;font-size:17px;line-height:1}' +
     '.appub-cal-tb select{border:1px solid var(--field-b);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;background-color:var(--field);color:var(--ink);min-height:40px}' +
+    '.appub-cal-tb select{padding-right:32px}' +
     '.appub-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:var(--panel);border-radius:var(--r-card);overflow:hidden;box-shadow:var(--shadow);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}' +
     '.appub-dow{font-family:var(--fm);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--inner)}' +
     '.appub-day{min-height:110px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:0;background:var(--tile)}' +
