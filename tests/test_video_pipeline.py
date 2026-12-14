@@ -1105,7 +1105,7 @@ def test_an_unexpected_render_error_never_reaches_the_person(env, monkeypatch, c
 
     monkeypatch.setattr(pl, "_assemble_and_store", boom)
     out = _create(env)
-    assert e.available(aid) == before - 25
+    assert e.available(aid) == before - out["credits_reserved"]      # a draft render, at the current weight
     with caplog.at_level(logging.WARNING, logger="adpilot.video.pipeline"):
         _drain(env, max_ticks=80)
     job = _job(env, out["job_id"])
