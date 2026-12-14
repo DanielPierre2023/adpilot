@@ -104,20 +104,24 @@ PLAN_ALIASES = {"trial": "free", "starter": "creator", "growth": "business", "pr
                 "scale": "agency_pro"}
 
 # credit weights per unit. Video weights are per 15 seconds (longer = more blocks).
-# Every weight is at least twice the house cost of the item (strategy, Dec 2026: the
-# floor is the Agency Pro annual plan fully used, 0.107 EUR per credit).
+# Rule (owner, Dec 2026): every weight is at least TWICE the worst-case house cost of
+# the item — the dearest provider the house chain can fall back to for that quality —
+# at the cheapest price a credit sells for (Agency Pro annual fully used, 399/3500 =
+# 0.114 EUR per credit). tests/test_margins.py enforces it from the real cost tables;
+# PRICING_MARGINS.md has the numbers. Margin review (Dec 2026) raised image
+# standard 1->3 and premium 3->4, video draft 25->30 and standard 55->59, mascot 4->11.
 CREDIT_WEIGHTS: dict[str, dict[str, int]] = {
     # "cartoon": a still restyled in the brand's cartoon style; "remix": a static ad
     # remade from a reference ad (new copy, the brand's product and colours)
-    "image": {"standard": 1, "premium": 3, "4k": 5, "cartoon": 2, "remix": 3},
+    "image": {"standard": 3, "premium": 4, "4k": 5, "cartoon": 2, "remix": 3},
     # "motion": the labelled template "motion graphic" (stills + text, no AI footage).
     # "clone" / "clone_hd": a video ad remade in the format of a reference (720p / 1080p);
     # "restyle" / "restyle_hd": the customer's own ad re-shot in a new look (720p / 1080p).
     # A presenter spot is "standard"; the premium presenter tier is "premium".
-    "video": {"motion": 2, "draft": 25, "standard": 55, "premium": 130, "4k": 200,
+    "video": {"motion": 2, "draft": 30, "standard": 59, "premium": 130, "4k": 200,
               "clone": 55, "clone_hd": 80, "restyle": 65, "restyle_hd": 130},
-    # one-time casting: a brand mascot sheet / a generated presenter (portraits + voice)
-    "cast": {"mascot": 4, "presenter": 12},
+    # one-time casting: a brand mascot sheet (portrait + poses) / a generated presenter (portraits)
+    "cast": {"mascot": 11, "presenter": 12},
     "copy": {"standard": 0},
 }
 VIDEO_BLOCK_SECONDS = 15
@@ -162,6 +166,16 @@ PERIOD_RID = "period"
 RES = "reservations"
 LEDGER = "ledger"
 PERIOD_DAYS = 30
+
+# Card trial (Business / Agency, 14 days): while Stripe reports the plan subscription
+# as "trialing" (no invoice paid yet) the INCLUDED allowance is capped regardless of
+# plan, the 4K tiers are closed and overage is off, so a trial that burns everything
+# and cancels on day 13 costs the house at most TRIAL_CAP worth of credits. Purchased
+# packs are untouched. When the first invoice is paid (status "active") the counters
+# are topped up to the plan's full allowance for the current period (lift_trial_cap).
+TRIAL_CAP = {"credits": 150, "publishes": 30}
+TRIAL_CLOSED = {"image": ("4k",), "video": ("4k",)}     # kind -> qualities closed during the trial
+TRIAL_CAP_KEY = "trialCap"                               # on the period record while capped
 
 
 # --------------------------------------------------------------------------- #
@@ -384,6 +398,9 @@ def _ensure(aid: str, *, roll: bool = True) -> dict:
     except Exception as e:
         raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
     _ledger(aid, "init", "credits", inc_rem + pur_rem, note="initialised from subscription")
+    trial = _stripe_trial(aid)
+    if trial:
+        per = _apply_cap(aid, per, ends_at=trial.get("endsAt"), quiet=True)
     return per
 
 
@@ -546,18 +563,24 @@ def snapshot(account_id: Optional[str]) -> dict:
     unl = p["credits"] < 0
     inc_rem, pur_rem = int(c.get("includedRemaining", 0)), int(c.get("purchasedRemaining", 0))
     pub_unl = p["publishes"] < 0
+    cap = trial_cap(per)
     return {
         "account": aid, "plan": pkey, "plan_name": p["name"], "status": sub.get("status"),
         "periodStart": per.get("periodStart"), "periodEnd": per.get("periodEnd"),
+        # the trial cap, so the studio can say what the allowance is until the first payment
+        "trial": ({"capped": True, "credits_cap": int(cap["credits"]), "publishes_cap": int(cap["publishes"]),
+                   "ends_at": cap.get("endsAt")} if cap else {"capped": False}),
         "credits": {
-            "unlimited": unl, "allowance": p["credits"], "one_time": bool(p.get("credits_one_time")),
+            "unlimited": unl, "one_time": bool(p.get("credits_one_time")),
+            "allowance": min(p["credits"], int(cap["credits"])) if cap and not unl else p["credits"],
             "includedRemaining": None if unl else inc_rem,
             "purchasedRemaining": pur_rem,
             "remaining": None if unl else inc_rem + pur_rem,
             "used": int(c.get("used", 0)),
         },
         "publishes": {
-            "unlimited": pub_unl, "allowance": p["publishes"],
+            "unlimited": pub_unl,
+            "allowance": min(p["publishes"], int(cap["publishes"])) if cap and not pub_unl else p["publishes"],
             "includedRemaining": None if pub_unl else int(c.get("publishesIncludedRemaining", 0)),
             "purchasedRemaining": int(c.get("publishesPurchasedRemaining", 0)),
             "remaining": None if pub_unl else int(c.get("publishesIncludedRemaining", 0))
@@ -624,7 +647,10 @@ def reserve(account_id: Optional[str], kind: str, units: int = 1, *, byo: bool =
             raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
         if prev:
             return _res_from(prev, aid)
-    _ensure(aid)
+    cap = trial_cap(_ensure(aid))
+    if cap and quality in TRIAL_CLOSED.get(kind, ()):
+        raise NotEntitled("The 4K tier isn't available during the trial — it opens with your first payment. "
+                          "Choose the standard or premium tier meanwhile.", code="trial_cap")
     unl = (p["byo_gen_cap"] < 0) if byo else (p["credits"] < 0)
     taken: dict = {}
     ov: dict = {}
@@ -636,7 +662,7 @@ def reserve(account_id: Optional[str], kind: str, units: int = 1, *, byo: bool =
             taken = s.draw_down(BAL, BAL_RID, fields, credits, aid)
         except InsufficientBalance as e:
             left = _left(aid, fields, e)
-            if not byo:
+            if not byo and not cap:          # no metered overage on an unpaid card trial
                 got = _reserve_with_overage(aid, fields, credits, left)
                 if got is not None:
                     taken, ov = got
@@ -814,6 +840,16 @@ def available(account_id: Optional[str], *, byo: bool = False) -> Optional[int]:
     if byo:
         return max(0, int(c.get("byoRemaining", 0)))
     return max(0, int(c.get("includedRemaining", 0))) + max(0, int(c.get("purchasedRemaining", 0)))
+
+
+def affordable(account_id: Optional[str], kind: str, *, quality: str = "standard",
+               byo: bool = False) -> Optional[int]:
+    """How many units of ``kind`` the balance still covers (None = unlimited). Callers that
+    size a run from the leftover balance must use this, not ``available`` (credits)."""
+    left = available(account_id, byo=byo)
+    if left is None:
+        return None
+    return left // max(1, credits_for(kind, 1, quality=quality))
 
 
 def uses_byo(account: Optional[dict], provider: str) -> bool:
@@ -1412,6 +1448,9 @@ def start_period(account_id: Optional[str], plan_name: str, period_end, *, perio
     per = s.put_record(BAL, PERIOD_RID, rec, aid)
     _ledger(aid, "grant_plan", "credits", max(0, p["credits"]), ref=ref, actor=actor,
             note=f"period on {pkey}", rid=_idem_rid("g", ref) if ref else None)
+    trial = _stripe_trial(aid)
+    if trial:                   # the $0 trial invoice: the allowance stays capped until the first payment
+        per = _apply_cap(aid, per, ends_at=trial.get("endsAt"), actor=actor)
     rekey_holds(aid)            # the windows may have new dates: queued posts follow them
     return per
 
@@ -1539,11 +1578,101 @@ def switch_plan(account_id: Optional[str], plan_name: str, *, ref: str = "", act
     per = s.get_record(BAL, PERIOD_RID, aid) or {}
     # only the plan changes: the dates, paidThrough and publishWindow (the key the
     # current period's posts are held under) all stay
-    per = s.put_record(BAL, PERIOD_RID, {**{k: v for k, v in per.items() if k not in ("id", "accountId",
-                                                                                       "updatedAt")},
-                                          "plan": new_key}, aid)
+    per = s.put_record(BAL, PERIOD_RID, {**_per_fields(per), "plan": new_key}, aid)
     _ledger(aid, "plan_switch", "credits", deltas.get("includedRemaining", 0), ref=ref, actor=actor,
             note=f"{old_key} -> {new_key} mid-period", rid=rid)
+    if trial_cap(per):          # a switch inside the trial never lifts the cap
+        per = _apply_cap(aid, per, actor=actor)
+    return per
+
+
+# --------------------------------------------------------------------------- #
+# Trial cap (see TRIAL_CAP)
+# --------------------------------------------------------------------------- #
+def _per_fields(per: dict) -> dict:
+    return {k: v for k, v in (per or {}).items() if k not in ("id", "accountId", "updatedAt")}
+
+
+def trial_cap(per: Optional[dict]) -> Optional[dict]:
+    """The cap recorded on a period record while the subscription is on its trial, else None."""
+    cap = (per or {}).get(TRIAL_CAP_KEY)
+    return cap if isinstance(cap, dict) and cap.get("credits") is not None else None
+
+
+def _stripe_trial(aid: str) -> Optional[dict]:
+    """``{"endsAt": iso | None}`` while the account's Stripe plan subscription is trialing
+    (the billing record stripe_billing keeps), else None. The account status alone is
+    not enough: a plan change marks a paid plan "active" even inside the trial."""
+    from .payments.stripe_billing import BILLING, BILLING_RID
+
+    try:
+        rec = _store().get_record(BILLING, BILLING_RID, _norm(aid)) or {}
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    if rec.get("subscriptionStatus") != "trialing":
+        return None
+    return {"endsAt": rec.get("trialEnd")}
+
+
+def _apply_cap(aid: str, per: dict, *, ends_at=None, actor: str = "stripe", quiet: bool = False) -> dict:
+    """Lower the included counters to what the trial cap leaves (never raises one) and
+    record the cap on the period. Safe to repeat. ``quiet``: no ledger line (the init
+    period, which the Stripe event that follows replaces and logs itself)."""
+    s = _store()
+    c = _counters(aid)
+    p = plan(per.get("plan"))
+    prev = trial_cap(per)
+    cut = 0                                   # credits the cap took off the balance (ledger only when > 0)
+    try:
+        if p["credits"] >= 0:
+            room = max(0, int(TRIAL_CAP["credits"]) - int(c.get("used", 0) or 0))
+            cur = int(c.get("includedRemaining", 0) or 0)
+            cut = max(0, cur - room)
+            s.set_counter(BAL, BAL_RID, "includedRemaining", min(cur, room), aid)
+        if p["publishes"] >= 0:
+            room = max(0, int(TRIAL_CAP["publishes"]) - int(c.get("publishesUsed", 0) or 0))
+            s.set_counter(BAL, BAL_RID, "publishesIncludedRemaining",
+                          min(int(c.get("publishesIncludedRemaining", 0) or 0), room), aid)
+        cap = {"credits": int(TRIAL_CAP["credits"]), "publishes": int(TRIAL_CAP["publishes"]),
+               "endsAt": ends_at or (prev or {}).get("endsAt")}
+        per = s.put_record(BAL, PERIOD_RID, {**_per_fields(per), TRIAL_CAP_KEY: cap}, aid)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    if cut and not quiet:
+        _ledger(aid, "trial_cap", "credits", -cut, actor=actor,
+                note=f"trial: included allowance capped at {cap['credits']} credits / {cap['publishes']} publishes")
+    return per
+
+
+def apply_trial_cap(account_id: Optional[str], *, ends_at=None, actor: str = "stripe") -> dict:
+    """Cap the account's included allowance for the trial (the Stripe ``trialing``
+    subscription event calls this; the $0 trial invoice reaches it via start_period)."""
+    aid = _norm(account_id)
+    return _apply_cap(aid, _ensure(aid, roll=False), ends_at=ends_at, actor=actor)
+
+
+def lift_trial_cap(account_id: Optional[str], *, actor: str = "stripe") -> dict:
+    """The first invoice was paid: top the included counters up to the plan's full
+    allowance for the current period and forget the cap. No-op when not capped."""
+    aid = _norm(account_id)
+    per = _ensure(aid, roll=False)
+    cap = trial_cap(per)
+    if not cap:
+        return per
+    s = _store()
+    p = plan(per.get("plan"))
+    more_c = max(0, p["credits"] - int(cap["credits"])) if p["credits"] >= 0 else 0
+    more_p = max(0, p["publishes"] - int(cap["publishes"])) if p["publishes"] >= 0 else 0
+    try:
+        if more_c:
+            s.add_counter(BAL, BAL_RID, "includedRemaining", more_c, aid)
+        if more_p:
+            s.add_counter(BAL, BAL_RID, "publishesIncludedRemaining", more_p, aid)
+        per = s.put_record(BAL, PERIOD_RID, {k: v for k, v in _per_fields(per).items() if k != TRIAL_CAP_KEY}, aid)
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    _ledger(aid, "trial_lift", "credits", more_c, actor=actor,
+            note=f"first payment: full {per.get('plan')} allowance (+{more_p} publishes)")
     return per
 
 

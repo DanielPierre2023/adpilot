@@ -17,6 +17,15 @@ from test_stripe_billing import _customer, _event, _invoice, _link, _no_network,
 DAY = 86400
 
 
+@pytest.fixture(autouse=True)
+def _one_credit_images(monkeypatch):
+    """These tests spend "N credits" through N standard images; pin the image weight to
+    one credit so the pricing table doesn't rewrite the period arithmetic."""
+    from adpilot import entitlements as e
+
+    monkeypatch.setitem(e.CREDIT_WEIGHTS["image"], "standard", 1)
+
+
 def _ts(iso: str) -> float:
     return datetime.fromisoformat(iso).timestamp()
 

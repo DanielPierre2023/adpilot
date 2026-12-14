@@ -2485,6 +2485,7 @@ def admin_bug_update(bug_id: str, payload: dict, request: Request):
 def admin_accounts(request: Request):
     """Every tenant: owner, plan, subscription status, discount, credit usage, members."""
     from .. import accounts as _acc
+    from ..payments import stripe_billing as _sb
     from ..users import get_user_by_id, list_users
 
     out = []
@@ -2497,6 +2498,8 @@ def admin_accounts(request: Request):
             "id": aid, "name": t.get("name"), "created_at": t.get("created_at"),
             "owner": {"id": owner.get("id"), "email": owner.get("email"), "name": owner.get("name")},
             "plan": sub.get("plan"),
+            # the VAT number Stripe collected and its VIES check (read-only; None = none given)
+            "vat": _sb.tax_id_of(aid),
             # the console shows an admin hold as "blocked"; billing_status is the real one
             "status": "blocked" if sub.get("adminHold") else sub.get("status"),
             "billing_status": sub.get("status"), "on_hold": bool(sub.get("adminHold")),

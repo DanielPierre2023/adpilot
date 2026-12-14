@@ -293,6 +293,7 @@ def test_pack_withdrawal_claws_back_unused_credits_consistently(monkeypatch, tmp
     _pack(cust, aid)
     from adpilot import entitlements
 
+    monkeypatch.setitem(entitlements.CREDIT_WEIGHTS["image"], "standard", 1)   # counts single credits
     entitlements.commit(entitlements.reserve(aid, "image", 10 + 100))      # free 10 + 100 purchased used
     assert entitlements.snapshot(aid)["credits"]["purchasedRemaining"] == 400
     r = _withdraw(cust, ["pi_pack"])

@@ -21,6 +21,7 @@
       'bill.status.active': 'Active', 'bill.status.trialing': 'Trial', 'bill.status.past_due': 'Payment failed',
       'bill.status.canceled': 'Canceled', 'bill.status.trial': 'Free', 'bill.status.free': 'Free',
       'bill.renews': 'Renews', 'bill.ends': 'Ends', 'bill.trialEnds': 'Trial ends', 'bill.resets': 'Allowance resets',
+      'bill.trialCap': 'Trial allowance: {credits} credits and {publishes} publishes until your first payment',
       'bill.pastDue': 'Your last payment failed. Update your payment method to keep generating — after 7 days the account becomes read-only.',
       'bill.hold': 'This account is on hold. Contact support.',
       'bill.cancelSub': 'Cancel subscription', 'bill.cancelHint': 'Ends at the end of the paid period; nothing more is charged.', 'bill.withdraw': 'Withdraw from contract here',
@@ -70,6 +71,7 @@
       'bill.status.active': 'Activ', 'bill.status.trialing': 'Perioadă de probă', 'bill.status.past_due': 'Plată eșuată',
       'bill.status.canceled': 'Anulat', 'bill.status.trial': 'Gratuit', 'bill.status.free': 'Gratuit',
       'bill.renews': 'Se reînnoiește', 'bill.ends': 'Se încheie', 'bill.trialEnds': 'Proba se încheie', 'bill.resets': 'Alocarea se resetează',
+      'bill.trialCap': 'Alocare de probă: {credits} de credite și {publishes} de publicări până la prima ta plată',
       'bill.pastDue': 'Ultima plată a eșuat. Actualizează metoda de plată pentru a genera în continuare — după 7 zile contul devine doar-citire.',
       'bill.hold': 'Contul este suspendat. Contactează suportul.',
       'bill.cancelSub': 'Anulează abonamentul', 'bill.cancelHint': 'Se încheie la sfârșitul perioadei plătite; nu se mai percepe nimic.', 'bill.withdraw': 'Retrageți-vă din contract aici',
@@ -119,6 +121,7 @@
       'bill.status.active': 'Ενεργό', 'bill.status.trialing': 'Δοκιμή', 'bill.status.past_due': 'Αποτυχία πληρωμής',
       'bill.status.canceled': 'Ακυρώθηκε', 'bill.status.trial': 'Δωρεάν', 'bill.status.free': 'Δωρεάν',
       'bill.renews': 'Ανανεώνεται', 'bill.ends': 'Λήγει', 'bill.trialEnds': 'Η δοκιμή λήγει', 'bill.resets': 'Το όριο ανανεώνεται',
+      'bill.trialCap': 'Όριο δοκιμής: {credits} μονάδες και {publishes} δημοσιεύσεις μέχρι την πρώτη σας πληρωμή',
       'bill.pastDue': 'Η τελευταία πληρωμή απέτυχε. Ενημερώστε τον τρόπο πληρωμής για να συνεχίσετε — μετά από 7 ημέρες ο λογαριασμός γίνεται μόνο για ανάγνωση.',
       'bill.hold': 'Ο λογαριασμός είναι σε αναστολή. Επικοινωνήστε με την υποστήριξη.',
       'bill.cancelSub': 'Ακύρωση συνδρομής', 'bill.cancelHint': 'Λήγει στο τέλος της περιόδου που έχετε πληρώσει· δεν γίνεται άλλη χρέωση.', 'bill.withdraw': 'Πατήστε εδώ για υπαναχώρηση',
@@ -168,6 +171,7 @@
       'bill.status.active': 'Active', 'bill.status.trialing': 'Essai', 'bill.status.past_due': 'Paiement échoué',
       'bill.status.canceled': 'Annulée', 'bill.status.trial': 'Gratuit', 'bill.status.free': 'Gratuit',
       'bill.renews': 'Renouvellement', 'bill.ends': 'Fin', 'bill.trialEnds': 'Fin de l\'essai', 'bill.resets': 'Réinitialisation du quota',
+      'bill.trialCap': 'Quota d\'essai : {credits} crédits et {publishes} publications jusqu\'à votre premier paiement',
       'bill.pastDue': 'Votre dernier paiement a échoué. Mettez à jour votre moyen de paiement pour continuer — après 7 jours le compte passe en lecture seule.',
       'bill.hold': 'Ce compte est suspendu. Contactez le support.',
       'bill.cancelSub': 'Résilier l\'abonnement', 'bill.cancelHint': 'Prend fin à l\'issue de la période payée ; plus rien n\'est prélevé.', 'bill.withdraw': 'Renoncer au contrat ici',
@@ -217,6 +221,7 @@
       'bill.status.active': 'Aktiv', 'bill.status.trialing': 'Testphase', 'bill.status.past_due': 'Zahlung fehlgeschlagen',
       'bill.status.canceled': 'Gekündigt', 'bill.status.trial': 'Kostenlos', 'bill.status.free': 'Kostenlos',
       'bill.renews': 'Verlängert sich am', 'bill.ends': 'Endet am', 'bill.trialEnds': 'Testphase endet', 'bill.resets': 'Kontingent wird zurückgesetzt',
+      'bill.trialCap': 'Testkontingent: {credits} Credits und {publishes} Veröffentlichungen bis zu Ihrer ersten Zahlung',
       'bill.pastDue': 'Ihre letzte Zahlung ist fehlgeschlagen. Aktualisieren Sie die Zahlungsmethode — nach 7 Tagen ist das Konto nur noch lesbar.',
       'bill.hold': 'Dieses Konto ist gesperrt. Bitte wenden Sie sich an den Support.',
       'bill.cancelSub': 'Abonnement kündigen', 'bill.cancelHint': 'Endet mit Ablauf des bezahlten Zeitraums; danach wird nichts mehr berechnet.', 'bill.withdraw': 'Vertrag widerrufen',
@@ -430,6 +435,11 @@
     else if (sub.currentPeriodEnd) line.appendChild(h('span', 'bl-k', (sub.cancelAtPeriodEnd ? t('bill.ends') : t('bill.renews')) + ' · ' + day(sub.currentPeriodEnd)));
     else if (s.periodEnd) line.appendChild(h('span', 'bl-k', t('bill.resets') + ' · ' + day(s.periodEnd)));
     p.appendChild(line);
+    // the card trial runs on a capped allowance until the first invoice is paid
+    if (s.trial && s.trial.capped) {
+      p.appendChild(h('div', 'bl-note', t('bill.trialCap').replace('{credits}', num(s.trial.credits_cap || 0))
+        .replace('{publishes}', num(s.trial.publishes_cap || 0))));
+    }
     if (s.status === 'past_due' || sub.status === 'past_due') p.appendChild(h('div', 'bl-warn', t('bill.pastDue')));
     if (s.on_hold) p.appendChild(h('div', 'bl-warn', t('bill.hold')));
     if (can.plan && s.has_customer && s.payments_configured) {

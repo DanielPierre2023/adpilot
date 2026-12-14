@@ -130,7 +130,7 @@ def test_a_cartoon_still_redraws_an_own_picture_for_two_credits(env, monkeypatch
     cat = c.get("/cartoon/runs").json()["catalog"]
     assert cat["in_plan"] is True and cat["available"] is True and cat["credits"] == 2 and cat["trial"] is None
     assert cat["watermark"] is False and "comic" in cat["styles"] and len(cat["styles"]) == 9
-    assert cat["mascots"] == {"in_plan": True, "limit_per_brand": 3, "credits": 4, "available": True, "poses": 4,
+    assert cat["mascots"] == {"in_plan": True, "limit_per_brand": 3, "credits": 11, "available": True, "poses": 4,
                               "styles": ["Fiction", "Auto"]}
     _no_vendor(json.dumps(cat))
     before = e.available(aid)
@@ -286,23 +286,23 @@ def test_a_mascot_is_a_base_picture_plus_poses_for_a_one_time_fee(env, monkeypat
     assert r.status_code == 503 and r.json()["detail"]["code"] == "mascots_unavailable"
     _cartoon_env(env, monkeypatch, ws)
     lst = c.get("/mascots").json()
-    assert lst == {"mascots": [], "limit_per_brand": 3, "credits": 4, "available": True, "poses": 4}
+    assert lst == {"mascots": [], "limit_per_brand": 3, "credits": 11, "available": True, "poses": 4}
     assert _cast(c, brief="fox").status_code == 422                                    # too short
     assert env["other"].post("/mascots/cast", json={"brand": "demo", "brief": "a cheerful orange fox"}).status_code == 404
     before = e.available(aid)
     r = _cast(c)
     assert r.status_code == 202, r.text
     out = r.json()
-    assert out["status"] == "queued" and out["credits"] == 4 and out["name"] == "Pip" and out["own_base"] is False
-    assert e.available(aid) == before - 4
+    assert out["status"] == "queued" and out["credits"] == 11 and out["name"] == "Pip" and out["own_base"] is False
+    assert e.available(aid) == before - 11
     _drain(env)
     j = _job(env, out["job_id"])
     assert j["status"] == "succeeded", j
     m = j["result"]
-    assert m["status"] == "ready" and m["credits"] == 4 and len(m["sheet"]) == 5
+    assert m["status"] == "ready" and m["credits"] == 11 and len(m["sheet"]) == 5
     assert [s["pose"] for s in m["sheet"]] == ["base", 0, 1, 2, 3]
     assert m["chosen_image_id"] == m["sheet"][0]["image_id"]
-    assert e.available(aid) == before - 4
+    assert e.available(aid) == before - 11
     # the base came from the portrait model, every pose from the character model with the base as its reference
     assert ws.posts() == [PORTRAIT] + [MASCOT] * 4
     base = ws.calls[0]["body"]
@@ -348,7 +348,7 @@ def test_an_own_drawing_becomes_the_base_and_the_mascot_goes_into_a_still(env, m
     m = _job(env, out["job_id"])["result"]
     assert m["status"] == "ready" and len(m["sheet"]) == 5 and m["sheet"][0]["image_id"] == drawing
     assert ws.posts() == [MASCOT] * 4 and all(c_["body"]["style"] == "Auto" for c_ in ws.calls if c_["method"] == "POST")
-    assert e.available(aid) == before - 4
+    assert e.available(aid) == before - 11
     # a still with the mascot: two pictures go to the engine, the prompt asks for it
     photo, _ = gallery.save(_png(), account_id=aid)
     ws.calls.clear(); ws.ups.clear()
@@ -386,7 +386,7 @@ def test_mascot_failures_release_the_fee_and_the_base_has_a_fallback(env, monkey
     out = _cast(c).json()
     _drain(env)
     m = _job(env, out["job_id"])["result"]
-    assert m["status"] == "ready" and len(m["sheet"]) == 1 and e.available(aid) == before - 4
+    assert m["status"] == "ready" and len(m["sheet"]) == 1 and e.available(aid) == before - 11
     assert c.delete(f"/mascots/{m['id']}").status_code == 200
     # the portrait model refuses the base: the house image chain draws it (vector task)
     ws = CartoonWaveSpeed(refuse={PORTRAIT})
@@ -413,7 +413,7 @@ def test_mascot_failures_release_the_fee_and_the_base_has_a_fallback(env, monkey
     monkeypatch.setattr(R, "available", lambda task, **k: [])
     before = e.available(aid)
     out = _cast(c).json()
-    assert e.available(aid) == before - 4
+    assert e.available(aid) == before - 11
     _drain(env)
     j = _job(env, out["job_id"])
     assert j["status"] == "failed" and "could not be drawn" in (j["error"] or "")

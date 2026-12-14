@@ -110,8 +110,8 @@ def test_background_is_metered_and_owned(two, monkeypatch):
                                                "width": 1080, "height": 1920})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["credits_used"] == 1 and body["url"].startswith("/gallery/")
-    assert _credits(acme) == before - 1
+    assert body["credits_used"] == 3 and body["url"].startswith("/gallery/")      # one standard picture
+    assert _credits(acme) == before - 3
     prompt, w, h = prov.calls[0]
     assert "sunny cafe table" in prompt and "no text" in prompt and (w, h) == (1024, 1536)
     assert acme.get(body["url"]).status_code == 200
@@ -237,7 +237,7 @@ def test_background_on_byo_keys_builds_the_engine_with_the_accounts_key(two, mon
     assert r.json()["byo"] is True and r.json()["credits_used"] == 0
     assert seen == ["sk-own-key-123"]
     assert _credits(acme) == credits
-    assert entitlements.available(aid, byo=True) == byo_left - 1
+    assert entitlements.available(aid, byo=True) == byo_left - 3
 
 
 def test_defaults_for_a_byo_account_count_the_byo_allowance_not_credits(two):

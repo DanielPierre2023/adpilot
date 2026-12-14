@@ -8,9 +8,9 @@ from adpilot import billing
 # billing (pure)
 # --------------------------------------------------------------------------- #
 def test_op_credits():
-    assert billing.op_credits("image", n=3) == 3            # 1 credit / image
-    assert billing.op_credits("video", n=1) == 55           # a standard 15s video = 55 credits
-    assert billing.op_credits("video", n=2) == 110
+    assert billing.op_credits("image", n=3) == 9            # a standard image = 3 credits (margin review, Dec 2026)
+    assert billing.op_credits("video", n=1) == 59           # a standard 15s video = 59 credits
+    assert billing.op_credits("video", n=2) == 118
     assert billing.op_credits("copy") == 0                  # copy bundled/free
 
 
@@ -34,7 +34,7 @@ def test_plans_catalogue_shape():
     assert plans["free"]["price_net_eur"] == 0.0 and plans["free"]["video"] is False
     assert all("price_gross_eur" not in p for p in plans.values())   # Stripe Tax computes VAT
     assert plans["free"]["credits"] == 10 and plans["free"]["credits_one_time"] is True
-    assert plans["creator"]["images"] == 150 and plans["creator"]["videos"] == 2      # 150 // 55
+    assert plans["creator"]["images"] == 50 and plans["creator"]["videos"] == 2       # 150 // 3, 150 // 59
     assert plans["agency"]["credits"] == 1400 and plans["agency"]["byo_gen_cap"] == 4000
     assert plans["business"]["paid_networks"] == ["meta", "google", "tiktok", "linkedin"]
     assert plans["creator"]["price_net_eur"] == 29.0 and plans["creator"]["price_annual_month_eur"] == 24.0

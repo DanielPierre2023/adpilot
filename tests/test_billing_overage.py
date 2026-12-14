@@ -126,6 +126,11 @@ def _subscribe(admin, aid, plan="business", *, interval="month", sid=None):
 
 
 def _setup(monkeypatch, tmp_path, *, prices=True, plan="business", interval="month"):
+    # these tests count overage in single credits ("8 credits with 5 left"); pin the
+    # standard image to one credit so a pricing change doesn't rewrite the arithmetic
+    from adpilot import entitlements as _e
+
+    monkeypatch.setitem(_e.CREDIT_WEIGHTS["image"], "standard", 1)
     fake = _env(monkeypatch, tmp_path, prices=prices)
     admin, _ = _signup("admin@x.com")                 # the first sign-up is the platform admin
     owner, aid = _signup("owner@x.com")
@@ -366,6 +371,26 @@ def test_byo_and_unlimited_never_use_overage(monkeypatch, tmp_path):
     with pytest.raises(e.QuotaExceeded) as ex:
         e.reserve(aid, "image", 1, byo=True)
     assert ex.value.code == "quota_exceeded"
+
+
+def test_overage_is_not_used_while_the_subscription_is_on_its_trial(monkeypatch, tmp_path):
+    """A trial that burns past its capped allowance must not run up a metered bill."""
+    fake, admin, owner, aid = _setup(monkeypatch, tmp_path)
+    from adpilot import entitlements as e
+    from adpilot.payments import stripe_billing as sb
+
+    assert owner.put("/billing/overage", json={"enabled": True, "cap_eur": 10}).status_code == 200
+    sb._save_billing(aid, subscriptionStatus="trialing", trialEnd="2027-01-15T00:00:00+00:00")
+    e.apply_trial_cap(aid)
+    _drain(e, aid)
+    with pytest.raises(e.QuotaExceeded) as ex:
+        e.reserve(aid, "image", 1)
+    assert ex.value.code == "quota_exceeded" and e._counters(aid).get(e.OV_RESERVED, 0) == 0
+    # the first payment lifts the cap and overage works again
+    sb._save_billing(aid, subscriptionStatus="active")
+    e.lift_trial_cap(aid)
+    _drain(e, aid)
+    assert e.reserve(aid, "image", 1).overage["units"] == 1
 
 
 # --------------------------------------------------------------------------- #

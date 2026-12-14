@@ -41,7 +41,7 @@ def test_plans_endpoint(monkeypatch, tmp_path):
     assert "owner" not in plans
     assert "margins" not in js and "credit_cost_eur" not in js     # internal: admin only
     assert all("margin_at_full_use" not in p for p in js["plans"])
-    assert js["video_credits"] == 55              # a standard 15s video
+    assert js["video_credits"] == 59              # a standard 15s video
 
 
 def test_account_default_owner_unlimited(monkeypatch, tmp_path):
@@ -124,7 +124,7 @@ def test_account_reports_own_key_savings(monkeypatch, tmp_path):
     if res is not None:
         ent.commit(res, used_units=3, ref="test")
         a = c.get("/account").json()
-        assert a["byo"]["used"] == 3 and a["byo_saved_eur"] == billing.credits_to_eur(3)
+        assert a["byo"]["used"] == 9 and a["byo_saved_eur"] == billing.credits_to_eur(9)   # 3 pictures x 3 credits
 
 
 def test_topup_requires_checkout(monkeypatch, tmp_path):

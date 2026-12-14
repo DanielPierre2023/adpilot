@@ -391,14 +391,12 @@
     brand.addEventListener('change', function () { S.brand = brand.value; onChange(); });
     return brand;
   }
-  // a per-browser preference (the how-to card's open/closed state); private mode makes storage throw
+  // the how-to card's open/closed state lives in memory for the session: no browser storage,
+  // so the cookie notice stays exact (every stored key is listed on the legal pages)
+  var prefs = {};
   function pref(key, value) {
-    try {
-      var ls = window.localStorage;
-      if (!ls) return null;
-      if (value === undefined) return ls.getItem(key);
-      ls.setItem(key, value);
-    } catch (e) { return null; }
+    if (value === undefined) return Object.prototype.hasOwnProperty.call(prefs, key) ? prefs[key] : null;
+    prefs[key] = value;
     return value;
   }
 

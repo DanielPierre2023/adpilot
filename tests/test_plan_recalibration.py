@@ -27,15 +27,15 @@ def test_new_credit_weights_match_the_approved_table():
 
     assert e.credits_for("image", 1, quality="cartoon") == 2
     assert e.credits_for("image", 1, quality="remix") == 3
-    assert e.credits_for("cast", 1, quality="mascot") == 4
+    assert e.credits_for("cast", 1, quality="mascot") == 11
     assert e.credits_for("cast", 1, quality="presenter") == 12
     assert e.credits_for("video", 1, quality="clone") == 55
     assert e.credits_for("video", 1, quality="clone_hd") == 80
     assert e.credits_for("video", 1, quality="clone_hd", duration_s=30) == 160
     assert e.credits_for("video", 1, quality="restyle") == 65
     assert e.credits_for("video", 1, quality="restyle_hd") == 130
-    # the existing weights are untouched (a presenter spot is "standard", premium presenter "premium")
-    assert e.credits_for("video", 1) == 55 and e.credits_for("video", 1, quality="premium") == 130
+    # a presenter spot is "standard", premium presenter "premium" (Dec 2026 margin review: 59)
+    assert e.credits_for("video", 1) == 59 and e.credits_for("video", 1, quality="premium") == 130
 
 
 def test_every_weight_is_at_least_twice_the_house_cost_floor():

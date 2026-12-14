@@ -190,8 +190,8 @@ def test_a_cast_presenter_is_filmed_with_its_own_voice(env, monkeypatch):
     r = c.post("/videos/presenter", json=body)
     assert r.status_code == 202, r.text
     out = r.json()
-    assert out["presenter_id"] == pid and out["tier"] == "standard" and out["credits_reserved"] == 55
-    assert e.available(aid) == before - 55
+    assert out["presenter_id"] == pid and out["tier"] == "standard" and out["credits_reserved"] == 59
+    assert e.available(aid) == before - 59
     doc = c.get(f"/videos/{out['video_doc_id']}").json()["doc"]
     assert doc["audio"]["voice"] == "calm"                                     # the presenter's voice
     face = c.get("/presenters?brand=demo").json()["presenters"][0]["chosen_image_id"]
@@ -217,7 +217,7 @@ def test_premium_tier_films_on_the_premium_engine_at_its_weight(env, monkeypatch
     img_id, _ = gallery.save(_png(), account_id=aid)
     cat = c.get("/video/catalog").json()["presenter"]
     assert cat["premium_in_plan"] is True and cat["premium_available"] is True
-    assert cat["premium_credits_per_15s"] == 130 and cat["credits_per_15s"] == 55
+    assert cat["premium_credits_per_15s"] == 130 and cat["credits_per_15s"] == 59
     assert cat["cast_available"] is True and cat["cast_credits"] == 12 and cat["cast_limit_per_brand"] == 3
     before = e.available(aid)
     r = c.post("/videos/presenter", json={"brand": "demo", "image_id": img_id, "script": SCRIPT, "voice": "warm",
@@ -257,7 +257,7 @@ def test_a_refusing_engine_hands_the_spot_to_the_next_one(env, monkeypatch):
     assert job["status"] == "succeeded", job
     posts = [x["url"].rsplit("/api/v3/", 1)[1] for x in ws.calls if x["method"] == "POST"]
     assert posts == ["heygen/avatar-6/turbo", "bytedance/omni-human-2.0"]
-    assert e.available(aid) == before - 55
+    assert e.available(aid) == before - 59
     # only the accepted submit is house spend (the refused one was never billed)
     secs = float(ent.snapshot(aid)["houseSpendUsd"])
     assert secs == pytest.approx(ws_cost(env, "bytedance/omni-human-2.0", job))

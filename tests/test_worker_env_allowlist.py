@@ -14,7 +14,8 @@ WORKER = ROOT / "deploy" / "cloudflare" / "worker" / "index.ts"
 # names the app reads that are local-filesystem only and must NOT be set on Cloudflare
 LOCAL_ONLY = {"ADPILOT_BRANDS_FILE", "ADPILOT_DATA_DIR", "ADPILOT_FONTS_DIR", "ADPILOT_FONT_CACHE",
               "ADPILOT_GALLERY_DIR", "ADPILOT_LOG_CONFIG", "ADPILOT_MUSIC_DIR", "ADPILOT_OUT_DIR",
-              "ADPILOT_OPENROUTER_REFERER", "ADPILOT_OPENROUTER_TITLE"}
+              "ADPILOT_OPENROUTER_REFERER", "ADPILOT_OPENROUTER_TITLE",
+              "HTTPS_PROXY"}      # the local Playwright render honours a dev proxy; production has none
 
 
 def _allow_list() -> set:

@@ -81,7 +81,7 @@ def test_explicit_placements_and_one_background_per_concept(client, monkeypatch)
     r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 2,
                                      "placements": ["story", "pin", "landscape"]})
     assert r.status_code == 200, r.text
-    assert r.json()["meta"]["credits_used"] == 2                        # per concept, not per placement
+    assert r.json()["meta"]["credits_used"] == 6                        # per concept (3 credits), not per placement
     assert len(fake.calls) == 2
     call = fake.calls[0]
     # tall + wide placements share one master: square has the smallest worst-case crop

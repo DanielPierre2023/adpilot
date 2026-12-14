@@ -98,21 +98,21 @@ def test_shots_run_as_a_job_and_are_metered_as_images(studio):
                                                  "scenes": ["packshot", "on a marble counter next to basil"]})
     assert r.status_code == 202, r.text
     out = r.json()
-    assert out["credits_reserved"] == 2 and out["byo"] is False and out["status_url"] == f"/jobs/{out['job_id']}"
-    assert ent.available(aid) == before - 2                          # reserved before any provider call
+    assert out["credits_reserved"] == 6 and out["byo"] is False and out["status_url"] == f"/jobs/{out['job_id']}"
+    assert ent.available(aid) == before - 6                          # reserved before any provider call (2 x 3)
     assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "queued"
     _run_jobs()
     job = acme.get(f"/jobs/{out['job_id']}").json()
     assert job["status"] == "succeeded", job
     res = job["result"]
-    assert res["status"] == "succeeded" and res["credits_used"] == 2 and len(res["images"]) == 2
+    assert res["status"] == "succeeded" and res["credits_used"] == 6 and len(res["images"]) == 2
     assert [i["scene"] for i in res["images"]] == ["packshot", "on a marble counter next to basil"]
     for img in res["images"]:
         assert img["mode"] == "composite" and img["fidelity"] in ("pass", "review") and "original_product_pixels" in img["flags"]
         assert img["engine"] == "i3" and "fal" not in json.dumps(img)       # engines stay opaque
         assert acme.get(img["url"]).status_code == 200                      # in the gallery, owner can load it
         assert studio["globex"].get(img["url"]).status_code in (403, 404)   # another account cannot
-    assert ent.available(aid) == before - 2
+    assert ent.available(aid) == before - 6                          # two standard pictures x 3 credits
     prompts = [c["prompt"] for c in studio["calls"]["run"]]
     assert len(prompts) == 2 and "packshot" in prompts[0].lower() and "basil" in prompts[1]
     assert all(c["w"] == 1024 and c["h"] == 1280 and c["adapters"] is None for c in studio["calls"]["run"])
@@ -143,8 +143,8 @@ def test_own_key_run_uses_only_the_accounts_keys_and_the_byo_allowance(studio):
     r = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["lifestyle"], "mode": "edit"})
     assert r.status_code == 202, r.text
     out = r.json()
-    assert out["byo"] is True and out["credits_reserved"] == 2            # edit may fall back to a scene
-    assert ent.available(aid) == credits0 and ent.available(aid, byo=True) == byo0 - 2
+    assert out["byo"] is True and out["credits_reserved"] == 6            # edit may fall back to a scene (2 x 3)
+    assert ent.available(aid) == credits0 and ent.available(aid, byo=True) == byo0 - 6
     _run_jobs()
     job = acme.get(f"/jobs/{out['job_id']}").json()
     assert job["status"] == "succeeded", job
@@ -223,7 +223,7 @@ def test_a_run_whose_runner_died_releases_its_credits_on_read(studio):
     iid = _upload(acme)
     before = ent.available(aid)
     out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot", "luxury"]}).json()
-    assert ent.available(aid) == before - 2
+    assert ent.available(aid) == before - 6                          # two standard pictures x 3 credits
     # the runner picked the job up, marked the run running, then the container went away
     job = jobs.get(out["job_id"], aid)
     jobs._update(job, status="running", attempts=1, leaseUntil=1.0)
@@ -247,7 +247,7 @@ def test_an_error_outside_the_scene_loop_releases_the_credits(studio, monkeypatc
     iid = _upload(acme)
     before = ent.available(aid)
     out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"]}).json()
-    assert ent.available(aid) == before - 1
+    assert ent.available(aid) == before - 3                          # one standard picture = 3 credits
     real = accounts.get_or_create
 
     def boom(a, *k, **kw):
@@ -276,9 +276,9 @@ def test_commit_and_release_settle_a_run_only_once(studio, monkeypatch):
     out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"]}).json()
     _run_jobs()
     assert acme.get(f"/jobs/{out['job_id']}").json()["status"] == "succeeded"
-    assert ent.available(aid) == before - 1
+    assert ent.available(aid) == before - 3                          # one standard picture = 3 credits
     rp._fail_run(out["run_id"], aid, "late failure")                   # e.g. a racing reconcile
-    assert ent.available(aid) == before - 1
+    assert ent.available(aid) == before - 3                          # one standard picture = 3 credits
     assert acme.get("/product-studio/runs").json()["runs"][0]["status"] == "succeeded"
 
 
@@ -293,7 +293,7 @@ def test_cost_note_matches_what_the_server_reserves(studio, tmp_path):
     assert studio["admin"].post(f"/admin/api/accounts/{studio['acme_id']}/plan",
                                 json={"plan": "business"}).status_code == 200
     table = acme.get("/product-studio/runs").json()["credits_per_image"]
-    assert table == {"low": 1, "medium": 1, "high": 3}
+    assert table == {"low": 3, "medium": 3, "high": 4}            # Dec 2026 weights (standard 3, premium 4)
     iid = _upload(acme)
     src = Path("adpilot/api/static/ext/35-product.js").read_text(encoding="utf-8")
     assert "quality.addEventListener('change', costNote)" in src
@@ -306,7 +306,7 @@ def test_cost_note_matches_what_the_server_reserves(studio, tmp_path):
     out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     shown = json.loads(out.stdout)
-    assert shown == [6, 24, 3, 2]
+    assert shown == [8, 32, 9, 6]
     for (n, mode, q), want in zip(cases, shown):
         scenes = ["packshot", "lifestyle", "outdoor", "flatlay"][:n]
         r = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": scenes, "mode": mode, "quality": q})
@@ -339,7 +339,7 @@ def test_a_rejected_edit_is_charged_as_one_picture_plus_its_fallback_and_the_hel
     out = acme.post("/product-studio/shots", json={"image_id": iid, "scenes": ["packshot"], "mode": "edit"}).json()
     _run_jobs()
     res = acme.get(f"/jobs/{out['job_id']}").json()["result"]
-    assert res["credits_used"] == 2 and len(res["images"]) == 1 and ent.available(aid) == before - 2
+    assert res["credits_used"] == 6 and len(res["images"]) == 1 and ent.available(aid) == before - 6
     for lang, c in CONTENT.items():
         note = next(v for k, v in _walk(c) if k == "product" and "notes" in v)["notes"][0]
         assert "[[px.modeEdit]]" in note, lang                   # the edit-mode charge is spelled out

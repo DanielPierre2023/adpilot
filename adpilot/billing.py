@@ -1,20 +1,22 @@
 """Credit economics — the money model behind subscriptions and consumption.
 
-The customer-facing unit is a **credit**. One credit = one standard AI ad image. A
-standard 15s video costs ``VIDEO_CREDITS`` (55) credits; the full weight table
-(image standard/premium/4K = 1/3/5, video draft/standard/premium/4K = 25/55/130/200
-per 15 s) and the approved plan catalog live in ``entitlements.py``. Copy is bundled (free) — the credit is for the
-visual, the expensive part. This matches how the market sells (Playad, Creatify,
-AdCreative all meter in credits/generations).
+The customer-facing unit is a **credit**. The weight table (what a standard / premium /
+4K image, a 15 s video block, a cast costs in credits) and the approved plan catalog
+live in ``entitlements.py`` (``CREDIT_WEIGHTS``); the margin rule behind every weight
+— at least twice the worst-case provider cost at the cheapest EUR per credit — is
+enforced by ``tests/test_margins.py`` and documented with the real provider prices in
+``PRICING_MARGINS.md``. Copy is bundled (free) — the credit is for the visual, the
+expensive part. This matches how the market sells (Playad, Creatify, AdCreative all
+meter in credits/generations).
 
-Verified cost basis (Dec 2026, so margins are real, not guessed):
-  * image  — GPT Image 2 medium, 1024×1536: ~$0.041/image + prompt overhead
-             -> budget $0.05 = €0.046 per credit.
-  * video  — Kling 3.0, 1080p + audio, 15s: $0.168/s -> $2.52 = €2.32
-             -> priced at 55 credits (standard). 720p is cheaper, so this is
-             the conservative basis; real margin runs higher.
-  (Note: gpt-image-2 is deprecated with shutdown ~Feb 2027; move to gpt-image-2.6
-   before then — expected to be priced similarly. FX: $1 = €0.92.)
+Cost basis (Dec 2026):
+  * ``COST_PER_CREDIT_EUR`` is the blended house cost of one credit on the FIRST-choice
+    providers (a standard image on the default image engine, ~$0.05 = €0.046 per credit
+    of weight). It drives the plan-margin check and the top-up price formula.
+  * The worst-case cost per credit (dearest fallback provider, every tier) is at most
+    half the cheapest sale price of a credit (Agency Pro annual, €0.114) by the rule above.
+  (FX: $1 = €0.92. gpt-image-2 is deprecated with shutdown ~Feb 2027; move to
+   gpt-image-2.6 before then — expected to be priced similarly.)
 
 Margins (gross, share of revenue): ``sell = cost / (1 - margin)``.
   * plans          — at least 50% of the net price (the allowance is sized to hold it)
@@ -24,9 +26,12 @@ All functions are pure (no store, no I/O); metering is in entitlements.py.
 """
 from __future__ import annotations
 
-# --- cost basis (verified Dec 2026) ------------------------------------- #
-COST_PER_CREDIT_EUR = 0.046      # our cost for 1 credit = 1 GPT Image 2 image
+# --- cost basis (Dec 2026) ---------------------------------------------- #
+COST_PER_CREDIT_EUR = 0.046      # blended house cost of one credit on the first-choice providers
 USD_TO_EUR = 0.92
+# what the Free plan's one-time allowance may cost the house per signup in provider
+# fees (worst-case provider, every image tier; LLM copy on top — see PRICING_MARGINS.md)
+FREE_SIGNUP_COST_CEILING_EUR = 0.50
 
 # --- margins / tax ------------------------------------------------------ #
 MARGIN_PLAN = 0.50               # floor margin on plans (share of the net price)
@@ -47,13 +52,14 @@ from .entitlements import (  # noqa: E402,F401  (re-exported for callers of bill
 )
 
 VIDEO_CREDITS = CREDIT_WEIGHTS["video"]["standard"]   # a standard 15s video, in credits
+IMAGE_CREDITS = CREDIT_WEIGHTS["image"]["standard"]   # a standard image, in credits
 
 
 # --- credits an operation consumes -------------------------------------- #
 def op_credits(kind: str, n: int = 1) -> int:
-    """Credits one operation consumes at standard quality: image=1 each, a 15s video =
-    VIDEO_CREDITS each, copy=0 (bundled). Use entitlements.credits_for for quality /
-    duration variants."""
+    """Credits one operation consumes at standard quality: image = IMAGE_CREDITS each, a
+    15s video = VIDEO_CREDITS each, copy=0 (bundled). Use entitlements.credits_for for
+    quality / duration variants."""
     if kind not in CREDIT_WEIGHTS:
         return 0
     return credits_for(kind, max(0, int(n)))
@@ -96,7 +102,7 @@ def plans() -> list[dict]:
             "price_annual_month_eur": p.get("price_annual_month_eur"),
             "credits": p["credits"],
             "credits_one_time": bool(p.get("credits_one_time")),
-            "images": p["credits"],                                  # 1 credit = 1 standard image
+            "images": (p["credits"] // IMAGE_CREDITS) if p["credits"] >= 0 else -1,   # standard images
             "videos": (p["credits"] // VIDEO_CREDITS) if p["credits"] >= 0 else -1,
             "publishes": p["publishes"],
             "brands": p["brands"], "seats": p["seats"], "video": p["video"],

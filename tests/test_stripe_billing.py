@@ -527,23 +527,29 @@ def test_subscription_lifecycle(monkeypatch, tmp_path):
     inv = _invoice("in_1", "sub_b", "price_business_m", start=t0, total=0)
     assert _post(cust, _event("invoice.paid", inv)).json()["status"] == "done"
     snap = entitlements.snapshot(aid)
-    assert snap["plan"] == "business" and snap["credits"]["includedRemaining"] == 500
-    assert snap["publishes"]["includedRemaining"] == 120 and snap["byo"]["remaining"] == 1200
+    # the trial runs on the capped allowance (150 credits / 30 publishes), not Business's 500 / 120
+    assert snap["plan"] == "business" and snap["credits"]["includedRemaining"] == 150
+    assert snap["credits"]["allowance"] == 150 and snap["trial"]["capped"] is True
+    assert snap["trial"]["ends_at"].startswith("2027-") and snap["trial"]["credits_cap"] == 150
+    assert snap["publishes"]["includedRemaining"] == 30 and snap["byo"]["remaining"] == 1200
     assert snap["periodEnd"].startswith("2027-")
-    # spend some, then a replayed / reordered invoice.paid for the same period is a no-op
+    # spend some (40 images = 120 credits), then a replayed / reordered invoice.paid for the
+    # same period is a no-op
     entitlements.commit(entitlements.reserve(aid, "image", 40))
     assert _post(cust, _event("invoice.paid", inv)).status_code == 200
-    assert entitlements.snapshot(aid)["credits"]["includedRemaining"] == 460
-    # mid-period upgrade to Agency (portal, prorated): the extra allowance is added
+    assert entitlements.snapshot(aid)["credits"]["includedRemaining"] == 30
+    # mid-period upgrade to Agency and the first payment (status active): the cap is lifted
+    # and the counters are topped up to the full Agency allowance minus what was used
     up = _sub("sub_b", "active", "price_agency_m", "adpilot_plan_agency_monthly", 19900, start=t0, aid=aid)
     assert _post(cust, _event("customer.subscription.updated", up)).status_code == 200
     snap = entitlements.snapshot(aid)
-    assert snap["plan"] == "agency" and snap["credits"]["includedRemaining"] == 460 + 900
+    assert snap["plan"] == "agency" and snap["credits"]["includedRemaining"] == 1400 - 120
+    assert snap["trial"] == {"capped": False} and snap["credits"]["allowance"] == 1400
     assert snap["publishes"]["includedRemaining"] == 400 and accounts.get_account(aid)["status"] == "active"
     # the proration invoice doesn't reset the period
     pr = _invoice("in_pr", "sub_b", "price_agency_m", reason="subscription_update", start=t0 + 86400, proration=True)
     assert _post(cust, _event("invoice.paid", pr)).status_code == 200
-    assert entitlements.snapshot(aid)["credits"]["includedRemaining"] == 1360
+    assert entitlements.snapshot(aid)["credits"]["includedRemaining"] == 1280
     # renewal: payment fails -> past due, paid features continue within the grace period
     t1 = t0 + 31 * 86400
     assert _post(cust, _event("invoice.payment_failed",
@@ -644,7 +650,7 @@ def test_refund_and_dispute_claw_back_purchases(monkeypatch, tmp_path):
     # the same refund amount again changes nothing; a full refund takes the rest
     assert _post(cust, _event("charge.refunded", ch)).status_code == 200
     assert entitlements.snapshot(aid)["credits"]["purchasedRemaining"] == 250
-    entitlements.commit(entitlements.reserve(aid, "image", 10 + 200))       # free 10 + 200 purchased spent
+    entitlements.commit(entitlements.reserve(aid, "image", 70))             # 210 credits: free 10 + 200 purchased spent
     ch["amount_refunded"] = 7500
     assert _post(cust, _event("charge.refunded", ch)).status_code == 200
     assert entitlements.snapshot(aid)["credits"]["purchasedRemaining"] == 0  # what was spent can't come back
@@ -945,6 +951,9 @@ def test_other_products_events_in_a_shared_account_are_ignored(monkeypatch, tmp_
          {"id": "dp_other", "object": "dispute", "charge": "ch_other", "payment_intent": "pi_other",
           "amount": 4900, "metadata": {}}),
     ]
+    tid = {"id": "txi_other", "object": "tax_id", "customer": cus, "type": "eu_vat", "value": "DE123456789",
+           "country": "DE", "verification": {"status": "verified"}}
+    events += [("customer.tax_id.created", tid), ("customer.tax_id.updated", tid), ("customer.tax_id.deleted", tid)]
     from adpilot.payments import stripe_billing as sb
 
     assert {t for t, _ in events} == set(sb.WEBHOOK_EVENTS)    # every subscribed type is covered
@@ -1011,3 +1020,100 @@ def test_house_workspace_summary_says_not_billable_and_the_studio_explains_it(mo
     assert "s.billable === false ? t('bill.house')" in src                    # plan buttons
     assert "var allowed = s.billable !== false &&" in src                     # add-on buttons
     assert "if (s.billable === false) p.appendChild(h('div', 'bl-note', t('bill.house')))" in src
+
+
+# --------------------------------------------------------------------------- #
+# trial cap over the webhooks + VAT number status
+# --------------------------------------------------------------------------- #
+def test_trial_over_webhooks_caps_then_tops_up_on_the_first_payment(monkeypatch, tmp_path):
+    _fake, admin, cust, aid = _customer(monkeypatch, tmp_path)
+    _link(aid)
+    from adpilot import entitlements
+
+    t0 = 1_800_000_000
+    sub = _sub("sub_t", "trialing", "price_agency_pro_m", "adpilot_plan_agency_pro_monthly", 44900, start=t0,
+               aid=aid, trial_end=t0 + 14 * 86400)
+    assert _post(cust, _event("customer.subscription.created", sub)).json()["status"] == "done"
+    assert _post(cust, _event("invoice.paid", _invoice("in_t0", "sub_t", "price_agency_pro_m", start=t0,
+                                                       total=0))).status_code == 200
+    s = cust.get("/billing/summary").json()
+    assert s["plan"] == "agency_pro" and s["meters"]["credits"]["allowance"] == 150
+    assert s["trial"]["capped"] is True and s["trial"]["credits_cap"] == 150 and s["trial"]["publishes_cap"] == 30
+    assert s["trial"]["ends_at"].startswith("2027-")
+    # 4K stays closed on the trial and the refusal names no engine
+    with pytest.raises(entitlements.NotEntitled) as ex:
+        entitlements.reserve(aid, "video", 1, quality="4k")
+    assert ex.value.code == "trial_cap" and "openai" not in str(ex.value).lower()
+    entitlements.commit(entitlements.reserve(aid, "video", 1))             # 59 credits
+    # the trial converts: subscription active + the first real invoice
+    up = _sub("sub_t", "active", "price_agency_pro_m", "adpilot_plan_agency_pro_monthly", 44900,
+              start=t0 + 14 * 86400, aid=aid)
+    assert _post(cust, _event("customer.subscription.updated", up)).status_code == 200
+    s = cust.get("/billing/summary").json()
+    assert s["trial"] == {"capped": False} and s["meters"]["credits"]["allowance"] == 3500
+    assert s["meters"]["credits"]["includedRemaining"] == 3500 - 59
+    assert _post(cust, _event("invoice.paid", _invoice("in_t1", "sub_t", "price_agency_pro_m", reason="subscription_cycle",
+                                                       start=t0 + 14 * 86400))).status_code == 200
+    s = cust.get("/billing/summary").json()
+    assert s["meters"]["credits"]["includedRemaining"] == 3500 and s["trial"] == {"capped": False}
+    entitlements.commit(entitlements.reserve(aid, "video", 1, quality="4k"))
+
+
+def _tax_id(value="DE123456789", *, status="verified", tid="txi_1", cus="cus_test1", country="DE"):
+    return {"id": tid, "object": "tax_id", "customer": cus, "type": "eu_vat", "value": value, "country": country,
+            "verification": {"status": status, "verified_name": None, "verified_address": None}}
+
+
+def test_tax_id_webhooks_keep_the_vat_status_for_the_admin_list(monkeypatch, tmp_path):
+    _fake, admin, cust, aid = _customer(monkeypatch, tmp_path)
+    from adpilot.payments import stripe_billing as sb
+
+    assert sb.tax_id_of(aid) is None
+    # unknown customer: ignored, nothing stored
+    r = _post(cust, _event("customer.tax_id.created", _tax_id(cus="cus_nobody")))
+    assert r.status_code == 200 and r.json()["status"] == "ignored"
+    _link(aid)
+    assert _post(cust, _event("customer.tax_id.created", _tax_id(status="pending"))).json()["status"] == "done"
+    assert sb.tax_id_of(aid) == {"type": "eu_vat", "value": "DE123456789", "country": "DE", "verification": "pending"}
+    assert _post(cust, _event("customer.tax_id.updated", _tax_id(status="verified"))).status_code == 200
+    assert sb.tax_id_of(aid)["verification"] == "verified"
+    rows = {a["id"]: a for a in admin.get("/admin/api/accounts").json()["accounts"]}
+    assert rows[aid]["vat"] == {"type": "eu_vat", "value": "DE123456789", "country": "DE", "verification": "verified"}
+    # an odd status is stored as "unavailable"; a value over 40 chars is cut, never stored raw
+    assert _post(cust, _event("customer.tax_id.updated", _tax_id(status="weird"))).status_code == 200
+    assert sb.tax_id_of(aid)["verification"] == "unavailable"
+    long = _tax_id(value="X" * 80 + "<script>", status="verified")
+    assert _post(cust, _event("customer.tax_id.updated", long)).status_code == 200
+    assert len(sb.tax_id_of(aid)["value"]) <= 40 and "<" not in sb.tax_id_of(aid)["value"]
+    assert _post(cust, _event("customer.tax_id.updated", _tax_id(status="verified"))).status_code == 200
+    # deleting a different id leaves the one we hold; deleting ours clears it
+    r = _post(cust, _event("customer.tax_id.deleted", _tax_id(value="FR999", tid="txi_other")))
+    assert r.json()["status"] == "done" and sb.tax_id_of(aid)["value"] == "DE123456789"
+    assert _post(cust, _event("customer.tax_id.deleted", _tax_id())).status_code == 200
+    assert sb.tax_id_of(aid) is None
+    assert rows[aid]["plan"] == "free"                      # tenants never see this: admin only
+    assert cust.get("/admin/api/accounts").status_code in (401, 403)
+    assert "vat" not in cust.get("/billing/summary").json()
+
+
+def test_checkout_records_the_typed_vat_number_as_pending_and_never_downgrades(monkeypatch, tmp_path):
+    _fake, admin, cust, aid = _customer(monkeypatch, tmp_path)
+    _link(aid)
+    from adpilot.payments import stripe_billing as sb
+
+    sess = {"id": "cs_vat_1", "object": "checkout.session", "mode": "subscription", "customer": "cus_test1",
+            "client_reference_id": aid, "metadata": {"accountId": aid, "kind": "plan", "plan": "business"},
+            "customer_details": {"address": {"country": "cy"}, "tax_ids": [{"type": "eu_vat", "value": "CY10259033P"}]}}
+    assert _post(cust, _event("checkout.session.completed", sess)).status_code == 200
+    assert sb.tax_id_of(aid) == {"type": "eu_vat", "value": "CY10259033P", "country": "CY", "verification": "pending"}
+    # Stripe's validation result wins; a later checkout with the same number doesn't reset it
+    assert _post(cust, _event("customer.tax_id.created", _tax_id("CY10259033P", country="CY"))).status_code == 200
+    assert sb.tax_id_of(aid)["verification"] == "verified"
+    sess2 = {**sess, "id": "cs_vat_2"}
+    assert _post(cust, _event("checkout.session.completed", sess2)).status_code == 200
+    assert sb.tax_id_of(aid)["verification"] == "verified"
+    # a checkout without tax ids changes nothing; VAT never blocks the checkout itself
+    sess3 = {**sess, "id": "cs_vat_3", "customer_details": {"address": {"country": "CY"}}}
+    assert _post(cust, _event("checkout.session.completed", sess3)).status_code == 200
+    assert sb.tax_id_of(aid)["value"] == "CY10259033P"
+    assert set(sb.WEBHOOK_EVENTS) >= {"customer.tax_id.created", "customer.tax_id.updated", "customer.tax_id.deleted"}

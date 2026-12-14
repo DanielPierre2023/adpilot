@@ -105,7 +105,7 @@ def catalog(monkeypatch, tmp_path):
     return TestClient(app).get("/plans").json()
 
 
-def _run(tmp_path, catalog, publishes=None, subscription=None, run=None):
+def _run(tmp_path, catalog, publishes=None, subscription=None, run=None, extra=None):
     summary = {
         "plan": "free", "plan_name": "Free", "status": "trial", "periodEnd": None,
         "subscription": subscription, "has_customer": True, "payments_configured": True,
@@ -122,6 +122,7 @@ def _run(tmp_path, catalog, publishes=None, subscription=None, run=None):
     }
     if publishes is not None:
         summary["meters"]["publishes"] = publishes
+    summary.update(extra or {})
     fixtures = {"/plans": catalog, "/billing/summary": summary,
                 "/auth/me": {"role": "owner", "permissions": []},
                 "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_1"}
@@ -439,3 +440,28 @@ def test_billing_view_falls_back_to_the_net_note_without_vat_data(tmp_path, cata
     res = _run(tmp_path, old)
     assert "Prices exclude VAT; VAT is added at checkout for your country." in res["texts"]
     assert "€29 " in res["texts"]
+
+
+RUN_TEXTS = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const v=rec.views[0]; const el=new El('div');
+  v.render(el); await tick(); await tick();
+  const texts=all(el).map(e=>e._t).filter(Boolean);
+  process.stdout.write(JSON.stringify({texts,errors:rec.errors}),()=>process.exit(0));
+})().catch(e=>{process.stdout.write(JSON.stringify({fatal:String(e&&e.stack||e)}),()=>process.exit(0));});
+"""
+
+
+def test_trial_allowance_line_shows_only_while_the_trial_is_capped(tmp_path, catalog):
+    sub = {"plan": "agency", "status": "trialing", "interval": "month", "cancel_at_period_end": False}
+    res = _run(tmp_path, catalog, subscription=sub, run=RUN_TEXTS,
+               extra={"plan": "agency", "plan_name": "Agency", "status": "trialing",
+                      "trial": {"capped": True, "credits_cap": 150, "publishes_cap": 30,
+                                "ends_at": "2027-01-15T00:00:00+00:00"}})
+    assert "Trial allowance: 150 credits and 30 publishes until your first payment" in res["texts"]
+    assert not res["errors"]
+    res = _run(tmp_path, catalog, subscription=sub, run=RUN_TEXTS, extra={"trial": {"capped": False}})
+    assert not any(x.startswith("Trial allowance") for x in res["texts"])
+    res = _run(tmp_path, catalog, run=RUN_TEXTS)                        # an older server: no trial field
+    assert not any(x.startswith("Trial allowance") for x in res["texts"])

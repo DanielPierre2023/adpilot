@@ -147,17 +147,17 @@ def test_post_video_is_async_and_bills_only_generated_seconds(env):
     before = e.available(aid)
     out = _create(env)
     assert out["job_id"] and out["status_url"] == f"/jobs/{out['job_id']}"
-    assert out["quality"] == "draft" and out["credits_reserved"] == 25 and out["shots_to_generate"] >= 2
+    assert out["quality"] == "draft" and out["credits_reserved"] == 30 and out["shots_to_generate"] >= 2
     assert out["engine"] in ("", "v1", "v2", "v3", "v4") and "kling" not in str(out)
-    assert e.available(aid) == before - 25                       # reserved up front
+    assert e.available(aid) == before - 30                       # reserved up front
     assert _job(env, out["job_id"])["status"] == "queued"
 
     _drain(env)
     job = _job(env, out["job_id"])
     assert job["status"] == "succeeded", job
     res = job["result"]
-    assert res["credits_used"] == 25 and res["degraded_scenes"] == []
-    assert e.available(aid) == before - 25
+    assert res["credits_used"] == 30 and res["degraded_scenes"] == []
+    assert e.available(aid) == before - 30
     # every shot went to the fal queue (Kling first for draft? chain order) and was polled
     assert len(env["fal"].submits()) == out["shots_to_generate"]
     assert all("/requests/" not in c[1] for c in env["fal"].submits())
@@ -277,14 +277,14 @@ def test_edit_rerenders_only_changed_scenes(env):
     cur = cust.get(f"/videos/{did}").json()["doc"]
     cur["scenes"][1]["prompt"] = "A different shot of the product on a marble table"
     r = cust.put(f"/videos/{did}", json=cur)
-    assert r.json()["estimate"]["credits"] == 25
+    assert r.json()["estimate"]["credits"] == 30
     r = cust.post(f"/videos/{did}/render")
-    assert r.json()["shots_to_generate"] == 1 and r.json()["credits_reserved"] == 25
+    assert r.json()["shots_to_generate"] == 1 and r.json()["credits_reserved"] == 30
     assert cust.post(f"/videos/{did}/render").status_code == 409          # already rendering
     _drain(env)
-    assert _job(env, r.json()["job_id"])["result"]["credits_used"] == 25
+    assert _job(env, r.json()["job_id"])["result"]["credits_used"] == 30
     assert len(env["fal"].submits()) == n_submits + 1
-    assert e.available(aid) == before - 25
+    assert e.available(aid) == before - 30
 
 
 def test_videos_are_private_to_their_account(env):
@@ -305,7 +305,7 @@ def test_catalog_lists_qualities_with_prices_and_aliases(env):
     r = env["cust"].get("/video/catalog")
     assert r.status_code == 200
     q = {x["id"]: x for x in r.json()["qualities"]}
-    assert [q[k]["credits_per_15s"] for k in ("motion", "draft", "standard", "premium", "4k")] == [2, 25, 55, 130, 200]
+    assert [q[k]["credits_per_15s"] for k in ("motion", "draft", "standard", "premium", "4k")] == [2, 30, 59, 130, 200]
     assert q["draft"]["engines"] and set(q["draft"]["engines"]) <= {"v1", "v2"}      # fal key only
     assert "kling" not in r.text and "seedance" not in r.text and "wavespeed" not in r.text
     assert {m["id"] for m in r.json()["music"]} >= {"", "uplift"}
@@ -400,9 +400,9 @@ def test_animate_a_creative_is_one_image_to_video_scene_billed_as_video(env):
                                         "aspect": "1:1", "headline": "Spring drop", "prompt": "slow push-in"})
     assert r.status_code == 202, r.text
     out = r.json()
-    assert out["credits_reserved"] == 55 and out["shots_to_generate"] == 1 and out["byo"] is False
+    assert out["credits_reserved"] == 59 and out["shots_to_generate"] == 1 and out["byo"] is False
     assert out["mode"] == "animated creative" and "kling" not in r.text and "wavespeed" not in r.text
-    assert e.available(aid) == before - 55
+    assert e.available(aid) == before - 59
     doc = c.get(f"/videos/{out['video_doc_id']}").json()["doc"]
     assert doc["title"] == "Spring drop" and doc["duration"] == 6 and doc["aspect"] == "1:1"
     assert doc["end_card"] is None and doc["audio"]["voice"] == "" and doc["audio"]["music_track"] == ""
@@ -412,12 +412,12 @@ def test_animate_a_creative_is_one_image_to_video_scene_billed_as_video(env):
     _drain(env)
     job = _job(env, out["job_id"])
     assert job["status"] == "succeeded", job
-    assert job["result"]["credits_used"] == 55 and job["result"]["degraded_scenes"] == []
+    assert job["result"]["credits_used"] == 59 and job["result"]["degraded_scenes"] == []
     subs = env["fal"].submits()
     assert len(subs) == 1 and subs[0][1].endswith("/image-to-video")          # the picture drives the shot
     assert subs[0][2]["start_image_url"].startswith("data:image/") and subs[0][2]["duration"] == "6"
     assert out["video_doc_id"] in {v["docId"] for v in c.get("/videos").json()["videos"]}
-    assert e.available(aid) == before - 55
+    assert e.available(aid) == before - 59
     # a viewer (no campaigns.manage) cannot animate; another account cannot see the clip
     assert env["other"].get(f"/videos/{out['video_doc_id']}").status_code == 404
 
@@ -480,7 +480,7 @@ def test_presenter_spot_is_a_talking_avatar_clip_on_house_credits(env, monkeypat
 
     monkeypatch.setattr(tts, "synth", fake_synth)
     cat = c.get("/video/catalog").json()["presenter"]
-    assert cat["available"] is True and cat["credits_per_15s"] == 55 and cat["max_script_chars"] == 1200
+    assert cat["available"] is True and cat["credits_per_15s"] == 59 and cat["max_script_chars"] == 1200
     before = e.available(aid)
     assert c.post("/videos/presenter", json={**body, "image_id": other_id}).status_code == 404
     assert c.post("/videos/presenter", json={**body, "brand": "nope"}).status_code == 404
@@ -490,9 +490,9 @@ def test_presenter_spot_is_a_talking_avatar_clip_on_house_credits(env, monkeypat
     assert r.status_code == 202, r.text
     out = r.json()
     assert out["mode"] == "presenter" and out["byo"] is False and out["quality"] == "standard"
-    assert out["credits_reserved"] == 55 and out["seconds_estimated"] == presenter.estimate_seconds(script)
+    assert out["credits_reserved"] == 59 and out["seconds_estimated"] == presenter.estimate_seconds(script)
     assert "wavespeed" not in r.text.lower() and "omni" not in r.text.lower()
-    assert e.available(aid) == before - 55
+    assert e.available(aid) == before - 59
     doc = c.get(f"/videos/{out['video_doc_id']}").json()["doc"]
     assert doc["title"] == "Mara's everyday bag" and doc["audio"]["voiceover_text"] == script
     assert len(doc["scenes"]) == 1 and doc["scenes"][0]["source"] == "image" and doc["scenes"][0]["asset_id"] == img_id
@@ -507,9 +507,9 @@ def test_presenter_spot_is_a_talking_avatar_clip_on_house_credits(env, monkeypat
     assert submit[0]["body"]["image"].startswith("https://") and submit[0]["body"]["audio"].startswith("https://")
     assert env["fetched"][-1] == "https://cdn.wavespeed.example/p.mp4"        # output url fetched without the key
     res = job["result"]
-    assert res["credits_used"] == 55 and res["byo"] is False and res["mode"] == "presenter"
+    assert res["credits_used"] == 59 and res["byo"] is False and res["mode"] == "presenter"
     assert res["video_url"].startswith("/video/file/") and res["poster_url"] == f"/gallery/{img_id}.png"
-    assert e.available(aid) == before - 55
+    assert e.available(aid) == before - 59
     v = c.get(f"/videos/{out['video_doc_id']}").json()
     assert v["meta"]["status"] == "ready" and v["render"]["status"] == "succeeded"
     assert out["video_doc_id"] in {x["docId"] for x in c.get("/videos").json()["videos"]}
@@ -535,7 +535,7 @@ def test_presenter_spot_fails_cleanly_when_the_voice_is_missing(env, monkeypatch
     before = e.available(aid)
     r = c.post("/videos/presenter", json={"brand": "demo", "image_id": img_id, "voice": "warm",
                                           "script": "Twelve words of script that nobody will ever get to hear today."})
-    assert r.status_code == 202 and e.available(aid) == before - 55
+    assert r.status_code == 202 and e.available(aid) == before - 59
     _drain(env)
     job = _job(env, r.json()["job_id"])
     assert job["status"] == "failed" and "voice" in (job["error"] or "")
@@ -575,7 +575,7 @@ def test_presenter_spot_respects_the_house_spend_ceilings(env, monkeypatch):
     monkeypatch.delenv("ADPILOT_ACCOUNT_SPEND_CAP_USD")
     r = c.post("/videos/presenter", json=body)
     assert r.status_code == 202, r.text
-    assert e.available(aid) == before - 55
+    assert e.available(aid) == before - 59
     monkeypatch.setenv("ADPILOT_ACCOUNT_SPEND_CAP_USD", "0.01")        # the ceiling is hit meanwhile
     _drain(env)
     job = _job(env, r.json()["job_id"])
@@ -695,11 +695,11 @@ def test_byo_key_renders_on_the_accounts_key_and_draws_the_byo_cap(env, monkeypa
     monkeypatch.setattr(env["vr"], "_http", spy)
     credits0, byo0 = e.available(aid), e.available(aid, byo=True)
     out = _create(env)
-    assert out["byo"] is True and out["credits_reserved"] == 25
-    assert e.available(aid) == credits0 and e.available(aid, byo=True) == byo0 - 25
+    assert out["byo"] is True and out["credits_reserved"] == 30
+    assert e.available(aid) == credits0 and e.available(aid, byo=True) == byo0 - 30
     _drain(env)
     job = _job(env, out["job_id"])
-    assert job["status"] == "succeeded" and job["result"]["byo"] is True and job["result"]["credits_used"] == 25
+    assert job["status"] == "succeeded" and job["result"]["byo"] is True and job["result"]["credits_used"] == 30
     assert seen and set(seen) == {"Key byo-fal-key"}               # only the account's own key was used
     assert e.available(aid) == credits0                             # house credits untouched
 
@@ -878,14 +878,14 @@ def test_long_scene_is_billed_for_the_footage_delivered_not_the_held_frame(env):
     doc["captions"] = []
     r = cust.put(f"/videos/{did}", json=doc)
     assert r.status_code == 200, r.text
-    assert r.json()["estimate"]["credits"] == 50
+    assert r.json()["estimate"]["credits"] == 60
     before = e.available(aid)
     r = cust.post(f"/videos/{did}/render")
-    assert r.json()["credits_reserved"] == 50
+    assert r.json()["credits_reserved"] == 60
     _drain(env)
     job = _job(env, r.json()["job_id"])
     assert job["status"] == "succeeded", job
-    assert job["result"]["credits_used"] == 25 and e.available(aid) == before - 25
+    assert job["result"]["credits_used"] == 30 and e.available(aid) == before - 30
 
 
 def test_billable_seconds_unit():
@@ -904,7 +904,7 @@ def test_video_list_settles_a_render_whose_job_died(env):
     e, aid, cust = env["e"], env["aid"], env["cust"]
     before = e.available(aid)
     out = _create(env)
-    assert e.available(aid) == before - 25
+    assert e.available(aid) == before - 30
     rec = jobs.get(out["job_id"], aid)
     jobs._update(rec, status="failed", error="the job runner stopped before the job finished")
     row = [v for v in cust.get("/videos").json()["videos"] if v["docId"] == out["video_doc_id"]][0]
@@ -974,7 +974,7 @@ def test_concurrent_settlements_refund_a_failed_render_once(env, monkeypatch):
     e, aid = env["e"], env["aid"]
     before = e.available(aid)
     out = _create(env)
-    assert e.available(aid) == before - 25
+    assert e.available(aid) == before - 30
     rec = pl.get_render(out["render_id"], aid)
     snap = ent.get_reservation(aid, rec["reservationId"])
     monkeypatch.setattr(ent, "get_reservation", lambda a, r: copy.deepcopy(snap))   # both read 'reserved'

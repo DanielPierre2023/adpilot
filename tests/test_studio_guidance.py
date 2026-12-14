@@ -89,7 +89,7 @@ CARTOON_SCENARIO = r"""
   const toggle=howto.querySelector('.ct-how-head button');
   out.toggleBefore=toggle.textContent; out.expandedBefore=toggle.getAttribute('aria-expanded');
   toggle.click();
-  out.hiddenAfter=howto.querySelector('.ct-how-body').style.display; out.stored=store['ct.howto']; out.toggleAfter=toggle.textContent;
+  out.hiddenAfter=howto.querySelector('.ct-how-body').style.display; out.stored=('ct.howto' in store)?'stored':'none'; out.toggleAfter=toggle.textContent;
   // recent stills: the pictures are buttons, no new-tab links
   const thumbs=host.querySelectorAll('.ct-thumb-btn');
   out.thumbs=thumbs.length;
@@ -135,7 +135,8 @@ def test_cartoon_lightbox_and_how_to_card(tmp_path):
     assert len(out["steps"]) == 4 and out["steps"][0].startswith("Choose the brand")
     assert out["cost"] == "A still reserves 3 credits; a mascot is drawn once for 5 credits."
     assert out["toggleBefore"] == "Hide steps" and out["expandedBefore"] == "true"
-    assert out["hiddenAfter"] == "none" and out["stored"] == "0" and out["toggleAfter"] == "Show steps"
+    assert out["hiddenAfter"] == "none" and out["toggleAfter"] == "Show steps"
+    assert out["stored"] == "none"        # the state stays in memory: no browser storage key to disclose
     # recent stills open in the lightbox, not in a new tab
     assert out["thumbs"] == 2 and out["blankLinks"] == 0 and out["openButtons"] == 2
     assert out["role"] == "dialog" and out["modal"] == "true" and out["label"] == "Still preview"

@@ -913,6 +913,7 @@ def summary(account_id: str, *, include_invoices: bool = True) -> dict:
             "seats": {"used": seats_used, "limit": snap["limits"]["seats"]},
         },
         "limits": snap["limits"],
+        "trial": snap.get("trial") or {"capped": False},
         "addons": addons,
         "has_customer": bool(rec.get("customerId")),
         "trial_available": bool(not rec.get("trialUsed") and not rec.get("hadSubscription") and _trial_days()),
@@ -1074,6 +1075,7 @@ def _on_checkout_completed(event: dict, sess: dict):
     if not aid:
         return "ignored", "no account for this checkout session", None
     meta = sess.get("metadata") or {}
+    _record_checkout_tax_id(aid, sess)
     if sess.get("mode") == "subscription":
         changes = {"hadSubscription": True}
         if billing_record(aid).get("openPlanCheckout") == sess.get("id"):
@@ -1333,6 +1335,15 @@ def _on_subscription(event: dict, sub: dict):
         if same_period and old_plan != rec["plan"] and status in ("active", "trialing"):
             ent.switch_plan(aid, rec["plan"], ref=f"switch:{sid}:{event['id']}")
             notes.append(f"plan {old_plan} -> {rec['plan']} mid-period")
+        # the card trial: the included allowance is capped until the first invoice is
+        # paid, whatever order Stripe delivers the subscription and invoice events in
+        if status == "trialing":
+            ent.apply_trial_cap(aid, ends_at=rec["trialEnd"])
+            notes.append("trial allowance capped")
+        elif status == "active":
+            ent.lift_trial_cap(aid)
+            if brec.get("subscriptionStatus") == "trialing":
+                notes.append("trial ended: full allowance")
         if status == "past_due" or status == "unpaid":
             accounts.set_billing_status(aid, "past_due")
         elif status == "trialing":
@@ -1610,6 +1621,78 @@ def _on_trial_will_end(event: dict, sub: dict):
     return "done", "trial reminder sent", aid
 
 
+# --------------------------------------------------------------------------- #
+# VAT numbers (Stripe Tax validates EU numbers with VIES; we only record the result)
+# --------------------------------------------------------------------------- #
+# billing record field ``taxId``: {id, type, value, country, verification, updatedAt}.
+# A missing or unverified number never blocks a purchase (consumers buy too): the
+# admin console shows the status so B2B reverse charge can be checked by a human.
+TAX_VERIFICATIONS = ("verified", "unverified", "pending", "unavailable")
+_TAX_TEXT_RE = re.compile(r"[^A-Za-z0-9 ._-]")
+
+
+def _tax_text(v: Any, cap: int) -> str:
+    return _TAX_TEXT_RE.sub("", str(v or ""))[:cap]
+
+
+def _tax_id_view(tid: dict, *, verification: Optional[str] = None, country: Optional[str] = None) -> dict:
+    ver = verification or ((tid.get("verification") or {}).get("status") if isinstance(tid.get("verification"), dict)
+                           else None) or "unavailable"
+    tid_id = tid.get("id")
+    return {"id": tid_id if tid_id and _ID_RE.match(str(tid_id)) else None,
+            "type": _tax_text(tid.get("type"), 32), "value": _tax_text(tid.get("value"), 40),
+            "country": _tax_text(country or tid.get("country"), 2).upper() or None,
+            "verification": ver if ver in TAX_VERIFICATIONS else "unavailable", "updatedAt": _now_iso()}
+
+
+def _on_tax_id(event: dict, tid: dict):
+    aid = _resolve_account(tid)
+    if not aid:
+        return "ignored", "no account for this tax id", None
+    cur = billing_record(aid).get("taxId") or {}
+    if event.get("type") == "customer.tax_id.deleted":
+        same = (cur.get("id") and cur.get("id") == tid.get("id")) or \
+            (cur.get("value") and cur.get("value") == _tax_text(tid.get("value"), 40))
+        if cur and not same:
+            return "done", "another tax id was removed", aid
+        _save_billing(aid, taxId=None)
+        return "done", "tax id removed", aid
+    view = _tax_id_view(tid)
+    if not view["value"]:
+        return "ignored", "tax id without a value", aid
+    _save_billing(aid, taxId=view)
+    return "done", f"tax id {view['verification']}", aid
+
+
+def _record_checkout_tax_id(aid: str, sess: dict) -> None:
+    """The number typed at Checkout (``customer_details.tax_ids``: type + value only).
+    Stripe validates it afterwards and sends customer.tax_id.* with the result, so a
+    number we already hold is left alone (never downgrade a verified one)."""
+    cd = sess.get("customer_details") or {}
+    ids = cd.get("tax_ids") if isinstance(cd, dict) else None
+    first = ids[0] if isinstance(ids, list) and ids and isinstance(ids[0], dict) else None
+    if not first:
+        return
+    view = _tax_id_view(first, verification="pending", country=((cd.get("address") or {}).get("country")))
+    if not view["value"]:
+        return
+    cur = billing_record(aid).get("taxId") or {}
+    if cur.get("value") == view["value"]:
+        return
+    _save_billing(aid, taxId=view)
+
+
+def tax_id_of(account_id: Optional[str]) -> Optional[dict]:
+    """The account's VAT number status for the admin console (read-only), or None."""
+    try:
+        t = billing_record(account_id).get("taxId")
+    except BillingError:
+        return None
+    if not isinstance(t, dict) or not t.get("value"):
+        return None
+    return {k: t.get(k) for k in ("type", "value", "country", "verification")}
+
+
 _HANDLERS = {
     "checkout.session.completed": _on_checkout_completed,
     "checkout.session.async_payment_succeeded": _on_checkout_completed,
@@ -1623,6 +1706,9 @@ _HANDLERS = {
     "invoice.payment_failed": _on_invoice_failed,
     "charge.refunded": _on_charge_refunded,
     "charge.dispute.created": _on_dispute,
+    "customer.tax_id.created": _on_tax_id,
+    "customer.tax_id.updated": _on_tax_id,
+    "customer.tax_id.deleted": _on_tax_id,
 }
 
 WEBHOOK_EVENTS = tuple(_HANDLERS.keys())
