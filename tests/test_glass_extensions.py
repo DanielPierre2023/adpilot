@@ -25,7 +25,7 @@ JS_FILES = sorted(EXT.glob("*.js"))
 # (#000) and the red "unsafe zone" hatch over a creative. Everything else is a token.
 ALLOWED = {
     "30-networks.js": {"#fff", "#0F172A"},                 # text on the dark --side badge / on a light brand colour
-    "30-video.js": {"#0f172a", "#000"},                    # scene colour default, video letterbox
+    "30-video.js": {"#0f172a", "#000", "#ffd60a"},         # scene colour default, video letterbox, caption accent default
     "40-agency.js": {"rgba(127,140,160,.28)", "#0E7D9C", "#C2905A", "#5C6473", "#A0703A", "#13172A"},  # SVG attrs (overridden by CSS classes) + picker defaults
     "40-billing.js": {"#fff", "rgba(255,255,255,.3)"},     # text on the dark --side banner
     "40-placements.js": {"rgba(239,68,68,.22)", "rgba(239,68,68,.08)", "#fff", "#ffffff", "#0e7d9c"},
