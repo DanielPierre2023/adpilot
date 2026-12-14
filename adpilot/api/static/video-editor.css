@@ -71,7 +71,7 @@
 .vx-foot-b .btn{flex:1 1 auto}
 /* "+ Add scene" keeps its size at the end of the scrolling strip */
 .vx-strip>.btn{flex:none;align-self:center;position:sticky;right:2px;z-index:2}
-.vx-ed .vx-strip>.btn.ghost{background:var(--work);box-shadow:0 2px 10px rgba(8,13,28,.18)}
+.vx-ed .vx-strip>.btn.ghost{background:var(--work);box-shadow:var(--shadow-btn)}
 .vx-ed .btn.ghost,.vx-foot .btn.ghost{background:var(--field);border:1px solid var(--line);color:var(--ink)}
 .vx .btn.sm{padding:6px 10px;font-size:12.5px}
 .vx-note{font-size:12px;color:var(--muted);margin-top:6px}
