@@ -42,6 +42,7 @@
       'pub.warnApp': 'The Meta app is not configured on this platform yet.',
       'pub.connectedOk': 'Accounts connected', 'pub.connectFailed': 'Connecting did not complete. Please try again.',
       'pub.confirmDisconnect': 'Disconnect this account? Posts scheduled to it will wait until you reconnect.',
+      'pub.liveNote': 'This post is already live, so it cannot be moved to another day: the network does not allow re-dating a published post. Drag only scheduled posts (and planned creatives) in the calendar; to run this one again, publish the creative on the new day.',
       'pub.saved': 'Saved', 'pub.attempts': 'Attempts', 'pub.noConn': 'No accounts connected yet.',
       'pub.videoCaption': 'Write a caption for the video', 'pub.queued': 'Queued: it will go out within a minute.',
       'pub.connectFirst': 'Connect a social account first: your posts go out there.',
@@ -100,6 +101,7 @@
       'pub.warnApp': 'Aplicația Meta nu este încă configurată pe platformă.',
       'pub.connectedOk': 'Conturi conectate', 'pub.connectFailed': 'Conectarea nu s-a încheiat. Încearcă din nou.',
       'pub.confirmDisconnect': 'Deconectezi acest cont? Postările programate pe el vor aștepta până te reconectezi.',
+      'pub.liveNote': 'Această postare este deja publicată, așa că nu poate fi mutată în altă zi: rețeaua nu permite redatarea unei postări publicate. Trage în calendar doar postările programate (și creativele planificate); ca să o rulezi din nou, publică creativul în ziua nouă.',
       'pub.saved': 'Salvat', 'pub.attempts': 'Încercări', 'pub.noConn': 'Niciun cont conectat încă.',
       'pub.videoCaption': 'Scrie un text pentru video', 'pub.queued': 'În coadă: pleacă în cel mult un minut.',
       'pub.connectFirst': 'Conectează mai întâi un cont social: acolo pleacă postările.',
@@ -158,6 +160,7 @@
       'pub.warnApp': 'Η εφαρμογή Meta δεν έχει ρυθμιστεί ακόμη στην πλατφόρμα.',
       'pub.connectedOk': 'Οι λογαριασμοί συνδέθηκαν', 'pub.connectFailed': 'Η σύνδεση δεν ολοκληρώθηκε. Δοκιμάστε ξανά.',
       'pub.confirmDisconnect': 'Αποσύνδεση αυτού του λογαριασμού; Οι προγραμματισμένες αναρτήσεις θα περιμένουν μέχρι να συνδεθείτε ξανά.',
+      'pub.liveNote': 'Αυτή η δημοσίευση είναι ήδη σε ζωντανή προβολή, άρα δεν μπορεί να μετακινηθεί σε άλλη ημέρα: το δίκτυο δεν επιτρέπει αλλαγή ημερομηνίας σε δημοσιευμένη ανάρτηση. Σύρετε στο ημερολόγιο μόνο προγραμματισμένες δημοσιεύσεις (και σχεδιασμένα δημιουργικά). Για να τρέξει ξανά, δημοσιεύστε το δημιουργικό τη νέα ημέρα.',
       'pub.saved': 'Αποθηκεύτηκε', 'pub.attempts': 'Προσπάθειες', 'pub.noConn': 'Δεν υπάρχουν ακόμη συνδεδεμένοι λογαριασμοί.',
       'pub.videoCaption': 'Γράψτε κείμενο για το βίντεο', 'pub.queued': 'Στην ουρά: θα δημοσιευτεί μέσα σε ένα λεπτό.',
       'pub.connectFirst': 'Συνδέστε πρώτα έναν λογαριασμό κοινωνικού δικτύου: εκεί θα δημοσιευτούν οι αναρτήσεις.',
@@ -216,6 +219,7 @@
       'pub.warnApp': 'L’application Meta n’est pas encore configurée sur la plateforme.',
       'pub.connectedOk': 'Comptes connectés', 'pub.connectFailed': 'La connexion n’a pas abouti. Réessayez.',
       'pub.confirmDisconnect': 'Déconnecter ce compte ? Les publications programmées attendront votre reconnexion.',
+      'pub.liveNote': 'Cette publication est déjà en ligne : elle ne peut pas être déplacée vers un autre jour, le réseau n’autorise pas de redater une publication parue. Dans le calendrier, ne déplacez que les publications programmées (et les créations planifiées) ; pour la rediffuser, publiez la création au nouveau jour.',
       'pub.saved': 'Enregistré', 'pub.attempts': 'Tentatives', 'pub.noConn': 'Aucun compte connecté pour l’instant.',
       'pub.videoCaption': 'Écrivez un texte pour la vidéo', 'pub.queued': 'En file : elle partira dans la minute.',
       'pub.connectFirst': 'Connectez d’abord un compte social : vos publications partiront là.',
@@ -274,6 +278,7 @@
       'pub.warnApp': 'Die Meta-App ist auf der Plattform noch nicht konfiguriert.',
       'pub.connectedOk': 'Konten verbunden', 'pub.connectFailed': 'Die Verbindung wurde nicht abgeschlossen. Bitte erneut versuchen.',
       'pub.confirmDisconnect': 'Dieses Konto trennen? Geplante Beiträge warten, bis Sie es neu verbinden.',
+      'pub.liveNote': 'Dieser Beitrag ist bereits live und kann daher nicht auf einen anderen Tag verschoben werden: Das Netzwerk erlaubt kein Umdatieren eines veröffentlichten Beitrags. Ziehen Sie im Kalender nur geplante Beiträge (und geplante Creatives); um ihn erneut zu bringen, veröffentlichen Sie das Creative am neuen Tag.',
       'pub.saved': 'Gespeichert', 'pub.attempts': 'Versuche', 'pub.noConn': 'Noch keine Konten verbunden.',
       'pub.videoCaption': 'Schreiben Sie einen Text für das Video', 'pub.queued': 'In der Warteschlange: geht innerhalb einer Minute raus.',
       'pub.connectFirst': 'Verbinden Sie zuerst ein Social-Media-Konto: Dort erscheinen Ihre Beiträge.',
@@ -1117,6 +1122,8 @@
     if (p.caption) body.appendChild(h('div', { cls: 'appub-pv' }, [h('div', { cls: 'cp', text: p.caption })]));
     if (p.error) body.appendChild(h('div', { cls: 'appub-warn', text: String(p.error) }));
     if (p.attempts) body.appendChild(h('div', { cls: 'appub-note', text: t('pub.attempts') + ': ' + p.attempts }));
+    // a live post is not draggable (the network cannot re-date it): say so instead of leaving a silent chip
+    if (MOVABLE.indexOf(p.status) < 0) body.appendChild(h('div', { cls: 'appub-warn', text: t('pub.liveNote') }));
     var link = safe(p.permalink);
     var acts = h('div', { cls: 'appub-foot' });
     if (link) acts.appendChild(h('a', { cls: 'btn ghost', href: link, target: '_blank', rel: 'noopener noreferrer', text: t('pub.viewPost') }));

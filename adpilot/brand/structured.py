@@ -553,9 +553,31 @@ SITE_INTEL_SCHEMA: dict = {
         "guarantees": {"type": "array", "items": _s("warranty, returns, money-back, shipping promise")},
         "faqs": {"type": "array", "items": {"type": "object", "properties": {"q": _s(), "a": _s()},
                                             "required": ["q", "a"], "additionalProperties": False}},
-        "audiences": {"type": "array", "items": _s("a distinct customer segment")},
+        "audience_profiles": {"type": "array", "items": {"type": "object", "properties": {
+            "segment": _s("a distinct customer segment, named the way the site addresses it"),
+            "pain": _s("the problem this segment brings, in the site's own terms; empty when unsaid"),
+            "desire": _s("what this segment wants to get or become; empty when unsaid")},
+            "required": ["segment", "pain", "desire"], "additionalProperties": False}},
+        # --- the campaign brief ---------------------------------------------------- #
+        "positioning": _nullable("string"),
+        "key_messages": {"type": "array", "items": _s("a message the site repeats or leads with, in its words")},
+        "proof_points": {"type": "array", "items": _s("a number, year, client, award, certification or "
+                                                       "credential stated on the site")},
+        "objections": {"type": "array", "items": {"type": "object", "properties": {
+            "objection": _s("a doubt a buyer has that the site answers"), "answer": _s("the site's answer")},
+            "required": ["objection", "answer"], "additionalProperties": False}},
+        "tone_words": {"type": "array", "items": _s("one word describing how the site speaks")},
+        "hooks": {"type": "array", "items": _s("a specific opening line for an ad, in the site's language, "
+                                                "built from a fact on the site")},
+        "keywords": {"type": "array", "items": _s("a term a buyer would type into a search engine or ask an "
+                                                   "answer engine to find this company")},
+        "ctas": {"type": "array", "items": _s("a call to action as worded on the site")},
+        "content_pillars": {"type": "array", "items": _s("a theme the company can post about every week")},
+        "competitors_mentioned": {"type": "array", "items": _s("a competitor or alternative the site names")},
     },
-    "required": ["products", "offers", "usps", "testimonials", "guarantees", "faqs", "audiences"],
+    "required": ["products", "offers", "usps", "testimonials", "guarantees", "faqs", "audience_profiles",
+                 "positioning", "key_messages", "proof_points", "objections", "tone_words", "hooks",
+                 "keywords", "ctas", "content_pillars", "competitors_mentioned"],
     "additionalProperties": False,
 }
 
@@ -563,12 +585,20 @@ def _site_intel_system() -> str:
     from ..specialists import council
 
     return council(
-        "brand", "seo", "market", "critic",
-        task=("Extract advertising facts from a company's website text. Report only what the text states: "
-              "real product names, prices with their currency, current offers, specific differentiators, "
-              "customer testimonials quoted verbatim, guarantees, FAQs and customer segments — the entity-clear "
-              "facts a search or answer engine would quote. Never invent a price, rating, quote or guarantee; "
-              "leave a field empty or null when the text does not say it."))
+        "brand", "strategy", "seo", "market", "copy", "critic",
+        task=("Read a company's website text the way a top agency's planning team reads a new client before "
+              "the first campaign, and write the brief from it. Report only what the text states or clearly "
+              "implies: real product names, prices with their currency, current offers, specific differentiators, "
+              "customer testimonials quoted verbatim, guarantees, FAQs. Then the brief: the positioning in one "
+              "sentence (who it is for, what it does, why it and not another); each audience segment with the "
+              "pain it brings and the desire it has, in the site's own words; the key messages the site leads "
+              "with; proof points (numbers, years, clients, awards, certifications); the objections a buyer "
+              "would raise and the site's answer to each; the tone in a few words; up to five specific opening "
+              "lines for ads in the site's language, each built from a fact on the site; the search and "
+              "answer-engine terms a buyer would use; the calls to action as worded; the content pillars the "
+              "company can post about every week; competitors or alternatives the site names. Never invent a "
+              "price, rating, quote, number or guarantee; leave a field empty or null when the text does not "
+              "say it. Specific beats complete: three true points outrank ten generic ones."))
 
 
 SITE_INTEL_SYSTEM = _site_intel_system()
@@ -636,9 +666,112 @@ def _clean_llm(data: dict, site: str) -> dict:
             q, a = _text(f.get("q"), 200), _text(f.get("a"), 600)
             if ok(q) and ok(a):
                 faqs.append({"q": q, "a": a})
+    # audiences: the brief's profiles (segment / pain / desire) and, for every consumer
+    # that reads plain segment names, the same segments as strings
+    profiles: list[dict] = []
+    for a in (data.get("audience_profiles") or data.get("audiences") or [])[:12]:
+        if isinstance(a, dict):
+            seg = _text(a.get("segment"), 160)
+            if ok(seg) and len(seg) >= 3 and all(seg != p["segment"] for p in profiles):
+                profiles.append({"segment": seg, "pain": _text(a.get("pain"), 200), "desire": _text(a.get("desire"), 200)})
+        else:
+            seg = _text(a, 160)
+            if ok(seg) and len(seg) >= 3 and all(seg != p["segment"] for p in profiles):
+                profiles.append({"segment": seg, "pain": "", "desire": ""})
+    profiles = [p for p in profiles if ok(p["pain"] or "x") and ok(p["desire"] or "x")][:6]
+    objections = []
+    for o in (data.get("objections") or [])[:10]:
+        if isinstance(o, dict):
+            q, a = _text(o.get("objection"), 200), _text(o.get("answer"), 300)
+            if ok(q) and ok(a):
+                objections.append({"objection": q, "answer": a})
+    positioning = _text(data.get("positioning"), 240) if data.get("positioning") else ""
     return {"products": products, "offers": strings("offers"), "usps": strings("usps"),
             "testimonials": testimonials[:8], "guarantees": strings("guarantees"),
-            "faqs": faqs[:8], "audiences": strings("audiences", 160, 6)}
+            "faqs": faqs[:8], "audiences": [p["segment"] for p in profiles],
+            "audience_profiles": profiles,
+            "positioning": positioning if ok(positioning) else "",
+            "key_messages": strings("key_messages", 200, 6), "proof_points": strings("proof_points", 160, 8),
+            "objections": objections[:6], "tone_words": strings("tone_words", 30, 6),
+            "hooks": strings("hooks", 200, 5), "keywords": strings("keywords", 80, 12),
+            "ctas": strings("ctas", 60, 5), "content_pillars": strings("content_pillars", 120, 5),
+            "competitors_mentioned": strings("competitors_mentioned", 80, 5)}
+
+
+# the brief's fields the LLM pass fills; empty when the page said nothing (or no model ran)
+BRIEF_LISTS = ("key_messages", "proof_points", "tone_words", "hooks", "keywords", "ctas", "content_pillars",
+               "competitors_mentioned")
+
+
+# --------------------------------------------------------------------------- #
+# facts read from the HTML without a model: social profiles, contact, languages
+# --------------------------------------------------------------------------- #
+_SOCIAL_HOSTS = (("facebook", ("facebook.com", "fb.com")), ("instagram", ("instagram.com",)),
+                 ("linkedin", ("linkedin.com",)), ("tiktok", ("tiktok.com",)),
+                 ("youtube", ("youtube.com", "youtu.be")), ("x", ("x.com", "twitter.com")))
+_SOCIAL_SKIP = re.compile(r"/(?:sharer|share|intent|plugins|dialog|login|hashtag|search)(?:[/?#.]|$)", re.I)
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+_PHONE_RE = re.compile(r"^\+?[\d\s().-]{6,24}$")
+_LANG_CODE = re.compile(r"^[a-zA-Z]{2}(?:-[a-zA-Z]{2,4})?$")
+
+
+def social_links(soup: BeautifulSoup, limit: int = 6) -> dict[str, str]:
+    """The company's own profile links (facebook, instagram, linkedin, tiktok, youtube, x):
+    the first https link per network that is not a share/login/plugin URL."""
+    out: dict[str, str] = {}
+    for a in soup.find_all("a", href=True):
+        href = str(a["href"]).strip()
+        if not href.lower().startswith("https://") or len(href) > 300 or _SOCIAL_SKIP.search(href):
+            continue
+        host = (urlparse(href).hostname or "").lower()
+        host = host[4:] if host.startswith("www.") else host
+        for net, hosts in _SOCIAL_HOSTS:
+            if net in out:
+                continue
+            if any(host == h or host.endswith("." + h) for h in hosts) and urlparse(href).path.strip("/"):
+                out[net] = href
+        if len(out) >= limit:
+            break
+    return out
+
+
+def contact_info(soup: BeautifulSoup) -> dict[str, str]:
+    """The first mailto: and tel: the site publishes (its own contact, so ads may use it)."""
+    email = phone = ""
+    for a in soup.find_all("a", href=True):
+        href = str(a["href"]).strip()
+        low = href.lower()
+        if not email and low.startswith("mailto:"):
+            cand = href[7:].split("?")[0].strip()
+            if _EMAIL_RE.match(cand) and len(cand) <= 120:
+                email = cand
+        elif not phone and low.startswith("tel:"):
+            cand = href[4:].split("?")[0].strip()
+            if _PHONE_RE.match(cand):
+                phone = re.sub(r"\s+", " ", cand)
+        if email and phone:
+            break
+    return {"email": email, "phone": phone}
+
+
+def site_languages(soup: BeautifulSoup, html: str) -> list[str]:
+    """Languages the page declares (``<html lang>`` first, then every hreflang); no
+    network. The brand extractor's own detection (sitemap, rendered switcher) is richer
+    and is reused by the caller when it is available."""
+    out: list[str] = []
+
+    def add(code) -> None:
+        c = str(code or "").strip().lower().split("-")[0]
+        if c == "gr":
+            c = "el"
+        if len(c) == 2 and c.isalpha() and c not in ("x",) and c not in out:
+            out.append(c)
+
+    if soup.html is not None and soup.html.get("lang") and _LANG_CODE.match(str(soup.html.get("lang"))):
+        add(soup.html.get("lang"))
+    for tag in soup.find_all(attrs={"hreflang": True})[:60]:
+        add(tag.get("hreflang"))
+    return out[:12]
 
 
 # --------------------------------------------------------------------------- #
@@ -800,6 +933,14 @@ def extract_site_intel(url: str, *, router=None, fetch: Optional[Callable] = Non
         "audiences": llm_part.get("audiences") or [],
         "trust_signals": trust_signals(soup),
         "rating": rating,
+        # the campaign brief (LLM pass) and the facts read straight from the HTML
+        "positioning": llm_part.get("positioning") or "",
+        "audience_profiles": llm_part.get("audience_profiles") or [],
+        "objections": llm_part.get("objections") or [],
+        **{k: llm_part.get(k) or [] for k in BRIEF_LISTS},
+        "socials": social_links(soup),
+        "contact": contact_info(soup),
+        "languages": site_languages(soup, html),
         "needs_js": needs_js and not rendered,
         "rendered": rendered,
         "sources": sources,
@@ -822,13 +963,35 @@ def compact_intel(intel: dict, featured: int = 8) -> dict:
         "testimonials": (intel.get("testimonials") or [])[:3],
         "faqs": (intel.get("faqs") or [])[:4], "audiences": (intel.get("audiences") or [])[:4],
         "trust_signals": (intel.get("trust_signals") or [])[:6], "rating": intel.get("rating"),
+        # the brief travels with the brand: the planner, the copywriter and the director read it
+        "positioning": str(intel.get("positioning") or "")[:240],
+        "audience_profiles": [p for p in (intel.get("audience_profiles") or []) if isinstance(p, dict)][:4],
+        "objections": [o for o in (intel.get("objections") or []) if isinstance(o, dict)][:4],
+        **{k: [str(v) for v in (intel.get(k) or []) if v][:_BRIEF_KEEP.get(k, 5)] for k in BRIEF_LISTS},
+        "socials": {k: v for k, v in (intel.get("socials") or {}).items() if isinstance(v, str)},
+        "contact": {k: v for k, v in (intel.get("contact") or {}).items() if isinstance(v, str) and v},
+        "languages": [str(x) for x in (intel.get("languages") or [])][:8],
         "needs_js": bool(intel.get("needs_js")), "sources": intel.get("sources") or [],
     }
 
 
-def site_facts_text(intel: Optional[dict], limit: int = 1400) -> str:
+_BRIEF_KEEP = {"key_messages": 5, "proof_points": 6, "tone_words": 5, "hooks": 5, "keywords": 10, "ctas": 4,
+               "content_pillars": 5, "competitors_mentioned": 5}
+
+
+def brief_is_empty(intel: Optional[dict]) -> bool:
+    """True when the site read produced no campaign brief (no model ran, or the page said nothing)."""
+    if not isinstance(intel, dict):
+        return True
+    return not (intel.get("positioning") or intel.get("audience_profiles") or intel.get("objections")
+                or any(intel.get(k) for k in BRIEF_LISTS))
+
+
+def site_facts_text(intel: Optional[dict], limit: int = 2200) -> str:
     """The brand's verified site facts (real products and prices, offers,
-    guarantees, rating) as plain lines for a copy prompt. Empty when unknown."""
+    guarantees, rating) and its campaign brief (positioning, audiences with their
+    pain and desire, key messages, proof points, objections, hooks, calls to action)
+    as plain lines for a prompt. Empty when unknown."""
     if not isinstance(intel, dict) or not intel:
         return ""
     lines: list[str] = []
@@ -850,6 +1013,34 @@ def site_facts_text(intel: Optional[dict], limit: int = 1400) -> str:
     r = intel.get("rating")
     if isinstance(r, dict) and r.get("value"):
         lines.append(f"Rating: {r.get('value')}/5" + (f" from {r['count']} reviews" if r.get("count") else ""))
+    # the brief
+    if intel.get("positioning"):
+        lines.append(f"Positioning: {intel['positioning']}")
+    auds = []
+    for p in (intel.get("audience_profiles") or [])[:4]:
+        if isinstance(p, dict) and p.get("segment"):
+            bits = [str(p["segment"])]
+            if p.get("pain"):
+                bits.append(f"pain: {p['pain']}")
+            if p.get("desire"):
+                bits.append(f"wants: {p['desire']}")
+            auds.append(" — ".join(bits))
+    if auds:
+        lines.append("Audiences: " + " | ".join(auds))
+    for key, label in (("key_messages", "Key messages"), ("proof_points", "Proof points"),
+                       ("hooks", "Hooks the site supports"), ("ctas", "Calls to action as worded"),
+                       ("tone_words", "Tone"), ("content_pillars", "Content pillars"),
+                       ("competitors_mentioned", "Competitors named on the site")):
+        vals = [str(v) for v in (intel.get(key) or []) if v][:5]
+        if vals:
+            lines.append(f"{label}: " + "; ".join(vals))
+    objs = [f"{o['objection']} → {o['answer']}" for o in (intel.get("objections") or [])[:4]
+            if isinstance(o, dict) and o.get("objection") and o.get("answer")]
+    if objs:
+        lines.append("Objections answered: " + " | ".join(objs))
+    langs = [str(x) for x in (intel.get("languages") or []) if x]
+    if langs:
+        lines.append("Site languages: " + ", ".join(langs))
     text = "\n".join(lines)
     return text[:limit]
 
@@ -861,5 +1052,6 @@ def site_facts_block(brand) -> str:
     text = site_facts_text(getattr(brand, "site_intel", None))
     if not text:
         return ""
-    return ("\nSITE FACTS (read from the brand's own site; use only these prices and offers, never invent others):\n"
-            + fence("SITE_FACTS", text, 1600))
+    return ("\nSITE FACTS (read from the brand's own site; use only these prices and offers, never invent others; "
+            "the positioning, audiences, proof points and objections are the brief to write against):\n"
+            + fence("SITE_FACTS", text, 2400))

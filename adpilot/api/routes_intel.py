@@ -303,7 +303,11 @@ def product_lock(req: ProductLockRequest, _r=Depends(require_role("editor")),
     saved = gallery.save(out.png, account_id=aid)
     if not saved:
         raise HTTPException(500, "could not store the image")
-    return {"image_id": saved[0], "url": saved[1], "credits_units": used, **out.meta()}
+    meta = out.meta()
+    # tenants never see the provider name or the house price; an opaque engine alias is fine
+    meta.pop("usd", None)
+    meta["engine"] = R.alias_of(meta.pop("provider", None) or "") or ""
+    return {"image_id": saved[0], "url": saved[1], "credits_units": used, **meta}
 
 
 # --------------------------------------------------------------------------- #
@@ -330,4 +334,10 @@ def llm_usage(month: Optional[str] = None, _r=Depends(require_role("viewer")),
 
     if month is not None and not _MONTH.match(month):
         raise HTTPException(400, "month must look like 2026-12")
-    return _usage(aid, month or month_rid())
+    from ..auth import is_platform_admin
+
+    u = _usage(aid, month or month_rid())
+    if not is_platform_admin(_r):
+        # tenants see their call and token counts, never what the text cost the house
+        u = {k: v for k, v in u.items() if k not in ("usd", "usd_byo")}
+    return u

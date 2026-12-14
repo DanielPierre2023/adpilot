@@ -194,6 +194,12 @@ def _brand_facts(brand, target: Optional[dict]) -> str:
                      f"(objective {target.get('objective', '')}, CTA {target.get('cta', '')})")
     if getattr(brand, "notes", None):
         parts.append(f"Notes: {brand.notes}")
+    # the campaign brief read from the brand's own site: positioning, audiences, proof, hooks
+    from .brand.structured import site_facts_text
+
+    facts = site_facts_text(getattr(brand, "site_intel", None), limit=1800)
+    if facts:
+        parts.append("Site facts and brief (verified on the brand's site; prices and claims only from here):\n" + facts)
     return "\n".join(parts)
 
 
@@ -237,7 +243,12 @@ def ideas_for(brand, target: Optional[dict], *, objective: str, budget: float, c
     """(ideas, source): the LLM's when it answers in shape, the offline rotation otherwise."""
     if router is not None and slots:
         user = (f"Objective: {objective}. Budget: {budget:.0f} {currency} over the period. Language: {language}.\n"
-                + fence("BRAND", _brand_facts(brand, target), 3000)
+                "Plan like the lead strategist of a top agency: every theme names a real product, offer, proof point "
+                "or audience pain from the brand facts; each hook is a specific first line a reader would stop for, "
+                "not a slogan; the arc moves from attention (launch) through proof and objections (build) to the "
+                "offer and the deadline (push); seasonal slots use the holiday as a reason, not decoration; "
+                "spread angles so no two consecutive slots share one.\n"
+                + fence("BRAND", _brand_facts(brand, target), 5000)
                 + ("\n" + fence("NOTES_FROM_THE_TEAM", notes, 1000) if notes else "")
                 + "\n" + fence("SLOTS", _slot_lines(slots), 6000)
                 + f"\nReturn exactly {len(slots)} slot entries, i from 0 to {len(slots) - 1}.")

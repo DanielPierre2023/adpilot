@@ -273,7 +273,10 @@ body.lp{margin:0;background-color:var(--paper);color:var(--ink);font-family:var(
 
 /* closing */
 .close-sec{padding-top:0}
-.close{border:2px solid var(--ink);border-radius:18px;background:#fff;padding:clamp(30px,6vw,64px);display:grid;justify-items:start;gap:14px}
+.close{position:relative;overflow:hidden;isolation:isolate;border:2px solid var(--ink);border-radius:18px;background:#fff;padding:clamp(30px,6vw,64px);display:grid;justify-items:start;gap:14px}
+/* a very discreet dashboard wireframe behind the closing card: decorative only, text stays on white */
+.close::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url(/static/landing-dashboard.svg) right -60px bottom -70px/min(44%,520px) auto no-repeat;opacity:.06}
+.close>*{position:relative}
 .close h2{font-size:clamp(1.9rem,4vw,3rem);font-weight:800}
 .close p{color:var(--ink2);font-size:1.1rem}
 .close .btn{margin-top:8px}

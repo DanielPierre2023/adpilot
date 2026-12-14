@@ -981,3 +981,50 @@ def test_concurrent_settlements_refund_a_failed_render_once(env, monkeypatch):
     pl._fail(dict(rec), aid, "runner lost")
     pl._fail(dict(rec), aid, "runner lost")
     assert e.available(aid) == before
+
+
+# --------------------------------------------------------------------------- #
+# the production store hands stored ints back as floats (Convex numbers are float64)
+# --------------------------------------------------------------------------- #
+def _floatify(v):
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int):
+        return float(v)
+    if isinstance(v, list):
+        return [_floatify(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _floatify(x) for k, x in v.items()}
+    return v
+
+
+class _FloatStore:
+    """Every record read or written comes back with ints turned into floats."""
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def put_record(self, collection, rid, data, account_id):
+        return _floatify(self._inner.put_record(collection, rid, data, account_id))
+
+    def get_record(self, collection, rid, account_id):
+        return _floatify(self._inner.get_record(collection, rid, account_id))
+
+
+def test_render_survives_ints_stored_as_floats(env, monkeypatch):
+    """Regression: a render record read back with index 0.0 / seconds 3.0 / attempt
+    counts as floats must still pick its scene and assemble (TypeError: list indices
+    must be integers or slices, not float)."""
+    from adpilot.video import pipeline as pl
+
+    real = pl._store
+    monkeypatch.setattr(pl, "_store", lambda: _FloatStore(real()))
+    out = _create(env)
+    _drain(env)
+    job = _job(env, out["job_id"])
+    assert job["status"] == "succeeded", job
+    assert job["result"]["degraded_scenes"] == []
+    assert len(env["fal"].submits()) == out["shots_to_generate"]

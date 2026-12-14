@@ -295,3 +295,29 @@ def test_calendar_shows_planned_slots_as_movable_chips():
     assert "if (p.plan_id) {" in src and "{ method: 'PATCH', body: { date: nk } }" in src
     assert "t('pub.planMoved')" in src and "sl.status === 'skipped'" in src
     assert ".appub-chip.planned{--st:var(--accent2);--st-bg:transparent;border:1px dashed var(--accent2)" in src   # Glass: accent as a line is --accent2
+
+
+def test_planner_prompt_carries_the_site_brief_and_the_strategist_bar():
+    """The LLM planner reads the brand's verified site facts and campaign brief (positioning,
+    audiences, proof, hooks) and is held to the agency bar: real facts per theme, specific hooks."""
+    from adpilot import planner as P
+    from adpilot.models import BrandProfile
+
+    seen = {}
+
+    class R:
+        def chat_json(self, system, user, max_tokens=1200):
+            seen["system"], seen["user"] = system, user
+            return {"summary": "arc", "slots": [{"i": 0, "theme": "Built for the 50k: the shoe", "hook": "Your 50k starts at the shoe.", "angle": "proof"}]}
+
+    brand = BrandProfile(slug="t", name="Trail", url="https://trail.test",
+                         site_intel={"positioning": "Trail shoes for runners who go past the marathon.",
+                                     "audience_profiles": [{"segment": "Trail runners", "pain": "blisters", "desire": "forget the shoe"}],
+                                     "hooks": ["Your 50k starts at the shoe."], "proof_points": ["12 years"]})
+    slots = [{"date": "2026-03-02", "platform": "meta", "market": "RO", "format": "post", "phase": "launch", "holiday": None}]
+    ideas, source = P.ideas_for(brand, None, objective="sales", budget=500, currency="EUR", language="en",
+                                notes="", slots=slots, router=R())
+    assert source == "llm" and ideas["slots"][0]["angle"] == "proof"
+    u = seen["user"]
+    assert "Positioning: Trail shoes" in u and "Trail runners — pain: blisters" in u and "12 years" in u
+    assert "lead strategist of a top agency" in u and "proof and objections (build)" in u

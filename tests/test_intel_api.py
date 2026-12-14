@@ -173,7 +173,8 @@ def test_product_lock_charges_only_for_ai_images(tenants, monkeypatch):
     r = acme.post("/intel/product-lock", json={"image_id": iid, "scene": "kitchen", "quality": "high",
                                               "width": 512, "height": 640})
     assert r.status_code == 200, r.text
-    assert r.json()["credits_units"] == 1 and r.json()["provider"] == "fal"
+    assert r.json()["credits_units"] == 1 and r.json()["engine"] == "i3"
+    assert "provider" not in r.json() and "usd" not in r.json()        # no vendor name, no house price
     (args, kw), = calls["reserve"]
     assert args[1] == "image" and args[2] == 1 and kw["quality"] == "premium" and kw["byo"] is False
     assert calls["commit"] == [1]

@@ -29,7 +29,8 @@ global.window={AdPilot:{
   on:(ev,fn)=>{rec.handlers[ev]=fn;return ()=>{};},
   registerView:(v)=>{rec.views.push(v);return true;},
   registerSettingsPanel:(p)=>{rec.panels.push(p);return true;},
-  api:async(path)=>{ if(path==='/intel/router') return {routes:{draft:['fal<img>']},configured:{'fal<img>':false}};
+  api:async(path)=>{ if(path==='/auth/me') return {platformAdmin:true};
+    if(path==='/intel/router') return {routes:{draft:['fal<img>']},configured:{'fal<img>':false}};
     if(path==='/intel/llm-usage') return {calls:2,tokens_in:10,tokens_out:5,usd:0.01,usd_byo:0};
     throw new Error('nope'); },
 }};
@@ -69,30 +70,41 @@ def test_settings_panel_escapes_provider_names(tmp_path):
     res = _run(tmp_path, r"""
 const host=document.createElement('div');
 rec.panels[0].render(host).then(()=>{
-  const tbl=host.children[0]; const html=tbl.children.map(r=>r.innerHTML).join('');
-  process.stdout.write(JSON.stringify({html, usage:host.children[1].textContent}));
+  const tbl=host.children[1]; const html=tbl.children.map(r=>r.innerHTML).join('');
+  process.stdout.write(JSON.stringify({note:host.children[0].textContent, html, usage:host.children[2].textContent}));
 });
 """)
     assert "<img>" not in res["html"] and "fal&lt;img&gt;" in res["html"]
+    assert "only the platform admin" in res["note"]
     assert "2 calls" in res["usage"]
     assert "<b>Drafts</b>" in res["html"]          # a task's label, not its internal id
 
 
-def test_settings_panel_shows_engine_names_without_key_status_to_tenants(tmp_path):
-    """The tenant view of /intel/router has engine ids and no key status: the panel
-    names the engines and shows no key pills."""
+def test_settings_panel_renders_nothing_for_tenants(tmp_path):
+    """The engines panel is an operator surface: a workspace owner, editor or viewer
+    (no platformAdmin on /auth/me) gets an empty host — no engine ids, no key status,
+    no cost line — even when the API would answer."""
     res = _run(tmp_path, r"""
-window.AdPilot.api=async(path)=>{ if(path==='/intel/router') return {routes:{typography:['i4','i1'],draft:['i9<b>']}};
+window.AdPilot.api=async(path)=>{ if(path==='/auth/me') return {platformAdmin:false, role:'owner'};
+  if(path==='/intel/router') return {routes:{typography:['i4','i1'],draft:['i9<b>']}};
+  if(path==='/intel/llm-usage') return {calls:2,tokens_in:10,tokens_out:5};
   throw new Error('nope'); };
 const host=document.createElement('div');
 rec.panels[0].render(host).then(()=>{
-  const tbl=host.children[0]; const html=tbl.children.map(r=>r.innerHTML).join('');
-  process.stdout.write(JSON.stringify({html}));
+  process.stdout.write(JSON.stringify({n:host.children.length}));
 });
 """)
-    assert "Lettering picture engine" in res["html"]
-    assert "intel.keyOn" not in res["html"] and "key set" not in res["html"] and "no key" not in res["html"]
-    assert "i9&lt;b&gt;" in res["html"] and "<b>i9" not in res["html"]
+    assert res["n"] == 0
+
+
+def test_settings_panel_renders_nothing_when_identity_is_unknown(tmp_path):
+    res = _run(tmp_path, r"""
+window.AdPilot.api=async(path)=>{ if(path==='/auth/me') throw new Error('401');
+  return {routes:{draft:['i1']}}; };
+const host=document.createElement('div');
+rec.panels[0].render(host).then(()=>{ process.stdout.write(JSON.stringify({n:host.children.length})); });
+""")
+    assert res["n"] == 0
 
 
 def test_every_routing_task_has_a_label(tmp_path):

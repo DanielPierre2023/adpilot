@@ -334,7 +334,7 @@ def _advance_shots(rec: dict, acct: dict, aid: str) -> bool:
             shot["error"] = shot.get("error") or "no video provider is configured for this quality"
             continue
         p = cands[0]
-        sc = (doc.get("scenes") or [])[shot["index"]]
+        sc = (doc.get("scenes") or [])[int(shot["index"])]      # the store may hand ints back as floats
         seconds = p.clip_seconds(shot["seconds"], quality)
         if source == "house" and not _house_budget_ok(aid, p.cost_usd(seconds, quality)):
             shot["status"] = "degraded"

@@ -5,6 +5,8 @@
   if (!AP || typeof document === 'undefined' || !AP.registerView || !AP.on) return;
 
   AP.i18n.add('en', {
+    'intel.brief': 'Campaign brief', 'intel.briefSub': 'What the site says about who it serves and why it wins — the planner, the copywriters and the art director write against this.', 'intel.briefNone': 'No brief yet: read the site again with AI text available, or write the positioning in Brand memory.', 'intel.positioning': 'Positioning', 'intel.audiences': 'Audiences', 'intel.pain': 'Pain', 'intel.desire': 'Wants', 'intel.messages': 'Key messages', 'intel.proof': 'Proof points', 'intel.objections': 'Objections answered', 'intel.hooks': 'Hooks the site supports', 'intel.keywords': 'Search & answer-engine terms', 'intel.ctas': 'Calls to action', 'intel.tone': 'Tone', 'intel.pillars': 'Content pillars', 'intel.competitors': 'Competitors named', 'intel.socials': 'Social profiles', 'intel.contact': 'Contact', 'intel.languages': 'Site languages',
+    'intel.operatorOnly': 'Operator view: only the platform admin sees this panel. Customers never see engines, keys or costs.', 'intel.notes': 'Checks', 'intel.flag.scene': 'The scene is AI-generated', 'intel.flag.pixels': 'Your product keeps its original pixels', 'intel.flag.edges': 'Check the edges of the cut-out',
     'intel.view': 'Site intel', 'intel.noBrand': 'Select a brand in Studio first.',
     'intel.read': 'Read site', 'intel.reread': 'Read again', 'intel.reading': 'Reading the site…',
     'intel.none': 'Not read yet. "Read site" pulls real products, prices, offers and reviews from the website.',
@@ -26,6 +28,8 @@
     'intel.task.draft': 'Drafts', 'intel.task.photoreal': 'Photographic scenes', 'intel.task.typography': 'Text in the picture', 'intel.task.vector': 'Vector & flat art', 'intel.task.edit': 'Edits of your picture'
   });
   AP.i18n.add('ro', {
+    'intel.brief': 'Brief de campanie', 'intel.briefSub': 'Ce spune site-ul despre cui se adresează și de ce câștigă — planificatorul, copywriterii și directorul artistic scriu pe baza lui.', 'intel.briefNone': 'Încă fără brief: citește site-ul din nou cu textul AI disponibil sau scrie poziționarea în Memoria brandului.', 'intel.positioning': 'Poziționare', 'intel.audiences': 'Audiențe', 'intel.pain': 'Problema', 'intel.desire': 'Dorința', 'intel.messages': 'Mesaje-cheie', 'intel.proof': 'Dovezi', 'intel.objections': 'Obiecții cu răspuns', 'intel.hooks': 'Hook-uri susținute de site', 'intel.keywords': 'Termeni de căutare', 'intel.ctas': 'Îndemnuri la acțiune', 'intel.tone': 'Ton', 'intel.pillars': 'Piloni de conținut', 'intel.competitors': 'Concurenți menționați', 'intel.socials': 'Profiluri sociale', 'intel.contact': 'Contact', 'intel.languages': 'Limbile site-ului',
+    'intel.operatorOnly': 'Vedere de operator: doar administratorul platformei vede acest panou. Clienții nu văd niciodată motoare, chei sau costuri.', 'intel.notes': 'Verificări', 'intel.flag.scene': 'Decorul este generat de AI', 'intel.flag.pixels': 'Produsul tău păstrează pixelii originali', 'intel.flag.edges': 'Verifică marginile decupajului',
     'intel.view': 'Date site', 'intel.noBrand': 'Alege mai întâi un brand în Studio.',
     'intel.read': 'Citește site-ul', 'intel.reread': 'Citește din nou', 'intel.reading': 'Citim site-ul…',
     'intel.none': 'Încă necitit. „Citește site-ul” preia produsele, prețurile, ofertele și recenziile reale.',
@@ -47,6 +51,8 @@
     'intel.task.draft': 'Schițe', 'intel.task.photoreal': 'Scene fotografice', 'intel.task.typography': 'Text în imagine', 'intel.task.vector': 'Grafică vectorială', 'intel.task.edit': 'Editări ale imaginii tale'
   });
   AP.i18n.add('el', {
+    'intel.brief': 'Σύνοψη καμπάνιας', 'intel.briefSub': 'Τι λέει ο ιστότοπος για το ποιους εξυπηρετεί και γιατί υπερέχει — ο σχεδιασμός, οι κειμενογράφοι και η καλλιτεχνική διεύθυνση γράφουν με βάση αυτό.', 'intel.briefNone': 'Δεν υπάρχει ακόμη σύνοψη: διαβάστε ξανά τον ιστότοπο με διαθέσιμο κείμενο AI ή γράψτε την τοποθέτηση στη Μνήμη μάρκας.', 'intel.positioning': 'Τοποθέτηση', 'intel.audiences': 'Κοινά', 'intel.pain': 'Πρόβλημα', 'intel.desire': 'Επιθυμία', 'intel.messages': 'Βασικά μηνύματα', 'intel.proof': 'Αποδείξεις', 'intel.objections': 'Αντιρρήσεις με απάντηση', 'intel.hooks': 'Αφετηρίες που στηρίζει ο ιστότοπος', 'intel.keywords': 'Όροι αναζήτησης', 'intel.ctas': 'Κλήσεις σε δράση', 'intel.tone': 'Τόνος', 'intel.pillars': 'Πυλώνες περιεχομένου', 'intel.competitors': 'Ανταγωνιστές που αναφέρονται', 'intel.socials': 'Κοινωνικά προφίλ', 'intel.contact': 'Επικοινωνία', 'intel.languages': 'Γλώσσες ιστότοπου',
+    'intel.operatorOnly': 'Προβολή διαχειριστή: μόνο ο διαχειριστής της πλατφόρμας βλέπει αυτόν τον πίνακα. Οι πελάτες δεν βλέπουν ποτέ μηχανές, κλειδιά ή κόστη.', 'intel.notes': 'Έλεγχοι', 'intel.flag.scene': 'Το σκηνικό δημιουργήθηκε από AI', 'intel.flag.pixels': 'Το προϊόν σας διατηρεί τα αρχικά pixel', 'intel.flag.edges': 'Ελέγξτε τις άκρες της αποκοπής',
     'intel.view': 'Στοιχεία ιστότοπου', 'intel.noBrand': 'Επιλέξτε πρώτα μια μάρκα στο Studio.',
     'intel.read': 'Ανάγνωση ιστότοπου', 'intel.reread': 'Νέα ανάγνωση', 'intel.reading': 'Διαβάζουμε τον ιστότοπο…',
     'intel.none': 'Δεν έχει διαβαστεί. Η «Ανάγνωση ιστότοπου» φέρνει πραγματικά προϊόντα, τιμές, προσφορές και κριτικές.',
@@ -68,6 +74,8 @@
     'intel.task.draft': 'Πρόχειρα', 'intel.task.photoreal': 'Φωτογραφικές σκηνές', 'intel.task.typography': 'Κείμενο μέσα στην εικόνα', 'intel.task.vector': 'Διανυσματικά γραφικά', 'intel.task.edit': 'Επεξεργασία της εικόνας σας'
   });
   AP.i18n.add('fr', {
+    'intel.brief': 'Brief de campagne', 'intel.briefSub': 'Ce que le site dit de ses clients et de ce qui le distingue — le planificateur, les rédacteurs et la direction artistique écrivent à partir de là.', 'intel.briefNone': 'Pas encore de brief : relisez le site avec le texte IA disponible ou écrivez le positionnement dans la Mémoire de marque.', 'intel.positioning': 'Positionnement', 'intel.audiences': 'Audiences', 'intel.pain': 'Problème', 'intel.desire': 'Attente', 'intel.messages': 'Messages clés', 'intel.proof': 'Preuves', 'intel.objections': 'Objections traitées', 'intel.hooks': 'Accroches appuyées par le site', 'intel.keywords': 'Termes de recherche', 'intel.ctas': 'Appels à l’action', 'intel.tone': 'Ton', 'intel.pillars': 'Piliers de contenu', 'intel.competitors': 'Concurrents cités', 'intel.socials': 'Profils sociaux', 'intel.contact': 'Contact', 'intel.languages': 'Langues du site',
+    'intel.operatorOnly': 'Vue opérateur : seul l’administrateur de la plateforme voit ce panneau. Les clients ne voient jamais les moteurs, les clés ni les coûts.', 'intel.notes': 'Contrôles', 'intel.flag.scene': 'La scène est générée par l’IA', 'intel.flag.pixels': 'Votre produit garde ses pixels d’origine', 'intel.flag.edges': 'Vérifiez les bords du détourage',
     'intel.view': 'Infos du site', 'intel.noBrand': 'Choisissez d’abord une marque dans le Studio.',
     'intel.read': 'Lire le site', 'intel.reread': 'Relire', 'intel.reading': 'Lecture du site…',
     'intel.none': 'Pas encore lu. « Lire le site » récupère les vrais produits, prix, offres et avis.',
@@ -89,6 +97,8 @@
     'intel.task.draft': 'Brouillons', 'intel.task.photoreal': 'Scènes photographiques', 'intel.task.typography': 'Texte dans l’image', 'intel.task.vector': 'Illustrations vectorielles', 'intel.task.edit': 'Retouches de votre image'
   });
   AP.i18n.add('de', {
+    'intel.brief': 'Kampagnen-Briefing', 'intel.briefSub': 'Was die Website über ihre Kunden und ihren Vorsprung sagt — Planer, Texter und Art-Direction schreiben auf dieser Grundlage.', 'intel.briefNone': 'Noch kein Briefing: Lesen Sie die Website erneut mit verfügbarem KI-Text oder schreiben Sie die Positionierung in das Markengedächtnis.', 'intel.positioning': 'Positionierung', 'intel.audiences': 'Zielgruppen', 'intel.pain': 'Problem', 'intel.desire': 'Wunsch', 'intel.messages': 'Kernbotschaften', 'intel.proof': 'Belege', 'intel.objections': 'Beantwortete Einwände', 'intel.hooks': 'Von der Website gestützte Aufhänger', 'intel.keywords': 'Suchbegriffe', 'intel.ctas': 'Handlungsaufforderungen', 'intel.tone': 'Tonalität', 'intel.pillars': 'Inhaltssäulen', 'intel.competitors': 'Genannte Wettbewerber', 'intel.socials': 'Social-Profile', 'intel.contact': 'Kontakt', 'intel.languages': 'Sprachen der Website',
+    'intel.operatorOnly': 'Betreiberansicht: Nur der Plattform-Administrator sieht dieses Panel. Kunden sehen niemals Engines, Schlüssel oder Kosten.', 'intel.notes': 'Prüfungen', 'intel.flag.scene': 'Die Szene ist KI-generiert', 'intel.flag.pixels': 'Ihr Produkt behält seine Originalpixel', 'intel.flag.edges': 'Prüfen Sie die Ränder des Freistellers',
     'intel.view': 'Website-Daten', 'intel.noBrand': 'Wählen Sie zuerst eine Marke im Studio.',
     'intel.read': 'Website lesen', 'intel.reread': 'Erneut lesen', 'intel.reading': 'Website wird gelesen…',
     'intel.none': 'Noch nicht gelesen. „Website lesen“ holt echte Produkte, Preise, Angebote und Bewertungen.',
@@ -127,6 +137,10 @@
     '.ix-prod img{width:100%;aspect-ratio:1/1;object-fit:contain;background:var(--work);border-radius:10px}' +
     '.ix-prod span{font-size:13px;overflow-wrap:anywhere}' +
     '.ix-list{margin:0;padding-left:18px;font-size:14px}' +
+    '.ix-brief{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--work)}.ix-brief h3{margin:0 0 4px;font-size:16px}' +
+    '.ix-pos{font-size:15px;line-height:1.5;margin:0}.ix-auds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:8px}' +
+    '.ix-aud{padding:10px;border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.45}.ix-aud b{display:block;margin-bottom:2px}' +
+    '.ix-chips{display:flex;flex-wrap:wrap;gap:6px}.ix-chips a.pillx{text-decoration:none}' +
     '.ix-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}' +
     '.ix-form label{min-width:0}.ix-form .ix-k{overflow-wrap:anywhere}' +
     '.ix-form input,.ix-form select,.ix-form textarea{width:100%;max-width:100%;box-sizing:border-box;font:inherit;padding:9px 12px;min-height:40px;border:1px solid var(--field-b);border-radius:12px;background-color:var(--field);color:var(--ink)}' +
@@ -216,6 +230,75 @@
       var v = intel[kv[0]];
       if (v && v.length) { box.appendChild(el('div', 'ix-k', AP.t(kv[1]))); box.appendChild(list(v)); }
     });
+    renderBrief(box, intel);
+  }
+
+  // the campaign brief: positioning, audiences with pain and desire, messages, proof,
+  // objections, hooks, terms, CTAs, tone, pillars, competitors, socials, contact, languages
+  var BRIEF_LISTS = [['key_messages', 'intel.messages'], ['proof_points', 'intel.proof'], ['hooks', 'intel.hooks'],
+    ['ctas', 'intel.ctas'], ['content_pillars', 'intel.pillars'], ['competitors_mentioned', 'intel.competitors']];
+  function hasBrief(intel) {
+    if (!intel) return false;
+    if (intel.positioning || (intel.audience_profiles || []).length || (intel.objections || []).length) return true;
+    return BRIEF_LISTS.concat([['keywords'], ['tone_words']]).some(function (kv) { return (intel[kv[0]] || []).length; });
+  }
+  function chips(items) {
+    var w = el('div', 'ix-chips');
+    (items || []).forEach(function (x) { if (x) w.appendChild(el('span', 'pillx', String(x))); });
+    return w;
+  }
+  function renderBrief(box, intel) {
+    var card = el('div', 'ix-brief');
+    card.appendChild(el('h3', '', AP.t('intel.brief')));
+    card.appendChild(el('p', 'ix-sub', AP.t('intel.briefSub')));
+    if (!hasBrief(intel)) { card.appendChild(el('p', 'ix-sub', AP.t('intel.briefNone'))); box.appendChild(card); return; }
+    if (intel.positioning) { card.appendChild(el('div', 'ix-k', AP.t('intel.positioning'))); card.appendChild(el('p', 'ix-pos', intel.positioning)); }
+    var auds = intel.audience_profiles || [];
+    if (auds.length) {
+      card.appendChild(el('div', 'ix-k', AP.t('intel.audiences')));
+      var grid = el('div', 'ix-auds');
+      auds.forEach(function (a) {
+        if (!a || !a.segment) return;
+        var c = el('div', 'ix-aud');
+        c.appendChild(el('b', '', a.segment));
+        if (a.pain) c.appendChild(el('div', '', AP.t('intel.pain') + ': ' + a.pain));
+        if (a.desire) c.appendChild(el('div', '', AP.t('intel.desire') + ': ' + a.desire));
+        grid.appendChild(c);
+      });
+      card.appendChild(grid);
+    }
+    BRIEF_LISTS.forEach(function (kv) {
+      var v = intel[kv[0]];
+      if (v && v.length) { card.appendChild(el('div', 'ix-k', AP.t(kv[1]))); card.appendChild(list(v)); }
+    });
+    var objs = intel.objections || [];
+    if (objs.length) {
+      card.appendChild(el('div', 'ix-k', AP.t('intel.objections')));
+      var ul = el('ul', 'ix-list');
+      objs.forEach(function (o) { if (o && o.objection) ul.appendChild(el('li', '', o.objection + ' → ' + (o.answer || ''))); });
+      card.appendChild(ul);
+    }
+    [['keywords', 'intel.keywords'], ['tone_words', 'intel.tone'], ['languages', 'intel.languages']].forEach(function (kv) {
+      var v = intel[kv[0]];
+      if (v && v.length) { card.appendChild(el('div', 'ix-k', AP.t(kv[1]))); card.appendChild(chips(v)); }
+    });
+    var soc = intel.socials || {};
+    var nets = Object.keys(soc).filter(function (k) { return AP.safeUrl(soc[k]); });
+    if (nets.length) {
+      card.appendChild(el('div', 'ix-k', AP.t('intel.socials')));
+      var row = el('div', 'ix-chips');
+      nets.forEach(function (k) {
+        var a = el('a', 'pillx', k); a.href = AP.safeUrl(soc[k]); a.target = '_blank'; a.rel = 'noopener noreferrer';
+        row.appendChild(a);
+      });
+      card.appendChild(row);
+    }
+    var ct = intel.contact || {};
+    if (ct.email || ct.phone) {
+      card.appendChild(el('div', 'ix-k', AP.t('intel.contact')));
+      card.appendChild(el('p', 'ix-pos', [ct.email, ct.phone].filter(Boolean).join(' · ')));
+    }
+    box.appendChild(card);
   }
 
   function lockForm(host) {
@@ -276,8 +359,12 @@
     var pill = { pass: ['ok2', 'intel.fPass'], review: ['warn', 'intel.fReview'], reject: ['bad', 'intel.fReject'] }[v];
     if (pill) side.appendChild(el('span', 'pillx ' + pill[0], AP.t(pill[1])));
     var tbl = el('table', 'ix-tbl');
-    [['intel.mode', res.mode], ['intel.credits', String(res.credits_units || 0)],
-     ['', (res.provider || '')], ['', (res.flags || []).join(', ')]].forEach(function (r) {
+    // only the checks a customer can act on, in their language; raw flags and engines stay inside
+    var FLAG = { ai_generated_scene: 'intel.flag.scene', original_product_pixels: 'intel.flag.pixels',
+      simple_cutout_check_edges: 'intel.flag.edges' };
+    var notes = (res.flags || []).map(function (f) { return FLAG[f] ? AP.t(FLAG[f]) : ''; }).filter(Boolean);
+    [['intel.mode', res.mode === 'edit' ? AP.t('intel.modeEdit') : AP.t('intel.modeComposite')],
+     ['intel.credits', String(res.credits_units || 0)], ['intel.notes', notes.join(' · ')]].forEach(function (r) {
       if (!r[1]) return;
       var tr = el('tr', '');
       tr.innerHTML = '<td>' + AP.esc(r[0] ? AP.t(r[0]) : '') + '</td><td>' + AP.esc(r[1]) + '</td>';
@@ -340,6 +427,12 @@
     id: 'intel-engines', title: 'intel.engines', order: 40,
     render: async function (host) {
       host.textContent = '';
+      // the house engines, their key status and what the text cost are operator facts:
+      // a tenant's Settings never names a vendor or a price
+      var me = null;
+      try { me = await AP.api('/auth/me', { quiet: true }); } catch (_) { me = null; }
+      if (!me || !me.platformAdmin) return;
+      host.appendChild(el('p', 'ix-sub', AP.t('intel.operatorOnly')));
       try {
         var info = await AP.api('/intel/router', { quiet: true });
         var tbl = el('table', 'ix-tbl');

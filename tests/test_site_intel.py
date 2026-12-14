@@ -216,3 +216,65 @@ def test_site_facts_reach_the_prompts_fenced():
     # no intel -> no block
     plain = BrandProfile(slug="p", name="P", url="https://p.example")
     assert "SITE_FACTS" not in _director_user_prompt(plain, spec, Objective.sales, 2, "en", None, None)
+
+
+# --------------------------------------------------------------------------- #
+# the campaign brief: what the LLM pass adds beyond products and offers
+# --------------------------------------------------------------------------- #
+_BRIEF = {"products": [], "offers": [], "usps": ["Hand-stitched in Porto"], "testimonials": [], "guarantees": [],
+          "faqs": [],
+          "audience_profiles": [{"segment": "Trail runners", "pain": "blisters on long runs", "desire": "forget the shoe"},
+                                {"segment": "x", "pain": "", "desire": ""}],
+          "positioning": "Trail shoes for runners who go past the marathon.",
+          "key_messages": ["Built for the 50k", "Visit evil.xyz now"], "proof_points": ["12 years", "3,000 reviews"],
+          "objections": [{"objection": "Are they stiff?", "answer": "They break in on the first run"},
+                         {"objection": "", "answer": "x"}],
+          "tone_words": ["direct", "warm"], "hooks": ["Your 50k starts at the shoe."], "keywords": ["trail shoes"],
+          "ctas": ["Find your size"], "content_pillars": ["Race week"], "competitors_mentioned": ["Acme Trail"]}
+
+
+def test_llm_brief_is_cleaned_and_reaches_the_summary_and_the_prompt_text():
+    class R:
+        def chat_json(self, system, user, max_tokens=1200):
+            assert "positioning" in system and "proof points" in system        # the brief is asked for
+            return dict(_BRIEF)
+
+    fetch = _fetcher({"https://trail.test": _f("jsonld_shop.html")})
+    out = S.extract_site_intel("https://trail.test", fetch=fetch, router=R())
+    assert out["positioning"].startswith("Trail shoes")
+    assert out["audience_profiles"] == [{"segment": "Trail runners", "pain": "blisters on long runs",
+                                         "desire": "forget the shoe"}]
+    assert out["audiences"] == ["Trail runners"]                      # the plain list the copywriter already reads
+    assert out["key_messages"] == ["Built for the 50k"]              # off-site links are dropped like everywhere
+    assert out["objections"] == [{"objection": "Are they stiff?", "answer": "They break in on the first run"}]
+    assert out["hooks"] == ["Your 50k starts at the shoe."] and out["competitors_mentioned"] == ["Acme Trail"]
+    assert isinstance(out["socials"], dict) and isinstance(out["contact"], dict) and isinstance(out["languages"], list)
+    c = S.compact_intel(out)
+    for k in ("positioning", "audience_profiles", "objections", "hooks", "proof_points", "ctas"):
+        assert c[k] == out[k], k
+    assert not S.brief_is_empty(c)
+    txt = S.site_facts_text(c)
+    assert "Positioning: Trail shoes" in txt and "Trail runners — pain: blisters" in txt
+    assert "Objections answered: Are they stiff? → They break in" in txt and "Hooks the site supports:" in txt
+
+
+def test_brief_is_empty_without_a_model_and_the_summary_stays_small():
+    fetch = _fetcher({"https://beans.test": _f("shopify_home.html"),
+                      "https://beans.test/products.json": _f("shopify_products.json")})
+    out = S.extract_site_intel("https://beans.test", fetch=fetch)
+    c = S.compact_intel(out)
+    assert S.brief_is_empty(c) and c["positioning"] == "" and c["hooks"] == []
+    assert "Positioning" not in S.site_facts_text(c)
+    assert len(json.dumps(c)) < 20_000
+
+
+def test_html_side_brief_facts():
+    html = """<html lang="en-GB"><head><link rel="alternate" hreflang="ro" href="/ro"><link rel="alternate" hreflang="x-default" href="/"></head>
+    <body><a href="https://www.facebook.com/sharer/sharer.php?u=x">share</a>
+    <a href="https://www.facebook.com/acme.shop">fb</a><a href="https://instagram.com/acme">ig</a>
+    <a href="https://instagram.com/other">ig2</a><a href="http://linkedin.com/company/acme">li</a>
+    <a href="mailto:hello@acme.test?subject=hi">mail</a><a href="tel:+40 721 000 000">call</a></body></html>"""
+    soup = S.BeautifulSoup(html, "html.parser")
+    assert S.social_links(soup) == {"facebook": "https://www.facebook.com/acme.shop", "instagram": "https://instagram.com/acme"}
+    assert S.contact_info(soup) == {"email": "hello@acme.test", "phone": "+40 721 000 000"}
+    assert S.site_languages(soup, html) == ["en", "ro"]
