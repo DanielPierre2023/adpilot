@@ -239,6 +239,7 @@ class Fitted:
     overflow: bool = False
     forced_break: bool = False
     shaper: Optional[Shaper] = None
+    text: str = ""                                  # the (prepared) text the lines came from
 
     @property
     def height(self) -> float:
@@ -259,13 +260,13 @@ def fit(text: str, *, family: str, bold: bool, box_w: float, box_h: float, size:
     def attempt(sz: int) -> tuple[Fitted, bool]:
         sh = Shaper(family, bold, sz, language)
         lines, forced = wrap(sh, text, box_w)
-        f = Fitted(sz, lines, line_height, forced_break=forced, shaper=sh)
+        f = Fitted(sz, lines, line_height, forced_break=forced, shaper=sh, text=text)
         ok = (not forced and (not max_lines or len(lines) <= max_lines)
               and f.height <= box_h + 0.5)
         return f, ok
 
     if not text:
-        return Fitted(hi, [], line_height, shaper=Shaper(family, bold, hi, language))
+        return Fitted(hi, [], line_height, shaper=Shaper(family, bold, hi, language), text=text)
     if not auto_fit:
         f, ok = attempt(hi)
         f.overflow = not ok and not (f.forced_break and f.height <= box_h + 0.5
@@ -297,21 +298,64 @@ def fit(text: str, *, family: str, bold: bool, box_w: float, box_h: float, size:
     return f
 
 
+def locate(lines: list[str], text: str, phrase: str) -> dict[int, tuple[int, int]]:
+    """Where the first occurrence of ``phrase`` in ``text`` falls on the wrapped
+    ``lines``: {line index: (start, end)} in line characters. A phrase may span a
+    line break (two entries); an ellipsised line is skipped."""
+    if not phrase or not text:
+        return {}
+    idx = text.find(phrase)
+    if idx < 0:
+        return {}
+    end = idx + len(phrase)
+    out: dict[int, tuple[int, int]] = {}
+    pos = 0
+    for i, ln in enumerate(lines):
+        li = text.find(ln, pos) if ln else -1
+        if li < 0:
+            continue
+        a, b = max(idx, li), min(end, li + len(ln))
+        if a < b:
+            out[i] = (a - li, b - li)
+        pos = li + len(ln)
+    return out
+
+
+def _draw_pieces(sh: Shaper, draw, x: float, top: float, line: str, seg: tuple[int, int], fill, hl_fill,
+                 line_height: float, para_rtl: bool, stroke: int) -> None:
+    a, b = seg
+    pieces = [(line[:a], fill), (line[a:b], hl_fill), (line[b:], fill)]
+    if para_rtl:
+        pieces.reverse()
+    for txt, f in pieces:
+        if not txt:
+            continue
+        sh.draw_line(draw, x, top, txt, f, line_height, para_rtl, stroke=stroke)
+        x += sh.measure(txt)
+
+
 def draw_block(draw, fitted: Fitted, *, x: float, y: float, w: float, h: float, fill,
                align: str = "left", valign: str = "top", direction: str = "auto",
-               stroke: int = 0) -> tuple[float, float, float, float]:
-    """Draw fitted lines inside the box; returns the ink box (x0, y0, x1, y1)."""
+               stroke: int = 0, highlight: Optional[tuple[str, object]] = None) -> tuple[float, float, float, float]:
+    """Draw fitted lines inside the box; returns the ink box (x0, y0, x1, y1).
+    ``highlight=(phrase, fill)`` draws that exact substring of the text in another
+    colour — wrap-aware, so a phrase that breaks across two lines is still lit."""
     sh = fitted.shaper
     if sh is None or not fitted.lines:
         return (x, y, x, y)
     lh = sh.line_px(fitted.line_height)
     total = lh * len(fitted.lines)
     top = y if valign == "top" else (y + (h - total) / 2 if valign == "middle" else y + h - total)
+    segs = locate(fitted.lines, fitted.text, highlight[0]) if highlight else {}
     x0, x1 = x + w, x
     for i, line in enumerate(fitted.lines):
         para_rtl = (direction == "rtl") or (direction == "auto" and fonts.text_direction(line) == "rtl")
         lw = sh.measure(line)
         lx = x + (w - lw) / 2 if align == "center" else (x + w - lw if align == "right" else x)
-        sh.draw_line(draw, lx, top + i * lh, line, fill, fitted.line_height, para_rtl, stroke=stroke)
+        if i in segs:
+            _draw_pieces(sh, draw, lx, top + i * lh, line, segs[i], fill, highlight[1], fitted.line_height,
+                         para_rtl, stroke)
+        else:
+            sh.draw_line(draw, lx, top + i * lh, line, fill, fitted.line_height, para_rtl, stroke=stroke)
         x0, x1 = min(x0, lx), max(x1, lx + lw)
     return (x0, top, x1, top + total)

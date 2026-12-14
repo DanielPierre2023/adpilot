@@ -69,6 +69,18 @@ def overlay_texts(brand, copy) -> tuple[str, str, str]:
     return k[:120], h[:300], s[:400]
 
 
+def overlay_design(copy) -> tuple[str, str, str]:
+    """(badge, highlight, composition) from the director's on-image brief
+    (``extra.overlay_lines``); defaults keep the classic photo_hero look."""
+    ov = (getattr(copy, "extra", None) or {}).get("overlay_lines")
+    if not isinstance(ov, dict):
+        return "", "", "photo_hero"
+    badge = " ".join(str(ov.get("badge") or "").split())[:24]
+    highlight = " ".join(str(ov.get("highlight") or "").split())[:120]
+    comp = str(ov.get("composition") or "photo_hero").strip().lower()
+    return badge, highlight, comp if comp in ("photo_hero", "poster", "typographic") else "photo_hero"
+
+
 def watermark_for(account_id: Optional[str]) -> bool:
     """Plans with ``watermark`` (Free) get one burned in at render time."""
     try:
@@ -113,6 +125,7 @@ def build_concept(brand, copy, *, concept_id: str, language: str, link: Optional
                   background_id: Optional[str], logo_id: Optional[str], prompt: str = "",
                   provider: str = "") -> Concept:
     kicker, headline, subhead = overlay_texts(brand, copy)
+    badge, highlight, composition = overlay_design(copy)
     declared = getattr(brand, "fonts", None)
     try:                                      # the brand's own Google Fonts, cached once
         from . import webfonts
@@ -131,6 +144,7 @@ def build_concept(brand, copy, *, concept_id: str, language: str, link: Optional
         background_asset_id=background_id, background_prompt=prompt or "",
         background_provider=provider or "", head_family=head_f, body_family=body_f,
         accent=pal["accent"], base=pal["base"], base2=pal["base2"], fg=pal["fg"], mute=pal["mute"],
+        badge=badge, highlight=highlight if highlight in headline else "", composition=composition,
     )
 
 

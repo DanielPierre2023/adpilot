@@ -34,7 +34,7 @@ router = new_router(tags=["creatives"])
 
 _COLOR = r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
 EDITABLE_ROLES = {"kicker", "headline", "subhead", "cta", "domain", "wordmark", "logo", "scrim", "wash",
-                  "bg_gradient", "glow"}
+                  "bg_gradient", "glow", "badge", "highlight"}
 
 
 class LayerEdit(BaseModel):

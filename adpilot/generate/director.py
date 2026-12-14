@@ -10,7 +10,10 @@ director + performance marketer would:
    scene** — setting, subject, mood, composition, brand colours as accents —
    then writes a model-ready image prompt for it. Text is kept OUT of the image
    (models render baked-in type badly; the headline/logo/CTA are composed on
-   top afterwards).
+   top afterwards);
+3. designs the static creative: its ``composition`` (photo_hero | poster |
+   typographic — see render/layout.py), an offer ``badge`` ("FREE · 29 PAGES") and
+   the ``highlight`` phrase of the headline that takes the accent colour.
 
 One LLM pass per platform returns the whole campaign. With no LLM key it falls
 back to the offline template writer plus a templated scene, so generation never
@@ -67,6 +70,11 @@ DIRECTOR_SYSTEM = director_system()      # the default (English, Meta) — kept 
 
 # Creative formats the director may choose per concept.
 _FORMATS = ["single_image", "carousel", "short_video", "story", "screenshot"]
+# How the static creative is composed (adpilot/render/layout.py): the photo as the
+# canvas with the copy over it; a dark/brand-colour poster with the photo in a framed
+# card and the type beside it; or type alone (no image).
+_COMPOSITIONS = ["photo_hero", "poster", "typographic"]
+BADGE_MAX = 24
 # Funnel roles, in ladder order.
 _ROLES = ["hook", "consider", "convert"]
 _ROLE_FOR_ANGLE = {
@@ -153,6 +161,9 @@ Design a campaign of {n} ads that ladders across the funnel. Each ad MUST use a 
 - Choose the creative 'format' for this angle: single_image, carousel, short_video, story, or screenshot (a real product/section screenshot framed as the creative). Pick what the angle deserves — not the same for every ad.
 - Write copy grounded in the real value props — concrete to THIS {unit}, one idea per ad, the customer's outcome first.
 - Write 'overlay_lines': the exact short words to burn onto the image — {{"kicker": "2-3 words", "headline": "the hook, glanceable", "subhead": "one supporting line"}} — in '{language}'.
+- Choose the 'composition' of the static creative by what the ad has to do: 'photo_hero' (the photograph is the canvas, copy over it — lifestyle, mood, brand awareness); 'poster' (dark brand-colour canvas, the product mock or photo framed as a composed element, big type beside it — lead magnets, guides, offers, launches, app/product features); 'typographic' (no image: giant headline + badge + button — a bold claim, a date, a number, a price). Vary it across the set.
+- 'badge': a short offer or format fact for a pill on the creative (max {BADGE_MAX} characters, in '{language}'), e.g. "FREE · 29 PAGES", "-30% THIS WEEK", "NEW", "LIVE · THU 19:00". ALWAYS give one when the brief has a concrete offer, price, discount, date or format; empty string when there is nothing true to say.
+- 'highlight': the one phrase of overlay_lines.headline to set in the brand's accent colour — the payoff words, copied EXACTLY as they appear in that headline (or empty).
 - Write 'scene': the story of the frame in one line — who, where, the exact moment, what the viewer understands without words.
 - Art-direct ONE photograph and write 'image_prompt': a single vivid paragraph a photo model can render, specified like a shoot — subject and casting, place and moment, the action or the telling detail, camera and lens, light (source, direction, quality, time of day), composition with generous negative space for the words, colour palette, texture and styling. Photorealistic, award-level commercial photography; nothing stock, nothing a thousand other brands could run. ABSOLUTELY NO text, words, letters, logos or watermarks in the image.
 
@@ -160,7 +171,7 @@ Hard limits: headline <= {spec.copy.headline or 60} chars, primary_text <= {spec
 Allowed CTAs only: {', '.join(spec.ctas)}.
 
 Return ONLY JSON:
-{{"concepts":[{{"angle":"benefit","funnel_role":"hook","format":"single_image","headline":"","primary_text":"","description":"","cta":"","overlay_lines":{{"kicker":"","headline":"","subhead":""}},"scene":"one-line art-direction summary","image_prompt":"the full photo prompt, no text in image","hashtags":["#x","#y"]}}]}}"""
+{{"concepts":[{{"angle":"benefit","funnel_role":"hook","format":"single_image","composition":"poster","headline":"","primary_text":"","description":"","cta":"","overlay_lines":{{"kicker":"","headline":"","subhead":""}},"badge":"","highlight":"","scene":"one-line art-direction summary","image_prompt":"the full photo prompt, no text in image","hashtags":["#x","#y"]}}]}}"""
 
 
 def _scene_for(brand: BrandProfile, angle: str, headline: str, category: Optional[str]) -> str:
@@ -214,6 +225,7 @@ def _offline_concepts(
             "angle": angle,
             "funnel_role": _ROLE_FOR_ANGLE.get(angle, "hook"),
             "format": fmt,
+            "composition": _OFFLINE_COMPOSITION.get(angle, "photo_hero"),
             "headline": r.get("headline", ""),
             "primary_text": r.get("primary_text", ""),
             "description": r.get("description", ""),
@@ -227,6 +239,7 @@ def _offline_concepts(
 
 
 _ANGLE_ALIASES = {"how-to": "how", "howto": "how", "how_to": "how", "urgency": "fomo"}
+_OFFLINE_COMPOSITION = {"offer": "poster", "direct": "poster", "fomo": "typographic", "how": "poster"}
 
 
 def _norm_angle(value, i: int) -> str:
@@ -261,7 +274,38 @@ def _norm_format(value: str) -> str:
     return v if v in _FORMATS else "single_image"
 
 
+def _norm_composition(value) -> str:
+    v = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
+    aliases = {"photo": "photo_hero", "hero": "photo_hero", "image": "photo_hero", "type": "typographic",
+               "typo": "typographic", "text": "typographic", "card": "poster", "product": "poster"}
+    v = aliases.get(v, v)
+    return v if v in _COMPOSITIONS else "photo_hero"
+
+
+def _design_from(c: dict, overlay_headline: str) -> dict:
+    """The director's design choices, validated: ``badge`` (<= BADGE_MAX chars, no
+    links/phones), ``highlight`` (kept only as an exact substring of the overlay
+    headline, never the whole of it) and ``composition`` (one of _COMPOSITIONS).
+    Older or offline concepts without these keys get the defaults."""
+    def _txt(key: str, cap: int) -> str:
+        v = c.get(key)
+        v = clean_text(v, cap) if isinstance(v, (str, int, float)) else ""
+        return "" if set(output_flags(v)) & _BLOCKING_FLAGS else v
+
+    badge = _txt("badge", 80)
+    if len(badge) > BADGE_MAX:
+        badge = fit(badge, BADGE_MAX)
+    highlight = " ".join(_txt("highlight", 120).split())
+    head = " ".join((overlay_headline or "").split())
+    if not highlight or highlight not in head or highlight == head:
+        highlight = ""
+    return {"badge": badge, "highlight": highlight, "composition": _norm_composition(c.get("composition"))}
+
+
 def _overlay_from(c: dict, headline: str, primary: str, brand: BrandProfile) -> dict:
+    """The on-image brief: kicker/headline/subhead plus the design choices (badge,
+    highlight, composition) — one dict, so the whole brief travels with the copy's
+    ``extra.overlay_lines`` into the layout engine (render/pipeline.py)."""
     ov = c.get("overlay_lines") if isinstance(c.get("overlay_lines"), dict) else {}
     def _ov(key: str) -> str:
         v = clean_text(ov.get(key, ""), 120) if isinstance(ov.get(key, ""), (str, int, float)) else ""
@@ -270,7 +314,9 @@ def _overlay_from(c: dict, headline: str, primary: str, brand: BrandProfile) -> 
     kicker = _ov("kicker") or (brand.name if len(brand.name) <= 18 else "")
     oheadline = _ov("headline") or headline
     subhead = _ov("subhead") or fit_clause(primary, 60)
-    return {"kicker": kicker[:24], "headline": fit(oheadline, 48), "subhead": fit(subhead, 64)}
+    out = {"kicker": kicker[:24], "headline": fit(oheadline, 48), "subhead": fit(subhead, 64)}
+    out.update(_design_from(c, out["headline"]))
+    return out
 
 
 def _str(desc: str = "") -> dict:
@@ -288,15 +334,18 @@ DIRECTOR_SCHEMA: dict = {
                                                  "fomo", "seasonal", "direct"]},
             "funnel_role": {"type": "string", "enum": list(_ROLES)},
             "format": {"type": "string", "enum": list(_FORMATS)},
+            "composition": {"type": "string", "enum": list(_COMPOSITIONS)},
             "headline": _str(), "primary_text": _str(), "description": _str(), "cta": _str(),
             "overlay_lines": {"type": "object", "properties": {
                 "kicker": _str(), "headline": _str(), "subhead": _str()},
                 "required": ["kicker", "headline", "subhead"], "additionalProperties": False},
+            "badge": _str("offer / format fact for a pill, or empty"),
+            "highlight": _str("exact phrase of overlay_lines.headline to set in the accent colour, or empty"),
             "scene": _str(), "image_prompt": _str(),
             "hashtags": {"type": "array", "items": _str()},
         },
-        "required": ["angle", "funnel_role", "format", "headline", "primary_text", "description",
-                     "cta", "overlay_lines", "scene", "image_prompt", "hashtags"],
+        "required": ["angle", "funnel_role", "format", "composition", "headline", "primary_text", "description",
+                     "cta", "overlay_lines", "badge", "highlight", "scene", "image_prompt", "hashtags"],
         "additionalProperties": False,
     }}},
     "required": ["concepts"],
@@ -423,9 +472,10 @@ def direct_campaign(
     router=None,
 ) -> list[dict]:
     """Return N campaign concepts for one platform. Each concept is a dict with:
-    angle, funnel_role (hook|consider|convert), format, headline, primary_text,
-    description, cta, overlay_lines, scene, image_prompt, hashtags, and 'source'
-    ('llm'|'offline'). Never raises — on any LLM problem it returns the offline
+    angle, funnel_role (hook|consider|convert), format, composition
+    (photo_hero|poster|typographic), badge, highlight, headline, primary_text,
+    description, cta, overlay_lines (kicker/headline/subhead + badge/highlight/
+    composition), scene, image_prompt, hashtags, and 'source' ('llm'|'offline'). Never raises — on any LLM problem it returns the offline
     campaign. When `target` (a brand-map row) is given, the whole campaign is
     written for that target's objective, voice, proof and destination."""
     spec = get_spec(platform)
@@ -523,15 +573,19 @@ def direct_campaign(
                 hashtags.append(t if t.startswith("#") else "#" + t)
         hashtags = hashtags[:8]
         review = c.get("_review") if isinstance(c.get("_review"), dict) else None
+        overlay = _overlay_from(c, headline, primary, brand)
         out.append({
             "angle": angle,
             "funnel_role": _norm_role(c.get("funnel_role", ""), angle),
             "format": _norm_format(c.get("format", "")),
+            "composition": overlay["composition"],
+            "badge": overlay["badge"],
+            "highlight": overlay["highlight"],
             "headline": headline,
             "primary_text": primary,
             "description": desc,
             "cta": cta,
-            "overlay_lines": _overlay_from(c, headline, primary, brand),
+            "overlay_lines": overlay,
             "scene": scene,
             "image_prompt": image_prompt,
             "hashtags": hashtags,

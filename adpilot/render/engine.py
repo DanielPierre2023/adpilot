@@ -204,14 +204,26 @@ def _text_box(layer, w: int, h: int, warns: list, language: str, *, single_line=
     return fitted
 
 
-def _paint_text(layer, w: int, h: int, warns: list, language: str):
+def highlight_companion(layer_id: str) -> Optional[str]:
+    """A text layer ``X_hl`` with role ``highlight`` is the *highlight companion* of
+    layer ``X``: its text is the exact phrase of X drawn in the companion's colour
+    (the layout engine emits it for the accent phrase of a headline). Returns X."""
+    return layer_id[:-3] if layer_id.endswith("_hl") and len(layer_id) > 3 else None
+
+
+def _paint_text(layer, w: int, h: int, warns: list, language: str, highlight=None):
     from PIL import Image, ImageDraw
 
     tile = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     fitted = _text_box(layer, w, h, warns, language)
+    hl = None
+    if highlight is not None and (highlight.text or "").strip():
+        phrase = T.prepare(T.apply_case(highlight.text, layer.letter_case, language), layer.font_family,
+                           layer.font_weight >= 600).text
+        hl = (phrase, rgba(highlight.color, layer.opacity))
     ink = T.draw_block(ImageDraw.Draw(tile), fitted, x=0, y=0, w=w, h=h,
                        fill=rgba(layer.color, layer.opacity), align=layer.align,
-                       valign=layer.valign, direction=layer.direction)
+                       valign=layer.valign, direction=layer.direction, highlight=hl)
     return tile, ink, fitted
 
 
@@ -319,7 +331,15 @@ def render_image(doc, account_id: Optional[str] = None, *, watermark: bool = Fal
     warns: list[dict] = []
     boxes: dict[str, tuple[int, int, int, int]] = {}
     canvas = Image.new("RGBA", (W, H), rgba(doc.background.color or "#f4f7f9"))
-    if doc.background.asset_id:
+    # highlight companions (see highlight_companion): drawn as part of their text layer
+    ids = {la.id for la in doc.layers}
+    companions = {highlight_companion(la.id): la for la in doc.layers
+                  if isinstance(la, TextLayer) and la.role == "highlight" and highlight_companion(la.id) in ids}
+    covered = any(isinstance(la, ShapeLayer) and la.shape == "rect" and la.x == 0 and la.y == 0 and la.w == 1
+                  and la.h == 1 and la.opacity >= 1 and not la.blur and rgba(la.fill)[3] == 255
+                  and (la.gradient == "none" or (la.fill_end and rgba(la.fill_end)[3] == 255))
+                  for la in doc.layers)
+    if doc.background.asset_id and not covered:         # a full opaque plate hides the photo: skip it
         bg = load_asset(doc.background.asset_id, aid)
         if bg is None:
             warns.append({"layer": "background", "code": "asset_missing",
@@ -368,7 +388,9 @@ def render_image(doc, account_id: Optional[str] = None, *, watermark: bool = Fal
         elif isinstance(layer, TextLayer):
             if not (layer.text or "").strip():
                 continue
-            tile, ink, _ = _paint_text(layer, w, h, warns, lang)
+            if layer.role == "highlight" and companions.get(highlight_companion(layer.id)) is layer:
+                continue                                 # painted inside its text layer
+            tile, ink, _ = _paint_text(layer, w, h, warns, lang, highlight=companions.get(layer.id))
         else:                                            # pragma: no cover - union is closed
             continue
         x, y = x - pad, y - pad
