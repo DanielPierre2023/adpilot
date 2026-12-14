@@ -13,6 +13,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_billing,
     routes_connect,
     routes_creatives,
+    routes_help,
     routes_intel,
     routes_intelligence,
     routes_jobs,
@@ -56,4 +57,5 @@ ROUTERS: list = [
     routes_remix.router,          # /remix/static|clone|restyle (jobs), /remix/runs, /media/upload-video
     routes_cartoon.router,        # /cartoon/stills (job), /cartoon/runs, /mascots/cast (job), /mascots
     routes_agency.router,         # agency: clients, approvals + /review, ads, API keys, /mcp
+    routes_help.router,           # GET /help/api/articles (public): the help center as JSON for the studio
 ]

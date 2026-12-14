@@ -1,7 +1,8 @@
-"""The Help view (static/ext/95-help.js): valid JS, the same keys in all five languages,
-DOM built with textContent only, every picture it references exists and is served, and
-the operator guide (the only place environment-variable names may appear in the studio)
-is rendered for the platform admin alone."""
+"""The Help view (static/ext/95-help.js): a help center fed by GET /help/api/articles.
+Valid JS, the same keys in all five languages, DOM built with textContent only, a grouped
+table of contents with search and deep links (#help/<id>), the Facebook/Instagram guide and,
+for the platform admin alone, the operator guide (the only place environment-variable names
+may appear in the studio). Rendered under node with the fake DOM and a real payload."""
 from __future__ import annotations
 
 import json
@@ -42,7 +43,9 @@ def _keys(lang: str) -> set:
 
 def test_i18n_tables_are_in_sync():
     en = _keys("en")
-    assert len(en) > 30
+    assert len(en) > 40
+    assert {"help.search", "help.searchPh", "help.noResults", "help.contents", "help.jump", "help.openPublic",
+            "help.loading", "help.loadFail", "help.retry"} <= en
     for lang in ("ro", "el", "fr", "de"):
         assert _keys(lang) == en, (lang, _keys(lang) ^ en)
     used = set(re.findall(r"(?:T|AP\.t)\('(help\.[A-Za-z.0-9]+)'\)", SRC)) | set(re.findall(r"'(help\.[a-z]+\.s\d)'", SRC))
@@ -100,60 +103,156 @@ def test_pictures_are_served_with_safe_types_and_the_view_is_in_the_bundle(clien
 HEAD = r"""
 const {makeDom} = require(FAKE);
 const document = makeDom(); global.document = document;
-const rec = {views: [], err: null};
+const rec = {views: [], err: null, calls: []};
 global.console = {error: (...a) => { rec.err = a.map(String).join(' '); }, log() {}};
 const dict = {};
+const PAYLOAD = JSON.parse(require('fs').readFileSync(PAYLOAD_FILE, 'utf8'));
 global.window = {AdPilot: {
-  i18n: {add: (l, d) => { if (l === 'en') Object.assign(dict, d); }},
-  t: (k) => dict[k] || k, toast() {}, safeUrl: (u) => (/^\/static\/help\//.test(u) ? u : ''),
-  api: async (path) => { if (path === '/auth/me') return ME; return {}; },
+  i18n: {add: (l, d) => { if (l === 'en') Object.assign(dict, d); }, locale: () => 'en'},
+  t: (k) => dict[k] || k, toast() {},
+  safeUrl: (u) => (/^(\/static\/help\/|\/help|\/docs|\/app)/.test(u) ? u : ''),
+  api: async (path) => { rec.calls.push(path); if (path === '/auth/me') return ME; if (FAIL) throw new Error('down'); return PAYLOAD; },
   registerView: (v) => { rec.views.push({id: v.id, label: v.label, icon: v.icon, order: v.order}); rec.render = v.render; return true; },
-}};
+}, location: {hash: HASH}, history: {replaceState: (a, b, h) => { global.window.location.hash = h; }}, addEventListener() {}};
 """
 TAIL = r"""
 (async () => {
   const host = document.createElement('div');
   await rec.render(host);
-  const text = host.textContent;
-  const imgs = host.querySelectorAll('img').map(i => i.src);
-  process.stdout.write(JSON.stringify({views: rec.views, err: rec.err, text, imgs,
-    steps: host.querySelectorAll('.hp-step').length, cards: host.querySelectorAll('.hp-card').length,
-    badge: !!host.querySelector('.hp-badge')}));
+  const shown = () => host.querySelectorAll('.hp-art').filter(c => !c.classList.contains('hide'));
+  const panelText = () => shown().map(c => c.textContent).join(' ');
+  const links = () => host.querySelectorAll('.hc-toc a').map(a => a.getAttribute('href'));
+  const out = {views: rec.views, err: rec.err, text: host.textContent, calls: rec.calls, hash: global.window.location.hash,
+    groups: host.querySelectorAll('.hc-gh').map(g => g.textContent), links0: links(),
+    options: host.querySelectorAll('.hc-jump option').map(o => o.value), optgroups: host.querySelectorAll('optgroup').length,
+    imgs: host.querySelectorAll('img').map(i => i.src), steps: host.querySelectorAll('.hp-step').length,
+    badge: !!host.querySelector('.hp-badge'), shown0: shown().length, panel0: panelText(),
+    current0: host.querySelectorAll('.hc-toc a').filter(a => a.getAttribute('aria-current') === 'page').map(a => a.getAttribute('href')),
+    fail: !host.querySelector('.hc-fail').classList.contains('hide'), search: !!host.querySelector('.hc-search'),
+    inputs: host.querySelectorAll('input').map(i => i.attributes['aria-label'])};
+  // open an article from the table of contents
+  const a = host.querySelectorAll('.hc-toc a').filter(x => x.getAttribute('href') === '#help/quality')[0];
+  if (a) { a.click(); out.panelQ = panelText(); out.hashQ = global.window.location.hash; out.focusQ = document.activeElement && document.activeElement.classList.contains('hp-art');
+    out.tablesQ = shown()[0].querySelectorAll('.hp-tw table').length; out.olQ = shown()[0].querySelectorAll('.hp-steps li').length;
+    out.uiQ = shown()[0].querySelectorAll('.kb-ui').map(b => b.textContent); out.ext = shown()[0].querySelector('.hp-ext');
+    out.extHref = out.ext && out.ext.getAttribute('href'); out.extRel = out.ext && out.ext.getAttribute('rel'); out.ext = !!out.ext; }
+  // search filters the table of contents by title and body
+  const inp = host.querySelector('.hc-search');
+  if (inp) { inp.value = QUERY; inp.dispatch('input'); out.linksQ = links(); out.none = host.querySelectorAll('.hc-none').length;
+    inp.value = 'zzzzqqq'; inp.dispatch('input'); out.linksNone = links(); out.noneMsg = host.querySelectorAll('.hc-none').map(n => n.textContent);
+    inp.value = ''; inp.dispatch('input'); out.linksBack = links().length; }
+  // the phone select opens too
+  const sel = host.querySelector('.hc-jump');
+  if (sel) { sel.value = 'fb'; sel.dispatch('change'); out.panelFb = panelText(); out.shownFb = shown().length; }
+  process.stdout.write(JSON.stringify(out));
 })();
 """
 
 
-def _render(tmp_path, me: dict) -> dict:
+def _payload(tmp_path) -> Path:
+    from adpilot import help_center
+
+    f = tmp_path / "payload.json"
+    f.write_text(json.dumps(help_center.payload("en")), encoding="utf-8")
+    return f
+
+
+def _render(tmp_path, me: dict, hash: str = "", fail: bool = False, query: str = "4k") -> dict:
     f = tmp_path / "run.js"
-    f.write_text(HEAD.replace("FAKE", json.dumps(str(FAKE))).replace("ME", json.dumps(me)) + SRC + TAIL)
+    src = (HEAD.replace("FAKE", json.dumps(str(FAKE))).replace("PAYLOAD_FILE", json.dumps(str(_payload(tmp_path))))
+           .replace("ME", json.dumps(me)).replace("HASH", json.dumps(hash)).replace("FAIL", json.dumps(fail)))
+    f.write_text(src + SRC + TAIL.replace("QUERY", json.dumps(query)), encoding="utf-8")
     out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
 
+OWNER = {"id": "u1", "role": "owner", "platformAdmin": False}
+ADMIN = {"id": "u0", "role": "owner", "platformAdmin": True}
+
+
 @needs_node
-def test_workspace_owner_gets_the_facebook_guide_but_never_the_operator_keys(tmp_path):
-    r = _render(tmp_path, {"id": "u1", "role": "owner", "platformAdmin": False})
+def test_help_center_lists_every_group_and_article_and_opens_the_first(tmp_path):
+    from adpilot.help_center import STRUCTURE
+
+    r = _render(tmp_path, OWNER)
     assert r["err"] is None
     assert r["views"] == [{"id": "help", "label": "help.nav", "icon": "help", "order": 95}]
-    assert r["cards"] == 4 and r["steps"] == 5 and r["badge"] is False
-    assert "Connect with Facebook" in r["text"] and "Switch to professional account" in r["text"]
-    assert "ADPILOT_" not in r["text"] and "META_APP" not in r["text"] and "Cloudflare" not in r["text"]
-    assert r["imgs"][:4] == ["/static/help/fb-1-settings.png", "/static/help/fb-2-login.svg",
-                             "/static/help/fb-3-choose.svg", "/static/help/fb-4-connected.svg"]
+    assert r["calls"] == ["/auth/me", "/help/api/articles?lang=en"]
+    assert r["search"] and r["inputs"] == ["Search the help"]
+    assert r["groups"] == ["Getting started", "Creating ads", "Video", "Intelligence", "Publishing", "Agency and team",
+                           "Account and billing", "Trust and safety"]
+    ids = [aid for _g, aids in STRUCTURE for aid in aids]
+    assert set(r["links0"]) == {f"#help/{i}" for i in ids} | {"#help/fb"}
+    assert r["links0"].index("#help/fb") < r["links0"].index("#help/connect")      # the guide heads the Publishing group
+    assert set(r["options"]) == set(a.split("/")[1] for a in r["links0"]) and r["optgroups"] == 8
+    assert r["shown0"] == 1 and r["current0"] == ["#help/account"] and r["hash"] == "#help/account"
+    assert "Create an account and sign in" in r["panel0"] and "Open in a new tab" in r["panel0"]
+    assert r["fail"] is False and "Loading" not in r["panel0"]
 
 
 @needs_node
-def test_platform_admin_also_gets_the_operator_guide(tmp_path):
-    r = _render(tmp_path, {"id": "u0", "role": "owner", "platformAdmin": True})
-    assert r["err"] is None and r["cards"] == 5 and r["badge"] is True
-    for word in ("Variables and Secrets", "ADPILOT_BACKEND_KEY", "ADPILOT_META_AD_LIBRARY_TOKEN",
-                 "facebook.com/ID", "Extend Access Token", "two-factor"):
-        assert word in r["text"], word
-    assert "/static/help/op-cloudflare.svg" in r["imgs"] and "/static/help/op-adlib.svg" in r["imgs"]
+def test_articles_render_as_blocks_with_labels_tables_and_the_public_link(tmp_path):
+    r = _render(tmp_path, OWNER)
+    assert "Prompts and quality: what to write, and 720p or 4K" in r["panelQ"] and r["hashQ"] == "#help/quality" and r["focusQ"] is True
+    assert r["olQ"] >= 7 and r["tablesQ"] == 2                   # the steps list, the comparison table and the credit weights
+    assert "Standard · 720p" in r["panelQ"] and "4K" in r["panelQ"]
+    assert "Draft" in r["uiQ"] and "Premium" in r["uiQ"]         # real studio labels, as <b class="kb-ui">
+    assert r["ext"] and r["extHref"].startswith("/help?lang=en#quality") and r["extRel"] == "noopener noreferrer"
+    assert "ADPILOT_" not in r["text"] and r["badge"] is False and r["steps"] == 5     # no operator guide for an owner
 
 
 @needs_node
-def test_signed_out_render_shows_only_the_public_guide(tmp_path):
-    r = _render(tmp_path, None)
-    assert r["err"] is None and r["cards"] == 4 and "ADPILOT_" not in r["text"]
+def test_search_filters_the_table_of_contents_by_title_and_body(tmp_path):
+    r = _render(tmp_path, OWNER, query="instagram")
+    assert "#help/fb" in r["linksQ"] and "#help/connect" in r["linksQ"] and "#help/vat" not in r["linksQ"]
+    assert r["none"] == 0
+    assert r["linksNone"] == [] and r["noneMsg"] == ["No article matches."]
+    assert r["linksBack"] == len(r["links0"])
+    r = _render(tmp_path, OWNER, query="48 hours")                 # body text, not only titles
+    assert "#help/clients" in r["linksQ"] and len(r["linksQ"]) < len(r["links0"])
+
+
+@needs_node
+def test_deep_link_opens_the_article_and_the_select_switches_to_the_facebook_guide(tmp_path):
+    r = _render(tmp_path, OWNER, hash="#help/video")
+    assert r["err"] is None
+    assert r["current0"] == ["#help/video"] and "Video" in r["panel0"] and r["hash"] == "#help/video"
+    assert r["shownFb"] == 1 and "Connect with Facebook" in r["panelFb"] and "Switch to professional account" in r["panelFb"]
+    for n in ("fb-1-settings.png", "fb-2-login.svg", "fb-3-choose.svg", "fb-4-connected.svg", "ig-link.svg"):
+        assert f"/static/help/{n}" in r["imgs"]
+    assert not any("op-" in i for i in r["imgs"])
+    r = _render(tmp_path, OWNER, hash="#help/nope")                # unknown id falls back to the first article
+    assert r["current0"] == ["#help/account"]
+
+
+@needs_node
+def test_platform_admin_gets_the_operator_guide_as_its_own_group(tmp_path):
+    r = _render(tmp_path, ADMIN)
+    assert r["err"] is None
+    assert r["groups"][-1] == "Operator guide" and r["links0"][-1] == "#help/operator" and r["optgroups"] == 9
+    assert r["badge"] is True and r["steps"] == 13
+    assert "ADPILOT_BACKEND_KEY" in r["text"] and "ADPILOT_META_AD_LIBRARY_TOKEN" in r["text"]
+    for n in ("op-cloudflare.svg", "op-meta-app.svg", "op-adlib.svg", "op-convex.svg"):
+        assert f"/static/help/{n}" in r["imgs"]
+    assert "ADPILOT_" not in r["panel0"]                           # not in the article shown by default either
+
+
+@needs_node
+def test_when_the_articles_cannot_be_loaded_the_guides_still_work_and_retry_is_offered(tmp_path):
+    r = _render(tmp_path, OWNER, fail=True)
+    assert r["err"] is None and r["fail"] is True
+    assert "The guides could not be loaded right now." in r["text"] and "Try again" in r["text"]
+    assert r["links0"] == ["#help/fb"] and r["current0"] == ["#help/fb"]
+    assert "Connect with Facebook" in r["panel0"]
+
+
+def test_phone_layout_collapses_the_toc_into_the_select_and_uses_theme_colours_only():
+    css = re.search(r"var css = h\('style', \{ text:\n(.*?)\n  \}\);", SRC, re.DOTALL).group(1)
+    assert "@media (max-width:760px)" in css
+    assert ".hc-layout{grid-template-columns:minmax(0,1fr)}" in css and ".hc-side .hc-toc{display:none}.hc-jump{display:block}" in css
+    assert ".hc-jump{display:none" in css                           # the select is for phones only
+    assert set(re.findall(r"#[0-9a-fA-F]{3,8}\b", css)) <= {"#fff"}
+    assert "var(--accent)" in css and "var(--panel)" in css and "var(--side)" in css
+    assert "tabindex: '0', role: 'region'" in SRC                   # tables scroll and are reachable by keyboard
+    assert "rel: 'noopener noreferrer'" in SRC

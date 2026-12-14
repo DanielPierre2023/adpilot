@@ -27,6 +27,7 @@ shared footer, per-response CSP nonce). The page has no script.
 from __future__ import annotations
 
 import re
+from html.parser import HTMLParser
 from html import escape
 from pathlib import Path
 from typing import Optional
@@ -38,21 +39,45 @@ LANGS = company.LOCALES
 CONTENT = {"en": en.C, "ro": ro.C, "el": el.C, "fr": fr.C, "de": de.C}
 TEMPLATE = Path(__file__).resolve().parent.parent / "api" / "help.html"
 
-# (group, articles) in page order
+# (group, articles) in page order — the same grouping drives the studio's Help view
 STRUCTURE: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("start", ("account", "first", "publishall")),
-    ("create", ("brandkit", "editor", "product", "remix", "cartoon", "video", "intel", "plan")),
+    ("start", ("account", "first", "dashboard", "publishall")),
+    ("create", ("brandkit", "editor", "quality", "product", "cartoon", "plan")),
+    ("video", ("video", "remix")),
+    ("intelligence", ("intel", "memory", "radar", "markets", "compliance")),
     ("publish", ("connect", "sheet", "calendar", "holds", "ads")),
     ("team", ("team", "clients", "whitelabel", "api")),
-    ("billing", ("billing", "vat", "overage", "cancel")),
+    ("billing", ("billing", "vat", "overage", "cancel", "settings")),
     ("account", ("security", "data", "ai", "cookies", "problems")),
 )
 # data blocks shown after an article's steps
 BLOCKS: dict[str, tuple[str, ...]] = {
     "connect": ("networks",), "calendar": ("statuses",), "team": ("perms",),
-    "billing": ("plans", "weights", "addons"), "cookies": ("storage",),
+    "billing": ("plans", "weights", "addons"), "cookies": ("storage",), "quality": ("weights",),
 }
 ARTICLES: tuple[str, ...] = tuple(a for _, arts in STRUCTURE for a in arts)
+
+# The footage resolution each video quality renders at (adpilot/providers/video_router.py maps
+# premium -> 1080p, 4k -> 4k and everything else -> 720p; tests/test_help_api.py keeps this equal).
+VIDEO_RES: dict[str, str] = {"draft": "720p", "standard": "720p", "premium": "1080p", "4k": "4K"}
+
+
+def facts(lang: str) -> dict:
+    """:func:`adpilot.kb.facts` plus the few values only the help articles state."""
+    from .. import approvals
+    from ..payments import pricing_html
+    from ..radar import service as radar_service
+
+    fx = kb.facts(lang)
+    w = pricing_html.catalog()["weights"]["video"]
+    fx.update({
+        "ratio4k": max(1, round(w["4k"] / max(1, w["standard"]))),     # footage per credit, standard vs 4K
+        "remind_h": approvals.REMIND_AFTER_S // 3600, "send_per_hour": approvals.SEND_PER_HOUR,
+        "review_items": approvals.MAX_ITEMS,
+        "radar_sites": radar_service.MAX_SITES, "radar_pages": 10,     # page ids per scan (radar.service.collect)
+        "res_std": VIDEO_RES["standard"], "res_prem": VIDEO_RES["premium"], "res_4k": VIDEO_RES["4k"],
+    })
+    return fx
 
 
 def _lang(lang: Optional[str]) -> str:
@@ -143,6 +168,17 @@ def _variant(art: dict, field: str, fx: dict):
     return art.get(f"{field}_{'on' if fx.get('ov_available') else 'off'}")
 
 
+def _table(tb: dict, lang: str, fx: dict) -> str:
+    """An article's comparison table (``head`` + ``rows``, first cell of a row is its header)."""
+    head = "".join(f'<th scope="col">{kb.render(c, lang, fx)}</th>' for c in tb["head"])
+    rows = "".join(
+        "<tr>" + "".join((f'<th scope="row">{kb.render(c, lang, fx)}</th>' if i == 0 else f"<td>{kb.render(c, lang, fx)}</td>")
+                         for i, c in enumerate(r)) + "</tr>" for r in tb["rows"])
+    cap = escape(plain(tb["caption"], lang, fx))
+    return (f'<div class="kb-tw" role="region" aria-label="{cap}" tabindex="0"><table class="kb-table">'
+            f'<caption class="sr">{cap}</caption><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>')
+
+
 def article(aid: str, lang: str, fx: dict) -> str:
     lang = _lang(lang)
     c = CONTENT[lang]
@@ -158,6 +194,8 @@ def article(aid: str, lang: str, fx: dict) -> str:
     if steps:
         out.append(f'<ol class="kb-steps" aria-label="{escape(ui(lang, "steps"))}">'
                    + "".join(_p(s, lang, fx, tag="li") for s in steps) + "</ol>")
+    if art.get("table"):
+        out.append(_table(art["table"], lang, fx))
     for b in BLOCKS.get(aid, ()):
         out.append(f'<div class="kb-block">{_BLOCK_FN[b](lang, fx)}</div>')
     if art.get("trial") and fx.get("has_trial"):
@@ -187,7 +225,7 @@ _BLOCK = re.compile(r"<!--H:([a-z_]+)-->")
 def render(lang: str, template: Optional[str] = None) -> str:
     """The help page for ``lang`` (before public_site adds head links and the footer)."""
     lang = _lang(lang)
-    fx = kb.facts(lang)
+    fx = facts(lang)
     html = template if template is not None else TEMPLATE.read_text(encoding="utf-8")
 
     def tok(m):
@@ -209,3 +247,193 @@ def render(lang: str, template: Optional[str] = None) -> str:
 def respond(request):
     lang, _ = public_site.pick_lang(request)
     return public_site.respond(request, "/help", render(public_site.content_lang("/help", lang)))
+
+
+# --------------------------------------------------------------------------- #
+# structured articles (GET /help/api/articles, the studio's Help view)
+# --------------------------------------------------------------------------- #
+# The studio builds its DOM with textContent only, so it gets the SAME text as the public
+# page, but as plain-text runs instead of HTML: ``{"t": text}``, ``{"ui": studio label}``
+# and ``{"a": text, "href": root-relative path}`` — exactly the three things kb.render
+# can produce. The data blocks (plan table, networks, …) are the public page's own HTML
+# read back into headings, lists and tables, so nothing is stated twice.
+_INLINE = re.compile(kb._LABEL.pattern + "|" + kb._LINK.pattern)
+
+
+def runs(text: str, lang: str, fx: Optional[dict] = None) -> list[dict]:
+    """``text`` with its facts filled in, split into text / studio-label / site-link runs."""
+    s = text.format_map(fx) if fx is not None and "{" in text else text
+    out, pos = [], 0
+    for m in _INLINE.finditer(s):
+        if m.start() > pos:
+            out.append({"t": s[pos:m.start()]})
+        if m.group(1):
+            out.append({"ui": kb.label(lang, m.group(1))})
+        else:
+            out.append({"a": m.group(2), "href": kb.href(m.group(3), lang)})
+        pos = m.end()
+    if pos < len(s):
+        out.append({"t": s[pos:]})
+    return out
+
+
+def plain(text: str, lang: str, fx: Optional[dict] = None) -> str:
+    return "".join(r.get("t") or r.get("ui") or r.get("a") or "" for r in runs(text, lang, fx))
+
+
+class _Blocks(HTMLParser):
+    """Reads a data block's HTML back into h3 / list / table / p blocks of runs."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocks: list[dict] = []
+        self._runs: Optional[list] = None     # the runs of the cell / item / paragraph being read
+        self._inline: Optional[dict] = None   # an open <a> / <b class="kb-ui"> run
+        self._list = self._table = self._row = None
+        self._in_head = self._in_caption = False
+        self._text: Optional[list] = None     # h3 / caption text
+
+    def _open(self):
+        self._runs = []
+
+    def _close(self) -> list:
+        out, self._runs, self._inline = self._runs or [], None, None
+        merged: list[dict] = []
+        for r in out:                          # join adjacent text runs, drop empty ones
+            if "t" in r and merged and "t" in merged[-1]:
+                merged[-1]["t"] += r["t"]
+            elif r.get("t") or "t" not in r:
+                merged.append(r)
+        for r in merged:
+            if "t" in r:
+                r["t"] = re.sub(r"\s+", " ", r["t"])
+        while merged and merged[0].get("t", "x").strip() == "":
+            merged.pop(0)
+        while merged and merged[-1].get("t", "x").strip() == "":
+            merged.pop()
+        if merged and "t" in merged[0]:
+            merged[0]["t"] = merged[0]["t"].lstrip()
+        if merged and "t" in merged[-1]:
+            merged[-1]["t"] = merged[-1]["t"].rstrip()
+        return merged
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "h3":
+            self._text = []
+        elif tag in ("ul", "ol"):
+            self._list = {"type": "list", "items": [], "ordered": tag == "ol"}
+        elif tag == "li" and self._list is not None:
+            self._open()
+        elif tag == "table":
+            self._table = {"type": "table", "caption": "", "head": [], "rows": []}
+        elif tag == "caption":
+            self._in_caption, self._text = True, []
+        elif tag == "thead":
+            self._in_head = True
+        elif tag == "tr" and self._table is not None:
+            self._row = []
+        elif tag in ("th", "td") and self._row is not None:
+            self._open()
+        elif tag == "p":
+            self._open()
+        elif tag == "a" and self._runs is not None and a.get("href", "").startswith("/"):
+            self._inline = {"a": "", "href": a["href"]}
+        elif tag == "b" and self._runs is not None and "kb-ui" in (a.get("class") or ""):
+            self._inline = {"ui": ""}
+
+    def handle_endtag(self, tag):
+        if tag == "h3" and self._text is not None:
+            self.blocks.append({"type": "h3", "text": " ".join("".join(self._text).split())})
+            self._text = None
+        elif tag == "caption" and self._table is not None:
+            self._table["caption"] = " ".join("".join(self._text or []).split())
+            self._in_caption, self._text = False, None
+        elif tag == "li" and self._list is not None and self._runs is not None:
+            self._list["items"].append(self._close())
+        elif tag in ("ul", "ol") and self._list is not None:
+            self.blocks.append(self._list)
+            self._list = None
+        elif tag == "thead":
+            self._in_head = False
+        elif tag in ("th", "td") and self._row is not None and self._runs is not None:
+            self._row.append(self._close())
+        elif tag == "tr" and self._row is not None:
+            if self._in_head and not self._table["head"]:
+                self._table["head"] = self._row
+            elif not self._in_head:
+                self._table["rows"].append(self._row)
+            self._row = None
+        elif tag == "table" and self._table is not None:
+            self.blocks.append(self._table)
+            self._table = None
+        elif tag == "p" and self._runs is not None:
+            r = self._close()
+            if r:
+                self.blocks.append({"type": "p", "runs": r})
+        elif tag in ("a", "b") and self._inline is not None:
+            self._runs.append(self._inline)
+            self._inline = None
+
+    def handle_data(self, data):
+        if self._text is not None:
+            self._text.append(data)
+        elif self._inline is not None:
+            k = "a" if "a" in self._inline else "ui"
+            self._inline[k] += data
+        elif self._runs is not None:
+            self._runs.append({"t": data})
+
+
+def html_blocks(html: str) -> list[dict]:
+    p = _Blocks()
+    p.feed(html)
+    p.close()
+    return p.blocks
+
+
+def _p_block(text: str, lang: str, fx: dict, cls: str = "") -> dict:
+    out = {"type": "p", "runs": runs(text, lang, fx)}
+    if cls:
+        out["cls"] = cls
+    return out
+
+
+def article_blocks(aid: str, lang: str, fx: dict) -> dict:
+    """One article as the studio renders it: title, summary and blocks of runs."""
+    lang = _lang(lang)
+    c = CONTENT[lang]
+    art = c["articles"][aid]
+    group = next(g for g, arts in STRUCTURE if aid in arts)
+    blocks: list[dict] = []
+    intro = _variant(art, "intro", fx)
+    if intro:
+        blocks.append(_p_block(intro, lang, fx, "intro"))
+    steps = _variant(art, "steps", fx) or []
+    if steps:
+        blocks.append({"type": "steps", "label": ui(lang, "steps"), "items": [runs(s, lang, fx) for s in steps]})
+    if art.get("table"):
+        tb = art["table"]
+        blocks.append({"type": "table", "caption": plain(tb["caption"], lang, fx), "head": [runs(h, lang, fx) for h in tb["head"]],
+                       "rows": [[runs(cell, lang, fx) for cell in r] for r in tb["rows"]]})
+    for b in BLOCKS.get(aid, ()):
+        blocks.extend(html_blocks(_BLOCK_FN[b](lang, fx)))
+    if art.get("trial") and fx.get("has_trial"):
+        blocks.append(_p_block(art["trial"], lang, fx, "note"))
+    for n in art.get("notes") or []:
+        blocks.append(_p_block(n, lang, fx, "note"))
+    return {"id": aid, "group": group, "title": art["title"], "summary": plain(intro, lang, fx) if intro else "",
+            "url": kb.href(f"/help#{aid}", lang), "blocks": blocks}
+
+
+def payload(lang: Optional[str]) -> dict:
+    """Everything the studio's Help view needs, in ``lang`` (English when unknown)."""
+    lang = _lang(lang)
+    fx = facts(lang)
+    c = CONTENT[lang]
+    return {
+        "lang": lang,
+        "groups": [{"id": g, "title": c["groups"][g], "articles": list(arts)} for g, arts in STRUCTURE],
+        "articles": [article_blocks(a, lang, fx) for a in ARTICLES],
+        "public": kb.href("/help", lang),
+    }

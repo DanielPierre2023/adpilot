@@ -1,16 +1,18 @@
-// Help view: illustrated, step-by-step guides. For every workspace: connecting Facebook
-// and Instagram (one-click login), what Instagram needs first, the other networks and
-// what to do when a connection fails. For the platform admin only: where every key
-// lives (Cloudflare Worker secrets + the one Convex variable — never the admin console),
-// how to switch on "Connect with Facebook" (Meta app), and the Meta Ad Library token
-// for the competitor radar. Pictures are static files under /static/help/. DOM is built
-// with textContent only; no inline handlers; links pass AdPilot.safeUrl.
+// Help view: the help center inside the studio. The articles come from
+// GET /help/api/articles (the same text as the public /help page, with studio labels
+// already substituted) as structured blocks of plain-text runs, rendered with
+// textContent only. Left: a grouped table of contents with a search box (a select at
+// phone width). Deep links: #help/<article>. Two guides live in this file: connecting
+// Facebook and Instagram (with pictures under /static/help/) and, for the platform
+// admin only, the operator guide (where every key lives, the Meta app, the Ad Library
+// token). No inline handlers; links pass AdPilot.safeUrl.
 (function (AP) {
   if (!AP || typeof AP.registerView !== 'function' || typeof document === 'undefined') return;
 
   var STR = {
     en: {
-      'help.nav': 'Help', 'help.title': 'Help & guides', 'help.sub': 'Step by step, with pictures.',
+      'help.nav': 'Help', 'help.title': 'Help & guides',
+      'help.search': 'Search the help', 'help.searchPh': 'Search by title or text…', 'help.noResults': 'No article matches.', 'help.contents': 'Help topics', 'help.jump': 'Go to a topic', 'help.openPublic': 'Open in a new tab', 'help.loading': 'Loading the guides…', 'help.loadFail': 'The guides could not be loaded right now.', 'help.retry': 'Try again', 'help.sub': 'Every tab, button and setting, step by step — and the routines that work.', 'help.fbGroup': 'Facebook and Instagram',
       'help.fb.title': 'Connect Facebook and Instagram',
       'help.fb.intro': 'One sign-in connects your Facebook Page and the Instagram professional account linked to it. AdPilot never sees your password: Facebook hands it a Page token, stored encrypted.',
       'help.fb.s1': 'Open Settings and scroll to "Social accounts". Click "Connect with Facebook".',
@@ -50,7 +52,8 @@
       'help.step': 'Step'
     },
     ro: {
-      'help.nav': 'Ajutor', 'help.title': 'Ajutor și ghiduri', 'help.sub': 'Pas cu pas, cu imagini.',
+      'help.nav': 'Ajutor', 'help.title': 'Ajutor și ghiduri',
+      'help.search': 'Caută în ajutor', 'help.searchPh': 'Caută după titlu sau text…', 'help.noResults': 'Niciun articol nu se potrivește.', 'help.contents': 'Subiecte de ajutor', 'help.jump': 'Mergi la un subiect', 'help.openPublic': 'Deschide într-o filă nouă', 'help.loading': 'Se încarcă ghidurile…', 'help.loadFail': 'Ghidurile nu au putut fi încărcate acum.', 'help.retry': 'Încearcă din nou', 'help.sub': 'Fiecare filă, buton și setare, pas cu pas — și rutinele care funcționează.', 'help.fbGroup': 'Facebook și Instagram',
       'help.fb.title': 'Conectează Facebook și Instagram',
       'help.fb.intro': 'O singură autentificare conectează Pagina ta de Facebook și contul Instagram profesional legat de ea. AdPilot nu vede niciodată parola ta: Facebook îi dă un token de Pagină, stocat criptat.',
       'help.fb.s1': 'Deschide Setări și derulează la „Conturi sociale”. Apasă „Conectează-te cu Facebook”.',
@@ -90,7 +93,8 @@
       'help.step': 'Pasul'
     },
     el: {
-      'help.nav': 'Βοήθεια', 'help.title': 'Βοήθεια και οδηγοί', 'help.sub': 'Βήμα βήμα, με εικόνες.',
+      'help.nav': 'Βοήθεια', 'help.title': 'Βοήθεια και οδηγοί',
+      'help.search': 'Αναζήτηση στη βοήθεια', 'help.searchPh': 'Αναζήτηση με τίτλο ή κείμενο…', 'help.noResults': 'Κανένα άρθρο δεν ταιριάζει.', 'help.contents': 'Θέματα βοήθειας', 'help.jump': 'Μετάβαση σε θέμα', 'help.openPublic': 'Άνοιγμα σε νέα καρτέλα', 'help.loading': 'Φόρτωση των οδηγών…', 'help.loadFail': 'Οι οδηγοί δεν μπόρεσαν να φορτωθούν αυτή τη στιγμή.', 'help.retry': 'Δοκιμάστε ξανά', 'help.sub': 'Κάθε καρτέλα, κουμπί και ρύθμιση, βήμα βήμα — και οι ρουτίνες που λειτουργούν.', 'help.fbGroup': 'Facebook και Instagram',
       'help.fb.title': 'Σύνδεση Facebook και Instagram',
       'help.fb.intro': 'Μία σύνδεση συνδέει τη Σελίδα σας στο Facebook και τον επαγγελματικό λογαριασμό Instagram που είναι συνδεδεμένος με αυτήν. Το AdPilot δεν βλέπει ποτέ τον κωδικό σας: το Facebook του δίνει ένα token Σελίδας, που αποθηκεύεται κρυπτογραφημένο.',
       'help.fb.s1': 'Ανοίξτε τις Ρυθμίσεις και πηγαίνετε στους «Λογαριασμούς κοινωνικών δικτύων». Πατήστε «Σύνδεση με Facebook».',
@@ -130,7 +134,8 @@
       'help.step': 'Βήμα'
     },
     fr: {
-      'help.nav': 'Aide', 'help.title': 'Aide et guides', 'help.sub': 'Pas à pas, avec des images.',
+      'help.nav': 'Aide', 'help.title': 'Aide et guides',
+      'help.search': 'Rechercher dans l’aide', 'help.searchPh': 'Rechercher par titre ou texte…', 'help.noResults': 'Aucun article ne correspond.', 'help.contents': 'Rubriques d’aide', 'help.jump': 'Aller à une rubrique', 'help.openPublic': 'Ouvrir dans un nouvel onglet', 'help.loading': 'Chargement des guides…', 'help.loadFail': 'Les guides n’ont pas pu être chargés pour le moment.', 'help.retry': 'Réessayer', 'help.sub': 'Chaque onglet, bouton et réglage, pas à pas — et les routines qui fonctionnent.', 'help.fbGroup': 'Facebook et Instagram',
       'help.fb.title': 'Connecter Facebook et Instagram',
       'help.fb.intro': 'Une seule connexion relie votre Page Facebook et le compte Instagram professionnel qui lui est lié. AdPilot ne voit jamais votre mot de passe : Facebook lui remet un jeton de Page, stocké chiffré.',
       'help.fb.s1': 'Ouvrez Paramètres et descendez jusqu\'à « Comptes sociaux ». Cliquez sur « Connecter avec Facebook ».',
@@ -170,7 +175,8 @@
       'help.step': 'Étape'
     },
     de: {
-      'help.nav': 'Hilfe', 'help.title': 'Hilfe & Anleitungen', 'help.sub': 'Schritt für Schritt, mit Bildern.',
+      'help.nav': 'Hilfe', 'help.title': 'Hilfe & Anleitungen',
+      'help.search': 'Hilfe durchsuchen', 'help.searchPh': 'Nach Titel oder Text suchen…', 'help.noResults': 'Kein Artikel passt.', 'help.contents': 'Hilfethemen', 'help.jump': 'Zu einem Thema springen', 'help.openPublic': 'In neuem Tab öffnen', 'help.loading': 'Die Leitfäden werden geladen…', 'help.loadFail': 'Die Leitfäden konnten gerade nicht geladen werden.', 'help.retry': 'Erneut versuchen', 'help.sub': 'Jeder Reiter, jede Schaltfläche und Einstellung, Schritt für Schritt — und die Routinen, die funktionieren.', 'help.fbGroup': 'Facebook und Instagram',
       'help.fb.title': 'Facebook und Instagram verbinden',
       'help.fb.intro': 'Eine Anmeldung verbindet Ihre Facebook-Seite und das damit verknüpfte professionelle Instagram-Konto. AdPilot sieht Ihr Passwort nie: Facebook übergibt ein Seiten-Token, das verschlüsselt gespeichert wird.',
       'help.fb.s1': 'Öffnen Sie Einstellungen und gehen Sie zu „Soziale Konten“. Klicken Sie auf „Mit Facebook verbinden“.',
@@ -211,7 +217,7 @@
     }
   };
   Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
-  var T = function (k) { return AP.t(k); };
+  var T = function (k, v) { return AP.t(k, v); };
 
   function h(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -220,16 +226,18 @@
       else if (k === 'cls') n.className = attrs[k];
       else n.setAttribute(k, attrs[k]);
     });
-    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return n;
+  }
+  function locale() {
+    try { return String((AP.i18n && AP.i18n.locale && AP.i18n.locale()) || 'en').slice(0, 2).toLowerCase(); } catch (e) { return 'en'; }
   }
   // Pictures that carry customer-facing text exist once per language under
   // /static/help/<lang>/<name>; every other picture (and English) is /static/help/<name>.
   var PIC_LOCALIZED = { 'fb-1-settings.png': 1, 'fb-2-login.svg': 1, 'fb-3-choose.svg': 1, 'fb-4-connected.svg': 1, 'ig-link.svg': 1 };
   var PIC_LANGS = { ro: 1, el: 1, fr: 1, de: 1 };
   function pic(name, alt) {
-    var l = 'en';
-    try { l = String((AP.i18n && AP.i18n.locale && AP.i18n.locale()) || 'en').slice(0, 2).toLowerCase(); } catch (e) { l = 'en'; }
+    var l = locale();
     var local = PIC_LANGS[l] === 1 && PIC_LOCALIZED[name] === 1;
     var src = AP.safeUrl('/static/help/' + (local ? l + '/' : '') + name, 'img');
     var base = AP.safeUrl('/static/help/' + name, 'img');
@@ -249,20 +257,36 @@
       ])
     ]);
   }
-  function card(title, kids, extra) {
-    var head = h('div', { cls: 'hp-head' }, [h('h2', { text: title })]);
-    if (extra) head.appendChild(extra);
-    return h('section', { cls: 'hp-card' }, [head].concat(kids));
-  }
   function para(key, cls) { return h('p', { cls: cls || '', text: T(key) }); }
 
   var css = h('style', { text:
-    '.hp{max-width:900px}.hp h1{font-family:var(--fd);font-size:24px;font-weight:800;letter-spacing:-.01em;margin-bottom:4px}' +
-    '.hp-sub{font-size:13px;color:var(--ink);margin-bottom:16px}' +
-    '.hp-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}' +
+    '.hc{max-width:1100px}.hc h1{font-family:var(--fd);font-size:24px;font-weight:800;letter-spacing:-.01em;margin-bottom:4px}' +
+    '.hp-sub{font-size:13px;color:var(--ink);margin-bottom:12px}' +
+    '.hc-search{display:block;width:100%;max-width:420px;margin-bottom:14px}' +
+    '.hc-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}' +
+    '.hc-side{position:sticky;top:8px;max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 10px;-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}' +
+    '.hc-jump{display:none;width:100%;margin-bottom:12px}' +
+    '.hc-gh{font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:10px 6px 4px}' +
+    '.hc-toc ul{list-style:none;margin:0;padding:0}.hc-toc li a{display:block;padding:6px 8px;border-radius:8px;font-size:13px;color:var(--ink);text-decoration:none;line-height:1.35}' +
+    '.hc-toc li a:hover{background:var(--accent-soft)}.hc-toc li a[aria-current=page]{background:var(--accent-soft);color:var(--accent2);font-weight:700}' +
+    '.hc-toc li a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}' +
+    '.hc-none{font-size:13px;color:var(--muted);margin:8px 6px}' +
+    '.hc-main{min-width:0}.hp-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}' +
+    '.hp-card:focus{outline:none}.hp-card:focus-visible{outline:2px solid var(--accent)}' +
     '.hp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}' +
-    '.hp-card h2{font-family:var(--fd);font-size:17px;font-weight:700;margin:0}.hp-card h3{font-family:var(--fd);font-size:14.5px;font-weight:700;margin:14px 0 4px}' +
-    '.hp-card p{font-size:13.5px;line-height:1.55;color:var(--ink);margin:4px 0}.hp-card p.hp-mute{color:var(--muted)}' +
+    '.hp-kick{font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent2);font-weight:700;margin:0 0 2px}' +
+    '.hp-card h2{font-family:var(--fd);font-size:19px;font-weight:700;margin:0}.hp-card h3{font-family:var(--fd);font-size:14.5px;font-weight:700;margin:14px 0 4px}' +
+    '.hp-card p{font-size:13.5px;line-height:1.55;color:var(--ink);margin:4px 0}.hp-card p.hp-mute{color:var(--muted)}.hp-card p.hp-intro{font-size:14.5px}' +
+    '.hp-card p.hp-note{border-left:3px solid var(--accent);padding-left:10px;color:var(--muted)}' +
+    '.hp-ext{font-size:12.5px;font-family:var(--fm);color:var(--accent2);text-decoration:none;white-space:nowrap}.hp-ext:hover{text-decoration:underline}' +
+    '.hp-card b.kb-ui{font-weight:700;color:var(--accent2);background:var(--accent-soft);border-radius:5px;padding:0 4px;white-space:nowrap}' +
+    '.hp-steps{counter-reset:s;list-style:none;margin:8px 0;padding:0}.hp-steps li{counter-increment:s;position:relative;padding:10px 0 10px 44px;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.55;color:var(--ink)}' +
+    '.hp-steps li::before{content:counter(s);position:absolute;left:0;top:9px;width:30px;height:30px;border-radius:9px;background:var(--side);color:#fff;font-family:var(--fm);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}' +
+    '.hp-list{margin:6px 0;padding-left:18px;font-size:13.5px;line-height:1.5}.hp-list li{margin:3px 0}' +
+    '.hp-tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:10px 0;-webkit-overflow-scrolling:touch}.hp-tw:focus-visible{outline:2px solid var(--accent)}' +
+    '.hp-table{border-collapse:collapse;width:100%;font-size:13px}.hp-table th,.hp-table td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);vertical-align:top;line-height:1.45}' +
+    '.hp-table thead th{font-family:var(--fm);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-top:0}.hp-table tbody th{font-weight:700;color:var(--ink)}' +
+    '.hp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}' +
     '.hp-badge{font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--accent2);background:var(--accent-soft);border-radius:999px;padding:4px 9px}' +
     '.hp-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:0 12px;padding:12px 0;border-top:1px dashed var(--line)}' +
     '.hp-n{width:32px;height:32px;border-radius:9px;background:var(--side);color:#fff;font-family:var(--fm);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}' +
@@ -272,38 +296,108 @@
     '.hp-fix{margin:6px 0 0;padding:0;list-style:none}.hp-fix li{padding:8px 0;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.5}' +
     '.hp-code{font-family:var(--fm);font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;word-break:break-all;margin:6px 0}' +
     '.hp-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}' +
-    '@media (max-width:640px){.hp-card{padding:14px}.hp-step{grid-template-columns:28px minmax(0,1fr)}.hp-n{width:26px;height:26px;font-size:12px}}'
+    '@media (max-width:760px){.hc-layout{grid-template-columns:minmax(0,1fr)}.hc-side{position:static;max-height:none;padding:10px}.hc-side .hc-toc{display:none}.hc-jump{display:block}' +
+    '.hp-card{padding:14px}.hp-steps li{padding-left:36px}.hp-steps li::before{width:26px;height:26px;font-size:12px}.hp-step{grid-template-columns:28px minmax(0,1fr)}.hp-n{width:26px;height:26px;font-size:12px}' +
+    '.hp-head{flex-direction:column;align-items:flex-start}}'
   });
   document.head.appendChild(css);
 
   async function me() { try { return await AP.api('/auth/me', { quiet: true }); } catch (e) { return null; } }
 
-  async function render(el) {
-    el.textContent = '';
-    var u = await me();
-    var wrap = h('div', { cls: 'hp' }, [h('h1', { text: T('help.title') }), h('p', { cls: 'hp-sub', text: T('help.sub') })]);
-    el.appendChild(wrap);
+  // ------------------------------------------------------------------ deep links
+  // #help/<id> (also #ext-help/<id>) opens an article. The studio only routes whole
+  // views by hash, so a deep link is remembered here and the hash is turned into the
+  // view's own (#ext-help); the article opens when the view renders.
+  var HASH = /^#(?:ext-)?help\/([a-z0-9_-]+)$/;
+  var state = { data: null, lang: '', articles: [], byId: {}, current: '', pending: '', host: null, query: '', panel: null, toc: null, jump: null, cards: {} };
+  function hashArticle() {
+    try { var m = HASH.exec(String((window.location && window.location.hash) || '')); return m ? m[1] : ''; } catch (e) { return ''; }
+  }
+  function setHash(hash) { try { window.location.hash = hash; } catch (e) { /* no navigation here */ } }
+  function replaceHash(hash) {
+    try { if (window.history && window.history.replaceState && window.location.hash !== hash) window.history.replaceState(null, '', hash); } catch (e) { /* no history here */ }
+  }
+  state.pending = hashArticle();
+  if (state.pending) setHash('#ext-help');
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('hashchange', function () {
+      var id = hashArticle();
+      if (!id) return;
+      if (state.host && !state.host.classList.contains('hide') && state.panel && state.byId[id]) open(id, true);
+      else { state.pending = id; setHash('#ext-help'); }
+    });
+  }
 
-    // --- Facebook & Instagram (every workspace)
+  // ------------------------------------------------------------------ runs -> DOM
+  function runNodes(runs) {
+    return (runs || []).map(function (r) {
+      if (r && typeof r.ui === 'string') return h('b', { cls: 'kb-ui', text: r.ui });
+      if (r && typeof r.a === 'string') {
+        var href = AP.safeUrl(String(r.href || ''));
+        return href ? h('a', { href: href, text: r.a }) : document.createTextNode(r.a);
+      }
+      return document.createTextNode(r && r.t != null ? String(r.t) : '');
+    });
+  }
+  function runsText(runs) {
+    return (runs || []).map(function (r) { return r ? String(r.t != null ? r.t : (r.ui != null ? r.ui : (r.a != null ? r.a : ''))) : ''; }).join('');
+  }
+  function block(b) {
+    if (!b || typeof b !== 'object') return null;
+    if (b.type === 'p') return h('p', { cls: b.cls === 'intro' ? 'hp-intro' : (b.cls === 'note' ? 'hp-note' : (b.cls === 'small' ? 'hp-mute' : '')) }, runNodes(b.runs));
+    if (b.type === 'h3') return h('h3', { text: String(b.text || '') });
+    if (b.type === 'steps') return h('ol', { cls: 'hp-steps', 'aria-label': String(b.label || '') }, (b.items || []).map(function (it) { return h('li', {}, runNodes(it)); }));
+    if (b.type === 'list') return h(b.ordered ? 'ol' : 'ul', { cls: 'hp-list' }, (b.items || []).map(function (it) { return h('li', {}, runNodes(it)); }));
+    if (b.type === 'table') {
+      var head = b.head || [], rows = b.rows || [];
+      var thead = head.length ? h('thead', {}, [h('tr', {}, head.map(function (c) { return h('th', { scope: 'col' }, runNodes(c)); }))]) : null;
+      var tbody = h('tbody', {}, rows.map(function (r) {
+        return h('tr', {}, (r || []).map(function (c, i) { return h(i === 0 && head.length ? 'th' : 'td', i === 0 && head.length ? { scope: 'row' } : {}, runNodes(c)); }));
+      }));
+      var cap = String(b.caption || '');
+      return h('div', { cls: 'hp-tw', tabindex: '0', role: 'region', 'aria-label': cap }, [
+        h('table', { cls: 'hp-table' }, [cap ? h('caption', { cls: 'hp-sr', text: cap }) : null, thead, tbody])]);
+    }
+    return null;
+  }
+  function blocksText(blocks) {
+    var out = [];
+    (blocks || []).forEach(function (b) {
+      if (!b) return;
+      if (b.runs) out.push(runsText(b.runs));
+      if (b.text) out.push(String(b.text));
+      (b.items || []).forEach(function (it) { out.push(runsText(it)); });
+      (b.head || []).forEach(function (c) { out.push(runsText(c)); });
+      (b.rows || []).forEach(function (r) { (r || []).forEach(function (c) { out.push(runsText(c)); }); });
+    });
+    return out.join(' ');
+  }
+
+  // ------------------------------------------------------------------ built-in guides
+  var FB_KEYS = ['help.fb.title', 'help.fb.intro', 'help.fb.s1', 'help.fb.s2', 'help.fb.s3', 'help.fb.s4', 'help.fb.s5', 'help.ig.title', 'help.ig.body',
+    'help.fix.title', 'help.fix.denied', 'help.fix.badstate', 'help.fix.error', 'help.fix.notReady', 'help.fix.noPage', 'help.net.title', 'help.net.body'];
+  var OP_KEYS = ['help.op.title', 'help.op.keys.title', 'help.op.keys.body', 'help.op.keys.list', 'help.op.convex', 'help.op.meta.title', 'help.op.meta.s1',
+    'help.op.meta.s2', 'help.op.meta.s3', 'help.op.meta.s4', 'help.op.adlib.title', 'help.op.adlib.body', 'help.op.adlib.s1', 'help.op.adlib.s2',
+    'help.op.adlib.s3', 'help.op.adlib.s4', 'help.op.mfa'];
+  function fbBody() {
     var go = h('a', { cls: 'btn pri', href: '#settings', text: T('help.fb.go') });
-    wrap.appendChild(card(T('help.fb.title'), [
-      para('help.fb.intro', 'hp-mute'),
+    return [
+      para('help.fb.intro', 'hp-intro'),
       step(1, 'help.fb.s1', 'fb-1-settings.png'),
       step(2, 'help.fb.s2', 'fb-2-login.svg'),
       step(3, 'help.fb.s3', 'fb-3-choose.svg'),
       step(4, 'help.fb.s4', 'fb-4-connected.svg'),
       step(5, 'help.fb.s5', null),
-      h('div', { cls: 'hp-row' }, [go])
-    ]));
-    wrap.appendChild(card(T('help.ig.title'), [para('help.ig.body'), pic('ig-link.svg', T('help.ig.title'))]));
-    wrap.appendChild(card(T('help.fix.title'), [h('ul', { cls: 'hp-fix' },
-      ['help.fix.denied', 'help.fix.badstate', 'help.fix.error', 'help.fix.notReady', 'help.fix.noPage']
-        .map(function (k) { return h('li', { text: T(k) }); }))]));
-    wrap.appendChild(card(T('help.net.title'), [para('help.net.body')]));
-
-    // --- operator guide: the platform admin only (keys never go through the UI)
-    if (!u || !u.platformAdmin) return;
-    wrap.appendChild(card(T('help.op.title'), [
+      h('div', { cls: 'hp-row' }, [go]),
+      h('h3', { text: T('help.ig.title') }), para('help.ig.body'), pic('ig-link.svg', T('help.ig.title')),
+      h('h3', { text: T('help.fix.title') }),
+      h('ul', { cls: 'hp-fix' }, ['help.fix.denied', 'help.fix.badstate', 'help.fix.error', 'help.fix.notReady', 'help.fix.noPage']
+        .map(function (k) { return h('li', { text: T(k) }); })),
+      h('h3', { text: T('help.net.title') }), para('help.net.body')
+    ];
+  }
+  function opBody() {
+    return [
       h('h3', { text: T('help.op.keys.title') }),
       para('help.op.keys.body'),
       pic('op-cloudflare.svg', T('help.op.keys.title')),
@@ -323,7 +417,148 @@
       step(4, 'help.op.adlib.s4', null),
       h('h3', { text: 'Admin console' }),
       para('help.op.mfa')
-    ], h('span', { cls: 'hp-badge', text: T('help.op.badge') })));
+    ];
+  }
+  function localArticle(id, groupId, groupTitle, titleKey, keys, body, url, badge) {
+    return { id: id, group: groupId, groupTitle: groupTitle, title: T(titleKey), url: url, local: body, badge: badge || '',
+      text: keys.map(function (k) { return T(k); }).join(' ') };
+  }
+
+  // ------------------------------------------------------------------ index
+  function buildIndex(data, admin) {
+    var lang = locale();
+    var pub = (data && data.public) || ('/help?lang=' + lang);
+    var groups = [];
+    var titles = {};
+    ((data && data.groups) || []).forEach(function (g) { titles[g.id] = g.title; groups.push({ id: g.id, title: g.title, items: [] }); });
+    var fb = localArticle('fb', 'publish', titles.publish || T('help.fbGroup'), 'help.fb.title', FB_KEYS, fbBody, pub + '#connect');
+    var list = [];
+    ((data && data.articles) || []).forEach(function (a) {
+      if (!a || typeof a.id !== 'string' || !/^[a-z0-9_-]+$/.test(a.id)) return;
+      list.push({ id: a.id, group: a.group, groupTitle: titles[a.group] || '', title: String(a.title || a.id), summary: String(a.summary || ''),
+        url: String(a.url || pub), blocks: Array.isArray(a.blocks) ? a.blocks : [],
+        text: String(a.title || '') + ' ' + String(a.summary || '') + ' ' + blocksText(a.blocks) });
+    });
+    var pubGroup = groups.filter(function (g) { return g.id === 'publish'; })[0];
+    if (!pubGroup) { pubGroup = { id: 'publish', title: T('help.fbGroup'), items: [] }; groups.push(pubGroup); }
+    groups.forEach(function (g) {
+      if (g.id === 'publish') g.items.push(fb);
+      list.forEach(function (a) { if (a.group === g.id) g.items.push(a); });
+    });
+    if (admin) groups.push({ id: 'operator', title: T('help.op.title'), items: [
+      localArticle('operator', 'operator', T('help.op.title'), 'help.op.title', OP_KEYS, opBody, pub + '#connect', T('help.op.badge'))] });
+    state.groups = groups.filter(function (g) { return g.items.length; });
+    state.articles = []; state.byId = {};
+    state.groups.forEach(function (g) { g.items.forEach(function (a) { state.articles.push(a); state.byId[a.id] = a; }); });
+  }
+  function matches(a, q) { return !q || (a.text || '').toLowerCase().indexOf(q) >= 0 || (a.title || '').toLowerCase().indexOf(q) >= 0; }
+
+  // ------------------------------------------------------------------ TOC + select
+  function renderToc() {
+    var toc = state.toc, jump = state.jump;
+    toc.textContent = ''; jump.textContent = '';
+    var q = state.query, any = false;
+    state.groups.forEach(function (g) {
+      var items = g.items.filter(function (a) { return matches(a, q); });
+      if (!items.length) return;
+      any = true;
+      var ul = h('ul', {});
+      var og = h('optgroup', { label: g.title });
+      items.forEach(function (a) {
+        var link = h('a', { href: '#help/' + a.id, text: a.title });
+        if (a.id === state.current) link.setAttribute('aria-current', 'page');
+        link.addEventListener('click', function (ev) { ev.preventDefault(); open(a.id, true); });
+        ul.appendChild(h('li', {}, [link]));
+        var opt = h('option', { value: a.id, text: a.title });
+        if (a.id === state.current) opt.setAttribute('selected', 'selected');
+        og.appendChild(opt);
+      });
+      toc.appendChild(h('div', { cls: 'hc-group' }, [h('p', { cls: 'hc-gh', text: g.title }), ul]));
+      jump.appendChild(og);
+    });
+    if (!any) toc.appendChild(h('p', { cls: 'hc-none', text: T('help.noResults') }));
+    jump.value = state.current;
+  }
+
+  // ------------------------------------------------------------------ article
+  function headOf(a) {
+    var ext = AP.safeUrl(a.url);
+    return h('div', { cls: 'hp-head' }, [
+      h('div', {}, [h('p', { cls: 'hp-kick', text: a.groupTitle || '' }), h('h2', { text: a.title })]),
+      h('div', { cls: 'hp-row', style: 'margin-top:0' }, [
+        a.badge ? h('span', { cls: 'hp-badge', text: a.badge }) : null,
+        ext ? h('a', { cls: 'hp-ext', href: ext, target: '_blank', rel: 'noopener noreferrer', text: T('help.openPublic') + ' ↗' }) : null])]);
+  }
+  function mount(a) {
+    var card = state.cards[a.id] = h('section', { cls: 'hp-card hp-art hide', tabindex: '-1' }, [headOf(a)]);
+    a.local().forEach(function (n) { if (n) card.appendChild(n); });
+    state.panel.parentNode.appendChild(card);
+    return card;
+  }
+  function open(id, byUser) {
+    var a = state.byId[id] || state.articles[0];
+    if (!a) return;
+    state.current = a.id;
+    replaceHash('#help/' + a.id);
+    var panel = state.panel;
+    var card = panel;
+    if (typeof a.local === 'function') {
+      // built-in guides are mounted once (pictures and all) and shown by toggling .hide
+      card = state.cards[a.id] || mount(a);
+      panel.classList.add('hide');
+    } else {
+      panel.textContent = '';
+      panel.appendChild(headOf(a));
+      a.blocks.forEach(function (b) { var n = block(b); if (n) panel.appendChild(n); });
+      panel.classList.remove('hide');
+    }
+    Object.keys(state.cards).forEach(function (k) { if (state.cards[k] !== card) state.cards[k].classList.add('hide'); });
+    card.classList.remove('hide');
+    renderToc();
+    if (byUser && typeof card.focus === 'function') card.focus();
+  }
+
+  // ------------------------------------------------------------------ view
+  async function load() {
+    var lang = locale();
+    if (state.data && state.lang === lang) return state.data;
+    var data = await AP.api('/help/api/articles?lang=' + encodeURIComponent(lang), { quiet: true });
+    state.data = data; state.lang = lang;
+    return data;
+  }
+  async function render(el) {
+    state.host = el;
+    el.textContent = '';
+    var u = await me();
+    var admin = !!(u && u.platformAdmin);
+    var search = h('input', { cls: 'inp hc-search', type: 'search', placeholder: T('help.searchPh'), 'aria-label': T('help.search'), autocomplete: 'off' });
+    var toc = h('nav', { cls: 'hc-toc', 'aria-label': T('help.contents') });
+    var jump = h('select', { cls: 'inp hc-jump', 'aria-label': T('help.jump') });
+    var panel = h('section', { cls: 'hp-card hp-art', tabindex: '-1', 'aria-live': 'polite' });
+    var fail = h('div', { cls: 'hp-card hc-fail hide' });
+    state.toc = toc; state.jump = jump; state.panel = panel; state.query = ''; state.cards = {};
+    search.value = '';
+    search.addEventListener('input', function () { state.query = String(search.value || '').trim().toLowerCase(); renderToc(); });
+    jump.addEventListener('change', function () { if (jump.value) open(jump.value, true); });
+    var wrap = h('div', { cls: 'hc' }, [
+      h('h1', { text: T('help.title') }), h('p', { cls: 'hp-sub', text: T('help.sub') }), search,
+      h('div', { cls: 'hc-layout' }, [h('aside', { cls: 'hc-side' }, [jump, toc]), h('div', { cls: 'hc-main' }, [fail, panel])])]);
+    el.appendChild(wrap);
+    panel.appendChild(h('p', { cls: 'hp-mute', text: T('help.loading') }));
+    var data = null, failed = false;
+    try { data = await load(); } catch (e) { failed = true; }
+    buildIndex(data, admin);
+    if (failed) {
+      var retry = h('button', { cls: 'btn', type: 'button', text: T('help.retry') });
+      retry.addEventListener('click', function () { state.data = null; render(el); });
+      fail.appendChild(h('p', { cls: 'hp-mute', text: T('help.loadFail') }));
+      fail.appendChild(h('div', { cls: 'hp-row' }, [retry]));
+      fail.classList.remove('hide');
+    }
+    state.articles.forEach(function (a) { if (typeof a.local === 'function' && !state.cards[a.id]) mount(a); });
+    var want = state.pending || hashArticle() || state.current;
+    state.pending = '';
+    open(state.byId[want] ? want : (state.articles[0] ? state.articles[0].id : ''), false);
   }
 
   AP.registerView({ id: 'help', label: 'help.nav', icon: 'help', order: 95, render: render });

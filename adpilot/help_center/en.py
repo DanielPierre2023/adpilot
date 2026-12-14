@@ -29,10 +29,12 @@ C = {
     "groups": {
         "start": "Getting started",
         "create": "Creating ads",
+        "video": "Video",
+        "intelligence": "Intelligence",
         "publish": "Publishing",
-        "team": "Team and clients",
-        "billing": "Plans and billing",
-        "account": "Account, privacy and safety",
+        "team": "Agency and team",
+        "billing": "Account and billing",
+        "account": "Trust and safety",
     },
     "articles": {
         "account": {
@@ -68,7 +70,7 @@ C = {
                  "is connected), your site's first language and up to three variants per network, never more AI "
                  "pictures than your credits cover."),
                 ("Each ad appears as soon as it is ready. If one fails, press [[slot.retry]] on it. "
-                 "[[card.regen]] replaces an ad with a new one and uses up to one credit."),
+                 "[[card.regen]] replaces an ad with a new one and costs one AI picture."),
             ],
             "notes": [
                 ("When you have no credits left, AdPilot still writes the copy and makes free branded graphics "
@@ -417,24 +419,45 @@ C = {
             ],
         },
         "clients": {
-            "title": "Clients, approvals and review links",
-            "intro": ("On {agency_plans}: a workspace per client (up to your brand limit), with sign-off by the "
-                      "client before anything is posted."),
+            "title": "Clients: from first contact to approved, scheduled posts",
+            "intro": ("On {agency_plans}: a client record per customer (up to your brand limit) with the brands you "
+                      "manage for them and, if you want, their sign-off before anything is posted. The pipeline runs "
+                      "Draft, Sent, Viewed, Approved or Changes requested, Scheduled, Published — with one reminder "
+                      "sent for you."),
             "steps": [
-                ("Open [[ag.clients]], press [[ag.newClient]], attach the client's brands and, if you want, tick "
-                 "[[ag.needsApproval]]."),
-                ("Posts for that client's brands are then created on hold ([[pub.status.awaiting_approval]]) and "
-                 "are never sent before approval."),
-                ("Under [[ag.approvals]], press [[ag.reviewLink]]: the signed link is valid from {link_min} hour to "
-                 "{link_max} days and can be revoked."),
-                ("The client opens the link without an account, pins comments to a spot of a picture or a moment of "
-                 "a video, and chooses [[ag.approve]] or [[ag.requestChanges]]. Approval releases the posts to "
-                 "their schedule."),
+                ("Add the client: open [[ag.clients]], type the name in [[ag.newClient]], tick [[ag.needsApproval]] "
+                 "when the client must approve before publishing, and press [[ag.add]]. Attach their brands with "
+                 "[[ag.addBrand]]; a member restricted to this client sees only these brands."),
+                ("Contact: give the client record a contact name, email address and language (one of the five "
+                 "studio languages) so the review request can be emailed in their language. Fill them in the "
+                 "[[ag.newClient]] row ([[ag.contactName]], [[ag.contactEmail]], [[ag.lang]]) or later with "
+                 "[[ag.editContact]] on the client; the clients API ([documentation](/docs#api)) sets the same fields."),
+                ("Prepare the drafts: generate the campaign for the client's brand in [[nav.studio]], edit, score and "
+                 "keep the best variants, then schedule with [[res.publishAll]] or the publish sheet. For a client "
+                 "with [[ag.needsApproval]] every post is created on hold ([[pub.status.awaiting_approval]]) and an "
+                 "approval request with up to {review_items} items opens under [[ag.approvals]]."),
+                ("Send for review: under [[ag.approvals]] press [[ag.sendReview]] — the request is emailed from your "
+                 "agency name in the client's language, with the signed link (valid from {link_min} hour to "
+                 "{link_max} days, revocable) in the body only; up to {send_per_hour} sends per hour. [[ag.copyLink]] "
+                 "copies the same link to paste into your own email or chat."),
+                ("The client reviews: the page opens without an account, in five languages and with your white-label "
+                 "branding. The client sees each item exactly as submitted, pins comments to a spot of a picture or "
+                 "a moment of a video, and chooses [[ag.approve]] or [[ag.requestChanges]]. The first visit marks "
+                 "the request as viewed."),
+                ("Approved: the held posts go to their schedule ([[pub.status.scheduled]]) and appear in "
+                 "[[pub.calendar]]; they publish at the planned time, so leave a day or two of slack for the review. "
+                 "Changes requested: read the comments, fix the drafts and resubmit — the request gets a new version "
+                 "and the client reviews only that."),
+                ("Reminders: a request still pending {remind_h} hours after it was sent gets one reminder email, "
+                 "automatically. Pending items also show in the studio's bell ([[acct.bell]]) and on the dashboard; "
+                 "[[ag.pending]], [[ag.approved]] and [[ag.changes]] filter the list."),
             ],
             "notes": [
-                ("The review page is available in five languages and shows your white-label branding. "
-                 "[[ag.usageCsv]] exports credits, publishes and ad spend per client and month. Managing clients "
-                 "needs the permission [[perm.clients.manage]]."),
+                ("The review page shows your white-label branding ([[ag.whitelabel]]). [[ag.usageCsv]] exports "
+                 "credits, publishes and ad spend per client and month for your invoices. Managing clients needs the "
+                 "permission [[perm.clients.manage]]; opening requests and links needs [[perm.campaigns.manage]]."),
+                ("Every request, view, comment, decision and link is kept in an audit trail with who did it, so a "
+                 "dispute is settled by the record, not by memory."),
             ],
         },
         "whitelabel": {
@@ -630,6 +653,269 @@ C = {
                 "Other questions: write to {email}.",
             ],
             "notes": [],
+        },
+        "dashboard": {
+            "title": "The studio tab by tab, and a routine that works",
+            "intro": ("The menu on the left (the tab bar on a phone) lists the views in the order you use them: set up "
+                      "the brand, create, publish, then check. This is what each one is for, followed by the routine "
+                      "that works for a creator and for an agency."),
+            "steps": [
+                ("[[nav.dashboard]]: your start page. [[dash.curBrand]] with [[dash.switchBrand]], [[dash.qa]] "
+                 "([[dash.qaCreate]], [[dash.qaPublish]] and more), [[dash.nextPosts]], [[dash.campaigns]] and "
+                 "[[dash.planUsage]]. The bell ([[acct.bell]]) collects approvals and notices."),
+                ("[[nav.studio]]: paste a website address and press [[qc.go]] for a complete campaign, or set "
+                 "[[ctrl.objective]], [[ctrl.platforms]], [[ctrl.variants]] and [[ctrl.language]] by hand first."),
+                ("[[nav.brandkit]]: name, voice, products, banned words, colours, fonts and logo — what every "
+                 "generation reads. [[ip.nav.memory]] is its deeper layer: claims, disclaimers, competitors and "
+                 "what the brand has learned."),
+                ("[[pub.calendar]] and [[cp.nav]]: everything scheduled by month or week, and the planner that turns "
+                 "an objective, a budget and a period into dated slots."),
+                ("[[px.nav]], [[rx.nav]], [[ct.nav]] and [[vx.nav]]: product photos into packshots and scenes, "
+                 "remixes of existing ads, cartoon stills and mascots, and video spots with voice-over and captions."),
+                ("[[intel.view]], [[ip.nav.radar]], [[ip.nav.markets]] and [[ip.nav.compliance]]: what your site "
+                 "really sells, what competitors run, native variants per country, and claims checked per market."),
+                ("[[ag.clients]] and [[ag.ads]] (Agency plans): client records with approvals, and paid campaigns "
+                 "with spend caps. [[bill.nav]]: plan, usage and invoices. [[nav.settings]]: connections, engines, "
+                 "team and security. [[help.nav]]: this guide."),
+                ("A creator's routine — daily, ten minutes: open [[nav.dashboard]], read [[dash.nextPosts]] and the "
+                 "bell, and answer anything that failed with [[pub.retry]]. Weekly, one hour: one campaign per offer "
+                 "in [[nav.studio]], score the variants ([[ip.scoreTitle]]), keep the best and press "
+                 "[[res.publishAll]] so the week is scheduled at well-spaced times; then one [[vx.nav]] spot or one "
+                 "[[px.nav]] run for the hero product."),
+                ("An agency's routine — daily: the bell and [[ag.approvals]] first (what clients approved or sent "
+                 "back), then [[pub.calendar]] with [[pub.allBrandsFilter]] for failures. Weekly, per client: plan "
+                 "the month in [[cp.nav]], generate the week's slots, send the set for review and publish only what "
+                 "is approved. Monthly: [[ip.r.scan]] in [[ip.nav.radar]] and [[ag.usageCsv]] for the invoice."),
+            ],
+            "notes": [
+                ("Views you cannot see are not part of your plan or your permissions: the plan table under "
+                 "[[bill.nav]] shows which plan includes what, and the owner grants permissions in [[set.team]]."),
+                ("On a phone the first four views sit in the bottom bar and the rest under the More button; every "
+                 "view works at phone width."),
+            ],
+        },
+        "memory": {
+            "title": "Brand memory: what to enter in each field",
+            "intro": ("[[ip.nav.memory]] is the brief every generation for the brand reads before it writes a word: "
+                      "voice, approved claims, mandatory disclaimers, banned words, competitors, products and "
+                      "markets, plus what the brand has learned from your approvals and results. Fill it in once, "
+                      "carefully; every campaign, video, remix and market variant inherits it."),
+            "steps": [
+                ("Open [[ip.nav.memory]] and choose the brand. [[ip.m.voice]]: two or three sentences on how the "
+                 "brand speaks, as you would brief a copywriter — for example “Direct and warm, short sentences, we "
+                 "say ‘you’, no exclamation marks, never ‘cheap’, always ‘fair price’.” [[ip.m.tone]]: move the "
+                 "sliders ([[ip.t.casual]] to [[ip.t.formal]], [[ip.t.playful]] to [[ip.t.serious]] and so on) to "
+                 "where the brand sits."),
+                ("[[ip.m.claims]]: one verified statement per line, worded as it may appear in an ad — “Free delivery "
+                 "in the EU from €49”, “Made in Portugal since 1982”, “30-day returns”. The writer uses only these "
+                 "facts; anything not listed is a guess it is told to avoid."),
+                ("[[ip.m.disclaimers]]: one per line, with a market prefix when it applies to some countries only — "
+                 "“DE,AT: Preise inkl. MwSt.”, “*Results vary from person to person”. They are added to every ad for "
+                 "those markets, and [[ip.nav.compliance]] flags copy that lacks them."),
+                ("[[ip.m.banned]]: comma-separated words and phrases the brand never uses — “cheap, guaranteed, best "
+                 "in the world, #1”. Together with [[kit.banned]] in [[nav.brandkit]], the writer avoids them and the "
+                 "editor warns you when a text contains one."),
+                ("[[ip.m.competitors]]: one per line as “Name | domain | Facebook Page id”, for example “Acme Shoes | "
+                 "acmeshoes.com | 123456789012345”. The domain lets [[ip.nav.radar]] read their website; the Page id "
+                 "(the number in the Ad Library address of their Page, or under About on the Page) lets it pull "
+                 "their current ads. A name alone is enough to start; add the rest when you have it."),
+                ("[[ip.m.products]]: one per line as “name | notes” — “Trail runner X2 | hero product, €129, "
+                 "waterproof, launched in March”. [[ip.m.style]]: one visual rule per line — “natural daylight, no "
+                 "studio white”, “product always on the right third”. [[ip.m.markets]]: the countries you advertise "
+                 "in, as codes (“RO, DE, FR”). [[ip.m.regulated]]: tick the categories that apply so the right rule "
+                 "packs run."),
+                ("Keep [[ip.m.learning]] on: [[ip.approve]] and [[ip.reject]] on scored ads, plus publishing results, "
+                 "fill [[ip.m.wins]] and [[ip.m.avoid]] over time. Save; [[ip.m.versions]] keeps every version and "
+                 "[[ip.m.restore]] brings one back. [[ip.m.preview]] shows the exact block the writer reads."),
+            ],
+            "notes": [
+                ("Rule of thumb: the memory holds facts and rules (what is true, what is allowed); the brand kit holds "
+                 "identity (name, colours, fonts, logo, value propositions). When they disagree, fix the memory first "
+                 "— it goes into every prompt."),
+                "Two people editing at once: the second save is refused and reloaded, so no version is lost.",
+            ],
+        },
+        "radar": {
+            "title": "Competitor radar: what it scans, what it needs, what empty results mean",
+            "intro": ("[[ip.nav.radar]] collects what your competitors are advertising right now, groups their "
+                      "messages into angles and shows which angles they own and which are open for you."),
+            "steps": [
+                ("What it scans: the Meta Ad Library (every active ad of a Facebook Page, when the platform has "
+                 "connected the library) and up to {radar_sites} competitor websites (their current headlines, "
+                 "offers and claims). An AI pass then clusters every ad by angle — price, quality, speed, trust, "
+                 "novelty and so on — and compares those angles with your own published variants."),
+                ("What it needs: competitors in [[ip.nav.memory]] ([[ip.m.competitors]], “Name | domain | Facebook "
+                 "Page id”). Page ids (up to {radar_pages} per scan) give the most complete picture; a domain gives "
+                 "the website read; a name alone is used as a search term in the library."),
+                ("Open [[ip.nav.radar]], choose the brand, set [[ip.r.countries]] (the markets whose ads you want, as "
+                 "EU/UK codes), optionally [[ip.r.terms]] (a product category or claim to search for) and keep "
+                 "[[ip.r.sites]] on. Press [[ip.r.scan]]; a scan takes about a minute and uses no credits."),
+                ("Read the result from the top: [[ip.r.gaps]] lists the angles marked [[ip.s.open]] (nobody runs them "
+                 "— your opportunity) and the matrix shows per angle what [[ip.r.them]] run against what [[ip.r.you]] "
+                 "run ([[ip.s.contested]] when both do). [[ip.r.clusters]] shows each message group with an insight "
+                 "and the number of ads behind it. [[ip.r.ads]] shows the ads themselves; [[ip.r.view]] opens the "
+                 "original in the library."),
+                ("Act on it: [[ip.r.beat]] on any competitor ad writes a counter-brief for your brand (same angle, "
+                 "your facts, your voice); [[ip.r.generate]] turns it into variants in [[nav.studio]]. Take the open "
+                 "angle first, then beat the strongest contested one."),
+            ],
+            "notes": [
+                ("Empty or thin results: [[ip.r.empty]] means no scan has run for this brand yet. [[ip.r.addComp]] "
+                 "means the memory lists no competitors — add them first. [[ip.r.noLib]] is a platform state, not a "
+                 "fault of your scan: only the websites are read until the operator connects the library. A "
+                 "competitor shown with an error line is not a public site or blocked our reader; check the domain. "
+                 "No ads for a Page id usually means the Page runs no ads in the chosen countries right now — widen "
+                 "[[ip.r.countries]] or add [[ip.r.terms]]."),
+                "Scan once a month and before every big campaign. The last scan is kept per brand; a new one replaces it.",
+            ],
+        },
+        "markets": {
+            "title": "Markets: native variants for each country",
+            "intro": ("[[ip.nav.markets]] takes one ad and makes a native version for every country you sell in — "
+                      "transcreated, not translated: the idiom, register and references a local copywriter would "
+                      "use, the price in the local format, the market's mandatory disclaimers, and a visual direction "
+                      "adapted to local settings and the season."),
+            "steps": [
+                ("When to use it: a campaign that runs in more than one country, a launch timed to local occasions, or "
+                 "a brand that should not sound translated anywhere. AdPilot covers {markets} European markets in "
+                 "{languages} languages."),
+                ("Open [[ip.nav.markets]], choose the brand and press [[ip.x.fromLast]] to start from the last ad you "
+                 "generated, or type the base ad yourself: [[ip.x.headline]], [[ip.x.primary]], [[ip.x.cta]] and "
+                 "[[ip.x.visual]] (the picture you have in mind, in one sentence)."),
+                ("[[ip.x.price]] and [[ip.x.currency]]: enter the price once; each variant shows it in the local "
+                 "format, in that same currency. Nothing is converted, so quote the price you actually charge there."),
+                ("Choose [[ip.x.markets]] (up to 10) and press [[ip.x.go]]. Each market comes back with its copy, "
+                 "[[ip.x.holidays]] (the next local occasions worth a post) and [[ip.x.notes]] (what to say or avoid "
+                 "there). [[ip.x.gen]] makes the pictures and the full variant set for that market in the brand's "
+                 "style."),
+                ("In a campaign: plan the period in [[cp.nav]] with the same markets, localise the hero ad here, and "
+                 "generate the market variants two days before each local occasion the planner shows. Publish them "
+                 "with [[pub.schedule]] in the market's time zone."),
+            ],
+            "notes": [
+                ("Prices and disclaimers follow [[ip.nav.memory]] when they are set there (markets, mandatory "
+                 "disclaimers with a country prefix). A variant marked as not translated means no language engine was "
+                 "available for that pass; run it again later or edit the copy by hand."),
+                "Localising is one text generation per market; the pictures are billed only when you press [[ip.x.gen]].",
+            ],
+        },
+        "compliance": {
+            "title": "Compliance: AI labels and claims checked per market",
+            "intro": ("[[ip.nav.compliance]] shows how your content is marked as AI-generated and checks a text "
+                      "against the regulated-claims rules of a market and a category before it goes out. Use it on "
+                      "every ad in health, finance, real estate, alcohol, gambling or crypto, and on any ad that makes "
+                      "a strong claim."),
+            "steps": [
+                ("[[ip.k.c2pa]]: whether the platform signs your files with content credentials or marks them in "
+                 "metadata only. Every generated picture and video carries the machine-readable AI marker either "
+                 "way."),
+                ("[[ip.k.flags]]: per network, whether AdPilot sets the network's own AI label through its "
+                 "[[ip.k.api]] ({ai_label_networks}) or the network reads it [[ip.k.meta]]. A visible label in "
+                 "captions is your choice: [[kit.aiLabel]] in [[nav.brandkit]]."),
+                ("[[ip.k.check]]: paste the [[ip.k.text]], choose the [[ip.k.market]] and [[ip.k.lang]], tick the "
+                 "categories that apply and press the button. Issues come back with a severity and the rule they "
+                 "rest on; [[ip.k.blocked]] means the category may not be advertised in that market at all."),
+                ("[[ip.k.fixed]] is the same text with the mandatory disclaimers added and the risky claims softened "
+                 "— [[ip.k.copy]] it into the ad, or keep your wording and add what the issues ask for."),
+                ("In a campaign: set [[ip.m.regulated]] and the disclaimers in [[ip.nav.memory]] once, so every "
+                 "generation already carries them; then run the check on the final copy of each market before you "
+                 "publish, and keep the result with the client's approval."),
+            ],
+            "notes": [
+                ("The rule packs are a safety net, not legal advice: they encode well-known EU-wide and national rules "
+                 "and the networks' policies, and national rules change. The creative score's [[ip.c.policy]] line "
+                 "gives a first warning on every ad, and the shield refuses a remix or mascot prompt that breaks the "
+                 "brand's rules before any credit moves."),
+            ],
+        },
+        "settings": {
+            "title": "Settings, panel by panel",
+            "intro": ("[[nav.settings]] holds everything that is about the workspace rather than one campaign. Panels "
+                      "you cannot change are greyed out with the note [[set.ownerOnly]]: ask the owner, or ask for "
+                      "the permission."),
+            "steps": [
+                ("[[set.team]]: who works here and what each person may do (see the team guide). [[set.plan]]: the "
+                 "plan, the credits used this period and the publishes left — the same numbers as [[bill.nav]], at a "
+                 "glance."),
+                ("[[set.engines]]: the engine for [[set.image]] and [[set.video]], and [[set.yourKeys]] on plans with "
+                 "own-key support — pictures, voice-over and video can run on your own account's key instead of "
+                 "credits, within the plan's monthly own-key allowance."),
+                ("[[set.biz]]: company name, address, contact, VAT number and policy pages — what Meta, TikTok and "
+                 "LinkedIn ask for when you register and verify the brand. Pulled from the brand's website; correct "
+                 "it once."),
+                ("[[pub.connections]]: Facebook Pages and Instagram accounts, which brands each one serves and which "
+                 "is the default. [[net.title]]: LinkedIn, TikTok, X, Pinterest, YouTube, Threads, Google Business "
+                 "Profile, Reddit and Snapchat. [[intel.engines]]: the image models in use and this period's AI "
+                 "usage."),
+                ("[[ag.adAccounts]], [[ag.whitelabel]] and [[ag.apiKeys]] (Agency plans): the Meta ad account and its "
+                 "spend caps, your name and colours on the client review page, and keys for the API and MCP."),
+                ("[[ops.security]]: password, two-factor sign-in and signing out everywhere. [[ops.invites]]: "
+                 "invitations by email. [[ops.data]] (owner): export everything as a ZIP, or delete the workspace."),
+                ("In the account menu (your name, top right): [[theme.title]] — [[theme.dusk]] or [[theme.day]] — and "
+                 "[[lang.label]] for the studio language, both saved in this browser only."),
+            ],
+            "notes": [
+                ("Connections, engines and keys are owner-only; a member sees the panels but cannot change them. Keys "
+                 "are stored encrypted and shown only as set or not set."),
+            ],
+        },
+        "quality": {
+            "title": "Prompts and quality: what to write, and 720p or 4K",
+            "intro": ("Two things decide how good a generated picture or video looks: what you write, and the quality "
+                      "tier you pick. This guide gives a prompt recipe for each place you can write one, and a plain "
+                      "comparison of the video tiers."),
+            "steps": [
+                ("The recipe for any picture prompt: subject + setting + light + mood + what must not appear. “Our "
+                 "trail runner X2 on wet granite at dawn, soft side light, mist in the valley, no people, no text” "
+                 "beats “nice shoe photo”. Name real materials and colours; the brand's colours and style notes are "
+                 "added for you."),
+                ("Where you write picture prompts: [[ed.bgPrompt]] in the editor ([[ed.bgGenerate]] makes a text-free "
+                 "background so your layers stay sharp, {img_std} credit); [[px.custom]] in [[px.nav]] for a scene "
+                 "around the real product (one sentence of setting and light; the product itself is kept); the "
+                 "description in [[rx.tab.static]] for what should change in an existing ad."),
+                ("Picture quality: ads in [[nav.studio]] and backgrounds are made at standard quality ({img_std} "
+                 "credit each). [[px.nav]] offers [[px.qLow]] for cheap exploration and [[px.qHigh]] ({img_prem} "
+                 "credits) for the shots you will actually publish. Choose premium for close-ups, skin, fabric, "
+                 "metal and anything with small text or fine edges."),
+                ("Video brief ([[vx.brief]]): the offer, the one line that must be said, the mood and who appears — "
+                 "“Spring sale, 20% on all running shoes until Sunday; must say ‘free returns’; energetic, "
+                 "early-morning city run, one runner, no other brands' logos.” Then in the storyboard "
+                 "([[vx.direct]]) refine each scene: [[vx.vo]] is what is said, [[vx.prompt]] is what is seen — one "
+                 "shot, one action, the camera move named (“slow push-in”, “handheld follow”)."),
+                ("Presenter and cast: [[vx.pr.direction]] is the delivery (“warm, confident, light smile”), "
+                 "[[vx.cast.brief]] the person (“a woman in her thirties, short dark hair, linen shirt”). Write the "
+                 "script as spoken language, one idea per sentence, 20 to 25 words per 10 seconds."),
+                ("Video quality ([[vx.quality]]), per started {block_s} seconds: motion graphic {w_motion} credits "
+                 "(brand pictures and text, no AI footage), draft {w_draft}, standard {w_standard} ({res_std}), "
+                 "premium {w_premium} ({res_prem}) and 4K {w_4k} ({res_4k}). Pick with the table below; the "
+                 "storyboard shows the exact cost before [[vx.render]] bills anything."),
+                ("Whatever the tier: generate three variants, score them ([[ip.scoreTitle]], [[ip.fixes]]), publish "
+                 "the best and let the brand learn from your approvals. No quality setting rescues a vague prompt; a "
+                 "precise prompt looks good even in standard."),
+            ],
+            "table": {
+                "caption": "Standard ({res_std}) compared with 4K",
+                "head": ["", "Standard · {res_std}", "4K"],
+                "rows": [
+                    ["Credits per started {block_s} seconds", "{w_standard}", "{w_4k}"],
+                    ["Looks right on", "Phones: feed, stories, reels, TikTok; most paid social",
+                     "Large screens: YouTube, connected TV, in-store displays, websites, presentations"],
+                    ["Choose it for", ("Daily organic posts, tests of hooks and offers, drafts to show a client, "
+                                       "anything with a short life"),
+                     ("Hero spots, launches, paid campaigns with a long run, close-ups of product detail, footage you "
+                      "will cut into other videos")],
+                    ["Render time", "Minutes", "Noticeably longer; render once the storyboard is final"],
+                    ["The same credits buy", "About {ratio4k} times more footage",
+                     "One spot you can also deliver downscaled to every placement"],
+                ],
+            },
+            "notes": [
+                ("Premium ({res_prem}, {w_premium} credits) sits between the two: the choice for paid social when "
+                 "phones are the main screen but the product needs detail. [[vx.saveRender]] re-makes only the shots "
+                 "you changed, at the same tier."),
+                ("Every tier carries the machine-readable AI marker, and the tier never changes the duty to disclose "
+                 "AI content where the law requires it."),
+            ],
         },
     },
 }

@@ -29,10 +29,12 @@ C = {
     "groups": {
         "start": "Primii pași",
         "create": "Crearea reclamelor",
+        "video": "Video",
+        "intelligence": "Inteligență",
         "publish": "Publicare",
-        "team": "Echipă și clienți",
-        "billing": "Planuri și facturare",
-        "account": "Cont, confidențialitate și siguranță",
+        "team": "Agenție și echipă",
+        "billing": "Cont și facturare",
+        "account": "Încredere și siguranță",
     },
     "articles": {
         "account": {
@@ -69,7 +71,7 @@ C = {
                  "este conectată niciuna), prima limbă a site-ului și până la trei variante pe rețea, fără să "
                  "depășească numărul de imagini AI acoperit de creditele dumneavoastră."),
                 ("Fiecare reclamă apare imediat ce este gata. Dacă una eșuează, apăsați [[slot.retry]] pe ea. "
-                 "[[card.regen]] înlocuiește o reclamă cu una nouă și folosește cel mult un credit."),
+                 "[[card.regen]] înlocuiește o reclamă cu una nouă și costă o imagine AI."),
             ],
             "notes": [
                 ("Când nu mai aveți credite, AdPilot scrie în continuare textele și face, în locul imaginilor AI, "
@@ -440,24 +442,49 @@ C = {
             ],
         },
         "clients": {
-            "title": "Clienți, aprobări și linkuri de revizuire",
-            "intro": ("Pe {agency_plans}: un spațiu pentru fiecare client (în limita brandurilor dumneavoastră), cu "
-                      "aprobarea clientului înainte de publicarea oricărui conținut."),
+            "title": "Clienți: de la primul contact la postări aprobate și programate",
+            "intro": ("Pe {agency_plans}: o fișă de client pentru fiecare beneficiar (în limita brandurilor dumneavoastră), "
+                      "cu brandurile pe care le gestionați pentru el și, dacă doriți, cu aprobarea lui înainte de orice "
+                      "publicare. Fluxul este: Ciornă, Trimis, Vizualizat, Aprobat sau Modificări solicitate, Programat, "
+                      "Publicat — cu un memento trimis în locul dumneavoastră."),
             "steps": [
-                ("Deschideți [[ag.clients]], apăsați [[ag.newClient]], atașați brandurile clientului și, dacă doriți, "
-                 "bifați [[ag.needsApproval]]."),
-                ("Postările pentru brandurile acelui client sunt apoi create în așteptare "
-                 "([[pub.status.awaiting_approval]]) și nu sunt trimise niciodată înainte de aprobare."),
-                ("În [[ag.approvals]], apăsați [[ag.reviewLink]]: linkul semnat este valabil între {link_min} oră și "
-                 "{link_max} de zile și poate fi revocat."),
-                ("Clientul deschide linkul fără cont, fixează comentarii pe un punct din imagine sau pe un moment din "
-                 "video și alege [[ag.approve]] sau [[ag.requestChanges]]. Aprobarea eliberează postările conform "
-                 "programării."),
+                ("Adăugați clientul: deschideți [[ag.clients]], scrieți numele în [[ag.newClient]], bifați "
+                 "[[ag.needsApproval]] dacă clientul trebuie să aprobe înainte de publicare și apăsați [[ag.add]]. "
+                 "Atașați brandurile lui cu [[ag.addBrand]]; un membru restricționat la acest client vede doar aceste "
+                 "branduri."),
+                ("Contactul: completați pe fișa clientului numele persoanei de contact, adresa de email și limba (una "
+                 "dintre cele cinci limbi ale studioului), astfel încât cererea de verificare să poată fi trimisă prin "
+                 "email în limba sa. Completați-le pe rândul [[ag.newClient]] ([[ag.contactName]], [[ag.contactEmail]], "
+                 "[[ag.lang]]) sau ulterior cu [[ag.editContact]] pe client; API-ul de clienți ([documentație](/docs#api)) "
+                 "setează aceleași câmpuri."),
+                ("Pregătiți ciornele: generați campania pentru brandul clientului în [[nav.studio]], editați, evaluați și "
+                 "păstrați cele mai bune variante, apoi programați cu [[res.publishAll]] sau din foaia de publicare. "
+                 "Pentru un client cu [[ag.needsApproval]] fiecare postare este creată în așteptare "
+                 "([[pub.status.awaiting_approval]]) și se deschide o cerere de aprobare cu până la {review_items} "
+                 "materiale în [[ag.approvals]]."),
+                ("Trimiteți la verificare: în [[ag.approvals]] apăsați [[ag.sendReview]] — cererea este trimisă prin email "
+                 "în numele agenției dumneavoastră, în limba clientului, cu linkul semnat (valabil între {link_min} oră "
+                 "și {link_max} de zile, revocabil) doar în corpul mesajului; cel mult {send_per_hour} trimiteri pe oră. "
+                 "[[ag.copyLink]] copiază același link, ca să îl lipiți în propriul email sau chat."),
+                ("Clientul verifică: pagina se deschide fără cont, în cinci limbi și cu identitatea dumneavoastră "
+                 "white-label. Clientul vede fiecare material exact așa cum a fost trimis, fixează comentarii pe un "
+                 "punct din imagine sau pe un moment din video și alege [[ag.approve]] sau [[ag.requestChanges]]. Prima "
+                 "vizită marchează cererea ca vizualizată."),
+                ("Aprobat: postările reținute trec la programarea lor ([[pub.status.scheduled]]) și apar în "
+                 "[[pub.calendar]]; se publică la ora planificată, așa că lăsați o zi sau două de rezervă pentru "
+                 "verificare. Modificări solicitate: citiți comentariile, corectați ciornele și retrimiteți — cererea "
+                 "primește o versiune nouă, iar clientul verifică doar pe aceea."),
+                ("Mementouri: o cerere încă în așteptare {remind_h} de ore după trimitere primește automat un singur "
+                 "email de reamintire. Materialele în așteptare apar și în clopoțelul studioului ([[acct.bell]]) și pe "
+                 "panou; [[ag.pending]], [[ag.approved]] și [[ag.changes]] filtrează lista."),
             ],
             "notes": [
-                ("Pagina de revizuire este disponibilă în cinci limbi și afișează identitatea dumneavoastră "
-                 "white-label. [[ag.usageCsv]] exportă creditele, publicările și cheltuielile publicitare pe client și "
-                 "pe lună. Gestionarea clienților necesită permisiunea [[perm.clients.manage]]."),
+                ("Pagina de verificare afișează identitatea dumneavoastră white-label ([[ag.whitelabel]]). "
+                 "[[ag.usageCsv]] exportă creditele, publicările și cheltuielile publicitare pe client și pe lună, "
+                 "pentru facturile dumneavoastră. Gestionarea clienților necesită permisiunea [[perm.clients.manage]]; "
+                 "deschiderea cererilor și a linkurilor necesită [[perm.campaigns.manage]]."),
+                ("Fiecare cerere, vizualizare, comentariu, decizie și link este păstrat într-un jurnal de audit, cu "
+                 "persoana care a acționat, astfel încât o neînțelegere se lămurește din înregistrări, nu din memorie."),
             ],
         },
         "whitelabel": {
@@ -666,6 +693,287 @@ C = {
                 "Alte întrebări: scrieți la {email}.",
             ],
             "notes": [],
+        },
+        "dashboard": {
+            "title": "Studioul, filă cu filă, și o rutină care funcționează",
+            "intro": ("Meniul din stânga (bara de file pe telefon) listează vizualizările în ordinea în care le folosiți: "
+                      "configurați brandul, creați, publicați, apoi verificați. Iată la ce servește fiecare, urmată de "
+                      "rutina care funcționează pentru un creator și pentru o agenție."),
+            "steps": [
+                ("[[nav.dashboard]]: pagina dumneavoastră de start. [[dash.curBrand]] cu [[dash.switchBrand]], "
+                 "[[dash.qa]] ([[dash.qaCreate]], [[dash.qaPublish]] și altele), [[dash.nextPosts]], "
+                 "[[dash.campaigns]] și [[dash.planUsage]]. Clopoțelul ([[acct.bell]]) adună aprobările și "
+                 "notificările."),
+                ("[[nav.studio]]: lipiți adresa unui site și apăsați [[qc.go]] pentru o campanie completă, sau setați "
+                 "mai întâi manual [[ctrl.objective]], [[ctrl.platforms]], [[ctrl.variants]] și [[ctrl.language]]."),
+                ("[[nav.brandkit]]: nume, voce, produse, cuvinte interzise, culori, fonturi și logo — ceea ce citește "
+                 "fiecare generare. [[ip.nav.memory]] este stratul său mai profund: afirmații, mențiuni obligatorii, "
+                 "concurenți și ceea ce a învățat brandul."),
+                ("[[pub.calendar]] și [[cp.nav]]: tot ce este programat, pe lună sau pe săptămână, și planificatorul "
+                 "care transformă un obiectiv, un buget și o perioadă în sloturi datate."),
+                ("[[px.nav]], [[rx.nav]], [[ct.nav]] și [[vx.nav]]: fotografii de produs transformate în packshot-uri și "
+                 "scene, remixuri ale reclamelor existente, imagini în stil desen animat și mascote, și spoturi video cu "
+                 "voce și subtitrări."),
+                ("[[intel.view]], [[ip.nav.radar]], [[ip.nav.markets]] și [[ip.nav.compliance]]: ce vinde cu adevărat "
+                 "site-ul dumneavoastră, ce difuzează concurența, variante native pentru fiecare țară și afirmații "
+                 "verificate pe fiecare piață."),
+                ("[[ag.clients]] și [[ag.ads]] (planurile Agency): fișe de client cu aprobări și campanii plătite cu "
+                 "plafoane de cheltuieli. [[bill.nav]]: plan, consum și facturi. [[nav.settings]]: conexiuni, motoare, "
+                 "echipă și securitate. [[help.nav]]: acest ghid."),
+                ("Rutina unui creator — zilnic, zece minute: deschideți [[nav.dashboard]], citiți [[dash.nextPosts]] și "
+                 "clopoțelul și rezolvați ce a eșuat cu [[pub.retry]]. Săptămânal, o oră: o campanie pentru fiecare "
+                 "ofertă în [[nav.studio]], evaluați variantele ([[ip.scoreTitle]]), păstrați-le pe cele mai bune și "
+                 "apăsați [[res.publishAll]], ca săptămâna să fie programată la ore bine distanțate; apoi un spot în "
+                 "[[vx.nav]] sau o sesiune în [[px.nav]] pentru produsul vedetă."),
+                ("Rutina unei agenții — zilnic: mai întâi clopoțelul și [[ag.approvals]] (ce au aprobat sau au returnat "
+                 "clienții), apoi [[pub.calendar]] cu [[pub.allBrandsFilter]] pentru eșecuri. Săptămânal, pentru fiecare "
+                 "client: planificați luna în [[cp.nav]], generați sloturile săptămânii, trimiteți setul la verificare "
+                 "și publicați doar ce este aprobat. Lunar: [[ip.r.scan]] în [[ip.nav.radar]] și [[ag.usageCsv]] pentru "
+                 "factură."),
+            ],
+            "notes": [
+                ("Vizualizările pe care nu le vedeți nu fac parte din planul sau din permisiunile dumneavoastră: tabelul "
+                 "planurilor din [[bill.nav]] arată ce include fiecare plan, iar proprietarul acordă permisiuni în "
+                 "[[set.team]]."),
+                ("Pe telefon, primele patru vizualizări stau în bara de jos, iar restul sub butonul Mai multe; fiecare "
+                 "vizualizare funcționează la lățimea telefonului."),
+            ],
+        },
+        "memory": {
+            "title": "Memoria brandului: ce completați în fiecare câmp",
+            "intro": ("[[ip.nav.memory]] este briefingul pe care îl citește fiecare generare pentru brand înainte de a "
+                      "scrie un cuvânt: voce, afirmații aprobate, mențiuni obligatorii, cuvinte interzise, concurenți, "
+                      "produse și piețe, plus ceea ce a învățat brandul din aprobările și rezultatele dumneavoastră. "
+                      "Completați-o o singură dată, cu grijă; fiecare campanie, video, remix și variantă de piață o "
+                      "moștenește."),
+            "steps": [
+                ("Deschideți [[ip.nav.memory]] și alegeți brandul. [[ip.m.voice]]: două sau trei propoziții despre cum "
+                 "vorbește brandul, ca un briefing pentru un copywriter — de exemplu „Direct și cald, propoziții "
+                 "scurte, ne adresăm cu «dumneavoastră», fără semne de exclamare, niciodată «ieftin», întotdeauna «preț "
+                 "corect».” [[ip.m.tone]]: mutați glisoarele ([[ip.t.casual]] spre [[ip.t.formal]], [[ip.t.playful]] "
+                 "spre [[ip.t.serious]] și așa mai departe) acolo unde se află brandul."),
+                ("[[ip.m.claims]]: o afirmație verificată pe fiecare rând, formulată așa cum poate apărea într-o reclamă "
+                 "— „Livrare gratuită în UE de la 49 €”, „Fabricat în Portugalia din 1982”, „Retur în 30 de zile”. "
+                 "Redactorul folosește doar aceste fapte; orice nu este listat este o presupunere pe care are "
+                 "instrucțiunea să o evite."),
+                ("[[ip.m.disclaimers]]: una pe rând, cu un prefix de piață atunci când se aplică doar anumitor țări — "
+                 "„DE,AT: Preise inkl. MwSt.”, „*Rezultatele variază de la o persoană la alta”. Sunt adăugate la fiecare "
+                 "reclamă pentru acele piețe, iar [[ip.nav.compliance]] semnalează textele care nu le conțin."),
+                ("[[ip.m.banned]]: cuvinte și expresii separate prin virgulă pe care brandul nu le folosește niciodată — "
+                 "„ieftin, garantat, cel mai bun din lume, nr. 1”. Împreună cu [[kit.banned]] din [[nav.brandkit]], "
+                 "redactorul le evită, iar editorul vă avertizează când un text conține una."),
+                ("[[ip.m.competitors]]: unul pe rând, în forma „Nume | domeniu | id-ul Paginii de Facebook”, de exemplu "
+                 "„Acme Shoes | acmeshoes.com | 123456789012345”. Domeniul permite ca [[ip.nav.radar]] să le citească "
+                 "site-ul; id-ul Paginii (numărul din adresa Ad Library a Paginii lor sau din secțiunea Despre a "
+                 "Paginii) permite preluarea reclamelor lor curente. Numele singur este suficient pentru început; "
+                 "adăugați restul când îl aveți."),
+                ("[[ip.m.products]]: unul pe rând, în forma „nume | note” — „Trail runner X2 | produs vedetă, 129 €, "
+                 "impermeabil, lansat în martie”. [[ip.m.style]]: o regulă vizuală pe rând — „lumină naturală de zi, fără "
+                 "alb de studio”, „produsul întotdeauna în treimea dreaptă”. [[ip.m.markets]]: țările în care faceți "
+                 "publicitate, sub formă de coduri („RO, DE, FR”). [[ip.m.regulated]]: bifați categoriile care se aplică, "
+                 "pentru ca pachetele de reguli potrivite să ruleze."),
+                ("Păstrați [[ip.m.learning]] activat: [[ip.approve]] și [[ip.reject]] pe reclamele evaluate, plus "
+                 "rezultatele publicării, completează în timp [[ip.m.wins]] și [[ip.m.avoid]]. Salvați; "
+                 "[[ip.m.versions]] păstrează fiecare versiune, iar [[ip.m.restore]] readuce una. [[ip.m.preview]] arată "
+                 "exact blocul pe care îl citește redactorul."),
+            ],
+            "notes": [
+                ("Regulă simplă: memoria conține fapte și reguli (ce este adevărat, ce este permis); kitul de brand "
+                 "conține identitatea (nume, culori, fonturi, logo, propuneri de valoare). Când nu se potrivesc, "
+                 "corectați mai întâi memoria — ea intră în fiecare prompt."),
+                "Două persoane editează simultan: a doua salvare este refuzată și reîncărcată, ca nicio versiune să nu se piardă.",
+            ],
+        },
+        "radar": {
+            "title": "Radarul concurenței: ce scanează, de ce are nevoie, ce înseamnă rezultatele goale",
+            "intro": ("[[ip.nav.radar]] adună ceea ce promovează concurenții dumneavoastră în acest moment, grupează "
+                      "mesajele lor în unghiuri și arată care unghiuri le aparțin și care sunt libere pentru "
+                      "dumneavoastră."),
+            "steps": [
+                ("Ce scanează: Meta Ad Library (fiecare reclamă activă a unei Pagini de Facebook, atunci când platforma a "
+                 "conectat biblioteca) și până la {radar_sites} site-uri ale concurenților (titlurile, ofertele și "
+                 "afirmațiile lor curente). O trecere AI grupează apoi fiecare reclamă după unghi — preț, calitate, "
+                 "viteză, încredere, noutate și așa mai departe — și compară aceste unghiuri cu propriile variante "
+                 "publicate."),
+                ("De ce are nevoie: concurenți în [[ip.nav.memory]] ([[ip.m.competitors]], „Nume | domeniu | id-ul "
+                 "Paginii de Facebook”). Id-urile de Pagină (cel mult {radar_pages} pe scanare) dau imaginea cea mai "
+                 "completă; un domeniu permite citirea site-ului; numele singur este folosit ca termen de căutare în "
+                 "bibliotecă."),
+                ("Deschideți [[ip.nav.radar]], alegeți brandul, setați [[ip.r.countries]] (piețele ale căror reclame le "
+                 "doriți, sub formă de coduri UE/UK), opțional [[ip.r.terms]] (o categorie de produs sau o afirmație de "
+                 "căutat) și lăsați [[ip.r.sites]] activat. Apăsați [[ip.r.scan]]; o scanare durează cam un minut și nu "
+                 "consumă credite."),
+                ("Citiți rezultatul de sus în jos: [[ip.r.gaps]] listează unghiurile marcate [[ip.s.open]] (nimeni nu "
+                 "le folosește — oportunitatea dumneavoastră), iar matricea arată pe fiecare unghi ce difuzează "
+                 "[[ip.r.them]] față de ce difuzați [[ip.r.you]] ([[ip.s.contested]] când ambele părți o fac). "
+                 "[[ip.r.clusters]] arată fiecare grup de mesaje cu o concluzie și numărul de reclame din spatele lui. "
+                 "[[ip.r.ads]] arată reclamele în sine; [[ip.r.view]] deschide originalul în bibliotecă."),
+                ("Acționați: [[ip.r.beat]] pe orice reclamă a concurenței scrie un contra-briefing pentru brandul "
+                 "dumneavoastră (același unghi, faptele dumneavoastră, vocea dumneavoastră); [[ip.r.generate]] îl "
+                 "transformă în variante în [[nav.studio]]. Luați mai întâi unghiul liber, apoi bateți-l pe cel mai "
+                 "puternic dintre cele disputate."),
+            ],
+            "notes": [
+                ("Rezultate goale sau sărace: [[ip.r.empty]] înseamnă că nu a rulat încă nicio scanare pentru acest "
+                 "brand. [[ip.r.addComp]] înseamnă că memoria nu listează niciun concurent — adăugați-i mai întâi. "
+                 "[[ip.r.noLib]] este o stare a platformei, nu o eroare a scanării dumneavoastră: până când operatorul "
+                 "conectează biblioteca se citesc doar site-urile. Un concurent afișat cu un rând de eroare nu este un "
+                 "site public sau a blocat cititorul nostru; verificați domeniul. Lipsa reclamelor pentru un id de "
+                 "Pagină înseamnă de obicei că Pagina nu difuzează acum reclame în țările alese — extindeți "
+                 "[[ip.r.countries]] sau adăugați [[ip.r.terms]]."),
+                "Scanați o dată pe lună și înaintea fiecărei campanii mari. Ultima scanare se păstrează pe brand; una nouă o înlocuiește.",
+            ],
+        },
+        "markets": {
+            "title": "Piețe: variante native pentru fiecare țară",
+            "intro": ("[[ip.nav.markets]] ia o reclamă și creează o versiune nativă pentru fiecare țară în care vindeți — "
+                      "transcreată, nu tradusă: expresiile, registrul și referințele pe care le-ar folosi un copywriter "
+                      "local, prețul în formatul local, mențiunile obligatorii ale pieței și o direcție vizuală adaptată "
+                      "la decorurile locale și la sezon."),
+            "steps": [
+                ("Când o folosiți: o campanie care rulează în mai multe țări, o lansare sincronizată cu ocaziile locale "
+                 "sau un brand care nu trebuie să sune tradus nicăieri. AdPilot acoperă {markets} piețe europene în "
+                 "{languages} limbi."),
+                ("Deschideți [[ip.nav.markets]], alegeți brandul și apăsați [[ip.x.fromLast]] pentru a porni de la "
+                 "ultima reclamă generată, sau scrieți singuri reclama de bază: [[ip.x.headline]], [[ip.x.primary]], "
+                 "[[ip.x.cta]] și [[ip.x.visual]] (imaginea pe care o aveți în minte, într-o propoziție)."),
+                ("[[ip.x.price]] și [[ip.x.currency]]: introduceți prețul o singură dată; fiecare variantă îl arată în "
+                 "formatul local, în aceeași monedă. Nimic nu se convertește, așa că indicați prețul pe care îl "
+                 "practicați efectiv acolo."),
+                ("Alegeți [[ip.x.markets]] (cel mult 10) și apăsați [[ip.x.go]]. Fiecare piață revine cu textul ei, "
+                 "[[ip.x.holidays]] (următoarele ocazii locale care merită o postare) și [[ip.x.notes]] (ce să spuneți "
+                 "sau să evitați acolo). [[ip.x.gen]] creează imaginile și setul complet de variante pentru acea piață în "
+                 "stilul brandului."),
+                ("Într-o campanie: planificați perioada în [[cp.nav]] cu aceleași piețe, localizați aici reclama vedetă "
+                 "și generați variantele de piață cu două zile înaintea fiecărei ocazii locale arătate de planificator. "
+                 "Publicați-le cu [[pub.schedule]] în fusul orar al pieței."),
+            ],
+            "notes": [
+                ("Prețurile și mențiunile urmează [[ip.nav.memory]] atunci când sunt setate acolo (piețe, mențiuni "
+                 "obligatorii cu prefix de țară). O variantă marcată ca netradusă înseamnă că niciun motor de limbă nu a "
+                 "fost disponibil la acea trecere; rulați din nou mai târziu sau editați textul manual."),
+                "Localizarea înseamnă o generare de text pe piață; imaginile se taxează doar când apăsați [[ip.x.gen]].",
+            ],
+        },
+        "compliance": {
+            "title": "Conformitate: etichete AI și afirmații verificate pe fiecare piață",
+            "intro": ("[[ip.nav.compliance]] arată cum este marcat conținutul dumneavoastră ca generat de AI și verifică "
+                      "un text față de regulile privind afirmațiile reglementate ale unei piețe și ale unei categorii "
+                      "înainte de publicare. Folosiți-o pentru fiecare reclamă din sănătate, finanțe, imobiliare, "
+                      "alcool, jocuri de noroc sau cripto și pentru orice reclamă cu o afirmație puternică."),
+            "steps": [
+                ("[[ip.k.c2pa]]: dacă platforma vă semnează fișierele cu acreditări de conținut sau doar le marchează în "
+                 "metadate. Fiecare imagine și fiecare video generat poartă oricum marcajul AI citibil de mașină."),
+                ("[[ip.k.flags]]: pentru fiecare rețea, dacă AdPilot setează eticheta AI proprie a rețelei prin "
+                 "[[ip.k.api]] ({ai_label_networks}) sau rețeaua o citește [[ip.k.meta]]. O etichetă vizibilă în "
+                 "descrieri este alegerea dumneavoastră: [[kit.aiLabel]] în [[nav.brandkit]]."),
+                ("[[ip.k.check]]: lipiți [[ip.k.text]], alegeți [[ip.k.market]] și [[ip.k.lang]], bifați categoriile "
+                 "care se aplică și apăsați butonul. Problemele revin cu o severitate și cu regula pe care se bazează; "
+                 "[[ip.k.blocked]] înseamnă că categoria nu poate fi promovată deloc pe acea piață."),
+                ("[[ip.k.fixed]] este același text cu mențiunile obligatorii adăugate și cu afirmațiile riscante "
+                 "atenuate — [[ip.k.copy]] în reclamă, sau păstrați formularea dumneavoastră și adăugați ce cer "
+                 "problemele semnalate."),
+                ("Într-o campanie: setați o singură dată [[ip.m.regulated]] și mențiunile în [[ip.nav.memory]], astfel "
+                 "încât fiecare generare să le conțină deja; apoi rulați verificarea pe textul final al fiecărei piețe "
+                 "înainte de publicare și păstrați rezultatul împreună cu aprobarea clientului."),
+            ],
+            "notes": [
+                ("Pachetele de reguli sunt o plasă de siguranță, nu consultanță juridică: ele codifică reguli cunoscute la "
+                 "nivel UE și național și politicile rețelelor, iar regulile naționale se schimbă. Rândul "
+                 "[[ip.c.policy]] din scorul creativ dă un prim avertisment pe fiecare reclamă, iar scutul refuză un "
+                 "prompt de remix sau de mascotă care încalcă regulile brandului înainte ca vreun credit să se mute."),
+            ],
+        },
+        "settings": {
+            "title": "Setările, panou cu panou",
+            "intro": ("[[nav.settings]] conține tot ce ține de spațiul de lucru, nu de o singură campanie. Panourile pe "
+                      "care nu le puteți modifica apar estompate, cu nota [[set.ownerOnly]]: cereți proprietarului sau "
+                      "solicitați permisiunea."),
+            "steps": [
+                ("[[set.team]]: cine lucrează aici și ce poate face fiecare (vedeți ghidul echipei). [[set.plan]]: "
+                 "planul, creditele consumate în această perioadă și publicările rămase — aceleași cifre ca în "
+                 "[[bill.nav]], dintr-o privire."),
+                ("[[set.engines]]: motorul pentru [[set.image]] și [[set.video]], și [[set.yourKeys]] pe planurile cu "
+                 "suport pentru chei proprii — imaginile, vocea și videoul pot rula pe cheia propriului cont în loc de "
+                 "credite, în limita lunară pentru chei proprii a planului."),
+                ("[[set.biz]]: numele firmei, adresa, contactul, codul de TVA și paginile de politici — ceea ce cer Meta, "
+                 "TikTok și LinkedIn când înregistrați și verificați brandul. Preluate de pe site-ul brandului; "
+                 "corectați-le o singură dată."),
+                ("[[pub.connections]]: Paginile de Facebook și conturile Instagram, ce branduri deservește fiecare și "
+                 "care este implicit. [[net.title]]: LinkedIn, TikTok, X, Pinterest, YouTube, Threads, Google Business "
+                 "Profile, Reddit și Snapchat. [[intel.engines]]: modelele de imagine folosite și consumul AI din "
+                 "această perioadă."),
+                ("[[ag.adAccounts]], [[ag.whitelabel]] și [[ag.apiKeys]] (planurile Agency): contul publicitar Meta și "
+                 "plafoanele lui de cheltuieli, numele și culorile dumneavoastră pe pagina de verificare a clientului și "
+                 "cheile pentru API și MCP."),
+                ("[[ops.security]]: parolă, autentificare în doi pași și deconectare de peste tot. [[ops.invites]]: "
+                 "invitații prin email. [[ops.data]] (proprietar): exportați totul ca ZIP sau ștergeți spațiul de "
+                 "lucru."),
+                ("În meniul contului (numele dumneavoastră, dreapta sus): [[theme.title]] — [[theme.dusk]] sau "
+                 "[[theme.day]] — și [[lang.label]] pentru limba studioului, ambele salvate doar în acest browser."),
+            ],
+            "notes": [
+                ("Conexiunile, motoarele și cheile sunt doar pentru proprietar; un membru vede panourile, dar nu le poate "
+                 "modifica. Cheile sunt stocate criptat și afișate doar ca setate sau nesetate."),
+            ],
+        },
+        "quality": {
+            "title": "Prompturi și calitate: ce scrieți, și 720p sau 4K",
+            "intro": ("Două lucruri decid cât de bine arată o imagine sau un video generat: ce scrieți și nivelul de "
+                      "calitate pe care îl alegeți. Acest ghid oferă o rețetă de prompt pentru fiecare loc în care puteți "
+                      "scrie unul și o comparație simplă a nivelurilor video."),
+            "steps": [
+                ("Rețeta oricărui prompt de imagine: subiect + decor + lumină + atmosferă + ce nu trebuie să apară. „Pantoful "
+                 "nostru de alergare X2 pe granit umed în zori, lumină laterală moale, ceață în vale, fără oameni, fără "
+                 "text” bate „poză frumoasă cu pantof”. Numiți materiale și culori reale; culorile și notele de stil ale "
+                 "brandului se adaugă automat."),
+                ("Unde scrieți prompturi de imagine: [[ed.bgPrompt]] în editor ([[ed.bgGenerate]] creează un fundal fără "
+                 "text, ca straturile dumneavoastră să rămână clare, {img_std} credit); [[px.custom]] în [[px.nav]] "
+                 "pentru o scenă în jurul produsului real (o propoziție despre decor și lumină; produsul în sine este "
+                 "păstrat); descrierea din [[rx.tab.static]] pentru ce trebuie să se schimbe într-o reclamă existentă."),
+                ("Calitatea imaginilor: reclamele din [[nav.studio]] și fundalurile se creează la calitate standard "
+                 "({img_std} credit fiecare). [[px.nav]] oferă [[px.qLow]] pentru explorare ieftină și [[px.qHigh]] "
+                 "({img_prem} credite) pentru cadrele pe care le veți publica efectiv. Alegeți premium pentru "
+                 "prim-planuri, piele, textile, metal și orice are text mic sau margini fine."),
+                ("Briefingul video ([[vx.brief]]): oferta, singura frază care trebuie spusă, atmosfera și cine apare — "
+                 "„Reduceri de primăvară, 20% la toți pantofii de alergare până duminică; trebuie spus «retur gratuit»; "
+                 "energic, alergare matinală prin oraș, un singur alergător, fără logourile altor branduri.” Apoi, în "
+                 "storyboard ([[vx.direct]]), rafinați fiecare scenă: [[vx.vo]] este ce se spune, [[vx.prompt]] este ce "
+                 "se vede — un cadru, o acțiune, mișcarea de cameră numită („apropiere lentă”, „urmărire din mână”)."),
+                ("Prezentator și casting: [[vx.pr.direction]] este interpretarea („cald, sigur, zâmbet ușor”), "
+                 "[[vx.cast.brief]] este persoana („o femeie de treizeci și ceva de ani, păr scurt închis, cămașă de "
+                 "in”). Scrieți scenariul ca limbă vorbită, o idee pe propoziție, 20–25 de cuvinte la 10 secunde."),
+                ("Calitatea video ([[vx.quality]]), pe fiecare bloc de {block_s} secunde început: grafică animată "
+                 "{w_motion} credite (imaginile și textul brandului, fără filmări AI), schiță {w_draft}, standard "
+                 "{w_standard} ({res_std}), premium {w_premium} ({res_prem}) și 4K {w_4k} ({res_4k}). Alegeți cu "
+                 "tabelul de mai jos; storyboard-ul arată costul exact înainte ca [[vx.render]] să taxeze ceva."),
+                ("Indiferent de nivel: generați trei variante, evaluați-le ([[ip.scoreTitle]], [[ip.fixes]]), publicați-o "
+                 "pe cea mai bună și lăsați brandul să învețe din aprobările dumneavoastră. Nicio setare de calitate nu "
+                 "salvează un prompt vag; un prompt precis arată bine chiar și la standard."),
+            ],
+            "table": {
+                "caption": "Standard ({res_std}) comparat cu 4K",
+                "head": ["", "Standard · {res_std}", "4K"],
+                "rows": [
+                    ["Credite pe fiecare bloc de {block_s} secunde început", "{w_standard}", "{w_4k}"],
+                    ["Arată bine pe", "Telefoane: feed, story-uri, reels, TikTok; majoritatea reclamelor sociale plătite",
+                     "Ecrane mari: YouTube, televizoare conectate, ecrane din magazin, site-uri, prezentări"],
+                    ["Alegeți-l pentru", ("Postări organice zilnice, teste de hook-uri și oferte, ciorne de arătat unui "
+                                          "client, orice cu viață scurtă"),
+                     ("Spoturi vedetă, lansări, campanii plătite de durată, prim-planuri cu detalii de produs, filmări pe "
+                      "care le veți monta în alte videouri")],
+                    ["Timp de randare", "Minute", "Vizibil mai lung; randați după ce storyboard-ul este final"],
+                    ["Aceleași credite cumpără", "Cam {ratio4k} ori mai multe filmări",
+                     "Un spot pe care îl puteți livra și redimensionat pentru fiecare plasament"],
+                ],
+            },
+            "notes": [
+                ("Premium ({res_prem}, {w_premium} credite) stă între cele două: alegerea pentru reclame sociale plătite "
+                 "când telefoanele sunt ecranul principal, dar produsul are nevoie de detaliu. [[vx.saveRender]] reface "
+                 "doar cadrele pe care le-ați schimbat, la același nivel."),
+                ("Fiecare nivel poartă marcajul AI citibil de mașină, iar nivelul nu schimbă niciodată obligația de a "
+                 "declara conținutul AI acolo unde legea o cere."),
+            ],
         },
     },
 }

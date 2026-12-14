@@ -30,10 +30,12 @@ C = {
     "groups": {
         "start": "Erste Schritte",
         "create": "Anzeigen erstellen",
+        "video": "Video",
+        "intelligence": "Intelligenz",
         "publish": "Veröffentlichen",
-        "team": "Team und Kunden",
-        "billing": "Tarife und Abrechnung",
-        "account": "Konto, Datenschutz und Sicherheit",
+        "team": "Agentur und Team",
+        "billing": "Konto und Abrechnung",
+        "account": "Vertrauen und Sicherheit",
     },
     "articles": {
         "account": {
@@ -74,8 +76,7 @@ C = {
                  "keines verbunden ist), die erste Sprache Ihrer Website und bis zu drei Varianten pro Netzwerk – nie "
                  "mehr KI-Bilder, als Ihre Credits abdecken."),
                 ("Jede Anzeige erscheint, sobald sie fertig ist. Schlägt eine fehl, klicken Sie dort auf "
-                 "[[slot.retry]]. [[card.regen]] ersetzt eine Anzeige durch eine neue und verbraucht höchstens einen "
-                 "Credit."),
+                 "[[slot.retry]]. [[card.regen]] ersetzt eine Anzeige durch eine neue und kostet ein KI-Bild."),
             ],
             "notes": [
                 ("Wenn Sie keine Credits mehr haben, schreibt AdPilot weiterhin die Texte und erstellt statt KI-Bildern "
@@ -463,24 +464,51 @@ C = {
             ],
         },
         "clients": {
-            "title": "Kunden, Freigaben und Prüf-Links",
-            "intro": ("In {agency_plans}: ein Bereich pro Kunde (im Rahmen Ihres Markenlimits), mit Freigabe durch den "
-                      "Kunden, bevor etwas veröffentlicht wird."),
+            "title": "Kunden: vom ersten Kontakt bis zu freigegebenen, geplanten Beiträgen",
+            "intro": ("In {agency_plans}: eine Kundenakte je Auftraggeber (im Rahmen Ihres Markenlimits) mit den Marken, "
+                      "die Sie für ihn betreuen, und auf Wunsch seiner Freigabe, bevor etwas veröffentlicht wird. Der "
+                      "Ablauf: Entwurf, Gesendet, Angesehen, Freigegeben oder Änderungen angefragt, Geplant, "
+                      "Veröffentlicht — mit einer Erinnerung, die für Sie versendet wird."),
             "steps": [
-                ("Öffnen Sie [[ag.clients]], klicken Sie auf [[ag.newClient]], ordnen Sie die Marken des Kunden zu "
-                 "und aktivieren Sie bei Bedarf [[ag.needsApproval]]."),
-                ("Beiträge für die Marken dieses Kunden werden dann zurückgehalten "
-                 "([[pub.status.awaiting_approval]]) und nie vor der Freigabe gesendet."),
-                ("Klicken Sie unter [[ag.approvals]] auf [[ag.reviewLink]]: Der signierte Link ist {link_min} Stunde "
-                 "bis {link_max} Tage gültig und kann widerrufen werden."),
-                ("Der Kunde öffnet den Link ohne Konto, heftet Kommentare an eine Stelle im Bild oder einen Moment im "
-                 "Video und wählt [[ag.approve]] oder [[ag.requestChanges]]. Die Freigabe gibt die Beiträge für ihren "
-                 "Zeitplan frei."),
+                ("Kunden anlegen: Öffnen Sie [[ag.clients]], tragen Sie den Namen in [[ag.newClient]] ein, aktivieren Sie "
+                 "[[ag.needsApproval]], wenn der Kunde vor der Veröffentlichung freigeben muss, und klicken Sie auf "
+                 "[[ag.add]]. Ordnen Sie seine Marken mit [[ag.addBrand]] zu; ein auf diesen Kunden beschränktes "
+                 "Mitglied sieht nur diese Marken."),
+                ("Kontakt: Hinterlegen Sie in der Kundenakte Kontaktname, E-Mail-Adresse und Sprache (eine der fünf "
+                 "Studio-Sprachen), damit die Prüfanfrage per E-Mail in seiner Sprache versendet werden kann. Tragen "
+                 "Sie sie in der Zeile [[ag.newClient]] ein ([[ag.contactName]], [[ag.contactEmail]], [[ag.lang]]) oder "
+                 "später mit [[ag.editContact]] am Kunden; die Kunden-API ([Dokumentation](/docs#api)) setzt dieselben Felder."),
+                ("Entwürfe vorbereiten: Erstellen Sie die Kampagne für die Marke des Kunden in [[nav.studio]], bearbeiten, "
+                 "bewerten und behalten Sie die besten Varianten und planen Sie dann mit [[res.publishAll]] oder über das "
+                 "Veröffentlichungsblatt. Bei einem Kunden mit [[ag.needsApproval]] wird jeder Beitrag zurückgehalten "
+                 "([[pub.status.awaiting_approval]]), und unter [[ag.approvals]] öffnet sich eine Freigabeanfrage mit bis "
+                 "zu {review_items} Elementen."),
+                ("Zur Prüfung senden: Klicken Sie unter [[ag.approvals]] auf [[ag.sendReview]] — die Anfrage wird im Namen "
+                 "Ihrer Agentur in der Sprache des Kunden per E-Mail versendet, mit dem signierten Link ({link_min} "
+                 "Stunde bis {link_max} Tage gültig, widerrufbar) nur im Nachrichtentext; höchstens {send_per_hour} "
+                 "Sendungen pro Stunde. [[ag.copyLink]] kopiert denselben Link für Ihre eigene E-Mail oder Ihren Chat."),
+                ("Der Kunde prüft: Die Seite öffnet sich ohne Konto, in fünf Sprachen und mit Ihrem "
+                 "White-Label-Branding. Der Kunde sieht jedes Element genau so, wie es eingereicht wurde, heftet "
+                 "Kommentare an eine Stelle im Bild oder einen Moment im Video und wählt [[ag.approve]] oder "
+                 "[[ag.requestChanges]]. Der erste Besuch markiert die Anfrage als angesehen."),
+                ("Freigegeben: Die zurückgehaltenen Beiträge gehen in ihren Zeitplan ([[pub.status.scheduled]]) und "
+                 "erscheinen im [[pub.calendar]]; sie werden zur geplanten Zeit veröffentlicht, lassen Sie also ein bis "
+                 "zwei Tage Puffer für die Prüfung. Änderungen angefragt: Lesen Sie die Kommentare, korrigieren Sie die "
+                 "Entwürfe und reichen Sie erneut ein — die Anfrage erhält eine neue Version, und der Kunde prüft nur "
+                 "diese."),
+                ("Erinnerungen: Eine Anfrage, die {remind_h} Stunden nach dem Senden noch offen ist, erhält automatisch "
+                 "genau eine Erinnerungs-E-Mail. Offene Elemente erscheinen auch in der Glocke des Studios "
+                 "([[acct.bell]]) und auf der Übersicht; [[ag.pending]], [[ag.approved]] und [[ag.changes]] filtern "
+                 "die Liste."),
             ],
             "notes": [
-                ("Die Prüfseite ist in fünf Sprachen verfügbar und zeigt Ihr White-Label-Branding. [[ag.usageCsv]] "
-                 "exportiert Credits, Veröffentlichungen und Werbeausgaben je Kunde und Monat. Die Verwaltung von "
-                 "Kunden erfordert die Berechtigung [[perm.clients.manage]]."),
+                ("Die Prüfseite zeigt Ihr White-Label-Branding ([[ag.whitelabel]]). [[ag.usageCsv]] exportiert Credits, "
+                 "Veröffentlichungen und Werbeausgaben je Kunde und Monat für Ihre Rechnungen. Die Verwaltung von Kunden "
+                 "erfordert die Berechtigung [[perm.clients.manage]]; das Öffnen von Anfragen und Links erfordert "
+                 "[[perm.campaigns.manage]]."),
+                ("Jede Anfrage, Ansicht, jeder Kommentar, jede Entscheidung und jeder Link wird mit dem Handelnden in "
+                 "einem Prüfprotokoll festgehalten, sodass ein Streit anhand der Aufzeichnung geklärt wird, nicht aus "
+                 "dem Gedächtnis."),
             ],
         },
         "whitelabel": {
@@ -694,6 +722,297 @@ C = {
                 "Andere Fragen: Schreiben Sie an {email}.",
             ],
             "notes": [],
+        },
+        "dashboard": {
+            "title": "Das Studio Reiter für Reiter, und eine Routine, die funktioniert",
+            "intro": ("Das Menü links (die Reiterleiste auf dem Telefon) listet die Ansichten in der Reihenfolge, in der "
+                      "Sie sie nutzen: Marke einrichten, erstellen, veröffentlichen, dann prüfen. Hier steht, wofür jede "
+                      "da ist, gefolgt von der Routine, die für einen Creator und für eine Agentur funktioniert."),
+            "steps": [
+                ("[[nav.dashboard]]: Ihre Startseite. [[dash.curBrand]] mit [[dash.switchBrand]], [[dash.qa]] "
+                 "([[dash.qaCreate]], [[dash.qaPublish]] und mehr), [[dash.nextPosts]], [[dash.campaigns]] und "
+                 "[[dash.planUsage]]. Die Glocke ([[acct.bell]]) sammelt Freigaben und Hinweise."),
+                ("[[nav.studio]]: Fügen Sie eine Website-Adresse ein und klicken Sie auf [[qc.go]] für eine komplette "
+                 "Kampagne, oder legen Sie zuerst [[ctrl.objective]], [[ctrl.platforms]], [[ctrl.variants]] und "
+                 "[[ctrl.language]] von Hand fest."),
+                ("[[nav.brandkit]]: Name, Stimme, Produkte, verbotene Wörter, Farben, Schriften und Logo — was jede "
+                 "Generierung liest. [[ip.nav.memory]] ist die tiefere Schicht: Aussagen, Pflichthinweise, Wettbewerber "
+                 "und das, was die Marke gelernt hat."),
+                ("[[pub.calendar]] und [[cp.nav]]: alles Geplante nach Monat oder Woche, und der Planer, der ein Ziel, ein "
+                 "Budget und einen Zeitraum in datierte Slots verwandelt."),
+                ("[[px.nav]], [[rx.nav]], [[ct.nav]] und [[vx.nav]]: Produktfotos als Packshots und Szenen, Remixe "
+                 "bestehender Anzeigen, Cartoon-Bilder und Maskottchen sowie Videospots mit Sprecherstimme und "
+                 "Untertiteln."),
+                ("[[intel.view]], [[ip.nav.radar]], [[ip.nav.markets]] und [[ip.nav.compliance]]: was Ihre Website "
+                 "wirklich verkauft, was Wettbewerber schalten, native Varianten je Land und je Markt geprüfte "
+                 "Aussagen."),
+                ("[[ag.clients]] und [[ag.ads]] (Agency-Tarife): Kundenakten mit Freigaben und bezahlte Kampagnen mit "
+                 "Ausgabenlimits. [[bill.nav]]: Tarif, Verbrauch und Rechnungen. [[nav.settings]]: Verbindungen, "
+                 "Engines, Team und Sicherheit. [[help.nav]]: dieser Leitfaden."),
+                ("Die Routine eines Creators — täglich, zehn Minuten: Öffnen Sie [[nav.dashboard]], lesen Sie "
+                 "[[dash.nextPosts]] und die Glocke und beheben Sie Fehlgeschlagenes mit [[pub.retry]]. Wöchentlich, "
+                 "eine Stunde: eine Kampagne je Angebot in [[nav.studio]], bewerten Sie die Varianten "
+                 "([[ip.scoreTitle]]), behalten Sie die besten und klicken Sie auf [[res.publishAll]], damit die Woche "
+                 "zu gut verteilten Zeiten geplant ist; dann ein Spot in [[vx.nav]] oder ein Durchlauf in [[px.nav]] "
+                 "für das Hauptprodukt."),
+                ("Die Routine einer Agentur — täglich: zuerst die Glocke und [[ag.approvals]] (was Kunden freigegeben "
+                 "oder zurückgeschickt haben), dann [[pub.calendar]] mit [[pub.allBrandsFilter]] für Fehlschläge. "
+                 "Wöchentlich, je Kunde: Planen Sie den Monat in [[cp.nav]], generieren Sie die Slots der Woche, senden "
+                 "Sie das Set zur Prüfung und veröffentlichen Sie nur Freigegebenes. Monatlich: [[ip.r.scan]] im "
+                 "[[ip.nav.radar]] und [[ag.usageCsv]] für die Rechnung."),
+            ],
+            "notes": [
+                ("Ansichten, die Sie nicht sehen, gehören nicht zu Ihrem Tarif oder Ihren Berechtigungen: Die "
+                 "Tariftabelle unter [[bill.nav]] zeigt, was jeder Tarif enthält, und der Inhaber vergibt Berechtigungen "
+                 "unter [[set.team]]."),
+                ("Auf dem Telefon liegen die ersten vier Ansichten in der unteren Leiste und der Rest unter der "
+                 "Schaltfläche Mehr; jede Ansicht funktioniert in Telefonbreite."),
+            ],
+        },
+        "memory": {
+            "title": "Markengedächtnis: was in jedes Feld gehört",
+            "intro": ("[[ip.nav.memory]] ist das Briefing, das jede Generierung für die Marke liest, bevor sie ein Wort "
+                      "schreibt: Stimme, freigegebene Aussagen, Pflichthinweise, verbotene Wörter, Wettbewerber, "
+                      "Produkte und Märkte, dazu das, was die Marke aus Ihren Freigaben und Ergebnissen gelernt hat. "
+                      "Füllen Sie es einmal sorgfältig aus; jede Kampagne, jedes Video, jeder Remix und jede "
+                      "Marktvariante erbt es."),
+            "steps": [
+                ("Öffnen Sie [[ip.nav.memory]] und wählen Sie die Marke. [[ip.m.voice]]: zwei oder drei Sätze dazu, wie "
+                 "die Marke spricht, wie ein Briefing an einen Texter — zum Beispiel „Direkt und warm, kurze Sätze, wir "
+                 "siezen, keine Ausrufezeichen, nie ‚billig‘, immer ‚fairer Preis‘.“ [[ip.m.tone]]: Schieben Sie die "
+                 "Regler ([[ip.t.casual]] bis [[ip.t.formal]], [[ip.t.playful]] bis [[ip.t.serious]] und so weiter) "
+                 "dorthin, wo die Marke steht."),
+                ("[[ip.m.claims]]: eine geprüfte Aussage je Zeile, so formuliert, wie sie in einer Anzeige stehen darf — "
+                 "„Kostenlose Lieferung in der EU ab 49 €“, „Hergestellt in Portugal seit 1982“, „30 Tage Rückgabe“. Der "
+                 "Texter verwendet nur diese Fakten; alles Ungelistete ist eine Vermutung, die er vermeiden soll."),
+                ("[[ip.m.disclaimers]]: einer je Zeile, mit Marktpräfix, wenn er nur für bestimmte Länder gilt — „DE,AT: "
+                 "Preise inkl. MwSt.“, „*Ergebnisse variieren von Person zu Person“. Sie werden jeder Anzeige für diese "
+                 "Märkte hinzugefügt, und [[ip.nav.compliance]] markiert Texte, denen sie fehlen."),
+                ("[[ip.m.banned]]: kommagetrennte Wörter und Wendungen, die die Marke nie verwendet — „billig, "
+                 "garantiert, das Beste der Welt, Nr. 1“. Zusammen mit [[kit.banned]] im [[nav.brandkit]] meidet der "
+                 "Texter sie, und der Editor warnt Sie, wenn ein Text eines enthält."),
+                ("[[ip.m.competitors]]: einer je Zeile als „Name | Domain | Facebook-Seiten-ID“, zum Beispiel „Acme "
+                 "Shoes | acmeshoes.com | 123456789012345“. Die Domain lässt [[ip.nav.radar]] die Website lesen; die "
+                 "Seiten-ID (die Zahl in der Ad-Library-Adresse der Seite oder unter Info auf der Seite) lässt ihn die "
+                 "aktuellen Anzeigen abrufen. Der Name allein reicht für den Anfang; ergänzen Sie den Rest, sobald Sie "
+                 "ihn haben."),
+                ("[[ip.m.products]]: eines je Zeile als „Name | Notizen“ — „Trail runner X2 | Hauptprodukt, 129 €, "
+                 "wasserdicht, im März gestartet“. [[ip.m.style]]: eine visuelle Regel je Zeile — „natürliches "
+                 "Tageslicht, kein Studioweiß“, „Produkt immer im rechten Drittel“. [[ip.m.markets]]: die Länder, in "
+                 "denen Sie werben, als Codes („RO, DE, FR“). [[ip.m.regulated]]: Markieren Sie die zutreffenden "
+                 "Kategorien, damit die richtigen Regelpakete laufen."),
+                ("Lassen Sie [[ip.m.learning]] eingeschaltet: [[ip.approve]] und [[ip.reject]] bei bewerteten Anzeigen "
+                 "sowie Veröffentlichungsergebnisse füllen mit der Zeit [[ip.m.wins]] und [[ip.m.avoid]]. Speichern "
+                 "Sie; [[ip.m.versions]] bewahrt jede Version, und [[ip.m.restore]] holt eine zurück. [[ip.m.preview]] "
+                 "zeigt genau den Block, den der Texter liest."),
+            ],
+            "notes": [
+                ("Faustregel: Das Gedächtnis enthält Fakten und Regeln (was wahr ist, was erlaubt ist); das Markenkit "
+                 "enthält die Identität (Name, Farben, Schriften, Logo, Nutzenversprechen). Widersprechen sie sich, "
+                 "korrigieren Sie zuerst das Gedächtnis — es geht in jeden Prompt ein."),
+                "Zwei Personen bearbeiten gleichzeitig: Das zweite Speichern wird abgelehnt und neu geladen, sodass keine Version verloren geht.",
+            ],
+        },
+        "radar": {
+            "title": "Wettbewerber-Radar: was es scannt, was es braucht, was leere Ergebnisse bedeuten",
+            "intro": ("[[ip.nav.radar]] sammelt, was Ihre Wettbewerber gerade bewerben, gruppiert ihre Botschaften zu "
+                      "Blickwinkeln und zeigt, welche Blickwinkel sie besetzen und welche für Sie offen sind."),
+            "steps": [
+                ("Was es scannt: die Meta Ad Library (jede aktive Anzeige einer Facebook-Seite, sofern die Plattform die "
+                 "Bibliothek verbunden hat) und bis zu {radar_sites} Websites von Wettbewerbern (ihre aktuellen "
+                 "Überschriften, Angebote und Aussagen). Ein KI-Durchlauf gruppiert dann jede Anzeige nach Blickwinkel — "
+                 "Preis, Qualität, Tempo, Vertrauen, Neuheit und so weiter — und vergleicht diese Blickwinkel mit Ihren "
+                 "eigenen veröffentlichten Varianten."),
+                ("Was es braucht: Wettbewerber im [[ip.nav.memory]] ([[ip.m.competitors]], „Name | Domain | "
+                 "Facebook-Seiten-ID“). Seiten-IDs (bis zu {radar_pages} je Scan) ergeben das vollständigste Bild; eine "
+                 "Domain ergibt das Lesen der Website; ein Name allein dient als Suchbegriff in der Bibliothek."),
+                ("Öffnen Sie [[ip.nav.radar]], wählen Sie die Marke, setzen Sie [[ip.r.countries]] (die Märkte, deren "
+                 "Anzeigen Sie wollen, als EU/UK-Codes), optional [[ip.r.terms]] (eine Produktkategorie oder Aussage, "
+                 "nach der gesucht wird) und lassen Sie [[ip.r.sites]] eingeschaltet. Klicken Sie auf [[ip.r.scan]]; "
+                 "ein Scan dauert etwa eine Minute und verbraucht keine Credits."),
+                ("Lesen Sie das Ergebnis von oben: [[ip.r.gaps]] listet die als [[ip.s.open]] markierten Blickwinkel "
+                 "(niemand schaltet sie — Ihre Chance), und die Matrix zeigt je Blickwinkel, was [[ip.r.them]] "
+                 "schalten und was [[ip.r.you]] schalten ([[ip.s.contested]], wenn beide es tun). [[ip.r.clusters]] "
+                 "zeigt jede Botschaftsgruppe mit einer Erkenntnis und der Zahl der Anzeigen dahinter. [[ip.r.ads]] "
+                 "zeigt die Anzeigen selbst; [[ip.r.view]] öffnet das Original in der Bibliothek."),
+                ("Handeln Sie: [[ip.r.beat]] auf einer beliebigen Wettbewerberanzeige schreibt ein Gegen-Briefing für "
+                 "Ihre Marke (derselbe Blickwinkel, Ihre Fakten, Ihre Stimme); [[ip.r.generate]] macht daraus Varianten "
+                 "in [[nav.studio]]. Nehmen Sie zuerst den offenen Blickwinkel, dann schlagen Sie den stärksten "
+                 "umkämpften."),
+            ],
+            "notes": [
+                ("Leere oder dünne Ergebnisse: [[ip.r.empty]] bedeutet, dass für diese Marke noch kein Scan gelaufen "
+                 "ist. [[ip.r.addComp]] bedeutet, dass das Gedächtnis keine Wettbewerber enthält — tragen Sie sie zuerst "
+                 "ein. [[ip.r.noLib]] ist ein Zustand der Plattform, kein Fehler Ihres Scans: Bis der Betreiber die "
+                 "Bibliothek verbindet, werden nur die Websites gelesen. Ein Wettbewerber mit einer Fehlerzeile ist "
+                 "keine öffentliche Website oder hat unseren Leser blockiert; prüfen Sie die Domain. Keine Anzeigen zu "
+                 "einer Seiten-ID bedeutet meist, dass die Seite in den gewählten Ländern gerade keine Anzeigen "
+                 "schaltet — erweitern Sie [[ip.r.countries]] oder ergänzen Sie [[ip.r.terms]]."),
+                "Scannen Sie einmal im Monat und vor jeder großen Kampagne. Der letzte Scan wird je Marke aufbewahrt; ein neuer ersetzt ihn.",
+            ],
+        },
+        "markets": {
+            "title": "Märkte: native Varianten für jedes Land",
+            "intro": ("[[ip.nav.markets]] nimmt eine Anzeige und macht daraus eine native Fassung für jedes Land, in dem "
+                      "Sie verkaufen — transkreiert, nicht übersetzt: die Wendungen, das Register und die Bezüge, die "
+                      "ein lokaler Texter verwenden würde, der Preis im lokalen Format, die Pflichthinweise des Marktes "
+                      "und eine an lokale Schauplätze und die Saison angepasste Bildrichtung."),
+            "steps": [
+                ("Wann Sie es nutzen: eine Kampagne in mehr als einem Land, ein auf lokale Anlässe abgestimmter Start "
+                 "oder eine Marke, die nirgends übersetzt klingen soll. AdPilot deckt {markets} europäische Märkte in "
+                 "{languages} Sprachen ab."),
+                ("Öffnen Sie [[ip.nav.markets]], wählen Sie die Marke und klicken Sie auf [[ip.x.fromLast]], um von der "
+                 "zuletzt generierten Anzeige auszugehen, oder tippen Sie die Basisanzeige selbst: [[ip.x.headline]], "
+                 "[[ip.x.primary]], [[ip.x.cta]] und [[ip.x.visual]] (das Bild, das Sie im Kopf haben, in einem "
+                 "Satz)."),
+                ("[[ip.x.price]] und [[ip.x.currency]]: Geben Sie den Preis einmal ein; jede Variante zeigt ihn im "
+                 "lokalen Format, in derselben Währung. Nichts wird umgerechnet, nennen Sie also den Preis, den Sie "
+                 "dort tatsächlich verlangen."),
+                ("Wählen Sie [[ip.x.markets]] (bis zu 10) und klicken Sie auf [[ip.x.go]]. Jeder Markt kommt mit seinem "
+                 "Text zurück, mit [[ip.x.holidays]] (die nächsten lokalen Anlässe, die einen Beitrag wert sind) und "
+                 "[[ip.x.notes]] (was Sie dort sagen oder vermeiden sollten). [[ip.x.gen]] erzeugt die Bilder und das "
+                 "vollständige Variantenset für diesen Markt im Stil der Marke."),
+                ("In einer Kampagne: Planen Sie den Zeitraum in [[cp.nav]] mit denselben Märkten, lokalisieren Sie hier "
+                 "die Hauptanzeige und generieren Sie die Marktvarianten zwei Tage vor jedem lokalen Anlass, den der "
+                 "Planer zeigt. Veröffentlichen Sie sie mit [[pub.schedule]] in der Zeitzone des Marktes."),
+            ],
+            "notes": [
+                ("Preise und Hinweise folgen dem [[ip.nav.memory]], wenn sie dort gesetzt sind (Märkte, Pflichthinweise "
+                 "mit Länderpräfix). Eine als nicht übersetzt markierte Variante bedeutet, dass für diesen Durchlauf "
+                 "keine Sprach-Engine verfügbar war; starten Sie ihn später erneut oder bearbeiten Sie den Text von "
+                 "Hand."),
+                "Die Lokalisierung ist eine Textgenerierung je Markt; die Bilder werden erst berechnet, wenn Sie auf [[ip.x.gen]] klicken.",
+            ],
+        },
+        "compliance": {
+            "title": "Compliance: KI-Kennzeichnungen und je Markt geprüfte Aussagen",
+            "intro": ("[[ip.nav.compliance]] zeigt, wie Ihre Inhalte als KI-generiert gekennzeichnet werden, und prüft "
+                      "einen Text vor der Veröffentlichung gegen die Regeln für regulierte Aussagen eines Marktes und "
+                      "einer Kategorie. Nutzen Sie es für jede Anzeige zu Gesundheit, Finanzen, Immobilien, Alkohol, "
+                      "Glücksspiel oder Krypto und für jede Anzeige mit einer starken Aussage."),
+            "steps": [
+                ("[[ip.k.c2pa]]: ob die Plattform Ihre Dateien mit Content Credentials signiert oder sie nur in den "
+                 "Metadaten kennzeichnet. Jedes generierte Bild und Video trägt in jedem Fall die maschinenlesbare "
+                 "KI-Kennzeichnung."),
+                ("[[ip.k.flags]]: je Netzwerk, ob AdPilot das netzwerkeigene KI-Label über dessen [[ip.k.api]] setzt "
+                 "({ai_label_networks}) oder das Netzwerk es [[ip.k.meta]] liest. Ein sichtbares Label in den "
+                 "Bildtexten ist Ihre Entscheidung: [[kit.aiLabel]] im [[nav.brandkit]]."),
+                ("[[ip.k.check]]: Fügen Sie den [[ip.k.text]] ein, wählen Sie [[ip.k.market]] und [[ip.k.lang]], "
+                 "markieren Sie die zutreffenden Kategorien und klicken Sie auf die Schaltfläche. Befunde kommen mit "
+                 "einem Schweregrad und der Regel zurück, auf der sie beruhen; [[ip.k.blocked]] bedeutet, dass die "
+                 "Kategorie in diesem Markt gar nicht beworben werden darf."),
+                ("[[ip.k.fixed]] ist derselbe Text mit den ergänzten Pflichthinweisen und abgeschwächten riskanten "
+                 "Aussagen — [[ip.k.copy]] in die Anzeige, oder behalten Sie Ihre Formulierung und ergänzen Sie, was die "
+                 "Befunde verlangen."),
+                ("In einer Kampagne: Setzen Sie [[ip.m.regulated]] und die Hinweise einmal im [[ip.nav.memory]], damit "
+                 "jede Generierung sie bereits trägt; führen Sie dann die Prüfung auf dem endgültigen Text jedes "
+                 "Marktes vor der Veröffentlichung durch und bewahren Sie das Ergebnis zusammen mit der Freigabe des "
+                 "Kunden auf."),
+            ],
+            "notes": [
+                ("Die Regelpakete sind ein Sicherheitsnetz, keine Rechtsberatung: Sie bilden bekannte EU-weite und "
+                 "nationale Regeln sowie die Richtlinien der Netzwerke ab, und nationale Regeln ändern sich. Die Zeile "
+                 "[[ip.c.policy]] der Creative-Bewertung gibt bei jeder Anzeige eine erste Warnung, und der Schutzschild "
+                 "weist einen Remix- oder Maskottchen-Prompt, der die Regeln der Marke verletzt, ab, bevor ein Credit "
+                 "bewegt wird."),
+            ],
+        },
+        "settings": {
+            "title": "Die Einstellungen, Bereich für Bereich",
+            "intro": ("[[nav.settings]] enthält alles, was den Workspace betrifft und nicht eine einzelne Kampagne. "
+                      "Bereiche, die Sie nicht ändern können, sind ausgegraut und tragen den Hinweis [[set.ownerOnly]]: "
+                      "Fragen Sie den Inhaber, oder bitten Sie um die Berechtigung."),
+            "steps": [
+                ("[[set.team]]: wer hier arbeitet und was jede Person darf (siehe den Team-Leitfaden). [[set.plan]]: "
+                 "der Tarif, die in diesem Zeitraum verbrauchten Credits und die verbleibenden Veröffentlichungen — "
+                 "dieselben Zahlen wie unter [[bill.nav]], auf einen Blick."),
+                ("[[set.engines]]: die Engine für [[set.image]] und [[set.video]] sowie [[set.yourKeys]] in Tarifen mit "
+                 "Unterstützung eigener Schlüssel — Bilder, Sprecherstimme und Video können über den Schlüssel Ihres "
+                 "eigenen Kontos statt über Credits laufen, im Rahmen des monatlichen Eigenschlüssel-Kontingents des "
+                 "Tarifs."),
+                ("[[set.biz]]: Firmenname, Adresse, Kontakt, USt-IdNr. und Richtlinienseiten — was Meta, TikTok und "
+                 "LinkedIn verlangen, wenn Sie die Marke registrieren und verifizieren. Von der Website der Marke "
+                 "übernommen; korrigieren Sie es einmal."),
+                ("[[pub.connections]]: Facebook-Seiten und Instagram-Konten, welche Marken jedes bedient und welches die "
+                 "Vorgabe ist. [[net.title]]: LinkedIn, TikTok, X, Pinterest, YouTube, Threads, Google Business "
+                 "Profile, Reddit und Snapchat. [[intel.engines]]: die verwendeten Bildmodelle und der KI-Verbrauch "
+                 "dieses Zeitraums."),
+                ("[[ag.adAccounts]], [[ag.whitelabel]] und [[ag.apiKeys]] (Agency-Tarife): das Meta-Werbekonto und seine "
+                 "Ausgabenlimits, Ihr Name und Ihre Farben auf der Prüfseite für Kunden sowie Schlüssel für API und "
+                 "MCP."),
+                ("[[ops.security]]: Passwort, Zwei-Faktor-Anmeldung und Abmelden überall. [[ops.invites]]: Einladungen "
+                 "per E-Mail. [[ops.data]] (Inhaber): alles als ZIP exportieren oder den Workspace löschen."),
+                ("Im Kontomenü (Ihr Name, oben rechts): [[theme.title]] — [[theme.dusk]] oder [[theme.day]] — und "
+                 "[[lang.label]] für die Studio-Sprache, beides nur in diesem Browser gespeichert."),
+            ],
+            "notes": [
+                ("Verbindungen, Engines und Schlüssel sind dem Inhaber vorbehalten; ein Mitglied sieht die Bereiche, kann "
+                 "sie aber nicht ändern. Schlüssel werden verschlüsselt gespeichert und nur als gesetzt oder nicht "
+                 "gesetzt angezeigt."),
+            ],
+        },
+        "quality": {
+            "title": "Prompts und Qualität: was Sie schreiben, und 720p oder 4K",
+            "intro": ("Zwei Dinge entscheiden, wie gut ein generiertes Bild oder Video aussieht: was Sie schreiben, und "
+                      "die Qualitätsstufe, die Sie wählen. Dieser Leitfaden gibt ein Prompt-Rezept für jede Stelle, an "
+                      "der Sie eines schreiben können, und einen einfachen Vergleich der Videostufen."),
+            "steps": [
+                ("Das Rezept für jeden Bild-Prompt: Motiv + Schauplatz + Licht + Stimmung + was nicht erscheinen darf. "
+                 "„Unser Trailschuh X2 auf nassem Granit im Morgengrauen, weiches Seitenlicht, Nebel im Tal, keine "
+                 "Menschen, kein Text“ schlägt „schönes Schuhfoto“. Nennen Sie echte Materialien und Farben; die Farben "
+                 "und Stilnotizen der Marke werden für Sie ergänzt."),
+                ("Wo Sie Bild-Prompts schreiben: [[ed.bgPrompt]] im Editor ([[ed.bgGenerate]] erzeugt einen textfreien "
+                 "Hintergrund, damit Ihre Ebenen scharf bleiben, {img_std} Credit); [[px.custom]] in [[px.nav]] für "
+                 "eine Szene um das echte Produkt (ein Satz zu Schauplatz und Licht; das Produkt selbst bleibt "
+                 "erhalten); die Beschreibung in [[rx.tab.static]] dafür, was sich an einer bestehenden Anzeige ändern "
+                 "soll."),
+                ("Bildqualität: Anzeigen in [[nav.studio]] und Hintergründe entstehen in Standardqualität ({img_std} "
+                 "Credit je Bild). [[px.nav]] bietet [[px.qLow]] zum günstigen Ausprobieren und [[px.qHigh]] "
+                 "({img_prem} Credits) für die Aufnahmen, die Sie tatsächlich veröffentlichen. Wählen Sie Premium für "
+                 "Nahaufnahmen, Haut, Stoff, Metall und alles mit kleinem Text oder feinen Kanten."),
+                ("Video-Briefing ([[vx.brief]]): das Angebot, der eine Satz, der gesagt werden muss, die Stimmung und wer "
+                 "erscheint — „Frühjahrsaktion, 20 % auf alle Laufschuhe bis Sonntag; muss ‚kostenlose Rücksendung‘ "
+                 "sagen; energisch, morgendlicher Stadtlauf, eine Läuferin, keine Logos anderer Marken.“ Verfeinern Sie "
+                 "dann im Storyboard ([[vx.direct]]) jede Szene: [[vx.vo]] ist, was gesagt wird, [[vx.prompt]], was zu "
+                 "sehen ist — eine Einstellung, eine Handlung, die Kamerabewegung benannt („langsame Fahrt nach "
+                 "vorn“, „Handkamera folgt“)."),
+                ("Präsenter und Casting: [[vx.pr.direction]] ist die Darbietung („warm, selbstsicher, leichtes "
+                 "Lächeln“), [[vx.cast.brief]] die Person („eine Frau in den Dreißigern, kurzes dunkles Haar, "
+                 "Leinenhemd“). Schreiben Sie das Skript als gesprochene Sprache, ein Gedanke je Satz, 20 bis 25 Wörter "
+                 "je 10 Sekunden."),
+                ("Videoqualität ([[vx.quality]]), je angefangenem Block von {block_s} Sekunden: Motion Graphic "
+                 "{w_motion} Credits (Markenbilder und Text, kein KI-Material), Entwurf {w_draft}, Standard "
+                 "{w_standard} ({res_std}), Premium {w_premium} ({res_prem}) und 4K {w_4k} ({res_4k}). Wählen Sie "
+                 "anhand der Tabelle unten; das Storyboard zeigt die genauen Kosten, bevor [[vx.render]] etwas "
+                 "berechnet."),
+                ("Unabhängig von der Stufe: Generieren Sie drei Varianten, bewerten Sie sie ([[ip.scoreTitle]], "
+                 "[[ip.fixes]]), veröffentlichen Sie die beste und lassen Sie die Marke aus Ihren Freigaben lernen. "
+                 "Keine Qualitätseinstellung rettet einen vagen Prompt; ein präziser Prompt sieht selbst in Standard "
+                 "gut aus."),
+            ],
+            "table": {
+                "caption": "Standard ({res_std}) im Vergleich mit 4K",
+                "head": ["", "Standard · {res_std}", "4K"],
+                "rows": [
+                    ["Credits je angefangenem Block von {block_s} Sekunden", "{w_standard}", "{w_4k}"],
+                    ["Sieht richtig aus auf", "Telefonen: Feed, Stories, Reels, TikTok; den meisten bezahlten Social-Anzeigen",
+                     "Großen Bildschirmen: YouTube, Smart-TV, Displays im Laden, Websites, Präsentationen"],
+                    ["Wählen Sie es für", ("Tägliche organische Beiträge, Tests von Hooks und Angeboten, Entwürfe für einen "
+                                          "Kunden, alles mit kurzer Lebensdauer"),
+                     ("Hauptspots, Launches, bezahlte Kampagnen mit langer Laufzeit, Nahaufnahmen von Produktdetails, "
+                      "Material, das Sie in andere Videos schneiden")],
+                    ["Renderzeit", "Minuten", "Spürbar länger; rendern Sie erst, wenn das Storyboard endgültig ist"],
+                    ["Dieselben Credits kaufen", "Etwa {ratio4k}-mal so viel Material",
+                     "Einen Spot, den Sie auch herunterskaliert für jede Platzierung liefern können"],
+                ],
+            },
+            "notes": [
+                ("Premium ({res_prem}, {w_premium} Credits) liegt zwischen beiden: die Wahl für bezahltes Social, wenn "
+                 "Telefone der Hauptbildschirm sind, das Produkt aber Details braucht. [[vx.saveRender]] erstellt nur "
+                 "die geänderten Einstellungen neu, in derselben Stufe."),
+                ("Jede Stufe trägt die maschinenlesbare KI-Kennzeichnung, und die Stufe ändert nie die Pflicht, "
+                 "KI-Inhalte offenzulegen, wo das Gesetz es verlangt."),
+            ],
         },
     },
 }

@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 # Paths reachable without a session. Each one authenticates itself (signature, cron
 # secret, review-link token, API key, signed media URL) or serves public content.
 EXPECTED_PUBLIC = {
-    "/", "/app", "/admin", "/docs", "/help", "/health", "/readyz", "/favicon.ico",
+    "/", "/app", "/admin", "/docs", "/help", "/help/api/articles", "/health", "/readyz", "/favicon.ico",
     "/auth/config", "/auth/me", "/auth/signup", "/auth/login", "/auth/logout",
 }
 
@@ -137,6 +137,7 @@ def test_the_public_surface_is_the_reviewed_list():
         "/review", "/review/api/", "/api/v1/", "/mcp",
         # crawler files (routes_seo.py): static text built from public_site.PAGES
         "/robots.txt", "/sitemap.xml",
+        "/help/api/articles",   # the help center as JSON for the studio: the same public content as /help
         # ops: account lifecycle steps that run before a session exists, cron, probe
         "/auth/consent", "/auth/invite/accept", "/auth/invite/preview",
         "/auth/password/forgot", "/auth/password/reset", "/ops/maintenance/run", "/ops/readyz",
