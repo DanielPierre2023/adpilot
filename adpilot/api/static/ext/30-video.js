@@ -488,12 +488,13 @@
 
     // ---- the cast pane: the brand's presenters as tiles + a mini form to cast a new one ----
     var tabs = h('div', { cls: 'vx-tabs', role: 'tablist' });
-    var tabCast = h('button', { type: 'button', text: T('vx.cast.tab') });
-    var tabOwn = h('button', { type: 'button', text: T('vx.cast.own') });
+    var tabCast = h('button', { type: 'button', role: 'tab', text: T('vx.cast.tab') });
+    var tabOwn = h('button', { type: 'button', role: 'tab', text: T('vx.cast.own') });
     var paneCast = h('div', {}), paneOwn = lbl('vx.pr.photo', drop);
     function showSrc(kind) {
       src.kind = kind;
       tabCast.className = kind === 'cast' ? 'on' : ''; tabOwn.className = kind === 'own' ? 'on' : '';
+      tabCast.setAttribute('aria-selected', kind === 'cast' ? 'true' : 'false'); tabOwn.setAttribute('aria-selected', kind === 'own' ? 'true' : 'false');
       paneCast.style.display = kind === 'cast' ? '' : 'none'; paneOwn.style.display = kind === 'own' ? '' : 'none';
     }
     tabCast.addEventListener('click', function () { showSrc('cast'); });

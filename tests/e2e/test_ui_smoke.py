@@ -68,7 +68,9 @@ def test_every_studio_view_and_the_admin_console_render_clean(base_url, tmp_path
             pytest.skip("no Chromium")
         raise
     assert findings == [], "\n".join(findings)
-    assert (tmp_path / "shots" / "phone-ext-help.png").exists()
+    for theme in ("dusk", "day"):                         # both themes, every width
+        assert (tmp_path / "shots" / f"phone-{theme}-ext-help.png").exists()
+        assert (tmp_path / "shots" / f"desk-{theme}-dashboard.png").exists()
 
 
 def test_live_check_passes_against_a_local_server(base_url, monkeypatch):

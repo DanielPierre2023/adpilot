@@ -1,4 +1,4 @@
-"""The help center (/help, five languages) and the docs (/docs, English) state only what
+"""The help center (/help) and the docs (/docs), both in five languages, state only what
 the code does: plans from the billing catalog, networks from the connector registry,
 permissions, statuses, API routes and MCP tools from the modules that enforce them,
 and button names from the studio's own string tables."""
@@ -74,24 +74,26 @@ def test_help_is_served_in_every_language_with_hreflang_and_footer():
         assert escape(help_center.CONTENT[lang]["ui"]["title"]) in html
 
 
-def test_docs_is_english_only_and_has_no_script():
+def test_docs_in_every_language_and_has_no_script():
     c = _client()
-    for url in ("/docs", "/docs?lang=de"):
+    for url, lang in [("/docs", "en")] + [(f"/docs?lang={code}", code) for code in LANGS]:
         r = c.get(url)
-        assert r.status_code == 200 and r.headers["content-language"] == "en"
+        assert r.status_code == 200 and r.headers["content-language"] == lang
         html = r.text
-        assert '<html lang="en">' in html and "ps-foot" in html
+        assert f'<html lang="{lang}">' in html and "ps-foot" in html
         assert "<script" not in html.lower() and not _INLINE_HANDLER.search(html)
         assert "{{" not in html and "<!--D:" not in html
     assert c.get("/static/kb.css").status_code == 200
 
 
-def test_sitemap_lists_help_in_every_language():
+def test_sitemap_lists_help_and_docs_in_every_language():
     from adpilot.api import routes_seo
 
     xml = routes_seo.sitemap_xml("https://example.test")
     for lang in LANGS:
-        assert f"/help?lang={lang}" in xml
+        assert f"<loc>https://example.test/help?lang={lang}</loc>" in xml
+        assert f"<loc>https://example.test/docs?lang={lang}</loc>" in xml
+        assert f'hreflang="{lang}" href="https://example.test/docs?lang={lang}"' in xml
 
 
 # --------------------------------------------------------------------------- #
@@ -339,6 +341,9 @@ def test_every_quoted_label_exists_in_every_language():
     for c in help_center.CONTENT.values():
         for _, s in _strings(c):
             used.update(kb.labels_used(s))
+    for c in docs_page.CONTENT.values():
+        for _, s in _strings(c):
+            used.update(kb.labels_used(s))
     used.update(kb.labels_used(inspect.getsource(docs_page)))
     for lang in LANGS:
         assert used <= set(LABELS[lang]), (lang, used - set(LABELS[lang]))
@@ -413,9 +418,20 @@ def test_docs_code_sample_and_tables_are_keyboard_scrollable():
         assert 'tabindex="0"' in w and 'role="region"' in w
 
 
-def test_docs_language_switcher_leads_to_the_localized_guide():
-    """/docs exists only in English: its footer's RO/EL/FR/DE links go to /help in that
-    language instead of serving English under a hreflang hint that says otherwise."""
+def test_docs_language_switcher_links_the_docs_in_every_language():
+    """/docs exists in all five languages: its footer's links stay on /docs."""
+    html = _client().get("/docs?lang=fr").text
+    foot = html.split('class="ps-langs"', 1)[1].split("</nav>", 1)[0]
+    for code in LANGS:
+        assert f'href="/docs?lang={code}" hreflang="{code}" lang="{code}"' in foot
+    assert 'href="/help?lang=' not in foot
+
+
+def test_english_only_page_switcher_leads_to_the_localized_guide(monkeypatch):
+    """A page written only in English (here /docs patched back to English) sends its
+    RO/EL/FR/DE footer links to the localized counterpart (/help) instead of serving
+    English under a hreflang hint that says otherwise."""
+    monkeypatch.setitem(public_site.PAGES, "/docs", ("en",))
     html = _client().get("/docs").text
     foot = html.split('class="ps-langs"', 1)[1].split("</nav>", 1)[0]
     for code in ("ro", "el", "fr", "de"):

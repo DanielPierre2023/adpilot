@@ -695,6 +695,25 @@ def test_summary_meters_and_invoices(monkeypatch, tmp_path):
     assert fake.named("invoices.list")[0][1]["customer"] == "cus_test1"
 
 
+def test_summary_can_skip_invoices_for_the_dashboard(monkeypatch, tmp_path):
+    """The dashboard's plan card asks /billing/summary?invoices=false: same plan and
+    meters, no invoice list and no Stripe invoices call; the default still lists them."""
+    fake, _admin, cust, aid = _customer(monkeypatch, tmp_path)
+    _link(aid)
+    fake.invoices_data = [{"id": "in_a", "status": "paid", "total": 100, "currency": "eur", "created": 1}]
+    s = cust.get("/billing/summary?invoices=false")
+    assert s.status_code == 200
+    body = s.json()
+    assert body["invoices"] == [] and body["plan"] == "free"
+    assert body["meters"]["credits"]["remaining"] == 10 and body["meters"]["brands"] == {"used": 0, "limit": 1}
+    assert not fake.named("invoices.list")
+    assert [i["id"] for i in cust.get("/billing/summary").json()["invoices"]] == ["in_a"]
+    assert len(fake.named("invoices.list")) == 1
+    from fastapi.testclient import TestClient as _TC
+    from adpilot.api.app import app
+    assert _TC(app, base_url=BASE).get("/billing/summary?invoices=false").status_code == 401   # still signed-in only
+
+
 def test_mrr_comes_from_stripe_subscriptions(monkeypatch, tmp_path):
     _fake, admin, cust, aid = _customer(monkeypatch, tmp_path)
     _link(aid)

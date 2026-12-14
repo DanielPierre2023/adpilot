@@ -126,10 +126,12 @@ async def billing_webhook(request: Request, _u=Depends(optional_user)):
 
 
 @router.get("/billing/summary")
-def billing_summary(_r=Depends(require_role("viewer")), user: dict = Depends(current_user),
+def billing_summary(invoices: bool = True, _r=Depends(require_role("viewer")), user: dict = Depends(current_user),
                     aid: str = Depends(current_account_id)):
+    """``?invoices=false`` skips the invoice list (a Stripe call): the dashboard's plan
+    card needs only the plan, period and meters."""
     try:
-        return sb.summary(aid, include_invoices=_can(user, "billing.plan"))
+        return sb.summary(aid, include_invoices=invoices and _can(user, "billing.plan"))
     except sb.BillingError as e:
         raise _err(e) from None
 

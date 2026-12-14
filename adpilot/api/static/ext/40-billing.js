@@ -268,21 +268,21 @@
 
   // ---- styles (Machine design system tokens from the studio) --------------------
   var css = [
-    '.bl-wrap{max-width:1040px}',
+    '.bl-wrap{max-width:none}',
     '.bl-wrap .panel{max-width:none}',
     '.bl-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}',
     '.bl-k{font-family:var(--fm);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
     '.bl-big{font-family:var(--fd);font-size:26px;font-weight:700;letter-spacing:-.02em}',
-    '.bl-pill{font-family:var(--fm);font-size:11px;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}',
-    '.bl-pill.bad{background:#FDECEC;color:#B91C1C}',
-    '.bl-warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:#FDECEC;color:#7F1D1D;font-size:13px}',
+    '.bl-pill{font-family:var(--fm);font-size:11px;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent2)}',
+    '.bl-pill.bad{background:var(--bad-soft);color:var(--bad)}',
+    '.bl-warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bad-soft);color:var(--bad);font-size:13px}',
     '.bl-meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:14px;margin-top:10px}',
     '.bl-meter .bar{height:8px;border-radius:6px;background:var(--grid);overflow:hidden;margin:6px 0 4px}',
     '.bl-meter .bar i{display:block;height:100%;background:var(--accent)}',
     '.bl-meter .bar i.low{background:var(--bad)}',
     '.bl-meter .v{font-size:13px}',
     '.bl-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin-top:12px}',
-    '.bl-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px}',
+    '.bl-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--tile);display:flex;flex-direction:column;gap:8px}',
     '.bl-card.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}',
     '.bl-card h3{font-family:var(--fd);font-size:17px;letter-spacing:-.01em}',
     '.bl-card .price{font-family:var(--fd);font-size:28px;font-weight:700}',
@@ -290,22 +290,22 @@
     '.bl-card ul{list-style:none;padding:0;margin:0;font-size:13px;display:flex;flex-direction:column;gap:4px}',
     '.bl-card .btn{justify-content:center;margin-top:auto}',
     '.bl-note{font-size:12px;color:var(--muted);margin-top:8px}',
-    '.bl-withdraw{display:inline-block;padding:8px 14px;min-height:40px;border:2px solid var(--accent);border-radius:10px;font-family:"Space Mono",ui-monospace,monospace;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}',
+    '.bl-withdraw{display:inline-block;padding:8px 14px;min-height:40px;border:2px solid var(--accent);border-radius:10px;font-family:"Space Mono",ui-monospace,monospace;font-size:13px;font-weight:700;color:var(--accent2);text-decoration:none}',
     '.bl-withdraw:hover{background:var(--accent);color:#fff}',
     '.bl-biz{display:flex;gap:9px;align-items:center;margin:10px 0 2px;font-size:13px;cursor:pointer;min-height:40px}',
     '.bl-biz input{width:18px;height:18px;flex:none;accent-color:var(--accent)}',
     '.bl-card .price small.bl-tax{display:block;font-family:var(--fm,monospace);font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin-top:2px}',
     '.bl-addons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin-top:10px}',
-    '.bl-addon{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;background:#fff}',
+    '.bl-addon{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--tile)}',
     '.bl-addon b{font-size:14px}',
     '.bl-inv{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}',
     '.bl-inv td,.bl-inv th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}',
     '.bl-inv th{font-family:var(--fm);font-size:11px;font-weight:400;color:var(--muted);text-transform:uppercase}',
-    '.bl-inv a{color:var(--accent)}',
+    '.bl-inv a{color:var(--accent2)}',
     '.bl-up{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:130;box-sizing:border-box;',
     /* left:50% leaves a shrink-to-fit box only half the viewport: size it to its content */
     'width:max-content;max-width:min(560px,calc(100vw - 24px));',
-    'background:var(--side);color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 30px rgba(20,24,42,.25)}',
+    'background:var(--side);color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:var(--shadow-float)}',
     '.bl-up span{flex:1 1 200px;font-size:13.5px}',
     '.bl-up .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}',
     '@media (max-width:480px){.bl-card .price{font-size:24px}.bl-inv .opt{display:none}.bl-big{font-size:22px}}'
@@ -511,6 +511,19 @@
     return m;
   }
 
+  // A remaining-style meter: full bar = all left; turns red at 10% or less.
+  function meterLeft(label, left, total, extra) {
+    var m = h('div', 'bl-meter');
+    m.appendChild(h('div', 'bl-k', label));
+    var bar = h('div', 'bar'); var fill = h('i');
+    var pct = total > 0 ? Math.max(0, Math.min(100, Math.round(100 * left / total))) : 0;
+    fill.style.width = pct + '%';
+    if (pct <= 10) fill.className = 'low';
+    bar.appendChild(fill); m.appendChild(bar);
+    m.appendChild(h('div', 'v', t('usage.left', { left: num(left), total: num(total) }) + (extra ? ' · ' + extra : '')));
+    return m;
+  }
+
   function usagePanel(s) {
     var p = panel(t('bill.usage'));
     var g = h('div', 'bl-meters');
@@ -518,9 +531,11 @@
     var c = mt.credits || {};
     if (c.unlimited) g.appendChild(meter(t('bill.credits'), c.used, null));
     else {
-      var inc = c.includedRemaining || 0, al = Math.max(0, c.allowance || 0);
-      g.appendChild(meter(t('bill.credits'), Math.max(0, al - inc), al,
-        (c.purchasedRemaining ? num(c.purchasedRemaining) + ' ' + t('bill.purchased') + ' · ' : '') + num(c.remaining || 0) + ' ' + t('bill.left')));
+      // credits read as a fuel gauge, as on the dashboard and the top-bar ring: the bar
+      // shows what is LEFT of the allowance plus purchased credits ("10 of 10 left")
+      var al = Math.max(0, c.allowance || 0), bought = Math.max(0, c.purchasedRemaining || 0);
+      g.appendChild(meterLeft(t('bill.credits'), Math.max(0, c.remaining || 0), al + bought,
+        bought ? num(bought) + ' ' + t('bill.purchased') : ''));
     }
     var pb = mt.publishes || {};
     if (pb.unlimited) g.appendChild(meter(t('bill.publishes'), pb.used, null));
@@ -832,7 +847,7 @@
     }).catch(function () { cache = null; draw(el); });
   }
 
-  AP.registerView({ id: 'billing', label: 'bill.nav', icon: 'chart', order: 80, render: render });
+  AP.registerView({ id: 'billing', label: 'bill.nav', icon: 'card', order: 80, render: render });
 
   function openView() {
     var a = document.querySelector('.nav a[data-view="ext-billing"]');

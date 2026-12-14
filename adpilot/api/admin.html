@@ -239,6 +239,10 @@ function show(v){
   if(v==='bugs')loadBugs();
 }
 
+// Account roles: "member" and "editor" are the same rank (the role picker calls it editor);
+// a role nobody holds is missing from by_role, so count it as 0, never "undefined".
+function roleMix(by){ const n=k=>Math.max(0,Number((by||{})[k])||0);
+  return `${n('owner')} owner · ${n('editor')+n('member')} editor · ${n('viewer')} viewer`; }
 function kpi(k,v,s,cls){return `<div class="kpi ${cls||''}"><div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div><div class="s">${esc(s||'')}</div></div>`;}
 
 async function loadOverview(){
@@ -248,7 +252,7 @@ async function loadOverview(){
   document.getElementById('kpis').innerHTML=
     kpi('Monthly revenue',eur(r.mrr_eur),'MRR, net of VAT')
    +kpi('Active subscriptions',paid,(a.total||0)+' workspaces total')
-   +kpi('Users',u.total,`${u.by_role.owner} owner · ${u.by_role.editor} editor · ${u.by_role.viewer} viewer`)
+   +kpi('Users',u.total||0,roleMix(u.by_role))
    +kpi('Open bugs',b.open,(b.total||0)+' reported in total',b.open>0?'clay':'');
   renderRevBars('revBars',a);
   renderDonut(a.by_plan||{});

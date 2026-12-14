@@ -130,7 +130,16 @@ def test_an_invalid_lang_parameter_falls_back_and_is_never_reflected(client):
     assert _canonical(_parse(r.text)) == ORIGIN + "/legal"
 
 
-def test_english_only_pages_keep_html_lang_en_with_a_localized_footer(client):
+def test_docs_is_served_in_the_requested_language(client):
+    r = client.get("/docs?lang=de")
+    p = _parse(r.text)
+    assert p.html_lang == "de" and r.headers["content-language"] == "de"
+    assert set(_alternates(p)) == set(company.LOCALES) | {"x-default"}
+    assert _canonical(p) == ORIGIN + "/docs?lang=de"
+
+
+def test_english_only_pages_keep_html_lang_en_with_a_localized_footer(client, monkeypatch):
+    monkeypatch.setitem(public_site.PAGES, "/docs", ("en",))   # a page written only in English
     r = client.get("/docs?lang=de")
     p = _parse(r.text)
     assert p.html_lang == "en" and r.headers["content-language"] == "en"

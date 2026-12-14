@@ -1,48 +1,61 @@
-/* Cartoon style pack (static/ext/37-cartoon.js) — Machine design system. */
-.ct{max-width:1120px}
-.ct h1{font-family:var(--fd);font-size:24px;font-weight:800;letter-spacing:-.01em;margin-bottom:4px}
-.ct>.ct-sub{max-width:720px;margin-bottom:14px}
-.ct-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
-.ct-card h2{font-family:var(--fd);font-size:16px;font-weight:700;margin:12px 0 4px}
+/* Cartoon style pack (static/ext/37-cartoon.js) — AdPilot Glass, both themes.
+   The form cards are glass like every other panel; the reference upload, the generated still,
+   the recent runs and a mascot's pose sheet sit on SOLID, neutral work surfaces so creatives
+   are judged on a neutral ground. Theme tokens only (studio.html :root), never fixed colours. */
+.ct{max-width:none}
+.ct-drop,.ct-result,.ct-runs,.ct-sheet{--panel:var(--work);--tile:var(--work2);--field:var(--work2);--line:var(--work-line);--line2:var(--work-line2)}
+.ct h1{font-family:var(--fd);font-size:24px;font-weight:800;letter-spacing:-.02em;margin-bottom:4px}
+/* the subline sits straight on the scene: full ink for 4.5:1 over the glows */
+.ct>.ct-sub{color:var(--ink);font-size:13.5px;max-width:760px;margin-bottom:16px}
+.ct-card{background:var(--panel);border:1px solid var(--glass-b);border-radius:var(--r-card);padding:20px 22px;margin-bottom:18px;box-shadow:var(--shadow);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}
+.ct-card h2{font-family:var(--fd);font-size:16px;font-weight:700;margin:12px 0 6px;position:relative;padding-bottom:9px}
+.ct-card h2:first-child{margin-top:0}
+.ct-card h2::after{content:"";position:absolute;left:0;bottom:0;width:26px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--clay))}
 .ct-card>p.ct-sub{max-width:640px;margin-bottom:6px}
 .ct-sub{font-size:12.5px;color:var(--muted)}
-.ct-sub.bad{color:#B91C1C}
+.ct-sub.bad{color:var(--bad)}
 .ct-lbl{display:block;font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:12px 0 5px}
-.ct .inp{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13.5px;font-family:var(--fb);background:#fff;color:var(--ink)}
+/* inputs/selects use the shared .inp look (background-color only: a background shorthand here
+   would reset the select chevron to a repeating tile) */
+.ct .inp{font-size:13.5px}
 .ct textarea.inp{resize:vertical;min-height:56px}
-.ct-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.ct-tab{font-family:var(--fm);font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:#fff;color:var(--muted);cursor:pointer;min-height:36px}
-.ct-tab.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.ct-tab:focus-visible,.ct-chip:focus-visible,.ct-pose:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* the tabs sit on the scene: a glass segment, the active tab is the dark pill */
+.ct-tabs{display:inline-flex;gap:4px;flex-wrap:wrap;margin-bottom:14px;padding:4px;border-radius:23px;background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--shadow-btn);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}
+.ct-tab{font-family:var(--fm);font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;border:0;border-radius:999px;padding:8px 14px;background:transparent;color:var(--ink);cursor:pointer;min-height:36px}
+.ct-tab:hover{background:var(--inner2)}
+.ct-tab.on{background:var(--solid);color:var(--on-solid);box-shadow:var(--shadow-btn)}
+.ct-tab:focus-visible,.ct-chip:focus-visible,.ct-pose:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .ct-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px}
 .ct-grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
-.ct-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:168px;border:1.5px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--muted);background:repeating-linear-gradient(0deg,transparent 0 43px,var(--grid) 43px 44px),repeating-linear-gradient(90deg,transparent 0 43px,var(--grid) 43px 44px);cursor:pointer}
-.ct-drop:hover,.ct-drop:focus-within,.ct-drop.over{border-color:var(--accent);background-color:var(--accent-soft)}
-.ct-drop svg{width:34px;height:34px;color:var(--accent);flex:none}
+.ct-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:168px;border:1.5px dashed var(--line2);border-radius:var(--r-tile);padding:16px;text-align:center;color:var(--muted);background-color:var(--work);background-image:repeating-linear-gradient(0deg,transparent 0 43px,var(--grid) 43px 44px),repeating-linear-gradient(90deg,transparent 0 43px,var(--grid) 43px 44px);cursor:pointer}
+.ct-drop:hover,.ct-drop:focus-within,.ct-drop.over{border-color:var(--accent2);background-color:var(--work2)}
+.ct-drop svg{width:34px;height:34px;color:var(--accent2);flex:none}
 .ct-drop .ct-sub{max-width:320px;overflow-wrap:anywhere}
-.ct-drop img{max-width:100%;max-height:260px;border-radius:10px;display:block;margin:0 auto 8px;background:#fff}
+.ct-drop img{max-width:100%;max-height:260px;border-radius:10px;display:block;margin:0 auto 8px;background:var(--tile)}
 .ct-drop input{display:none}
+/* outlined chips (no tint on tint): the shared .chip look, the picked one in the accent */
 .ct-chips{display:flex;flex-wrap:wrap;gap:6px}
-.ct-chip{font-family:var(--fm);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:7px 11px;background:#fff;color:var(--muted);cursor:pointer;min-height:34px}
-.ct-chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.ct-chip{font-family:var(--fm);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;font-weight:700;border:1px solid var(--line2);border-radius:999px;padding:7px 11px;background:var(--field);color:var(--ink-soft);cursor:pointer;min-height:34px}
+.ct-chip:hover{border-color:var(--accent-line)}
+.ct-chip.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent2)}
 .ct-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .ct-note{font-size:12px;color:var(--muted);margin-top:8px}
-.ct-notice{font-size:13px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;background:#fff;margin-bottom:8px}
-.ct-issues{border:1px solid #F3C7C7;background:#FEECEC;color:#7F1D1D;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}
+.ct-notice{font-size:13px;border:1px solid var(--line);border-left:3px solid var(--accent2);border-radius:10px;padding:10px 12px;background:var(--tile);color:var(--ink);margin-bottom:8px}
+.ct-issues{border:1px solid var(--bad-line);background:var(--bad-soft);color:var(--ink);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}
+.ct-issues b{color:var(--bad)}
 .ct-issues ul{margin:6px 0 0 18px}
-.ct-bar{height:6px;border-radius:99px;background:#EEF1F6;overflow:hidden;margin:8px 0 4px}
+.ct-bar{height:6px;border-radius:99px;background:var(--wash);overflow:hidden;margin:8px 0 4px}
 .ct-bar i{display:block;height:100%;background:var(--accent);transition:width .4s}
-.ct-result{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:420px;margin-top:8px}
-.ct-result img{width:100%;max-height:480px;object-fit:contain;display:block;background:#0f172a}
+.ct-result{background:var(--work);border:1px solid var(--work-line);border-radius:var(--r-tile);overflow:hidden;max-width:420px;margin-top:8px;color:var(--ink)}
+.ct-result img{width:100%;max-height:480px;object-fit:contain;display:block;background:var(--stage)}
 .ct-result .m{padding:8px 10px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.ct-tag{font-family:var(--fm);font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:#EEF1F6;color:var(--muted);white-space:nowrap}
-.ct-tag.ok{background:var(--ok-soft);color:#047857}
-.ct-tag.bad{background:#FEECEC;color:#B91C1C}
-.ct .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
-.ct .btn.sm{padding:6px 10px;font-size:12.5px;min-height:32px}
+.ct-tag{font-family:var(--fm);font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:var(--wash);color:var(--muted);white-space:nowrap}
+.ct-tag.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.ct-tag.bad{background:var(--bad-soft);color:var(--bad)}
+.ct .btn.sm{padding:6px 12px;font-size:12.5px;min-height:32px}
 .ct-runs{display:grid;gap:10px}
 .ct-run{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
-.ct-run img,.ct-thumb{width:56px;height:70px;object-fit:cover;border-radius:8px;background:#0f172a;flex:none}
+.ct-run img,.ct-thumb{width:56px;height:70px;object-fit:cover;border-radius:8px;background:var(--work2);border:1px solid var(--work-line);flex:none}
 .ct-run-body{flex:1;min-width:200px}
 .ct-run-body b{display:block;font-size:13px;overflow-wrap:anywhere}
 .ct-run-body .ct-row{margin-top:6px}
@@ -50,10 +63,13 @@
 .ct-mascot-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .ct-name{margin-top:0;flex:1;min-width:220px;flex-wrap:nowrap}
 .ct-name .inp{max-width:260px}
-.ct-sheet{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.ct-pose{position:relative;border:2px solid var(--line);border-radius:10px;padding:0;background:#fff;cursor:pointer;width:96px;height:96px;overflow:hidden}
+.ct-sheet{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px;border-radius:var(--r-tile);background:var(--work);border:1px solid var(--work-line)}
+.ct-sheet:empty{display:none}
+.ct-pose{position:relative;border:2px solid var(--line);border-radius:10px;padding:0;background:var(--work2);cursor:pointer;width:96px;height:96px;overflow:hidden}
 .ct-pose img{width:100%;height:100%;object-fit:cover;display:block}
-.ct-pose.on{border-color:var(--accent)}
-.ct-pose .ct-tag{position:absolute;left:4px;bottom:4px}
+.ct-pose.on{border-color:var(--accent2)}
+/* the pose label sits on the picture: an opaque chip keeps it readable on any pose */
+.ct-pose .ct-tag{position:absolute;left:4px;right:4px;bottom:4px;white-space:normal;line-height:1.25;text-align:center;letter-spacing:.02em;overflow-wrap:break-word;border-radius:8px;background:var(--pop-solid);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.ct-pose .ct-tag.ok{color:var(--ok-ink)}
 @media (max-width:860px){.ct-grid{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:480px){.ct-card{padding:14px}.ct h1{font-size:20px}.ct-tab{padding:8px 10px;font-size:10px}.ct-result{max-width:100%}.ct-pose{width:72px;height:72px}.ct-name .inp{max-width:100%}}
+@media (max-width:480px){.ct-card{padding:16px 14px}.ct h1{font-size:20px}.ct-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;border-radius:18px}.ct-tab{padding:8px 6px;font-size:10px;line-height:1.25;border-radius:14px}.ct-result{max-width:100%}.ct-pose{width:72px;height:72px}.ct-pose .ct-tag{font-size:8.5px;letter-spacing:0;padding:2px 3px;left:3px;right:3px;bottom:3px}.ct-name{min-width:0}.ct-name .inp{max-width:100%}.ct-run-body{min-width:0}}

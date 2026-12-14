@@ -137,7 +137,7 @@ def _run(tmp_path, catalog, publishes=None, subscription=None, run=None):
 
 def test_billing_view_renders_plans_meters_and_safe_links(tmp_path, catalog):
     res = _run(tmp_path, catalog)
-    assert res["view"] == {"id": "billing", "label": "bill.nav", "icon": "chart"}
+    assert res["view"] == {"id": "billing", "label": "bill.nav", "icon": "card"}   # Glass: billing has its own card icon
     assert res["errors"] == []
     text = " | ".join(res["texts"])
     for s in ("Free", "Creator", "Business", "Agency", "Agency Pro", "Manage billing", "Verify your email",

@@ -223,10 +223,19 @@
     (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
     return n;
   }
+  // Pictures that carry customer-facing text exist once per language under
+  // /static/help/<lang>/<name>; every other picture (and English) is /static/help/<name>.
+  var PIC_LOCALIZED = { 'fb-1-settings.png': 1, 'fb-2-login.svg': 1, 'fb-3-choose.svg': 1, 'fb-4-connected.svg': 1, 'ig-link.svg': 1 };
+  var PIC_LANGS = { ro: 1, el: 1, fr: 1, de: 1 };
   function pic(name, alt) {
-    var src = AP.safeUrl('/static/help/' + name, 'img');
+    var l = 'en';
+    try { l = String((AP.i18n && AP.i18n.locale && AP.i18n.locale()) || 'en').slice(0, 2).toLowerCase(); } catch (e) { l = 'en'; }
+    var local = PIC_LANGS[l] === 1 && PIC_LOCALIZED[name] === 1;
+    var src = AP.safeUrl('/static/help/' + (local ? l + '/' : '') + name, 'img');
+    var base = AP.safeUrl('/static/help/' + name, 'img');
     if (!src) return null;
     var img = h('img', { alt: alt || '', loading: 'lazy', width: '800', height: '500' });
+    if (local && base) img.onerror = function () { img.onerror = null; img.src = base; };   // not localized yet
     img.src = src;
     return h('figure', { cls: 'hp-fig' }, [img]);
   }
@@ -249,12 +258,12 @@
 
   var css = h('style', { text:
     '.hp{max-width:900px}.hp h1{font-family:var(--fd);font-size:24px;font-weight:800;letter-spacing:-.01em;margin-bottom:4px}' +
-    '.hp-sub{font-size:13px;color:var(--muted);margin-bottom:16px}' +
-    '.hp-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}' +
+    '.hp-sub{font-size:13px;color:var(--ink);margin-bottom:16px}' +
+    '.hp-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}' +
     '.hp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}' +
     '.hp-card h2{font-family:var(--fd);font-size:17px;font-weight:700;margin:0}.hp-card h3{font-family:var(--fd);font-size:14.5px;font-weight:700;margin:14px 0 4px}' +
     '.hp-card p{font-size:13.5px;line-height:1.55;color:var(--ink);margin:4px 0}.hp-card p.hp-mute{color:var(--muted)}' +
-    '.hp-badge{font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:4px 9px}' +
+    '.hp-badge{font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--accent2);background:var(--accent-soft);border-radius:999px;padding:4px 9px}' +
     '.hp-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:0 12px;padding:12px 0;border-top:1px dashed var(--line)}' +
     '.hp-n{width:32px;height:32px;border-radius:9px;background:var(--side);color:#fff;font-family:var(--fm);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}' +
     '.hp-k{font-family:var(--fm);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-top:2px}' +

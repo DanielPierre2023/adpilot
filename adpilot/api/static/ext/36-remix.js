@@ -520,5 +520,5 @@
     recent(wrap);
   }
 
-  AP.registerView({ id: 'remix', label: 'rx.nav', icon: 'video', order: 27, render: render });
+  AP.registerView({ id: 'remix', label: 'rx.nav', icon: 'remix', order: 27, render: render });
 })(window.AdPilot);

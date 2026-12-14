@@ -2402,7 +2402,7 @@ def admin_overview(request: Request):
     from ..users import list_users
 
     users = list_users()
-    roles = {"owner": 0, "member": 0, "viewer": 0}
+    roles = {"owner": 0, "editor": 0, "member": 0, "viewer": 0}
     platform_admins = 0
     for u in users:
         if u.get("platformAdmin"):
@@ -2630,7 +2630,7 @@ def admin_page():
 
 @app.get("/docs", response_class=_HTMLResponse)
 def docs_page(request: Request):
-    """Technical documentation, English (adpilot/docs_page.py): plans, networks, roles,
+    """Technical documentation (adpilot/docs_page/, EN/RO/EL/FR/DE): plans, networks, roles,
     API routes and limits are rendered from the code; served through public_site."""
     from .. import docs_page as _docs
 

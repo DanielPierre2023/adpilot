@@ -38,7 +38,7 @@
       'ag.support': 'Support email', 'ag.domain': 'Custom review domain', 'ag.refresh': 'Refresh',
       'ag.dns': 'Add these DNS records at your DNS provider:',
       'ag.domainPending': 'Not live yet: review links open on this domain once it is verified.',
-      'ag.apiKeys': 'API keys & MCP', 'ag.keyName': 'Key name', 'ag.scopes': 'Scopes', 'ag.create': 'Create key',
+      'ag.apiKeys': 'API keys & MCP', 'ag.scope.read': 'Read', 'ag.scope.generate': 'Generate', 'ag.scope.publish': 'Publish', 'ag.scope.approvals': 'Approvals', 'ag.revoked': 'revoked', 'ag.keyName': 'Key name', 'ag.scopes': 'Scopes', 'ag.create': 'Create key',
       'ag.keyOnce': 'Copy this key now — it is shown only once:', 'ag.revoke': 'Revoke', 'ag.lastUsed': 'Last used',
       'ag.mcpHelp': 'MCP endpoint (Streamable HTTP), header Authorization: Bearer <key>:'
     },
@@ -71,7 +71,7 @@
       'ag.support': 'Email suport', 'ag.domain': 'Domeniu propriu de revizuire', 'ag.refresh': 'Reîmprospătează',
       'ag.dns': 'Adaugă aceste înregistrări DNS la furnizorul tău:',
       'ag.domainPending': 'Încă inactiv: linkurile de revizuire se deschid pe acest domeniu după verificare.',
-      'ag.apiKeys': 'Chei API și MCP', 'ag.keyName': 'Numele cheii', 'ag.scopes': 'Permisiuni', 'ag.create': 'Creează cheia',
+      'ag.apiKeys': 'Chei API și MCP', 'ag.scope.read': 'Citire', 'ag.scope.generate': 'Generare', 'ag.scope.publish': 'Publicare', 'ag.scope.approvals': 'Aprobări', 'ag.revoked': 'revocată', 'ag.keyName': 'Numele cheii', 'ag.scopes': 'Permisiuni', 'ag.create': 'Creează cheia',
       'ag.keyOnce': 'Copiază cheia acum — apare o singură dată:', 'ag.revoke': 'Revocă', 'ag.lastUsed': 'Ultima folosire',
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), antet Authorization: Bearer <cheie>:'
     },
@@ -104,7 +104,7 @@
       'ag.support': 'Email υποστήριξης', 'ag.domain': 'Δικός σας τομέας αξιολόγησης', 'ag.refresh': 'Ανανέωση',
       'ag.dns': 'Προσθέστε αυτές τις εγγραφές DNS στον πάροχό σας:',
       'ag.domainPending': 'Δεν είναι ακόμη ενεργό: οι σύνδεσμοι αξιολόγησης ανοίγουν σε αυτόν τον τομέα μετά την επαλήθευση.',
-      'ag.apiKeys': 'Κλειδιά API & MCP', 'ag.keyName': 'Όνομα κλειδιού', 'ag.scopes': 'Δικαιώματα', 'ag.create': 'Δημιουργία κλειδιού',
+      'ag.apiKeys': 'Κλειδιά API & MCP', 'ag.scope.read': 'Ανάγνωση', 'ag.scope.generate': 'Δημιουργία', 'ag.scope.publish': 'Δημοσίευση', 'ag.scope.approvals': 'Εγκρίσεις', 'ag.revoked': 'ανακλήθηκε', 'ag.keyName': 'Όνομα κλειδιού', 'ag.scopes': 'Δικαιώματα', 'ag.create': 'Δημιουργία κλειδιού',
       'ag.keyOnce': 'Αντιγράψτε το κλειδί τώρα — εμφανίζεται μόνο μία φορά:', 'ag.revoke': 'Ανάκληση', 'ag.lastUsed': 'Τελευταία χρήση',
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), κεφαλίδα Authorization: Bearer <κλειδί>:'
     },
@@ -137,7 +137,7 @@
       'ag.support': 'Email de support', 'ag.domain': 'Domaine de relecture personnalisé', 'ag.refresh': 'Actualiser',
       'ag.dns': 'Ajoutez ces enregistrements DNS chez votre fournisseur :',
       'ag.domainPending': 'Pas encore actif : les liens de relecture s’ouvrent sur ce domaine une fois vérifié.',
-      'ag.apiKeys': 'Clés API et MCP', 'ag.keyName': 'Nom de la clé', 'ag.scopes': 'Portées', 'ag.create': 'Créer la clé',
+      'ag.apiKeys': 'Clés API et MCP', 'ag.scope.read': 'Lecture', 'ag.scope.generate': 'Génération', 'ag.scope.publish': 'Publication', 'ag.scope.approvals': 'Validations', 'ag.revoked': 'révoquée', 'ag.keyName': 'Nom de la clé', 'ag.scopes': 'Portées', 'ag.create': 'Créer la clé',
       'ag.keyOnce': 'Copiez cette clé maintenant — elle n’est affichée qu’une fois :', 'ag.revoke': 'Révoquer', 'ag.lastUsed': 'Dernière utilisation',
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), en-tête Authorization: Bearer <clé> :'
     },
@@ -170,7 +170,7 @@
       'ag.support': 'Support-E-Mail', 'ag.domain': 'Eigene Review-Domain', 'ag.refresh': 'Aktualisieren',
       'ag.dns': 'Fügen Sie diese DNS-Einträge bei Ihrem Anbieter hinzu:',
       'ag.domainPending': 'Noch nicht aktiv: Review-Links öffnen sich auf dieser Domain, sobald sie verifiziert ist.',
-      'ag.apiKeys': 'API-Schlüssel & MCP', 'ag.keyName': 'Schlüsselname', 'ag.scopes': 'Berechtigungen', 'ag.create': 'Schlüssel erstellen',
+      'ag.apiKeys': 'API-Schlüssel & MCP', 'ag.scope.read': 'Lesen', 'ag.scope.generate': 'Generieren', 'ag.scope.publish': 'Veröffentlichen', 'ag.scope.approvals': 'Freigaben', 'ag.revoked': 'widerrufen', 'ag.keyName': 'Schlüsselname', 'ag.scopes': 'Berechtigungen', 'ag.create': 'Schlüssel erstellen',
       'ag.keyOnce': 'Kopieren Sie den Schlüssel jetzt — er wird nur einmal angezeigt:', 'ag.revoke': 'Widerrufen', 'ag.lastUsed': 'Zuletzt genutzt',
       'ag.mcpHelp': 'MCP-Endpunkt (Streamable HTTP), Header Authorization: Bearer <Schlüssel>:'
     }
@@ -219,15 +219,29 @@
   }
 
   var css = '.ag-scroll{overflow-x:auto;max-width:100%;position:relative}.ag-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}' +
-    '.ag-row .ag-fld{flex:1 1 160px;min-width:0}.ag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;margin:12px 0}' +
+    '.ag-row .ag-fld{flex:1 1 160px;min-width:0}.ag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px;margin:12px 0;align-items:end}' +
     '.ag-wide .inp,.ag-wide select,.ag-panel .inp,.ag-panel select{max-width:100%;min-width:0;box-sizing:border-box}.ag-row>*{max-width:100%;min-width:0}' +
     '.ag-badge{display:inline-block;font-family:var(--fm);font-size:10px;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin:2px 4px 2px 0;color:var(--muted)}' +
-    '.ag-badge.ok{color:var(--ok);border-color:var(--ok)}.ag-badge.bad{color:var(--bad);border-color:var(--bad)}.ag-badge.acc{color:var(--accent);border-color:var(--accent)}' +
-    '.ag-chart{width:100%;height:auto;display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px}' +
-    '.ag-key{font-family:var(--fm);font-size:12px;word-break:break-all;background:var(--accent-soft);padding:10px;border-radius:8px;margin:8px 0}' +
+    '.ag-badge.ok{color:var(--ok-ink);border-color:var(--ok);background:var(--ok-soft)}.ag-badge.bad{color:var(--bad);border-color:var(--bad-line);background:transparent}.ag-badge.acc{color:var(--accent2);border-color:var(--accent-line);background:var(--accent-soft)}.ag-badge:empty{display:none}' +
+    '.ag-row:has(>strong){align-items:center;min-height:44px;margin:4px 0}.ag-row>strong{min-width:110px}' +
+    '.ag-panel input[type=checkbox],.ag-wide input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;vertical-align:-3px}' +
+    '.ag-panel input[type=color].inp{padding:5px 6px;cursor:pointer}' +
+    '.ag-chart{width:100%;max-width:760px;height:auto;display:block;background:var(--tile);border:1px solid var(--line);border-radius:var(--r-tile);margin:6px 0 4px}' +
+    '.ag-panel .stats{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}' +
+    '.ag-panel>h2~h2{margin-top:22px}.ag-panel>.stat-k{margin-top:16px}' +
+    '.ag-list>div>strong{margin-right:8px}' +
+    /* colour pickers (white-label settings): a full rounded swatch instead of a thin strip */
+    '.ag-panel input[type=color].inp,[id^=ext-set-ag-] input[type=color].inp{height:40px;min-height:40px;padding:4px 5px;cursor:pointer}' +
+    '.ag-panel input[type=color]::-webkit-color-swatch-wrapper,[id^=ext-set-ag-] input[type=color]::-webkit-color-swatch-wrapper{padding:0}' +
+    '.ag-panel input[type=color]::-webkit-color-swatch,[id^=ext-set-ag-] input[type=color]::-webkit-color-swatch{border:0;border-radius:8px}' +
+    '.ag-panel input[type=color]::-moz-color-swatch,[id^=ext-set-ag-] input[type=color]::-moz-color-swatch{border:0;border-radius:8px}' +
+    '.ag-chart .ag-c-grid{stroke:var(--line)}.ag-chart .ag-c-s{stroke:var(--accent2)}.ag-chart .ag-c-c{stroke:var(--clay)}' +
+    '.ag-chart .ag-c-ax{fill:var(--muted)}.ag-chart .ag-c-ls{fill:var(--accent2)}.ag-chart .ag-c-lc{fill:var(--warn-ink)}' +
+    '.ag-key{font-family:var(--fm);font-size:12px;word-break:break-all;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--ink);padding:10px 12px;border-radius:12px;margin:8px 0}' +
     '.ag-panel{max-width:960px}.ag-list>div{border-top:1px solid var(--line);padding:10px 0}.ag-list>div:first-child{border-top:0}' +
-    '.ag-mono{font-family:var(--fm);font-size:11px;color:var(--muted)}.ag-wide{padding:24px;max-width:1000px}' +
-    '@media (max-width:480px){.ag-panel{padding:16px 14px}.ag-row .ag-fld{flex-basis:100%}.ag-wide{padding:14px}}';
+    '.ag-mono{font-family:var(--fm);font-size:11px;color:var(--muted)}.ag-wide>*{max-width:none}' +
+    '@media (max-width:480px){.ag-panel{padding:16px 14px}.ag-row .ag-fld{flex-basis:100%}' +
+    '.ag-chart text{font-size:20px}}';   /* the SVG scales down on phones: larger user units keep labels ~10px */
   document.head.appendChild(h('style', { text: css }));
 
   // ---- shared data -----------------------------------------------------------------
@@ -367,18 +381,18 @@
     var maxS = Math.max.apply(null, pts.map(function (p) { return p.spend; }).concat([1]));
     var maxC = Math.max.apply(null, pts.map(function (p) { return p.clicks; }).concat([1]));
     var n = Math.max(pts.length - 1, 1);
-    for (var g = 0; g <= 4; g++) { var y = P + (H - 2 * P) * g / 4; el('line', { x1: P, x2: W - P, y1: y, y2: y, stroke: '#EAEDF3', 'stroke-width': 1 }); }
-    function line(key, max, color, dash) {
+    for (var g = 0; g <= 4; g++) { var y = P + (H - 2 * P) * g / 4; el('line', { x1: P, x2: W - P, y1: y, y2: y, stroke: 'rgba(127,140,160,.28)', 'stroke-width': 1, 'class': 'ag-c-grid' }); }
+    function line(key, max, color, dash, cls) {
       var d = pts.map(function (p, i) { var x = P + (W - 2 * P) * i / n, y = H - P - (H - 2 * P) * (p[key] / max); return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }).join(' ');
-      el('path', { d: d, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-dasharray': dash || 'none', 'stroke-linejoin': 'round' });
+      el('path', { d: d, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-dasharray': dash || 'none', 'stroke-linejoin': 'round', 'class': cls });
     }
-    line('spend', maxS, '#0E7D9C'); line('clicks', maxC, '#C2905A', '6 4');
+    line('spend', maxS, '#0E7D9C', null, 'ag-c-s'); line('clicks', maxC, '#C2905A', '6 4', 'ag-c-c');
     [[pts[0], 'start'], [pts[pts.length - 1], 'end']].forEach(function (q, i) {
-      var tx = el('text', { x: i ? W - P : P, y: H - 10, 'font-size': 11, fill: '#5C6473', 'text-anchor': q[1], 'font-family': 'Space Mono, monospace' });
+      var tx = el('text', { x: i ? W - P : P, y: H - 10, 'font-size': 11, fill: '#5C6473', 'text-anchor': q[1], 'font-family': 'Space Mono, monospace', 'class': 'ag-c-ax' });
       tx.textContent = q[0].date.slice(5);
     });
-    var l1 = el('text', { x: P, y: 18, 'font-size': 11, fill: '#0E7D9C', 'font-family': 'Space Mono, monospace' }); l1.textContent = t('ag.spend') + ' (' + cur + ') max ' + num(maxS, 2);
-    var l2 = el('text', { x: W - P, y: 18, 'font-size': 11, fill: '#A0703A', 'text-anchor': 'end', 'font-family': 'Space Mono, monospace' }); l2.textContent = t('ag.clicks') + ' max ' + num(maxC);
+    var l1 = el('text', { x: P, y: 18, 'font-size': 11, fill: '#0E7D9C', 'font-family': 'Space Mono, monospace', 'class': 'ag-c-ls' }); l1.textContent = t('ag.spend') + ' (' + cur + ') max ' + num(maxS, 2);
+    var l2 = el('text', { x: W - P, y: 18, 'font-size': 11, fill: '#A0703A', 'text-anchor': 'end', 'font-family': 'Space Mono, monospace', 'class': 'ag-c-lc' }); l2.textContent = t('ag.clicks') + ' max ' + num(maxC);
     return svg;
   }
 
@@ -542,9 +556,11 @@
     AP.api('/account/api-keys', { quiet: true }).then(function (d) {
       var scopes = (d && d.scopes) || [];
       var name = inp({ maxlength: 80, placeholder: t('ag.keyName') });
-      var boxes = scopes.map(function (s) { return [s, h('input', { type: 'checkbox', checked: s === 'read' })]; });
+      // the raw scope stays the value sent to the API; the label is translated
+      var scopeLabel = function (s) { var k = 'ag.scope.' + s, v = t(k); return v && v !== k ? v : s; };
+      var boxes = scopes.map(function (s) { return [s, h('input', { type: 'checkbox', checked: s === 'read', value: s })]; });
       var shown = h('div', {});
-      el.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.keyName', name)].concat(boxes.map(function (b) { return h('label', { cls: 'ag-mono' }, [b[1], ' ' + b[0]]); }))
+      el.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.keyName', name)].concat(boxes.map(function (b) { return h('label', { cls: 'ag-mono' }, [b[1], ' ' + scopeLabel(b[0])]); }))
         .concat([btn('ag.create', function () {
           var sc = boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; });
           AP.api('/account/api-keys', { method: 'POST', body: { name: name.value, scopes: sc } }).then(function (k) {
@@ -555,8 +571,8 @@
         }, true)])));
       el.appendChild(shown);
       el.appendChild(table([t('ag.keyName'), t('ag.scopes'), t('ag.lastUsed'), ''], ((d && d.keys) || []).map(function (k) {
-        return [k.name + ' (' + k.prefix + '…)', (k.scopes || []).join(', '), when(k.lastUsedAt),
-          k.revoked ? h('span', { cls: 'ag-badge bad', text: 'revoked' }) : btn('ag.revoke', function () {
+        return [k.name + ' (' + k.prefix + '…)', (k.scopes || []).map(scopeLabel).join(', '), when(k.lastUsedAt),
+          k.revoked ? h('span', { cls: 'ag-badge bad', text: t('ag.revoked') }) : btn('ag.revoke', function () {
             AP.api('/account/api-keys/' + encodeURIComponent(k.id), { method: 'DELETE' }).then(function () { _rerender(el); });
           })];
       })));

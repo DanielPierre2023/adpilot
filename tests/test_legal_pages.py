@@ -204,23 +204,102 @@ def test_no_unlisted_ai_provider_hosts_in_the_code():
             assert host in listed or "runwayml" in host and "runwayml.com" in listed, host
 
 
+_STORAGE_CALL = re.compile(r"\b(local|session)Storage\s*\.\s*(?:getItem|setItem|removeItem)\s*\(")
+_IDENT = r"[A-Za-z_$][\w$]*"
+
+
+def _first_arg(s: str, i: int) -> str:
+    """The source text of the call's first argument, starting just after its "("."""
+    depth, q, j = 0, "", i
+    while j < len(s):
+        ch = s[j]
+        if q:
+            if ch == "\\":
+                j += 1
+            elif ch == q:
+                q = ""
+        elif ch in "'\"`":
+            q = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif ch == "," and depth == 0:
+            break
+        j += 1
+    return s[i:j].strip()
+
+
+def _storage_key(arg: str, consts: dict, where: str) -> str:
+    """Resolve a storage key argument to the name the legal pages must list. Accepted forms:
+    a string literal, a string constant, or ``CONST + ':' + <suffix>`` (one entry per user).
+    Anything else (a function call, a lookup, a template) cannot be checked, so it fails."""
+    m = re.fullmatch(r"'([^'\\]+)'|\"([^\"\\]+)\"", arg)
+    if m:
+        return m.group(1) or m.group(2)
+    if re.fullmatch(_IDENT, arg):
+        assert arg in consts, f"{where}: storage key {arg} is not a string constant"
+        return consts[arg]
+    m = re.fullmatch(rf"({_IDENT})\s*\+\s*(['\"]):\2\s*\+\s*.+", arg, re.S)
+    if m:
+        assert m.group(1) in consts, f"{where}: storage key prefix {m.group(1)} is not a string constant"
+        return consts[m.group(1)]
+    raise AssertionError(f"{where}: storage key {arg!r} is computed; use a literal, a constant "
+                         "or CONST+':'+id so the privacy / cookie pages can list it")
+
+
+def _front_end_files():
+    for p in (ROOT / "adpilot").rglob("*"):
+        if p.is_file() and p.suffix in (".js", ".html", ".py") and "legal_pages" not in p.parts \
+                and "__pycache__" not in p.parts:
+            yield p, p.read_text(encoding="utf-8", errors="ignore")
+
+
 def test_storage_keys_match_the_front_end():
     found = {"local": set(), "session": set()}
-    for p in (ROOT / "adpilot" / "api").rglob("*"):
-        if p.suffix not in (".js", ".html") or not p.is_file():
-            continue
-        s = p.read_text(encoding="utf-8", errors="ignore")
-        for kind, key in re.findall(r"(local|session)Storage\.(?:getItem|setItem|removeItem)\(\s*['\"]([^'\"]+)['\"]", s):
-            found[kind].add(key)
+    for p, s in _front_end_files():
         # keys passed through a string constant, e.g. var KEY = "x"; localStorage.getItem(KEY)
-        consts = dict(re.findall(r"\b(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=\s*['\"]([^'\"]+)['\"]", s))
-        for kind, name in re.findall(r"(local|session)Storage\.(?:getItem|setItem|removeItem)\(\s*([A-Za-z_$][\w$]*)\s*[,)]", s):
-            assert name in consts, f"{p.name}: storage key {name} is not a string constant"
-            found[kind].add(consts[name])
+        consts = dict(re.findall(rf"\b(?:var|let|const)\s+({_IDENT})\s*=\s*['\"]([^'\"]+)['\"]\s*[;,\n]", s))
+        for m in _STORAGE_CALL.finditer(s):
+            line = s.count("\n", 0, m.start()) + 1
+            found[m.group(1)].add(_storage_key(_first_arg(s, m.end()), consts, f"{p.name}:{line}"))
+        # no other way in: no aliasing, indexing, key()/clear() enumeration
+        bad = re.findall(r"(?:local|session)Storage\s*(?:\[|\.\s*(?:key|clear)\s*\(|\.\s*length\b)"
+                         r"|=\s*(?:window\.)?(?:local|session)Storage\s*[;,)\n]"
+                         r"|Object\.(?:keys|entries)\(\s*(?:window\.)?(?:local|session)Storage", s)
+        assert not bad, f"{p.name}: storage accessed in a way this test cannot check: {bad}"
     assert found["local"] == set(legal_pages.LOCAL_KEYS)
     assert found["session"] == set(legal_pages.SESSION_KEYS)
     listed = {n for n, *_ in legal_pages.storage()}
     assert set(legal_pages.LOCAL_KEYS) | set(legal_pages.SESSION_KEYS) <= listed
+
+
+@pytest.mark.parametrize("arg", ["dashStore(kind)", "KEYS[kind]", "`adpilot.${k}`", "'adpilot.'+kind",
+                                 "PFX+':'+u", "UNKNOWN"])
+def test_storage_key_checker_rejects_what_it_cannot_resolve(arg):
+    with pytest.raises(AssertionError):
+        _storage_key(arg, {"KNOWN": "adpilot.x"}, "x.js:1")
+
+
+def test_storage_key_checker_accepts_the_documented_forms():
+    consts = {"K": "adpilot.dash.stars"}
+    assert _storage_key("'adpilot_brand'", consts, "x") == "adpilot_brand"
+    assert _storage_key('"adpilot.theme"', consts, "x") == "adpilot.theme"
+    assert _storage_key("K", consts, "x") == "adpilot.dash.stars"
+    assert _storage_key("K+':'+u", consts, "x") == "adpilot.dash.stars"
+    src = "localStorage.getItem(dashStore(kind))"
+    assert _first_arg(src, _STORAGE_CALL.search(src).end()) == "dashStore(kind)"
+    src = "localStorage.setItem(K+':'+u, JSON.stringify(v))"
+    assert _first_arg(src, _STORAGE_CALL.search(src).end()) == "K+':'+u"
+
+
+def test_dashboard_storage_key_never_uses_the_email():
+    s = (ROOT / "adpilot" / "api" / "studio.html").read_text(encoding="utf-8")
+    body = s[s.index("function dashUid()"):s.index("function dashToggleSet(")]
+    assert "email" not in body
+    assert "DASH_STARS_KEY+':'+u" in body and "DASH_PINS_KEY+':'+u" in body
 
 
 def test_cookie_names_and_lifetimes_come_from_the_code():

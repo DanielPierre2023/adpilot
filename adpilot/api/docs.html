@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{=lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,13 +12,14 @@
 <body class="ps-page kb kb-docs">
 <a class="ps-skip" href="#main">{{skip}}</a>
 <header class="kb-top">
-  <a class="kb-brand" href="/">AdPilot</a>
+  <a class="kb-brand" href="/?lang={{=lang}}">AdPilot</a>
   <nav class="kb-nav" aria-label="AdPilot">
-    <a href="/">{{nav_home}}</a>
-    <a href="/help">{{nav_help}}</a>
-    <a href="/#pricing">{{nav_pricing}}</a>
+    <a href="/?lang={{=lang}}">{{nav_home}}</a>
+    <a href="/help?lang={{=lang}}">{{nav_help}}</a>
+    <a href="/?lang={{=lang}}#pricing">{{nav_pricing}}</a>
     <a class="kb-cta" href="/app">{{nav_studio}}</a>
   </nav>
+  <nav class="kb-langs" aria-label="{{lang_label}}"><!--D:langs--></nav>
 </header>
 <div class="kb-hero">
   <p class="kb-kicker">{{kick}}</p>
