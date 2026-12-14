@@ -37,7 +37,10 @@ def test_defaults_infer_objective_language_and_fall_back_to_meta(two):
     assert d["objective"] == "sales" and d["objective_source"] == "site"
     assert d["language"] == "ro"
     assert d["platforms"] == ["meta"] and d["connected"] == []
-    assert d["credits_left"] == 10 and d["n_variants"] == 3 and d["estimated_credits"] == 3
+    # Free starts with 10 credits and a standard picture costs 3, so the run is sized at
+    # the 3 pictures the balance covers (not 3 per credit) and priced in credits
+    assert d["credits_left"] == 10 and d["image_credits"] == 3
+    assert d["n_variants"] == 3 and d["estimated_credits"] == 9
     assert d["video"] is False                      # Free has no video
     assert globex.get("/studio/defaults", params={"brand": "acme-shop"}).status_code == 404
 

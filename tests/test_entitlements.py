@@ -330,8 +330,6 @@ def test_generate_out_of_credits_uses_free_graphics(monkeypatch, tmp_path):
     assert notes.count("out of credits — branded graphic used") == 2
 
 
-@pytest.mark.xfail(strict=True, reason="app.py /generate sizes the leftover run from available() credits as if "
-                                       "one image cost one credit; it must use entitlements.affordable()")
 def test_generate_partial_budget_counts_images_not_credits(monkeypatch, tmp_path):
     accounts, e, _, cust, aid = _customer(monkeypatch, tmp_path)
     e.commit(e.reserve(aid, "image", 2))                         # 4 credits left: room for one 3-credit image

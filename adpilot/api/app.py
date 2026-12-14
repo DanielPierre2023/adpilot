@@ -1304,7 +1304,8 @@ def generate(req: GenerateRequest, request: Request):
                                            meta={"route": "generate", "brand": b.slug})
                     except _ent.QuotaExceeded:
                         quota_limited = True
-                        left = _ent.available(acct["id"], byo=byo) or 0
+                        # the leftover run is sized in pictures the balance still covers, not in credits
+                        left = _ent.affordable(acct["id"], "image", byo=byo) or 0
                         ai_budget = min(ai_budget, left)
                         res = None
                         if ai_budget > 0:

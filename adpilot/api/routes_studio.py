@@ -120,17 +120,20 @@ def studio_defaults(brand: str, _r=Depends(require_role("viewer")), aid=Depends(
         byo = ent.uses_byo(acct, accounts.provider_for(acct, "image"))
     except Exception:
         byo = False
+    per_image = ent.credits_for("image", 1)
     try:
         left = ent.available(aid)
         # pictures on the account's own key draw from the plan's BYO allowance instead
         pool = ent.available(aid, byo=True) if byo else left
+        # the run is sized in pictures the balance still covers, not in credits
+        pictures = ent.affordable(aid, "image", byo=byo)
     except Exception:
-        left = pool = None
+        left = pool = pictures = None
     per_platform = 3
-    if pool is not None and pool >= 0:
+    if pictures is not None and pictures >= 0:
         # never plan more AI photos than the balance covers; at 0 the run still makes
         # copy plus free branded graphics
-        per_platform = max(1, min(3, pool // max(1, len(platforms)))) if pool else 3
+        per_platform = max(1, min(3, pictures // max(1, len(platforms)))) if pictures else 3
     try:
         p = ent.plan(ent.plan_of(aid))
         video = bool(p.get("video"))
@@ -139,8 +142,8 @@ def studio_defaults(brand: str, _r=Depends(require_role("viewer")), aid=Depends(
     return {
         "brand": b.slug, "objective": objective, "objective_source": why,
         "platforms": platforms, "connected": connected, "language": lang,
-        "n_variants": per_platform, "credits_left": left,
-        "estimated_credits": 0 if byo or left == 0 else per_platform * len(platforms),
+        "n_variants": per_platform, "credits_left": left, "image_credits": per_image,
+        "estimated_credits": 0 if byo or left == 0 else per_platform * len(platforms) * per_image,
         "byo": byo, "byo_left": pool if byo else None,
         "video": video,
     }
