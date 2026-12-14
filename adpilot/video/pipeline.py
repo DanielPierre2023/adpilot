@@ -38,6 +38,7 @@ import json
 import logging
 import math
 import os
+import re
 import secrets as _rand
 import shutil
 import tempfile
@@ -55,6 +56,19 @@ POLL_S = 10.0
 MAX_PROVIDER_TRIES = 3
 MAX_POLL_ERRORS = 30                 # consecutive failed polls before a provider is given up
 BLOCK = 15
+
+# What a failed render tells the person: a stable code the studio can translate and a
+# plain sentence. The Python exception behind an unexpected failure stays in the server
+# log; it never reaches the render record, the video list or the API.
+ERR_RENDER_FAILED = "render_failed"
+ERR_RENDER_TIMEOUT = "render_timeout"
+ERROR_MESSAGES = {
+    ERR_RENDER_FAILED: "The video could not be rendered. The reserved credits were returned; please try again.",
+    ERR_RENDER_TIMEOUT: ("The video engine took too long to answer. The reserved credits were returned; "
+                         "please try again."),
+}
+# "TypeError: ...", "adpilot.x.FooError: ..." — the shape of a raw exception string
+_RAW_EXC = re.compile(r"^\s*(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*(?:Error|Exception|Exit|Interrupt|Warning))\s*:")
 
 
 def _store():
@@ -145,7 +159,7 @@ def start_render(doc: dict, account_id: Optional[str], *, initial: bool = False,
     except Exception:
         ent.release(res, note="video render could not be queued")
         raise
-    _put_meta(aid, doc, status="rendering", jobId=job["id"], renderId=rid)
+    _put_meta(aid, doc, status="rendering", jobId=job["id"], renderId=rid, error=None, errorCode=None)
     return {"job_id": job["id"], "render_id": rid, "credits_reserved": res.credits,
             "byo": source == "byo", "shots_to_generate": len(shots), "quality": quality}
 
@@ -196,7 +210,7 @@ def reconcile(render_id: str, account_id: Optional[str]) -> Optional[dict]:
     meta = get_meta(rec["docId"], aid) or {}
     job = jobs.get(meta.get("jobId") or "", aid) if meta.get("renderId") == render_id else None
     if job and job.get("status") == "failed":
-        return _fail(rec, aid, job.get("error") or "the render failed")
+        return _fail(rec, aid, job.get("error") or ERROR_MESSAGES[ERR_RENDER_FAILED])
     return rec
 
 
@@ -220,7 +234,45 @@ def _claim_settlement(rec: dict, aid: str) -> Optional[bool]:
         return None
 
 
-def _fail(rec: dict, aid: str, error: str) -> dict:
+def error_code(raw) -> Optional[str]:
+    """The message code of a stored failure text (None: an authored sentence)."""
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    m = _RAW_EXC.match(s)
+    if m and m.group(1) == "PermanentError":       # the job runner's wrapper of an authored message
+        return error_code(s[m.end():])
+    if m:
+        return ERR_RENDER_FAILED
+    if s in ERROR_MESSAGES.values():
+        return next(k for k, v in ERROR_MESSAGES.items() if v == s)
+    if s in (jobs.FAILED_MESSAGE, jobs.RETRY_MESSAGE):   # the job runner's plain failure text
+        return ERR_RENDER_FAILED
+    if "waited too long" in s:
+        return ERR_RENDER_TIMEOUT
+    return None
+
+
+def public_error(raw) -> Optional[str]:
+    """The failure text an API client may see. A raw Python exception (``TypeError:
+    list indices ...``), also one stored by an older release, becomes the plain
+    sentence of its code; an authored message (``the house spend ceiling is reached``)
+    is kept, without the job runner's ``PermanentError:`` prefix."""
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    m = _RAW_EXC.match(s)
+    if m and m.group(1) == "PermanentError":
+        return public_error(s[m.end():]) or ERROR_MESSAGES[ERR_RENDER_FAILED]
+    code = error_code(s)
+    if code:
+        return ERROR_MESSAGES[code]
+    return s[:300]
+
+
+def _fail(rec: dict, aid: str, error: str, code: Optional[str] = None) -> dict:
+    """Mark the render failed and release its reservation (once). ``error`` is stored
+    as :func:`public_error` shows it, with its message ``code``."""
     from .. import entitlements as ent
 
     claim = _claim_settlement(rec, aid)
@@ -232,9 +284,20 @@ def _fail(rec: dict, aid: str, error: str) -> dict:
             ent.release(res, note="video render failed")
     except Exception as e:
         _log.error("releasing the reservation of render %s failed: %s", rec.get("id"), e)
-    rec = _save({**rec, "status": "failed", "error": str(error)[:300]}, aid)
-    _put_meta(aid, rec.get("doc") or {"id": rec["docId"]}, status="failed", error=str(error)[:300])
+    code = code or error_code(error)
+    msg = public_error(error) or ERROR_MESSAGES[ERR_RENDER_FAILED]
+    rec = _save({**rec, "status": "failed", "error": msg, "errorCode": code}, aid)
+    _put_meta(aid, rec.get("doc") or {"id": rec["docId"]}, status="failed", error=msg, errorCode=code)
     return rec
+
+
+def fail_unexpected(rec: dict, aid: str, exc: BaseException, what: str = "render") -> dict:
+    """An exception nobody planned for ended the render on its last attempt: the
+    detail (type, message, traceback) goes to the server log only; the record gets
+    the ``render_failed`` code and its plain sentence, and the reservation is released."""
+    _log.error("video %s %s failed: %s: %s", what, rec.get("id"), type(exc).__name__, str(exc)[:500],
+               exc_info=(type(exc), exc, exc.__traceback__))
+    return _fail(rec, aid, ERROR_MESSAGES[ERR_RENDER_FAILED], code=ERR_RENDER_FAILED)
 
 
 @jobs.register(JOB_KIND)
@@ -257,7 +320,11 @@ def run_render(ctx: jobs.JobContext) -> dict:
         raise
     except Exception as e:
         if ctx.attempt >= 3:
-            _fail(get_render(rid, aid) or rec, aid, f"{type(e).__name__}: {e}")
+            fail_unexpected(get_render(rid, aid) or rec, aid, e)
+            # the job's own error is the same plain sentence, not the exception text
+            raise jobs.PermanentError(ERROR_MESSAGES[ERR_RENDER_FAILED]) from None
+        _log.warning("video render %s attempt %s failed (retrying): %s: %s", rid, ctx.attempt,
+                     type(e).__name__, str(e)[:300], exc_info=True)
         raise
 
 
@@ -334,7 +401,10 @@ def _advance_shots(rec: dict, acct: dict, aid: str) -> bool:
             shot["error"] = shot.get("error") or "no video provider is configured for this quality"
             continue
         p = cands[0]
-        sc = (doc.get("scenes") or [])[int(shot["index"])]      # the store may hand ints back as floats
+        sc = _scene_of(doc, shot)
+        if sc is None:                                   # the snapshot lost the scene: never bill it
+            shot["status"], shot["error"] = "degraded", "the scene is no longer in the render"
+            continue
         seconds = p.clip_seconds(shot["seconds"], quality)
         if source == "house" and not _house_budget_ok(aid, p.cost_usd(seconds, quality)):
             shot["status"] = "degraded"
@@ -355,6 +425,33 @@ def _advance_shots(rec: dict, acct: dict, aid: str) -> bool:
         shot.update(status="submitted", sub=sub.to_dict(), provider=p.name, error="")
         waiting = True
     return waiting
+
+
+def _as_int(v, default: int = -1) -> int:
+    """A whole number read back from the store. Convex keeps every JSON number as a
+    float64, so an index written as ``0`` comes back as ``0.0``; using that as a list
+    index raised ``TypeError: list indices must be integers or slices, not float`` and
+    failed every render on the live store. Non-numbers give ``default``."""
+    if isinstance(v, bool):
+        return default
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return default
+    return int(f) if math.isfinite(f) else default
+
+
+def _scene_of(doc: dict, shot: dict) -> Optional[dict]:
+    """The scene of ``doc`` a planned shot generates: by its ``sid`` (stable), else by
+    its position (an int, also when the store returned it as a float). None if gone."""
+    scenes = list(doc.get("scenes") or [])
+    sid = shot.get("sid")
+    for i, sc in enumerate(scenes):
+        if isinstance(sc, dict) and (sc.get("sid") or f"i{i}") == sid:
+            return sc
+    i = _as_int(shot.get("index"))
+    sc = scenes[i] if 0 <= i < len(scenes) else None
+    return sc if isinstance(sc, dict) else None
 
 
 def accounts_pref(acct: dict) -> str:
@@ -638,7 +735,7 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
     rec.update(status="succeeded", stage="done", result=result)
     _save(rec, aid)
     _put_meta(aid, doc, status="ready", outputs=results, videoId=first["video_id"],
-              posterUrl=first["poster_url"], error=None, renderedAt=time.time())
+              posterUrl=first["poster_url"], error=None, errorCode=None, renderedAt=time.time())
     return result
 
 

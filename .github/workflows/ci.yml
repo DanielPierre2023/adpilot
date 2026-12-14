@@ -35,7 +35,9 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - name: node --check (inline page scripts + static extensions)
+      # check_js.py also checks the scripts as served (/app/studio.js, /app/extensions.js), which imports the app
+      - run: pip install --require-hashes -r requirements.lock
+      - name: node --check (inline page scripts + static extensions, source and served)
         run: python scripts/check_js.py
       - name: Cloudflare Worker tests (vitest, offline)
         run: bash tests/worker/run.sh

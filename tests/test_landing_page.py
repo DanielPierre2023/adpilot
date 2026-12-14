@@ -211,7 +211,9 @@ def test_no_inline_handlers_and_only_external_or_json_scripts(client, lang):
             continue
         assert attrs.get("src", "").startswith("/static/") and not body.strip(), attrs
         srcs.append(attrs["src"])
-    assert srcs == ["/static/landing.js", "/static/landing-pricing.js"]
+    # versioned with the file's content hash (adpilot/assets.py)
+    assert [s.split("?v=")[0] for s in srcs] == ["/static/landing.js", "/static/landing-pricing.js"]
+    assert all(re.search(r"\?v=[0-9a-f]{16}$", s) for s in srcs), srcs
     csp = r.headers["content-security-policy"]
     assert "script-src-attr 'none'" in csp and "'unsafe-inline'" not in csp.split("script-src")[1].split(";")[0]
     assert "style=" not in html                                          # no inline styles either

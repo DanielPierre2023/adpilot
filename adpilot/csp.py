@@ -71,8 +71,12 @@ def headers_for(page_name: str, nonce: str) -> dict:
 
 
 def page_response(html: str, page_name: str):
-    """An HTMLResponse with nonce-stamped scripts and the page's policy headers."""
+    """An HTMLResponse with nonce-stamped scripts, versioned ``/static`` asset URLs
+    (``adpilot/assets.py``) and the page's policy headers."""
     from fastapi.responses import HTMLResponse
 
+    from . import assets
+
     n = new_nonce()
+    html = assets.stamp(html)     # /static/*.css|js -> ?v=<content hash> (cache busting)
     return HTMLResponse(stamp(html, n), headers={**headers_for(page_name, n), "Cache-Control": "no-cache"})

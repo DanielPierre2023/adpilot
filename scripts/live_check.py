@@ -4,7 +4,8 @@
 
 Verifies, against the live service rather than a commit list: ``/health`` and
 ``/readyz`` are green, the Studio page and the extension bundle are served and contain
-the Help view, every stylesheet and help picture the bundle references answers 200 with
+the Help view, the page references its CSS/JS with a content hash (``?v=``) and each of
+those answers ``immutable`` while the page itself revalidates, every stylesheet and help picture the bundle references answers 200 with
 the right content type and ``nosniff``, and (anonymously) nothing public mentions an
 environment variable name.
 
@@ -109,6 +110,32 @@ def _signed_in_checks(base: str, email: str, password: str) -> list[str]:
     return out
 
 
+def _cc(hdr) -> str:
+    return (hdr.get("Cache-Control") or hdr.get("cache-control") or "").lower()
+
+
+def _asset_checks(base: str, st: int, hdr, body: bytes) -> list[str]:
+    """The studio page references its CSS/JS with a content hash, those answer
+    "immutable", and the anonymous page itself is never cached."""
+    out: list[str] = []
+    if st != 200:
+        return [f"/app: {st}"]
+    if "no-store" not in _cc(hdr) and "no-cache" not in _cc(hdr):
+        out.append(f"/app: Cache-Control {_cc(hdr)!r} (must revalidate)")
+    if len(body) > 120_000:
+        out.append(f"/app: {len(body)} bytes (the inline CSS/JS should be split out)")
+    refs = re.findall(rb'(?:href|src)="(/(?:app/(?:studio|extensions)\.(?:css|js)|static/[^"?]+\.(?:css|js))\?v=[0-9a-f]{16})"',
+                      body)
+    for want in (b"/app/studio.css", b"/app/studio.js", b"/app/extensions.js", b"/static/fonts/fonts.css"):
+        if not any(r.split(b"?")[0] == want for r in refs):
+            out.append(f"/app: no versioned {want.decode()}")
+    for ref in sorted(set(refs)):
+        s2, h2, b2 = _get(base, ref.decode())
+        if s2 != 200 or "immutable" not in _cc(h2) or not b2:
+            out.append(f"{ref.decode()}: {s2} Cache-Control {_cc(h2)!r}")
+    return out
+
+
 def check(base: str) -> list[str]:
     out: list[str] = []
     for path in ("/health", "/readyz"):
@@ -116,8 +143,12 @@ def check(base: str) -> list[str]:
         if st != 200:
             out.append(f"{path}: {st} {body[:120]!r}")
     st, hdr, body = _get(base, "/app")
-    if st != 200 or b"help:'<circle" not in body:
-        out.append(f"/app: {st}, help icon {'present' if b'help:' in body else 'missing'}")
+    out.extend(_asset_checks(base, st, hdr, body))
+    # the studio core script is served split out of the page as /app/studio.js?v=<hash>
+    m = re.search(rb'src="(/app/studio\.js\?v=[0-9a-f]{16})"', body)
+    core = _get(base, m.group(1).decode())[2] if m else body
+    if st != 200 or b"help:'<circle" not in core:
+        out.append(f"/app: {st}, help icon {'present' if b'help:' in core else 'missing'}")
     st, hdr, bundle = _get(base, "/app/extensions.js")
     if st != 200 or b"registerView({ id: 'help'" not in bundle:
         out.append(f"/app/extensions.js: {st}, Help view {'present' if b'help' in bundle else 'missing'}")

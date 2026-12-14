@@ -225,8 +225,11 @@ def run(ctx: jobs.JobContext) -> dict:
         _fail(rec, pid, aid, str(e))
         raise
     except Exception as e:
-        if ctx.attempt >= 3:
-            _fail(get(aid, pid) or rec, pid, aid, f"{type(e).__name__}: {e}")
+        if ctx.attempt >= 3:                 # the detail goes to the server log, never to the person
+            _log.error("casting %s failed: %s: %s", pid, type(e).__name__, str(e)[:500], exc_info=True)
+            msg = "the casting could not be finished; the reserved credits were returned"
+            _fail(get(aid, pid) or rec, pid, aid, msg)
+            raise jobs.PermanentError(msg) from None
         raise
 
 

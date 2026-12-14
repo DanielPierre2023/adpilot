@@ -14,7 +14,7 @@ vi.mock("@cloudflare/containers", () => {
 import worker, { AdPilotContainer, AdPilotRenderContainer, containerEnv, envFingerprint, restartIfEnvChanged,
   ENV_FINGERPRINT_KEY, runScheduled, toContainerRequest, CONTAINER_ENV_KEYS,
   apiInstanceName, edgeLimit, isRenderRequest, pathsForCron, MAINTENANCE_CRON,
-  visitorCountry, VISITOR_COUNTRY_HEADER } from "./index";
+  visitorCountry, VISITOR_COUNTRY_HEADER, edgeCacheKey, isEdgeCacheable, withEdgeCache } from "./index";
 import { getContainer } from "@cloudflare/containers";
 
 describe("containerEnv", () => {
@@ -303,6 +303,106 @@ describe("secret changes reach a running container", () => {
       await Promise.all(pending);
       expect(c.destroy).toHaveBeenCalledTimes(1);
       expect(ctx.data.get(ENV_FINGERPRINT_KEY)).toBe(await envFingerprint(c.envVars));
+    }
+  });
+});
+
+describe("edge cache for versioned static assets", () => {
+  const V = "0123456789abcdef";
+  const immutable = (body = "css") => new Response(body, {
+    status: 200, headers: { "cache-control": "public, max-age=31536000, immutable" } });
+  function memCache() {
+    const m = new Map<string, Response>();
+    return {
+      m,
+      match: vi.fn(async (k: Request) => { const r = m.get(k.url); return r ? r.clone() : undefined; }),
+      put: vi.fn(async (k: Request, r: Response) => { m.set(k.url, r); }),
+    };
+  }
+
+  test("only GETs of /static/* and /app/{studio,extensions}.{js,css} with ?v=<16 hex> have a key", () => {
+    const ok = [`/static/video-editor.css?v=${V}`, `/static/fonts/fonts.css?v=${V}`, `/app/studio.js?v=${V}`,
+      `/app/studio.css?v=${V}`, `/app/extensions.js?v=${V}`, `/static/ext/60-intelligence.css?v=${V}`];
+    for (const p of ok) {
+      const k = edgeCacheKey(new Request(`https://a.example${p}`, { headers: { cookie: "adpilot_session=x" } }));
+      expect(k?.url).toBe(`https://a.example${p}`);
+      expect(k?.headers.get("cookie")).toBeNull();            // keyed by URL only, never by cookie
+    }
+    const no = ["/app", "/app?v=" + V, "/auth/me?v=" + V, "/brands?v=" + V, "/static/x.css",
+      `/static/x.css?v=${V}&u=1`, "/static/x.css?v=OLD", `/static/x.css?v=${V.toUpperCase()}`,
+      `/app/other.js?v=${V}`, `/api/adpilot/static/x.css?v=${V}`, `/static/a//b.css?v=${V}`];
+    for (const p of no) expect(edgeCacheKey(new Request(`https://a.example${p}`))).toBeNull();
+    expect(edgeCacheKey(new Request(`https://a.example/static/x.css?v=${V}`, { method: "POST" }))).toBeNull();
+  });
+
+  test("only a 200 the origin marked immutable (and that sets no cookie) is stored", () => {
+    expect(isEdgeCacheable(immutable())).toBe(true);
+    expect(isEdgeCacheable(new Response("x", { headers: { "cache-control": "no-cache" } }))).toBe(false);
+    expect(isEdgeCacheable(new Response("x", { status: 404, headers: { "cache-control": "immutable" } }))).toBe(false);
+    expect(isEdgeCacheable(new Response("x", { headers: { "cache-control": "private, immutable" } }))).toBe(false);
+    expect(isEdgeCacheable(new Response("x", { headers: { "cache-control": "public, immutable", "set-cookie": "a=b" } })))
+      .toBe(false);
+  });
+
+  test("a miss goes to the origin and is stored; the next request is served from the edge", async () => {
+    const cache = memCache();
+    const origin = vi.fn(async () => immutable("body-1"));
+    const req = () => new Request(`https://a.example/app/studio.js?v=${V}`);
+    const waits: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => { waits.push(p); } };
+    expect(await (await withEdgeCache(req(), origin, ctx, cache)).text()).toBe("body-1");
+    await Promise.all(waits);
+    expect(cache.put).toHaveBeenCalledTimes(1);
+    expect(await (await withEdgeCache(req(), origin, ctx, cache)).text()).toBe("body-1");
+    expect(origin).toHaveBeenCalledTimes(1);
+  });
+
+  test("a response the origin did not mark immutable is never stored", async () => {
+    const cache = memCache();
+    const origin = vi.fn(async () => new Response("old", { headers: { "cache-control": "no-cache" } }));
+    await withEdgeCache(new Request(`https://a.example/static/x.css?v=${V}`), origin, undefined, cache);
+    await withEdgeCache(new Request(`https://a.example/static/x.css?v=${V}`), origin, undefined, cache);
+    expect(cache.put).not.toHaveBeenCalled();
+    expect(origin).toHaveBeenCalledTimes(2);
+  });
+
+  test("the studio page and the API bypass the cache entirely", async () => {
+    const cache = memCache();
+    const origin = vi.fn(async () => immutable());
+    for (const p of ["/app", "/auth/me", "/brands", "/static/x.css"]) {
+      await withEdgeCache(new Request(`https://a.example${p}`), origin, undefined, cache);
+    }
+    expect(cache.match).not.toHaveBeenCalled();
+    expect(cache.put).not.toHaveBeenCalled();
+    expect(origin).toHaveBeenCalledTimes(4);
+  });
+
+  test("a cache failure never fails the request", async () => {
+    const cache = { match: vi.fn(async () => { throw new Error("down"); }),
+      put: vi.fn(async () => { throw new Error("down"); }) };
+    const res = await withEdgeCache(new Request(`https://a.example/static/x.css?v=${V}`), async () => immutable("ok"),
+      undefined, cache);
+    expect(await res.text()).toBe("ok");
+  });
+
+  test("worker.fetch serves versioned assets through the edge cache", async () => {
+    const cache = memCache();
+    (globalThis as any).caches = { default: cache };
+    const fetchSpy = vi.fn(async () => immutable("bundle"));
+    (getContainer as any).mockReturnValue({ fetch: fetchSpy });
+    const waits: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => { waits.push(p); } };
+    try {
+      const url = `https://a.example/app/extensions.js?v=${V}`;
+      await worker.fetch(new Request(url), { ADPILOT_CONTAINER: {} } as any, ctx);
+      await Promise.all(waits);
+      const res = await worker.fetch(new Request(url), { ADPILOT_CONTAINER: {} } as any, ctx);
+      expect(await res.text()).toBe("bundle");
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      await worker.fetch(new Request("https://a.example/app"), { ADPILOT_CONTAINER: {} } as any, ctx);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (globalThis as any).caches;
     }
   });
 });

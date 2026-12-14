@@ -70,7 +70,7 @@ def test_help_is_served_in_every_language_with_hreflang_and_footer():
         assert "<script" not in html.lower() and not _INLINE_HANDLER.search(html)
         assert "{{" not in html and "<!--H:" not in html
         assert "[[" not in html and "](/" not in html                     # all markup rendered
-        assert '<link rel="stylesheet" href="/static/kb.css">' in html
+        assert re.search(r'<link rel="stylesheet" href="/static/kb\.css\?v=[0-9a-f]{16}">', html)
         assert escape(help_center.CONTENT[lang]["ui"]["title"]) in html
 
 

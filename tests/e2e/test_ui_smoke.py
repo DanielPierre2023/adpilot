@@ -68,7 +68,7 @@ def test_every_studio_view_and_the_admin_console_render_clean(base_url, tmp_path
             pytest.skip("no Chromium")
         raise
     assert findings == [], "\n".join(findings)
-    for theme in ("dusk", "day"):                         # both themes, every width
+    for theme in ("day", "dusk"):                         # both themes, every width
         assert (tmp_path / "shots" / f"phone-{theme}-ext-help.png").exists()
         assert (tmp_path / "shots" / f"desk-{theme}-dashboard.png").exists()
 

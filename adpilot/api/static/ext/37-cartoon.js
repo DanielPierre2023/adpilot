@@ -251,7 +251,7 @@
   }
   if (!document.getElementById('ct-css')) {
     var css = document.createElement('link');
-    css.id = 'ct-css'; css.rel = 'stylesheet'; css.href = '/static/cartoon.css';
+    css.id = 'ct-css'; css.rel = 'stylesheet'; css.href = typeof AP.cssHref === 'function' ? AP.cssHref('/static/cartoon.css') : '/static/cartoon.css';  // versioned URL
     document.head.appendChild(css);
   }
 

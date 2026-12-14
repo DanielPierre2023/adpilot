@@ -213,7 +213,7 @@ def test_partner_gated_networks_show_the_approval_note_instead_of_connect(tmp_pa
     res = json.loads(out.stdout)
     assert res["snapchat"] == {"buttons": [], "state": "Needs Snap partner approval", "color": "#0F172A"}
     assert res["reddit"]["buttons"] == [] and res["reddit"]["state"] == "Needs Reddit API approval"
-    assert res["reddit"]["color"] is None                            # white text stays on Reddit orange
+    assert res["reddit"]["color"] is None                            # white text, on a darkened Reddit orange
     assert res["other"]["state"] == "Needs partner approval from the network" and res["other"]["color"]
     assert res["x"]["buttons"] == ["Connect"] and res["x"]["color"] is None
     assert all(res["notes"]) and len(set(res["notes"])) == 5         # translated in all five languages
@@ -250,3 +250,55 @@ def test_an_existing_connection_can_be_disconnected_while_approval_is_withdrawn(
     assert res["before"]["snapchat"]["buttons"] == []                         # not connected: note only
     assert ["/networks/reddit/connections", "DELETE", None] in res["api"]
     assert ["Disconnected", False] in res["toasts"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_every_network_badge_reaches_aa_contrast(tmp_path):
+    """Audit: white "r/" on Reddit orange was 3.46:1 (YouTube red 4.0, Facebook blue 4.2).
+    A dark brand fill is darkened (same hue) until white text reaches 4.5:1; a light one
+    keeps its fill and gets dark text; a fill that already passes is left exactly as is."""
+    colours = {"x": "#000000", "reddit": "#FF4500", "youtube": "#FF0000", "facebook": "#1877F2",
+               "snapchat": "#FFFC00", "linkedin": "#0A66C2", "pinterest": "#E60023", "google": "#1A73E8",
+               "instagram": "#C13584", "short": "#F40"}
+    resp = dict(RESP)
+    resp["GET /networks"] = {"networks": [
+        {"name": n, "display": n, "glyph": n[:2], "brand_color": c, "configured": True, "connection": None}
+        for n, c in colours.items()]}
+    run = r"""
+const tick=()=>new Promise(r=>setTimeout(r,0));
+(async()=>{
+  const p=rec.panels[0]; const host=new El('div');
+  p.render(host); await tick(); await tick();
+  const out={};
+  host.all().filter(e=>e.className==='net-row').forEach(r=>{const b=r.querySelector('.net-badge');
+    out[r.attrs['data-network']]={bg:b.style.background||null,fg:b.style.color||'#fff'};});
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+    js = SHIM.replace("__RESP__", json.dumps(resp)) + EXT.read_text(encoding="utf-8") + run
+    f = tmp_path / "run.js"
+    f.write_text(js)
+    out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    res = json.loads(out.stdout)
+
+    def lum(h):
+        h = h.lstrip("#")
+        h = "".join(ch * 2 for ch in h) if len(h) == 3 else h
+
+        def ch(v):
+            v /= 255
+            return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+        return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+
+    for name, c in colours.items():
+        got = res[name]
+        a, b = lum(got["bg"]), lum("#0F172A" if got["fg"] == "#0F172A" else "#ffffff")
+        ratio = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        assert ratio >= 4.5, (name, got, round(ratio, 2))
+    for keep in ("x", "linkedin", "pinterest", "google", "instagram", "snapchat"):
+        assert res[keep]["bg"] == colours[keep], keep                   # already readable: untouched
+    assert res["snapchat"]["fg"] == "#0F172A"
+    r = tuple(int(res["reddit"]["bg"][i:i + 2], 16) for i in (1, 3, 5))
+    assert r[0] > r[1] > r[2] == 0 and res["reddit"]["bg"] != "#FF4500"  # still Reddit's orange hue, darker

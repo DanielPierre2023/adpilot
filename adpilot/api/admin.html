@@ -10,7 +10,7 @@
   :root{
     --bg:#F6F7F9;--panel:#fff;--ink:#101423;--muted:#6B7280;--line:#E8EAEF;
     --side:#14182A;--side-ink:#C7CBD6;--side-muted:#7A8194;--grid:#EAEDF3;
-    --teal:#0E7D9C;--teal-br:#1AA8CE;--clay:#C2905A;--ok:#128A5B;--bad:#C2453B;--warn:#B4791F;
+    --teal:#0E7D9C;--teal-br:#1AA8CE;--clay:#C2905A;--ok:#0F7A50;--bad:#B03A31;--warn:#8A5A12;--muted-ink:#5F6673;
     --display:'Archivo',system-ui,sans-serif;--sans:'Hanken Grotesk',system-ui,sans-serif;--mono:'Space Mono',ui-monospace,monospace;
   }
   *{margin:0;padding:0;box-sizing:border-box}
@@ -79,18 +79,20 @@
   .uname{display:flex;align-items:center}
   .uname .sub{font-size:12px;color:var(--muted)}
   select.sel{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;font-family:inherit;background:#fff;color:var(--ink);appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:26px}
+  /* pill and status texts are small: every colour below reaches WCAG AA 4.5:1 on its fill
+     (tests/test_admin_contrast.py) */
   .pill{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;display:inline-block}
-  .pill.owner{background:#E7F0F3;color:var(--teal)}
+  .pill.owner{background:#E7F0F3;color:#0A6A85}
   .pill.editor{background:#EAF3EC;color:var(--ok)}
-  .pill.viewer{background:#F2F3F6;color:var(--muted)}
-  .pill.plan{background:#FBF2E7;color:#9A6B32;text-transform:capitalize}
+  .pill.viewer{background:#F2F3F6;color:var(--muted-ink)}
+  .pill.plan{background:#FBF2E7;color:#7F5626;text-transform:capitalize}
   .pill.high{background:#FBE9E7;color:var(--bad)}
   .pill.medium{background:#FEF3E2;color:var(--warn)}
-  .pill.low{background:#EEF1F4;color:var(--muted)}
+  .pill.low{background:#EEF1F4;color:var(--muted-ink)}
   .pill.st-open{background:#FBE9E7;color:var(--bad)}
   .pill.st-in_progress{background:#FEF3E2;color:var(--warn)}
   .pill.st-resolved{background:#EAF3EC;color:var(--ok)}
-  .pill.st-closed{background:#F2F3F6;color:var(--muted)}
+  .pill.st-closed{background:#F2F3F6;color:var(--muted-ink)}
   .linkbtn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;font-family:inherit}
   .linkbtn:hover{color:var(--bad);border-color:#F0C9C4}
   .linkbtn.tok-btn:hover,.linkbtn.disc-btn:hover{color:var(--teal);border-color:#BFE0E8}

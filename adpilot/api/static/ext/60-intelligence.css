@@ -63,6 +63,8 @@
 .ip-field input[type=text],.ip-field input[type=number],.ip-field textarea,.ip-field select{width:100%;border:1px solid var(--field-b);
   border-radius:12px;padding:10px 12px;font:14px var(--fb);background-color:var(--field);color:var(--ink);min-height:44px}
 .ip-field input:focus,.ip-field textarea:focus,.ip-field select:focus{border-color:var(--accent-line)}
+/* room for the shared select chevron (studio.html), drawn instead of the native arrow */
+.ip-field select{padding-right:32px}
 .ip-field textarea::placeholder,.ip-field input::placeholder{color:var(--muted);opacity:.85}
 .ip-field textarea{min-height:84px;resize:vertical}
 .ip-field input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}

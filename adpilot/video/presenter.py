@@ -152,7 +152,8 @@ def start(doc: dict, account_id: Optional[str], *, image_id: str, script: str, v
     except Exception:
         ent.release(res, note="presenter spot could not be queued")
         raise
-    pl._put_meta(aid, doc, status="rendering", jobId=job["id"], renderId=rid, mode="presenter")
+    pl._put_meta(aid, doc, status="rendering", jobId=job["id"], renderId=rid, mode="presenter",
+                 error=None, errorCode=None)
     return {"job_id": job["id"], "render_id": rid, "credits_reserved": res.credits, "byo": False,
             "quality": quality, "tier": tier, "seconds_estimated": est}
 
@@ -179,8 +180,9 @@ def run(ctx: jobs.JobContext) -> dict:
         pl._fail(rec, aid, str(e))
         raise
     except Exception as e:
-        if ctx.attempt >= 3:
-            pl._fail(pl.get_render(rid, aid) or rec, aid, f"{type(e).__name__}: {e}")
+        if ctx.attempt >= 3:                 # the detail goes to the server log, never to the person
+            pl.fail_unexpected(pl.get_render(rid, aid) or rec, aid, e, what="presenter spot")
+            raise jobs.PermanentError(pl.ERROR_MESSAGES[pl.ERR_RENDER_FAILED]) from None
         raise
 
 
@@ -319,5 +321,6 @@ def _store_and_bill(ctx: jobs.JobContext, rec: dict, aid: str, p) -> dict:
     rec.pop("clipUrl", None)
     pl._save(rec, aid)
     pl._put_meta(aid, doc, status="ready", outputs=results, videoId=out["video_id"],
-                 posterUrl=out["poster_url"], error=None, renderedAt=time.time(), mode="presenter")
+                 posterUrl=out["poster_url"], error=None, errorCode=None, renderedAt=time.time(),
+                 mode="presenter")
     return result

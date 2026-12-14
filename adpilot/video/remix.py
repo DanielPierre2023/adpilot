@@ -333,8 +333,11 @@ def run(ctx: jobs.JobContext) -> dict:
         _fail(rec, rid, aid, str(e))
         raise
     except Exception as e:
-        if ctx.attempt >= 3:
-            _fail(get(aid, rid) or rec, rid, aid, f"the remix failed ({type(e).__name__})")
+        if ctx.attempt >= 3:                 # the detail goes to the server log, never to the person
+            _log.error("remix %s failed: %s: %s", rid, type(e).__name__, str(e)[:500], exc_info=True)
+            msg = "the remix could not be made; the reserved credits were returned"
+            _fail(get(aid, rid) or rec, rid, aid, msg)
+            raise jobs.PermanentError(msg) from None
         raise
 
 

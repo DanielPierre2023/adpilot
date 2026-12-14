@@ -5,6 +5,9 @@
 //               the legacy /api/adpilot/* prefix are stripped to the bare path.
 // * scheduled — the cron trigger in wrangler.jsonc (every minute) POSTs the container's
 //               scheduler endpoints with the X-Cron-Secret header.
+// * edge cache — versioned static assets (/static/*, /app/{studio,extensions}.{js,css}
+//               with a ?v=<content hash>) are kept in the Cloudflare Cache API once the
+//               container has marked them immutable (see edgeCacheKey / withEdgeCache).
 //
 // Secrets: a Cloudflare Container does NOT inherit the Worker's env. Values set with
 // `wrangler secret put NAME` (or [vars]) reach the container only when passed as the
@@ -314,8 +317,74 @@ export class AdPilotRenderContainer extends Container {
   }
 }
 
+// --------------------------------------------------------------------------- //
+// Edge cache for versioned static assets. The app references every stylesheet and
+// script it serves as <path>?v=<first 16 hex of the file's SHA-256> and answers the
+// CURRENT version with "Cache-Control: public, max-age=31536000, immutable"
+// (adpilot/assets.py, adpilot/api/routes_static.py). Those responses are the same for
+// everyone, so the Worker keeps them in caches.default and serves repeat requests
+// without waking the container. Only:
+//   * GET requests for /static/* or /app/{studio,extensions}.{js,css},
+//   * whose only query parameter is v=<16 lowercase hex>,
+//   * answered 200 by the origin with "immutable" and no Set-Cookie,
+// are cached, keyed by the full URL with no cookies or other request headers. Nothing
+// else is ever cached here: not /app (the HTML carries per-user boot data), not the
+// API, not an old or unknown ?v= (the origin answers that "no-cache"). The Cache API
+// has no effect on *.workers.dev hostnames; it works once the Worker has a route or a
+// custom domain.
+// --------------------------------------------------------------------------- //
+const EDGE_CACHE_PATH = /^\/(?:static\/[A-Za-z0-9_][A-Za-z0-9_.\/-]*|app\/(?:studio|extensions)\.(?:js|css))$/;
+const EDGE_VERSION = /^[0-9a-f]{16}$/;
+
+type EdgeCache = { match(key: Request): Promise<Response | undefined>; put(key: Request, res: Response): Promise<void> };
+type WaitUntil = { waitUntil(p: Promise<unknown>): void };
+
+/** The cache key for a cacheable asset request, or null when it must go to the origin. */
+export function edgeCacheKey(request: Request): Request | null {
+  if (request.method !== "GET") return null;
+  const url = new URL(request.url);
+  if (!EDGE_CACHE_PATH.test(url.pathname) || url.pathname.includes("..") || url.pathname.includes("//")) return null;
+  const keys = [...url.searchParams.keys()];
+  const v = url.searchParams.get("v");
+  if (keys.length !== 1 || keys[0] !== "v" || !v || !EDGE_VERSION.test(v)) return null;
+  return new Request(`${url.origin}${url.pathname}?v=${v}`, { method: "GET" });
+}
+
+/** Whether an origin response may be stored: 200, marked immutable, sets no cookie. */
+export function isEdgeCacheable(res: Response): boolean {
+  const cc = (res.headers.get("cache-control") || "").toLowerCase();
+  return res.status === 200 && /\bimmutable\b/.test(cc) && !/\b(?:private|no-store|no-cache)\b/.test(cc)
+    && !res.headers.has("set-cookie");
+}
+
+function defaultEdgeCache(): EdgeCache | null {
+  const c = (globalThis as unknown as { caches?: { default?: EdgeCache } }).caches;
+  return c?.default ?? null;
+}
+
+/** Serve a versioned asset from the edge cache, else from ``origin`` (storing it when the
+ *  origin marked it immutable). Every other request goes straight to ``origin``. A cache
+ *  failure never fails the request. */
+export async function withEdgeCache(request: Request, origin: () => Promise<Response>,
+                                    ctx?: WaitUntil, cache: EdgeCache | null = defaultEdgeCache()): Promise<Response> {
+  const key = cache ? edgeCacheKey(request) : null;
+  if (!key || !cache) return origin();
+  try {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  } catch {
+    // a cache read error: fall through to the origin
+  }
+  const res = await origin();
+  if (isEdgeCacheable(res)) {
+    const put = cache.put(key, res.clone()).catch(() => undefined);
+    if (ctx) ctx.waitUntil(put); else await put;
+  }
+  return res;
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: WaitUntil): Promise<Response> {
     const limited = await edgeLimit(request, env);
     if (limited) return limited;
     if (env.ADPILOT_RENDER_CONTAINER && isRenderRequest(request)) {
@@ -323,7 +392,7 @@ export default {
     }
     const name = apiInstanceName(env);
     const container = name ? getContainer(env.ADPILOT_CONTAINER as any, name) : getContainer(env.ADPILOT_CONTAINER as any);
-    return container.fetch(toContainerRequest(request));
+    return withEdgeCache(request, () => container.fetch(toContainerRequest(request)), ctx);
   },
 
   async scheduled(controller: { cron?: string } | undefined, env: Env,

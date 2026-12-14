@@ -2,8 +2,8 @@
 credits, bell) and the Settings > Appearance switch in studio.html.
 
 Pure checks on the markup / CSS plus the small JS pieces run under node with the fake DOM
-(tests/studio_fake_dom.js): the theme defaults to "dusk" and an invalid saved value falls
-back to it, both token blocks exist, the account menu carries the required actions, the
+(tests/studio_fake_dom.js): the theme defaults to "day" (Daylight) and an invalid saved value
+falls back to it, a saved "dusk" is kept, both token blocks exist, the account menu carries the required actions, the
 rail / tab derivation keeps working for views extensions register, every new string is
 in all five locale tables, and text on the glass panels stays >= 4.5:1 in both themes."""
 from __future__ import annotations
@@ -80,7 +80,7 @@ def _acct_menu() -> str:
 # ---- theme -------------------------------------------------------------------------------
 
 @needs_node
-def test_head_script_applies_the_saved_theme_before_first_paint_and_defaults_to_dusk():
+def test_head_script_applies_the_saved_theme_before_first_paint_and_defaults_to_daylight():
     h = _html()
     head = h[:h.index("</head>")]
     scripts = re.findall(r"<script>(.*?)</script>", head, re.S)
@@ -88,7 +88,7 @@ def test_head_script_applies_the_saved_theme_before_first_paint_and_defaults_to_
     assert len(theme) == 1, "one inline theme script in <head>"
     # it runs before the stylesheet / inline styles, so the first paint has the right theme
     assert head.index(theme[0]) < head.index("<style>") and head.index(theme[0]) < head.index('rel="stylesheet"')
-    assert '<html lang="en" data-theme="dusk">' in h                  # no-JS default
+    assert '<html lang="en" data-theme="day">' in h                   # no-JS default
     cases = [["day"], ["dusk"], ["neon"], [None], ["DAY"], ["throw"]]
     js = r"""
 const res=[];
@@ -100,7 +100,8 @@ for (const [v] of %s) {
   res.push(attrs['data-theme']);
 }
 console.log(JSON.stringify(res));""" % (json.dumps(cases), theme[0])
-    assert _node(js) == ["day", "dusk", "dusk", "dusk", "dusk", "dusk"]
+    # Daylight is the default; a user who explicitly chose Dusk keeps it
+    assert _node(js) == ["day", "dusk", "day", "day", "day", "day"]
 
 
 @needs_node
@@ -116,16 +117,16 @@ function positionTabPill(){ pill++; }
 function _extEmit(ev,d){ emitted.push([ev,d]); }
 const out={};
 out.fresh=getTheme();
-setTheme('day'); out.day={attr:attrs['data-theme'], saved:store['adpilot.theme'], checked:radios.filter(r=>r.checked).map(r=>r.name+':'+r.value)};
+setTheme('dusk'); out.dusk={attr:attrs['data-theme'], saved:store['adpilot.theme'], checked:radios.filter(r=>r.checked).map(r=>r.name+':'+r.value)};
 setTheme('<script>'); out.bad={attr:attrs['data-theme'], saved:store['adpilot.theme']};
 store['adpilot.theme']='sepia'; out.invalid=getTheme();
 out.emitted=emitted; out.pill=pill;
 console.log(JSON.stringify(out));"""
     out = _node(js)
-    assert out["fresh"] == "dusk" and out["invalid"] == "dusk"
-    assert out["day"] == {"attr": "day", "saved": "day", "checked": ["theme:day", "themeQuick:day"]}
-    assert out["bad"] == {"attr": "dusk", "saved": "dusk"}
-    assert out["emitted"] == [["theme:changed", "day"], ["theme:changed", "dusk"]] and out["pill"] == 2
+    assert out["fresh"] == "day" and out["invalid"] == "day"
+    assert out["dusk"] == {"attr": "dusk", "saved": "dusk", "checked": ["theme:dusk", "themeQuick:dusk"]}
+    assert out["bad"] == {"attr": "day", "saved": "day"}
+    assert out["emitted"] == [["theme:changed", "dusk"], ["theme:changed", "day"]] and out["pill"] == 2
     s = _script()
     assert "'theme:changed'" in s[s.index("const _EXT="):s.index("const _EXT=") + 240]
     assert "theme:()=>normTheme(" in s and "CHG.setTheme=" in s

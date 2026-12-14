@@ -41,12 +41,17 @@ Semantics:
   its lease) is retried the same way.
 * Status: ``queued`` -> ``running`` -> ``succeeded`` | ``failed`` (or back to
   ``queued`` for a retry). ``progress`` is ``{pct, message}``.
+* ``error`` is text a person may read (the studio shows it after "Failed:"). A
+  :class:`PermanentError` stores its own message; any other exception stores
+  :data:`RETRY_MESSAGE` / :data:`FAILED_MESSAGE` and its type and text go to the
+  server log only — never a Python class name or exception text in the record.
 """
 from __future__ import annotations
 
 import hashlib
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -65,6 +70,13 @@ LEASE_S = 15 * 60.0                  # a running job older than this is presumed
 MAX_PAYLOAD_BYTES = 64 * 1024
 STATUSES = ("queued", "running", "succeeded", "failed")
 MAX_TICKS = 1000                     # Reschedule budget per job (~3 h at 10 s)
+
+# What an unexpected handler exception leaves in the job record (the detail is logged).
+FAILED_MESSAGE = "The job could not be completed. Please try again."
+RETRY_MESSAGE = "The last attempt did not finish; the job will be tried again shortly."
+# "TypeError: ...", "adpilot.x.FooError: ..." - the shape of a raw exception string
+# (records written by an older release stored errors this way)
+_RAW_EXC = re.compile(r"^\s*(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*(?:Error|Exception|Exit|Interrupt|Warning))\s*:\s*")
 
 _HANDLERS: dict[str, Callable[["JobContext"], Any]] = {}
 
@@ -151,8 +163,26 @@ def _public(rec: Optional[dict]) -> Optional[dict]:
                                     "maxAttempts", "createdAt", "startedAt", "finishedAt", "runAfter")}
 
 
+def public_error(raw: Any) -> Optional[str]:
+    """A job error as a person may read it: an authored message is kept (without a
+    ``PermanentError:`` prefix an older release wrote); a raw exception string
+    (``TypeError: list indices ...``) becomes :data:`FAILED_MESSAGE`."""
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    m = _RAW_EXC.match(s)
+    if m and m.group(1) == "PermanentError":
+        return public_error(s[m.end():]) or FAILED_MESSAGE
+    if m:
+        return FAILED_MESSAGE
+    return s[:500]
+
+
 def public(rec: Optional[dict]) -> Optional[dict]:
-    return _public(rec)
+    out = _public(rec)
+    if out and out.get("error"):
+        out["error"] = public_error(out["error"])
+    return out
 
 
 def enqueue(kind: str, payload: Optional[dict], account_id: Optional[str], *,
@@ -231,11 +261,14 @@ def _due(now: float, limit: int) -> list[dict]:
     return rows[:limit]
 
 
-def _finish_failure(rec: dict, error: str, *, permanent: bool, now: float) -> dict:
+def _finish_failure(rec: dict, error: str, *, permanent: bool, now: float,
+                    retry_error: Optional[str] = None) -> dict:
+    """Fail the job (``error``) or, attempts left, queue a retry (``retry_error``, by
+    default the same text)."""
     attempts = int(rec.get("attempts") or 0)
     if permanent or attempts >= int(rec.get("maxAttempts") or DEFAULT_MAX_ATTEMPTS):
         return _update(rec, status="failed", error=error[:500], finishedAt=now, leaseUntil=None)
-    return _update(rec, status="queued", error=error[:500], runAfter=now + _backoff(attempts),
+    return _update(rec, status="queued", error=(retry_error or error)[:500], runAfter=now + _backoff(attempts),
                    leaseUntil=None)
 
 
@@ -275,10 +308,12 @@ def run_one(rec: dict) -> Optional[dict]:
         return _update(rec, status="queued", attempts=attempt - 1, ticks=ticks,
                        runAfter=_now() + e.delay_s, leaseUntil=None)
     except PermanentError as e:
-        return _finish_failure(rec, f"{type(e).__name__}: {e}", permanent=True, now=_now())
+        return _finish_failure(rec, public_error(str(e)) or FAILED_MESSAGE, permanent=True, now=_now())
     except Exception as e:
-        _log.warning("job %s (%s) attempt %s failed: %s", rec["id"], rec["kind"], attempt, type(e).__name__)
-        return _finish_failure(rec, f"{type(e).__name__}: {e}", permanent=False, now=_now())
+        # the detail is for the operator (server log), never for the job record / API
+        _log.warning("job %s (%s) attempt %s failed: %s: %s", rec["id"], rec["kind"], attempt,
+                     type(e).__name__, str(e)[:300])
+        return _finish_failure(rec, FAILED_MESSAGE, permanent=False, now=_now(), retry_error=RETRY_MESSAGE)
     finally:
         request_ctx._account.reset(tok)
     return _update(rec, status="succeeded", result=result if result is not None else {},

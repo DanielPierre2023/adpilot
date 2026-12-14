@@ -18,7 +18,8 @@ def env(monkeypatch, tmp_path):
 
     users.invalidate()
     accounts.invalidate()
-    saved = dict(jobs._HANDLERS)
+    import adpilot.api.app  # noqa: F401  (registers every module's handlers first, so the
+    saved = dict(jobs._HANDLERS)  # restore below never drops them for later test files)
     yield jobs
     jobs._HANDLERS.clear()
     jobs._HANDLERS.update(saved)
@@ -91,7 +92,62 @@ def test_retry_with_backoff_then_fail(env, monkeypatch):
     clock[0] = 1031.0
     assert jobs.run_pending()["failed"] == 1
     r = jobs.get(j["id"], "acme")
-    assert r["status"] == "failed" and "boom" in r["error"] and r["attempts"] == 2
+    assert r["status"] == "failed" and r["error"] == jobs.FAILED_MESSAGE and r["attempts"] == 2
+
+
+def test_job_errors_never_carry_a_python_class_or_exception_text(env, monkeypatch, caplog):
+    """Audit: a failed render read "Failed: PermanentError: The video could not be
+    rendered..." and, between retries, /jobs showed "TypeError: list indices must be
+    integers or slices, not float". The record keeps only text a person may read; the
+    exception detail goes to the server log."""
+    import logging
+
+    jobs = env
+    clock = [1000.0]
+    monkeypatch.setattr(jobs, "_now", lambda: clock[0])
+
+    @jobs.register("t.typeerr")
+    def typeerr(ctx):
+        raise TypeError("list indices must be integers or slices, not float")
+
+    @jobs.register("t.authored")
+    def authored(ctx):
+        raise jobs.PermanentError("The video could not be rendered. Please try again.")
+
+    @jobs.register("t.rawperm")
+    def rawperm(ctx):
+        raise jobs.PermanentError("KeyError: 'scenes'")
+
+    j = jobs.enqueue("t.typeerr", {}, "acme", max_attempts=2)
+    with caplog.at_level(logging.WARNING, logger="adpilot.jobs"):
+        jobs.run_pending()
+    r = jobs.get(j["id"], "acme")
+    assert r["status"] == "queued" and r["error"] == jobs.RETRY_MESSAGE      # retrying
+    assert "list indices" in caplog.text and "TypeError" in caplog.text     # the detail is logged
+    clock[0] = 2000.0
+    jobs.run_pending()
+    r = jobs.get(j["id"], "acme")
+    assert r["status"] == "failed" and r["error"] == jobs.FAILED_MESSAGE
+    a = jobs.enqueue("t.authored", {}, "acme")
+    b = jobs.enqueue("t.rawperm", {}, "acme")
+    jobs.run_pending()
+    assert jobs.get(a["id"], "acme")["error"] == "The video could not be rendered. Please try again."
+    assert jobs.get(b["id"], "acme")["error"] == jobs.FAILED_MESSAGE
+    for jid in (j["id"], a["id"], b["id"]):
+        text = jobs.public(jobs.get(jid, "acme"))["error"]
+        assert "Error" not in text and "Exception" not in text and "list indices" not in text, text
+
+
+def test_public_cleans_errors_stored_by_an_older_release(env):
+    jobs = env
+    assert jobs.public_error("PermanentError: the remix failed") == "the remix failed"
+    assert jobs.public_error("TypeError: list indices must be integers or slices, not float") == jobs.FAILED_MESSAGE
+    assert jobs.public_error("adpilot.providers.ProviderError: 503") == jobs.FAILED_MESSAGE
+    assert jobs.public_error("PermanentError: ") == jobs.FAILED_MESSAGE
+    assert jobs.public_error("the job runner stopped before the job finished") == \
+        "the job runner stopped before the job finished"
+    assert jobs.public_error(None) is None and jobs.public_error("") is None
+    assert jobs.public({"id": "x", "error": "PermanentError: bad input"})["error"] == "bad input"
 
 
 def test_permanent_error_does_not_retry(env):
@@ -103,7 +159,8 @@ def test_permanent_error_does_not_retry(env):
 
     j = jobs.enqueue("t.perm", {}, "acme", max_attempts=5)
     jobs.run_pending()
-    assert jobs.get(j["id"], "acme")["status"] == "failed"
+    r = jobs.get(j["id"], "acme")
+    assert r["status"] == "failed" and r["error"] == "bad input" and r["attempts"] == 1
 
 
 def test_a_job_attempt_runs_once_across_concurrent_runners(env):

@@ -101,13 +101,27 @@ def _public_doc(rec: dict) -> dict:
     return out
 
 
+def _public_failure(row: dict) -> dict:
+    """``row`` (a render or a list row) with its failure as a person may see it: a raw
+    Python exception, also one an older release stored, becomes the plain sentence of
+    its message code (pipeline.public_error); ``errorCode`` is that code."""
+    from ..video import pipeline as pl
+
+    if not row.get("error"):
+        return row
+    raw = row.get("error")
+    return {**row, "error": pl.public_error(raw), "errorCode": row.get("errorCode") or pl.error_code(raw)}
+
+
 def _render_view(rec: Optional[dict]) -> Optional[dict]:
     if not rec:
         return None
+    rec = _public_failure(rec)
     shots = rec.get("shots") or []
     return {"render_id": rec.get("id"), "status": rec.get("status"), "stage": rec.get("stage"),
             "quality": rec.get("quality"), "byo": rec.get("source") == "byo",
             "credits_reserved": rec.get("creditsReserved"), "error": rec.get("error"),
+            "error_code": rec.get("errorCode"),
             "shots": [{"sid": s.get("sid"), "status": s.get("status"), "seconds": s.get("seconds")}
                       for s in shots],
             "result": rec.get("result")}
@@ -422,10 +436,11 @@ def videos_list(limit: int = 50, _r=Depends(require_role("viewer")), aid=Depends
         if r.get("status") == "rendering" and r.get("renderId"):
             rr = pl.reconcile(r["renderId"], aid)
             if rr and rr.get("status") == "failed":
-                r.update(status="failed", error=rr.get("error"))
+                r.update(status="failed", error=rr.get("error"), errorCode=rr.get("errorCode"))
+    rows = [_public_failure(r) for r in rows]
     rows.sort(key=lambda r: float(r.get("updatedAt") or 0), reverse=True)
     keep = ("docId", "title", "brand", "quality", "aspect", "status", "posterUrl", "videoId",
-            "outputs", "error", "jobId", "renderId", "renderedAt", "updatedAt")
+            "outputs", "error", "errorCode", "jobId", "renderId", "renderedAt", "updatedAt")
     return {"videos": [{k: r.get(k) for k in keep} for r in rows]}
 
 
@@ -436,8 +451,8 @@ def video_get(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(curre
     rec = _doc_or_404(doc_id, aid, _r)
     meta = pl.get_meta(doc_id, aid) or {}
     render = pl.reconcile(meta["renderId"], aid) if meta.get("renderId") else None
-    return {"doc": _public_doc(rec), "meta": {k: v for k, v in meta.items() if k != "accountId"},
-            "render": _render_view(render), "estimate": _estimate(rec, aid)}
+    meta = _public_failure({k: v for k, v in meta.items() if k != "accountId"})
+    return {"doc": _public_doc(rec), "meta": meta, "render": _render_view(render), "estimate": _estimate(rec, aid)}
 
 
 def _normalise(body: dict, stored: dict) -> dict:

@@ -144,6 +144,7 @@
     '.ix-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}' +
     '.ix-form label{min-width:0}.ix-form .ix-k{overflow-wrap:anywhere}' +
     '.ix-form input,.ix-form select,.ix-form textarea{width:100%;max-width:100%;box-sizing:border-box;font:inherit;padding:9px 12px;min-height:40px;border:1px solid var(--field-b);border-radius:12px;background-color:var(--field);color:var(--ink)}' +
+    '.ix-form select{padding-right:30px}' +
     '.ix-form textarea{min-height:64px;resize:vertical}' +
     '.ix-out{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:12px;margin-top:12px}' +
     '.ix-out img{width:100%;border-radius:12px;border:1px solid var(--work-line);background:var(--work)}' +

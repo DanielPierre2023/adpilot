@@ -129,6 +129,7 @@ def test_the_public_surface_is_the_reviewed_list():
     # what the routers registered (exact paths and prefixes ending in "/")
     expected_registered = {
         "/publish/run-due", "/m/", "/jobs/run", "/static/", "/app/extensions.js",
+        "/app/studio.js", "/app/studio.css",   # the studio page's split-out CSS/JS (no account data)
         "/billing/webhook", "/plans",
         "/meta/deauthorize", "/meta/data-deletion", "/meta/data-deletion/status",
         # public site legal pages (routes_public.py; adpilot/public_site.py LEGAL_PATHS)

@@ -17,7 +17,8 @@
       'vx.brief': 'Your brief (optional) — offer, must-say line, mood', 'vx.back': 'All videos',
       'vx.empty': 'No videos yet — direct your first spot.', 'vx.save': 'Save', 'vx.saveRender': 'Save & render',
       'vx.render': 'Render', 'vx.saved': 'Saved', 'vx.st.rendering': 'Rendering', 'vx.st.ready': 'Ready',
-      'vx.st.failed': 'Failed', 'vx.st.queued': 'Queued', 'vx.timeline': 'Timeline', 'vx.scene': 'Scene',
+      'vx.st.failed': 'Failed', 'vx.st.queued': 'Queued',
+      'vx.err.render_failed': 'The video could not be rendered. The reserved credits were returned; please try again.', 'vx.err.render_timeout': 'The video engine took too long to answer. The reserved credits were returned; please try again.', 'vx.timeline': 'Timeline', 'vx.scene': 'Scene',
       'vx.endCard': 'End card', 'vx.text': 'On-screen text', 'vx.vo': 'Voice-over line', 'vx.prompt': 'Shot prompt',
       'vx.dur': 'Length (s)', 'vx.trim': 'Trim start (s)', 'vx.source': 'Picture', 'vx.src.generated': 'AI footage',
       'vx.src.image': 'Still image', 'vx.src.color': 'Brand colour', 'vx.color': 'Colour', 'vx.transition': 'Transition',
@@ -53,7 +54,8 @@
       'vx.brief': 'Brief-ul tău (opțional) — ofertă, mesaj obligatoriu, atmosferă', 'vx.back': 'Toate videoclipurile',
       'vx.empty': 'Niciun video încă — regizează primul spot.', 'vx.save': 'Salvează', 'vx.saveRender': 'Salvează și randează',
       'vx.render': 'Randează', 'vx.saved': 'Salvat', 'vx.st.rendering': 'Se randează', 'vx.st.ready': 'Gata',
-      'vx.st.failed': 'Eșuat', 'vx.st.queued': 'În coadă', 'vx.timeline': 'Cronologie', 'vx.scene': 'Scenă',
+      'vx.st.failed': 'Eșuat', 'vx.st.queued': 'În coadă',
+      'vx.err.render_failed': 'Videoclipul nu a putut fi randat. Creditele rezervate au fost returnate; încearcă din nou.', 'vx.err.render_timeout': 'Motorul video a răspuns prea târziu. Creditele rezervate au fost returnate; încearcă din nou.', 'vx.timeline': 'Cronologie', 'vx.scene': 'Scenă',
       'vx.endCard': 'Card final', 'vx.text': 'Text pe ecran', 'vx.vo': 'Replică voce', 'vx.prompt': 'Prompt cadru',
       'vx.dur': 'Durată (s)', 'vx.trim': 'Taie începutul (s)', 'vx.source': 'Imagine', 'vx.src.generated': 'Filmare AI',
       'vx.src.image': 'Imagine statică', 'vx.src.color': 'Culoare brand', 'vx.color': 'Culoare', 'vx.transition': 'Tranziție',
@@ -89,7 +91,8 @@
       'vx.brief': 'Το brief σας (προαιρετικό) — προσφορά, απαραίτητη φράση, ατμόσφαιρα', 'vx.back': 'Όλα τα βίντεο',
       'vx.empty': 'Κανένα βίντεο ακόμη — σκηνοθετήστε το πρώτο σας.', 'vx.save': 'Αποθήκευση', 'vx.saveRender': 'Αποθήκευση & απόδοση',
       'vx.render': 'Απόδοση', 'vx.saved': 'Αποθηκεύτηκε', 'vx.st.rendering': 'Σε απόδοση', 'vx.st.ready': 'Έτοιμο',
-      'vx.st.failed': 'Απέτυχε', 'vx.st.queued': 'Σε αναμονή', 'vx.timeline': 'Χρονολόγιο', 'vx.scene': 'Σκηνή',
+      'vx.st.failed': 'Απέτυχε', 'vx.st.queued': 'Σε αναμονή',
+      'vx.err.render_failed': 'Δεν ήταν δυνατή η απόδοση του βίντεο. Οι δεσμευμένες μονάδες επιστράφηκαν· δοκιμάστε ξανά.', 'vx.err.render_timeout': 'Η μηχανή βίντεο άργησε πολύ να απαντήσει. Οι δεσμευμένες μονάδες επιστράφηκαν· δοκιμάστε ξανά.', 'vx.timeline': 'Χρονολόγιο', 'vx.scene': 'Σκηνή',
       'vx.endCard': 'Τελική κάρτα', 'vx.text': 'Κείμενο οθόνης', 'vx.vo': 'Φράση αφήγησης', 'vx.prompt': 'Περιγραφή λήψης',
       'vx.dur': 'Διάρκεια (s)', 'vx.trim': 'Περικοπή αρχής (s)', 'vx.source': 'Εικόνα', 'vx.src.generated': 'Λήψη AI',
       'vx.src.image': 'Στατική εικόνα', 'vx.src.color': 'Χρώμα μάρκας', 'vx.color': 'Χρώμα', 'vx.transition': 'Μετάβαση',
@@ -125,7 +128,8 @@
       'vx.brief': 'Votre brief (facultatif) — offre, phrase obligatoire, ambiance', 'vx.back': 'Toutes les vidéos',
       'vx.empty': 'Aucune vidéo — réalisez votre premier spot.', 'vx.save': 'Enregistrer', 'vx.saveRender': 'Enregistrer et rendre',
       'vx.render': 'Rendre', 'vx.saved': 'Enregistré', 'vx.st.rendering': 'Rendu en cours', 'vx.st.ready': 'Prêt',
-      'vx.st.failed': 'Échec', 'vx.st.queued': 'En file', 'vx.timeline': 'Timeline', 'vx.scene': 'Scène',
+      'vx.st.failed': 'Échec', 'vx.st.queued': 'En file',
+      'vx.err.render_failed': 'La vidéo n’a pas pu être rendue. Les crédits réservés ont été restitués ; veuillez réessayer.', 'vx.err.render_timeout': 'Le moteur vidéo a mis trop de temps à répondre. Les crédits réservés ont été restitués ; veuillez réessayer.', 'vx.timeline': 'Timeline', 'vx.scene': 'Scène',
       'vx.endCard': 'Carton final', 'vx.text': 'Texte à l’écran', 'vx.vo': 'Réplique voix off', 'vx.prompt': 'Prompt du plan',
       'vx.dur': 'Durée (s)', 'vx.trim': 'Couper le début (s)', 'vx.source': 'Image', 'vx.src.generated': 'Plan IA',
       'vx.src.image': 'Image fixe', 'vx.src.color': 'Couleur de marque', 'vx.color': 'Couleur', 'vx.transition': 'Transition',
@@ -161,7 +165,8 @@
       'vx.brief': 'Ihr Briefing (optional) — Angebot, Pflichtsatz, Stimmung', 'vx.back': 'Alle Videos',
       'vx.empty': 'Noch keine Videos — inszenieren Sie Ihren ersten Spot.', 'vx.save': 'Speichern', 'vx.saveRender': 'Speichern & rendern',
       'vx.render': 'Rendern', 'vx.saved': 'Gespeichert', 'vx.st.rendering': 'Wird gerendert', 'vx.st.ready': 'Fertig',
-      'vx.st.failed': 'Fehlgeschlagen', 'vx.st.queued': 'In der Warteschlange', 'vx.timeline': 'Zeitleiste', 'vx.scene': 'Szene',
+      'vx.st.failed': 'Fehlgeschlagen', 'vx.st.queued': 'In der Warteschlange',
+      'vx.err.render_failed': 'Das Video konnte nicht gerendert werden. Die reservierten Credits wurden zurückgebucht; bitte versuchen Sie es erneut.', 'vx.err.render_timeout': 'Die Video-Engine hat zu lange nicht geantwortet. Die reservierten Credits wurden zurückgebucht; bitte versuchen Sie es erneut.', 'vx.timeline': 'Zeitleiste', 'vx.scene': 'Szene',
       'vx.endCard': 'Endkarte', 'vx.text': 'Bildschirmtext', 'vx.vo': 'Sprechertext', 'vx.prompt': 'Shot-Prompt',
       'vx.dur': 'Länge (s)', 'vx.trim': 'Anfang kürzen (s)', 'vx.source': 'Bild', 'vx.src.generated': 'KI-Footage',
       'vx.src.image': 'Standbild', 'vx.src.color': 'Markenfarbe', 'vx.color': 'Farbe', 'vx.transition': 'Übergang',
@@ -198,9 +203,23 @@
     return s;
   }
 
+  // A failed render's message in the studio's language: the API's error_code (render_failed,
+  // render_timeout) picks the translation; a job (no code) is matched by its English text;
+  // any other message (authored on the server) is shown as sent.
+  var ERR_CODES = ['render_failed', 'render_timeout'];
+  var RUNNER_FAILED = ['The job could not be completed. Please try again.',
+    'The last attempt did not finish; the job will be tried again shortly.'];
+  function failText(code, text) {
+    if (!code && text) {
+      ERR_CODES.forEach(function (c) { if (STR.en['vx.err.' + c] === text) code = c; });
+      if (RUNNER_FAILED.indexOf(text) >= 0) code = 'render_failed';
+    }
+    return ERR_CODES.indexOf(code) >= 0 ? T('vx.err.' + code) : String(text || '');
+  }
+
   if (!document.getElementById('vx-css')) {
     var css = document.createElement('link');
-    css.id = 'vx-css'; css.rel = 'stylesheet'; css.href = '/static/video-editor.css';
+    css.id = 'vx-css'; css.rel = 'stylesheet'; css.href = typeof AP.cssHref === 'function' ? AP.cssHref('/static/video-editor.css') : '/static/video-editor.css';  // versioned URL
     document.head.appendChild(css);
   }
 
@@ -272,7 +291,7 @@
         else if (j.status === 'queued') box.msg.textContent = T('vx.queuedMsg');
         if (j.status === 'succeeded' || j.status === 'failed') {
           clearInterval(timer);
-          if (j.status === 'failed') { box.msg.textContent = T('vx.st.failed') + ': ' + (j.error || ''); AP.toast(T('vx.st.failed'), true); }
+          if (j.status === 'failed') { box.msg.textContent = T('vx.st.failed') + ': ' + failText(j.error_code || j.errorCode, j.error); AP.toast(T('vx.st.failed'), true); }
           if (onDone) onDone(j);
         }
       } catch (e) { /* transient: try again next tick */ }
@@ -739,7 +758,7 @@
     if (S.meta.mode === 'presenter' || (res && res.provenance && res.provenance.deep_fake)) {
       prev.appendChild(h('div', { cls: 'vx-note vx-ai', role: 'note', text: T('vx.pr.ai') }));
     }
-    if (S.render && S.render.status === 'failed' && S.render.error) prev.appendChild(h('div', { cls: 'vx-note', text: T('vx.st.failed') + ': ' + S.render.error }));
+    if (S.render && S.render.status === 'failed' && S.render.error) prev.appendChild(h('div', { cls: 'vx-note', text: T('vx.st.failed') + ': ' + failText(S.render.error_code, S.render.error) }));
     S.ui.progress = h('div', {}); prev.appendChild(S.ui.progress);
     left.appendChild(prev);
 
@@ -766,12 +785,13 @@
     right.appendChild(settingsCard());
     right.appendChild(endCardCard());
 
-    // footer
+    // footer: the last item of the right column (sticky at the bottom of the window while
+    // that column scrolls), so it never covers the timeline or the scene being edited
     S.ui.cost = h('span', { cls: 'vx-sub grow' });
     var save = h('button', { cls: 'btn ghost', type: 'button', text: T('vx.save'), onclick: function () { saveDoc(false); } });
     var rnd = h('button', { cls: 'btn pri', type: 'button', text: T(S.meta.status === 'storyboard' ? 'vx.render' : 'vx.saveRender'),
       onclick: function () { saveDoc(true); } });
-    wrap.appendChild(h('div', { cls: 'vx-foot' }, [S.ui.cost, save, rnd]));
+    right.appendChild(h('div', { cls: 'vx-foot' }, [S.ui.cost, h('div', { cls: 'vx-foot-b' }, [save, rnd])]));
     footer();
   }
 
