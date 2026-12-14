@@ -217,8 +217,40 @@ C = {
                  "Es läuft nur über die Engines von AdPilot, nie über einen eigenen Schlüssel, und wird als "
                  "Standard-Video ({w_standard} Credits) je angefangene {block_s} Sekunden erzeugter Sprache berechnet. "
                  "Das Ergebnis zeigt eine realistische Person, die Worte sagt, die sie nie gesagt hat; deshalb zeigt "
-                 "das Studio daneben den Hinweis zur Offenlegungspflicht nach Artikel 50 Absatz 4 (siehe "
-                 "Rechtliches)."),
+                 "das Studio daneben den Hinweis zur Offenlegungspflicht nach Artikel 50 Absatz 4 (siehe Rechtliches). "
+                 "Zwei Stufen: Standard und, ab dem Tarif Business, Premium ({w_premium} Credits je Block) über eine "
+                 "Engine mit höherer Wiedergabetreue; die Standard-Kette hat zwei Engines in Ausfallreihenfolge "
+                 "(Failover). Gecastete Presenter (POST /presenters/cast, GET /presenters) sind synthetische Personen, "
+                 "die eine Marke behält: vier als KI gekennzeichnete Porträts gegen eine einmalige Gebühr von "
+                 "{cast_credits} Credits, in einer vom Tarif festgelegten Anzahl pro Marke, danach mit presenter_id "
+                 "statt eines Fotos gedreht."),
+                ("[[rx.nav]] (Anzeigen-Remix, nur über die Engines von AdPilot): POST /remix/static bearbeitet eines "
+                 "der eigenen Bilder des Kontos nach einer Beschreibung (+ bis zu {remix_refs} eigene Referenzbilder), "
+                 "{remix_credits} Bild-Credits; POST /remix/clone erstellt eine neue Anzeige im Format eines "
+                 "hochgeladenen Referenzvideos (POST /media/upload-video, MP4 bis {video_upload_mb} MB; 8 bis "
+                 "{clone_max_s} Sekunden; Beschreibung und/oder Skript; bis zu {clone_refs} Produktbilder), "
+                 "{clone_credits} Video-Credits je angefangenen {block_s}-Sekunden-Block ({clone_hd_credits} in "
+                 "1080p); POST /remix/restyle gibt einem eigenen Clip des Kontos (bis {restyle_max_s} Sekunden) einen "
+                 "neuen Look, {restyle_credits} Credits ({restyle_hd_credits} in 1080p), wobei der Originalton "
+                 "erhalten bleibt, außer keep_audio ist false. Klonen und Umgestalten verlangen rights_confirmed: true "
+                 "(sonst 422 rights_required); jede Beschreibung und jedes Skript durchläuft zuerst den "
+                 "Compliance-Schutz mit den Regeln der Marke (422 compliance_blocked mit den gefundenen Problemen; "
+                 "nichts wird reserviert). GET /remix/runs listet die Läufe mit dem Katalog (was der Tarif enthält, "
+                 "Verfügbarkeit, Credits); ein Klon wird als trainedAlgorithmicMedia markiert, ein Bild-Remix oder "
+                 "eine Umgestaltung als compositeSynthetic."),
+                ("[[ct.nav]] (Cartoon-Stilpaket, nur über die Engines von AdPilot): POST /cartoon/stills zeichnet "
+                 "eines der eigenen Bilder des Kontos in einem von {cartoon_styles} Looks neu (Stil, ein optionaler "
+                 "Hinweis, Format, optional eines der Maskottchen der Marke), {cartoon_credits} Bild-Credits, mit zwei "
+                 "Bearbeitungs-Engines in Ausfallreihenfolge; der Tarif Free bietet {cartoon_trial} Cartoon-Bilder mit "
+                 "Wasserzeichen zum Ausprobieren (danach 402 cartoon_trial). POST /mascots/cast erstellt ein "
+                 "Maskottchen der Marke aus einem Namen und einer Beschreibung (oder aus einer eigenen Zeichnung der "
+                 "Marke als image_id): ein Basisbild plus {mascot_poses} Posen derselben Figur auf dem hauseigenen "
+                 "Figurenmodell, einmalig {mascot_credits} Credits, in einer vom Tarif festgelegten Anzahl pro Marke "
+                 "(402 cast_limit); GET /mascots, PATCH /mascots/<id> (name, chosen_image_id), DELETE /mascots/<id>. "
+                 "Hinweise und Beschreibungen durchlaufen den Compliance-Schutz (422 compliance_blocked). GET "
+                 "/cartoon/runs listet die Bilder mit dem Katalog (Tarif, Verfügbarkeit, Credits, Stile, "
+                 "Testkontingent) und die fertigen Maskottchen der Marke; ein Cartoon-Bild wird als compositeSynthetic "
+                 "markiert, ein Maskottchen-Bogen als trainedAlgorithmicMedia."),
             ],
             "intel_h": "Intelligence",
             "intel": [

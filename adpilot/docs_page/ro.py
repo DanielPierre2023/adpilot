@@ -213,7 +213,39 @@ C = {
                  "și se taxează ca video standard ({w_standard} de credite) pentru fiecare interval început de "
                  "{block_s} secunde de vorbire produsă. Rezultatul arată o persoană realistă care rostește cuvinte pe "
                  "care nu le-a spus niciodată, așa că studioul afișează lângă el nota de informare cerută de articolul "
-                 "50 alineatul (4) (vezi secțiunea despre transparența AI)."),
+                 "50 alineatul (4) (vezi secțiunea despre transparența AI). Două niveluri: standard și, de la planul "
+                 "Business, premium ({w_premium} de credite pe interval) pe un motor de fidelitate mai mare; lanțul "
+                 "standard are două motoare în ordine de rezervă (failover). Prezentatorii distribuiți (POST "
+                 "/presenters/cast, GET /presenters) sunt persoane sintetice pe care un brand le păstrează: patru "
+                 "portrete marcate ca AI, pentru o taxă unică de {cast_credits} credite, în număr per brand stabilit "
+                 "de plan, apoi filmate cu presenter_id în loc de o fotografie."),
+                ("[[rx.nav]] (remix de reclame, doar pe motoarele AdPilot): POST /remix/static editează una dintre "
+                 "imaginile proprii ale contului pe baza unei descrieri (+ până la {remix_refs} imagini de referință "
+                 "proprii), {remix_credits} credite de imagine; POST /remix/clone creează o reclamă nouă în formatul "
+                 "unui videoclip de referință încărcat (POST /media/upload-video, MP4 de până la {video_upload_mb} MB; "
+                 "între 8 și {clone_max_s} de secunde; descriere și/sau scenariu; până la {clone_refs} imagini de "
+                 "produs), {clone_credits} de credite video pentru fiecare interval început de {block_s} secunde "
+                 "({clone_hd_credits} în 1080p); POST /remix/restyle dă unui clip propriu al contului (până la "
+                 "{restyle_max_s} secunde) un aspect nou, {restyle_credits} de credite ({restyle_hd_credits} în "
+                 "1080p), iar sunetul original se păstrează, cu excepția cazului în care keep_audio este false. "
+                 "Clonarea și restilizarea cer rights_confirmed: true (altfel 422 rights_required); fiecare descriere "
+                 "și fiecare scenariu trec mai întâi prin scutul de conformitate cu regulile brandului (422 "
+                 "compliance_blocked, cu problemele găsite; nu se rezervă nimic). GET /remix/runs listează rulările "
+                 "împreună cu catalogul (ce include planul, disponibilitate, credite); o clonă este marcată "
+                 "trainedAlgorithmicMedia, un remix static sau o restilizare compositeSynthetic."),
+                ("[[ct.nav]] (pachet de stiluri desen animat, doar pe motoarele AdPilot): POST /cartoon/stills "
+                 "redesenează una dintre imaginile proprii ale contului într-unul dintre cele {cartoon_styles} stiluri "
+                 "(stilul, o notă opțională, formatul și, opțional, una dintre mascotele brandului), {cartoon_credits} "
+                 "credite de imagine, cu două motoare de editare în ordine de rezervă; planul Gratuit oferă "
+                 "{cartoon_trial} imagini de probă cu filigran (apoi 402 cartoon_trial). POST /mascots/cast creează o "
+                 "mascotă a brandului dintr-un nume și o descriere (sau din desenul propriu al brandului, ca "
+                 "image_id): o imagine de bază plus {mascot_poses} ipostaze ale aceluiași personaj, pe modelul de "
+                 "personaje al AdPilot, {mascot_credits} credite o singură dată, în număr per brand stabilit de plan "
+                 "(402 cast_limit); GET /mascots, PATCH /mascots/<id> (name, chosen_image_id), DELETE /mascots/<id>. "
+                 "Notele și descrierile trec prin scutul de conformitate (422 compliance_blocked). GET /cartoon/runs "
+                 "listează imaginile împreună cu catalogul (plan, disponibilitate, credite, stiluri, perioadă de "
+                 "probă) și mascotele gata ale brandului; o imagine este marcată compositeSynthetic, o planșă de "
+                 "mascotă trainedAlgorithmicMedia."),
             ],
             "intel_h": "Inteligență",
             "intel": [

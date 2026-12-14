@@ -196,7 +196,35 @@ C = {
                  "talking-avatar model with a house voice, {pr_min_s} to {pr_max_s} seconds of speech. It runs on "
                  "AdPilot's engines only, never on an own key, and is billed as standard video ({w_standard} credits) "
                  "per started {block_s} seconds of speech produced. The result shows a realistic person saying words "
-                 "they never said, so the studio shows the Article 50(4) disclosure note next to it (see Legal)."),
+                 "they never said, so the studio shows the Article 50(4) disclosure note next to it (see Legal). Two "
+                 "tiers: standard and, from the Business plan, premium ({w_premium} credits per block) on a "
+                 "higher-fidelity engine; the standard chain has two engines in failover order. Cast presenters (POST "
+                 "/presenters/cast, GET /presenters) are synthetic people a brand keeps: four AI-marked portraits for "
+                 "a one-time {cast_credits}-credit fee, a per-brand number set by the plan, then filmed with "
+                 "presenter_id instead of a photo."),
+                ("[[rx.nav]] (ad remix, house engines only): POST /remix/static edits one of the account's own "
+                 "pictures from a prompt (+ up to {remix_refs} own reference pictures), {remix_credits} image credits; "
+                 "POST /remix/clone makes a new ad in the format of an uploaded reference video (POST "
+                 "/media/upload-video, MP4 up to {video_upload_mb} MB; 8 to {clone_max_s} seconds; prompt and/or "
+                 "script; up to {clone_refs} product pictures), {clone_credits} video credits per started "
+                 "{block_s}-second block ({clone_hd_credits} in 1080p); POST /remix/restyle gives the account's own "
+                 "clip (up to {restyle_max_s} seconds) a new look, {restyle_credits} credits ({restyle_hd_credits} in "
+                 "1080p), source audio kept unless keep_audio is false. Clone and restyle need rights_confirmed: true "
+                 "(422 rights_required otherwise); every prompt and script first passes the Compliance shield with the "
+                 "brand's rules (422 compliance_blocked with the issues; nothing is reserved). GET /remix/runs lists "
+                 "the runs with the catalog (what the plan includes, availability, credits); a clone is marked "
+                 "trainedAlgorithmicMedia, a static remix or restyle compositeSynthetic."),
+                ("[[ct.nav]] (cartoon style pack, house engines only): POST /cartoon/stills redraws one of the "
+                 "account's own pictures in one of {cartoon_styles} looks (style, an optional note, format, optionally "
+                 "one of the brand's mascots), {cartoon_credits} image credits, two edit engines in failover order; "
+                 "the Free plan has {cartoon_trial} watermarked stills to try (402 cartoon_trial after that). POST "
+                 "/mascots/cast makes a brand mascot from a name and a brief (or the brand's own drawing as "
+                 "image_id): a base picture plus {mascot_poses} poses of the same character on the house character "
+                 "model, {mascot_credits} credits once, a number per brand set by the plan (402 cast_limit); GET "
+                 "/mascots, PATCH /mascots/<id> (name, chosen_image_id), DELETE /mascots/<id>. Notes and briefs pass "
+                 "the Compliance shield (422 compliance_blocked). GET /cartoon/runs lists the stills with the catalog "
+                 "(plan, availability, credits, styles, trial) and the brand's ready mascots; a still is marked "
+                 "compositeSynthetic, a mascot sheet trainedAlgorithmicMedia."),
             ],
             "intel_h": "Intelligence",
             "intel": [
