@@ -252,6 +252,11 @@ C = {
                 ("Dans la [[vx.timeline]] de l'éditeur, faites glisser les scènes pour les réordonner et modifiez le "
                  "texte, la phrase de voix off, la consigne de plan et la durée de chaque scène ; ajoutez des "
                  "[[vx.captions]] et réglez le [[vx.endCard]]."),
+                ("[[vx.capStyle]] sous [[vx.captions]] choisit leur dessin : [[vx.cs.box]] (des phrases entières sur un "
+                 "cartouche sombre), [[vx.cs.highlight]] (le mot prononcé s'allume dans la couleur d'accent), "
+                 "[[vx.cs.oneword]] (un grand mot à la fois), [[vx.cs.slam]] (deux mots immenses en capitales, centrés) "
+                 "et [[vx.cs.topline]] (une ligne discrète près du haut, avec le mot clé dans la couleur d'accent). Avec "
+                 "une voix off AdPilot, les mots suivent la parole ; sinon leur calage est estimé d'après le texte."),
                 ("[[vx.saveRender]] refait uniquement les plans modifiés et ne facture que ceux-là. Les modifications "
                  "de texte ou d'ordre sont gratuites."),
                 ("[[vx.animate]] sur une publicité transforme son image en un clip de {animate_card_s} "
@@ -269,6 +274,11 @@ C = {
                  "commencée) est inclus à partir de l'offre Business."),
             ],
             "notes": [
+                ("Avant la passe finale, chaque sous-titre est vérifié : il reste dans la zone sûre de la plateforme (où "
+                 "se trouvent les boutons et la description de l'application sur un reel), garde une taille et un "
+                 "contraste lisibles, ne couvre jamais le logo, le titre ou le filigrane et ne déborde jamais sur la carte "
+                 "de fin. Un sous-titre qui échouerait est déplacé vers l'endroit libre suivant ou agrandi, jamais "
+                 "supprimé ; l'aperçu indique combien ont été déplacés."),
                 ("Un plan qu'aucun moteur vidéo n'a pu produire est remplacé par une couleur de la marque et n'est pas "
                  "facturé ; si le rendu complet échoue, les crédits vous sont rendus."),
                 ("Chaque vidéo générée porte dans le fichier MP4 le marqueur IA lisible par machine. Un "

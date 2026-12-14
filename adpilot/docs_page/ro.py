@@ -154,6 +154,7 @@ C = {
         "create": {
             "title": "Creare: campanii, editor, video, inteligență",
             "p": [
+                ("În spatele fiecărei generări stă consiliul creativ AdPilot: un strateg de brand, un strateg de marketing, un specialist SEO și GEO, un specialist în social media și viralitate, un specialist în bugete media, un șef de copywriting, un analist de piețe și concurenți, un lingvist nativ pentru fiecare limbă oferită, un director artistic și fotograf, un regizor, un scenarist de comedie și designer de personaje, un coach pentru prezentatori și un consiliu de revizuire creativă. Au o singură ștachetă — nimic banal, o poveste cu o eliberare, concret și adevărat, nativ în limba țintă, potrivit rețelei — iar consiliul de revizuire rescrie tot ce ar fi putut scrie o agenție umană competentă."),
                 ("Fluxul în două clicuri ([[nav.studio]] → [[qc.urlLabel]] → [[qc.go]]) citește site-ul, salvează "
                  "sau refolosește brandul și generează campania. Implicit: obiectivul dedus din site, până la două "
                  "rețele conectate (Meta, dacă nu este conectată niciuna), prima limbă a site-ului și până la trei "
@@ -202,6 +203,13 @@ C = {
                  "premium {w_premium}, 4K {w_4k}. O nouă randare taxează doar cadrele modificate; un cadru pe care "
                  "niciun motor nu l-a putut realiza este înlocuit cu o culoare a brandului și nu se taxează, iar "
                  "creditele unei randări eșuate sunt returnate. Video nu este disponibil pe planul Gratuit."),
+                ("Subtitrările sunt desenate de compozitorul propriu AdPilot în cinci stiluri ([[vx.capStyle]]: "
+                 "[[vx.cs.box]], [[vx.cs.highlight]], [[vx.cs.oneword]], [[vx.cs.slam]], [[vx.cs.topline]]), "
+                 "sincronizate cuvânt cu cuvânt cu vocea AdPilot când există una și estimate din text în rest. "
+                 "Înainte de pasul final, fiecare subtitrare este verificată față de zona sigură a platformei, o "
+                 "mărime minimă, un contrast minim și logo, titlu, filigran și cadru final; o subtitrare care nu "
+                 "trece este mutată în următorul loc liber sau mărită, niciodată eliminată, iar rezultatul randării "
+                 "arată câte au fost mutate."),
                 ("[[vx.animate]] pe cardul unei reclame transformă imaginea ei salvată într-un singur clip video de "
                  "{animate_card_s} secunde generat din imagine, fără cadru final și fără sunet (POST /videos/animate "
                  "acceptă între {animate_min} și {animate_max} secunde și o calitate; cardul cere calitatea standard "

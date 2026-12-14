@@ -241,6 +241,11 @@ C = {
                 ("În [[vx.timeline]] din editor, trageți scenele pentru a le reordona și modificați textul, replica "
                  "vocii, descrierea cadrului și durata fiecărei scene; adăugați [[vx.captions]] și setați "
                  "[[vx.endCard]]."),
+                ("[[vx.capStyle]] de sub [[vx.captions]] alege cum sunt desenate: [[vx.cs.box]] (fraze întregi pe o "
+                 "casetă închisă), [[vx.cs.highlight]] (cuvântul rostit se aprinde în culoarea de accent), "
+                 "[[vx.cs.oneword]] (un singur cuvânt mare pe rând), [[vx.cs.slam]] (două cuvinte uriașe cu majuscule, "
+                 "centrate) și [[vx.cs.topline]] (o linie discretă în partea de sus, cu cuvântul-cheie în culoarea de "
+                 "accent). Cu o voce AdPilot, cuvintele urmează vorbirea; altfel, sincronizarea este estimată din text."),
                 ("[[vx.saveRender]] reface doar cadrele modificate și taxează doar pentru acestea. Modificările de "
                  "text sau de ordine sunt gratuite."),
                 ("[[vx.animate]] pe o reclamă transformă imaginea ei într-un clip de {animate_card_s} "
@@ -258,6 +263,11 @@ C = {
                  "este inclus începând cu planul Business."),
             ],
             "notes": [
+                ("Înainte de pasul final, fiecare subtitrare este verificată: rămâne în zona sigură a platformei (unde "
+                 "stau butoanele și descrierea aplicației pe un reel), păstrează o mărime și un contrast lizibile, nu "
+                 "acoperă niciodată logoul, titlul sau filigranul și nu trece niciodată peste cadrul final. O subtitrare "
+                 "care nu ar trece este mutată în următorul loc liber sau mărită, niciodată eliminată; previzualizarea "
+                 "arată câte au fost mutate."),
                 ("Un cadru pe care niciun motor video nu l-a putut realiza este înlocuit cu o culoare a brandului și "
                  "nu se taxează; dacă întreaga randare eșuează, creditele vă sunt returnate."),
                 ("Fiecare videoclip generat poartă în fișierul MP4 marcajul AI care poate fi citit "

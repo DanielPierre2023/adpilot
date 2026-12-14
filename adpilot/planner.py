@@ -161,18 +161,25 @@ class PlanReply(BaseModel):
     slots: list[_SlotIdea] = Field(default_factory=list, max_length=MAX_SLOTS)
 
 
-PLANNER_SYSTEM = (
-    "You are AdPilot's campaign planner, a senior media strategist. You receive a brand, "
-    "its objective, budget and period, and a dated list of creative slots (day, network, "
-    "market, local holiday when one is near). For every slot write a THEME (one sentence: "
-    "what the creative is about, tied to a real product, offer or value of the brand), a "
-    "HOOK (the opening line idea, specific, no hype) and an ANGLE (one word: proof, offer, "
-    "story, how-to, seasonal, social-proof, launch, urgency, education). Build an arc: "
-    "launch slots introduce, build slots deepen with proof and use cases, push slots close "
-    "with the offer and the holiday hooks. Never repeat a theme. Write in the language "
-    "asked. Reply with JSON only: {\"summary\": \"3 sentences on the arc\", \"slots\": "
-    "[{\"i\": 0, \"theme\": \"...\", \"hook\": \"...\", \"angle\": \"...\"}]} — one entry "
-    "per slot index given, nothing else.")
+def _planner_system() -> str:
+    from .specialists import council
+
+    return council(
+        "strategy", "budget", "market", "social", "copy", "critic", story="copy",
+        task=("You are AdPilot's campaign planner, a senior media strategist. You receive a brand, "
+              "its objective, budget and period, and a dated list of creative slots (day, network, "
+              "market, local holiday when one is near). For every slot write a THEME (one sentence: "
+              "what the creative is about, tied to a real product, offer or value of the brand), a "
+              "HOOK (the opening line idea, specific, no hype) and an ANGLE (one word: proof, offer, "
+              "story, how-to, seasonal, social-proof, launch, urgency, education). Build an arc: "
+              "launch slots introduce, build slots deepen with proof and use cases, push slots close "
+              "with the offer and the holiday hooks; spend where the audience is and say what each "
+              "phase should prove. Never repeat a theme. Write in the language asked. Reply with JSON "
+              'only: {"summary": "3 sentences on the arc", "slots": [{"i": 0, "theme": "...", '
+              '"hook": "...", "angle": "..."}]} — one entry per slot index given, nothing else.'))
+
+
+PLANNER_SYSTEM = _planner_system()
 
 
 def _brand_facts(brand, target: Optional[dict]) -> str:

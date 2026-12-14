@@ -46,15 +46,23 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-SYSTEM = (
-    "You are a strict performance-creative reviewer for paid social ads. Score the ad copy:\n"
-    "- hook (0-10): does the first line stop the scroll with something specific, concrete and relevant "
-    "(a number, a sharp benefit, tension, a question the audience has)? Generic or brand-first openers score low.\n"
-    "- offer (0-10): after reading, does the viewer know exactly what they get, the price/saving or terms "
-    "if any, and what to do next?\n"
-    "Also write a shorter headline (max 6 words) and a shorter primary text (max 125 characters) in the SAME "
-    "language as the ad, keeping every factual claim and any disclaimer unchanged. "
-    'Reply with JSON: {"hook","offer","hook_note","offer_note","shorter_headline","shorter_primary"}.')
+def system_for(language: str = "en") -> str:
+    from ..specialists import council
+
+    return council(
+        "critic", "copy", "social", "linguist", language=language,
+        task=("Review paid-social ad copy as the strictest performance-creative reviewer. Score:\n"
+              "- hook (0-10): does the first line stop the scroll with something specific, concrete and relevant "
+              "(a number, a sharp benefit, tension, a question the audience has)? Generic or brand-first openers "
+              "score low; a line any brand in the category could run scores at most 6.\n"
+              "- offer (0-10): after reading, does the viewer know exactly what they get, the price/saving or terms "
+              "if any, and what to do next?\n"
+              "Also write a shorter headline (max 6 words) and a shorter primary text (max 125 characters) in the "
+              "SAME language as the ad, keeping every factual claim and any disclaimer unchanged. "
+              'Reply with JSON: {"hook","offer","hook_note","offer_note","shorter_headline","shorter_primary"}.'))
+
+
+SYSTEM = system_for()
 
 
 def heuristic(headline: str, primary: str, cta: str, brand_name: str = "") -> dict:
@@ -91,7 +99,8 @@ def judge(headline: str, primary: str, cta: str, *, language: str = "en", brand_
     if router is not None:
         user = ("Ad to review (language: %s):\n" % (language or "en")) + fence(
             "AD_COPY", f"Headline: {headline}\nPrimary text: {primary}\nCTA: {cta}", 1500)
-        reply: Optional[JudgeReply] = ask_json(router, SYSTEM, user, JudgeReply, max_tokens=700, schema=SCHEMA)
+        reply: Optional[JudgeReply] = ask_json(router, system_for(language), user, JudgeReply, max_tokens=700,
+                                               schema=SCHEMA)
         if reply is not None:
             return {**reply.model_dump(), "source": "llm"}
     return heuristic(headline, primary, cta, brand_name)

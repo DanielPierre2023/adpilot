@@ -25,7 +25,8 @@
       'vx.regen': 'Re-generate this shot on the next render', 'vx.left': 'Move left', 'vx.right': 'Move right',
       'vx.del': 'Remove scene', 'vx.add': 'Add scene', 'vx.captions': 'Captions', 'vx.capAdd': 'Add caption',
       'vx.capVo': 'From voice-over', 'vx.capOn': 'Burn in captions', 'vx.capPos': 'Position', 'vx.pos.top': 'Top',
-      'vx.pos.center': 'Centre', 'vx.pos.bottom': 'Bottom', 'vx.sound': 'Sound & format', 'vx.volume': 'Music volume',
+      'vx.pos.center': 'Centre', 'vx.pos.bottom': 'Bottom',
+      'vx.capStyle': 'Caption style', 'vx.capAccent': 'Accent', 'vx.cs.box': 'Box', 'vx.cs.highlight': 'Highlight', 'vx.cs.oneword': 'One word', 'vx.cs.slam': 'Slam', 'vx.cs.topline': 'Top line', 'vx.cs.box.d': 'Whole phrases on a dark box: the classic, easy-to-read subtitle.', 'vx.cs.highlight.d': 'Short phrases; the word being spoken lights up in the accent colour.', 'vx.cs.oneword.d': 'One big word at a time, in step with the voice-over.', 'vx.cs.slam.d': 'Two words at most, huge, in capitals, centred: punchy hooks.', 'vx.cs.topline.d': 'One quiet line near the top with the key word in the accent colour.', 'vx.capGate': 'Before the final pass every caption is checked: it stays inside the platform’s safe zone, keeps a readable size and contrast, never covers the logo, headline or watermark and never runs over the end card.', 'vx.capReport': '{n} captions · {style}', 'vx.capTimed': 'timed to the voice-over', 'vx.capMoved': '{n} moved into a clear spot', 'vx.capFixed': 'size or contrast corrected', 'vx.sound': 'Sound & format', 'vx.volume': 'Music volume',
       'vx.headline': 'Headline', 'vx.cta': 'Button text', 'vx.url': 'Link shown', 'vx.cost': 'Re-render: {n} credits ({s} s of new footage)',
       'vx.costFree': 'Re-render: free — no new footage', 'vx.unsaved': 'Unsaved changes',
       'vx.conflict': 'This video changed elsewhere — reloaded the latest version.', 'vx.download': 'Download',
@@ -61,7 +62,8 @@
       'vx.regen': 'Regenerează cadrul la următoarea randare', 'vx.left': 'Mută la stânga', 'vx.right': 'Mută la dreapta',
       'vx.del': 'Șterge scena', 'vx.add': 'Adaugă scenă', 'vx.captions': 'Subtitrări', 'vx.capAdd': 'Adaugă subtitrare',
       'vx.capVo': 'Din voce', 'vx.capOn': 'Arde subtitrările', 'vx.capPos': 'Poziție', 'vx.pos.top': 'Sus',
-      'vx.pos.center': 'Centru', 'vx.pos.bottom': 'Jos', 'vx.sound': 'Sunet și format', 'vx.volume': 'Volum muzică',
+      'vx.pos.center': 'Centru', 'vx.pos.bottom': 'Jos',
+      'vx.capStyle': 'Stil subtitrări', 'vx.capAccent': 'Accent', 'vx.cs.box': 'Casetă', 'vx.cs.highlight': 'Evidențiat', 'vx.cs.oneword': 'Un cuvânt', 'vx.cs.slam': 'Slam', 'vx.cs.topline': 'Linie sus', 'vx.cs.box.d': 'Fraze întregi pe o casetă închisă: subtitrarea clasică, ușor de citit.', 'vx.cs.highlight.d': 'Fraze scurte; cuvântul rostit se aprinde în culoarea de accent.', 'vx.cs.oneword.d': 'Un singur cuvânt mare pe rând, în ritmul vocii.', 'vx.cs.slam.d': 'Cel mult două cuvinte, uriașe, cu majuscule, centrate: hook-uri cu impact.', 'vx.cs.topline.d': 'O linie discretă în partea de sus, cu cuvântul-cheie în culoarea de accent.', 'vx.capGate': 'Înainte de pasul final, fiecare subtitrare e verificată: rămâne în zona sigură a platformei, păstrează o mărime și un contrast lizibile, nu acoperă logoul, titlul sau filigranul și nu trece peste cadrul final.', 'vx.capReport': '{n} subtitrări · {style}', 'vx.capTimed': 'sincronizate cu vocea', 'vx.capMoved': '{n} mutate într-un loc liber', 'vx.capFixed': 'mărime sau contrast corectate', 'vx.sound': 'Sunet și format', 'vx.volume': 'Volum muzică',
       'vx.headline': 'Titlu', 'vx.cta': 'Text buton', 'vx.url': 'Link afișat', 'vx.cost': 'Re-randare: {n} credite ({s} s filmare nouă)',
       'vx.costFree': 'Re-randare: gratuită — fără filmare nouă', 'vx.unsaved': 'Modificări nesalvate',
       'vx.conflict': 'Videoclipul a fost modificat în altă parte — am reîncărcat ultima versiune.', 'vx.download': 'Descarcă',
@@ -97,7 +99,8 @@
       'vx.regen': 'Νέα λήψη στην επόμενη απόδοση', 'vx.left': 'Μετακίνηση αριστερά', 'vx.right': 'Μετακίνηση δεξιά',
       'vx.del': 'Αφαίρεση σκηνής', 'vx.add': 'Προσθήκη σκηνής', 'vx.captions': 'Υπότιτλοι', 'vx.capAdd': 'Προσθήκη υπότιτλου',
       'vx.capVo': 'Από την αφήγηση', 'vx.capOn': 'Ενσωμάτωση υποτίτλων', 'vx.capPos': 'Θέση', 'vx.pos.top': 'Πάνω',
-      'vx.pos.center': 'Κέντρο', 'vx.pos.bottom': 'Κάτω', 'vx.sound': 'Ήχος & μορφή', 'vx.volume': 'Ένταση μουσικής',
+      'vx.pos.center': 'Κέντρο', 'vx.pos.bottom': 'Κάτω',
+      'vx.capStyle': 'Στυλ υποτίτλων', 'vx.capAccent': 'Χρώμα έμφασης', 'vx.cs.box': 'Πλαίσιο', 'vx.cs.highlight': 'Επισήμανση', 'vx.cs.oneword': 'Μία λέξη', 'vx.cs.slam': 'Slam', 'vx.cs.topline': 'Γραμμή επάνω', 'vx.cs.box.d': 'Ολόκληρες φράσεις σε σκούρο πλαίσιο: ο κλασικός, ευανάγνωστος υπότιτλος.', 'vx.cs.highlight.d': 'Σύντομες φράσεις· η λέξη που εκφωνείται φωτίζεται στο χρώμα έμφασης.', 'vx.cs.oneword.d': 'Μία μεγάλη λέξη κάθε φορά, στον ρυθμό της αφήγησης.', 'vx.cs.slam.d': 'Το πολύ δύο λέξεις, τεράστιες, με κεφαλαία, στο κέντρο: δυνατά hooks.', 'vx.cs.topline.d': 'Μία διακριτική γραμμή κοντά στην κορυφή με τη λέξη-κλειδί στο χρώμα έμφασης.', 'vx.capGate': 'Πριν από το τελικό πέρασμα κάθε υπότιτλος ελέγχεται: μένει μέσα στην ασφαλή ζώνη της πλατφόρμας, διατηρεί ευανάγνωστο μέγεθος και αντίθεση, δεν καλύπτει ποτέ το λογότυπο, τον τίτλο ή το υδατογράφημα και δεν περνά ποτέ πάνω από την τελική κάρτα.', 'vx.capReport': '{n} υπότιτλοι · {style}', 'vx.capTimed': 'συγχρονισμένοι με την αφήγηση', 'vx.capMoved': '{n} μετακινήθηκαν σε ελεύθερο σημείο', 'vx.capFixed': 'διορθώθηκε μέγεθος ή αντίθεση', 'vx.sound': 'Ήχος & μορφή', 'vx.volume': 'Ένταση μουσικής',
       'vx.headline': 'Τίτλος', 'vx.cta': 'Κείμενο κουμπιού', 'vx.url': 'Σύνδεσμος', 'vx.cost': 'Νέα απόδοση: {n} μονάδες ({s} s νέας λήψης)',
       'vx.costFree': 'Νέα απόδοση: δωρεάν — χωρίς νέα λήψη', 'vx.unsaved': 'Μη αποθηκευμένες αλλαγές',
       'vx.conflict': 'Το βίντεο άλλαξε αλλού — φορτώθηκε η τελευταία έκδοση.', 'vx.download': 'Λήψη αρχείου',
@@ -133,7 +136,8 @@
       'vx.regen': 'Régénérer ce plan au prochain rendu', 'vx.left': 'Vers la gauche', 'vx.right': 'Vers la droite',
       'vx.del': 'Supprimer la scène', 'vx.add': 'Ajouter une scène', 'vx.captions': 'Sous-titres', 'vx.capAdd': 'Ajouter un sous-titre',
       'vx.capVo': 'Depuis la voix off', 'vx.capOn': 'Incruster les sous-titres', 'vx.capPos': 'Position', 'vx.pos.top': 'Haut',
-      'vx.pos.center': 'Centre', 'vx.pos.bottom': 'Bas', 'vx.sound': 'Son et format', 'vx.volume': 'Volume musique',
+      'vx.pos.center': 'Centre', 'vx.pos.bottom': 'Bas',
+      'vx.capStyle': 'Style des sous-titres', 'vx.capAccent': 'Accent', 'vx.cs.box': 'Cartouche', 'vx.cs.highlight': 'Surbrillance', 'vx.cs.oneword': 'Un mot', 'vx.cs.slam': 'Slam', 'vx.cs.topline': 'Ligne haute', 'vx.cs.box.d': 'Des phrases entières sur un cartouche sombre : le sous-titre classique, facile à lire.', 'vx.cs.highlight.d': 'Des phrases courtes ; le mot prononcé s’allume dans la couleur d’accent.', 'vx.cs.oneword.d': 'Un grand mot à la fois, au rythme de la voix off.', 'vx.cs.slam.d': 'Deux mots au plus, immenses, en capitales, centrés : des accroches percutantes.', 'vx.cs.topline.d': 'Une ligne discrète près du haut, avec le mot clé dans la couleur d’accent.', 'vx.capGate': 'Avant la passe finale, chaque sous-titre est vérifié : il reste dans la zone sûre de la plateforme, garde une taille et un contraste lisibles, ne couvre jamais le logo, le titre ou le filigrane et ne déborde jamais sur la carte de fin.', 'vx.capReport': '{n} sous-titres · {style}', 'vx.capTimed': 'calés sur la voix off', 'vx.capMoved': '{n} déplacés vers un endroit libre', 'vx.capFixed': 'taille ou contraste corrigés', 'vx.sound': 'Son et format', 'vx.volume': 'Volume musique',
       'vx.headline': 'Titre', 'vx.cta': 'Texte du bouton', 'vx.url': 'Lien affiché', 'vx.cost': 'Nouveau rendu : {n} crédits ({s} s de nouveaux plans)',
       'vx.costFree': 'Nouveau rendu : gratuit — aucun nouveau plan', 'vx.unsaved': 'Modifications non enregistrées',
       'vx.conflict': 'Cette vidéo a changé ailleurs — dernière version rechargée.', 'vx.download': 'Télécharger',
@@ -169,7 +173,8 @@
       'vx.regen': 'Diesen Shot beim nächsten Rendern neu erzeugen', 'vx.left': 'Nach links', 'vx.right': 'Nach rechts',
       'vx.del': 'Szene entfernen', 'vx.add': 'Szene hinzufügen', 'vx.captions': 'Untertitel', 'vx.capAdd': 'Untertitel hinzufügen',
       'vx.capVo': 'Aus dem Sprechertext', 'vx.capOn': 'Untertitel einbrennen', 'vx.capPos': 'Position', 'vx.pos.top': 'Oben',
-      'vx.pos.center': 'Mitte', 'vx.pos.bottom': 'Unten', 'vx.sound': 'Ton & Format', 'vx.volume': 'Musiklautstärke',
+      'vx.pos.center': 'Mitte', 'vx.pos.bottom': 'Unten',
+      'vx.capStyle': 'Untertitel-Stil', 'vx.capAccent': 'Akzent', 'vx.cs.box': 'Box', 'vx.cs.highlight': 'Hervorhebung', 'vx.cs.oneword': 'Ein Wort', 'vx.cs.slam': 'Slam', 'vx.cs.topline': 'Kopfzeile', 'vx.cs.box.d': 'Ganze Sätze auf dunkler Box: der klassische, gut lesbare Untertitel.', 'vx.cs.highlight.d': 'Kurze Phrasen; das gerade gesprochene Wort leuchtet in der Akzentfarbe.', 'vx.cs.oneword.d': 'Ein großes Wort nach dem anderen, im Takt des Sprechers.', 'vx.cs.slam.d': 'Höchstens zwei Wörter, riesig, in Großbuchstaben, zentriert: Hooks mit Wucht.', 'vx.cs.topline.d': 'Eine dezente Zeile nahe dem oberen Rand, das Schlüsselwort in der Akzentfarbe.', 'vx.capGate': 'Vor dem letzten Durchgang wird jeder Untertitel geprüft: Er bleibt in der sicheren Zone der Plattform, behält lesbare Größe und Kontrast, verdeckt nie Logo, Überschrift oder Wasserzeichen und läuft nie über die Abschlusskarte.', 'vx.capReport': '{n} Untertitel · {style}', 'vx.capTimed': 'auf den Sprecher getaktet', 'vx.capMoved': '{n} an eine freie Stelle verschoben', 'vx.capFixed': 'Größe oder Kontrast korrigiert', 'vx.sound': 'Ton & Format', 'vx.volume': 'Musiklautstärke',
       'vx.headline': 'Überschrift', 'vx.cta': 'Button-Text', 'vx.url': 'Angezeigter Link', 'vx.cost': 'Neu rendern: {n} Credits ({s} s neues Footage)',
       'vx.costFree': 'Neu rendern: kostenlos — kein neues Footage', 'vx.unsaved': 'Ungespeicherte Änderungen',
       'vx.conflict': 'Dieses Video wurde anderswo geändert — neueste Version geladen.', 'vx.download': 'Herunterladen',
@@ -732,6 +737,14 @@
         dl.href = src;
         prev.appendChild(h('div', { cls: 'vx-row', style: 'margin-top:8px' }, [dl,
           h('span', { cls: 'vx-sub', text: (o.width || '') + '×' + (o.height || '') + ' · ' + round2(num(o.duration, 0)) + ' s' })]));
+        var cr = o.captions;
+        if (cr && cr.segments) {
+          var parts = [T('vx.capReport', { n: cr.segments, style: T('vx.cs.' + (CAP_STYLES.indexOf(cr.style) < 0 ? 'box' : cr.style)) })];
+          if (cr.timed) parts.push(T('vx.capTimed'));
+          if (cr.moved) parts.push(T('vx.capMoved', { n: cr.moved }));
+          if (cr.enlarged || cr.contrast_fixed) parts.push(T('vx.capFixed'));
+          prev.appendChild(h('div', { cls: 'vx-sub', style: 'margin-top:6px', text: parts.join(' · ') }));
+        }
       }
     } else if (S.meta.status === 'storyboard') {
       prev.appendChild(h('div', { cls: 'vx-note vx-ai vx-sb-note', role: 'note', text: T('vx.sb.note') }));
@@ -918,13 +931,37 @@
     kids.forEach(function (k) { p.appendChild(k); });
   }
 
+  var CAP_STYLES = ['box', 'highlight', 'oneword', 'slam', 'topline'];
   function captionStyle() {
     var cs = S.doc.caption_style = S.doc.caption_style || { enabled: true, position: 'bottom' };
+    if (CAP_STYLES.indexOf(cs.style) < 0) cs.style = 'highlight';
     var on = h('input', { type: 'checkbox', checked: cs.enabled !== false });
     on.addEventListener('change', function () { cs.enabled = on.checked; changed(false); });
     var pos = select(['top', 'center', 'bottom'].map(function (x) { return { id: x, label: T('vx.pos.' + x) }; }), cs.position || 'bottom',
       function () { cs.position = pos.value; changed(false); });
-    return h('div', { cls: 'vx-row' }, [h('label', { cls: 'vx-chk' }, [on, T('vx.capOn')]), h('div', { style: 'min-width:140px' }, [lbl('vx.capPos', pos)])]);
+    var posWrap = h('div', { style: 'min-width:140px' }, [lbl('vx.capPos', pos)]);
+    var acc = h('input', { cls: 'inp', type: 'color', value: /^#[0-9a-fA-F]{6}$/.test(cs.accent || '') ? cs.accent : '#ffd60a',
+      'aria-label': T('vx.capAccent') });
+    acc.addEventListener('input', function () { cs.accent = acc.value; changed(false); });
+    var accWrap = h('div', { style: 'min-width:120px' }, [lbl('vx.capAccent', acc)]);
+    var chips = h('div', { cls: 'vx-row', role: 'group', 'aria-label': T('vx.capStyle') });
+    var desc = h('div', { cls: 'vx-sub', style: 'margin-top:6px' });
+    function paint() {
+      chips.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-id') === cs.style ? 'true' : 'false'); });
+      desc.textContent = T('vx.cs.' + cs.style + '.d');
+      // slam is always centred and topline always at the top; the accent only lights a word in two styles
+      posWrap.hidden = cs.style === 'slam' || cs.style === 'topline';
+      accWrap.hidden = cs.style !== 'highlight' && cs.style !== 'topline';
+    }
+    CAP_STYLES.forEach(function (id) {
+      chips.appendChild(h('button', { type: 'button', cls: 'chip', 'data-id': id, text: T('vx.cs.' + id),
+        onclick: function () { cs.style = id; changed(false); paint(); } }));
+    });
+    paint();
+    return h('div', {}, [
+      h('div', { cls: 'vx-row' }, [h('label', { cls: 'vx-chk' }, [on, T('vx.capOn')]), posWrap, accWrap]),
+      lbl('vx.capStyle', chips), desc,
+      h('div', { cls: 'vx-sub', style: 'margin:4px 0 12px', text: T('vx.capGate') })]);
   }
 
   function drawCaptions() {

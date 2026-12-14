@@ -144,6 +144,7 @@ C = {
         "create": {
             "title": "Creating: campaigns, editor, video, intelligence",
             "p": [
+                ("Behind every generation sits AdPilot's creative council: a brand strategist, a marketing strategist, an SEO and GEO specialist, a social and virality specialist, a media budget specialist, a copy chief, a market and competitor analyst, a native linguist for every offered language, an art director and photographer, a film director, a comedy writer and character designer, a presenter coach and a creative review board. They share one bar — nothing common, a story with a relief, specific and true, native in the target language, fit for the network — and the review board rewrites anything a competent human agency could have written."),
                 ("The two-click flow ([[nav.studio]] → [[qc.urlLabel]] → [[qc.go]]) reads the site, saves or reuses "
                  "the brand and generates the campaign. Defaults: the objective inferred from the site, up to two "
                  "connected networks (Meta when none is connected), the site's first language and up to three "
@@ -187,6 +188,12 @@ C = {
                  "footage), draft {w_draft}, standard {w_standard}, premium {w_premium}, 4K {w_4k}. Re-rendering "
                  "charges only the shots that changed; a shot no engine could produce falls back to a brand colour "
                  "and is not charged, and a failed render is refunded. Video is not available on Free."),
+                ("Captions are drawn by AdPilot's own composer in five styles ([[vx.capStyle]]: [[vx.cs.box]], "
+                 "[[vx.cs.highlight]], [[vx.cs.oneword]], [[vx.cs.slam]], [[vx.cs.topline]]), timed word by word "
+                 "from the house voice-over when there is one and estimated from the text otherwise. Before the "
+                 "final pass every caption is checked against the platform's safe zone, a minimum size, a minimum "
+                 "contrast and the logo, headline, watermark and end card; a failing caption is moved to the next "
+                 "clear spot or enlarged, never dropped, and the render result reports how many were moved."),
                 ("[[vx.animate]] on a creative card turns its saved picture into one {animate_card_s}-second "
                  "image-to-video clip without end card or sound (POST /videos/animate accepts {animate_min} to "
                  "{animate_max} seconds and a quality; the card asks for standard when it is available). It is billed "

@@ -155,6 +155,7 @@ C = {
         "create": {
             "title": "Erstellen: Kampagnen, Editor, Video, Intelligence",
             "p": [
+                ("Hinter jeder Generierung sitzt der Kreativrat von AdPilot: ein Markenstratege, ein Marketingstratege, ein SEO- und GEO-Spezialist, ein Spezialist für soziale Netzwerke und Viralität, ein Spezialist für Mediabudgets, ein Chef-Texter, ein Markt- und Wettbewerbsanalyst, ein muttersprachlicher Linguist für jede angebotene Sprache, ein Art Director und Fotograf, ein Regisseur, ein Comedy-Autor und Charakterdesigner, ein Presenter-Coach und ein kreatives Prüfgremium. Sie teilen eine Messlatte — nichts Gewöhnliches, eine Geschichte mit Erleichterung, konkret und wahr, muttersprachlich in der Zielsprache, passend zum Netzwerk — und das Prüfgremium schreibt alles um, was eine kompetente menschliche Agentur hätte schreiben können."),
                 ("Der Ablauf mit zwei Klicks ([[nav.studio]] → [[qc.urlLabel]] → [[qc.go]]) liest die Website, "
                  "speichert die Marke oder verwendet sie wieder und generiert die Kampagne. Standardwerte: das aus der "
                  "Website abgeleitete Ziel, bis zu zwei verbundene Netzwerke (Meta, wenn keines verbunden ist), die "
@@ -206,6 +207,13 @@ C = {
                  "Premium {w_premium}, 4K {w_4k}. Ein erneutes Rendering berechnet nur die geänderten Shots; ein "
                  "Shot, den keine Engine erstellen konnte, wird durch eine Markenfarbe ersetzt und nicht berechnet, "
                  "und ein fehlgeschlagenes Rendering wird erstattet. Video ist im Tarif Free nicht verfügbar."),
+                ("Untertitel zeichnet der eigene Composer von AdPilot in fünf Stilen ([[vx.capStyle]]: [[vx.cs.box]], "
+                 "[[vx.cs.highlight]], [[vx.cs.oneword]], [[vx.cs.slam]], [[vx.cs.topline]]), Wort für Wort auf den "
+                 "AdPilot-Sprecher getaktet, wenn es einen gibt, sonst aus dem Text geschätzt. Vor dem letzten "
+                 "Durchgang wird jeder Untertitel gegen die sichere Zone der Plattform, eine Mindestgröße, einen "
+                 "Mindestkontrast sowie Logo, Überschrift, Wasserzeichen und Abschlusskarte geprüft; ein Untertitel, "
+                 "der durchfallen würde, wird an die nächste freie Stelle verschoben oder vergrößert, nie entfernt, "
+                 "und das Render-Ergebnis meldet, wie viele verschoben wurden."),
                 ("[[vx.animate]] an einer Anzeige macht aus ihrem gespeicherten Bild einen Image-to-Video-Clip von "
                  "{animate_card_s} Sekunden ohne Endkarte und ohne Ton (POST /videos/animate akzeptiert {animate_min} "
                  "bis {animate_max} Sekunden und eine Qualität; über die Anzeige wird Standard angefordert, sofern "

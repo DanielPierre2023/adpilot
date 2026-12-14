@@ -257,6 +257,12 @@ C = {
                 ("Ziehen Sie in der [[vx.timeline]] des Editors die Szenen, um sie neu anzuordnen, und ändern Sie "
                  "Text, Sprechertext, Shot-Beschreibung und Länge jeder Szene; fügen Sie [[vx.captions]] hinzu und "
                  "legen Sie die [[vx.endCard]] fest."),
+                ("[[vx.capStyle]] unter [[vx.captions]] bestimmt, wie sie gezeichnet werden: [[vx.cs.box]] (ganze Sätze "
+                 "auf dunkler Box), [[vx.cs.highlight]] (das gerade gesprochene Wort leuchtet in der Akzentfarbe), "
+                 "[[vx.cs.oneword]] (ein großes Wort nach dem anderen), [[vx.cs.slam]] (zwei riesige Wörter in "
+                 "Großbuchstaben, zentriert) und [[vx.cs.topline]] (eine dezente Zeile nahe dem oberen Rand, das "
+                 "Schlüsselwort in der Akzentfarbe). Mit einem AdPilot-Sprecher folgen die Wörter der Sprache; sonst "
+                 "wird ihr Timing aus dem Text geschätzt."),
                 ("[[vx.saveRender]] erstellt nur die geänderten Shots neu und berechnet nur diese. Änderungen an Text "
                  "oder Reihenfolge sind kostenlos."),
                 ("[[vx.animate]] an einer Anzeige macht aus ihrem Bild einen Clip von {animate_card_s} "
@@ -273,6 +279,11 @@ C = {
                  "({w_premium} Credits je angefangene {block_s} Sekunden) ist ab dem Plan Business enthalten."),
             ],
             "notes": [
+                ("Vor dem letzten Durchgang wird jeder Untertitel geprüft: Er bleibt in der sicheren Zone der Plattform "
+                 "(wo auf einem Reel die Schaltflächen und die Beschreibung der App liegen), behält lesbare Größe und "
+                 "Kontrast, verdeckt nie Logo, Überschrift oder Wasserzeichen und läuft nie über die Abschlusskarte. Ein "
+                 "Untertitel, der durchfallen würde, wird an die nächste freie Stelle verschoben oder vergrößert, nie "
+                 "entfernt; die Vorschau zeigt, wie viele verschoben wurden."),
                 ("Ein Shot, den keine Video-Engine erstellen konnte, wird durch eine Markenfarbe ersetzt und nicht "
                  "berechnet; schlägt das gesamte Rendering fehl, erhalten Sie die Credits zurück."),
                 ("Jedes generierte Video trägt in der MP4-Datei die maschinenlesbare KI-Kennzeichnung. Ein "

@@ -68,12 +68,17 @@ STYLES: dict[str, str] = {
 }
 DEFAULT_STYLE = "flat"
 _STILL = ("Redraw this picture as {style}. Keep the composition, the subject, the product and every readable "
-          "word exactly as they are, and keep the brand colours. {extra}{mascot}No watermark, no added text.")
+          "word exactly as they are, and keep the brand colours. {extra}{mascot}{story}No watermark, no added text.")
+_STORY = ("Give the scene life, as an animation studio would: expressive faces and eyes, a playful visual gag "
+          "that fits the brand, dynamic poses with a clear line of action, rich saturated colour with the brand "
+          "colours on the hero elements, and a composition that reads in a glance — the small story of someone "
+          "delighted by what the product does. Funny for the audience, never at their expense. ")
 _MASCOT_HINT = ("Add the brand mascot shown in the second picture to the scene as a friendly companion, keeping "
                 "its design, colours and proportions exactly. ")
 _BASE = ("A single original brand mascot character: {brief}. Full body, facing the viewer, centered on a plain "
-         "white background, {style}. A clean, consistent design that is easy to draw again. No text, no logo, "
-         "no watermark.")
+         "white background, {style}. Designed with appeal, as a character designer would: an instantly readable "
+         "silhouette, two or three main colours, big expressive eyes, one trait that makes people smile, a clean "
+         "consistent design that is easy to draw again in any pose. No text, no logo, no watermark.")
 _POSE = ("The exact same character as in the reference picture — same design, colours and proportions — {pose}. "
          "Plain white background, no text, no logo, no watermark.")
 
@@ -91,7 +96,7 @@ def clean_text(text: Optional[str], limit: int = MAX_PROMPT) -> str:
 def still_prompt(style: str, extra: str = "", with_mascot: bool = False) -> str:
     note = clean_text(extra)
     return _STILL.format(style=STYLES.get(style, STYLES[DEFAULT_STYLE]), extra=(note + " ") if note else "",
-                         mascot=_MASCOT_HINT if with_mascot else "")
+                         mascot=_MASCOT_HINT if with_mascot else "", story=_STORY)
 
 
 def base_prompt(brief: str, style: str = "flat") -> str:

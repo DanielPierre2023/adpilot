@@ -353,7 +353,8 @@ jobs.run_pending(limit=10, deadline=None)   # -> {ran, succeeded, failed, retrie
     (pixels at the document size), `color` and `align`.
 - `VideoDoc {id, aspect, duration, scenes[{asset_id|url, duration, overlays, transition, prompt}], captions[{start, end, text}], audio{music_url, voiceover_text, voice}, end_card}`.
   Video editing adds (all optional): `title, language, quality (motion|draft|standard|premium|4k),
-  engine (v1..v4), outputs[aspect], caption_style{enabled, position, font_family, color, background, size}`;
+  engine (v1..v4), outputs[aspect], caption_style{enabled, style (box|highlight|oneword|slam|topline), position,
+  accent, font_family, color, background, size}`;
   per scene `sid, text, voiceover, source (generated|image|color), trim_start, color, regenerate`
   and the server-owned `clip_id, clip_hash, clip_duration, clip_engine`; `audio.music_track,
   music_volume`; `end_card.url, background`. See section 10.
@@ -737,7 +738,13 @@ The job (`video/pipeline.py`) ticks: submit each needed shot to the provider cha
 to the provider's own host) -> store the
 clip in the gallery -> assemble every output aspect with ffmpeg (`video/assemble.py`:
 trims, transitions, text overlays, logo/wordmark, burned captions, end card, music
-with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.
+with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit. Captions come
+from `video/captions.py`: five styles (box, highlight, oneword, slam, topline) drawn with
+Pillow into one ffconcat overlay list, timed word by word from the voice engine's
+character alignment (`tts.synth_timed`) or estimated from the text, and checked before
+the final pass against the platform safe zone, a minimum size and contrast, and the
+logo, headline, watermark and end card; a failing caption is moved or enlarged, never
+dropped, and the job result carries the report (`captions{style, segments, moved, ...}`).
 
 **Providers** (`video_router.py`, all HTTP through one `_http` seam, uploads through
 `_http_bytes`): WaveSpeed.ai (`WAVESPEED_API_KEY`; one model per quality in
@@ -964,6 +971,26 @@ confirm overwrite), renders the first one and stores its URL with the copy edits
 `data-enter`); dialogs go through `openDialog` / `closeDialog` (focus trap, Esc,
 focus return); every string goes through `t()` / `tn()` and exists in all five
 tables (`tests/test_studio_ui.py` enforces key and placeholder parity).
+
+### 11b. The creative council — `adpilot/specialists.py`
+
+Every LLM prompt in the product is composed by `specialists.council(*roles, language=, task=,
+story=, platform=)`: the named specialists (brand strategist, marketing strategist, SEO + GEO,
+social + virality, media budget, copy chief, market + competitor analyst, native linguist, art
+director + photographer, film director, comedy writer + character designer, presenter coach,
+creative review board), then the shared bar (nothing common, a story with a relief, specificity,
+truth, native language, platform fit, the cliché ban), the linguist's note for the language, the
+story rules for the medium, the platform's virality rules and finally the call's own task.
+Composition is deterministic per arguments so the Anthropic prompt-cache breakpoint on the system
+prompt is hit on repeat calls; the brand memory leads it (`MemoryRouter`) and the untrusted rule
+closes it (`with_rule`). Call sites: `generate/copy.py`, `generate/director.py` (director +
+critic, which now rewrites anything under 8/10), `generate/video_director.py`,
+`expand/transcreate.py`, `planner.py`, `brand/extractor.py`, `brand/intelligence.py`,
+`brand/structured.py`, `radar/angles.py`, `score/judge.py`. Non-LLM prompts share the same
+standards: cartoon stills carry the studio's story direction and mascots the character-design
+appeal rules (`video/cartoon.py`); presenter spots get the coach's delivery direction
+(`specialists.presenter_direction`); captions default to the lit spoken word (`highlight`).
+`tests/test_specialists.py` asserts that every prompt carries the council.
 
 ### 12. Intelligence — `adpilot/score`, `brand_memory.py`, `shield`, `radar`, `expand`
 

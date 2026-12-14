@@ -31,43 +31,53 @@ _ASPECT = {
     "linkedin": "1:1", "x": "1:1", "reddit": "1:1", "amazon": "1:1",
 }
 
-# ---- the four prompts (systems) ------------------------------------------- #
-VIDEO_BRIEF_SYSTEM = (
-    "You are an elite brand-film director and performance strategist. You decide a "
-    "spot from a brand-map target and, where given, the user's own brief, which "
-    "OVERRIDES your defaults. You never contradict the brand's voice or the "
-    "destination's objective. The hook must work with sound off; captions are "
-    "always on; the language is the target's."
-)
-STORYBOARD_SYSTEM = (
-    "You are a senior storyboard artist and editor. You break a spot into 3-6 beats "
-    "that deliver the arc within the duration, one message per beat, the last beat "
-    "the CTA end-card with the destination. Text stays on long enough to read."
-)
-MASTER_SYSTEM = (
-    "You are a world-class prompt engineer for text-to-video models (Veo / Sora / "
-    "Kling-class). You write the single highest-level generation prompt that "
-    "produces the footage — per shot, model-ready — then the assembly spec. The "
-    "model makes CLEAN footage only: no on-screen text, no logos, no UI, no "
-    "watermark; every brand element and all text is composited in post."
-)
-VIDEO_QA_SYSTEM = (
-    "You are a broadcast QC and localisation reviewer. Wrong language or a wrong "
-    "end-card destination is an automatic block."
-)
+# ---- the prompts (systems): the council, per stage ------------------------ #
+def _council(*roles, task: str, language: str = "", platform=None, story: str = "video") -> str:
+    from ..specialists import council
+
+    return council(*roles, language=language or None, task=task, story=story, platform=platform)
+
+
+VIDEO_BRIEF_SYSTEM = _council(
+    "brand", "strategy", "social", "film",
+    task=("Decide a spot from a brand-map target and, where given, the user's own brief, which OVERRIDES "
+          "your defaults. Never contradict the brand's voice or the destination's objective. The hook must "
+          "work with sound off; captions are always on; the language is the target's."))
+STORYBOARD_SYSTEM = _council(
+    "film", "copy",
+    task=("Break a spot into 3-6 beats that deliver the arc within the duration — one message per beat, a "
+          "tension, a turn, a relief — the last beat the CTA end-card with the destination. Text stays on "
+          "long enough to read."))
+MASTER_SYSTEM = _council(
+    "film", "art",
+    task=("Write the single highest-level generation prompt for text-to-video models (Veo / Sora / "
+          "Kling-class) that produces the footage — per shot, model-ready: one action, one camera move, one "
+          "light, a real lens — then the assembly spec. The model makes CLEAN footage only: no on-screen "
+          "text, no logos, no UI, no watermark; every brand element and all text is composited in post."))
+VIDEO_QA_SYSTEM = _council(
+    "critic", "linguist",
+    task="Broadcast QC and localisation review. Wrong language or a wrong end-card destination is an automatic block.")
+
+
+def oneshot_system(language: str = "en", platform=None) -> str:
+    """The council for the one-call spot direction; cache-stable per language and platform."""
+    return _council(
+        "brand", "strategy", "social", "copy", "linguist", "art", "film", "critic",
+        language=language, platform=platform,
+        task=("In a SINGLE pass produce the brief, the storyboard and the master generation prompt for a "
+              "short ad, from a brand-map target and the user's own brief (which overrides your defaults). "
+              "The spot is a story: a hook in the first second, a tension the viewer knows, a turn the "
+              "product makes, a relief, and a payoff that earns the CTA — one idea, one protagonist, one "
+              "place. The hook works with sound off; captions are always on; voice-over lines are written "
+              "for the ear; the language is the target's; the model makes CLEAN footage (no text, logos or "
+              "UI) with all branding composited in post; the last beat is the CTA end-card with the "
+              "destination."))
+
 
 # One-shot system: the brief, storyboard and master prompt in a SINGLE LLM call.
 # The staged prompts above stay exposed for inspection, but generation uses this
 # so /video makes ONE model call (not three) and can't exceed the edge time limit.
-ONESHOT_SYSTEM = (
-    "You are an elite brand-film director, storyboard artist and text-to-video "
-    "prompt engineer in one. In a SINGLE pass you produce the brief, the "
-    "storyboard and the master generation prompt for a short ad, from a brand-map "
-    "target and the user's own brief (which overrides your defaults). The hook "
-    "works with sound off; captions are always on; the language is the target's; "
-    "the model makes CLEAN footage (no text, logos or UI), with all branding "
-    "composited in post; the last beat is the CTA end-card with the destination."
-)
+ONESHOT_SYSTEM = oneshot_system()
 
 
 def _norm_brief(user_brief: Any) -> dict:
@@ -180,7 +190,8 @@ Return ONLY JSON with exactly three keys:
   "storyboard": {{"beats":[{{"t_start":0,"t_end":3,"scene":"what we see","shot":"framing + camera move","on_screen_text":"native, glanceable","voiceover":"native line or empty","branding":"logo / lower-third / end-card"}}]}},
   "master_prompt": {{"shots":[{{"prompt":"subject, setting, action, camera motion, lens, lighting, mood, colour, realism, negative space; NO text/logos/UI","duration_s":3,"aspect":"{aspect}","negatives":"NO on-screen text, NO logos, NO UI, NO watermark","continuity":"what carries from the previous shot"}}],"assembly":{{"order":"shots then the composited end-card","transitions":"clean cuts + one dissolve","music":"bed","caption_burn_in":"{lang}","branded_intro_outro":"logo bump","end_card":{{"cta_label":"{cta}","destination_url":"{dest}"}}}}}}
 }}
-3-6 beats; the last beat is the CTA end-card. All on_screen_text and voiceover in '{lang}'. Shots exclude the end-card (it is composited in post)."""
+3-6 beats; the last beat is the CTA end-card. All on_screen_text and voiceover in '{lang}'. Shots exclude the end-card (it is composited in post).
+The concept must be a story nobody else could tell: name the protagonist, the tension, the turn and the relief in "concept"; every beat's scene is a specific moment (who, where, what happens), never a mood; voiceover lines are short spoken breaths; on_screen_text is glanceable and carries the idea with sound off."""
 
 
 # --------------------------------------------------------------------------- #
@@ -344,7 +355,7 @@ def direct_video(
             from ..untrusted import with_rule
 
             data = router.chat_json(
-                with_rule(ONESHOT_SYSTEM),
+                with_rule(oneshot_system(lang, pval)),
                 oneshot_prompt(brand, target, pval, objective, lang, user_brief, aspect, duration),
                 max_tokens=2600,
             )

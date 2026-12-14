@@ -585,20 +585,29 @@ def _tts_file(text: str, doc: dict, acct: dict, workdir: str, name: str, *, byo_
     account's own keys (BYO cap, no credits) never falls back to house TTS spend."""
     from . import tts
 
+    p, _ = _tts_timed(text, doc, acct, workdir, name, byo_ok=byo_ok, house_ok=house_ok)
+    return p
+
+
+def _tts_timed(text: str, doc: dict, acct: dict, workdir: str, name: str, *, byo_ok: bool,
+               house_ok: bool = True) -> tuple[Optional[str], Optional[list]]:
+    """Like :func:`_tts_file`, plus the word times the provider returned (or None)."""
+    from . import tts
+
     voice = (doc.get("audio") or {}).get("voice") or ""
     if not text or not voice:
-        return None
-    audio = None
+        return None, None
+    audio, words = None, None
     if byo_ok:
-        audio = tts.synth(text, voice, doc.get("language") or "en", source="byo", account=acct)
+        audio, words = tts.synth_timed(text, voice, doc.get("language") or "en", source="byo", account=acct)
     if audio is None and house_ok:
-        audio = tts.synth(text, voice, doc.get("language") or "en", source="house")
+        audio, words = tts.synth_timed(text, voice, doc.get("language") or "en", source="house")
     if not audio:
-        return None
+        return None, None
     p = os.path.join(workdir, f"{name}.mp3")
     with open(p, "wb") as f:
         f.write(audio)
-    return p
+    return p, words
 
 
 def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -> dict:
@@ -650,8 +659,8 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
                     if _is_ai_marked(data):            # a generated picture animated in the spot
                         ai_parts.add("image")
             if sc.get("voiceover"):
-                si.voiceover_path = _tts_file(sc["voiceover"], doc, acct, work, f"vo{i}", byo_ok=byo_ok,
-                                               house_ok=house_ok)
+                si.voiceover_path, si.words = _tts_timed(sc["voiceover"], doc, acct, work, f"vo{i}",
+                                                         byo_ok=byo_ok, house_ok=house_ok)
                 vo_any = vo_any or bool(si.voiceover_path)
             scenes_in.append(si)
         whole_vo = None
@@ -693,7 +702,8 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
             results[aspect] = {"video_id": saved[0], "url": saved[1],
                                "poster_id": poster[0] if poster else None,
                                "poster_url": poster[1] if poster else None,
-                               "duration": info["duration"], "width": info["width"], "height": info["height"]}
+                               "duration": info["duration"], "width": info["width"], "height": info["height"],
+                               "captions": info.get("captions") or {}}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -717,6 +727,7 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
               "credits_used": credits, "byo": rec["source"] == "byo", "degraded_scenes": degraded,
               "voiceover": "on" if (vo_any or whole_vo) else
               ("skipped" if (doc.get("audio") or {}).get("voice") else "off"),
+              "captions": first.get("captions") or {},
               "provenance": _provenance_record(ai_parts)}
     new_version = _write_clips_back(rec["docId"], clip_updates, aid)
     if new_version:

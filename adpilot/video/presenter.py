@@ -110,6 +110,14 @@ def provenance_record() -> dict:
 # --------------------------------------------------------------------------- #
 # Start
 # --------------------------------------------------------------------------- #
+def _direction(prompt: Optional[str]) -> str:
+    """The avatar model's delivery direction: the user's note (first) plus the presenter
+    coach's standards, within the provider's limit."""
+    from ..specialists import presenter_direction
+
+    return presenter_direction((prompt or "")[:600])[:1000]
+
+
 def start(doc: dict, account_id: Optional[str], *, image_id: str, script: str, voice: str,
           prompt: str = "", tier: str = "standard", cast_id: Optional[str] = None) -> dict:
     """Reserve the spot's credits (the tier's video quality, per 15 s block of the
@@ -132,7 +140,7 @@ def start(doc: dict, account_id: Optional[str], *, image_id: str, script: str, v
     rec = {"docId": doc["id"], "docVersion": doc.get("version"), "doc": doc, "status": "queued",
            "stage": "voice", "mode": "presenter", "quality": quality, "source": "house", "engine": "",
            "presenter": {"imageId": image_id, "script": script[:MAX_SCRIPT], "voice": voice,
-                         "prompt": (prompt or "")[:600], "estimatedSeconds": est, "tier": tier,
+                         "prompt": _direction(prompt), "estimatedSeconds": est, "tier": tier,
                          "castId": cast_id, "models": chain, "modelIndex": 0},
            "reservationId": res.id, "unitsReserved": res.units, "creditsReserved": res.credits,
            "shots": [], "sub": None, "speechSeconds": None,

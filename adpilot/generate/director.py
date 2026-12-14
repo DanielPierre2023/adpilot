@@ -45,20 +45,25 @@ FUNNEL_ROLE: dict[str, str] = {
 _DIRECTOR_ANGLES = ["benefit", "proof", "offer", "curiosity", "how", "fomo"]
 
 
-DIRECTOR_SYSTEM = (
-    "You are a top 0.1% creative director and direct-response performance marketer "
-    "running a campaign for a paying client. You think in CONCEPTS, not fields: for "
-    "each ad you pick a distinct strategic angle and its funnel role (hook, consider "
-    "or convert), choose the creative FORMAT that angle deserves, write copy that "
-    "sounds like a real native speaker of the brief's language, decide the exact "
-    "short words to burn onto the image, and art-direct a specific photograph a "
-    "studio could shoot. You are concrete and grounded in the brief — never generic "
-    "AI filler, never clichés (banned: cutting-edge, unlock, elevate, seamless, next "
-    "level, game-changer, revolutionize, empower, synergy, best-in-class, in today's "
-    "world). You keep every ad on-brand, true to the destination's objective, and "
-    "within the platform's limits, and you keep ALL words OUT of the image prompt "
-    "because the headline, logo and CTA are composited on top afterwards."
-)
+def director_system(language: str = "en", platform: Optional[str] = None) -> str:
+    """The creative council for a campaign: brand, strategy, social, copy, art direction and
+    the linguist of ``language``; cache-stable per language and platform."""
+    from ..specialists import council
+
+    return council(
+        "brand", "strategy", "seo", "social", "copy", "market", "linguist", "art", "critic",
+        language=language, story="image", platform=platform,
+        task=("Run a campaign for a paying client. Think in CONCEPTS, not fields: for each ad pick a "
+              "distinct strategic angle and its funnel role (hook, consider or convert), choose the creative "
+              "FORMAT that angle deserves, write copy that sounds like a real native speaker of the brief's "
+              "language, decide the exact short words to burn onto the image, and art-direct one specific, "
+              "unforgettable photograph a studio could shoot. Keep every ad on-brand, true to the "
+              "destination's objective and within the platform's limits, and keep ALL words OUT of the "
+              "image prompt because the headline, logo and CTA are composited on top afterwards."))
+
+
+DIRECTOR_SYSTEM = director_system()      # the default (English, Meta) — kept for inspection
+
 
 # Creative formats the director may choose per concept.
 _FORMATS = ["single_image", "carousel", "short_video", "story", "screenshot"]
@@ -148,7 +153,8 @@ Design a campaign of {n} ads that ladders across the funnel. Each ad MUST use a 
 - Choose the creative 'format' for this angle: single_image, carousel, short_video, story, or screenshot (a real product/section screenshot framed as the creative). Pick what the angle deserves — not the same for every ad.
 - Write copy grounded in the real value props — concrete to THIS {unit}, one idea per ad, the customer's outcome first.
 - Write 'overlay_lines': the exact short words to burn onto the image — {{"kicker": "2-3 words", "headline": "the hook, glanceable", "subhead": "one supporting line"}} — in '{language}'.
-- Art-direct ONE photograph and write 'image_prompt': a single vivid paragraph a photo model can render — photorealistic, high-end commercial photography, generous negative space for text overlay. ABSOLUTELY NO text, words, letters, logos or watermarks in the image.
+- Write 'scene': the story of the frame in one line — who, where, the exact moment, what the viewer understands without words.
+- Art-direct ONE photograph and write 'image_prompt': a single vivid paragraph a photo model can render, specified like a shoot — subject and casting, place and moment, the action or the telling detail, camera and lens, light (source, direction, quality, time of day), composition with generous negative space for the words, colour palette, texture and styling. Photorealistic, award-level commercial photography; nothing stock, nothing a thousand other brands could run. ABSOLUTELY NO text, words, letters, logos or watermarks in the image.
 
 Hard limits: headline <= {spec.copy.headline or 60} chars, primary_text <= {spec.copy.primary_text or 200}, description <= {spec.copy.description or 90}.
 Allowed CTAs only: {', '.join(spec.ctas)}.
@@ -297,14 +303,21 @@ DIRECTOR_SCHEMA: dict = {
     "additionalProperties": False,
 }
 
-CRITIC_SYSTEM = (
-    "You are a strict creative review board for paid social ads. You score each ad "
-    "concept 0-10 for: a specific, concrete hook; truth to the brief (no invented "
-    "facts, prices or guarantees); native, natural language; platform-policy safety; "
-    "and distinctness from the other concepts. For any concept under 7 you rewrite "
-    "ONLY the weak copy fields, within the same limits and language. You never add "
-    "links, phone numbers or claims that are not in the brief."
-)
+def critic_system(language: str = "en") -> str:
+    from ..specialists import council
+
+    return council(
+        "critic", "copy", "linguist", language=language,
+        task=("Score each ad concept 0-10 for: a specific, concrete hook; a story the audience feels "
+              "(tension, turn, relief); truth to the brief (no invented facts, prices or guarantees); "
+              "native, natural language; platform-policy safety; and distinctness from the other "
+              "concepts. A concept a competent human agency could have written scores at most 7. For any "
+              "concept under 8 rewrite ONLY the weak copy fields, within the same limits and language. "
+              "Never add links, phone numbers or claims that are not in the brief."))
+
+
+CRITIC_SYSTEM = critic_system()
+
 
 CRITIC_SCHEMA: dict = {
     "type": "object",
@@ -354,7 +367,7 @@ def _critique(router, brand: BrandProfile, spec: PlatformSpec, concepts: list[di
           '"headline":"","primary_text":"","description":""}]} with one review per concept.'
     )
     try:
-        data = chat_fast(router, with_rule(CRITIC_SYSTEM), user, max_tokens=1500, schema=CRITIC_SCHEMA)
+        data = chat_fast(router, with_rule(critic_system(language)), user, max_tokens=1500, schema=CRITIC_SCHEMA)
     except Exception:
         return []
     reviews = data.get("reviews") if isinstance(data, dict) else None
@@ -437,7 +450,7 @@ def direct_campaign(
         try:
             user = _director_user_prompt(brand, spec, objective, n_ask, language, category,
                                          category_brief, target)
-            data = chat_structured(router, with_rule(DIRECTOR_SYSTEM), user, max_tokens=3000,
+            data = chat_structured(router, with_rule(director_system(language, platform)), user, max_tokens=3000,
                                    schema=DIRECTOR_SCHEMA)
             raw = data.get("concepts", data) if isinstance(data, dict) else data
             if isinstance(raw, list) and raw:
@@ -456,7 +469,7 @@ def direct_campaign(
                 keep = sorted(ranked[:n])
                 for i in keep:
                     r = reviews.get(i)
-                    if r and r["score"] < 7:
+                    if r and r["score"] < 8:
                         for k in ("headline", "primary_text", "description"):
                             v = r.get(k)
                             if isinstance(v, str) and v.strip():

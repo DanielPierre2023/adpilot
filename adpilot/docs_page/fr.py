@@ -147,6 +147,7 @@ C = {
         "create": {
             "title": "Créer : campagnes, éditeur, vidéo, intelligence",
             "p": [
+                ("Derrière chaque génération siège le conseil créatif d'AdPilot : un stratège de marque, un stratège marketing, un spécialiste SEO et GEO, un spécialiste des réseaux sociaux et de la viralité, un spécialiste des budgets média, un chef de rédaction, un analyste des marchés et des concurrents, un linguiste natif pour chaque langue proposée, un directeur artistique et photographe, un réalisateur, un auteur comique et designer de personnages, un coach de présentateurs et un comité de revue créative. Ils partagent une seule exigence — rien de banal, une histoire avec un soulagement, concret et vrai, natif dans la langue cible, adapté au réseau — et le comité réécrit tout ce qu'une agence humaine compétente aurait pu écrire."),
                 ("Le parcours en deux clics ([[nav.studio]] → [[qc.urlLabel]] → [[qc.go]]) lit le site, enregistre "
                  "ou réutilise la marque et génère la campagne. Par défaut : l'objectif déduit du site, jusqu'à deux "
                  "réseaux connectés (Meta si aucun n'est connecté), la première langue du site et jusqu'à trois "
@@ -196,6 +197,13 @@ C = {
                  "{w_premium}, 4K {w_4k}. Un nouveau rendu ne facture que les plans modifiés ; un plan qu'aucun moteur "
                  "n'a pu produire est remplacé par une couleur de la marque et n'est pas facturé, et un rendu en échec "
                  "est remboursé. La vidéo n'est pas disponible sur l'offre Gratuit."),
+                ("Les sous-titres sont dessinés par le compositeur d'AdPilot en cinq styles ([[vx.capStyle]] : "
+                 "[[vx.cs.box]], [[vx.cs.highlight]], [[vx.cs.oneword]], [[vx.cs.slam]], [[vx.cs.topline]]), calés "
+                 "mot à mot sur la voix off AdPilot quand il y en a une, estimés d'après le texte sinon. Avant la "
+                 "passe finale, chaque sous-titre est vérifié par rapport à la zone sûre de la plateforme, une taille "
+                 "minimale, un contraste minimal et le logo, le titre, le filigrane et la carte de fin ; un "
+                 "sous-titre qui échouerait est déplacé vers l'endroit libre suivant ou agrandi, jamais supprimé, "
+                 "et le résultat du rendu indique combien ont été déplacés."),
                 ("[[vx.animate]], sur la carte d'une création, transforme son image enregistrée en un clip "
                  "vidéo de {animate_card_s} secondes généré à partir de cette image, sans carton final ni son (POST /videos/animate "
                  "accepte de {animate_min} à {animate_max} secondes et une qualité ; la carte demande la qualité "

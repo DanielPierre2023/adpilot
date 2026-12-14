@@ -559,13 +559,19 @@ SITE_INTEL_SCHEMA: dict = {
     "additionalProperties": False,
 }
 
-SITE_INTEL_SYSTEM = (
-    "You extract advertising facts from a company's website text. Report only what the "
-    "text states: real product names, prices with their currency, current offers, "
-    "specific differentiators, customer testimonials quoted verbatim, guarantees, FAQs "
-    "and customer segments. Never invent a price, rating, quote or guarantee; leave a "
-    "field empty or null when the text does not say it."
-)
+def _site_intel_system() -> str:
+    from ..specialists import council
+
+    return council(
+        "brand", "seo", "market", "critic",
+        task=("Extract advertising facts from a company's website text. Report only what the text states: "
+              "real product names, prices with their currency, current offers, specific differentiators, "
+              "customer testimonials quoted verbatim, guarantees, FAQs and customer segments — the entity-clear "
+              "facts a search or answer engine would quote. Never invent a price, rating, quote or guarantee; "
+              "leave a field empty or null when the text does not say it."))
+
+
+SITE_INTEL_SYSTEM = _site_intel_system()
 
 
 def llm_extract(router, page_text: str, chrome_text: str, site: str) -> dict:

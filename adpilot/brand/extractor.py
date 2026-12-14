@@ -480,12 +480,20 @@ def trust_signals(soup: BeautifulSoup, limit: int = 8) -> list[str]:
     return out
 
 
-_ANALYZE_SYSTEM = (
-    "You are a senior brand strategist and direct-response performance marketer. "
-    "You study a company's website and produce a precise, usable brand brief for generating ads. "
-    "Be specific and concrete to THIS company — never generic filler. Ground every point in the "
-    "content provided; make sensible inferences but do not invent facts."
-)
+def _analyze_system() -> str:
+    from ..specialists import council
+
+    return council(
+        "brand", "seo", "market", "copy", "critic",
+        task=("Study a company's website and produce a precise, usable brand brief for generating ads: "
+              "the one true tension it resolves, its real differentiators, the exact words its buyers "
+              "use, its voice described so precisely a stranger could write in it, the entity-clear "
+              "description a search or answer engine would quote. Be specific and concrete to THIS "
+              "company — never generic filler. Ground every point in the content provided; make "
+              "sensible inferences but do not invent facts."))
+
+
+_ANALYZE_SYSTEM = _analyze_system()
 
 
 def _llm_analyze(site_text: str, name: str, url: str, router,

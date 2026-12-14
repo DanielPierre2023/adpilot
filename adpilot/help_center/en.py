@@ -228,6 +228,11 @@ C = {
                  "footage), draft {w_draft}, standard {w_standard}, premium {w_premium}, 4K {w_4k}."),
                 ("In the editor's [[vx.timeline]], drag scenes to reorder them and change each scene's text, "
                  "voice-over line, shot prompt and length; add [[vx.captions]] and set the [[vx.endCard]]."),
+                ("[[vx.capStyle]] under [[vx.captions]] picks how they are drawn: [[vx.cs.box]] (whole phrases on a "
+                 "dark box), [[vx.cs.highlight]] (the word being spoken lights up in the accent colour), "
+                 "[[vx.cs.oneword]] (one big word at a time), [[vx.cs.slam]] (two huge capitalised words, centred) "
+                 "and [[vx.cs.topline]] (a quiet line near the top with the key word in the accent colour). With a "
+                 "house voice-over the words follow the speech; otherwise their timing is estimated from the text."),
                 ("[[vx.saveRender]] makes only the shots you changed again and charges only for those. Changes to "
                  "text or order are free."),
                 ("[[vx.animate]] on an ad turns its picture into a {animate_card_s}-second clip without "
@@ -242,6 +247,10 @@ C = {
                  "({w_premium} credits per started {block_s} seconds) is included from the Business plan."),
             ],
             "notes": [
+                ("Before the final pass every caption is checked: it stays inside the platform's safe zone (where "
+                 "the app's buttons and description sit on a reel), keeps a readable size and contrast, never covers "
+                 "the logo, headline or watermark and never runs over the end card. A caption that would fail is "
+                 "moved to the next clear spot or enlarged, never dropped; the preview says how many were moved."),
                 ("A shot that no video engine could make is replaced by a brand colour and is not charged; if the "
                  "whole render fails, the credits are given back."),
                 ("Every generated video carries the machine-readable AI marker in the MP4 file. A "
