@@ -314,6 +314,7 @@ class SceneInput:
     color: str = "#0f172a"
     transition: str = "cut"
     voiceover_path: Optional[str] = None
+    words: Optional[list] = None      # captions.Word list: the voice-over's word times, from its start
 
 
 @dataclass
@@ -435,14 +436,33 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     vlast = "0:v"
     style = spot.caption_style or {}
     caps = [c for c in (spot.captions or []) if (c.get("text") or "").strip()][:MAX_CAPTIONS]
+    cap_report: dict = {}
     if style.get("enabled", True) and caps:
-        for k, c in enumerate(caps):
-            p = wd / f"cap{k}.png"
-            caption_layer(W, H, str(c["text"]), style).save(p)
-            args += ["-loop", "1", "-t", f"{total:.3f}", "-i", str(p)]
-            s, e = max(0.0, float(c["start"])), min(total, float(c["end"]))
-            vchain += (f"[{vlast}][{n_in}:v]overlay=0:0:enable='between(t,{s:.3f},{e:.3f})'[cv{k}];")
-            vlast = f"cv{k}"
+        from . import captions as _caps
+
+        # real word times from the voice-over, keyed by the line's text, shifted to where
+        # that scene's voice-over is placed in the mix
+        timed: dict = {}
+        for i, sc in enumerate(spot.scenes):
+            if sc.words:
+                ws = [_caps.Word(w.text, w.start + starts[i] + 0.15, w.end + starts[i] + 0.15) for w in sc.words]
+                timed[_caps.norm_text(" ".join(w.text for w in ws))] = ws
+        body_end = total - (float(spot.end_card.get("duration") or 0) if spot.end_card else 0.0)
+        segs, frames, rep = _caps.plan(caps, style, W, H, aspect=spot.aspect, body_end=body_end, timed=timed,
+                                       headline=any((sc.text or "").strip() for sc in spot.scenes),
+                                       watermark=spot.kit.watermark, workdir=str(wd))
+        cap_report = rep.as_dict()
+        if segs:
+            from PIL import Image
+
+            blank = wd / "capblank.png"
+            Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(blank)
+            lst = wd / "captions.txt"
+            _caps.write_overlay_list(segs, frames, str(blank), total, str(lst))
+            args += ["-f", "concat", "-safe", "0", "-i", str(lst)]
+            vchain += (f"[{n_in}:v]format=rgba,fps={FPS}[capv];"
+                       f"[{vlast}][capv]overlay=0:0:eof_action=pass[cv0];")
+            vlast = "cv0"
             n_in += 1
     # audio inputs
     aparts: list[str] = []
@@ -498,4 +518,4 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
           "-movflags", "+faststart", out_path])
     poster = str(wd / "poster.png")
     _run(["-ss", f"{min(1.0, total / 3):.3f}", "-i", out_path, "-frames:v", "1", poster])
-    return {"duration": total, "width": W, "height": H, "poster": poster}
+    return {"duration": total, "width": W, "height": H, "poster": poster, "captions": cap_report}

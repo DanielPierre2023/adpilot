@@ -348,7 +348,8 @@ jobs.run_pending(limit=10, deadline=None)   # -> {ran, succeeded, failed, retrie
     (pixels at the document size), `color` and `align`.
 - `VideoDoc {id, aspect, duration, scenes[{asset_id|url, duration, overlays, transition, prompt}], captions[{start, end, text}], audio{music_url, voiceover_text, voice}, end_card}`.
   Video editing adds (all optional): `title, language, quality (motion|draft|standard|premium|4k),
-  engine (v1..v4), outputs[aspect], caption_style{enabled, position, font_family, color, background, size}`;
+  engine (v1..v4), outputs[aspect], caption_style{enabled, style (box|highlight|oneword|slam|topline), position,
+  accent, font_family, color, background, size}`;
   per scene `sid, text, voiceover, source (generated|image|color), trim_start, color, regenerate`
   and the server-owned `clip_id, clip_hash, clip_duration, clip_engine`; `audio.music_track,
   music_volume`; `end_card.url, background`. See section 10.
@@ -651,7 +652,13 @@ The job (`video/pipeline.py`) ticks: submit each needed shot to the provider cha
 to the provider's own host) -> store the
 clip in the gallery -> assemble every output aspect with ffmpeg (`video/assemble.py`:
 trims, transitions, text overlays, logo/wordmark, burned captions, end card, music
-with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit.
+with voice-over ducking, TTS voice-over) -> store MP4 + poster -> commit. Captions come
+from `video/captions.py`: five styles (box, highlight, oneword, slam, topline) drawn with
+Pillow into one ffconcat overlay list, timed word by word from the voice engine's
+character alignment (`tts.synth_timed`) or estimated from the text, and checked before
+the final pass against the platform safe zone, a minimum size and contrast, and the
+logo, headline, watermark and end card; a failing caption is moved or enlarged, never
+dropped, and the job result carries the report (`captions{style, segments, moved, ...}`).
 
 **Providers** (`video_router.py`, all HTTP through one `_http` seam, uploads through
 `_http_bytes`): WaveSpeed.ai (`WAVESPEED_API_KEY`; one model per quality in
