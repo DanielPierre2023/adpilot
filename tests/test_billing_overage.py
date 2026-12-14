@@ -418,7 +418,7 @@ def test_a_stripe_outage_is_retried_and_never_blocks_the_work(monkeypatch, tmp_p
     out = _run_jobs(monkeypatch, now)
     assert out["retried"] == 1 and not fake.events
     job = next(j for j in e._store().list_all_records(jobs.COLLECTION, limit=50) if j["kind"] == "billing.overage_report")
-    assert job["status"] == "queued" and "ProviderError" in job["error"] and job["maxAttempts"] == 10
+    assert job["status"] == "queued" and job["error"] == jobs.RETRY_MESSAGE and job["maxAttempts"] == 10
     assert _run_jobs(monkeypatch, now + 5)["ran"] == 0                 # backing off
     out = _run_jobs(monkeypatch, now + 31)
     assert out["retried"] == 1 and not fake.events

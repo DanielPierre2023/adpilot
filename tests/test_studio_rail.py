@@ -277,4 +277,6 @@ def test_video_save_bar_is_the_last_item_of_the_right_column():
     assert ".vx-ed>div:last-child{align-self:stretch;display:flex;flex-direction:column}" in css
     foot = re.search(r"(?m)^\.vx-foot\{([^}]*)\}", css).group(1)
     assert "position:sticky" in foot and "margin-top:auto" in foot and "bottom:calc(12px - var(--cb" in foot
-    assert ".vx-strip>.btn{flex:none;align-self:center}" in css
+    # "+ Add scene" stays visible at the end of the scrolling strip (sticky, opaque)
+    assert ".vx-strip>.btn{flex:none;align-self:center;position:sticky;right:2px;z-index:2}" in css
+    assert ".vx-ed .vx-strip>.btn.ghost{background:var(--work);" in css

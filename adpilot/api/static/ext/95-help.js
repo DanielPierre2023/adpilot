@@ -231,8 +231,10 @@
     var l = 'en';
     try { l = String((AP.i18n && AP.i18n.locale && AP.i18n.locale()) || 'en').slice(0, 2).toLowerCase(); } catch (e) { l = 'en'; }
     var local = PIC_LANGS[l] === 1 && PIC_LOCALIZED[name] === 1;
-    var src = AP.safeUrl('/static/help/' + (local ? l + '/' : '') + name, 'img');
-    var base = AP.safeUrl('/static/help/' + name, 'img');
+    // versioned URL (?v=<content hash>): a replaced screenshot is never served from a stale cache
+    var ver = typeof AP.assetHref === 'function' ? AP.assetHref : function (p) { return p; };
+    var src = AP.safeUrl(ver('/static/help/' + (local ? l + '/' : '') + name), 'img');
+    var base = AP.safeUrl(ver('/static/help/' + name), 'img');
     if (!src) return null;
     var img = h('img', { alt: alt || '', loading: 'lazy', width: '800', height: '500' });
     if (local && base) img.onerror = function () { img.onerror = null; img.src = base; };   // not localized yet

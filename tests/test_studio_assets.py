@@ -269,3 +269,27 @@ def test_publish_attention_needs_a_session(client):
     _signup(client)
     client.cookies.clear()
     assert client.get("/publish/attention").status_code == 401
+
+
+def test_help_pictures_are_versioned_so_a_new_screenshot_is_never_stale(client):
+    """Audit: Help pictures were loaded as /static/help/<name> with no version and an
+    unversioned picture is cached for 30 days, so a replaced screenshot could stay stale
+    for a month. The asset map carries their content hash and 95-help.js asks for the
+    versioned URL (immutable-cached; a new picture means a new URL)."""
+    amap = assets.asset_map()
+    pics = sorted(p for p in (ROOT / "adpilot/api/static/help").rglob("*") if p.is_file()
+                  and p.suffix.lower() in assets.HELP_PICTURES)
+    assert pics
+    for p in pics:
+        rel = p.relative_to(ROOT / "adpilot/api/static").as_posix()
+        assert amap["/static/" + rel] == assets.version(rel), rel
+    html = client.get("/app").text
+    embedded = json.loads(re.search(r'id="apAssets">(.*?)</script>', html, re.DOTALL).group(1))
+    assert embedded == amap
+    one = "/static/" + pics[0].relative_to(ROOT / "adpilot/api/static").as_posix()
+    r = client.get(f"{one}?v={amap[one]}")
+    assert r.status_code == 200 and r.headers["cache-control"] == IMMUTABLE
+    js = (EXT / "95-help.js").read_text(encoding="utf-8")
+    assert "AP.assetHref" in js and "ver('/static/help/'" in js
+    assert "AP.safeUrl('/static/help/'" not in js                      # every picture URL goes through ver()
+    assert "assetHref:cssHref" in STUDIO.read_text(encoding="utf-8")

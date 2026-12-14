@@ -1080,7 +1080,8 @@ def test_an_unexpected_render_error_never_reaches_the_person(env, monkeypatch, c
     shown = [job["error"], d["render"]["error"], d["meta"]["error"], row["error"]]
     for text in shown:
         assert "TypeError" not in text and "list indices" not in text and "float" not in text, text
-    assert pl.ERROR_MESSAGES[pl.ERR_RENDER_FAILED] in job["error"]
+    assert job["error"] == pl.ERROR_MESSAGES[pl.ERR_RENDER_FAILED]     # no "PermanentError:" prefix
+    assert cust.get(f"/jobs/{out['job_id']}").json()["error"] == pl.ERROR_MESSAGES[pl.ERR_RENDER_FAILED]
     assert d["render"]["error"] == pl.ERROR_MESSAGES[pl.ERR_RENDER_FAILED]
     assert d["render"]["error_code"] == d["meta"]["errorCode"] == row["errorCode"] == "render_failed"
     assert e.available(aid) == before                              # every reserved credit is back
@@ -1128,3 +1129,5 @@ def test_public_error_unit():
     assert pl.error_code("PermanentError: the job waited too long") == "render_timeout"
     assert pl.error_code(failed) == "render_failed"
     assert pl.error_code("the presenter photo is gone") is None
+    from adpilot import jobs
+    assert pl.error_code(jobs.FAILED_MESSAGE) == pl.error_code(jobs.RETRY_MESSAGE) == "render_failed"

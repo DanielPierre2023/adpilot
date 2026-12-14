@@ -331,7 +331,7 @@ _DOC = {"id": "vd1", "title": "A calm journey", "quality": "standard", "aspect":
                     "duration": 3, "transition": "cut", "prompt": "A long shot prompt " * 8} for i in range(4)]}
 
 
-@pytest.mark.parametrize("w,h", [(1366, 768), (390, 844)])
+@pytest.mark.parametrize("w,h", [(1366, 768), (768, 1024), (390, 844)])
 def test_video_save_bar_sits_in_its_column_and_never_covers_the_scenes(browser, base_url, w, h):
     import json as _json
 
@@ -355,15 +355,29 @@ def test_video_save_bar_sits_in_its_column_and_never_covers_the_scenes(browser, 
       const left = cols[0].getBoundingClientRect(), right = cols[1].getBoundingClientRect(), vp = root.getBoundingClientRect();
       const hits = [...cols[0].querySelectorAll('input,textarea,select,button,.vx-scene')].filter(e => { const r = e.getBoundingClientRect();
         return r.width && r.bottom > f.top + 1 && r.top < f.bottom - 1 && r.right > f.left + 1 && r.left < f.right - 1; }).length;
+      foot.style.position = 'static'; const nat = foot.getBoundingClientRect().top; foot.style.position = '';
       return {inRight: cols[1].contains(foot), last: cols[1].lastElementChild === foot, hits: hits,
+              stuck: nat > f.top + 1,
               fl: f.left, fr: f.right, rl: right.left, rr: right.right, ft: f.top, fb: f.bottom, vb: vp.bottom,
               failed: root.textContent.indexOf('list indices must be integers') >= 0}; }"""
-    for y in (0, 400, 900, 100000):
+    stuck_seen = False
+    for y in (0, 400, 900, 1400, 100000):
         page.evaluate("y => { document.getElementById('view-ext-video').scrollTop = y; }", y)
         page.wait_for_timeout(250)
         r = page.evaluate(js)
         assert r["inRight"] and r["last"] and r["failed"], r
         assert r["hits"] == 0, (y, r)                              # no scene field or strip card under the bar
-        assert r["fl"] >= r["rl"] - 1 and r["fr"] <= r["rr"] + 1, r  # inside its own column
+        if w > 900:
+            assert r["fl"] >= r["rl"] - 1 and r["fr"] <= r["rr"] + 1, r  # inside its own column
+        else:
+            # audit: at phone width the stuck bar floated 12 px above the bottom tab bar and a
+            # strip of scrolled content showed between them; now it is flush and edge to edge
+            assert r["fl"] <= 1 and r["fr"] >= w - 1, r
+            if r["stuck"] and r["ft"] < r["vb"]:            # on screen, held by sticky
+                stuck_seen = True
+                assert abs(r["vb"] - r["fb"]) <= 1, (y, r)
         assert r["ft"] >= r["vb"] or r["fb"] <= r["vb"] + 1, r     # once on screen, never cut off at the bottom
+    assert stuck_seen or w > 900
+    assert page.evaluate("() => { const v = document.getElementById('view-ext-video'); v.scrollLeft = 300; "
+                         "return v.scrollLeft; }") == 0                # the edge-to-edge bar adds no sideways scroll
     ctx.close()

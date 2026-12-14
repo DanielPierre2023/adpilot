@@ -111,6 +111,25 @@
     return (0.299 * r + 0.587 * g + 0.114 * b) > 170;
   }
 
+  // The badge's fill and text colour. A light brand colour keeps its fill and gets dark
+  // text; any other fill is darkened (same hue) until white text reaches WCAG AA 4.5:1
+  // (Reddit orange was 3.4:1, YouTube red 4.0:1, Facebook blue 4.2:1).
+  function relLum(r, g, b) {
+    function f(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  function badgeColors(hex) {
+    if (isLight(hex)) return { bg: hex, fg: '#0F172A' };     // e.g. Snapchat yellow
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3 || h.length === 4) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    if (!/^[0-9a-fA-F]{6}/.test(h)) return { bg: hex, fg: null };
+    var rgb = [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); });
+    var pct = 100;
+    while (pct > 30 && 1.05 / (relLum(rgb[0] * pct / 100, rgb[1] * pct / 100, rgb[2] * pct / 100) + 0.05) < 4.5) pct -= 2;
+    if (pct === 100) return { bg: hex, fg: null };
+    return { bg: '#' + rgb.map(function (v) { var x = Math.round(v * pct / 100).toString(16); return x.length < 2 ? '0' + x : x; }).join(''), fg: null };
+  }
+
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -209,8 +228,9 @@
     row.setAttribute('data-network', n.name);
     var badge = el('div', 'net-badge', String(n.glyph || n.display || n.name).slice(0, 2));
     if (COLOR_RE.test(String(n.brand_color || ''))) {
-      badge.style.background = n.brand_color;
-      if (isLight(n.brand_color)) badge.style.color = '#0F172A';     // e.g. Snapchat yellow
+      var bc = badgeColors(n.brand_color);
+      badge.style.background = bc.bg;
+      if (bc.fg) badge.style.color = bc.fg;
     }
     badge.setAttribute('aria-hidden', 'true');
     var main = el('div', 'net-main');

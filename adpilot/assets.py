@@ -110,9 +110,15 @@ def stamp(html: str) -> str:
     return _REF.sub(sub, html)
 
 
+HELP_PICTURES = (".png", ".svg", ".webp", ".jpg", ".jpeg", ".gif")
+
+
 def asset_map() -> dict[str, str]:
-    """Version of every stylesheet a studio extension may inject: ``static/*.css``,
-    ``static/ext/*.css`` and the font faces (``static/fonts/fonts.css``)."""
+    """Version of every file a studio extension loads by URL: the stylesheets it may
+    inject (``static/*.css``, ``static/ext/*.css``, the font faces
+    ``static/fonts/fonts.css``) and the Help pictures (``static/help/*`` and
+    ``static/help/<lang>/*``), which are replaced in place when a screen changes, so
+    they need a versioned URL instead of the 30-day cache of an unversioned picture."""
     out: dict[str, str] = {}
     for folder, prefix in ((STATIC_DIR, ""), (STATIC_DIR / "ext", "ext/"), (STATIC_DIR / "fonts", "fonts/")):
         if not folder.is_dir():
@@ -121,4 +127,15 @@ def asset_map() -> dict[str, str]:
             v = version(prefix + f.name)
             if v:
                 out["/static/" + prefix + f.name] = v
+    help_dir = STATIC_DIR / "help"
+    if help_dir.is_dir():
+        for f in sorted(help_dir.rglob("*")):
+            if not f.is_file() or f.suffix.lower() not in HELP_PICTURES:
+                continue
+            rel = f.relative_to(STATIC_DIR).as_posix()
+            if rel.count("/") > 2:                  # help/<name> or help/<lang>/<name> only
+                continue
+            v = version(rel)
+            if v:
+                out["/static/" + rel] = v
     return out

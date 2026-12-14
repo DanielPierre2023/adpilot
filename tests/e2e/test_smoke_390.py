@@ -188,3 +188,37 @@ def test_upgrade_prompt_uses_the_phone_width(page, base_url):
     assert box["width"] >= W - 24 - 1, f"upgrade prompt squeezed to {box['width']:.0f}px at {W}px"
     assert box["left"] >= 0 and box["right"] <= W, box
     assert not page.errors, page.errors
+
+
+def test_no_view_can_be_dragged_sideways_at_390(page, base_url):
+    """Audit regression: the onboarding step pills' screen-reader text (.sr-only, position
+    absolute) was laid out against the view instead of its pill, so the Dashboard was
+    611 px wide inside a 390 px phone and could be dragged 221 px into blank space. Every
+    view's content must fit its own width (ui_smoke misses this: each culprit is 1 px)."""
+    page.goto(base_url + "/app")
+    page.wait_for_selector("#authWrap.on")
+    page.fill("#auth_name", "Owner")
+    page.fill("#auth_email", "owner@example.com")
+    page.fill("#auth_pw", "password123")
+    page.click("#authBtn")
+    page.wait_for_selector("#authWrap.on", state="hidden")
+    page.wait_for_load_state("networkidle")
+    page.evaluate("switchView('dashboard')")
+    page.wait_for_function("() => (document.getElementById('obList') || {children: []}).children.length > 0")
+    ids = page.evaluate("() => [...document.querySelectorAll('[id^=\"view-\"]')].map(v => v.id.slice(5))")
+    assert "dashboard" in ids
+    wide = []
+    for theme in ("day", "dusk"):
+        page.evaluate("(t) => document.documentElement.setAttribute('data-theme', t)", theme)
+        for vid in ids:
+            page.evaluate("(v) => { try { switchView(v); } catch (e) {} }", vid)
+            page.wait_for_timeout(60)
+            m = page.evaluate("""(v) => { const el = document.getElementById('view-' + v);
+                if (!el || getComputedStyle(el).display === 'none') return null;
+                el.scrollLeft = 400;
+                return {sw: el.scrollWidth, cw: el.clientWidth, left: el.scrollLeft,
+                        doc: document.documentElement.scrollWidth}; }""", vid)
+            if m and (m["sw"] > m["cw"] + 1 or m["left"] > 0 or m["doc"] > W + 1):
+                wide.append((theme, vid, m))
+    assert not wide, f"views wider than the phone: {wide}"
+    assert not page.errors, page.errors

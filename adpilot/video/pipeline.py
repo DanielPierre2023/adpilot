@@ -246,6 +246,8 @@ def error_code(raw) -> Optional[str]:
         return ERR_RENDER_FAILED
     if s in ERROR_MESSAGES.values():
         return next(k for k, v in ERROR_MESSAGES.items() if v == s)
+    if s in (jobs.FAILED_MESSAGE, jobs.RETRY_MESSAGE):   # the job runner's plain failure text
+        return ERR_RENDER_FAILED
     if "waited too long" in s:
         return ERR_RENDER_TIMEOUT
     return None

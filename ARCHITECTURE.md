@@ -324,6 +324,11 @@ jobs.run_pending(limit=10, deadline=None)   # -> {ran, succeeded, failed, retrie
 - Each attempt is claimed atomically through a counter, so no attempt runs twice.
 - Failures retry with backoff of 30s × 2ⁿ (capped at 1h) until `max_attempts`.
   Raise `jobs.PermanentError` to fail at once.
+- A job's `error` is text a person may read (the studio prints it after "Failed:"):
+  a `PermanentError` stores its own message; any other exception stores
+  `jobs.RETRY_MESSAGE` (attempts left) or `jobs.FAILED_MESSAGE`, and its class and text
+  go to the server log only. `jobs.public()` also cleans `TypeError: …` /
+  `PermanentError: …` texts stored by older releases.
 - Raise `jobs.Reschedule(delay_s)` to run again later WITHOUT spending an attempt
   (for work that waits on something external, e.g. polling a provider render).
   A job may reschedule itself `MAX_TICKS` (1000) times, then it fails.

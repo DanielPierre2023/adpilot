@@ -21,6 +21,8 @@ recomputed only when a file's size or mtime changes). The cache headers:
   so a stale page can never pin an old file for long,
 * fonts (``.woff2``/``.woff``) → ``public, max-age=31536000`` and images →
   ``public, max-age=2592000`` (30 days): they get a new file name when they change.
+  The Help pictures are replaced in place, so the studio loads them with their ``?v=``
+  (``assets.asset_map`` → ``AdPilot.assetHref``) and gets the immutable header.
 
 Every response carries an ETag (``If-None-Match`` → 304). These are public paths: the
 studio page itself is public and gates content through /auth/me; nothing here is
