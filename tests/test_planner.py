@@ -278,7 +278,7 @@ def test_planner_strings_exist_in_all_five_languages(tables):
 
 def test_planner_extension_is_wired_safely():
     src = PLANNER_JS.read_text(encoding="utf-8")
-    assert "AP.registerView({ id: 'planner', label: 'cp.nav', icon: 'calendar'" in src
+    assert "AP.registerView({ id: 'planner', label: 'cp.nav', icon: 'plan'" in src
     assert "api('/campaign-plans', { method: 'POST', body: body })" in src       # creates a plan
     assert "'/slots/' + enc(s.sid) + '/brief', { method: 'POST' }" in src        # a slot becomes a brief
     assert "api('/generate'" in src and "creative_ids" in src                   # ...generated, then remembered
@@ -294,4 +294,4 @@ def test_calendar_shows_planned_slots_as_movable_chips():
     assert "W.AdPilotPlanner.open(sl.plan_id, sl.sid)" in src
     assert "if (p.plan_id) {" in src and "{ method: 'PATCH', body: { date: nk } }" in src
     assert "t('pub.planMoved')" in src and "sl.status === 'skipped'" in src
-    assert ".appub-chip.planned{border:1px dashed var(--accent)" in src
+    assert ".appub-chip.planned{--st:var(--accent2);--st-bg:transparent;border:1px dashed var(--accent2)" in src   # Glass: accent as a line is --accent2

@@ -602,5 +602,5 @@
     show(S.tab);
   }
 
-  AP.registerView({ id: 'cartoon', label: 'ct.nav', icon: 'image', order: 28, render: render });
+  AP.registerView({ id: 'cartoon', label: 'ct.nav', icon: 'cartoon', order: 28, render: render });
 })(window.AdPilot);

@@ -39,7 +39,7 @@ global.window={AdPilot:{
     out = subprocess.run(["node", str(f)], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     rec = json.loads(out.stdout)
-    assert rec["views"] == [{"id": "remix", "label": "rx.nav", "icon": "video", "order": 27}]
+    assert rec["views"] == [{"id": "remix", "label": "rx.nav", "icon": "remix", "order": 27}]
     assert rec["links"] == ["stylesheet /static/remix.css"]
     langs = rec["i18n"]
     assert sorted(langs) == ["de", "el", "en", "fr", "ro"]

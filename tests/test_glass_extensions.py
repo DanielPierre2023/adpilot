@@ -1,5 +1,5 @@
 """AdPilot Glass, stage 3b: the extension views (static/ext/*.js, 60-intelligence.css,
-product-studio.css, video-editor.css) in both themes.
+product-studio.css, video-editor.css, remix.css, cartoon.css) in both themes.
 
 Pure source checks: extension CSS uses the shared theme tokens instead of fixed colours
 (only data defaults and semantic overlays are allowed), select fields keep the shared
@@ -16,7 +16,8 @@ STATIC = ROOT / "adpilot" / "api" / "static"
 EXT = STATIC / "ext"
 STUDIO = ROOT / "adpilot" / "api" / "studio.html"
 
-CSS_FILES = [EXT / "60-intelligence.css", STATIC / "product-studio.css", STATIC / "video-editor.css"]
+CSS_FILES = [EXT / "60-intelligence.css", STATIC / "product-studio.css", STATIC / "video-editor.css",
+             STATIC / "remix.css", STATIC / "cartoon.css"]
 JS_FILES = sorted(EXT.glob("*.js"))
 
 # Colour literals that are data or meaning, not theme: defaults for colour pickers and
@@ -29,6 +30,7 @@ ALLOWED = {
     "40-billing.js": {"#fff", "rgba(255,255,255,.3)"},     # text on the dark --side banner
     "40-placements.js": {"rgba(239,68,68,.22)", "rgba(239,68,68,.08)", "#fff", "#ffffff", "#0e7d9c"},
     "40-publish.js": {"#fff", "#0f1016"},                  # white on --accent, media letterbox
+    "45-planner.js": {"#fff"},                             # white on the --accent "build" phase bar
     "95-help.js": {"#fff"},                                # white on the dark --side step number
     "60-intelligence.css": {"#fff", "rgba(14,125,156,.28)", "rgba(255,255,255,.30)"},  # the CTA gradient button
     "video-editor.css": {"#000", "#fff"},
@@ -133,3 +135,52 @@ def test_product_studio_shows_its_title_once():
     js = (EXT / "35-product.js").read_text(encoding="utf-8")
     assert js.count("T('px.title')") == 1
     assert "h('p', { cls: 'px-sub px-lede', text: T('px.sub') })" in js
+
+
+def test_remix_cartoon_and_planner_follow_the_glass_views():
+    rx = (STATIC / "remix.css").read_text(encoding="utf-8")
+    ct = (STATIC / "cartoon.css").read_text(encoding="utf-8")
+    cp = (EXT / "45-planner.js").read_text(encoding="utf-8")
+    # the sublines sit straight on the scene: full ink (4.5:1 over the glows, see above)
+    assert ".rx>.rx-sub{color:var(--ink)" in rx
+    assert ".ct>.ct-sub{color:var(--ink)" in ct
+    assert "'.cp>.cp-sub{color:var(--ink)" in cp
+    assert re.search(r"\.cp-empty\{[^}]*color:var\(--ink\)", cp)
+    # the mode tabs on the scene are a glass segment; the active tab is the dark pill
+    for src, p in ((rx, "rx"), (ct, "ct")):
+        assert re.search(rf"\.{p}-tabs\{{[^}}]*background:var\(--glass\)", src), p
+        assert f".{p}-tab.on{{background:var(--solid);color:var(--on-solid)" in src, p
+    # cards are glass; uploads, results and pose sheets are solid work surfaces
+    for src, p in ((rx, "rx"), (ct, "ct"), (cp, "cp")):
+        assert re.search(rf"\.{p}-card\{{background:var\(--panel\);border:1px solid var\(--glass-b\)", src), p
+    assert ".rx-drop,.rx-result,.rx-runs{--panel:var(--work)" in rx
+    assert ".ct-drop,.ct-result,.ct-runs,.ct-sheet{--panel:var(--work)" in ct
+    assert "'.cp-mini{--panel:var(--work)" in cp
+    # the accent is a fill; accent as text is --accent2 (Dusk --accent on glass is < 4.5:1)
+    for name, src in (("remix.css", rx), ("cartoon.css", ct), ("45-planner.js", cp),
+                      ("video-editor.css", (STATIC / "video-editor.css").read_text(encoding="utf-8"))):
+        assert not re.search(r"(?<![-\w])color:var\(--accent\)", src), name
+
+
+def test_cast_presenters_and_storyboard_fit_the_editor():
+    vx = (STATIC / "video-editor.css").read_text(encoding="utf-8")
+    assert ".vx-tiles{--panel:var(--work)" in vx                              # faces on a neutral ground
+    assert ".vx-sb.on .vx-sb-n b{color:var(--accent2)}" in vx
+    js = (EXT / "30-video.js").read_text(encoding="utf-8")
+    assert "tabCast.setAttribute('aria-selected'" in js                       # role=tablist has real tabs
+
+
+def test_every_rail_view_has_a_studio_icon_and_a_label_in_every_language():
+    html = STUDIO.read_text(encoding="utf-8")
+    icons = set(re.findall(r"^\s+([a-z]+):'<", html[html.index("const _EXT_ICONS={"):html.index("function _extOk")], re.M))
+    seen = {}
+    for f in JS_FILES:
+        src = f.read_text(encoding="utf-8")
+        for vid, label, icon in re.findall(r"registerView\(\{ id: '([\w-]+)', label: '([\w.]+)', icon: '(\w+)'", src):
+            assert icon in icons, (f.name, vid, icon)
+            seen.setdefault(icon, []).append(vid)
+            # the rail tooltip is the label: one string per language (en, ro, el, fr, de)
+            assert len(re.findall(rf"'{re.escape(label)}':\s*'[^']+'", src)) == 5, (f.name, label)
+    for vid in ("remix", "cartoon", "planner"):
+        icon = next(i for i, v in seen.items() if vid in v)
+        assert seen[icon] == [vid], (vid, icon, seen[icon])                       # its own icon in the rail

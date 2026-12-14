@@ -532,6 +532,7 @@
     '.appub-legend span{display:inline-flex;align-items:center;gap:6px}' +
     '.appub-legend i{width:10px;height:10px;border-radius:3px;background:var(--st)}' +
     '.appub-legend .scheduled{--st:var(--teal)}.appub-legend .posted{--st:var(--ok)}.appub-legend .awaiting_approval{--st:var(--clay)}.appub-legend .failed{--st:var(--bad)}' +
+    '.appub-legend .planned i{background:transparent;border:1.5px dashed var(--accent2)}' +   // a campaign-plan slot (dashed chip)
     '.appub-conn{border:1px solid var(--line);border-radius:var(--r-row);padding:12px 14px;margin-bottom:10px;background:var(--tile)}' +
     '.appub-chip.planned{--st:var(--accent2);--st-bg:transparent;border:1px dashed var(--accent2);border-left:3px solid var(--accent2)}' +
     '.appub-chip.planned.generated,.appub-chip.planned.scheduled,.appub-chip.planned.done{--st:var(--ok);--st-bg:var(--ok-soft);border-style:solid;border-color:var(--ok)}' +
@@ -990,8 +991,8 @@
     var grid = h('div', { cls: 'appub-grid' + (calendar.mode === 'week' ? ' week' : '') });
     host.appendChild(grid);
     // status key, in the same colours as the chips (and the dashboard's mini calendar)
-    host.appendChild(h('div', { cls: 'appub-legend' }, ['scheduled', 'posted', 'awaiting_approval', 'failed'].map(function (s) {
-      return h('span', { cls: s }, [h('i'), t('pub.status.' + s)]);
+    host.appendChild(h('div', { cls: 'appub-legend' }, ['scheduled', 'posted', 'awaiting_approval', 'failed', 'planned'].map(function (s) {
+      return h('span', { cls: s }, [h('i'), t(s === 'planned' ? 'pub.planned' : 'pub.status.' + s)]);
     })));
     host.appendChild(h('div', { cls: 'appub-note', text: t('pub.dragHint') }));
     var monday = weekStart(new Date());

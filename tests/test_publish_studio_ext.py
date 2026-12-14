@@ -312,7 +312,8 @@ def test_publish_ui_drives_the_api(tmp_path):
     assert res["fromVideo"] == [{"type": "video", "url": "/video/file/vv1"}]
     assert "start=" in res["calQuery"] and "end=" in res["calQuery"]
     assert res["legend"] == [["scheduled", "pub.status.scheduled"], ["posted", "pub.status.posted"],
-                             ["awaiting_approval", "pub.status.awaiting_approval"], ["failed", "pub.status.failed"]]
+                             ["awaiting_approval", "pub.status.awaiting_approval"], ["failed", "pub.status.failed"],
+                             ["planned", "pub.planned"]]                      # campaign-plan slots (dashed chips)
     assert res["calHost"] is True and res["navBtns"] == ["pub.prev", "pub.next"]
     assert sorted(str(d) for d, _ in res["chips"]) == ["None", "true"]
     p = res["patch"]
