@@ -111,6 +111,7 @@ class BrandProfile(BaseModel):
     colors: list[BrandColor] = Field(default_factory=list)
     fonts: list[str] = Field(default_factory=list)
     logo_url: Optional[str] = None
+    logo_source: Optional[str] = None    # where the logo came from: img, render, header, icon, manifest, probe, og
     hero_image_url: Optional[str] = None
     languages: list[str] = Field(default_factory=lambda: ["en"])
     default_cta: str = "Learn more"
