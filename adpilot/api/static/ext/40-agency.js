@@ -178,6 +178,86 @@
   Object.keys(S).forEach(function (l) { AP.i18n.add(l, S[l]); });
   var t = AP.t;
 
+  // ---- client pipeline strings (Clients view: contact, send for review, status strip) ----
+  var SP = {
+    en: {
+      'ag.howTitle': 'How the client pipeline works',
+      'ag.how1': 'Add the client with a contact email and the language they read.',
+      'ag.how2': 'Assign the client’s brands; tick “Posts need client approval” so nothing goes live without their sign-off.',
+      'ag.how3': 'Create the drafts (posts, creatives, videos): for those brands they appear below as approvals.',
+      'ag.how4': 'Send for review: the client gets an email with a link that works without an account, comments and approves or requests changes. After 48 hours without an answer one reminder goes out automatically.',
+      'ag.how5': 'Approved posts go to the queue and are published; requested changes come back to you to redo and resend.',
+      'ag.contactName': 'Contact name', 'ag.contactEmail': 'Contact email', 'ag.lang': 'Email language',
+      'ag.editContact': 'Edit contact', 'ag.contactNone': 'No contact email yet — add one to send reviews by email.',
+      'ag.copyLink': 'Copy link', 'ag.sendReview': 'Send for review', 'ag.sentOk': 'Review sent to the client',
+      'ag.stDraft': 'Draft', 'ag.stSent': 'Sent', 'ag.stViewed': 'Viewed', 'ag.stDecision': 'Decision',
+      'ag.stQueue': 'Scheduled / Published', 'ag.stScheduled': 'Scheduled', 'ag.stPublished': 'Published',
+      'ag.reminded': 'Reminder sent',
+      'ag.lang.en': 'English', 'ag.lang.ro': 'Română', 'ag.lang.el': 'Ελληνικά', 'ag.lang.fr': 'Français', 'ag.lang.de': 'Deutsch'
+    },
+    ro: {
+      'ag.howTitle': 'Cum funcționează fluxul cu clientul',
+      'ag.how1': 'Adaugă clientul cu un email de contact și limba în care citește.',
+      'ag.how2': 'Atribuie brandurile clientului; bifează „Postările necesită aprobarea clientului” ca nimic să nu apară public fără acordul lui.',
+      'ag.how3': 'Creează schițele (postări, creații, videouri): pentru acele branduri apar mai jos ca aprobări.',
+      'ag.how4': 'Trimite spre revizuire: clientul primește un email cu un link care merge fără cont, comentează și aprobă sau cere modificări. După 48 de ore fără răspuns pleacă automat un singur memento.',
+      'ag.how5': 'Postările aprobate intră în coadă și se publică; modificările cerute se întorc la tine ca să le refaci și să le retrimiți.',
+      'ag.contactName': 'Nume contact', 'ag.contactEmail': 'Email contact', 'ag.lang': 'Limba emailurilor',
+      'ag.editContact': 'Editează contactul', 'ag.contactNone': 'Niciun email de contact încă — adaugă unul ca să trimiți revizuirile pe email.',
+      'ag.copyLink': 'Copiază linkul', 'ag.sendReview': 'Trimite spre revizuire', 'ag.sentOk': 'Revizuirea a fost trimisă clientului',
+      'ag.stDraft': 'Schiță', 'ag.stSent': 'Trimis', 'ag.stViewed': 'Văzut', 'ag.stDecision': 'Decizie',
+      'ag.stQueue': 'Programat / Publicat', 'ag.stScheduled': 'Programat', 'ag.stPublished': 'Publicat',
+      'ag.reminded': 'Memento trimis',
+      'ag.lang.en': 'English', 'ag.lang.ro': 'Română', 'ag.lang.el': 'Ελληνικά', 'ag.lang.fr': 'Français', 'ag.lang.de': 'Deutsch'
+    },
+    el: {
+      'ag.howTitle': 'Πώς λειτουργεί η ροή με τον πελάτη',
+      'ag.how1': 'Προσθέστε τον πελάτη με email επικοινωνίας και τη γλώσσα που διαβάζει.',
+      'ag.how2': 'Αντιστοιχίστε τις μάρκες του· με «Οι αναρτήσεις χρειάζονται έγκριση πελάτη» τίποτα δεν δημοσιεύεται χωρίς την έγκρισή του.',
+      'ag.how3': 'Δημιουργήστε τα προσχέδια (αναρτήσεις, δημιουργικά, βίντεο): για αυτές τις μάρκες εμφανίζονται παρακάτω ως εγκρίσεις.',
+      'ag.how4': 'Αποστολή για έλεγχο: ο πελάτης λαμβάνει email με σύνδεσμο που λειτουργεί χωρίς λογαριασμό, σχολιάζει και εγκρίνει ή ζητά αλλαγές. Μετά από 48 ώρες χωρίς απάντηση φεύγει αυτόματα μία μόνο υπενθύμιση.',
+      'ag.how5': 'Οι εγκεκριμένες αναρτήσεις μπαίνουν στην ουρά και δημοσιεύονται· οι ζητούμενες αλλαγές επιστρέφουν σε εσάς για διόρθωση και νέα αποστολή.',
+      'ag.contactName': 'Όνομα επαφής', 'ag.contactEmail': 'Email επαφής', 'ag.lang': 'Γλώσσα των email',
+      'ag.editContact': 'Επεξεργασία επαφής', 'ag.contactNone': 'Δεν υπάρχει ακόμη email επαφής — προσθέστε ένα για να στέλνετε τους ελέγχους με email.',
+      'ag.copyLink': 'Αντιγραφή συνδέσμου', 'ag.sendReview': 'Αποστολή για έλεγχο', 'ag.sentOk': 'Ο έλεγχος στάλθηκε στον πελάτη',
+      'ag.stDraft': 'Προσχέδιο', 'ag.stSent': 'Στάλθηκε', 'ag.stViewed': 'Προβλήθηκε', 'ag.stDecision': 'Απόφαση',
+      'ag.stQueue': 'Προγραμματισμένο / Δημοσιευμένο', 'ag.stScheduled': 'Προγραμματισμένο', 'ag.stPublished': 'Δημοσιευμένο',
+      'ag.reminded': 'Η υπενθύμιση στάλθηκε',
+      'ag.lang.en': 'English', 'ag.lang.ro': 'Română', 'ag.lang.el': 'Ελληνικά', 'ag.lang.fr': 'Français', 'ag.lang.de': 'Deutsch'
+    },
+    fr: {
+      'ag.howTitle': 'Comment fonctionne le circuit client',
+      'ag.how1': 'Ajoutez le client avec un email de contact et la langue qu’il lit.',
+      'ag.how2': 'Attribuez-lui ses marques ; cochez « Les posts exigent la validation du client » pour que rien ne soit publié sans son accord.',
+      'ag.how3': 'Créez les brouillons (posts, créations, vidéos) : pour ces marques, ils apparaissent ci-dessous comme validations.',
+      'ag.how4': 'Envoyez pour relecture : le client reçoit un email avec un lien qui fonctionne sans compte, commente, puis valide ou demande des modifications. Après 48 heures sans réponse, un seul rappel part automatiquement.',
+      'ag.how5': 'Les posts validés rejoignent la file et sont publiés ; les modifications demandées vous reviennent pour les refaire et les renvoyer.',
+      'ag.contactName': 'Nom du contact', 'ag.contactEmail': 'Email du contact', 'ag.lang': 'Langue des emails',
+      'ag.editContact': 'Modifier le contact', 'ag.contactNone': 'Pas encore d’email de contact — ajoutez-en un pour envoyer les relectures par email.',
+      'ag.copyLink': 'Copier le lien', 'ag.sendReview': 'Envoyer pour relecture', 'ag.sentOk': 'Relecture envoyée au client',
+      'ag.stDraft': 'Brouillon', 'ag.stSent': 'Envoyé', 'ag.stViewed': 'Consulté', 'ag.stDecision': 'Décision',
+      'ag.stQueue': 'Planifié / Publié', 'ag.stScheduled': 'Planifié', 'ag.stPublished': 'Publié',
+      'ag.reminded': 'Rappel envoyé',
+      'ag.lang.en': 'English', 'ag.lang.ro': 'Română', 'ag.lang.el': 'Ελληνικά', 'ag.lang.fr': 'Français', 'ag.lang.de': 'Deutsch'
+    },
+    de: {
+      'ag.howTitle': 'So funktioniert der Kundenablauf',
+      'ag.how1': 'Legen Sie den Kunden mit einer Kontakt-E-Mail und seiner Sprache an.',
+      'ag.how2': 'Ordnen Sie dem Kunden seine Marken zu; mit „Beiträge brauchen Kundenfreigabe“ geht nichts ohne seine Freigabe live.',
+      'ag.how3': 'Erstellen Sie die Entwürfe (Beiträge, Creatives, Videos): für diese Marken erscheinen sie unten als Freigaben.',
+      'ag.how4': 'Zur Freigabe senden: der Kunde erhält eine E-Mail mit einem Link, der ohne Konto funktioniert, kommentiert und gibt frei oder fordert Änderungen an. Nach 48 Stunden ohne Antwort geht automatisch eine einzige Erinnerung hinaus.',
+      'ag.how5': 'Freigegebene Beiträge gehen in die Warteschlange und werden veröffentlicht; angefragte Änderungen kommen zu Ihnen zurück, zum Überarbeiten und erneuten Senden.',
+      'ag.contactName': 'Name des Ansprechpartners', 'ag.contactEmail': 'Kontakt-E-Mail', 'ag.lang': 'Sprache der E-Mails',
+      'ag.editContact': 'Kontakt bearbeiten', 'ag.contactNone': 'Noch keine Kontakt-E-Mail — fügen Sie eine hinzu, um Freigaben per E-Mail zu senden.',
+      'ag.copyLink': 'Link kopieren', 'ag.sendReview': 'Zur Freigabe senden', 'ag.sentOk': 'Freigabeanfrage an den Kunden gesendet',
+      'ag.stDraft': 'Entwurf', 'ag.stSent': 'Gesendet', 'ag.stViewed': 'Angesehen', 'ag.stDecision': 'Entscheidung',
+      'ag.stQueue': 'Geplant / Veröffentlicht', 'ag.stScheduled': 'Geplant', 'ag.stPublished': 'Veröffentlicht',
+      'ag.reminded': 'Erinnerung gesendet',
+      'ag.lang.en': 'English', 'ag.lang.ro': 'Română', 'ag.lang.el': 'Ελληνικά', 'ag.lang.fr': 'Français', 'ag.lang.de': 'Deutsch'
+    }
+  };
+  Object.keys(SP).forEach(function (l) { AP.i18n.add(l, SP[l]); });
+
   // ---- tiny DOM helpers ------------------------------------------------------------
   function h(tag, attrs, kids) {
     var el = document.createElement(tag);
@@ -248,10 +328,22 @@
   function brandsList() { return AP.api('/brands', { quiet: true }).then(function (b) { return Array.isArray(b) ? b : (b && b.brands) || []; }).catch(function () { return []; }); }
 
   // ======================================================================== Clients
+  // pipeline strip, "how it works" card and the contact editor (theme tokens only)
+  var cssPipe = '.ag-how ol{margin:6px 0 0;padding-left:22px}.ag-how li{margin:6px 0;line-height:1.45}.ag-how li::marker{font-family:var(--fm);color:var(--accent2)}' +
+    '.ag-pipe{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:6px 0}.ag-arrow{color:var(--muted);font-size:11px;margin:0 2px}' +
+    '.ag-step{display:inline-block;font-family:var(--fm);font-size:10px;letter-spacing:.03em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted);max-width:100%;overflow-wrap:anywhere}' +
+    '.ag-step.done{color:var(--ok-ink);border-color:var(--ok);background:var(--ok-soft)}.ag-step.now{color:var(--accent2);border-color:var(--accent-line);background:var(--accent-soft)}' +
+    '.ag-step.bad{color:var(--bad);border-color:var(--bad-line)}.ag-contact[hidden]{display:none}.ag-pipe .ag-mono{flex-basis:100%}';
+  document.head.appendChild(h('style', { text: cssPipe }));
+  var LANGS = ['en', 'ro', 'el', 'fr', 'de'];
+  function langSel(v) { return sel(LANGS.map(function (l) { return [l, t('ag.lang.' + l)]; }), v || 'en'); }
+
   function renderClients(host) {
     clear(host); host.classList.add('ag-wide');
-    var cp = panel('ag.clients'), ap = panel('ag.approvals');
-    host.appendChild(cp); host.appendChild(ap);
+    var how = panel('ag.howTitle'), cp = panel('ag.clients'), ap = panel('ag.approvals');
+    how.classList.add('ag-how');
+    how.appendChild(h('ol', {}, [1, 2, 3, 4, 5].map(function (i) { return h('li', { text: t('ag.how' + i) }); })));
+    host.appendChild(how); host.appendChild(cp); host.appendChild(ap);
     Promise.all([AP.api('/agency/clients', { quiet: true }).catch(function (e) { return { error: e }; }), brandsList()]).then(function (res) {
       var data = res[0], brands = res[1];
       if (data.error || !data.enabled) { cp.appendChild(h('p', { cls: 'sub', text: t('ag.agencyOnly') })); }
@@ -262,12 +354,17 @@
 
   function drawClients(cp, clients, brands) {
     var name = inp({ placeholder: t('ag.name'), maxlength: 120 });
+    var cname = inp({ placeholder: t('ag.contactName'), maxlength: 80, autocomplete: 'off' });
+    var cmail = inp({ type: 'email', placeholder: t('ag.contactEmail'), maxlength: 254, autocomplete: 'off' });
+    var clang = langSel('en');
     var req = h('input', { type: 'checkbox' });
-    cp.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.newClient', name),
+    cp.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.newClient', name), fld('ag.contactName', cname),
+      fld('ag.contactEmail', cmail), fld('ag.lang', clang),
       h('label', { cls: 'ag-mono' }, [req, ' ' + t('ag.needsApproval')]),
       btn('ag.add', function () {
-        AP.api('/agency/clients', { method: 'POST', body: { name: name.value, requireApproval: req.checked } })
-          .then(function () { AP.toast(t('ag.saved')); renderClients(cp.parentNode); });
+        AP.api('/agency/clients', { method: 'POST', body: { name: name.value, requireApproval: req.checked, contactName: cname.value,
+          contactEmail: cmail.value, contactLang: clang.value } })
+          .then(function () { AP.toast(t('ag.saved')); renderClients(cp.parentNode); }).catch(function () {});
       }, true)]));
     var month = inp({ type: 'month', value: new Date().toISOString().slice(0, 7) });
     cp.appendChild(h('div', { cls: 'ag-row' }, [fld('ag.month', month),
@@ -290,9 +387,23 @@
         AP.api('/agency/clients/' + encodeURIComponent(c.id) + '/brands', { method: 'POST', body: { brand: pick.value } })
           .then(function () { renderClients(document.getElementById('view-ext-ag-clients')); });
       });
+      // the contact who receives review emails: shown as text, edited in a row that unfolds
+      var contact = c.contactEmail
+        ? h('span', { cls: 'ag-mono', text: (c.contactName ? c.contactName + ' · ' : '') + c.contactEmail + ' · ' + t('ag.lang.' + (LANGS.indexOf(c.contactLang) >= 0 ? c.contactLang : 'en')) })
+        : h('span', { cls: 'ag-mono', text: t('ag.contactNone') });
+      var en = inp({ value: c.contactName || '', placeholder: t('ag.contactName'), maxlength: 80, autocomplete: 'off' });
+      var ee = inp({ type: 'email', value: c.contactEmail || '', placeholder: t('ag.contactEmail'), maxlength: 254, autocomplete: 'off' });
+      var el = langSel(c.contactLang);
+      var edit = h('div', { cls: 'ag-row ag-contact', hidden: true }, [fld('ag.contactName', en), fld('ag.contactEmail', ee), fld('ag.lang', el),
+        btn('ag.save', function () {
+          AP.api('/agency/clients/' + encodeURIComponent(c.id), { method: 'PUT', body: { contactName: en.value, contactEmail: ee.value, contactLang: el.value } })
+            .then(function () { AP.toast(t('ag.saved')); renderClients(document.getElementById('view-ext-ag-clients')); }).catch(function () {});
+        }, true)]);
       list.appendChild(h('div', {}, [
         h('strong', { text: c.name }), ' ',
         c.requireApproval ? h('span', { cls: 'ag-badge acc', text: t('ag.needsApproval') }) : null,
+        h('div', { cls: 'ag-row' }, [contact, btn('ag.editContact', function () { edit.hidden = !edit.hidden; })]),
+        edit,
         h('div', { cls: 'ag-row' }, [chips, pick])]));
     });
     cp.appendChild(list);
@@ -312,23 +423,47 @@
       var list = h('div', { cls: 'ag-list' });
       rows.forEach(function (a) {
         var acts = h('div', { cls: 'ag-row' }, [
-          btn('ag.reviewLink', function () {
+          btn('ag.copyLink', function () {
             AP.api('/approvals/' + encodeURIComponent(a.id) + '/links', { method: 'POST', body: { label: a.brand } })
               .then(function (l) { if (l && l.url) { copy(l.url); AP.toast(t('ag.linkReady')); } });
           })]);
         if (a.status === 'pending') {
-          acts.appendChild(btn('ag.approve', function () { decide(a.id, 'approve'); }, true));
+          acts.appendChild(btn('ag.sendReview', function () {
+            AP.api('/approvals/' + encodeURIComponent(a.id) + '/send', { method: 'POST', body: {} })
+              .then(function () { AP.toast(t('ag.sentOk')); drawApprovals(ap, status); }).catch(function () {});
+          }, true));
+          acts.appendChild(btn('ag.approve', function () { decide(a.id, 'approve'); }));
           acts.appendChild(btn('ag.requestChanges', function () { decide(a.id, 'request_changes'); }));
         }
         list.appendChild(h('div', {}, [h('strong', { text: a.title || a.id }), ' ',
           h('span', { cls: 'ag-badge' + (a.status === 'approved' ? ' ok' : a.status === 'changes_requested' ? ' bad' : ''), text: t(STATUS[a.status] || a.status) }),
-          h('span', { cls: 'ag-mono', text: ' ' + (a.brand || '') + ' · v' + (a.version || 1) + ' · ' + (a.items || 0) + ' · ' + when(a.createdAt) }), acts]));
+          h('span', { cls: 'ag-mono', text: ' ' + (a.brand || '') + ' · v' + (a.version || 1) + ' · ' + (a.items || 0) + ' · ' + when(a.createdAt) }),
+          pipe(a), acts]));
       });
       box.appendChild(list);
     }).catch(function () {});
     function decide(id, d) {
       AP.api('/approvals/' + encodeURIComponent(id) + '/decision', { method: 'POST', body: { decision: d } })
         .then(function () { AP.toast(t('ag.saved')); drawApprovals(ap, status); });
+    }
+    // Draft -> Sent (date, to) -> Viewed -> Approved / Changes requested -> Scheduled / Published
+    function step(label, state) { return h('span', { cls: 'ag-step' + (state ? ' ' + state : ''), text: label }); }
+    function pipe(a) {
+      var steps = [step(t('ag.stDraft'), 'done')];
+      steps.push(a.sentAt ? step(t('ag.stSent') + ' · ' + when(a.sentAt) + (a.sentTo ? ' · ' + a.sentTo : ''), 'done')
+                          : step(t('ag.stSent'), a.status === 'pending' ? 'now' : ''));
+      steps.push(a.viewedAt ? step(t('ag.stViewed') + ' · ' + when(a.viewedAt), 'done') : step(t('ag.stViewed'), ''));
+      if (a.status === 'approved') steps.push(step(t('ag.approved') + (a.decidedAt ? ' · ' + when(a.decidedAt) : ''), 'done'));
+      else if (a.status === 'changes_requested') steps.push(step(t('ag.changes') + (a.decidedAt ? ' · ' + when(a.decidedAt) : ''), 'bad'));
+      else if (a.status === 'canceled') steps.push(step(t('ag.canceled'), 'bad'));
+      else steps.push(step(t('ag.stDecision'), a.sentAt ? 'now' : ''));
+      if (a.publishState === 'published') steps.push(step(t('ag.stPublished'), 'done'));
+      else if (a.publishState === 'scheduled') steps.push(step(t('ag.stScheduled'), 'done'));
+      else steps.push(step(t('ag.stQueue'), ''));
+      var row = h('div', { cls: 'ag-pipe' });
+      steps.forEach(function (st, i) { if (i) row.appendChild(h('span', { cls: 'ag-arrow', text: '→', 'aria-hidden': 'true' })); row.appendChild(st); });
+      if (a.remindedAt) row.appendChild(h('span', { cls: 'ag-mono', text: t('ag.reminded') + ' · ' + when(a.remindedAt) }));
+      return row;
     }
   }
 

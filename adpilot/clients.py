@@ -8,7 +8,11 @@ clients: a restricted member only sees and works on those clients' brands.
 Storage (tenant records, see adpilot/store/records.py):
 
 * ``clients/<cid>``        {name, brands[], requireApproval, contactName, contactEmail,
-                            notes, archived, createdAt, createdBy}
+                            contactLang, notes, archived, createdAt, createdBy}
+
+The contact is who receives review requests (adpilot/approvals.py ``send_for_review``):
+``contactEmail`` is validated, ``contactLang`` (``en``/``ro``/``el``/``fr``/``de``, default
+``en``) picks the language of those emails.
 * ``client_access/<uid>``  {restricted: bool, clients: [cid...]} for one member
 
 A brand belongs to at most one client. Brands that belong to no client are visible
@@ -36,6 +40,7 @@ ACCESS = "client_access"
 AGENCY_PLANS = ("agency", "agency_pro", "enterprise", "owner")
 MAX_CLIENTS_HARD = 500
 _NAME_MAX = 80
+CONTACT_LANGS = ("en", "ro", "el", "fr", "de")
 _EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$")
 _CID_RE = re.compile(r"^c_[a-f0-9]{12}$")
 
@@ -95,6 +100,16 @@ def _clean_email(v) -> str:
     return e
 
 
+def _clean_lang(v) -> str:
+    """The contact's language: one of CONTACT_LANGS (empty -> ``en``)."""
+    lang = str(v or "").strip().lower().replace("_", "-").split("-", 1)[0]
+    if not lang:
+        return "en"
+    if lang not in CONTACT_LANGS:
+        raise ClientError("contact language must be one of " + ", ".join(CONTACT_LANGS))
+    return lang
+
+
 def check_cid(cid: str) -> str:
     if not isinstance(cid, str) or not _CID_RE.match(cid):
         raise ClientError("unknown client", 404)
@@ -135,6 +150,7 @@ def create_client(account_id: Optional[str], data: dict, actor: Optional[dict] =
            "requireApproval": bool(data.get("requireApproval", data.get("require_approval", False))),
            "contactName": str(data.get("contactName") or data.get("contact_name") or "").strip()[:_NAME_MAX],
            "contactEmail": _clean_email(data.get("contactEmail") or data.get("contact_email")),
+           "contactLang": _clean_lang(data.get("contactLang") or data.get("contact_lang")),
            "notes": str(data.get("notes") or "")[:1000], "archived": False,
            "createdAt": _now(), "createdBy": str((actor or {}).get("id") or "")[:64]}
     cid = "c_" + secrets.token_hex(6)
@@ -162,6 +178,9 @@ def update_client(account_id: Optional[str], cid: str, patch: dict) -> dict:
     for src in ("contactEmail", "contact_email"):
         if src in patch:
             rec["contactEmail"] = _clean_email(patch.get(src))
+    for src in ("contactLang", "contact_lang"):
+        if src in patch:
+            rec["contactLang"] = _clean_lang(patch.get(src))
     if "notes" in patch:
         rec["notes"] = str(patch.get("notes") or "")[:1000]
     return _store().put_record(CLIENTS, cid, rec, aid)
@@ -421,10 +440,12 @@ def public(rec: Optional[dict]) -> Optional[dict]:
         return None
     keep = ("id", "name", "brands", "requireApproval", "contactName", "contactEmail", "notes",
             "archived", "createdAt")
-    return {k: rec.get(k) for k in keep}
+    out = {k: rec.get(k) for k in keep}
+    out["contactLang"] = rec.get("contactLang") or "en"     # clients saved before the field existed
+    return out
 
 
-__all__ = ["ClientError", "agency_enabled", "require_agency", "list_clients", "get_client", "create_client",
+__all__ = ["ClientError", "CONTACT_LANGS", "agency_enabled", "require_agency", "list_clients", "get_client", "create_client",
            "update_client", "delete_client", "assign_brand", "unassign_brand", "client_for_brand",
            "requires_approval", "get_access", "set_access", "inherit_access", "can_manage_member", "allowed_brands", "brand_allowed",
            "usage_rows", "usage_csv", "public"]

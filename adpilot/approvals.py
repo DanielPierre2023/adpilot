@@ -26,6 +26,17 @@ Review links (``review_links/<lid>``) are magic links for people without an acco
 expires (1 hour .. 30 days), and can be revoked. The token sits in the URL fragment,
 so browsers never send it to the server in a request line, a log or a Referer; the
 review page sends it in the ``X-Review-Token`` header.
+
+Client pipeline (Draft -> Sent -> Viewed -> Approved / Changes requested -> Scheduled /
+Published): :func:`send_for_review` emails the client's contact (adpilot/clients.py)
+the review link in the client's language (adpilot/client_mail.py) from the agency's
+name, records ``sentAt``/``sentTo`` on the approval, is idempotent for
+:data:`SEND_IDEMPOTENT_S` and limited to :data:`SEND_PER_HOUR` sends per account and
+hour. The first visit of the review page sets ``viewedAt`` (:func:`mark_viewed`).
+:func:`remind_pending`, run by the scheduler tick, sends ONE reminder for a request
+still pending :data:`REMIND_AFTER_S` after it was sent (``remindedAt``). The token
+only ever travels in the email body: never in a subject, a log line or an
+idempotency key.
 """
 from __future__ import annotations
 
@@ -50,6 +61,10 @@ MAX_ITEMS = 20
 MAX_COMMENT = 2000
 MIN_TTL_H, MAX_TTL_H, DEFAULT_TTL_H = 1, 30 * 24, 7 * 24
 HELD = "awaiting_approval"
+SENDS = "approval_sends"             # counters: one reminder per sent version
+SEND_PER_HOUR = 10
+SEND_IDEMPOTENT_S = 10 * 60
+REMIND_AFTER_S = 48 * 3600
 _ID_RE = re.compile(r"^ap_[a-f0-9]{16}$")
 _LID_RE = re.compile(r"^rl_[a-f0-9]{16}$")
 _REF_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
@@ -517,6 +532,201 @@ def touch_link(aid: str, link: dict) -> None:
         _store().put_record(LINKS, link["id"], l2, aid)
     except Exception:
         pass
+
+
+def mark_viewed(aid: str, rec: dict) -> None:
+    """The client opened the review page: remember the first time (the "Viewed" stage
+    of the pipeline). Never raises."""
+    if rec.get("viewedAt"):
+        return
+    try:
+        r2 = dict(rec)
+        r2["viewedAt"] = _now_iso()
+        _store().put_record(APPROVALS, rec["id"], r2, aid)
+    except Exception:
+        pass
+
+
+# --------------------------------------------------------------------------- #
+# Sending the review to the client (email) and the one reminder
+# --------------------------------------------------------------------------- #
+def _mask(addr: str) -> str:
+    name, _, dom = str(addr or "").partition("@")
+    return (name[:2] + "***@" + dom) if dom else "***"
+
+
+def sender_name(account_id: Optional[str]) -> str:
+    """Whose name the client sees: the white-label agency name, else the workspace name."""
+    aid = _aid(account_id)
+    try:
+        from . import whitelabel as wl
+
+        name = str((wl.get_branding(aid) or {}).get("name") or "").strip()
+        if name:
+            return name
+    except Exception:
+        pass
+    try:
+        from . import accounts
+
+        return str(accounts.tenant_name(aid) or "").strip() or "Your agency"
+    except Exception:
+        return "Your agency"
+
+
+def _brand_label(aid: str, slug: str) -> str:
+    try:
+        from .config import load_brands
+
+        b = load_brands(account_id=aid).get(slug)
+        return str(getattr(b, "name", "") or "").strip() or slug
+    except Exception:
+        return slug
+
+
+def _mailer():
+    from . import email as mail
+
+    return mail
+
+
+def _mail_ready() -> None:
+    # the development mailer logs the whole body: a review link must never end up there
+    if _mailer().provider() == "log":
+        raise ApprovalError("email isn't set up for this workspace yet — copy the review link instead", 503)
+
+
+def _idem(*parts) -> str:
+    # a stable key per (account, approval, version, link, kind): never the token itself
+    return "adpilot-review-" + hashlib.sha256(":".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:40]
+
+
+def send_for_review(account_id: Optional[str], apid: str, actor: dict, *, origin: str,
+                    sender: Optional[str] = None) -> dict:
+    """Email the client's contact a fresh review link for a pending approval.
+    Idempotent for :data:`SEND_IDEMPOTENT_S` (same version, same address: no second
+    email), at most :data:`SEND_PER_HOUR` sends per account and hour. Returns the
+    public view plus ``sent`` (False when the earlier send still counts)."""
+    from . import client_mail, clients, ratelimit
+
+    aid = _aid(account_id)
+    rec = dict(must_get(aid, apid))
+    if rec.get("status") != "pending":
+        raise ApprovalError(f"this approval is {rec.get('status')} — only a pending request can be sent", 409)
+    client = clients.client_for_brand(aid, str(rec.get("brand") or ""))
+    to = str((client or {}).get("contactEmail") or "").strip().lower()
+    if not client:
+        raise ApprovalError("assign this brand to a client first", 400)
+    if not to:
+        raise ApprovalError("add a contact email to the client first", 400)
+    version = int(rec.get("version") or 1)
+    now = time.time()
+    if (rec.get("sentTo") == to and int(rec.get("sentVersion") or 0) == version
+            and now - float(rec.get("sentAtEpoch") or 0) < SEND_IDEMPOTENT_S):
+        out = public_view(aid, rec, for_reviewer=False)
+        out.update({"sent": False, "sentAt": rec.get("sentAt"), "sentTo": to})
+        return out
+    _mail_ready()
+    if not ratelimit.allow(f"approval-send:{aid}", SEND_PER_HOUR, window=3600):
+        raise ApprovalError(f"at most {SEND_PER_HOUR} review emails per hour — try again later", 429)
+    label = str((client or {}).get("contactName") or "").strip() or to
+    link = create_link(aid, apid, actor, label=label, ttl_hours=DEFAULT_TTL_H)
+    url = f"{str(origin or '').rstrip('/')}/review#{link['token']}"
+    hours = max(1, int((int(link["expires_at"]) - now) // 3600))
+    subject, text = client_mail.review_request((client or {}).get("contactLang"), sender=sender or sender_name(aid),
+                                               brand=_brand_label(aid, str(rec.get("brand") or "")),
+                                               items=len(rec.get("items") or []), hours=hours, url=url)
+    if not _mailer().send(to, subject, text, idempotency_key=_idem(aid, apid, version, link["id"], "req")):
+        raise ApprovalError("the review email could not be sent — copy the review link instead", 502)
+    rec.update({"sentAt": _now_iso(), "sentAtEpoch": now, "sentTo": to, "sentVersion": version,
+                "sentLinkId": link["id"], "sentOrigin": str(origin or "").rstrip("/"),
+                "sentCount": int(rec.get("sentCount") or 0) + 1, "remindedAt": None})
+    out_rec = _store().put_record(APPROVALS, apid, rec, aid)
+    log_event(aid, apid, "sent", actor, version=version, detail=_mask(to))
+    out = public_view(aid, out_rec, for_reviewer=False)
+    out.update({"sent": True, "sentAt": rec["sentAt"], "sentTo": to})
+    return out
+
+
+def _remind_one(rec: dict, now: float) -> bool:
+    """One reminder for one approval; True when an email went out."""
+    from . import client_mail, clients
+
+    aid = _aid(rec.get("accountId"))
+    apid = str(rec.get("id") or "")
+    lid = str(rec.get("sentLinkId") or "")
+    if not _LID_RE.match(lid):
+        return False
+    link = _store().get_record(LINKS, lid, aid)
+    exp = int((link or {}).get("expiresAt") or 0)
+    if not link or link.get("revoked") or exp <= now + 3600:        # expired (or about to): nothing to open
+        return False
+    version = int(rec.get("version") or 1)
+    # claim first, atomically: two ticks never send two reminders
+    if _store().add_counter(SENDS, apid, f"rem{version}", 1, aid) > 1:
+        return False
+    r2 = dict(rec)
+    r2["remindedAt"] = _now_iso()
+    _store().put_record(APPROVALS, apid, r2, aid)
+    client = clients.client_for_brand(aid, str(rec.get("brand") or "")) or {}
+    to = str(client.get("contactEmail") or rec.get("sentTo") or "").strip().lower()
+    if not to:
+        return False
+    url = f"{str(rec.get('sentOrigin') or '').rstrip('/')}/review#{_sign({'a': aid, 'l': lid, 'e': exp})}"
+    subject, text = client_mail.review_reminder(client.get("contactLang"), sender=sender_name(aid),
+                                                brand=_brand_label(aid, str(rec.get("brand") or "")),
+                                                items=len(rec.get("items") or []),
+                                                hours=max(1, int((exp - now) // 3600)), url=url)
+    sent = bool(_mailer().send(to, subject, text, idempotency_key=_idem(aid, apid, version, lid, "rem")))
+    if sent:
+        log_event(aid, apid, "reminded", {"kind": "system", "id": "scheduler", "name": "Scheduler"},
+                  version=version, detail=_mask(to))
+    return sent
+
+
+def remind_pending(now: Optional[float] = None, limit: int = 500) -> int:
+    """Scheduler tick: email ONE reminder for every approval that was sent at least
+    :data:`REMIND_AFTER_S` ago, is still pending, was not reminded yet and whose link
+    is still valid. Returns the number of reminders sent. Never raises for one record."""
+    import logging
+
+    now = float(now if now is not None else time.time())
+    if _mailer().provider() == "log":
+        return 0
+    n = 0
+    try:
+        rows = _store().list_all_records(APPROVALS, where={"status": "pending"}, limit=limit)
+    except Exception:
+        return 0
+    for rec in rows:
+        sent_at = float(rec.get("sentAtEpoch") or 0)
+        if not sent_at or rec.get("remindedAt") or now - sent_at < REMIND_AFTER_S:
+            continue
+        try:
+            if _remind_one(rec, now):
+                n += 1
+        except Exception as e:       # one bad record never stops the sweep
+            logging.getLogger("adpilot.approvals").warning("review reminder skipped: %s", type(e).__name__)
+    return n
+
+
+def pipeline(aid: str, rec: dict) -> dict:
+    """The client-pipeline fields the studio draws (Draft -> Sent -> Viewed -> decision
+    -> Scheduled / Published). ``publishState`` is ``published`` when a held post of an
+    approved request went live, ``scheduled`` while it waits in the queue, else None."""
+    state = None
+    if rec.get("status") == "approved" and rec.get("postIds"):
+        from .publish.scheduler import get_post
+
+        for pid in list(rec.get("postIds") or [])[:MAX_ITEMS]:
+            st = str(((get_post(pid, aid) or {}).get("status")) or "")
+            if st == "posted":
+                state = "published"
+                break
+            if st in ("scheduled", "pending", "processing", "scheduled_remote", "retrying"):
+                state = "scheduled"
+    return {"sentAt": rec.get("sentAt"), "sentTo": rec.get("sentTo"), "viewedAt": rec.get("viewedAt"),
+            "remindedAt": rec.get("remindedAt"), "publishState": state}
 
 
 # --------------------------------------------------------------------------- #

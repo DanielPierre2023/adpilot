@@ -1207,6 +1207,12 @@ def publish_run_due(request: Request, _u=Depends(optional_user)):
         out["order_mails_resent"] = stripe_billing.retry_order_confirmations()
     except Exception as e:
         _log.warning("order confirmation retry failed: %s", type(e).__name__)
+    try:                    # one reminder to clients who have not reviewed after 48 h
+        from .. import approvals as _approvals
+
+        out["review_reminders"] = _approvals.remind_pending()
+    except Exception as e:
+        _log.warning("review reminder sweep failed: %s", type(e).__name__)
     return out
 
 

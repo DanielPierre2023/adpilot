@@ -10,6 +10,7 @@ Team (session):
 | POST /approvals/{id}/decision | perm clients.manage (an internal sign-off) |
 | POST /approvals/{id}/resubmit, /cancel | perm campaigns.manage |
 | GET/POST /approvals/{id}/links, DELETE /approvals/{id}/links/{lid} | perm campaigns.manage |
+| POST /approvals/{id}/send | editor + active account + Agency plan: emails the client the link |
 
 Public (no account; registered public paths; the review token travels in the
 ``X-Review-Token`` header, never in a URL the server sees):
@@ -33,8 +34,8 @@ from fastapi.responses import HTMLResponse
 
 from .. import approvals as ap
 from .. import clients as cl
-from .deps import (current_account_id, new_router, optional_user, register_public_path, require_perm,
-                   require_role)
+from .deps import (current_account_id, new_router, optional_user, register_public_path, require_active_account,
+                   require_perm, require_role)
 
 router = new_router(tags=["approvals"])
 register_public_path("/review")
@@ -71,7 +72,7 @@ def approvals_list(status: Optional[str] = None, brand: Optional[str] = None,
                            "clientId": r.get("clientId"), "status": r.get("status"),
                            "version": r.get("version"), "items": len(r.get("items") or []),
                            "createdAt": r.get("createdAt"), "decidedAt": r.get("decidedAt"),
-                           "source": r.get("source")} for r in rows]}
+                           "source": r.get("source"), **ap.pipeline(aid, r)} for r in rows]}
 
 
 @router.post("/approvals")
@@ -93,6 +94,7 @@ def approvals_get(apid: str, user=Depends(require_role("viewer")), aid=Depends(c
     out = ap.public_view(aid, rec, for_reviewer=False)
     out["links"] = ap.list_links(aid, apid)
     out["postIds"] = rec.get("postIds") or []
+    out.update(ap.pipeline(aid, rec))
     return out
 
 
@@ -177,6 +179,23 @@ def links_create(apid: str, request: Request, body: dict = Body(default={}),
             "url": f"{_review_origin(request, aid)}/review#{link['token']}"}
 
 
+@router.post("/approvals/{apid}/send")
+def approvals_send(apid: str, request: Request, user=Depends(require_role("editor")),
+                   _acct=Depends(require_active_account), aid=Depends(current_account_id)):
+    """Email the client's contact the review link (client workspaces: Agency plans). The
+    token travels only in the email body; the response and the audit trail carry none."""
+    _get(user, aid, apid)
+    try:
+        cl.require_agency(aid)
+    except cl.ClientError as e:
+        raise _http(e) from None
+    try:
+        return ap.send_for_review(aid, apid, ap.actor_user(user), origin=_review_origin(request, aid),
+                                  sender=ap.sender_name(aid))
+    except ap.ApprovalError as e:
+        raise _http(e) from None
+
+
 @router.delete("/approvals/{apid}/links/{lid}")
 def links_revoke(apid: str, lid: str, user=Depends(require_perm("campaigns.manage")),
                  aid=Depends(current_account_id)):
@@ -223,6 +242,7 @@ def review_session(request: Request, _u=Depends(optional_user)):
 
     aid, link, rec = _reviewer(request)
     ap.touch_link(aid, link)
+    ap.mark_viewed(aid, rec)
     ap.log_event(aid, rec["id"], "viewed", ap.actor_reviewer(link), version=rec.get("version", 1))
     ttl = int(max(60, min(3600, int(link.get("expiresAt") or 0) - time.time())))
     view = ap.public_view(aid, rec, ttl=ttl)
