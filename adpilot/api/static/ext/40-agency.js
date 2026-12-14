@@ -470,10 +470,83 @@
   // ===================================================================== Ads & analytics
   function renderAds(host) {
     clear(host); host.classList.add('ag-wide');
+    // "where will the data come from?" — the intro card's strings live with the view that owns them
+    var INTRO = {
+      en: {
+        'ag.adsIntro.title': 'Where the data comes from',
+        'ag.adsIntro.source': 'The figures come from the ad account you connect under Settings → Ad accounts & spend caps (Meta today; other networks follow). Campaigns created here run on your own ad account, with your own credentials.',
+        'ag.adsIntro.sync': 'Insights are pulled automatically several times a day — hourly while a campaign is active — one row per ad and day: impressions, reach, frequency, clicks, spend, conversions, revenue.',
+        'ag.adsIntro.fatigue': 'The fatigue detector flags an ad when its 7-day frequency gets too high, its click-through rate of the last three days drops against the earlier days, or its cost per conversion rises.',
+        'ag.adsIntro.loop': 'Fresh variants: when an ad fatigues, the loop writes new copy from the campaign’s winner (same image and CTA). In Ask mode they wait for your approval; in Autopilot they replace the tired ad on their own; Off only reports.',
+        'ag.adsIntro.caps': 'Nothing spends without spend caps and a password confirmation: campaigns are created paused.',
+        'ag.adsIntro.connect': 'Connect an ad account',
+        'ag.adsIntro.waiting': 'Connected — figures appear after the first campaign has run and the first sync has come in.'
+      },
+      ro: {
+        'ag.adsIntro.title': 'De unde vin datele',
+        'ag.adsIntro.source': 'Cifrele vin din contul de reclame pe care îl conectezi în Setări → Conturi de reclame și plafoane de cheltuieli (Meta deocamdată; urmează alte rețele). Campaniile create aici rulează pe contul tău de reclame, cu acreditările tale.',
+        'ag.adsIntro.sync': 'Datele se preiau automat de câteva ori pe zi — din oră în oră cât o campanie e activă — un rând pe reclamă și zi: afișări, acoperire, frecvență, clicuri, cheltuieli, conversii, venit.',
+        'ag.adsIntro.fatigue': 'Detectorul de oboseală semnalează o reclamă când frecvența pe 7 zile crește prea mult, rata de clic din ultimele trei zile scade față de zilele dinainte sau costul pe conversie urcă.',
+        'ag.adsIntro.loop': 'Variante noi: când o reclamă obosește, bucla scrie text nou pornind de la câștigătorul campaniei (aceeași imagine și același CTA). În modul Întreabă așteaptă aprobarea ta; în Autopilot înlocuiesc singure reclama obosită; Oprit doar raportează.',
+        'ag.adsIntro.caps': 'Nimic nu se cheltuiește fără plafoane și fără confirmare cu parola: campaniile se creează în pauză.',
+        'ag.adsIntro.connect': 'Conectează un cont de reclame',
+        'ag.adsIntro.waiting': 'Conectat — cifrele apar după ce prima campanie a rulat și a venit prima sincronizare.'
+      },
+      el: {
+        'ag.adsIntro.title': 'Από πού προέρχονται τα δεδομένα',
+        'ag.adsIntro.source': 'Τα στοιχεία προέρχονται από τον διαφημιστικό λογαριασμό που συνδέετε στις Ρυθμίσεις → Διαφημιστικοί λογαριασμοί & όρια δαπανών (Meta προς το παρόν· ακολουθούν άλλα δίκτυα). Οι καμπάνιες που δημιουργούνται εδώ τρέχουν στον δικό σας διαφημιστικό λογαριασμό, με τα δικά σας διαπιστευτήρια.',
+        'ag.adsIntro.sync': 'Τα δεδομένα αντλούνται αυτόματα αρκετές φορές την ημέρα — κάθε ώρα όσο μια καμπάνια είναι ενεργή — μία γραμμή ανά διαφήμιση και ημέρα: εμφανίσεις, απήχηση, συχνότητα, κλικ, δαπάνη, μετατροπές, έσοδα.',
+        'ag.adsIntro.fatigue': 'Ο ανιχνευτής κόπωσης επισημαίνει μια διαφήμιση όταν η συχνότητα 7 ημερών ανεβαίνει υπερβολικά, το ποσοστό κλικ των τριών τελευταίων ημερών πέφτει σε σχέση με τις προηγούμενες ή το κόστος ανά μετατροπή αυξάνεται.',
+        'ag.adsIntro.loop': 'Νέες παραλλαγές: όταν μια διαφήμιση κουράζεται, ο κύκλος γράφει νέο κείμενο από τη νικήτρια διαφήμιση της καμπάνιας (ίδια εικόνα και CTA). Στη λειτουργία Ερώτηση περιμένουν την έγκρισή σας· στον Αυτόματο πιλότο αντικαθιστούν μόνες τους την κουρασμένη διαφήμιση· Ανενεργό μόνο αναφέρει.',
+        'ag.adsIntro.caps': 'Τίποτα δεν δαπανάται χωρίς όρια δαπανών και επιβεβαίωση με κωδικό: οι καμπάνιες δημιουργούνται σε παύση.',
+        'ag.adsIntro.connect': 'Σύνδεση διαφημιστικού λογαριασμού',
+        'ag.adsIntro.waiting': 'Συνδεδεμένο — τα στοιχεία εμφανίζονται αφού τρέξει η πρώτη καμπάνια και έρθει ο πρώτος συγχρονισμός.'
+      },
+      fr: {
+        'ag.adsIntro.title': 'D’où viennent les données',
+        'ag.adsIntro.source': 'Les chiffres proviennent du compte publicitaire que vous connectez dans Paramètres → Comptes publicitaires et plafonds de dépenses (Meta aujourd’hui ; d’autres réseaux suivront). Les campagnes créées ici tournent sur votre propre compte publicitaire, avec vos propres identifiants.',
+        'ag.adsIntro.sync': 'Les données sont récupérées automatiquement plusieurs fois par jour — toutes les heures tant qu’une campagne est active — une ligne par publicité et par jour : impressions, couverture, répétition, clics, dépenses, conversions, revenus.',
+        'ag.adsIntro.fatigue': 'Le détecteur de fatigue signale une publicité lorsque sa répétition sur 7 jours devient trop élevée, que son taux de clics des trois derniers jours baisse par rapport aux jours précédents ou que son coût par conversion augmente.',
+        'ag.adsIntro.loop': 'Variantes fraîches : quand une publicité fatigue, la boucle écrit un nouveau texte à partir de la gagnante de la campagne (même image, même CTA). En mode Demander, elles attendent votre validation ; en Autopilote, elles remplacent d’elles-mêmes la publicité fatiguée ; Désactivé se contente de signaler.',
+        'ag.adsIntro.caps': 'Rien n’est dépensé sans plafonds de dépenses ni confirmation par mot de passe : les campagnes sont créées en pause.',
+        'ag.adsIntro.connect': 'Connecter un compte publicitaire',
+        'ag.adsIntro.waiting': 'Connecté — les chiffres apparaissent après la première campagne et la première synchronisation.'
+      },
+      de: {
+        'ag.adsIntro.title': 'Woher die Daten kommen',
+        'ag.adsIntro.source': 'Die Zahlen stammen aus dem Werbekonto, das Sie unter Einstellungen → Werbekonten & Ausgabenlimits verbinden (derzeit Meta; weitere Netzwerke folgen). Hier erstellte Kampagnen laufen auf Ihrem eigenen Werbekonto mit Ihren eigenen Zugangsdaten.',
+        'ag.adsIntro.sync': 'Die Insights werden automatisch mehrmals täglich abgerufen — stündlich, solange eine Kampagne aktiv ist — eine Zeile pro Anzeige und Tag: Impressionen, Reichweite, Frequenz, Klicks, Ausgaben, Conversions, Umsatz.',
+        'ag.adsIntro.fatigue': 'Der Ermüdungsdetektor markiert eine Anzeige, wenn ihre 7-Tage-Frequenz zu hoch wird, ihre Klickrate der letzten drei Tage gegenüber den Vortagen fällt oder ihre Kosten pro Conversion steigen.',
+        'ag.adsIntro.loop': 'Frische Varianten: Ermüdet eine Anzeige, schreibt die Schleife neuen Text auf Basis des Gewinners der Kampagne (gleiches Bild, gleicher CTA). Im Modus Fragen warten sie auf Ihre Freigabe; im Autopilot ersetzen sie die müde Anzeige selbst; Aus meldet nur.',
+        'ag.adsIntro.caps': 'Ohne Ausgabenlimits und Passwortbestätigung wird nichts ausgegeben: Kampagnen werden pausiert erstellt.',
+        'ag.adsIntro.connect': 'Werbekonto verbinden',
+        'ag.adsIntro.waiting': 'Verbunden — Zahlen erscheinen, sobald die erste Kampagne gelaufen ist und der erste Abruf vorliegt.'
+      }
+    };
+    if (!renderAds.i18nDone) { renderAds.i18nDone = true; Object.keys(INTRO).forEach(function (l) { AP.i18n.add(l, INTRO[l]); }); }
+    var ip = panel('ag.adsIntro.title');
+    ['ag.adsIntro.source', 'ag.adsIntro.sync', 'ag.adsIntro.fatigue', 'ag.adsIntro.loop', 'ag.adsIntro.caps'].forEach(function (k) {
+      ip.appendChild(h('p', { cls: 'sub', text: t(k) }));
+    });
+    var act = h('div', { cls: 'ag-row' });
+    ip.appendChild(act);
+    // no ad account yet: the way to Settings → Ad accounts; connected but no figures: say what to wait for
+    function introAction(a, r) {
+      var connected = ((a && a.networks) || []).some(function (n) { return n.connection; });
+      if (!connected) {
+        var go = h('a', { cls: 'btn pri', href: '#settings', text: t('ag.adsIntro.connect') });
+        go.addEventListener('click', function () {
+          setTimeout(function () { var p = document.getElementById('ext-set-ag-adaccounts'); if (p && p.scrollIntoView) p.scrollIntoView({ block: 'start' }); }, 250);
+        });
+        act.appendChild(go);
+      } else if (!Object.keys((r && r.totals) || {}).length) act.appendChild(h('p', { cls: 'sub', text: t('ag.adsIntro.waiting') }));
+    }
+    var accounts = AP.api('/ads/accounts', { quiet: true }).catch(function () { return null; });
     var rp = panel('ag.ads'), lp = panel('ag.launch'), cp = panel('ag.campaigns');
-    host.appendChild(rp); host.appendChild(cp); host.appendChild(lp);
-    AP.api('/ads/report', { quiet: true }).then(function (r) { drawReport(rp, r || {}); drawCampaigns(cp, (r && r.campaigns) || []); })
-      .catch(function (e) { rp.appendChild(h('p', { cls: 'sub', text: e.message })); });
+    host.appendChild(ip); host.appendChild(rp); host.appendChild(cp); host.appendChild(lp);
+    AP.api('/ads/report', { quiet: true })
+      .then(function (r) { drawReport(rp, r || {}); drawCampaigns(cp, (r && r.campaigns) || []); return accounts.then(function (a) { introAction(a, r); }); })
+      .catch(function (e) { rp.appendChild(h('p', { cls: 'sub', text: e.message })); accounts.then(function (a) { introAction(a, null); }); });
     brandsList().then(function (b) { drawLaunch(lp, b); });
   }
 

@@ -113,3 +113,9 @@
   .ip-wrap>.ip-h{font-size:21px}
   .ip-grid{grid-template-columns:1fr}
 }
+/* field hints, the "understood as" competitor chips and the intro cards (what / data source / how) */
+.ip-hint{display:block;font-size:12px;color:var(--muted);line-height:1.45;margin-top:2px}
+.ip-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:-6px 0 12px}
+.ip-chips .ip-hint{margin:0 4px 0 0}
+.ip-intro p{margin:6px 0 0;font-size:13.5px;line-height:1.55;color:var(--ink)}
+a.ip-btn{text-decoration:none}

@@ -73,3 +73,24 @@
 .ct-pose .ct-tag.ok{color:var(--ok-ink)}
 @media (max-width:860px){.ct-grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){.ct-card{padding:16px 14px}.ct h1{font-size:20px}.ct-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;border-radius:18px}.ct-tab{padding:8px 6px;font-size:10px;line-height:1.25;border-radius:14px}.ct-result{max-width:100%}.ct-pose{width:72px;height:72px}.ct-pose .ct-tag{font-size:8.5px;letter-spacing:0;padding:2px 3px;left:3px;right:3px;bottom:3px}.ct-name{min-width:0}.ct-name .inp{max-width:100%}.ct-run-body{min-width:0}}
+/* how-to card: four steps and the credit costs, collapsible (the state is remembered per browser) */
+.ct-how-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ct-how-head h2{margin:0}
+.ct-steps{margin:10px 0 0 20px;padding:0;font-size:13.5px;color:var(--ink);line-height:1.5}
+.ct-steps li{margin:4px 0}
+/* clickable thumbnails: the picture itself is the button that opens the lightbox */
+.ct-thumb-btn{border:0;padding:0;margin:0;background:transparent;cursor:zoom-in;display:block;border-radius:8px;line-height:0;flex:none;max-width:100%}
+.ct-thumb-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ct-result .ct-thumb-btn{width:100%;border-radius:0}
+.ct-result .ct-thumb-btn img{width:100%}
+/* lightbox: one still full-screen on the scrim with its caption and a download; Esc and the backdrop close it */
+.ct-lb{position:fixed;inset:0;z-index:80;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
+.ct-lb-box{background:var(--pop-solid);color:var(--ink);border:1px solid var(--glass-b);border-radius:var(--r-card);box-shadow:var(--shadow-float);width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;overflow:auto}
+.ct-lb-box img{display:block;max-width:100%;max-height:min(70vh,760px);width:auto;margin:0 auto;object-fit:contain;background:var(--stage)}
+.ct-lb-cap{padding:12px 16px 4px;display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.ct-lb-cap .ct-sub{overflow-wrap:anywhere}
+.ct-lb-cap .ct-row{margin-top:6px}
+.ct-lb-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 16px 12px}
+.ct-lb-bar .ct-row{margin-top:0}
+.ct-lb-hint{font-size:11.5px;color:var(--muted);padding:0 16px 12px}
+@media (max-width:480px){.ct-lb{padding:0}.ct-lb-box{border-radius:0;height:100%;max-height:100vh;border:0}.ct-lb-box img{max-height:60vh}.ct-lb-hint{display:none}}

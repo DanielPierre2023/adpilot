@@ -44,7 +44,15 @@
       'ct.m.go': 'Create the mascot ({n} credits)', 'ct.m.need.brief': 'Describe the mascot in a few words.',
       'ct.m.list': 'Your mascots', 'ct.m.empty': 'No mascots yet.', 'ct.m.ref': 'Reference picture',
       'ct.m.useRef': 'Use as the reference', 'ct.m.remove': 'Remove', 'ct.m.save': 'Save', 'ct.m.ownBase': 'from your drawing',
-      'ct.m.sheet': '{n} pictures', 'ct.m.failed': 'The mascot failed: {e}'
+      'ct.m.sheet': '{n} pictures', 'ct.m.failed': 'The mascot failed: {e}',
+      'ct.how.title': 'How to use', 'ct.how.show': 'Show steps', 'ct.how.hide': 'Hide steps',
+      'ct.how.s1': 'Choose the brand and drop in a picture of your product or scene (PNG, JPEG or WebP).',
+      'ct.how.s2': 'Pick a look; add one of the brand’s mascots if you want it in the picture.',
+      'ct.how.s3': 'Describe the gag or the scene in one line in the note (optional).',
+      'ct.how.s4': 'Draw one or two stills and keep the best — download it, or bring it into Videos as a still to animate it.',
+      'ct.how.cost': 'A still reserves {n} credits; a mascot is drawn once for {m} credits.',
+      'ct.lb.label': 'Still preview', 'ct.lb.prev': 'Previous still', 'ct.lb.next': 'Next still', 'ct.lb.close': 'Close',
+      'ct.lb.count': '{i} of {n}', 'ct.lb.hint': 'Esc closes · arrow keys move between stills'
     },
     ro: {
       'ct.nav': 'Desen animat', 'ct.title': 'Stil desen animat',
@@ -83,7 +91,15 @@
       'ct.m.go': 'Creează mascota ({n} credite)', 'ct.m.need.brief': 'Descrie mascota în câteva cuvinte.',
       'ct.m.list': 'Mascotele tale', 'ct.m.empty': 'Nicio mascotă încă.', 'ct.m.ref': 'Imagine de referință',
       'ct.m.useRef': 'Folosește ca referință', 'ct.m.remove': 'Elimină', 'ct.m.save': 'Salvează', 'ct.m.ownBase': 'din desenul tău',
-      'ct.m.sheet': '{n} imagini', 'ct.m.failed': 'Mascota a eșuat: {e}'
+      'ct.m.sheet': '{n} imagini', 'ct.m.failed': 'Mascota a eșuat: {e}',
+      'ct.how.title': 'Cum folosești', 'ct.how.show': 'Arată pașii', 'ct.how.hide': 'Ascunde pașii',
+      'ct.how.s1': 'Alege brandul și pune o imagine cu produsul sau scena ta (PNG, JPEG sau WebP).',
+      'ct.how.s2': 'Alege un stil; adaugă o mascotă a brandului dacă o vrei în imagine.',
+      'ct.how.s3': 'Descrie gagul sau scena într-o singură linie, în notă (opțional).',
+      'ct.how.s4': 'Desenează una sau două imagini și păstrează-o pe cea mai bună — descarcă-o sau du-o în Videoclipuri ca imagine statică, pentru a o anima.',
+      'ct.how.cost': 'O imagine rezervă {n} credite; o mascotă se desenează o singură dată pentru {m} credite.',
+      'ct.lb.label': 'Previzualizare imagine', 'ct.lb.prev': 'Imaginea anterioară', 'ct.lb.next': 'Imaginea următoare', 'ct.lb.close': 'Închide',
+      'ct.lb.count': '{i} din {n}', 'ct.lb.hint': 'Esc închide · săgețile trec de la o imagine la alta'
     },
     el: {
       'ct.nav': 'Καρτούν', 'ct.title': 'Στιλ καρτούν',
@@ -122,7 +138,15 @@
       'ct.m.go': 'Δημιουργία μασκότ ({n} μονάδες)', 'ct.m.need.brief': 'Περιγράψτε τη μασκότ με λίγα λόγια.',
       'ct.m.list': 'Οι μασκότ σας', 'ct.m.empty': 'Καμία μασκότ ακόμη.', 'ct.m.ref': 'Εικόνα αναφοράς',
       'ct.m.useRef': 'Χρήση ως αναφορά', 'ct.m.remove': 'Αφαίρεση', 'ct.m.save': 'Αποθήκευση', 'ct.m.ownBase': 'από το σχέδιό σας',
-      'ct.m.sheet': '{n} εικόνες', 'ct.m.failed': 'Η μασκότ απέτυχε: {e}'
+      'ct.m.sheet': '{n} εικόνες', 'ct.m.failed': 'Η μασκότ απέτυχε: {e}',
+      'ct.how.title': 'Πώς να το χρησιμοποιήσετε', 'ct.how.show': 'Εμφάνιση βημάτων', 'ct.how.hide': 'Απόκρυψη βημάτων',
+      'ct.how.s1': 'Επιλέξτε τη μάρκα και ανεβάστε μια εικόνα του προϊόντος ή της σκηνής σας (PNG, JPEG ή WebP).',
+      'ct.how.s2': 'Διαλέξτε ένα στιλ· προσθέστε μια μασκότ της μάρκας αν τη θέλετε στην εικόνα.',
+      'ct.how.s3': 'Περιγράψτε το αστείο ή τη σκηνή σε μία γραμμή, στη σημείωση (προαιρετικό).',
+      'ct.how.s4': 'Σχεδιάστε μία ή δύο εικόνες και κρατήστε την καλύτερη — κατεβάστε την ή μεταφέρετέ την στα Βίντεο ως στατική εικόνα για να της δώσετε κίνηση.',
+      'ct.how.cost': 'Μια εικόνα κρατά {n} μονάδες· μια μασκότ σχεδιάζεται μία φορά για {m} μονάδες.',
+      'ct.lb.label': 'Προεπισκόπηση εικόνας', 'ct.lb.prev': 'Προηγούμενη εικόνα', 'ct.lb.next': 'Επόμενη εικόνα', 'ct.lb.close': 'Κλείσιμο',
+      'ct.lb.count': '{i} από {n}', 'ct.lb.hint': 'Το Esc κλείνει · τα βελάκια αλλάζουν εικόνα'
     },
     fr: {
       'ct.nav': 'Dessin animé', 'ct.title': 'Style dessin animé',
@@ -161,7 +185,15 @@
       'ct.m.go': 'Créer la mascotte ({n} crédits)', 'ct.m.need.brief': 'Décrivez la mascotte en quelques mots.',
       'ct.m.list': 'Vos mascottes', 'ct.m.empty': 'Aucune mascotte pour l’instant.', 'ct.m.ref': 'Image de référence',
       'ct.m.useRef': 'Utiliser comme référence', 'ct.m.remove': 'Retirer', 'ct.m.save': 'Enregistrer', 'ct.m.ownBase': 'd’après votre dessin',
-      'ct.m.sheet': '{n} images', 'ct.m.failed': 'La mascotte a échoué : {e}'
+      'ct.m.sheet': '{n} images', 'ct.m.failed': 'La mascotte a échoué : {e}',
+      'ct.how.title': 'Mode d’emploi', 'ct.how.show': 'Afficher les étapes', 'ct.how.hide': 'Masquer les étapes',
+      'ct.how.s1': 'Choisissez la marque et déposez une image de votre produit ou de votre scène (PNG, JPEG ou WebP).',
+      'ct.how.s2': 'Choisissez un style ; ajoutez une mascotte de la marque si vous la voulez dans l’image.',
+      'ct.how.s3': 'Décrivez le gag ou la scène en une ligne, dans la note (facultatif).',
+      'ct.how.s4': 'Dessinez un ou deux visuels et gardez le meilleur — téléchargez-le ou apportez-le dans Vidéos comme image fixe pour l’animer.',
+      'ct.how.cost': 'Un visuel réserve {n} crédits ; une mascotte est dessinée une seule fois pour {m} crédits.',
+      'ct.lb.label': 'Aperçu du visuel', 'ct.lb.prev': 'Visuel précédent', 'ct.lb.next': 'Visuel suivant', 'ct.lb.close': 'Fermer',
+      'ct.lb.count': '{i} sur {n}', 'ct.lb.hint': 'Échap ferme · les flèches passent d’un visuel à l’autre'
     },
     de: {
       'ct.nav': 'Cartoon', 'ct.title': 'Cartoon-Stil',
@@ -200,7 +232,15 @@
       'ct.m.go': 'Maskottchen erstellen ({n} Credits)', 'ct.m.need.brief': 'Beschreiben Sie das Maskottchen in wenigen Worten.',
       'ct.m.list': 'Ihre Maskottchen', 'ct.m.empty': 'Noch keine Maskottchen.', 'ct.m.ref': 'Referenzbild',
       'ct.m.useRef': 'Als Referenz verwenden', 'ct.m.remove': 'Entfernen', 'ct.m.save': 'Speichern', 'ct.m.ownBase': 'aus Ihrer Zeichnung',
-      'ct.m.sheet': '{n} Bilder', 'ct.m.failed': 'Das Maskottchen ist fehlgeschlagen: {e}'
+      'ct.m.sheet': '{n} Bilder', 'ct.m.failed': 'Das Maskottchen ist fehlgeschlagen: {e}',
+      'ct.how.title': 'So geht’s', 'ct.how.show': 'Schritte anzeigen', 'ct.how.hide': 'Schritte ausblenden',
+      'ct.how.s1': 'Wählen Sie die Marke und legen Sie ein Bild Ihres Produkts oder Ihrer Szene ab (PNG, JPEG oder WebP).',
+      'ct.how.s2': 'Wählen Sie einen Look; fügen Sie ein Maskottchen der Marke hinzu, wenn es im Bild erscheinen soll.',
+      'ct.how.s3': 'Beschreiben Sie den Gag oder die Szene in einer Zeile im Hinweis (optional).',
+      'ct.how.s4': 'Zeichnen Sie ein oder zwei Bilder und behalten Sie das beste — laden Sie es herunter oder bringen Sie es als Standbild in Videos, um es zu animieren.',
+      'ct.how.cost': 'Ein Bild reserviert {n} Credits; ein Maskottchen wird einmalig für {m} Credits gezeichnet.',
+      'ct.lb.label': 'Bildvorschau', 'ct.lb.prev': 'Vorheriges Bild', 'ct.lb.next': 'Nächstes Bild', 'ct.lb.close': 'Schließen',
+      'ct.lb.count': '{i} von {n}', 'ct.lb.hint': 'Esc schließt · Pfeiltasten wechseln das Bild'
     }
   };
   Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
@@ -351,17 +391,108 @@
     brand.addEventListener('change', function () { S.brand = brand.value; onChange(); });
     return brand;
   }
+  // a per-browser preference (the how-to card's open/closed state); private mode makes storage throw
+  function pref(key, value) {
+    try {
+      var ls = window.localStorage;
+      if (!ls) return null;
+      if (value === undefined) return ls.getItem(key);
+      ls.setItem(key, value);
+    } catch (e) { return null; }
+    return value;
+  }
+
+  // ---- how to use: four steps + what a still and a mascot cost (from the catalog) -------
+  function howTo() {
+    var c = CAT || {}, m = c.mascots || {};
+    var open = pref('ct.howto') !== '0';
+    var steps = h('ol', { cls: 'ct-steps' }, ['s1', 's2', 's3', 's4'].map(function (k) { return h('li', { text: T('ct.how.' + k) }); }));
+    var cost = T('ct.how.cost', { n: c.credits == null ? 2 : c.credits, m: m.credits == null ? 4 : m.credits });
+    var t = c.trial;
+    if (t && t.total > 0) cost += ' ' + T('ct.trial', { u: t.used, t: t.total });
+    var body = h('div', { cls: 'ct-how-body' }, [steps, h('div', { cls: 'ct-note', text: cost })]);
+    var toggle = h('button', { cls: 'btn ghost sm', type: 'button' });
+    function paint() {
+      body.style.display = open ? '' : 'none';
+      toggle.textContent = T(open ? 'ct.how.hide' : 'ct.how.show');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    toggle.addEventListener('click', function () { open = !open; pref('ct.howto', open ? '1' : '0'); paint(); });
+    paint();
+    return h('div', { cls: 'ct-card ct-howto' }, [h('div', { cls: 'ct-how-head' }, [h('h2', { text: T('ct.how.title') }), toggle]), body]);
+  }
+
+  // ---- lightbox: one still full-screen with its caption; arrows walk the list ----------
+  function stillSrc(run) { return AP.safeUrl(((run || {}).result || {}).url, 'img'); }
+  function lightbox(runs, index) {
+    var list = (runs || []).filter(stillSrc);
+    if (!list.length) return;
+    var i = Math.max(0, list.indexOf(runs[index]));
+    var opener = document.activeElement;
+    var img = h('img', { alt: '' });
+    var cap = h('div', { cls: 'ct-lb-cap' });
+    var count = h('span', { cls: 'ct-sub' });
+    var dl = h('a', { cls: 'btn ghost sm', text: T('ct.download') });
+    var prev = h('button', { cls: 'btn ghost sm', type: 'button', text: T('ct.lb.prev') });
+    var next = h('button', { cls: 'btn ghost sm', type: 'button', text: T('ct.lb.next') });
+    var close = h('button', { cls: 'btn pri sm', type: 'button', text: T('ct.lb.close') });
+    var box = h('div', { cls: 'ct-lb-box' }, [img, cap,
+      h('div', { cls: 'ct-lb-bar' }, [h('div', { cls: 'ct-row' }, [prev, count, next]), h('div', { cls: 'ct-row' }, [dl, close])]),
+      h('div', { cls: 'ct-lb-hint', text: T('ct.lb.hint') })]);
+    var ov = h('div', { cls: 'ct-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': T('ct.lb.label') }, [box]);
+    function paint() {
+      var run = list[i], src = stillSrc(run), style = T('ct.style.' + (run.style || 'flat'));
+      img.src = src; img.alt = style;
+      dl.href = src; dl.setAttribute('download', 'cartoon-' + String(run.id || 'still') + '.png');
+      clear(cap);
+      cap.appendChild(h('b', { text: style }));
+      if (run.prompt) cap.appendChild(h('span', { cls: 'ct-sub', text: String(run.prompt).slice(0, 200) }));
+      cap.appendChild(h('div', { cls: 'ct-row' }, [tag('ok', T('ct.credits', { n: run.credits == null ? 0 : run.credits })),
+        run.watermark ? tag('', T('ct.watermarked')) : null, h('span', { cls: 'ct-sub', text: T('ct.ai') })]));
+      count.textContent = T('ct.lb.count', { i: i + 1, n: list.length });
+      prev.disabled = next.disabled = list.length < 2;
+    }
+    function go(d) { i = (i + d + list.length) % list.length; paint(); }
+    function shut() {
+      if (!ov.parentNode) return;
+      ov.parentNode.removeChild(ov);
+      document.removeEventListener('keydown', onKey);
+      if (opener && opener.focus && document.body.contains(opener)) opener.focus();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); shut(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    }
+    prev.addEventListener('click', function () { go(-1); });
+    next.addEventListener('click', function () { go(1); });
+    close.addEventListener('click', shut);
+    ov.addEventListener('click', function (e) { if (e.target === ov) shut(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+    paint();
+    close.focus();
+    return ov;
+  }
+  // the picture itself is the button that opens the lightbox
+  function thumbButton(img, runs, index) {
+    var b = h('button', { cls: 'ct-thumb-btn', type: 'button', 'aria-label': T('ct.open') }, [img]);
+    b.addEventListener('click', function () { lightbox(runs, index); });
+    return b;
+  }
 
   // ---- the still ------------------------------------------------------------
   function resultCard(run) {
     var card = h('div', { cls: 'ct-result' });
     var res = run.result || {};
     var src = AP.safeUrl(res.url, 'img');
-    if (src) { var im = h('img', { alt: T('ct.style.' + (run.style || 'flat')) }); im.src = src; card.appendChild(im); }
+    if (src) { var im = h('img', { alt: T('ct.style.' + (run.style || 'flat')) }); im.src = src; card.appendChild(thumbButton(im, [run], 0)); }
     var m = h('div', { cls: 'm' }, [tag(run.status === 'ready' ? 'ok' : (run.status === 'failed' ? 'bad' : ''), T('ct.st.' + (run.status || 'queued'))),
       h('span', { cls: 'ct-sub', text: T('ct.credits', { n: run.credits == null ? 0 : run.credits }) })]);
     if (src) {
-      m.appendChild(h('a', { cls: 'btn ghost sm', href: src, target: '_blank', rel: 'noopener', text: T('ct.open') }));
+      var open = h('button', { cls: 'btn ghost sm', type: 'button', text: T('ct.open') });
+      open.addEventListener('click', function () { lightbox([run], 0); });
+      m.appendChild(open);
       m.appendChild(h('a', { cls: 'btn ghost sm', href: src, download: 'cartoon-' + String(run.id || 'result') + '.png', text: T('ct.download') }));
     }
     if (run.status === 'ready') m.appendChild(h('span', { cls: 'ct-sub', text: T('ct.ai') }));
@@ -447,12 +578,14 @@
     var runs = (data && data.runs) || [];
     if (!runs.length) { host.appendChild(h('div', { cls: 'ct-sub', text: T('ct.empty') })); return; }
     var list = h('div', { cls: 'ct-runs' });
-    runs.forEach(function (run) {
+    runs.forEach(function (run, idx) {
       var row = h('div', { cls: 'ct-run' });
       var res = run.result || {};
       var src = AP.safeUrl(res.url, 'img');
-      if (src) { var a = h('a', { href: src, target: '_blank', rel: 'noopener' }); var im = h('img', { alt: '' }); im.src = src; a.appendChild(im); row.appendChild(a); }
+      if (src) { var im = h('img', { alt: '' }); im.src = src; row.appendChild(thumbButton(im, runs, idx)); }
       else row.appendChild(h('div', { cls: 'ct-thumb' }));
+      var open = src ? h('button', { cls: 'btn ghost sm', type: 'button', text: T('ct.open') }) : null;
+      if (open) open.addEventListener('click', function () { lightbox(runs, idx); });
       var hide = h('button', { cls: 'btn ghost sm', type: 'button', text: T('ct.hide') });
       hide.addEventListener('click', async function () {
         hide.disabled = true;
@@ -461,8 +594,7 @@
       row.appendChild(h('div', { cls: 'ct-run-body' }, [h('b', { text: T('ct.style.' + (run.style || 'flat')) + (run.prompt ? ' · ' + run.prompt.slice(0, 120) : '') }),
         h('div', { cls: 'ct-row' }, [tag(run.status === 'ready' ? 'ok' : (run.status === 'failed' ? 'bad' : ''), T('ct.st.' + (run.status || 'queued'))),
           h('span', { cls: 'ct-sub', text: T('ct.credits', { n: run.credits == null ? 0 : run.credits }) }),
-          run.watermark ? tag('', T('ct.watermarked')) : null,
-          src ? h('a', { cls: 'btn ghost sm', href: src, target: '_blank', rel: 'noopener', text: T('ct.open') }) : null, hide])]));
+          run.watermark ? tag('', T('ct.watermarked')) : null, open, hide])]));
       list.appendChild(row);
     });
     host.appendChild(list);
@@ -581,6 +713,7 @@
     try { S.brands = await AP.api('/brands', { quiet: true }) || []; } catch (e) { S.brands = []; }
     if (!S.brand || !S.brands.some(function (b) { return b.slug === S.brand; })) S.brand = S.brands[0] ? S.brands[0].slug : '';
     await load();
+    wrap.appendChild(howTo());
     var tabs = h('div', { cls: 'ct-tabs', role: 'tablist' });
     var body = h('div', {});
     show = async function (tab) {

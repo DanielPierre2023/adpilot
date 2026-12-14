@@ -50,7 +50,46 @@
       'ip.k.flags': 'Platform AI labels', 'ip.k.api': 'API flag', 'ip.k.meta': 'From file metadata', 'ip.k.check': 'Check copy',
       'ip.k.text': 'Ad text', 'ip.k.market': 'Market', 'ip.k.lang': 'Language', 'ip.k.fixed': 'Compliant version',
       'ip.k.copy': 'Copy', 'ip.k.copied': 'Copied', 'ip.k.blocked': 'Not allowed in this market', 'ip.k.network': 'Network',
-      'ip.gen.done': 'Variants generated'
+      'ip.gen.done': 'Variants generated',
+      'ip.m.voice.ph': 'e.g. Warm and direct, a little witty — we talk like a knowledgeable friend, never like a salesperson.',
+      'ip.m.voice.hint': 'Two or three sentences on how the brand speaks. Every generation for this brand starts from them.',
+      'ip.m.tone.hint': 'Slide each pair towards the side you want; the centre means balanced.',
+      'ip.m.claims.ph': '100% recycled cotton\nShips within 24 hours',
+      'ip.m.claims.hint': 'One claim per line. Only these may appear in copy; anything stronger is flagged by the compliance check.',
+      'ip.m.disclaimers.ph': 'DE,AT: Prices include VAT.\nOffer valid until 31 March',
+      'ip.m.disclaimers.hint': 'One per line. Start a line with country codes and a colon to apply it to those markets only; the check appends missing ones.',
+      'ip.m.banned.ph': 'cheap, guaranteed, best ever',
+      'ip.m.banned.hint': 'Comma separated. Copy that uses one of these fails the pre-publish check.',
+      'ip.m.competitors.ph': 'Acme | acme.com | 123456789\nglobex.com\nhttps://www.initech.com/',
+      'ip.m.competitors.hint': 'One per line: name | website | Facebook Page id, separated by “|”. A website alone is enough — the name is taken from it. The radar reads the website and, when available, the Page’s ads.',
+      'ip.m.products.ph': 'Linen shirt | best seller, three colours',
+      'ip.m.products.hint': 'One per line: name | notes. Copy and the planner refer to the right product.',
+      'ip.m.style.ph': 'Soft daylight, pastel backgrounds, no stock-photo smiles',
+      'ip.m.style.hint': 'One note per line; every image brief follows them.',
+      'ip.m.markets.ph': 'RO, DE, FR', 'ip.m.markets.hint': 'Two-letter country codes. The radar and the Markets tab start from these.',
+      'ip.m.regulated.hint': 'Tick what applies: the compliance check applies the stricter rules of these categories.',
+      'ip.m.comp.parsed': 'Understood as', 'ip.m.comp.noDomain': 'no website — the radar cannot read it', 'ip.m.comp.page': 'Page {id}',
+      'ip.m.comp.none': 'Nothing yet — one competitor per line above.',
+      'ip.r.intro.title': 'What the radar does',
+      'ip.r.intro.body': 'It reads your competitors’ websites (the ones listed in Brand memory) and, where this platform has access to the Meta Ad Library, their ads running in the EU/UK. It groups the messages, shows which angles they own and which are still open, and writes a counter-brief you can generate from.',
+      'ip.r.intro.how': 'Add competitors with a website in Brand memory, pick the countries, then scan.',
+      'ip.r.toMemory': 'Open Brand memory',
+      'ip.r.why.noComp': 'Nothing to scan yet: there is no competitor in Brand memory. Add at least one with a website.',
+      'ip.r.why.noDomain': 'Your competitors are listed without a website, and the Meta Ad Library is not available on this platform — there is nothing the radar can read. Add their websites in Brand memory.',
+      'ip.r.why.site': '{d} could not be read: not a public website, or it refused the request.',
+      'ip.r.why.lib': 'The Meta Ad Library could not be queried this time: {e}',
+      'ip.r.why.nothing': 'The scan reached the websites but found no usable message (no tagline or value proposition on the home page). Try adding the Page id or search terms.',
+      'ip.r.last': 'Last scan {t} · {n} items',
+      'ip.x.intro.title': 'What this tab does',
+      'ip.x.intro.body': 'It takes one ad — headline, text, CTA, visual direction — and rewrites it for each country you tick: native copy, the price in the local number format (never converted), the local occasions of the coming weeks and cultural notes. The planner and the transcreation in Studio use the same per-market rules: language, currency, holidays and tone.',
+      'ip.x.intro.how': 'Paste the ad or take the last generated one, tick up to ten countries, press Localise; then generate the variant you like straight from its card. Markets, languages, currencies and holidays come from the platform’s market table; the copy is written by the AI with your Brand memory applied.',
+      'ip.x.empty': 'No variants yet — fill in the ad above (or take the last generated one), tick the countries and press Localise.',
+      'ip.x.toStudio': 'Generate an ad in Studio first',
+      'ip.k.intro.title': 'The pre-publish gate',
+      'ip.k.intro.body': 'Every creative passes this check before it is published: AI marking (content credentials in the file plus the network’s own AI label, as the EU AI Act requires), the banned words and mandatory disclaimers from Brand memory, and the rules of the regulated categories — health, finance, real estate, alcohol, gambling, crypto — per market. A blocked text never leaves the studio; a fixable one comes back with the missing disclaimers appended.',
+      'ip.k.intro.how': 'Paste a text below to check it by hand. To add a client’s own rules, fill in banned words, mandatory disclaimers and regulated categories in Brand memory — they apply to every check for that brand.',
+      'ip.k.toMemory': 'Add the client’s rules in Brand memory',
+      'ip.k.empty': 'Paste a text and press Check copy — the issues, the rules applied and a compliant version appear here.'
     },
     ro: {
       'ip.score': 'Scor', 'ip.scoring': 'Se calculează…', 'ip.scoreTitle': 'Scor creativ', 'ip.breakdown': 'Detaliere',
@@ -95,7 +134,46 @@
       'ip.k.flags': 'Etichete AI pe platforme', 'ip.k.api': 'Indicator API', 'ip.k.meta': 'Din metadatele fișierului', 'ip.k.check': 'Verifică textul',
       'ip.k.text': 'Textul reclamei', 'ip.k.market': 'Piață', 'ip.k.lang': 'Limbă', 'ip.k.fixed': 'Versiune conformă',
       'ip.k.copy': 'Copiază', 'ip.k.copied': 'Copiat', 'ip.k.blocked': 'Nepermis pe această piață', 'ip.k.network': 'Rețea',
-      'ip.gen.done': 'Variante generate'
+      'ip.gen.done': 'Variante generate',
+      'ip.m.voice.ph': 'ex. Cald și direct, cu puțin umor — vorbim ca un prieten care știe, niciodată ca un vânzător.',
+      'ip.m.voice.hint': 'Două–trei propoziții despre cum vorbește brandul. Fiecare generare pentru acest brand pornește de la ele.',
+      'ip.m.tone.hint': 'Trage fiecare pereche spre partea pe care o vrei; mijlocul înseamnă echilibrat.',
+      'ip.m.claims.ph': 'Bumbac 100% reciclat\nLivrare în 24 de ore',
+      'ip.m.claims.hint': 'O afirmație pe linie. Doar acestea pot apărea în text; orice afirmație mai tare este semnalată la verificarea de conformitate.',
+      'ip.m.disclaimers.ph': 'DE,AT: Prețurile includ TVA.\nOferta este valabilă până la 31 martie',
+      'ip.m.disclaimers.hint': 'Una pe linie. Începe linia cu coduri de țară și două puncte ca să se aplice doar acelor piețe; verificarea le adaugă pe cele lipsă.',
+      'ip.m.banned.ph': 'ieftin, garantat, cel mai bun',
+      'ip.m.banned.hint': 'Separate prin virgulă. Un text care folosește unul dintre ele nu trece verificarea dinaintea publicării.',
+      'ip.m.competitors.ph': 'Acme | acme.com | 123456789\nglobex.com\nhttps://www.initech.com/',
+      'ip.m.competitors.hint': 'Unul pe linie: nume | site | ID pagină Facebook, separate prin „|”. Un site singur e suficient — numele se ia din el. Radarul citește site-ul și, când e disponibil, reclamele paginii.',
+      'ip.m.products.ph': 'Cămașă de in | cel mai vândut, trei culori',
+      'ip.m.products.hint': 'Unul pe linie: nume | note. Textele și planificatorul se referă la produsul corect.',
+      'ip.m.style.ph': 'Lumină naturală blândă, fundaluri pastel, fără zâmbete de stoc',
+      'ip.m.style.hint': 'O notă pe linie; fiecare brief de imagine le respectă.',
+      'ip.m.markets.ph': 'RO, DE, FR', 'ip.m.markets.hint': 'Coduri de țară din două litere. Radarul și fila Piețe pornesc de la ele.',
+      'ip.m.regulated.hint': 'Bifează ce se aplică: verificarea de conformitate aplică regulile mai stricte ale acestor categorii.',
+      'ip.m.comp.parsed': 'Am înțeles', 'ip.m.comp.noDomain': 'fără site — radarul nu îl poate citi', 'ip.m.comp.page': 'Pagina {id}',
+      'ip.m.comp.none': 'Nimic încă — un concurent pe linie, mai sus.',
+      'ip.r.intro.title': 'Ce face radarul',
+      'ip.r.intro.body': 'Citește site-urile concurenților tăi (cele din Memoria brandului) și, acolo unde platforma are acces la Meta Ad Library, reclamele lor active în UE/UK. Grupează mesajele, arată ce unghiuri dețin ei și care sunt încă libere și scrie un contra-brief din care poți genera.',
+      'ip.r.intro.how': 'Adaugă în Memoria brandului concurenți cu site, alege țările, apoi scanează.',
+      'ip.r.toMemory': 'Deschide Memoria brandului',
+      'ip.r.why.noComp': 'Nimic de scanat încă: nu există niciun concurent în Memoria brandului. Adaugă cel puțin unul cu site.',
+      'ip.r.why.noDomain': 'Concurenții tăi sunt trecuți fără site, iar Meta Ad Library nu este disponibilă pe această platformă — radarul nu are ce citi. Adaugă site-urile lor în Memoria brandului.',
+      'ip.r.why.site': '{d} nu a putut fi citit: nu este un site public sau a refuzat cererea.',
+      'ip.r.why.lib': 'Meta Ad Library nu a putut fi interogată de data aceasta: {e}',
+      'ip.r.why.nothing': 'Scanarea a ajuns la site-uri, dar nu a găsit niciun mesaj utilizabil (fără slogan sau propunere de valoare pe prima pagină). Încearcă să adaugi ID-ul paginii sau termeni de căutare.',
+      'ip.r.last': 'Ultima scanare {t} · {n} elemente',
+      'ip.x.intro.title': 'Ce face această filă',
+      'ip.x.intro.body': 'Ia o reclamă — titlu, text, CTA, direcție vizuală — și o rescrie pentru fiecare țară bifată: text nativ, prețul în formatul local al numerelor (niciodată convertit), ocaziile locale din săptămânile următoare și note culturale. Planificatorul și transcrearea din Studio folosesc aceleași reguli pe piață: limbă, monedă, sărbători și ton.',
+      'ip.x.intro.how': 'Lipește reclama sau ia-o pe ultima generată, bifează până la zece țări, apasă Localizează; apoi generează varianta care îți place direct din cardul ei. Piețele, limbile, monedele și sărbătorile vin din tabelul de piețe al platformei; textul e scris de AI cu Memoria brandului aplicată.',
+      'ip.x.empty': 'Nicio variantă încă — completează reclama de mai sus (sau ia-o pe ultima generată), bifează țările și apasă Localizează.',
+      'ip.x.toStudio': 'Generează mai întâi o reclamă în Studio',
+      'ip.k.intro.title': 'Poarta dinaintea publicării',
+      'ip.k.intro.body': 'Fiecare creativ trece prin această verificare înainte de publicare: marcajul AI (credențiale de conținut în fișier plus eticheta AI a rețelei, cum cere AI Act-ul UE), cuvintele interzise și mențiunile obligatorii din Memoria brandului și regulile categoriilor reglementate — sănătate, finanțe, imobiliare, alcool, jocuri de noroc, cripto — pe fiecare piață. Un text blocat nu iese niciodată din studio; unul reparabil se întoarce cu mențiunile lipsă adăugate.',
+      'ip.k.intro.how': 'Lipește un text mai jos ca să-l verifici manual. Pentru regulile proprii ale unui client, completează cuvintele interzise, mențiunile obligatorii și categoriile reglementate în Memoria brandului — se aplică la fiecare verificare pentru acel brand.',
+      'ip.k.toMemory': 'Adaugă regulile clientului în Memoria brandului',
+      'ip.k.empty': 'Lipește un text și apasă Verifică textul — problemele, regulile aplicate și o versiune conformă apar aici.'
     },
     el: {
       'ip.score': 'Βαθμός', 'ip.scoring': 'Υπολογισμός…', 'ip.scoreTitle': 'Βαθμολογία δημιουργικού', 'ip.breakdown': 'Ανάλυση',
@@ -140,7 +218,46 @@
       'ip.k.flags': 'Ετικέτες AI στις πλατφόρμες', 'ip.k.api': 'Σημαία API', 'ip.k.meta': 'Από τα μεταδεδομένα αρχείου', 'ip.k.check': 'Έλεγχος κειμένου',
       'ip.k.text': 'Κείμενο διαφήμισης', 'ip.k.market': 'Αγορά', 'ip.k.lang': 'Γλώσσα', 'ip.k.fixed': 'Συμμορφωμένη εκδοχή',
       'ip.k.copy': 'Αντιγραφή', 'ip.k.copied': 'Αντιγράφηκε', 'ip.k.blocked': 'Δεν επιτρέπεται σε αυτή την αγορά', 'ip.k.network': 'Δίκτυο',
-      'ip.gen.done': 'Οι παραλλαγές δημιουργήθηκαν'
+      'ip.gen.done': 'Οι παραλλαγές δημιουργήθηκαν',
+      'ip.m.voice.ph': 'π.χ. Ζεστή και άμεση, με λίγο χιούμορ — μιλάμε σαν φίλος που ξέρει, ποτέ σαν πωλητής.',
+      'ip.m.voice.hint': 'Δύο–τρεις προτάσεις για το πώς μιλά η μάρκα. Κάθε δημιουργία για αυτή τη μάρκα ξεκινά από αυτές.',
+      'ip.m.tone.hint': 'Σύρετε κάθε ζεύγος προς την πλευρά που θέλετε· το κέντρο σημαίνει ισορροπημένο.',
+      'ip.m.claims.ph': '100% ανακυκλωμένο βαμβάκι\nΑποστολή εντός 24 ωρών',
+      'ip.m.claims.hint': 'Ένας ισχυρισμός ανά γραμμή. Μόνο αυτοί μπορούν να εμφανίζονται στο κείμενο· οτιδήποτε ισχυρότερο επισημαίνεται από τον έλεγχο συμμόρφωσης.',
+      'ip.m.disclaimers.ph': 'DE,AT: Οι τιμές περιλαμβάνουν ΦΠΑ.\nΗ προσφορά ισχύει έως 31 Μαρτίου',
+      'ip.m.disclaimers.hint': 'Μία ανά γραμμή. Ξεκινήστε τη γραμμή με κωδικούς χωρών και άνω-κάτω τελεία για να ισχύει μόνο σε αυτές τις αγορές· ο έλεγχος προσθέτει όσες λείπουν.',
+      'ip.m.banned.ph': 'φθηνό, εγγυημένο, το καλύτερο',
+      'ip.m.banned.hint': 'Χωρισμένες με κόμμα. Κείμενο που χρησιμοποιεί μία από αυτές δεν περνά τον έλεγχο πριν τη δημοσίευση.',
+      'ip.m.competitors.ph': 'Acme | acme.com | 123456789\nglobex.com\nhttps://www.initech.com/',
+      'ip.m.competitors.hint': 'Ένας ανά γραμμή: όνομα | ιστότοπος | ID σελίδας Facebook, χωρισμένα με «|». Ένας ιστότοπος μόνος αρκεί — το όνομα προκύπτει από αυτόν. Το ραντάρ διαβάζει τον ιστότοπο και, όταν είναι διαθέσιμες, τις διαφημίσεις της σελίδας.',
+      'ip.m.products.ph': 'Λινό πουκάμισο | το πιο δημοφιλές, τρία χρώματα',
+      'ip.m.products.hint': 'Ένα ανά γραμμή: όνομα | σημειώσεις. Τα κείμενα και ο σχεδιασμός αναφέρονται στο σωστό προϊόν.',
+      'ip.m.style.ph': 'Απαλό φως ημέρας, παστέλ φόντα, χωρίς ψεύτικα χαμόγελα',
+      'ip.m.style.hint': 'Μία σημείωση ανά γραμμή· κάθε brief εικόνας τις ακολουθεί.',
+      'ip.m.markets.ph': 'RO, DE, FR', 'ip.m.markets.hint': 'Διγράμματοι κωδικοί χωρών. Το ραντάρ και η καρτέλα Αγορές ξεκινούν από αυτούς.',
+      'ip.m.regulated.hint': 'Επιλέξτε όσες ισχύουν: ο έλεγχος συμμόρφωσης εφαρμόζει τους αυστηρότερους κανόνες αυτών των κατηγοριών.',
+      'ip.m.comp.parsed': 'Έγινε κατανοητό ως', 'ip.m.comp.noDomain': 'χωρίς ιστότοπο — το ραντάρ δεν μπορεί να το διαβάσει', 'ip.m.comp.page': 'Σελίδα {id}',
+      'ip.m.comp.none': 'Τίποτα ακόμη — ένας ανταγωνιστής ανά γραμμή παραπάνω.',
+      'ip.r.intro.title': 'Τι κάνει το ραντάρ',
+      'ip.r.intro.body': 'Διαβάζει τους ιστοτόπους των ανταγωνιστών σας (όσους έχετε στη Μνήμη μάρκας) και, όπου η πλατφόρμα έχει πρόσβαση στη Meta Ad Library, τις διαφημίσεις τους που τρέχουν σε ΕΕ/ΗΒ. Ομαδοποιεί τα μηνύματα, δείχνει ποιες οπτικές κατέχουν και ποιες μένουν ελεύθερες και γράφει ένα αντι-brief από το οποίο μπορείτε να δημιουργήσετε.',
+      'ip.r.intro.how': 'Προσθέστε στη Μνήμη μάρκας ανταγωνιστές με ιστότοπο, επιλέξτε τις χώρες και σαρώστε.',
+      'ip.r.toMemory': 'Άνοιγμα Μνήμης μάρκας',
+      'ip.r.why.noComp': 'Δεν υπάρχει τίποτα για σάρωση ακόμη: κανένας ανταγωνιστής στη Μνήμη μάρκας. Προσθέστε τουλάχιστον έναν με ιστότοπο.',
+      'ip.r.why.noDomain': 'Οι ανταγωνιστές σας είναι καταχωρισμένοι χωρίς ιστότοπο και η Meta Ad Library δεν είναι διαθέσιμη σε αυτή την πλατφόρμα — το ραντάρ δεν έχει τίποτα να διαβάσει. Προσθέστε τους ιστοτόπους τους στη Μνήμη μάρκας.',
+      'ip.r.why.site': 'Ο ιστότοπος {d} δεν μπόρεσε να διαβαστεί: δεν είναι δημόσιος ή απέρριψε το αίτημα.',
+      'ip.r.why.lib': 'Η Meta Ad Library δεν μπόρεσε να ερωτηθεί αυτή τη φορά: {e}',
+      'ip.r.why.nothing': 'Η σάρωση έφτασε στους ιστοτόπους αλλά δεν βρήκε αξιοποιήσιμο μήνυμα (ούτε σλόγκαν ούτε πρόταση αξίας στην αρχική σελίδα). Δοκιμάστε να προσθέσετε το ID σελίδας ή όρους αναζήτησης.',
+      'ip.r.last': 'Τελευταία σάρωση {t} · {n} στοιχεία',
+      'ip.x.intro.title': 'Τι κάνει αυτή η καρτέλα',
+      'ip.x.intro.body': 'Παίρνει μία διαφήμιση — τίτλο, κείμενο, CTA, οπτική κατεύθυνση — και την ξαναγράφει για κάθε χώρα που επιλέγετε: εγγενές κείμενο, την τιμή στην τοπική μορφή αριθμών (ποτέ μετατρεπόμενη), τις τοπικές περιστάσεις των επόμενων εβδομάδων και πολιτισμικές σημειώσεις. Ο σχεδιασμός και η μεταδημιουργία στο Studio χρησιμοποιούν τους ίδιους κανόνες ανά αγορά: γλώσσα, νόμισμα, αργίες και τόνο.',
+      'ip.x.intro.how': 'Επικολλήστε τη διαφήμιση ή πάρτε την τελευταία που δημιουργήθηκε, επιλέξτε έως δέκα χώρες, πατήστε Τοπικοποίηση· έπειτα δημιουργήστε την παραλλαγή που θέλετε απευθείας από την κάρτα της. Αγορές, γλώσσες, νομίσματα και αργίες προέρχονται από τον πίνακα αγορών της πλατφόρμας· το κείμενο το γράφει η AI με εφαρμοσμένη τη Μνήμη μάρκας.',
+      'ip.x.empty': 'Καμία παραλλαγή ακόμη — συμπληρώστε τη διαφήμιση παραπάνω (ή πάρτε την τελευταία που δημιουργήθηκε), επιλέξτε χώρες και πατήστε Τοπικοποίηση.',
+      'ip.x.toStudio': 'Δημιουργήστε πρώτα μια διαφήμιση στο Studio',
+      'ip.k.intro.title': 'Η πύλη πριν τη δημοσίευση',
+      'ip.k.intro.body': 'Κάθε δημιουργικό περνά από αυτόν τον έλεγχο πριν δημοσιευτεί: σήμανση AI (διαπιστευτήρια περιεχομένου στο αρχείο και η ετικέτα AI του δικτύου, όπως απαιτεί ο AI Act της ΕΕ), οι απαγορευμένες λέξεις και οι υποχρεωτικές δηλώσεις από τη Μνήμη μάρκας, και οι κανόνες των ρυθμιζόμενων κατηγοριών — υγεία, χρηματοοικονομικά, ακίνητα, αλκοόλ, τυχερά παιχνίδια, κρυπτο — ανά αγορά. Ένα μπλοκαρισμένο κείμενο δεν βγαίνει ποτέ από το στούντιο· ένα διορθώσιμο επιστρέφει με τις δηλώσεις που έλειπαν προσαρτημένες.',
+      'ip.k.intro.how': 'Επικολλήστε ένα κείμενο παρακάτω για να το ελέγξετε χειροκίνητα. Για τους δικούς κανόνες ενός πελάτη, συμπληρώστε απαγορευμένες λέξεις, υποχρεωτικές δηλώσεις και ρυθμιζόμενες κατηγορίες στη Μνήμη μάρκας — ισχύουν σε κάθε έλεγχο για αυτή τη μάρκα.',
+      'ip.k.toMemory': 'Προσθήκη των κανόνων του πελάτη στη Μνήμη μάρκας',
+      'ip.k.empty': 'Επικολλήστε ένα κείμενο και πατήστε Έλεγχος κειμένου — τα ζητήματα, οι κανόνες που εφαρμόστηκαν και μια συμμορφωμένη εκδοχή εμφανίζονται εδώ.'
     },
     fr: {
       'ip.score': 'Score', 'ip.scoring': 'Calcul…', 'ip.scoreTitle': 'Score créatif', 'ip.breakdown': 'Détail',
@@ -185,7 +302,46 @@
       'ip.k.flags': 'Étiquettes IA des plateformes', 'ip.k.api': 'Indicateur API', 'ip.k.meta': 'Depuis les métadonnées du fichier', 'ip.k.check': 'Vérifier le texte',
       'ip.k.text': 'Texte de la publicité', 'ip.k.market': 'Marché', 'ip.k.lang': 'Langue', 'ip.k.fixed': 'Version conforme',
       'ip.k.copy': 'Copier', 'ip.k.copied': 'Copié', 'ip.k.blocked': 'Interdit sur ce marché', 'ip.k.network': 'Réseau',
-      'ip.gen.done': 'Variantes générées'
+      'ip.gen.done': 'Variantes générées',
+      'ip.m.voice.ph': 'ex. Chaleureuse et directe, avec une pointe d’humour — nous parlons comme un ami qui s’y connaît, jamais comme un vendeur.',
+      'ip.m.voice.hint': 'Deux ou trois phrases sur la façon dont la marque parle. Chaque génération pour cette marque part de là.',
+      'ip.m.tone.hint': 'Glissez chaque paire vers le côté voulu ; le centre signifie équilibré.',
+      'ip.m.claims.ph': 'Coton 100 % recyclé\nExpédié sous 24 h',
+      'ip.m.claims.hint': 'Une allégation par ligne. Seules celles-ci peuvent apparaître dans le texte ; toute allégation plus forte est signalée par le contrôle de conformité.',
+      'ip.m.disclaimers.ph': 'DE,AT : Prix TTC.\nOffre valable jusqu’au 31 mars',
+      'ip.m.disclaimers.hint': 'Une par ligne. Commencez la ligne par des codes pays et deux-points pour la limiter à ces marchés ; le contrôle ajoute celles qui manquent.',
+      'ip.m.banned.ph': 'pas cher, garanti, le meilleur',
+      'ip.m.banned.hint': 'Séparés par des virgules. Un texte qui en utilise un échoue au contrôle avant publication.',
+      'ip.m.competitors.ph': 'Acme | acme.com | 123456789\nglobex.com\nhttps://www.initech.com/',
+      'ip.m.competitors.hint': 'Un par ligne : nom | site web | ID de Page Facebook, séparés par « | ». Un site seul suffit — le nom en est déduit. Le radar lit le site et, quand elles sont disponibles, les publicités de la Page.',
+      'ip.m.products.ph': 'Chemise en lin | meilleure vente, trois coloris',
+      'ip.m.products.hint': 'Un par ligne : nom | notes. Les textes et le planificateur désignent le bon produit.',
+      'ip.m.style.ph': 'Lumière du jour douce, fonds pastel, pas de sourires de banque d’images',
+      'ip.m.style.hint': 'Une note par ligne ; chaque brief d’image les suit.',
+      'ip.m.markets.ph': 'RO, DE, FR', 'ip.m.markets.hint': 'Codes pays à deux lettres. Le radar et l’onglet Marchés partent de là.',
+      'ip.m.regulated.hint': 'Cochez ce qui s’applique : le contrôle de conformité applique les règles plus strictes de ces catégories.',
+      'ip.m.comp.parsed': 'Compris comme', 'ip.m.comp.noDomain': 'sans site — le radar ne peut pas le lire', 'ip.m.comp.page': 'Page {id}',
+      'ip.m.comp.none': 'Rien pour l’instant — un concurrent par ligne ci-dessus.',
+      'ip.r.intro.title': 'Ce que fait le radar',
+      'ip.r.intro.body': 'Il lit les sites de vos concurrents (ceux listés dans la Mémoire de marque) et, là où la plateforme a accès à la Meta Ad Library, leurs publicités diffusées dans l’UE et au Royaume-Uni. Il regroupe les messages, montre les angles qu’ils occupent et ceux encore libres, et rédige un contre-brief à partir duquel vous pouvez générer.',
+      'ip.r.intro.how': 'Ajoutez dans la Mémoire de marque des concurrents avec un site, choisissez les pays, puis lancez l’analyse.',
+      'ip.r.toMemory': 'Ouvrir la Mémoire de marque',
+      'ip.r.why.noComp': 'Rien à analyser pour l’instant : aucun concurrent dans la Mémoire de marque. Ajoutez-en au moins un avec un site.',
+      'ip.r.why.noDomain': 'Vos concurrents sont listés sans site, et la Meta Ad Library n’est pas disponible sur cette plateforme — le radar n’a rien à lire. Ajoutez leurs sites dans la Mémoire de marque.',
+      'ip.r.why.site': '{d} n’a pas pu être lu : ce n’est pas un site public, ou il a refusé la requête.',
+      'ip.r.why.lib': 'La Meta Ad Library n’a pas pu être interrogée cette fois : {e}',
+      'ip.r.why.nothing': 'L’analyse a atteint les sites mais n’a trouvé aucun message exploitable (ni slogan ni promesse sur la page d’accueil). Essayez d’ajouter l’ID de Page ou des termes de recherche.',
+      'ip.r.last': 'Dernière analyse {t} · {n} éléments',
+      'ip.x.intro.title': 'Ce que fait cet onglet',
+      'ip.x.intro.body': 'Il prend une publicité — titre, texte, CTA, direction visuelle — et la réécrit pour chaque pays coché : texte natif, prix au format numérique local (jamais converti), occasions locales des prochaines semaines et notes culturelles. Le planificateur et la transcréation du Studio appliquent les mêmes règles par marché : langue, devise, fêtes et ton.',
+      'ip.x.intro.how': 'Collez la publicité ou reprenez la dernière générée, cochez jusqu’à dix pays, appuyez sur Localiser ; puis générez la variante qui vous plaît directement depuis sa carte. Marchés, langues, devises et fêtes viennent de la table des marchés de la plateforme ; le texte est écrit par l’IA avec votre Mémoire de marque appliquée.',
+      'ip.x.empty': 'Aucune variante pour l’instant — renseignez la publicité ci-dessus (ou reprenez la dernière générée), cochez les pays et appuyez sur Localiser.',
+      'ip.x.toStudio': 'Générez d’abord une publicité dans le Studio',
+      'ip.k.intro.title': 'Le contrôle avant publication',
+      'ip.k.intro.body': 'Chaque création passe ce contrôle avant d’être publiée : marquage IA (identifiants de contenu dans le fichier plus l’étiquette IA du réseau, comme l’exige l’AI Act de l’UE), mots interdits et mentions obligatoires de la Mémoire de marque, et règles des catégories réglementées — santé, finance, immobilier, alcool, jeux d’argent, crypto — par marché. Un texte bloqué ne quitte jamais le studio ; un texte corrigeable revient avec les mentions manquantes ajoutées.',
+      'ip.k.intro.how': 'Collez un texte ci-dessous pour le vérifier à la main. Pour les règles propres à un client, renseignez les mots interdits, les mentions obligatoires et les catégories réglementées dans la Mémoire de marque — elles s’appliquent à chaque contrôle pour cette marque.',
+      'ip.k.toMemory': 'Ajouter les règles du client dans la Mémoire de marque',
+      'ip.k.empty': 'Collez un texte et appuyez sur Vérifier le texte — les problèmes, les règles appliquées et une version conforme apparaissent ici.'
     },
     de: {
       'ip.score': 'Score', 'ip.scoring': 'Wird bewertet…', 'ip.scoreTitle': 'Creative-Score', 'ip.breakdown': 'Aufschlüsselung',
@@ -230,7 +386,46 @@
       'ip.k.flags': 'KI-Labels der Plattformen', 'ip.k.api': 'API-Flag', 'ip.k.meta': 'Aus den Dateimetadaten', 'ip.k.check': 'Text prüfen',
       'ip.k.text': 'Anzeigentext', 'ip.k.market': 'Markt', 'ip.k.lang': 'Sprache', 'ip.k.fixed': 'Konforme Fassung',
       'ip.k.copy': 'Kopieren', 'ip.k.copied': 'Kopiert', 'ip.k.blocked': 'In diesem Markt nicht erlaubt', 'ip.k.network': 'Netzwerk',
-      'ip.gen.done': 'Varianten generiert'
+      'ip.gen.done': 'Varianten generiert',
+      'ip.m.voice.ph': 'z. B. Warm und direkt, mit etwas Witz — wir sprechen wie ein Freund, der sich auskennt, nie wie ein Verkäufer.',
+      'ip.m.voice.hint': 'Zwei bis drei Sätze dazu, wie die Marke spricht. Jede Generierung für diese Marke beginnt damit.',
+      'ip.m.tone.hint': 'Schieben Sie jedes Paar zur gewünschten Seite; die Mitte bedeutet ausgewogen.',
+      'ip.m.claims.ph': '100 % recycelte Baumwolle\nVersand innerhalb von 24 Stunden',
+      'ip.m.claims.hint': 'Eine Aussage pro Zeile. Nur diese dürfen im Text vorkommen; alles Stärkere markiert die Compliance-Prüfung.',
+      'ip.m.disclaimers.ph': 'DE,AT: Preise inkl. MwSt.\nAngebot gültig bis 31. März',
+      'ip.m.disclaimers.hint': 'Einer pro Zeile. Beginnen Sie die Zeile mit Ländercodes und Doppelpunkt, damit er nur für diese Märkte gilt; die Prüfung ergänzt fehlende Hinweise.',
+      'ip.m.banned.ph': 'billig, garantiert, das Beste',
+      'ip.m.banned.hint': 'Durch Komma getrennt. Ein Text mit einem dieser Wörter fällt bei der Prüfung vor der Veröffentlichung durch.',
+      'ip.m.competitors.ph': 'Acme | acme.com | 123456789\nglobex.com\nhttps://www.initech.com/',
+      'ip.m.competitors.hint': 'Einer pro Zeile: Name | Website | Facebook-Seiten-ID, getrennt durch „|“. Eine Website allein genügt — der Name wird daraus abgeleitet. Das Radar liest die Website und, wenn verfügbar, die Anzeigen der Seite.',
+      'ip.m.products.ph': 'Leinenhemd | Bestseller, drei Farben',
+      'ip.m.products.hint': 'Eines pro Zeile: Name | Notizen. Texte und Planer beziehen sich auf das richtige Produkt.',
+      'ip.m.style.ph': 'Weiches Tageslicht, Pastellhintergründe, keine Stockfoto-Lächeln',
+      'ip.m.style.hint': 'Eine Notiz pro Zeile; jedes Bild-Briefing folgt ihnen.',
+      'ip.m.markets.ph': 'RO, DE, FR', 'ip.m.markets.hint': 'Zweibuchstabige Ländercodes. Radar und der Tab Märkte gehen davon aus.',
+      'ip.m.regulated.hint': 'Markieren Sie, was zutrifft: Die Compliance-Prüfung wendet die strengeren Regeln dieser Kategorien an.',
+      'ip.m.comp.parsed': 'Verstanden als', 'ip.m.comp.noDomain': 'ohne Website — das Radar kann ihn nicht lesen', 'ip.m.comp.page': 'Seite {id}',
+      'ip.m.comp.none': 'Noch nichts — ein Wettbewerber pro Zeile oben.',
+      'ip.r.intro.title': 'Was das Radar macht',
+      'ip.r.intro.body': 'Es liest die Websites Ihrer Wettbewerber (die im Markengedächtnis stehen) und, wo diese Plattform Zugang zur Meta Ad Library hat, deren in EU/UK laufende Anzeigen. Es gruppiert die Botschaften, zeigt, welche Ansätze sie besetzen und welche noch frei sind, und schreibt ein Gegen-Briefing, aus dem Sie generieren können.',
+      'ip.r.intro.how': 'Fügen Sie im Markengedächtnis Wettbewerber mit Website hinzu, wählen Sie die Länder und starten Sie den Scan.',
+      'ip.r.toMemory': 'Markengedächtnis öffnen',
+      'ip.r.why.noComp': 'Noch nichts zu scannen: Im Markengedächtnis steht kein Wettbewerber. Fügen Sie mindestens einen mit Website hinzu.',
+      'ip.r.why.noDomain': 'Ihre Wettbewerber sind ohne Website eingetragen, und die Meta Ad Library ist auf dieser Plattform nicht verfügbar — das Radar hat nichts zu lesen. Tragen Sie ihre Websites im Markengedächtnis ein.',
+      'ip.r.why.site': '{d} konnte nicht gelesen werden: keine öffentliche Website, oder sie hat die Anfrage abgelehnt.',
+      'ip.r.why.lib': 'Die Meta Ad Library konnte diesmal nicht abgefragt werden: {e}',
+      'ip.r.why.nothing': 'Der Scan hat die Websites erreicht, aber keine verwertbare Botschaft gefunden (kein Slogan, kein Nutzenversprechen auf der Startseite). Versuchen Sie es mit der Seiten-ID oder Suchbegriffen.',
+      'ip.r.last': 'Letzter Scan {t} · {n} Einträge',
+      'ip.x.intro.title': 'Was dieser Tab macht',
+      'ip.x.intro.body': 'Er nimmt eine Anzeige — Überschrift, Text, CTA, Bildsprache — und schreibt sie für jedes angehakte Land neu: muttersprachlicher Text, der Preis im lokalen Zahlenformat (nie umgerechnet), die lokalen Anlässe der nächsten Wochen und kulturelle Hinweise. Planer und Transkreation im Studio nutzen dieselben Regeln pro Markt: Sprache, Währung, Feiertage und Tonalität.',
+      'ip.x.intro.how': 'Fügen Sie die Anzeige ein oder übernehmen Sie die letzte generierte, haken Sie bis zu zehn Länder an, drücken Sie Lokalisieren; dann generieren Sie die gewünschte Variante direkt aus ihrer Karte. Märkte, Sprachen, Währungen und Feiertage stammen aus der Markttabelle der Plattform; den Text schreibt die KI mit Ihrem Markengedächtnis.',
+      'ip.x.empty': 'Noch keine Varianten — füllen Sie die Anzeige oben aus (oder übernehmen Sie die letzte generierte), haken Sie Länder an und drücken Sie Lokalisieren.',
+      'ip.x.toStudio': 'Generieren Sie zuerst eine Anzeige im Studio',
+      'ip.k.intro.title': 'Die Prüfung vor der Veröffentlichung',
+      'ip.k.intro.body': 'Jedes Creative durchläuft diese Prüfung, bevor es veröffentlicht wird: KI-Kennzeichnung (Content Credentials in der Datei plus das KI-Label des Netzwerks, wie der EU AI Act es verlangt), die verbotenen Wörter und Pflichthinweise aus dem Markengedächtnis sowie die Regeln der regulierten Kategorien — Gesundheit, Finanzen, Immobilien, Alkohol, Glücksspiel, Krypto — pro Markt. Ein blockierter Text verlässt das Studio nie; ein korrigierbarer kommt mit den fehlenden Hinweisen zurück.',
+      'ip.k.intro.how': 'Fügen Sie unten einen Text ein, um ihn von Hand zu prüfen. Für die eigenen Regeln eines Kunden tragen Sie verbotene Wörter, Pflichthinweise und regulierte Kategorien im Markengedächtnis ein — sie gelten für jede Prüfung dieser Marke.',
+      'ip.k.toMemory': 'Kundenregeln im Markengedächtnis eintragen',
+      'ip.k.empty': 'Fügen Sie einen Text ein und drücken Sie Text prüfen — die Probleme, die angewandten Regeln und eine konforme Fassung erscheinen hier.'
     }
   };
   Object.keys(L).forEach(function (lang) { AP.i18n.add(lang, L[lang]); });
@@ -272,7 +467,58 @@
     return el;
   }
   function clear(el) { while (el && el.firstChild) el.removeChild(el.firstChild); return el; }
-  function field(label, input) { return h('div', { cls: 'ip-field' }, [h('label', { text: label }), input]); }
+  function field(label, input, hint) {
+    return h('div', { cls: 'ip-field' }, [h('label', { text: label }), input, hint ? h('small', { cls: 'ip-hint', text: hint }) : null]);
+  }
+  // T with {name} placeholders filled in
+  function TV(k, vars) {
+    var s = T(k);
+    Object.keys(vars || {}).forEach(function (v) { s = s.split('{' + v + '}').join(String(vars[v])); });
+    return s;
+  }
+  // an intro card: what the view does, where its data comes from, how an agency uses it; an optional action
+  function intro(titleKey, paraKeys, action) {
+    var p = h('div', { cls: 'ip-panel ip-intro' }, [h('div', { cls: 'ip-k', style: 'margin-top:0', text: T(titleKey) })]);
+    paraKeys.forEach(function (k) { p.appendChild(h('p', { text: T(k) })); });
+    if (action) p.appendChild(h('div', { cls: 'ip-row', style: 'margin-top:10px' }, [action]));
+    return p;
+  }
+  function viewLink(key, hash) { return h('a', { cls: 'ip-btn ghost', href: hash, text: T(key) }); }
+
+  // ---- competitors: one per line, in any of the forms a client types -------------------
+  //   "Acme | acme.com | 123456789"  "Acme | acme.com"  "acme.com"  "https://www.acme.com/"  "Acme, acme.com"
+  // -> {name, domain, page_id}; the scheme, "www." and any path are stripped from the domain
+  // and the name is derived from the domain when it is missing.
+  var HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+  var GENERIC_LABELS = ['www', 'shop', 'store', 'app', 'm', 'web', 'en', 'de', 'fr', 'ro', 'el', 'it', 'es'];
+  function hostOf(s) {
+    var v = String(s || '').trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
+    v = v.split(/[\/?#]/)[0].split('@').pop().split(':')[0];
+    return v.indexOf('www.') === 0 ? v.slice(4) : v;
+  }
+  function isHost(s) { return HOST.test(hostOf(s)); }
+  function nameOf(domain) {
+    var labels = domain.split('.');
+    var l = labels.filter(function (x, i) { return i < labels.length - 1 && GENERIC_LABELS.indexOf(x) < 0; })[0] || labels[0];
+    return l.charAt(0).toUpperCase() + l.slice(1);
+  }
+  function parseCompetitorLines(text) {
+    return lines(text).map(function (line) {
+      var parts = (line.indexOf('|') >= 0 ? line.split('|') : (line.indexOf(',') >= 0 ? line.split(',') : [line]))
+        .map(function (x) { return x.trim(); }).filter(Boolean);
+      var pid = '', rest = [];
+      parts.forEach(function (p) { if (!pid && /^\d{1,20}$/.test(p)) pid = p; else rest.push(p); });
+      // the domain: a later URL/hostname part wins over the first one (a name may contain a dot)
+      var di = -1;
+      rest.forEach(function (p, i) { if (isHost(p) && (di < 0 || di === 0)) di = i; });
+      var domain = di >= 0 ? hostOf(rest[di]) : '';
+      var name = rest.filter(function (p, i) { return i !== di; })[0] || '';
+      if (!name) name = domain ? nameOf(domain) : pid;
+      return { name: name.slice(0, 80), domain: domain.slice(0, 253), page_id: pid };
+    }).filter(function (c) { return c.name; });
+  }
+  // the studio freezes window.AdPilot; on an open AP (tests, other hosts) the parser is exposed for reuse
+  if (!Object.isFrozen(AP)) AP.parseCompetitorLines = parseCompetitorLines;
   function btn(label, onClick, cls) { return h('button', { type: 'button', cls: 'ip-btn' + (cls ? ' ' + cls : ''), text: label, on: { click: onClick } }); }
   function chip(text, cls) { return h('span', { cls: 'ip-chip' + (cls ? ' ' + cls : ''), text: text }); }
   function lines(s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
@@ -469,7 +715,7 @@
     header(wrap, 'ip.nav.memory', 'ip.m.sub');
     var mem;
     try { mem = await AP.api('/memory/' + enc(slug())); } catch (e) { return; }
-    var voice = h('textarea', { value: mem.voice || '', maxlength: 1200 });
+    var voice = h('textarea', { value: mem.voice || '', maxlength: 1200, placeholder: T('ip.m.voice.ph') });
     var tones = {};
     var toneBox = h('div', { cls: 'ip-tones' });
     TONES.forEach(function (t) {
@@ -486,13 +732,28 @@
       tones[t[0]] = r;
       toneBox.appendChild(h('div', { cls: 'ip-tone' }, [h('span', { cls: 'ip-tone-l', text: left }), r, h('span', { cls: 'ip-tone-r', text: right }), v]));
     });
-    var claims = h('textarea', { value: (mem.approved_claims || []).map(function (c) { return c.text; }).join('\n') });
-    var discl = h('textarea', { value: (mem.disclaimers || []).map(discLine).join('\n') });
-    var banned = h('input', { type: 'text', value: (mem.banned_words || []).join(', ') });
-    var comps = h('textarea', { value: (mem.competitors || []).map(function (c) { return [c.name, c.domain || '', c.page_id || ''].join(' | '); }).join('\n') });
-    var prods = h('textarea', { value: (mem.product_refs || []).map(function (p) { return p.name + (p.notes ? ' | ' + p.notes : ''); }).join('\n') });
-    var style = h('textarea', { value: (mem.style_refs || []).filter(function (s) { return s.note; }).map(function (s) { return s.note; }).join('\n') });
-    var markets = h('input', { type: 'text', value: (mem.markets || []).join(', ') });
+    var claims = h('textarea', { value: (mem.approved_claims || []).map(function (c) { return c.text; }).join('\n'), placeholder: T('ip.m.claims.ph') });
+    var discl = h('textarea', { value: (mem.disclaimers || []).map(discLine).join('\n'), placeholder: T('ip.m.disclaimers.ph') });
+    var banned = h('input', { type: 'text', value: (mem.banned_words || []).join(', '), placeholder: T('ip.m.banned.ph') });
+    var comps = h('textarea', { value: (mem.competitors || []).map(function (c) { return [c.name, c.domain || '', c.page_id || ''].join(' | '); }).join('\n'),
+      placeholder: T('ip.m.competitors.ph') });
+    // what the competitor lines were understood as, chip by chip, as the user types
+    var compOut = h('div', { cls: 'ip-chips', 'aria-live': 'polite' });
+    function paintComps() {
+      clear(compOut);
+      var list = parseCompetitorLines(comps.value);
+      if (!list.length) { compOut.appendChild(h('span', { cls: 'ip-hint', text: T('ip.m.comp.none') })); return; }
+      compOut.appendChild(h('span', { cls: 'ip-hint', text: T('ip.m.comp.parsed') + ':' }));
+      list.forEach(function (c) {
+        compOut.appendChild(chip(c.name + ' · ' + (c.domain || T('ip.m.comp.noDomain')) + (c.page_id ? ' · ' + TV('ip.m.comp.page', { id: c.page_id }) : ''),
+          c.domain ? 'ok' : 'warn'));
+      });
+    }
+    comps.addEventListener('input', paintComps);
+    paintComps();
+    var prods = h('textarea', { value: (mem.product_refs || []).map(function (p) { return p.name + (p.notes ? ' | ' + p.notes : ''); }).join('\n'), placeholder: T('ip.m.products.ph') });
+    var style = h('textarea', { value: (mem.style_refs || []).filter(function (s) { return s.note; }).map(function (s) { return s.note; }).join('\n'), placeholder: T('ip.m.style.ph') });
+    var markets = h('input', { type: 'text', value: (mem.markets || []).join(', '), placeholder: T('ip.m.markets.ph') });
     var cats = {};
     var catBox = h('div', { cls: 'ip-checks' });
     CATS.forEach(function (c) {
@@ -504,12 +765,13 @@
 
     var form = h('div', { cls: 'ip-panel' }, [
       h('div', { cls: 'ip-k', style: 'margin-top:0', text: T('ip.m.version') + ' ' + (mem.version || 0) }),
-      field(T('ip.m.voice'), voice), h('div', { cls: 'ip-k', text: T('ip.m.tone') }), toneBox,
-      h('div', { cls: 'ip-grid', style: 'margin-top:12px' }, [field(T('ip.m.claims'), claims), field(T('ip.m.disclaimers'), discl)]),
-      field(T('ip.m.banned'), banned),
-      h('div', { cls: 'ip-grid' }, [field(T('ip.m.competitors'), comps), field(T('ip.m.products'), prods)]),
-      h('div', { cls: 'ip-grid' }, [field(T('ip.m.style'), style), field(T('ip.m.markets'), markets)]),
-      h('div', { cls: 'ip-k', text: T('ip.m.regulated') }), catBox,
+      field(T('ip.m.voice'), voice, T('ip.m.voice.hint')),
+      h('div', { cls: 'ip-k', text: T('ip.m.tone') }), h('small', { cls: 'ip-hint', text: T('ip.m.tone.hint') }), toneBox,
+      h('div', { cls: 'ip-grid', style: 'margin-top:12px' }, [field(T('ip.m.claims'), claims, T('ip.m.claims.hint')), field(T('ip.m.disclaimers'), discl, T('ip.m.disclaimers.hint'))]),
+      field(T('ip.m.banned'), banned, T('ip.m.banned.hint')),
+      h('div', { cls: 'ip-grid' }, [h('div', {}, [field(T('ip.m.competitors'), comps, T('ip.m.competitors.hint')), compOut]), field(T('ip.m.products'), prods, T('ip.m.products.hint'))]),
+      h('div', { cls: 'ip-grid' }, [field(T('ip.m.style'), style, T('ip.m.style.hint')), field(T('ip.m.markets'), markets, T('ip.m.markets.hint'))]),
+      h('div', { cls: 'ip-k', text: T('ip.m.regulated') }), h('small', { cls: 'ip-hint', text: T('ip.m.regulated.hint') }), catBox,
       h('div', { cls: 'ip-checks', style: 'margin-top:10px' }, [h('label', {}, [learning, T('ip.m.learning')])])
     ]);
     wrap.appendChild(form);
@@ -524,7 +786,7 @@
         approved_claims: lines(claims.value).map(function (t) { return { text: t }; }),
         disclaimers: lines(discl.value).map(parseDisc),
         banned_words: csv(banned.value),
-        competitors: lines(comps.value).map(function (l) { var p = l.split('|').map(function (x) { return x.trim(); }); return { name: p[0], domain: p[1] || '', page_id: p[2] || '' }; }),
+        competitors: parseCompetitorLines(comps.value),
         product_refs: lines(prods.value).map(function (l) { var p = l.split('|').map(function (x) { return x.trim(); }); var o = oldP[p[0]] || {}; return { name: p[0], notes: p[1] || '', asset_id: o.asset_id || null }; }),
         style_refs: lines(style.value).map(function (n) { return { note: n }; }).concat((mem.style_refs || []).filter(function (s) { return !s.note && s.asset_id; })),
         markets: csv(markets.value).map(function (x) { return x.toUpperCase(); }),
@@ -668,17 +930,43 @@
         renderRadar(el);
       } catch (e) { busy(scan, false); }
     });
+    var comps = mem.competitors || [];
+    var readable = comps.filter(function (c) { return c.domain; });
+    wrap.appendChild(intro('ip.r.intro.title', ['ip.r.intro.body', 'ip.r.intro.how'],
+      comps.length ? null : viewLink('ip.r.toMemory', '#ext-ip-memory')));
     var panel = h('div', { cls: 'ip-panel' }, [
       data.ad_library ? null : h('div', { cls: 'ip-issue medium', text: T('ip.r.noLib') }),
-      (mem.competitors || []).length ? null : h('div', { cls: 'ip-issue', text: T('ip.r.addComp') }),
+      comps.length ? null : h('div', { cls: 'ip-issue', text: T('ip.r.addComp') }),
       h('div', { cls: 'ip-grid' }, [field(T('ip.r.countries'), countries), field(T('ip.r.terms'), terms)]),
       h('div', { cls: 'ip-checks' }, [h('label', {}, [sites, T('ip.r.sites')])]),
       h('div', { cls: 'ip-row', style: 'margin-top:10px' }, [scan])
     ]);
     wrap.appendChild(panel);
     var sc = data.scan;
-    if (!sc) { wrap.appendChild(h('div', { cls: 'ip-empty', text: T('ip.r.empty') })); return; }
-    (sc.errors || []).forEach(function (e) { panel.appendChild(h('div', { cls: 'ip-issue', text: e })); });
+    // the honest empty state: why there is nothing to show, in the user's words
+    function emptyState(texts) {
+      var p = h('div', { cls: 'ip-panel' }, texts.map(function (x) { return h('div', { cls: 'ip-empty', text: x }); }));
+      if (!comps.length || !readable.length) p.appendChild(h('div', { cls: 'ip-row' }, [viewLink('ip.r.toMemory', '#ext-ip-memory')]));
+      if (p.firstChild) wrap.appendChild(p);
+    }
+    if (!sc) {
+      emptyState([T(!comps.length ? 'ip.r.why.noComp' : (!readable.length && !data.ad_library ? 'ip.r.why.noDomain' : 'ip.r.empty'))]);
+      return;
+    }
+    // the scan's own errors, translated: "<domain>: not a public site" from the site reader, the rest from the ads archive
+    var reasons = (sc.errors || []).map(function (e) {
+      var m = /^(.+): not a public site$/.exec(String(e || ''));
+      return m ? TV('ip.r.why.site', { d: m[1] }) : TV('ip.r.why.lib', { e: String(e || '') });
+    });
+    reasons.forEach(function (r) { panel.appendChild(h('div', { cls: 'ip-issue', text: r })); });
+    var when = sc.scanned_at ? new Date(Number(sc.scanned_at) * 1000) : null;
+    panel.appendChild(h('div', { cls: 'ip-sub', style: 'margin:10px 0 0', text: TV('ip.r.last', {
+      t: when && !isNaN(when) ? when.toLocaleString(AP.i18n && AP.i18n.locale ? AP.i18n.locale() : undefined) : '—', n: (sc.ads || []).length }) }));
+    if (!(sc.ads || []).length) {
+      if (!reasons.length) emptyState([T(!readable.length && !data.ad_library ? 'ip.r.why.noDomain' : 'ip.r.why.nothing')]);
+      else emptyState([]);
+      return;
+    }
     var gaps = data.gaps || {};
     var gp = h('div', { cls: 'ip-panel' }, [h('div', { cls: 'ip-k', style: 'margin-top:0', text: T('ip.r.gaps') })]);
     ((gaps.summary || {}).open_angles || []).forEach(function (a) { gp.appendChild(chip(a + ' · ' + T('ip.s.open'), 'ok')); });
@@ -734,7 +1022,10 @@
       boxes[m.market] = cb;
       mBox.appendChild(h('label', { title: m.name + ' · ' + m.language_name + ' · ' + m.example_price }, [cb, m.market]));
     });
-    var out = h('div');
+    wrap.appendChild(intro('ip.x.intro.title', ['ip.x.intro.body', 'ip.x.intro.how']));
+    // until the first localisation: what will appear here, and the way to an ad when there is none yet
+    var out = h('div', {}, [h('div', { cls: 'ip-panel' }, [h('div', { cls: 'ip-empty', text: T('ip.x.empty') }),
+      state.lastAdset ? null : h('div', { cls: 'ip-row' }, [viewLink('ip.x.toStudio', '#studio')])])]);
     var go = btn(T('ip.x.go'), async function () {
       var ms = Object.keys(boxes).filter(function (k) { return boxes[k].checked; }).slice(0, 10);
       if (!ms.length || !head.value.trim()) return;
@@ -795,6 +1086,7 @@
     var st = {}, fl = {};
     try { st = await AP.api('/shield/status'); fl = await AP.api('/shield/flags'); } catch (e) { return; }
     var c2 = st.c2pa || {};
+    wrap.appendChild(intro('ip.k.intro.title', ['ip.k.intro.body', 'ip.k.intro.how'], viewLink('ip.k.toMemory', '#ext-ip-memory')));
     wrap.appendChild(h('div', { cls: 'ip-panel' }, [
       h('div', { cls: 'ip-k', style: 'margin-top:0', text: T('ip.k.c2pa') }),
       chip(c2.enabled ? T('ip.k.c2paOn') : T('ip.k.c2paOff'), c2.enabled ? 'ok' : 'warn'),
@@ -811,7 +1103,7 @@
     var cats = {};
     var catBox = h('div', { cls: 'ip-checks' });
     (st.categories || CATS).forEach(function (c) { var cb = h('input', { type: 'checkbox' }); cats[c] = cb; catBox.appendChild(h('label', {}, [cb, T('ip.cat.' + c)])); });
-    var out = h('div');
+    var out = h('div', {}, [h('div', { cls: 'ip-empty', text: T('ip.k.empty') })]);
     var check = btn(T('ip.k.check'), async function () {
       if (!text.value.trim()) return;
       busy(check, true);
