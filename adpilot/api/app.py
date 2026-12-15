@@ -813,13 +813,17 @@ def diag_llm():
     try:
         from ..providers.images import get_image_provider
 
+        from ..providers.images import get_image_providers
+
         prov = get_image_provider()
+        chain = [p.name for p in get_image_providers() if p.name != "none"]
         out["image"] = {
             "provider": prov.name,
+            "chain": chain,
             "ready": prov.name != "none",
             "model": s.openai_image_model if prov.name == "openai" else None,
-            "note": "AI photos OFF — paste an OpenAI or Google key to turn them on."
-            if prov.name == "none" else f"AI photos ready ({prov.name}).",
+            "note": "AI photos OFF — set OPENAI_API_KEY, GEMINI_API_KEY or WAVESPEED_API_KEY to turn them on."
+            if prov.name == "none" else f"AI photos ready ({' > '.join(chain)}).",
         }
     except Exception as e:
         out["image"] = {"provider": "error", "ready": False, "error": f"{type(e).__name__}: {str(e)[:220]}"}
@@ -1274,7 +1278,8 @@ def generate_core(req: GenerateRequest, *, user: Optional[dict]):
     _explicit_formats = req.formats if "formats" in req.model_fields_set else None
     _logo = {}                                           # brand logo asset, fetched once
 
-    # Real AI photos — multi-provider failover (GPT Image 2 -> Google Nano Banana),
+    # Real AI photos — multi-provider failover (the account's engine, then the other
+    # keyed house engines, the aggregator's ladder last),
     # one bespoke scene per variant. Images-first: a real photo per variant up to a
     # per-run ceiling (cost + ~15s each); extra variants get the branded graphic.
     from ..usage import add_usage, budget_images
@@ -1288,7 +1293,7 @@ def generate_core(req: GenerateRequest, *, user: Optional[dict]):
     res = None                   # the credit reservation for this run
     if req.want_images:
         try:
-            providers = [p for p in get_image_providers(engine=img_engine) if p.name != "none"]
+            providers = [p for p in get_image_providers(engine=img_engine, failover=not byo) if p.name != "none"]
         except Exception:
             providers = []
         if providers:
@@ -1791,6 +1796,9 @@ def plans(request: Request):
 _ENGINE_A2R = {"i1": "openai", "i2": "google", "i3": "flux",
                "v1": "kling", "v2": "seedance", "v3": "veo", "v4": "runway", "v5": "wavespeed"}
 _ENGINE_R2A = {r: a for a, r in _ENGINE_A2R.items()}
+# A picture from the aggregator's still ladder is a picture (the studio's ``^i[0-9]$`` test
+# shows the "AI photo" pill), so its image_source aliases to i4, not to the video id v5.
+_IMAGE_R2A = {**_ENGINE_R2A, "wavespeed": "i4"}
 
 
 def _engine_to_real(v):
@@ -1811,7 +1819,8 @@ def _public_extra(extra):
     if not isinstance(extra, dict):
         return extra
     if extra.get("image_source"):
-        extra["image_source"] = _engine_to_alias(extra["image_source"])
+        src = str(extra["image_source"]).strip().lower()
+        extra["image_source"] = _IMAGE_R2A.get(src, src)
     if extra.get("image_url") and isinstance(extra.get("image"), str) and extra["image"].startswith("data:"):
         extra.pop("image", None)
     return extra
@@ -2099,7 +2108,7 @@ def history(request: Request, brand: str | None = None, limit: int = 12):
             cost += float(x.get("image_cost_usd") or 0)
             if x.get("image_url"):
                 images.append(x["image_url"])
-            if x.get("image_source") in ("openai", "google"):
+            if x.get("image_source") in ("openai", "google", "wavespeed"):
                 credits += 1  # one credit per AI photo actually produced
         rows.append({
             "brand": a.brand,

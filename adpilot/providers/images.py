@@ -4,9 +4,11 @@ Direct provider keys (pasted in the dashboard, stored in Convex). The generator
 tries the providers in order and uses the first that returns an image, so one
 being down or rejecting a request never stops generation:
 
-    openai  -> OpenAI Images (gpt-image-2)   needs OPENAI_API_KEY (org verified)
-    google  -> Google Gemini image "Nano Banana"  needs GEMINI_API_KEY / GOOGLE_API_KEY
-    none    -> no AI image; fall back to the branded graphic composer
+    openai    -> OpenAI Images (gpt-image-2)   needs OPENAI_API_KEY (org verified)
+    google    -> Google Gemini image "Nano Banana"  needs GEMINI_API_KEY / GOOGLE_API_KEY
+    wavespeed -> the house aggregator's still ladder (catalog.LADDER["image"]), the
+                 same WAVESPEED_API_KEY the video / twin / cartoon engines use; house only
+    none      -> no AI image; fall back to the branded graphic composer
 
 Add more engines (FLUX, Ideogram) by adding a provider class below and a row to
 ``IMAGE_COSTS`` — the chain and the cost estimates pick them up automatically.
@@ -29,6 +31,18 @@ IMAGE_COSTS: dict[str, dict[str, float]] = {
     "flux": {"low": 0.015, "medium": 0.03, "high": 0.07},    # FLUX.2 per ~1MP
     "none": {"low": 0.0, "medium": 0.0, "high": 0.0},
 }
+
+
+def _ladder_costs() -> dict[str, float]:
+    """The house aggregator's still ladder (catalog.LADDER["image"]): economy / standard /
+    premium priced per picture, mapped onto the low / medium / high qualities."""
+    from .catalog import LADDER
+
+    rungs = LADDER["image"]
+    return {"low": rungs["economy"].usd, "medium": rungs["standard"].usd, "high": rungs["premium"].usd}
+
+
+IMAGE_COSTS["wavespeed"] = _ladder_costs()
 
 
 def estimate_image_cost(provider_name: str, quality: str = "medium") -> float:
@@ -256,8 +270,102 @@ class GoogleImageProvider:
 
 
 # Order of preference for the failover chain.
-_CHAIN = ["openai", "google"]
-_BUILDERS = {"openai": OpenAIImageProvider, "google": GoogleImageProvider}
+class WaveSpeedImageProvider:
+    """Stills on the house aggregator's model ladder (``catalog.LADDER["image"]``): the
+    cheapest photoreal model for ``low``, Seedream for ``medium``, the brand-consistent
+    premium model for ``high``. One key (``WAVESPEED_API_KEY``) powers it, the same key
+    the video, twin and cartoon engines use, so a house with that key alone still makes
+    real pictures. House only: it has no customer key name (see ``accounts``), so a
+    bring-your-own-key run never reaches it. The key goes to ``api.wavespeed.ai`` only;
+    the output URL is untrusted and fetched through :func:`fetch_media` without it."""
+    name = "wavespeed"
+    RUNG = {"low": "simple", "medium": "standard", "high": "complex"}
+    ASPECTS = ("1:1", "4:5", "5:4", "3:4", "4:3", "2:3", "3:2", "9:16", "16:9", "21:9")
+    RESOLUTION = {"low": "1k", "medium": "1k", "high": "2k"}
+    POLL_S = 2.0
+    MAX_WAIT_S = 150.0
+
+    def __init__(self, settings: Settings):
+        self.key = _key(settings, "WAVESPEED_API_KEY")
+        if not self.key:
+            raise RuntimeError("WAVESPEED_API_KEY is not set")
+        self.last: dict = {}
+
+    @classmethod
+    def aspect_of(cls, width: int, height: int) -> str:
+        r = max(1, int(width)) / max(1, int(height))
+        return min(cls.ASPECTS, key=lambda a: abs(int(a.split(":")[0]) / int(a.split(":")[1]) - r))
+
+    @staticmethod
+    def models(quality: str) -> list[str]:
+        """The rung's model, then the standard rung as the failover when it differs."""
+        from .catalog import pick
+
+        first = pick("image", WaveSpeedImageProvider.RUNG.get(quality, "standard")).id
+        std = pick("image", "standard").id
+        return [first] if first == std else [first, std]
+
+    def body(self, model: str, prompt: str, width: int, height: int, quality: str) -> dict:
+        if "z-image" in model:
+            side = 1536 if quality == "high" else 1024
+            if width >= height:
+                w, h = side, max(512, int(round(side * height / max(1, width) / 16)) * 16)
+            else:
+                h, w = side, max(512, int(round(side * width / max(1, height) / 16)) * 16)
+            return {"prompt": prompt[:2000], "size": f"{w}*{h}", "output_format": "png"}
+        return {"prompt": prompt[:2000], "aspect_ratio": self.aspect_of(width, height),
+                "resolution": self.RESOLUTION.get(quality, "1k"), "output_format": "png"}
+
+    def _one(self, model: str, prompt: str, width: int, height: int, quality: str) -> Optional[bytes]:
+        import time
+
+        from ..video.fetch import fetch_media
+        from . import video_router as vr
+
+        ws = vr.get_provider("wavespeed")
+        hdr = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+        st, raw = vr._http("POST", f"{ws.BASE}/{model}", headers=hdr,
+                           json_body=self.body(model, prompt, width, height, quality), timeout=90)
+        rid = str(ws._data(st, raw, "wavespeed").get("id") or "")
+        if not ws._ID_RE.match(rid):
+            raise vr.ProviderError("wavespeed: no prediction id in the response")
+        deadline = time.monotonic() + self.MAX_WAIT_S
+        while True:
+            st, raw = vr._http("GET", f"{ws.BASE}/predictions/{rid}/result",
+                               headers={"Authorization": f"Bearer {self.key}"}, timeout=30)
+            d = ws._data(st, raw, "wavespeed")
+            state = str(d.get("status") or "").lower()
+            if state == "completed":
+                outs = d.get("outputs") or []
+                url = str(outs[0]) if isinstance(outs, list) and outs else ""
+                if not url.startswith("https://"):
+                    raise vr.ProviderError("wavespeed: no picture in the result")
+                self.last = {"model": model, "quality": quality, "aspect": self.aspect_of(width, height)}
+                return fetch_media(url, timeout=60)
+            if state in ("failed", "cancelled", "canceled", "timeout", "deleted"):
+                raise vr.ProviderError(f"wavespeed: {str(d.get('error') or state)[:200]}")
+            if time.monotonic() > deadline:
+                raise vr.ProviderError("wavespeed: the picture took too long")
+            time.sleep(self.POLL_S)
+
+    def generate(self, prompt: str, width: int, height: int, quality: str = "medium") -> Optional[bytes]:
+        from . import video_router as vr
+
+        last: Optional[Exception] = None
+        for model in self.models(quality):
+            try:
+                return self._one(model, prompt, width, height, quality)
+            except vr.ProviderError as e:
+                last = e
+        if last:
+            raise last
+        return None
+
+
+# House chain in preference order: the primary key engines first, the aggregator's
+# ladder as the always-cheaper failover (and the whole chain when only its key is set).
+_CHAIN = ["openai", "google", "wavespeed"]
+_BUILDERS = {"openai": OpenAIImageProvider, "google": GoogleImageProvider, "wavespeed": WaveSpeedImageProvider}
 
 
 def _available(settings: Settings, name: str) -> bool:
@@ -265,25 +373,36 @@ def _available(settings: Settings, name: str) -> bool:
         return bool(_key(settings, "OPENAI_API_KEY"))
     if name == "google":
         return bool(_key(settings, "GEMINI_API_KEY", "GOOGLE_API_KEY"))
+    if name == "wavespeed":
+        return bool(_key(settings, "WAVESPEED_API_KEY"))
     return False
 
 
-def get_image_providers(settings: Optional[Settings] = None, *, engine: Optional[str] = None) -> list[ImageProvider]:
-    """Ordered list of usable image providers for failover. Respects an explicit
-    ADPILOT_IMAGE_PROVIDER (openai/google/none); 'auto' uses every keyed provider.
-    ``engine`` overrides that choice per request (an account's chosen image engine);
-    an unknown engine falls back to the configured behaviour."""
+def get_image_providers(settings: Optional[Settings] = None, *, engine: Optional[str] = None,
+                        failover: bool = True) -> list[ImageProvider]:
+    """Ordered list of usable image providers. An explicit ADPILOT_IMAGE_PROVIDER
+    (openai/google/wavespeed/none) is the operator's word and stands alone; 'auto' (the
+    default) uses every keyed provider in preference order. ``engine`` is an account's
+    chosen image engine: it leads, and with ``failover`` the other keyed house engines
+    follow it, so a house without that engine's key still makes real pictures on the
+    engines it has. A bring-your-own-key run passes ``failover=False``: only the
+    customer's engine, never a house key."""
     settings = settings or get_settings()
-    choice = (engine or settings.image_provider or "auto").lower()
-    if engine and choice not in _BUILDERS and choice not in ("", "none", "off", "auto"):
-        choice = (settings.image_provider or "auto").lower()   # unknown -> house behaviour
-    if choice in ("", "none", "off"):
+    house = (settings.image_provider or "auto").lower()
+    if house in ("", "none", "off"):
         return [NullImageProvider()]
-    if choice in _BUILDERS:
-        return [_BUILDERS[choice](settings)] if _available(settings, choice) else [NullImageProvider()]
-    # auto: every provider that has a key, in preference order
+    choice = (engine or "").lower()
+    if choice not in _BUILDERS:
+        choice = ""
+    names: list[str] = []
+    if house in _BUILDERS:                        # the operator pinned one engine
+        names = [house]
+    else:
+        names = ([choice] if choice else []) + [n for n in _CHAIN if n != choice]
+        if choice and not failover:
+            names = [choice]
     out: list[ImageProvider] = []
-    for name in _CHAIN:
+    for name in names:
         if _available(settings, name):
             try:
                 out.append(_BUILDERS[name](settings))

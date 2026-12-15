@@ -26,7 +26,7 @@ Conventions
 
 | action | credits | first-choice provider | first USD | worst-case provider | worst USD | worst EUR | revenue EUR @0.114 | revenue EUR @0.15 top-up | margin best | margin worst | price / worst cost | >= 2x |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| image/standard (medium quality) | 3 | openai gpt-image medium | 0.070 | google medium | 0.130 | 0.120 | 0.342 | 0.450 | 81% | 65% | 2.86x | yes |
+| image/standard (medium quality) | 3 | openai gpt-image medium (house ladder failover: seedream 0.020) | 0.070 | google medium | 0.130 | 0.120 | 0.342 | 0.450 | 81% | 65% | 2.86x | yes |
 | image/premium (high) | 4 | openai high | 0.190 | openai / google high | 0.190 | 0.175 | 0.456 | 0.600 | 62% | 62% | 2.61x | yes |
 | image/4k (high) | 5 | openai high | 0.190 | openai / google high | 0.190 | 0.175 | 0.570 | 0.750 | 69% | 69% | 3.26x | yes |
 | image/cartoon (2k edit + base ref) | 2 | fal image-edit 2k + 1 ref | 0.080 | same (fallback engine 0.038) | 0.080 | 0.074 | 0.228 | 0.300 | 68% | 68% | 3.10x | yes |
