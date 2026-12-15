@@ -15,8 +15,8 @@ Cost basis (Dec 2026):
     of weight). It drives the plan-margin check and the top-up price formula.
   * The worst-case cost per credit (dearest fallback provider, every tier) is at most
     half the cheapest sale price of a credit (Agency Pro annual, €0.114) by the rule above.
-  (FX: $1 = €0.92. gpt-image-2 is deprecated with shutdown ~Feb 2027; move to
-   gpt-image-2.6 before then — expected to be priced similarly.)
+  (FX: $1 = €0.92. The default OpenAI picture model is gpt-image-2.6-sunburst since
+   15 Dec 2026 (gpt-image-2 shuts down ~Feb 2027); same tier prices.)
 
 Margins (gross, share of revenue): ``sell = cost / (1 - margin)``.
   * plans          — at least 50% of the net price (the allowance is sized to hold it)

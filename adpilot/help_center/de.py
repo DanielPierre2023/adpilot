@@ -84,6 +84,7 @@ C = {
                 ("Gehört die Adresse bereits zu einer Ihrer Marken, wird diese Marke wiederverwendet. Vor dem "
                  "Generieren können Sie Ziel, Netzwerke, 1 bis {max_variants} Varianten und die Sprache trotzdem "
                  "selbst festlegen."),
+            'Jedes Formularfeld hat neben seiner Beschriftung einen kleinen ?-Button. Er sagt, was in das Feld gehört, gibt ein Beispiel und erklärt, was das Feld bewirkt; „Mehr dazu in der Hilfe“ öffnet den Artikel zu diesem Bereich. Auf dem Handy tippen Sie darauf; ein Tipp daneben oder Escape schließt ihn. Freitextfelder (Briefings, Skripte, Beschreibungen) zeigen zusätzlich Beispiele unter dem Feld: ein Tipp fügt eine Vorlage ein, die Sie dann anpassen.',
             ],
         },
         "publishall": {
@@ -301,6 +302,9 @@ C = {
                  "er KI-generiert ist (Art. 50 Abs. 4 der KI-Verordnung der EU), zum Beispiel mit "
                  "[[kit.aiLabel]] unter [[nav.brandkit]]. Das Presenter-Formular zeigt, ob der Hinweis für "
                  "die Marke eingeschaltet ist."),
+            ('Löschen Sie ein Video mit dem × auf seiner Kachel oder mit [[vx.delete]] im Editor: Datei, Poster '
+             'und jede gespeicherte Version gehen nach der Bestätigung verloren. Ein Video, das noch gerendert '
+             'wird, lässt sich erst löschen, wenn es fertig (oder fehlgeschlagen) ist.'),
             ],
         },
         "intel": {
@@ -857,6 +861,12 @@ C = {
                  "unter [[set.team]]."),
                 ("Auf dem Telefon liegen die ersten vier Ansichten in der unteren Leiste und der Rest unter der "
                  "Schaltfläche Mehr; jede Ansicht funktioniert in Telefonbreite."),
+            ('Löschen Sie, was Sie nicht mehr brauchen: Auf einer Kampagnenkachel im [[nav.dashboard]] bietet das '
+             'Optionsmenü [[dash.delete]] — die Kampagne verschwindet samt Datensatz aus Ihrem Verlauf; Bilder, '
+             'die ein geplanter Beitrag bereits nutzt, bleiben ihm erhalten. In [[vx.nav]] hat jede Videokachel '
+             'eine Löschen-Schaltfläche (und der Editor eine Schaltfläche [[vx.delete]]): Datei, Poster und alle '
+             'gespeicherten Versionen gehen verloren. Beides fragt nach und lässt sich nicht rückgängig machen; '
+             'ein Video, das noch gerendert wird, wartet bis zum Ende.'),
             ],
         },
         "memory": {

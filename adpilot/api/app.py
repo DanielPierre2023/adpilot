@@ -122,6 +122,8 @@ def _required_role(method: str, path: str) -> str:
         return "perm:campaigns.manage"
     if path.startswith("/brands") and method in ("POST", "PUT", "DELETE"):
         return "perm:campaigns.manage"
+    if path == "/history" and method == "DELETE":
+        return "perm:campaigns.manage"                # erase a generated campaign
     return "viewer"
 
 
@@ -1516,6 +1518,7 @@ def generate_core(req: GenerateRequest, *, user: Optional[dict]):
                 daily_budget=0.0,
                 landing_url=link,
                 variant_ids=[v.id for v in adset.variants],
+                created_at=adset.created_at,          # the history row's key (see DELETE /history)
             )
             get_store().save_campaign(_camp)
         except Exception as e:
@@ -2142,6 +2145,50 @@ def _campaign_provenance(adset) -> dict:
             text_ai = text_ai or x.get("source") == "llm"
             image_ai = image_ai or (x.get("image_source") not in (None, "", "branded", "none", "upload", "user"))
     return _provenance.variant_record(text_ai=text_ai, image_ai=image_ai, created=adset.created_at)
+
+
+@app.delete("/history")
+def history_delete(request: Request, brand: str, at: str):
+    """Erase a generated campaign from the account's history: the ad-set row the dashboard
+    lists (named by brand + its ``created_at``) and the campaign record saved with it.
+    The pictures stay stored while a scheduled post or a saved creative may still use
+    them; they go with the account's retention or erasure. 404 when the row is not the
+    caller's (another tenant's, or a client this member may not see)."""
+    from .deps import check_brand_access
+
+    check_brand_access(getattr(request.state, "user", None), brand, "campaign")
+    store = get_store()
+    try:
+        adsets = store.list_adsets(brand)
+    except Exception:
+        adsets = []
+    chosen = next((a for a in adsets if (a.created_at.isoformat() if a.created_at else "") == at), None)
+    if chosen is None:
+        raise HTTPException(status_code=404, detail="unknown campaign")
+    if not store.delete_adset(brand, at):
+        raise HTTPException(status_code=404, detail="unknown campaign")
+    vids = {v.id for v in chosen.variants}
+    campaigns = 0
+    try:
+        recs = store.list_campaigns(brand)
+    except Exception as e:
+        recs, _ = [], _log.warning("history delete: campaign records: %s", type(e).__name__)
+
+    def _same_run(c) -> bool:
+        if not c.created_at or not chosen.created_at:
+            return False
+        gap = abs((c.created_at - chosen.created_at).total_seconds())
+        return gap == 0 or (gap < 60 and bool(vids) and set(c.variant_ids or ()) <= vids)
+
+    exact = [c for c in recs if _same_run(c) and c.created_at == chosen.created_at]
+    for c in exact or [c for c in recs if _same_run(c)][:1]:
+        try:
+            if store.delete_campaign(c.id):
+                campaigns += 1
+        except Exception as e:
+            _log.warning("history delete: campaign record %s: %s", c.id, type(e).__name__)
+    _log.info("campaign history row deleted: brand=%s at=%s (%d campaign records)", brand, at, campaigns)
+    return {"deleted": True, "brand": brand, "created_at": at, "campaigns": campaigns}
 
 
 @app.get("/history/creatives")

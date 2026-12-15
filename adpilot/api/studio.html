@@ -518,6 +518,8 @@
   .db-pi span{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);min-width:0}
   .db-pi strong{font-size:12.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .db-pop .none{font-size:12.5px;color:var(--muted);padding:2px}
+  .db-mi.danger{color:var(--bad)}
+  .db-mi.danger .ic{stroke:var(--bad)}
   .db-mi{display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;text-decoration:none}
   .db-mi:hover,.db-mi:focus-visible{background:var(--inner2)}
   .db-mi svg.ic{width:15px;height:15px;color:var(--muted)}
@@ -718,6 +720,22 @@
   .controls{background:var(--panel);border:1px solid var(--glass-b);border-radius:var(--r-card);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter);padding:14px 16px;display:flex;align-items:flex-end;gap:16px 20px;margin-bottom:18px;box-shadow:var(--shadow);flex-wrap:wrap}
   .fld{display:flex;flex-direction:column;gap:6px;min-width:0}
   .fld>.k{margin:0}
+  /* field hints: a label row with a ? button, and the popover it opens */
+  .kh{display:flex;align-items:center;gap:6px;min-width:0;margin:12px 0 6px}
+  .kh>.k,.kh>label{margin:0;flex:0 1 auto}
+  .fld>.kh,.grid2 .kh:first-child{margin-top:0}
+  .fld>.kh{margin-bottom:0}
+  .hq{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:700 11px/1 var(--fm);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:border-color .15s,color .15s}
+  .hq:hover,.hq:focus-visible,.hq[aria-expanded="true"]{border-color:var(--accent);color:var(--accent);outline:none}
+  .hq-pop{position:fixed;z-index:140;max-width:min(360px,calc(100vw - 24px));background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 36px rgba(15,23,42,.22);padding:12px 14px;font-size:13px;line-height:1.5;color:var(--ink)}
+  .hq-pop[hidden]{display:none}
+  /* example templates under a free-text field: one chip per example, click inserts it */
+  .exr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+  .exr>.exl{font-family:var(--fm);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .exc{font:inherit;font-size:12px;line-height:1;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+  .exc:hover,.exc:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+  .hq-pop .hq-txt{margin:0;font-family:var(--fb)}
+  .hq-pop .hq-more{margin:8px 0 0;display:inline-block;font:inherit;font-size:12px;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
   .controls .sp{flex:1}
   .cost{font-size:12.5px;color:var(--muted);text-align:right}
   .cost b{color:var(--ink)}
@@ -1475,7 +1493,63 @@ en:{
 'dash.langs':'Languages: {list}','dash.scheduled':'Scheduled','dash.nextPosts':'Next scheduled posts','dash.noneScheduled':'Nothing is scheduled for this brand yet.',
 'dash.noBrand':'No brand yet','dash.noBrandSub':'Add your website and AdPilot builds your brand kit: colours, logo and voice.','dash.campaigns':'Campaigns','dash.schedPosts':'Scheduled posts',
 'dash.showSched':'Show scheduled posts','dash.showRecent':'Show recent campaigns','dash.options':'{name}: options','dash.open':'Open and edit',
-'dash.repub':'Publish again','dash.download':'Download','dash.openCal':'Open in calendar','dash.viewPost':'View post',
+'dash.repub':'Publish again','dash.delete':'Delete campaign','dash.deleteConfirm':'Delete “{name}” from your history? The pictures stay available to posts already scheduled; this cannot be undone.','dash.deleted':'Campaign deleted.','kit.description.ex.1.t':'Product brand',
+'kit.description.ex.1.b':'[Brand] makes [product] for [audience]. Unlike [alternative], it [key difference], so customers get [benefit]. Sold online and in [channel], shipped across [region].',
+'kit.description.ex.2.t':'Service business',
+'kit.description.ex.2.b':'[Brand] is a [service] studio in [city] serving [customer type]. We are known for [strength] and [strength]. Most clients come by recommendation and stay for years.',
+'kit.description.ex.3.t':'App',
+'kit.description.ex.3.b':'[Brand] is an app that helps [audience] [outcome] in minutes. Free to start, [price] a month for the full version. Used by [number] people in [countries].',
+'kit.audience.ex.1.t':'Consumers',
+'kit.audience.ex.1.b':'Women 28–45 in cities, juggling work and family, who want [outcome] without spending hours; practical, value quality, read reviews before buying.',
+'kit.audience.ex.2.t':'Business buyers',
+'kit.audience.ex.2.b':'Founders and marketing leads at companies of 5–50 people who need [outcome] but have no agency; time-poor, results-driven, skeptical of hype.',
+'kit.audience.ex.3.t':'Local',
+'kit.audience.ex.3.b':'Families within 20 km of [city] looking for a reliable [service] they can trust; price matters, reviews and photos matter more.',
+'kit.tone.ex.1.t':'Warm',
+'kit.tone.ex.1.b':'warm, direct, witty, never salesy',
+'kit.tone.ex.2.t':'Expert',
+'kit.tone.ex.2.b':'precise, calm, confident, plain words',
+'kit.tone.ex.3.t':'Bold',
+'kit.tone.ex.3.b':'bold, playful, short sentences, never arrogant',
+'kit.valueProps.ex.1.t':'Shop',
+'kit.valueProps.ex.1.b':'Delivered in 48 hours\n30-night trial, free returns\nMade in [country] from [material]',
+'kit.valueProps.ex.2.t':'Service',
+'kit.valueProps.ex.2.b':'Fixed price, no surprises\nFirst consultation free\n4.9 stars from [number] reviews',
+'kit.valueProps.ex.3.t':'App',
+'kit.valueProps.ex.3.b':'Set up in 5 minutes\nNo card needed to start\nCancel anytime',
+'kit.notes.ex.1.t':'Seasonal',
+'kit.notes.ex.1.b':'December: gift campaign, free gift wrap. Always mention the [number]-day returns. Never compare with named competitors.',
+'kit.notes.ex.2.t':'Legal lines',
+'kit.notes.ex.2.b':'Every ad for [product] must carry “[required line]”. Prices always include VAT. No medical claims.',
+'kit.notes.ex.3.t':'What worked',
+'kit.notes.ex.3.b':'Last year’s best ad: a customer story with a before/after of their day. Humour works; puns do not. Avoid the word “solution”.',
+'hint.ex':'Examples',
+'hint.exInsert':'Insert example: {name}',
+'hint.exReplace':'Replace what is in the field with this example?',
+'hint.open':'What goes in {name}?',
+'hint.more':'Read more in Help',
+'ctrl.objective.h':'What the campaign must achieve. Awareness gets the brand seen and remembered; traffic sends people to a page; leads asks for a sign-up or a request; sales pushes an offer with a clear price and button. The objective shapes the copy, the pictures and the call to action.',
+'ctrl.platforms.h':'Where the ads will run. Each network gets its own format, length and tone: a Meta feed post is not a TikTok caption. Pick only the networks you will publish on; each adds variants and credits.',
+'ctrl.variants.h':'How many different ads per network. Three is the sweet spot: one safe, one bold, one offer-led. Pick the best in Score, or publish all and let the numbers decide.',
+'ctrl.language.h':'The language of the ads. Copy is written natively in it (not translated), with idioms, prices and dates for that market. Add other languages in Brand kit to generate in them too.',
+'kit.name.h':'The name as customers know it, exactly as it should appear in headlines and the end card of videos. Example: “Nordic Sleep”, not “Nordic Sleep GmbH”.',
+'kit.tagline.h':'One line that says what you do and for whom. It closes videos and anchors headlines. Example: “Mattresses made for hot sleepers.”',
+'kit.description.h':'Two or three sentences about the business: what you sell, how it is different, who buys it. Every writer and director reads this first, so write it as you would tell a new colleague.',
+'kit.audience.h':'Who the ads speak to: age, situation, need, and the words they use. Example: “Parents of toddlers who want quiet evenings; practical, short on time.” The more specific, the sharper the copy.',
+'kit.tone.h':'Three or four adjectives for the voice, separated by commas. Example: “warm, direct, witty, never salesy.” Add a “never” to rule a tone out.',
+'kit.valueProps.h':'One reason to buy per line, as a claim you can prove. Example: “Delivered in 48 hours” or “30-night trial”. The copy picks from these; vague lines give vague ads.',
+'kit.products.h':'One product or service per line, with what matters about it (price, size, who it is for). Campaigns about a specific product use its line here.',
+'kit.banned.h':'Words and claims that must never appear: competitor names, superlatives you cannot prove (“best”, “cheapest”), medical promises. Every ad is checked against this list before it is shown to you.',
+'kit.notes.h':'Anything else a writer should know: seasonal offers, legal lines that must appear, what to avoid, past campaigns that worked. Free text, read by every generation.',
+'kit.fontHead.h':'The typeface for headlines on pictures and in videos. Use the name from your website or brand guide, for example “Archivo” or “Playfair Display”; a Google Font is loaded automatically, an unknown name falls back to a clean sans-serif.',
+'kit.fontBody.h':'The typeface for smaller text: captions, body lines and the end card. Usually a sans-serif that stays readable at phone size.',
+'kit.logo.h':'A PNG with a transparent background, at least 600 px wide. It is placed on pictures and on the video end card; a dark and a light version are derived automatically.',
+'kit.defaultCta.h':'The button text used when a campaign does not set one: “Shop now”, “Book a call”, “Get the guide”. Two to four words, a verb first.',
+'kit.landing.h':'Where every ad sends people unless a campaign says otherwise. A page that matches the offer; https only.',
+'kit.languages.h':'The languages you publish in, comma-separated codes (en, ro, el, fr, de). Each campaign can pick one of these; copy is written natively in it.',
+'kit.currency.h':'The currency shown with prices in copy and on pictures: EUR, RON, USD… Match the currency your customers pay in.',
+'kit.aiLabelText.h':'The sentence shown on pictures and in captions when a creative is AI-generated, where the law or the network asks for it. Keep it short and factual; the default is fine for most brands.',
+'dash.download':'Download','dash.openCal':'Open in calendar','dash.viewPost':'View post',
 'dash.fav':'Favourite (saved in this browser)','dash.st.ready':'Not published yet','dash.st.sched':'Scheduled','dash.st.hold':'Waiting for approval',
 'dash.st.fail':'Publishing failed','dash.st.pub':'Published','dash.st.partial':'Partly live','dash.live':'{n} of {total} live',
 'dash.posts.one':'{n} post','dash.posts.other':'{n} posts','dash.progress':'{title}: {n} of {total} published','dash.noScheduled':'Nothing scheduled yet. Publish a campaign, or plan posts in the calendar.',
@@ -1695,7 +1769,63 @@ ro:{
 'dash.kitEdit':'Editează kitul de brand','dash.colorsN':'{n} culori de brand','dash.langs':'Limbi: {list}','dash.scheduled':'Programate',
 'dash.nextPosts':'Următoarele postări programate','dash.noneScheduled':'Nimic programat încă pentru acest brand.','dash.noBrand':'Niciun brand încă','dash.noBrandSub':'Adaugă site-ul tău și AdPilot îți face kitul de brand: culori, logo și ton.',
 'dash.campaigns':'Campanii','dash.schedPosts':'Postări programate','dash.showSched':'Arată postările programate','dash.showRecent':'Arată campaniile recente',
-'dash.options':'{name}: opțiuni','dash.open':'Deschide și editează','dash.repub':'Publică din nou','dash.download':'Descarcă',
+'dash.options':'{name}: opțiuni','dash.open':'Deschide și editează','dash.repub':'Publică din nou','dash.delete':'Șterge campania','dash.deleteConfirm':'Ștergi „{name}” din istoric? Imaginile rămân disponibile postărilor deja programate; acțiunea nu poate fi anulată.','dash.deleted':'Campania a fost ștearsă.','kit.description.ex.1.t':'Brand de produs',
+'kit.description.ex.1.b':'[Brand] face [produs] pentru [public]. Spre deosebire de [alternativă], [diferența-cheie], așa că clienții obțin [beneficiu]. Vândut online și în [canal], livrat în [regiune].',
+'kit.description.ex.2.t':'Afacere de servicii',
+'kit.description.ex.2.b':'[Brand] este un studio de [serviciu] din [oraș] pentru [tip de client]. Suntem cunoscuți pentru [punct forte] și [punct forte]. Majoritatea clienților vin prin recomandare și rămân ani de zile.',
+'kit.description.ex.3.t':'Aplicație',
+'kit.description.ex.3.b':'[Brand] este o aplicație care ajută [public] să [rezultat] în câteva minute. Gratuit la început, [preț] pe lună pentru versiunea completă. Folosită de [număr] oameni în [țări].',
+'kit.audience.ex.1.t':'Consumatori',
+'kit.audience.ex.1.b':'Femei de 28–45 de ani din orașe, care jonglează cu serviciul și familia și vor [rezultat] fără să piardă ore; practice, apreciază calitatea, citesc recenzii înainte să cumpere.',
+'kit.audience.ex.2.t':'Cumpărători B2B',
+'kit.audience.ex.2.b':'Fondatori și responsabili de marketing din firme de 5–50 de oameni care au nevoie de [rezultat], dar nu au agenție; fără timp, orientați spre rezultate, sceptici la promisiuni mari.',
+'kit.audience.ex.3.t':'Local',
+'kit.audience.ex.3.b':'Familii pe o rază de 20 km de [oraș] care caută un [serviciu] de încredere; prețul contează, recenziile și fotografiile contează mai mult.',
+'kit.tone.ex.1.t':'Cald',
+'kit.tone.ex.1.b':'cald, direct, spiritual, niciodată insistent',
+'kit.tone.ex.2.t':'Expert',
+'kit.tone.ex.2.b':'precis, calm, sigur, cuvinte simple',
+'kit.tone.ex.3.t':'Îndrăzneț',
+'kit.tone.ex.3.b':'îndrăzneț, jucăuș, propoziții scurte, niciodată arogant',
+'kit.valueProps.ex.1.t':'Magazin',
+'kit.valueProps.ex.1.b':'Livrare în 48 de ore\n30 de nopți de probă, retur gratuit\nFabricat în [țară] din [material]',
+'kit.valueProps.ex.2.t':'Servicii',
+'kit.valueProps.ex.2.b':'Preț fix, fără surprize\nPrima consultație gratuită\n4,9 stele din [număr] recenzii',
+'kit.valueProps.ex.3.t':'Aplicație',
+'kit.valueProps.ex.3.b':'Configurare în 5 minute\nFără card la început\nAnulezi oricând',
+'kit.notes.ex.1.t':'Sezonier',
+'kit.notes.ex.1.b':'Decembrie: campanie de cadouri, împachetare gratuită. Menționează mereu returul în [număr] zile. Nu compara niciodată cu concurenți numiți.',
+'kit.notes.ex.2.t':'Mențiuni legale',
+'kit.notes.ex.2.b':'Fiecare reclamă pentru [produs] trebuie să poarte „[mențiunea obligatorie]”. Prețurile includ mereu TVA. Fără afirmații medicale.',
+'kit.notes.ex.3.t':'Ce a mers',
+'kit.notes.ex.3.b':'Cea mai bună reclamă de anul trecut: povestea unui client cu un înainte/după al zilei lui. Umorul merge; jocurile de cuvinte nu. Evită cuvântul „soluție”.',
+'hint.ex':'Exemple',
+'hint.exInsert':'Inserează exemplul: {name}',
+'hint.exReplace':'Înlocuiești ce e în câmp cu acest exemplu?',
+'hint.open':'Ce pui la {name}?',
+'hint.more':'Citește mai mult în Ajutor',
+'ctrl.objective.h':'Ce trebuie să obțină campania. Notorietatea face brandul văzut și ținut minte; traficul trimite oamenii pe o pagină; lead-urile cer o înscriere sau o solicitare; vânzările împing o ofertă cu preț și buton clare. Obiectivul modelează textul, imaginile și îndemnul la acțiune.',
+'ctrl.platforms.h':'Unde vor rula reclamele. Fiecare rețea primește formatul, lungimea și tonul ei: o postare în feed-ul Meta nu e o descriere TikTok. Alege doar rețelele pe care vei publica; fiecare adaugă variante și credite.',
+'ctrl.variants.h':'Câte reclame diferite pe rețea. Trei e numărul potrivit: una sigură, una îndrăzneață, una axată pe ofertă. Alege-o pe cea mai bună în Scor sau publică-le pe toate și lasă cifrele să decidă.',
+'ctrl.language.h':'Limba reclamelor. Textul e scris nativ în ea (nu tradus), cu expresii, prețuri și date pentru piața respectivă. Adaugă alte limbi în Kitul de brand ca să generezi și în ele.',
+'kit.name.h':'Numele așa cum îl știu clienții, exact cum trebuie să apară în titluri și pe cardul final al videoclipurilor. Exemplu: „Nordic Sleep”, nu „Nordic Sleep SRL”.',
+'kit.tagline.h':'O linie care spune ce faci și pentru cine. Închide videoclipurile și ancorează titlurile. Exemplu: „Saltele făcute pentru cei cărora le e cald noaptea.”',
+'kit.description.h':'Două sau trei propoziții despre afacere: ce vinzi, prin ce ești diferit, cine cumpără. Fiecare copywriter și regizor citește asta mai întâi, așa că scrie cum i-ai spune unui coleg nou.',
+'kit.audience.h':'Cui îi vorbesc reclamele: vârstă, situație, nevoie și cuvintele pe care le folosesc. Exemplu: „Părinți de copii mici care vor seri liniștite; practici, cu puțin timp.” Cu cât mai concret, cu atât textul e mai ascuțit.',
+'kit.tone.h':'Trei sau patru adjective pentru voce, separate prin virgulă. Exemplu: „cald, direct, spiritual, niciodată insistent.” Adaugă un „niciodată” ca să excluzi un ton.',
+'kit.valueProps.h':'Un motiv de cumpărare pe rând, ca o afirmație pe care o poți dovedi. Exemplu: „Livrare în 48 de ore” sau „30 de nopți de probă”. Textul alege de aici; liniile vagi dau reclame vagi.',
+'kit.products.h':'Un produs sau serviciu pe rând, cu ce contează la el (preț, mărime, pentru cine e). Campaniile despre un anumit produs folosesc linia lui de aici.',
+'kit.banned.h':'Cuvinte și afirmații care nu trebuie să apară niciodată: nume de concurenți, superlative pe care nu le poți dovedi („cel mai bun”, „cel mai ieftin”), promisiuni medicale. Fiecare reclamă e verificată pe această listă înainte să o vezi.',
+'kit.notes.h':'Orice altceva trebuie să știe un copywriter: oferte sezoniere, mențiuni legale obligatorii, ce să evite, campanii trecute care au mers. Text liber, citit la fiecare generare.',
+'kit.fontHead.h':'Fontul pentru titluri pe imagini și în videoclipuri. Folosește numele de pe site-ul tău sau din ghidul de brand, de exemplu „Archivo” sau „Playfair Display”; un Google Font se încarcă automat, un nume necunoscut cade pe un sans-serif curat.',
+'kit.fontBody.h':'Fontul pentru textul mic: subtitrări, rânduri de corp și cardul final. De obicei un sans-serif care rămâne lizibil pe telefon.',
+'kit.logo.h':'Un PNG cu fundal transparent, lat de cel puțin 600 px. E pus pe imagini și pe cardul final al videoclipului; o variantă închisă și una deschisă se derivă automat.',
+'kit.defaultCta.h':'Textul butonului folosit când o campanie nu stabilește unul: „Cumpără acum”, „Programează un apel”, „Ia ghidul”. Două până la patru cuvinte, verbul primul.',
+'kit.landing.h':'Unde trimite oamenii fiecare reclamă dacă o campanie nu spune altfel. O pagină care se potrivește cu oferta; doar https.',
+'kit.languages.h':'Limbile în care publici, coduri separate prin virgulă (ro, en, el, fr, de). Fiecare campanie poate alege una dintre ele; textul e scris nativ în ea.',
+'kit.currency.h':'Moneda afișată la prețuri în text și pe imagini: RON, EUR, USD… Potrivește-o cu moneda în care plătesc clienții tăi.',
+'kit.aiLabelText.h':'Propoziția afișată pe imagini și în descrieri când un material e generat cu AI, acolo unde legea sau rețeaua o cer. Scurtă și factuală; varianta implicită e potrivită pentru majoritatea brandurilor.',
+'dash.download':'Descarcă',
 'dash.openCal':'Deschide în calendar','dash.viewPost':'Vezi postarea','dash.fav':'Favorit (salvat în acest browser)','dash.st.ready':'Nepublicată încă',
 'dash.st.sched':'Programată','dash.st.hold':'Așteaptă aprobarea','dash.st.fail':'Publicare eșuată','dash.st.pub':'Publicată',
 'dash.st.partial':'Parțial live','dash.live':'{n} din {total} live','dash.posts.one':'{n} postare','dash.posts.few':'{n} postări',
@@ -1917,7 +2047,63 @@ el:{
 'dash.langs':'Γλώσσες: {list}','dash.scheduled':'Προγραμματισμένες','dash.nextPosts':'Επόμενες προγραμματισμένες αναρτήσεις','dash.noneScheduled':'Δεν υπάρχει ακόμη τίποτα προγραμματισμένο για αυτή τη μάρκα.',
 'dash.noBrand':'Καμία μάρκα ακόμη','dash.noBrandSub':'Προσθέστε τον ιστότοπό σας και το AdPilot φτιάχνει την ταυτότητα της μάρκας σας: χρώματα, λογότυπο και ύφος.','dash.campaigns':'Καμπάνιες','dash.schedPosts':'Προγραμματισμένες αναρτήσεις',
 'dash.showSched':'Εμφάνιση προγραμματισμένων αναρτήσεων','dash.showRecent':'Εμφάνιση πρόσφατων καμπανιών','dash.options':'{name}: επιλογές','dash.open':'Άνοιγμα και επεξεργασία',
-'dash.repub':'Νέα δημοσίευση','dash.download':'Λήψη','dash.openCal':'Άνοιγμα στο ημερολόγιο','dash.viewPost':'Προβολή ανάρτησης',
+'dash.repub':'Νέα δημοσίευση','dash.delete':'Διαγραφή καμπάνιας','dash.deleteConfirm':'Να διαγραφεί η «{name}» από το ιστορικό σας; Οι εικόνες μένουν διαθέσιμες στις ήδη προγραμματισμένες αναρτήσεις· η ενέργεια δεν αναιρείται.','dash.deleted':'Η καμπάνια διαγράφηκε.','kit.description.ex.1.t':'Μάρκα προϊόντος',
+'kit.description.ex.1.b':'Η [μάρκα] φτιάχνει [προϊόν] για [κοινό]. Σε αντίθεση με [εναλλακτική], [βασική διαφορά], οπότε οι πελάτες παίρνουν [όφελος]. Πωλείται online και σε [κανάλι], με αποστολή σε [περιοχή].',
+'kit.description.ex.2.t':'Επιχείρηση υπηρεσιών',
+'kit.description.ex.2.b':'Η [μάρκα] είναι στούντιο [υπηρεσία] στην [πόλη] για [τύπος πελάτη]. Είμαστε γνωστοί για [δύναμη] και [δύναμη]. Οι περισσότεροι πελάτες έρχονται με σύσταση και μένουν για χρόνια.',
+'kit.description.ex.3.t':'Εφαρμογή',
+'kit.description.ex.3.b':'Η [μάρκα] είναι εφαρμογή που βοηθά [κοινό] να [αποτέλεσμα] σε λίγα λεπτά. Δωρεάν για αρχή, [τιμή] τον μήνα για την πλήρη έκδοση. Τη χρησιμοποιούν [αριθμός] άνθρωποι σε [χώρες].',
+'kit.audience.ex.1.t':'Καταναλωτές',
+'kit.audience.ex.1.b':'Γυναίκες 28–45 σε πόλεις, που ισορροπούν δουλειά και οικογένεια και θέλουν [αποτέλεσμα] χωρίς να ξοδεύουν ώρες· πρακτικές, εκτιμούν την ποιότητα, διαβάζουν κριτικές πριν αγοράσουν.',
+'kit.audience.ex.2.t':'Επαγγελματίες αγοραστές',
+'kit.audience.ex.2.b':'Ιδρυτές και υπεύθυνοι μάρκετινγκ σε εταιρείες 5–50 ατόμων που χρειάζονται [αποτέλεσμα] αλλά δεν έχουν διαφημιστική· χωρίς χρόνο, προσανατολισμένοι στο αποτέλεσμα, δύσπιστοι στις μεγάλες υποσχέσεις.',
+'kit.audience.ex.3.t':'Τοπικό',
+'kit.audience.ex.3.b':'Οικογένειες σε ακτίνα 20 χλμ. από [πόλη] που ψάχνουν αξιόπιστη [υπηρεσία]· η τιμή μετράει, οι κριτικές και οι φωτογραφίες μετρούν περισσότερο.',
+'kit.tone.ex.1.t':'Ζεστός',
+'kit.tone.ex.1.b':'ζεστός, άμεσος, πνευματώδης, ποτέ πιεστικός',
+'kit.tone.ex.2.t':'Ειδικός',
+'kit.tone.ex.2.b':'ακριβής, ήρεμος, σίγουρος, απλές λέξεις',
+'kit.tone.ex.3.t':'Τολμηρός',
+'kit.tone.ex.3.b':'τολμηρός, παιχνιδιάρικος, σύντομες προτάσεις, ποτέ αλαζονικός',
+'kit.valueProps.ex.1.t':'Κατάστημα',
+'kit.valueProps.ex.1.b':'Παράδοση σε 48 ώρες\nΔοκιμή 30 νυχτών, δωρεάν επιστροφές\nΦτιαγμένο σε [χώρα] από [υλικό]',
+'kit.valueProps.ex.2.t':'Υπηρεσίες',
+'kit.valueProps.ex.2.b':'Σταθερή τιμή, χωρίς εκπλήξεις\nΠρώτη συμβουλευτική δωρεάν\n4,9 αστέρια από [αριθμός] κριτικές',
+'kit.valueProps.ex.3.t':'Εφαρμογή',
+'kit.valueProps.ex.3.b':'Ρύθμιση σε 5 λεπτά\nΧωρίς κάρτα για αρχή\nΑκύρωση οποτεδήποτε',
+'kit.notes.ex.1.t':'Εποχικό',
+'kit.notes.ex.1.b':'Δεκέμβριος: καμπάνια δώρων, δωρεάν περιτύλιγμα. Αναφέρετε πάντα τις επιστροφές [αριθμός] ημερών. Ποτέ σύγκριση με επώνυμους ανταγωνιστές.',
+'kit.notes.ex.2.t':'Νομικές γραμμές',
+'kit.notes.ex.2.b':'Κάθε διαφήμιση για το [προϊόν] πρέπει να φέρει «[υποχρεωτική γραμμή]». Οι τιμές περιλαμβάνουν πάντα ΦΠΑ. Χωρίς ιατρικούς ισχυρισμούς.',
+'kit.notes.ex.3.t':'Τι δούλεψε',
+'kit.notes.ex.3.b':'Η καλύτερη περσινή διαφήμιση: ιστορία πελάτη με πριν/μετά της ημέρας του. Το χιούμορ δουλεύει· τα λογοπαίγνια όχι. Αποφύγετε τη λέξη «λύση».',
+'hint.ex':'Παραδείγματα',
+'hint.exInsert':'Εισαγωγή παραδείγματος: {name}',
+'hint.exReplace':'Να αντικατασταθεί ό,τι υπάρχει στο πεδίο με αυτό το παράδειγμα;',
+'hint.open':'Τι μπαίνει στο πεδίο {name};',
+'hint.more':'Διαβάστε περισσότερα στη Βοήθεια',
+'ctrl.objective.h':'Τι πρέπει να πετύχει η καμπάνια. Η αναγνωρισιμότητα κάνει τη μάρκα ορατή και αξέχαστη· η επισκεψιμότητα στέλνει κόσμο σε μια σελίδα· τα leads ζητούν εγγραφή ή αίτημα· οι πωλήσεις προωθούν μια προσφορά με σαφή τιμή και κουμπί. Ο στόχος διαμορφώνει το κείμενο, τις εικόνες και την πρόσκληση σε δράση.',
+'ctrl.platforms.h':'Πού θα τρέξουν οι διαφημίσεις. Κάθε δίκτυο παίρνει τη δική του μορφή, διάρκεια και τόνο: μια ανάρτηση στο feed του Meta δεν είναι λεζάντα TikTok. Επιλέξτε μόνο τα δίκτυα όπου θα δημοσιεύσετε· καθένα προσθέτει παραλλαγές και μονάδες.',
+'ctrl.variants.h':'Πόσες διαφορετικές διαφημίσεις ανά δίκτυο. Οι τρεις είναι το ιδανικό: μία ασφαλής, μία τολμηρή, μία με έμφαση στην προσφορά. Διαλέξτε την καλύτερη στη Βαθμολογία ή δημοσιεύστε όλες και αφήστε τους αριθμούς να αποφασίσουν.',
+'ctrl.language.h':'Η γλώσσα των διαφημίσεων. Το κείμενο γράφεται απευθείας σε αυτήν (όχι μεταφρασμένο), με ιδιωματισμούς, τιμές και ημερομηνίες της αγοράς. Προσθέστε άλλες γλώσσες στο Κιτ μάρκας για να δημιουργείτε και σε αυτές.',
+'kit.name.h':'Το όνομα όπως το ξέρουν οι πελάτες, ακριβώς όπως πρέπει να εμφανίζεται σε τίτλους και στην τελική κάρτα των βίντεο. Παράδειγμα: «Nordic Sleep», όχι «Nordic Sleep ΑΕ».',
+'kit.tagline.h':'Μία γραμμή που λέει τι κάνετε και για ποιον. Κλείνει τα βίντεο και στηρίζει τους τίτλους. Παράδειγμα: «Στρώματα για όσους ζεσταίνονται τη νύχτα.»',
+'kit.description.h':'Δύο ή τρεις προτάσεις για την επιχείρηση: τι πουλάτε, σε τι διαφέρετε, ποιος αγοράζει. Κάθε κειμενογράφος και σκηνοθέτης το διαβάζει πρώτο, οπότε γράψτε το όπως θα το λέγατε σε νέο συνάδελφο.',
+'kit.audience.h':'Σε ποιον μιλούν οι διαφημίσεις: ηλικία, κατάσταση, ανάγκη και οι λέξεις που χρησιμοποιούν. Παράδειγμα: «Γονείς νηπίων που θέλουν ήσυχα βράδια· πρακτικοί, με λίγο χρόνο.» Όσο πιο συγκεκριμένο, τόσο πιο εύστοχο το κείμενο.',
+'kit.tone.h':'Τρία ή τέσσερα επίθετα για τη φωνή, χωρισμένα με κόμμα. Παράδειγμα: «ζεστή, άμεση, πνευματώδης, ποτέ πιεστική.» Προσθέστε ένα «ποτέ» για να αποκλείσετε έναν τόνο.',
+'kit.valueProps.h':'Ένας λόγος αγοράς ανά γραμμή, ως ισχυρισμός που μπορείτε να αποδείξετε. Παράδειγμα: «Παράδοση σε 48 ώρες» ή «Δοκιμή 30 νυχτών». Το κείμενο διαλέγει από εδώ· οι ασαφείς γραμμές δίνουν ασαφείς διαφημίσεις.',
+'kit.products.h':'Ένα προϊόν ή υπηρεσία ανά γραμμή, με ό,τι μετράει (τιμή, μέγεθος, για ποιον είναι). Οι καμπάνιες για συγκεκριμένο προϊόν χρησιμοποιούν τη γραμμή του εδώ.',
+'kit.banned.h':'Λέξεις και ισχυρισμοί που δεν πρέπει να εμφανιστούν ποτέ: ονόματα ανταγωνιστών, υπερθετικά που δεν αποδεικνύονται («καλύτερο», «φθηνότερο»), ιατρικές υποσχέσεις. Κάθε διαφήμιση ελέγχεται με αυτή τη λίστα πριν σας εμφανιστεί.',
+'kit.notes.h':'Ό,τι άλλο πρέπει να ξέρει ένας κειμενογράφος: εποχικές προσφορές, υποχρεωτικές νομικές γραμμές, τι να αποφύγει, παλιές καμπάνιες που δούλεψαν. Ελεύθερο κείμενο, διαβάζεται σε κάθε δημιουργία.',
+'kit.fontHead.h':'Η γραμματοσειρά των τίτλων σε εικόνες και βίντεο. Χρησιμοποιήστε το όνομα από τον ιστότοπο ή τον οδηγό μάρκας σας, π.χ. «Archivo» ή «Playfair Display»· μια Google Font φορτώνεται αυτόματα, ένα άγνωστο όνομα πέφτει σε καθαρή sans-serif.',
+'kit.fontBody.h':'Η γραμματοσειρά για το μικρότερο κείμενο: υπότιτλοι, γραμμές σώματος και τελική κάρτα. Συνήθως μια sans-serif που διαβάζεται σε μέγεθος κινητού.',
+'kit.logo.h':'Ένα PNG με διαφανές φόντο, πλάτους τουλάχιστον 600 px. Τοποθετείται σε εικόνες και στην τελική κάρτα του βίντεο· μια σκούρα και μια ανοιχτή εκδοχή παράγονται αυτόματα.',
+'kit.defaultCta.h':'Το κείμενο του κουμπιού όταν μια καμπάνια δεν ορίζει δικό της: «Αγοράστε τώρα», «Κλείστε κλήση», «Πάρτε τον οδηγό». Δύο έως τέσσερις λέξεις, πρώτα το ρήμα.',
+'kit.landing.h':'Πού στέλνει κόσμο κάθε διαφήμιση αν η καμπάνια δεν ορίζει αλλιώς. Μια σελίδα που ταιριάζει με την προσφορά· μόνο https.',
+'kit.languages.h':'Οι γλώσσες στις οποίες δημοσιεύετε, κωδικοί χωρισμένοι με κόμμα (el, en, ro, fr, de). Κάθε καμπάνια διαλέγει μία από αυτές· το κείμενο γράφεται απευθείας σε αυτήν.',
+'kit.currency.h':'Το νόμισμα που εμφανίζεται στις τιμές σε κείμενο και εικόνες: EUR, USD, GBP… Ταιριάξτε το με το νόμισμα που πληρώνουν οι πελάτες σας.',
+'kit.aiLabelText.h':'Η πρόταση που εμφανίζεται σε εικόνες και λεζάντες όταν ένα δημιουργικό παράγεται με AI, όπου το απαιτεί ο νόμος ή το δίκτυο. Σύντομη και ουσιαστική· η προεπιλογή ταιριάζει στις περισσότερες μάρκες.',
+'dash.download':'Λήψη','dash.openCal':'Άνοιγμα στο ημερολόγιο','dash.viewPost':'Προβολή ανάρτησης',
 'dash.fav':'Αγαπημένο (αποθηκεύεται σε αυτό το πρόγραμμα περιήγησης)','dash.st.ready':'Δεν έχει δημοσιευτεί','dash.st.sched':'Προγραμματισμένη','dash.st.hold':'Αναμένει έγκριση',
 'dash.st.fail':'Η δημοσίευση απέτυχε','dash.st.pub':'Δημοσιευμένη','dash.st.partial':'Εν μέρει δημοσιευμένη','dash.live':'{n} από {total} δημοσιευμένες',
 'dash.posts.one':'{n} ανάρτηση','dash.posts.other':'{n} αναρτήσεις','dash.progress':'{title}: {n} από {total} δημοσιευμένες','dash.noScheduled':'Τίποτα προγραμματισμένο ακόμη. Δημοσιεύστε μια καμπάνια ή σχεδιάστε αναρτήσεις στο ημερολόγιο.',
@@ -2136,7 +2322,63 @@ fr:{
 'dash.langs':'Langues : {list}','dash.scheduled':'Programmées','dash.nextPosts':'Prochaines publications programmées','dash.noneScheduled':'Rien n’est encore programmé pour cette marque.',
 'dash.noBrand':'Aucune marque pour l’instant','dash.noBrandSub':'Ajoutez votre site et AdPilot crée votre kit de marque : couleurs, logo et ton.','dash.campaigns':'Campagnes','dash.schedPosts':'Publications programmées',
 'dash.showSched':'Afficher les publications programmées','dash.showRecent':'Afficher les campagnes récentes','dash.options':'{name} : options','dash.open':'Ouvrir et modifier',
-'dash.repub':'Publier à nouveau','dash.download':'Télécharger','dash.openCal':'Ouvrir dans le calendrier','dash.viewPost':'Voir la publication',
+'dash.repub':'Publier à nouveau','dash.delete':'Supprimer la campagne','dash.deleteConfirm':'Supprimer « {name} » de votre historique ? Les images restent disponibles pour les publications déjà programmées ; cette action est irréversible.','dash.deleted':'Campagne supprimée.','kit.description.ex.1.t':'Marque produit',
+'kit.description.ex.1.b':'[Marque] fabrique [produit] pour [audience]. Contrairement à [alternative], il [différence clé], donc les clients obtiennent [bénéfice]. Vendu en ligne et en [canal], livré dans [région].',
+'kit.description.ex.2.t':'Entreprise de services',
+'kit.description.ex.2.b':'[Marque] est un studio de [service] à [ville] pour [type de client]. Nous sommes connus pour [force] et [force]. La plupart des clients viennent par recommandation et restent des années.',
+'kit.description.ex.3.t':'Application',
+'kit.description.ex.3.b':'[Marque] est une application qui aide [audience] à [résultat] en quelques minutes. Gratuit pour commencer, [prix] par mois pour la version complète. Utilisée par [nombre] personnes dans [pays].',
+'kit.audience.ex.1.t':'Consommateurs',
+'kit.audience.ex.1.b':'Femmes de 28 à 45 ans en ville, qui jonglent entre travail et famille et veulent [résultat] sans y passer des heures ; pratiques, attachées à la qualité, lisent les avis avant d’acheter.',
+'kit.audience.ex.2.t':'Acheteurs professionnels',
+'kit.audience.ex.2.b':'Fondateurs et responsables marketing d’entreprises de 5 à 50 personnes qui ont besoin de [résultat] sans agence ; pressés, orientés résultats, méfiants envers les grandes promesses.',
+'kit.audience.ex.3.t':'Local',
+'kit.audience.ex.3.b':'Familles à moins de 20 km de [ville] qui cherchent un [service] fiable ; le prix compte, les avis et les photos comptent davantage.',
+'kit.tone.ex.1.t':'Chaleureux',
+'kit.tone.ex.1.b':'chaleureux, direct, spirituel, jamais racoleur',
+'kit.tone.ex.2.t':'Expert',
+'kit.tone.ex.2.b':'précis, calme, assuré, mots simples',
+'kit.tone.ex.3.t':'Audacieux',
+'kit.tone.ex.3.b':'audacieux, ludique, phrases courtes, jamais arrogant',
+'kit.valueProps.ex.1.t':'Boutique',
+'kit.valueProps.ex.1.b':'Livré en 48 heures\n30 nuits d’essai, retours gratuits\nFabriqué en [pays] en [matière]',
+'kit.valueProps.ex.2.t':'Services',
+'kit.valueProps.ex.2.b':'Prix fixe, sans surprise\nPremière consultation offerte\n4,9 étoiles sur [nombre] avis',
+'kit.valueProps.ex.3.t':'Application',
+'kit.valueProps.ex.3.b':'Installé en 5 minutes\nSans carte pour commencer\nRésiliable à tout moment',
+'kit.notes.ex.1.t':'Saisonnier',
+'kit.notes.ex.1.b':'Décembre : campagne cadeaux, emballage offert. Toujours mentionner les retours sous [nombre] jours. Ne jamais comparer avec des concurrents nommés.',
+'kit.notes.ex.2.t':'Mentions légales',
+'kit.notes.ex.2.b':'Chaque publicité pour [produit] doit porter « [mention obligatoire] ». Les prix incluent toujours la TVA. Aucune allégation médicale.',
+'kit.notes.ex.3.t':'Ce qui a marché',
+'kit.notes.ex.3.b':'Meilleure publicité de l’an dernier : l’histoire d’un client avec l’avant/après de sa journée. L’humour marche ; les jeux de mots non. Éviter le mot « solution ».',
+'hint.ex':'Exemples',
+'hint.exInsert':'Insérer l’exemple : {name}',
+'hint.exReplace':'Remplacer le contenu du champ par cet exemple ?',
+'hint.open':'Que mettre dans {name} ?',
+'hint.more':'En savoir plus dans l’Aide',
+'ctrl.objective.h':'Ce que la campagne doit obtenir. La notoriété rend la marque visible et mémorable ; le trafic envoie les gens vers une page ; les leads demandent une inscription ou une demande ; les ventes poussent une offre avec un prix et un bouton clairs. L’objectif façonne le texte, les images et l’appel à l’action.',
+'ctrl.platforms.h':'Où les publicités seront diffusées. Chaque réseau reçoit son format, sa durée et son ton : une publication dans le fil Meta n’est pas une légende TikTok. Choisissez uniquement les réseaux où vous publierez ; chacun ajoute des variantes et des crédits.',
+'ctrl.variants.h':'Combien de publicités différentes par réseau. Trois est le bon nombre : une sûre, une audacieuse, une centrée sur l’offre. Choisissez la meilleure dans Score, ou publiez-les toutes et laissez les chiffres décider.',
+'ctrl.language.h':'La langue des publicités. Le texte y est rédigé directement (pas traduit), avec les expressions, prix et dates de ce marché. Ajoutez d’autres langues dans le Kit de marque pour générer aussi dans celles-ci.',
+'kit.name.h':'Le nom tel que vos clients le connaissent, exactement comme il doit apparaître dans les titres et sur la carte finale des vidéos. Exemple : « Nordic Sleep », pas « Nordic Sleep SAS ».',
+'kit.tagline.h':'Une ligne qui dit ce que vous faites et pour qui. Elle clôt les vidéos et ancre les titres. Exemple : « Des matelas pensés pour ceux qui ont chaud la nuit. »',
+'kit.description.h':'Deux ou trois phrases sur l’entreprise : ce que vous vendez, ce qui vous distingue, qui achète. Chaque rédacteur et réalisateur lit ceci en premier ; écrivez-le comme vous l’expliqueriez à un nouveau collègue.',
+'kit.audience.h':'À qui parlent les publicités : âge, situation, besoin et les mots qu’ils emploient. Exemple : « Parents de jeunes enfants qui veulent des soirées calmes ; pratiques, pressés. » Plus c’est précis, plus le texte est juste.',
+'kit.tone.h':'Trois ou quatre adjectifs pour la voix, séparés par des virgules. Exemple : « chaleureux, direct, spirituel, jamais racoleur. » Ajoutez un « jamais » pour exclure un ton.',
+'kit.valueProps.h':'Une raison d’acheter par ligne, formulée comme une affirmation que vous pouvez prouver. Exemple : « Livré en 48 heures » ou « 30 nuits d’essai ». Le texte puise ici ; des lignes vagues donnent des publicités vagues.',
+'kit.products.h':'Un produit ou service par ligne, avec ce qui compte (prix, taille, pour qui). Les campagnes sur un produit précis utilisent sa ligne ici.',
+'kit.banned.h':'Mots et affirmations qui ne doivent jamais apparaître : noms de concurrents, superlatifs non prouvables (« le meilleur », « le moins cher »), promesses médicales. Chaque publicité est vérifiée contre cette liste avant de vous être montrée.',
+'kit.notes.h':'Tout ce qu’un rédacteur doit savoir d’autre : offres saisonnières, mentions légales obligatoires, ce qu’il faut éviter, campagnes passées qui ont marché. Texte libre, lu à chaque génération.',
+'kit.fontHead.h':'La police des titres sur les images et dans les vidéos. Utilisez le nom de votre site ou de votre charte, par exemple « Archivo » ou « Playfair Display » ; une Google Font se charge automatiquement, un nom inconnu retombe sur une sans-serif sobre.',
+'kit.fontBody.h':'La police des petits textes : sous-titres, lignes de corps et carte finale. En général une sans-serif qui reste lisible à la taille d’un téléphone.',
+'kit.logo.h':'Un PNG à fond transparent, d’au moins 600 px de large. Il est placé sur les images et la carte finale des vidéos ; une version sombre et une claire sont dérivées automatiquement.',
+'kit.defaultCta.h':'Le texte du bouton utilisé quand une campagne n’en définit pas : « Acheter », « Réserver un appel », « Obtenir le guide ». Deux à quatre mots, le verbe d’abord.',
+'kit.landing.h':'Où chaque publicité envoie les gens sauf indication contraire d’une campagne. Une page qui correspond à l’offre ; https uniquement.',
+'kit.languages.h':'Les langues dans lesquelles vous publiez, codes séparés par des virgules (fr, en, ro, el, de). Chaque campagne peut en choisir une ; le texte y est rédigé directement.',
+'kit.currency.h':'La devise affichée avec les prix dans le texte et sur les images : EUR, CHF, USD… Alignez-la sur la devise que paient vos clients.',
+'kit.aiLabelText.h':'La phrase affichée sur les images et dans les légendes quand une création est générée par IA, là où la loi ou le réseau l’exige. Courte et factuelle ; la valeur par défaut convient à la plupart des marques.',
+'dash.download':'Télécharger','dash.openCal':'Ouvrir dans le calendrier','dash.viewPost':'Voir la publication',
 'dash.fav':'Favori (enregistré dans ce navigateur)','dash.st.ready':'Pas encore publiée','dash.st.sched':'Programmée','dash.st.hold':'En attente de validation',
 'dash.st.fail':'Échec de publication','dash.st.pub':'Publiée','dash.st.partial':'En partie en ligne','dash.live':'{n} sur {total} en ligne',
 'dash.posts.one':'{n} publication','dash.posts.other':'{n} publications','dash.progress':'{title} : {n} sur {total} publiées','dash.noScheduled':'Rien de programmé pour l’instant. Publiez une campagne ou planifiez des publications dans le calendrier.',
@@ -2355,7 +2597,63 @@ de:{
 'dash.langs':'Sprachen: {list}','dash.scheduled':'Geplant','dash.nextPosts':'Nächste geplante Beiträge','dash.noneScheduled':'Für diese Marke ist noch nichts geplant.',
 'dash.noBrand':'Noch keine Marke','dash.noBrandSub':'Fügen Sie Ihre Website hinzu und AdPilot erstellt Ihr Markenkit: Farben, Logo und Tonalität.','dash.campaigns':'Kampagnen','dash.schedPosts':'Geplante Beiträge',
 'dash.showSched':'Geplante Beiträge anzeigen','dash.showRecent':'Aktuelle Kampagnen anzeigen','dash.options':'{name}: Optionen','dash.open':'Öffnen und bearbeiten',
-'dash.repub':'Erneut veröffentlichen','dash.download':'Herunterladen','dash.openCal':'Im Kalender öffnen','dash.viewPost':'Beitrag ansehen',
+'dash.repub':'Erneut veröffentlichen','dash.delete':'Kampagne löschen','dash.deleteConfirm':'„{name}“ aus Ihrem Verlauf löschen? Die Bilder bleiben für bereits geplante Beiträge verfügbar; das lässt sich nicht rückgängig machen.','dash.deleted':'Kampagne gelöscht.','kit.description.ex.1.t':'Produktmarke',
+'kit.description.ex.1.b':'[Marke] stellt [Produkt] für [Zielgruppe] her. Anders als [Alternative] [zentraler Unterschied], sodass Kunden [Nutzen] bekommen. Verkauf online und über [Kanal], Versand in [Region].',
+'kit.description.ex.2.t':'Dienstleister',
+'kit.description.ex.2.b':'[Marke] ist ein [Leistung]-Studio in [Stadt] für [Kundentyp]. Bekannt sind wir für [Stärke] und [Stärke]. Die meisten Kunden kommen auf Empfehlung und bleiben jahrelang.',
+'kit.description.ex.3.t':'App',
+'kit.description.ex.3.b':'[Marke] ist eine App, die [Zielgruppe] in Minuten zu [Ergebnis] verhilft. Kostenloser Einstieg, [Preis] im Monat für die Vollversion. Genutzt von [Zahl] Menschen in [Länder].',
+'kit.audience.ex.1.t':'Verbraucher',
+'kit.audience.ex.1.b':'Frauen zwischen 28 und 45 in Städten, die Beruf und Familie jonglieren und [Ergebnis] wollen, ohne Stunden zu investieren; praktisch, qualitätsbewusst, lesen Bewertungen vor dem Kauf.',
+'kit.audience.ex.2.t':'Geschäftskunden',
+'kit.audience.ex.2.b':'Gründer und Marketingverantwortliche in Unternehmen mit 5 bis 50 Leuten, die [Ergebnis] brauchen, aber keine Agentur haben; wenig Zeit, ergebnisorientiert, skeptisch gegenüber großen Versprechen.',
+'kit.audience.ex.3.t':'Lokal',
+'kit.audience.ex.3.b':'Familien im Umkreis von 20 km um [Stadt], die einen verlässlichen [Leistung] suchen; der Preis zählt, Bewertungen und Fotos zählen mehr.',
+'kit.tone.ex.1.t':'Warm',
+'kit.tone.ex.1.b':'warm, direkt, witzig, nie marktschreierisch',
+'kit.tone.ex.2.t':'Experte',
+'kit.tone.ex.2.b':'präzise, ruhig, souverän, einfache Wörter',
+'kit.tone.ex.3.t':'Mutig',
+'kit.tone.ex.3.b':'mutig, verspielt, kurze Sätze, nie arrogant',
+'kit.valueProps.ex.1.t':'Shop',
+'kit.valueProps.ex.1.b':'In 48 Stunden geliefert\n30 Nächte Probeschlafen, kostenlose Rückgabe\nHergestellt in [Land] aus [Material]',
+'kit.valueProps.ex.2.t':'Dienstleistung',
+'kit.valueProps.ex.2.b':'Festpreis, keine Überraschungen\nErstberatung kostenlos\n4,9 Sterne aus [Zahl] Bewertungen',
+'kit.valueProps.ex.3.t':'App',
+'kit.valueProps.ex.3.b':'In 5 Minuten eingerichtet\nKeine Karte zum Start nötig\nJederzeit kündbar',
+'kit.notes.ex.1.t':'Saisonal',
+'kit.notes.ex.1.b':'Dezember: Geschenkkampagne, kostenlose Geschenkverpackung. Immer die [Zahl]-tägige Rückgabe erwähnen. Nie mit namentlich genannten Wettbewerbern vergleichen.',
+'kit.notes.ex.2.t':'Pflichtangaben',
+'kit.notes.ex.2.b':'Jede Anzeige für [Produkt] muss „[Pflichtzeile]“ tragen. Preise immer inklusive MwSt. Keine medizinischen Aussagen.',
+'kit.notes.ex.3.t':'Was funktioniert hat',
+'kit.notes.ex.3.b':'Beste Anzeige des letzten Jahres: eine Kundengeschichte mit Vorher/Nachher ihres Tages. Humor funktioniert; Wortspiele nicht. Das Wort „Lösung“ vermeiden.',
+'hint.ex':'Beispiele',
+'hint.exInsert':'Beispiel einfügen: {name}',
+'hint.exReplace':'Den Inhalt des Feldes durch dieses Beispiel ersetzen?',
+'hint.open':'Was gehört in {name}?',
+'hint.more':'Mehr dazu in der Hilfe',
+'ctrl.objective.h':'Was die Kampagne erreichen soll. Bekanntheit macht die Marke sichtbar und merkbar; Traffic schickt Menschen auf eine Seite; Leads bitten um eine Anmeldung oder Anfrage; Verkauf treibt ein Angebot mit klarem Preis und Button. Das Ziel prägt Text, Bilder und Handlungsaufforderung.',
+'ctrl.platforms.h':'Wo die Anzeigen laufen. Jedes Netzwerk bekommt sein eigenes Format, seine Länge und seinen Ton: ein Meta-Feed-Post ist keine TikTok-Bildunterschrift. Wählen Sie nur Netzwerke, auf denen Sie veröffentlichen; jedes bringt Varianten und Credits.',
+'ctrl.variants.h':'Wie viele unterschiedliche Anzeigen pro Netzwerk. Drei ist das richtige Maß: eine sichere, eine mutige, eine angebotsgetriebene. Wählen Sie die beste im Score, oder veröffentlichen Sie alle und lassen die Zahlen entscheiden.',
+'ctrl.language.h':'Die Sprache der Anzeigen. Der Text wird direkt darin geschrieben (nicht übersetzt), mit Redewendungen, Preisen und Daten dieses Markts. Weitere Sprachen tragen Sie im Marken-Kit ein, um auch darin zu generieren.',
+'kit.name.h':'Der Name, wie Kunden ihn kennen, genau so, wie er in Headlines und auf der Schlusskarte der Videos stehen soll. Beispiel: „Nordic Sleep“, nicht „Nordic Sleep GmbH“.',
+'kit.tagline.h':'Eine Zeile, die sagt, was Sie tun und für wen. Sie schließt Videos ab und verankert Headlines. Beispiel: „Matratzen für alle, denen nachts zu warm ist.“',
+'kit.description.h':'Zwei oder drei Sätze über das Unternehmen: was Sie verkaufen, was Sie unterscheidet, wer kauft. Jeder Texter und Regisseur liest das zuerst; schreiben Sie es, wie Sie es einer neuen Kollegin erklären würden.',
+'kit.audience.h':'Mit wem die Anzeigen sprechen: Alter, Situation, Bedürfnis und die Wörter, die diese Menschen benutzen. Beispiel: „Eltern von Kleinkindern, die ruhige Abende wollen; praktisch, wenig Zeit.“ Je konkreter, desto schärfer der Text.',
+'kit.tone.h':'Drei oder vier Adjektive für die Stimme, durch Kommas getrennt. Beispiel: „warm, direkt, witzig, nie marktschreierisch.“ Ein „nie“ schließt einen Ton aus.',
+'kit.valueProps.h':'Ein Kaufgrund pro Zeile, als Aussage, die Sie belegen können. Beispiel: „In 48 Stunden geliefert“ oder „30 Nächte Probeschlafen“. Der Text bedient sich hier; vage Zeilen ergeben vage Anzeigen.',
+'kit.products.h':'Ein Produkt oder eine Leistung pro Zeile, mit dem, was daran zählt (Preis, Größe, für wen). Kampagnen zu einem bestimmten Produkt nutzen dessen Zeile hier.',
+'kit.banned.h':'Wörter und Aussagen, die nie vorkommen dürfen: Namen von Wettbewerbern, unbelegbare Superlative („beste“, „günstigste“), medizinische Versprechen. Jede Anzeige wird vor der Anzeige an Sie gegen diese Liste geprüft.',
+'kit.notes.h':'Alles, was ein Texter sonst wissen sollte: saisonale Angebote, Pflichtangaben, was zu vermeiden ist, frühere Kampagnen, die funktioniert haben. Freitext, bei jeder Generierung gelesen.',
+'kit.fontHead.h':'Die Schrift für Headlines auf Bildern und in Videos. Verwenden Sie den Namen von Ihrer Website oder aus dem Markenhandbuch, etwa „Archivo“ oder „Playfair Display“; eine Google Font wird automatisch geladen, ein unbekannter Name fällt auf eine klare Sans-Serif zurück.',
+'kit.fontBody.h':'Die Schrift für kleineren Text: Untertitel, Fließtext und Schlusskarte. Meist eine Sans-Serif, die in Handygröße lesbar bleibt.',
+'kit.logo.h':'Ein PNG mit transparentem Hintergrund, mindestens 600 px breit. Es wird auf Bildern und der Schlusskarte des Videos platziert; eine dunkle und eine helle Variante werden automatisch abgeleitet.',
+'kit.defaultCta.h':'Der Button-Text, wenn eine Kampagne keinen festlegt: „Jetzt kaufen“, „Gespräch buchen“, „Leitfaden holen“. Zwei bis vier Wörter, das Verb zuerst.',
+'kit.landing.h':'Wohin jede Anzeige führt, wenn eine Kampagne nichts anderes sagt. Eine Seite, die zum Angebot passt; nur https.',
+'kit.languages.h':'Die Sprachen, in denen Sie veröffentlichen, als Codes mit Kommas (de, en, ro, el, fr). Jede Kampagne kann eine davon wählen; der Text wird direkt darin geschrieben.',
+'kit.currency.h':'Die Währung bei Preisen in Text und auf Bildern: EUR, CHF, USD … Passend zur Währung, in der Ihre Kunden zahlen.',
+'kit.aiLabelText.h':'Der Satz, der auf Bildern und in Bildunterschriften erscheint, wenn ein Motiv KI-generiert ist, wo Gesetz oder Netzwerk es verlangen. Kurz und sachlich; der Standard passt für die meisten Marken.',
+'dash.download':'Herunterladen','dash.openCal':'Im Kalender öffnen','dash.viewPost':'Beitrag ansehen',
 'dash.fav':'Favorit (in diesem Browser gespeichert)','dash.st.ready':'Noch nicht veröffentlicht','dash.st.sched':'Geplant','dash.st.hold':'Wartet auf Freigabe',
 'dash.st.fail':'Veröffentlichung fehlgeschlagen','dash.st.pub':'Veröffentlicht','dash.st.partial':'Teilweise live','dash.live':'{n} von {total} live',
 'dash.posts.one':'{n} Beitrag','dash.posts.other':'{n} Beiträge','dash.progress':'{title}: {n} von {total} veröffentlicht','dash.noScheduled':'Noch nichts geplant. Veröffentlichen Sie eine Kampagne oder planen Sie Beiträge im Kalender.',
@@ -2594,6 +2892,7 @@ function applyI18n(root){
   r.querySelectorAll('[data-i18n-aria]').forEach(el=>{ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
   r.querySelectorAll('[data-i18n-title]').forEach(el=>{ el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });
   r.querySelectorAll('a[data-legal]').forEach(el=>{ el.setAttribute('href', legalHref(el.getAttribute('data-legal'))); });
+  r.querySelectorAll('.hq[data-hint]').forEach(el=>{ const k=String(el.dataset.hint||'').replace(/\.h$/,''); el.setAttribute('aria-label', t('hint.open',{name:t(k)})); });
   if(!root){ document.documentElement.setAttribute('lang', LOCALE); syncRail(); }
 }
 // The public legal pages in the studio language (the site's ?lang= scheme, public_site.py).
@@ -2831,6 +3130,68 @@ function bootTake(k){
   return v;
 }
 
+// ---- field hints: a "?" beside a label opens a short explanation of the field -----
+// Any label key K with a string K+'.h' gets a button; extensions use AdPilot.hint(key,label).
+const HINT_HELP={ctrl:'ads',kit:'brandkit',vx:'video',px:'product',rx:'remix',ct:'cartoon',cp:'calendar',tm:'campaignos',tw:'twin',intel:'intel','ip.m':'memory','ip.r':'radar','ip.x':'markets','ip.k':'compliance'};
+function hintText(key){ const s=(I18N[LOCALE]&&I18N[LOCALE][key])||I18N.en[key]; return typeof s==='string'?s:''; }
+function hintBtn(key,label){
+  if(!hintText(key)) return null;
+  const b=document.createElement('button'); b.type='button'; b.className='hq'; b.dataset.act='hint'; b.dataset.hint=key;
+  b.setAttribute('aria-expanded','false'); b.setAttribute('aria-label',t('hint.open',{name:label||''})); b.textContent='?'; return b;
+}
+function hintHTML(key,label){ if(!hintText(key)) return ''; return `<button type="button" class="hq" data-act="hint" data-hint="${esc(key)}" aria-expanded="false" aria-label="${esc(t('hint.open',{name:label||''}))}">?</button>`; }
+let HINT_OPEN=null;
+function hintPop(){ let p=$('hintPop'); if(!p){ p=document.createElement('div'); p.id='hintPop'; p.className='hq-pop'; p.setAttribute('role','tooltip'); p.hidden=true; document.body.appendChild(p); } return p; }
+function closeHint(){ const p=$('hintPop'); if(p) p.hidden=true; if(HINT_OPEN){ HINT_OPEN.setAttribute('aria-expanded','false'); HINT_OPEN=null; } }
+function placeHint(btn,p){
+  const r=btn.getBoundingClientRect(); p.style.left='0px'; p.style.top='0px';
+  const w=p.offsetWidth, h=p.offsetHeight;
+  const x=Math.max(12,Math.min(r.left,window.innerWidth-w-12));
+  let y=r.bottom+8; if(y+h>window.innerHeight-12&&r.top-h-8>12) y=r.top-h-8;
+  p.style.left=x+'px'; p.style.top=Math.max(12,y)+'px';
+}
+function hintArticle(key){ const parts=key.split('.'); return HINT_HELP[parts[0]+'.'+parts[1]]||HINT_HELP[parts[0]]||''; }
+ACT.hint=(btn,ev)=>{
+  if(ev&&ev.stopPropagation) ev.stopPropagation();
+  if(HINT_OPEN===btn){ closeHint(); return; }
+  closeHint();
+  const key=String(btn.dataset.hint||''), txt=hintText(key); if(!txt) return;
+  const p=hintPop(); p.textContent='';
+  const d=document.createElement('p'); d.className='hq-txt'; d.textContent=txt; p.appendChild(d);
+  const art=hintArticle(key);
+  if(art&&_EXT.views.help){ const m=document.createElement('button'); m.type='button'; m.className='hq-more'; m.dataset.act='hintMore'; m.dataset.art=art; m.textContent=t('hint.more'); p.appendChild(m); }
+  p.hidden=false; placeHint(btn,p); HINT_OPEN=btn; btn.setAttribute('aria-expanded','true');
+};
+// "Read more": the Help extension opens #help/<article> itself (it switches the view when needed)
+ACT.hintMore=el=>{ const art=String(el.dataset.art||'').replace(/[^a-z0-9_-]/g,''); closeHint(); if(art){ try{ location.hash='#help/'+art; }catch(_){} } };
+document.addEventListener('pointerdown',ev=>{ if(!HINT_OPEN) return; const p=$('hintPop'); if((p&&p.contains(ev.target))||HINT_OPEN.contains(ev.target)) return; closeHint(); });
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&HINT_OPEN) closeHint(); });
+window.addEventListener('resize',()=>{ if(HINT_OPEN){ const p=$('hintPop'); if(p&&!p.hidden) placeHint(HINT_OPEN,p); } });
+// static labels (class k with a data-i18n key) get their button once, at boot
+function mountHints(root){
+  (root||document).querySelectorAll('.k[data-i18n]').forEach(el=>{
+    const k=el.getAttribute('data-i18n'); if(!k||el.closest('.kh')||!hintText(k+'.h')) return;
+    const wrap=document.createElement('span'); wrap.className='kh'; el.parentNode.insertBefore(wrap,el); wrap.appendChild(el);
+    const b=hintBtn(k+'.h',t(k)); if(b) wrap.appendChild(b);
+  });
+}
+
+// ---- example templates: chips under a free-text field; strings <key>.ex.<n>.t / .b ---------
+function exItems(key){ const out=[]; for(let i=1;i<=6;i++){ const b=hintText(key+'.ex.'+i+'.b'); if(!b) break; out.push({t:hintText(key+'.ex.'+i+'.t')||String(i),b:b}); } return out; }
+function exRow(key,input){
+  const items=exItems(key); if(!items.length||!input) return null;
+  const row=document.createElement('div'); row.className='exr';
+  const l=document.createElement('span'); l.className='exl'; l.textContent=t('hint.ex'); row.appendChild(l);
+  items.forEach(it=>{ const b=document.createElement('button'); b.type='button'; b.className='exc'; b.textContent=it.t; b.setAttribute('aria-label',t('hint.exInsert',{name:it.t}));
+    b.addEventListener('click',async ev=>{ ev.preventDefault(); if(input.disabled||input.readOnly) return;
+      if(String(input.value||'').trim()&&!(await confirmDlg(t('hint.exReplace'),t('hint.ex'),false))) return;
+      input.value=it.b; input.dispatchEvent(new Event('input',{bubbles:true})); input.dispatchEvent(new Event('change',{bubbles:true})); input.focus(); });
+    row.appendChild(b); });
+  return row;
+}
+// innerHTML builders leave <div data-ex="key" data-exfor="inputId"></div>; this fills them
+function mountExamples(root){ (root||document).querySelectorAll('[data-ex]').forEach(ph=>{ const inp=$(ph.dataset.exfor||''); const row=inp?exRow(ph.dataset.ex,inp):null; if(row) ph.replaceWith(row); else ph.remove(); }); }
+
 // ---- extension API (window.AdPilot) -----------------------------------------
 // Stable surface for studio extensions served from /app/extensions.js (files in
 // adpilot/api/static/ext/*.js, loaded in name order after this script). Documented in
@@ -2891,6 +3252,12 @@ window.AdPilot=Object.freeze({
   // the versioned URL of a stylesheet or Help picture under /static (append to <link href>, <img src>)
   cssHref:cssHref, assetHref:cssHref,
   // an api() error's message in the current language (rebuilt from its code when it has one)
+  // a yes/no dialog (Promise<boolean>); danger=false styles the OK button as a plain action
+  confirm:(msg,okLabel,danger)=>confirmDlg(String(msg==null?'':msg),okLabel,danger),
+  // a "?" button (or null) that explains the field: hint(labelKey+'.h', labelText); strings via i18n.add
+  hint:(key,label)=>hintBtn(String(key==null?'':key),String(label==null?'':label)),
+  // a row of example chips (or null) for a text field: examples(labelKey, input); strings <key>.ex.<n>.t/.b
+  examples:(key,input)=>exRow(String(key==null?'':key),input),
   errMsg:e=>errMsg(e)||'', toast:(m,bad)=>toast((typeof m==='function'||(m&&typeof m==='object'))?m:String(m==null?'':m),!!bad,true), safeUrl:safeUrl,
   // true while a generation (or a single-card retry) is still running: "all variants" waits
   generating:()=>genBusy(),
@@ -3978,6 +4345,7 @@ const DASH_TONES=['teal','clay','slate'], DASH_PTONES=['green','violet','teal'];
 const DASH_NETS={facebook:['Facebook','f'],instagram:['Instagram','ig'],linkedin:['LinkedIn','in'],tiktok:['TikTok','tt'],x:['X','X'],
   pinterest:['Pinterest','P'],youtube:['YouTube','yt'],threads:['Threads','@'],reddit:['Reddit','r'],snapchat:['Snapchat','sc'],google_business:['Google Business Profile','G']};
 const DASH_IC={
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   spark:'<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
   image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/>',
@@ -4256,6 +4624,7 @@ function dashTileMenuItems(m){
     it.push({act:'dashOpenC',icon:'edit',label:t('dash.open')});
     if(window.AdPilotPublish) it.push({act:'dashRepub',icon:'send',label:t('dash.repub'),cls:'editor-up'});
     it.push({act:'dashDl',icon:'dl',label:t('dash.download')});
+    it.push({act:'dashDelC',icon:'trash',label:t('dash.delete'),cls:'danger'});
   } else {
     if(_EXT.views.calendar) it.push({act:'dashOpenDay',icon:'cal',label:t('dash.openCal')});
     if(m.link) it.push({href:m.link,icon:'link',label:t('dash.viewPost')});
@@ -4592,6 +4961,17 @@ ACT.dashPublish=async()=>{
   if(!current) return;
   const r=(DASH.hist||[]).find(x=>x.brand===current.slug); if(!r) return;
   await openCampaign(r.brand,r.created_at||''); setTimeout(dashFocusPublish,60);
+};
+ACT.dashDelC=async el=>{
+  const m=DASH.tiles[+el.dataset.i]; if(!m||m.kind!=='camp'||!m.at) return;
+  dashClosePop(false);
+  const ok=await confirmDlg(t('dash.deleteConfirm',{name:m.title}),t('dash.delete')); if(!ok) return;
+  try{
+    await api('/history?brand='+encodeURIComponent(m.brand)+'&at='+encodeURIComponent(m.at),'DELETE');
+    toast(t('dash.deleted'));
+    DASH.hist=(DASH.hist||[]).filter(r=>!(r.brand===m.brand&&(r.created_at||'')===m.at));
+    DASH.hasCamp=(DASH.hist||[]).length>0; dashRenderCamp();
+  }catch(e){ /* toasted by api() */ }
 };
 ACT.dashStar=el=>{ const m=DASH.tiles[+el.dataset.i]; if(!m) return; dashToggleSet('stars',m.key); dashRenderCamp(); const b=document.querySelector('#dashTiles [data-act="dashStar"][data-i="'+el.dataset.i+'"]'); if(b) b.focus(); };
 ACT.dashCalNav=el=>{
@@ -5380,8 +5760,9 @@ function renderKit(){
   const other=notes.replace(BANNED_RE,'').trim();
   const logo=galleryId(b.logo_url)?b.logo_url:safeUrl(b.logo_url,'img');
   const fonts=b.fonts||[];
-  const ln=(id,label,val,ph)=>`<label class="k" for="${id}">${esc(t(label))}</label><input class="inp" id="${id}" value="${esc(val||'')}"${ph?` placeholder="${esc(t(ph))}"`:''}>`;
-  const ta=(id,label,val,hint)=>`<label class="k" for="${id}">${esc(t(label))}</label><textarea class="inp" id="${id}"${hint?` aria-describedby="${id}_h"`:''}>${esc(val||'')}</textarea>${hint?`<div class="sub" id="${id}_h" style="margin-top:4px">${esc(t(hint))}</div>`:''}`;
+  const kl=(id,label)=>`<div class="kh"><label class="k" for="${id}">${esc(t(label))}</label>${hintHTML(label+'.h',t(label))}</div>`;
+  const ln=(id,label,val,ph)=>`${kl(id,label)}<input class="inp" id="${id}" value="${esc(val||'')}"${ph?` placeholder="${esc(t(ph))}"`:''}><div data-ex="${esc(label)}" data-exfor="${id}"></div>`;
+  const ta=(id,label,val,hint)=>`${kl(id,label)}<textarea class="inp" id="${id}"${hint?` aria-describedby="${id}_h"`:''}>${esc(val||'')}</textarea><div data-ex="${esc(label)}" data-exfor="${id}"></div>${hint?`<div class="sub" id="${id}_h" style="margin-top:4px">${esc(t(hint))}</div>`:''}`;
   host.innerHTML=`<div class="kit-grid">
    <div>
     <div class="panel kit-sec"><h2>${esc(t('kit.identity'))}</h2>
@@ -5395,7 +5776,7 @@ function renderKit(){
       ${ln('k_tone','kit.tone',(b.tone||[]).join(', '),'kit.tonePh')}
       ${ta('k_vp','kit.valueProps',(b.value_props||[]).join('\n'),'kit.oneLine')}
       ${ta('k_prod','kit.products',(b.products||[]).join('\n'),'kit.oneLine')}
-      <label class="k" for="k_ban">${esc(t('kit.banned'))}</label>
+      ${kl('k_ban','kit.banned')}
       <div class="row"><input class="inp" id="k_ban" data-enter="kitAddBan" placeholder="${esc(t('kit.bannedPh'))}" style="flex:1 1 180px"><button type="button" class="btn ghost sm" data-act="kitAddBan">${esc(t('kit.add'))}</button></div>
       <div class="tagsbox" id="k_bans"></div>
       ${ta('k_notes','kit.notes',other,'kit.notesHint')}
@@ -5405,7 +5786,7 @@ function renderKit(){
     <div class="panel kit-sec"><h2>${esc(t('kit.look'))}</h2>
       ${KIT_ROLES.map(r=>`<div class="swrow"><span class="rl" id="kr_${r}">${esc(t('kit.role.'+r))}</span><input type="color" id="kc_${r}" value="${esc((byRole[r]||'#ffffff').slice(0,7))}" data-input="kitColor" data-r="${r}" aria-labelledby="kr_${r}"><label class="sr-only" for="kh_${r}">${esc(t('kit.role.'+r))} hex</label><input class="inp" id="kh_${r}" value="${esc(byRole[r]||'')}" placeholder="#RRGGBB" data-input="kitHex" data-r="${r}" maxlength="9"></div>`).join('')}
       <div class="grid2"><div>${ln('k_f1','kit.fontHead',fonts[0]||'')}</div><div>${ln('k_f2','kit.fontBody',fonts[1]||'')}</div></div>
-      <div class="k">${esc(t('kit.logo'))}</div>
+      <div class="kh"><div class="k">${esc(t('kit.logo'))}</div>${hintHTML('kit.logo.h',t('kit.logo'))}</div>
       <div class="row"><div class="logoprev" id="k_logoPrev">${logo?`<img src="${esc(logo)}" alt="${esc(t('kit.logoAlt',{brand:b.name}))}">`:esc(t('kit.noLogo'))}</div>
         <div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="btn ghost sm editor-up" data-act="kitLogo">${esc(t('kit.uploadLogo'))}</button>${b.logo_url?`<button type="button" class="btn ghost sm editor-up" data-act="kitLogoRemove">${esc(t('kit.removeLogo'))}</button>`:''}</div></div>
       ${b.logo_url&&!galleryId(b.logo_url)?`<div class="sub" style="margin-top:6px">${esc(t('kit.logoExternal'))}</div>`:''}
@@ -5428,7 +5809,7 @@ function renderKit(){
     <button type="button" class="btn danger editor-up" data-act="kitDelete">${esc(t('kit.delete'))}</button>
     <div class="row"><button type="button" class="btn ghost" data-act="kitReset">${esc(t('kit.reset'))}</button><button type="button" class="btn pri editor-up" id="kitSaveBtn" data-act="kitSave">${esc(t('kit.save'))}</button></div>
   </div>`;
-  renderBans();
+  mountExamples(host); renderBans();
   $('k_logoFile').addEventListener('change',kitLogoFile);
   if(document.body.dataset.role==='viewer') host.querySelectorAll('input,textarea').forEach(i=>{ i.setAttribute('readonly',''); if(i.type==='checkbox') i.disabled=true; });
 }
@@ -5596,7 +5977,7 @@ function renderBusiness(biz){
 // ---- auth ----------------------------------------------------------------------------------
 function initI18n(){
   ['uiLang','uiLang2'].forEach(id=>{ const sel=$(id); if(sel) sel.innerHTML=UI_LANGS.map(([c,n])=>`<option value="${c}">${esc(n)}</option>`).join(''); });
-  LOCALE=detectLocale(); applyI18n(); ['uiLang','uiLang2'].forEach(id=>{ const s=$(id); if(s) s.value=LOCALE; });
+  LOCALE=detectLocale(); applyI18n(); mountHints(document); ['uiLang','uiLang2'].forEach(id=>{ const s=$(id); if(s) s.value=LOCALE; });
   renderObjectives(); renderPlats();
 }
 CHG.setLocale=(el)=>setLocale(el.value);

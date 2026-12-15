@@ -6,7 +6,20 @@
 
   var STR = {
     en: {
-      'px.nav': 'Product studio', 'px.title': 'Product photo studio',
+      'px.photo.h': 'One photo of the product on a plain background, in focus, the whole product visible. PNG, JPEG or WebP up to 10 MB. The pixels of the product are kept; only the scene around it changes.',
+      'px.brand.h': 'Attach a brand so the scenes use its colours and the pictures land in its gallery and campaigns.',
+      'px.scenes.h': 'The settings to place the product in: packshot (white studio), lifestyle (a real place), hero (dramatic light), seasonal. Each scene is one picture.',
+      'px.custom.h': 'Describe your own scene in one line: where the product sits, the light, the mood. Example: “on a marble counter next to fresh basil, soft morning light.”',
+      'px.mode.h': 'Original pixels keeps the product exactly as photographed and composes the scene around it (recommended for packaging and labels). AI edit lets the model re-light the product; every result is checked for drift and rejected if the product changed.',
+      'px.quality.h': 'Draft for a quick look, standard for social posts, premium for a hero picture or print. Credits per picture rise with the tier.',
+      'px.aspect.h': 'The frame of the pictures: 1:1 for feeds, 4:5 for Instagram, 9:16 for stories, 16:9 for a website banner.',
+      'px.custom.ex.1.t': 'Kitchen counter',
+      'px.custom.ex.1.b': 'on a marble counter next to fresh basil and a wooden board, soft morning light from the left',
+      'px.custom.ex.2.t': 'Outdoor',
+      'px.custom.ex.2.b': 'on a mossy rock by a mountain stream, overcast light, shallow depth of field',
+      'px.custom.ex.3.t': 'Studio colour',
+      'px.custom.ex.3.b': 'on a seamless backdrop in the brand colour, soft top light, a faint shadow, nothing else',
+'px.nav': 'Product studio', 'px.title': 'Product photo studio',
       'px.sub': 'Upload one product photo and get packshots and lifestyle scenes that keep the real product. Each picture is metered like one AI image.',
       'px.photo': 'Product photo', 'px.pick': 'Choose a photo (PNG, JPEG or WebP, up to 10 MB)', 'px.replace': 'Choose another photo',
       'px.brand': 'Brand (optional)', 'px.noBrand': 'No brand', 'px.scenes': 'Scenes', 'px.custom': 'Your own scene (optional)',
@@ -26,7 +39,20 @@
       'px.costEdit': 'In AI edit, an edit rejected for changing the product is charged as one picture plus the generated scene that replaces it.'
     },
     ro: {
-      'px.nav': 'Studio produs', 'px.title': 'Studio foto de produs',
+      'px.photo.h': 'O fotografie a produsului pe fundal simplu, clară, cu tot produsul vizibil. PNG, JPEG sau WebP până la 10 MB. Pixelii produsului se păstrează; se schimbă doar scena din jur.',
+      'px.brand.h': 'Atașează un brand ca scenele să folosească culorile lui și imaginile să ajungă în galeria și campaniile lui.',
+      'px.scenes.h': 'Decorurile în care e pus produsul: packshot (studio alb), lifestyle (un loc real), hero (lumină dramatică), sezonier. Fiecare decor e o imagine.',
+      'px.custom.h': 'Descrie propriul decor într-o linie: unde stă produsul, lumina, atmosfera. Exemplu: „pe un blat de marmură lângă busuioc proaspăt, lumină blândă de dimineață.”',
+      'px.mode.h': 'Pixeli originali păstrează produsul exact ca în fotografie și compune scena în jurul lui (recomandat pentru ambalaje și etichete). Editare AI lasă modelul să re-lumineze produsul; fiecare rezultat e verificat pentru abateri și respins dacă produsul s-a schimbat.',
+      'px.quality.h': 'Schiță pentru o privire rapidă, standard pentru postări sociale, premium pentru o imagine hero sau print. Creditele pe imagine cresc cu nivelul.',
+      'px.aspect.h': 'Cadrul imaginilor: 1:1 pentru feed, 4:5 pentru Instagram, 9:16 pentru story, 16:9 pentru un banner de site.',
+      'px.custom.ex.1.t': 'Blat de bucătărie',
+      'px.custom.ex.1.b': 'pe un blat de marmură lângă busuioc proaspăt și un tocător de lemn, lumină blândă de dimineață din stânga',
+      'px.custom.ex.2.t': 'În aer liber',
+      'px.custom.ex.2.b': 'pe o piatră cu mușchi lângă un pârâu de munte, lumină de cer înnorat, profunzime mică',
+      'px.custom.ex.3.t': 'Culoare de studio',
+      'px.custom.ex.3.b': 'pe un fundal continuu în culoarea brandului, lumină blândă de sus, o umbră discretă, nimic altceva',
+'px.nav': 'Studio produs', 'px.title': 'Studio foto de produs',
       'px.sub': 'Încarcă o fotografie de produs și primești packshot-uri și scene lifestyle care păstrează produsul real. Fiecare imagine este contorizată ca o imagine AI.',
       'px.photo': 'Fotografia produsului', 'px.pick': 'Alege o fotografie (PNG, JPEG sau WebP, până la 10 MB)', 'px.replace': 'Alege altă fotografie',
       'px.brand': 'Brand (opțional)', 'px.noBrand': 'Fără brand', 'px.scenes': 'Scene', 'px.custom': 'Scena ta (opțional)',
@@ -46,7 +72,20 @@
       'px.costEdit': 'La editarea AI, o editare respinsă pentru că a schimbat produsul se taxează ca o imagine plus scena generată care o înlocuiește.'
     },
     el: {
-      'px.nav': 'Στούντιο προϊόντος', 'px.title': 'Στούντιο φωτογραφίας προϊόντος',
+      'px.photo.h': 'Μία φωτογραφία του προϊόντος σε απλό φόντο, εστιασμένη, με όλο το προϊόν ορατό. PNG, JPEG ή WebP έως 10 MB. Τα pixel του προϊόντος διατηρούνται· αλλάζει μόνο η σκηνή γύρω του.',
+      'px.brand.h': 'Συνδέστε μια μάρκα ώστε οι σκηνές να χρησιμοποιούν τα χρώματά της και οι εικόνες να μπαίνουν στη συλλογή και στις καμπάνιες της.',
+      'px.scenes.h': 'Τα σκηνικά για το προϊόν: packshot (λευκό στούντιο), lifestyle (πραγματικός χώρος), hero (δραματικό φως), εποχικό. Κάθε σκηνικό είναι μία εικόνα.',
+      'px.custom.h': 'Περιγράψτε δικό σας σκηνικό σε μία γραμμή: πού στέκει το προϊόν, το φως, η διάθεση. Παράδειγμα: «σε μαρμάρινο πάγκο δίπλα σε φρέσκο βασιλικό, απαλό πρωινό φως.»',
+      'px.mode.h': 'Τα αρχικά pixel κρατούν το προϊόν ακριβώς όπως φωτογραφήθηκε και συνθέτουν τη σκηνή γύρω του (συνιστάται για συσκευασίες και ετικέτες). Η επεξεργασία AI αφήνει το μοντέλο να ξαναφωτίσει το προϊόν· κάθε αποτέλεσμα ελέγχεται για απόκλιση και απορρίπτεται αν το προϊόν άλλαξε.',
+      'px.quality.h': 'Πρόχειρο για γρήγορη ματιά, κανονικό για αναρτήσεις, premium για εικόνα hero ή εκτύπωση. Οι μονάδες ανά εικόνα ανεβαίνουν με το επίπεδο.',
+      'px.aspect.h': 'Το κάδρο των εικόνων: 1:1 για feed, 4:5 για Instagram, 9:16 για stories, 16:9 για banner ιστοτόπου.',
+      'px.custom.ex.1.t': 'Πάγκος κουζίνας',
+      'px.custom.ex.1.b': 'σε μαρμάρινο πάγκο δίπλα σε φρέσκο βασιλικό και ξύλινη σανίδα, απαλό πρωινό φως από αριστερά',
+      'px.custom.ex.2.t': 'Εξωτερικός χώρος',
+      'px.custom.ex.2.b': 'σε βράχο με βρύα δίπλα σε ορεινό ρυάκι, συννεφιασμένο φως, ρηχό βάθος πεδίου',
+      'px.custom.ex.3.t': 'Χρώμα στούντιο',
+      'px.custom.ex.3.b': 'σε ενιαίο φόντο στο χρώμα της μάρκας, απαλό φως από πάνω, μια αχνή σκιά, τίποτα άλλο',
+'px.nav': 'Στούντιο προϊόντος', 'px.title': 'Στούντιο φωτογραφίας προϊόντος',
       'px.sub': 'Ανεβάστε μία φωτογραφία προϊόντος και λάβετε packshot και lifestyle σκηνές που κρατούν το πραγματικό προϊόν. Κάθε εικόνα μετριέται ως μία εικόνα AI.',
       'px.photo': 'Φωτογραφία προϊόντος', 'px.pick': 'Επιλέξτε φωτογραφία (PNG, JPEG ή WebP, έως 10 MB)', 'px.replace': 'Επιλέξτε άλλη φωτογραφία',
       'px.brand': 'Μάρκα (προαιρετικό)', 'px.noBrand': 'Χωρίς μάρκα', 'px.scenes': 'Σκηνές', 'px.custom': 'Δική σας σκηνή (προαιρετικό)',
@@ -66,7 +105,20 @@
       'px.costEdit': 'Στην επεξεργασία AI, μια επεξεργασία που απορρίπτεται επειδή άλλαξε το προϊόν χρεώνεται ως μία εικόνα συν τη σκηνή που την αντικαθιστά.'
     },
     fr: {
-      'px.nav': 'Studio produit', 'px.title': 'Studio photo produit',
+      'px.photo.h': 'Une photo du produit sur fond uni, nette, produit entièrement visible. PNG, JPEG ou WebP jusqu’à 10 Mo. Les pixels du produit sont conservés ; seule la scène autour change.',
+      'px.brand.h': 'Associez une marque pour que les scènes utilisent ses couleurs et que les images rejoignent sa galerie et ses campagnes.',
+      'px.scenes.h': 'Les décors où placer le produit : packshot (studio blanc), lifestyle (un lieu réel), hero (lumière dramatique), saisonnier. Chaque décor donne une image.',
+      'px.custom.h': 'Décrivez votre propre décor en une ligne : où le produit est posé, la lumière, l’ambiance. Exemple : « sur un plan de travail en marbre près de basilic frais, douce lumière du matin. »',
+      'px.mode.h': 'Pixels d’origine garde le produit exactement comme photographié et compose la scène autour (recommandé pour emballages et étiquettes). Retouche IA laisse le modèle rééclairer le produit ; chaque résultat est vérifié et rejeté si le produit a changé.',
+      'px.quality.h': 'Brouillon pour un coup d’œil, standard pour les publications, premium pour une image hero ou l’impression. Les crédits par image augmentent avec le niveau.',
+      'px.aspect.h': 'Le cadre des images : 1:1 pour les fils, 4:5 pour Instagram, 9:16 pour les stories, 16:9 pour une bannière de site.',
+      'px.custom.ex.1.t': 'Plan de travail',
+      'px.custom.ex.1.b': 'sur un plan de travail en marbre près de basilic frais et d’une planche en bois, douce lumière du matin venant de la gauche',
+      'px.custom.ex.2.t': 'Extérieur',
+      'px.custom.ex.2.b': 'sur un rocher moussu au bord d’un torrent de montagne, lumière voilée, faible profondeur de champ',
+      'px.custom.ex.3.t': 'Couleur studio',
+      'px.custom.ex.3.b': 'sur un fond uni dans la couleur de la marque, douce lumière zénithale, une ombre légère, rien d’autre',
+'px.nav': 'Studio produit', 'px.title': 'Studio photo produit',
       'px.sub': 'Importez une photo de produit et obtenez des packshots et des scènes lifestyle qui conservent le vrai produit. Chaque image est comptée comme une image IA.',
       'px.photo': 'Photo du produit', 'px.pick': 'Choisir une photo (PNG, JPEG ou WebP, 10 Mo max)', 'px.replace': 'Choisir une autre photo',
       'px.brand': 'Marque (facultatif)', 'px.noBrand': 'Sans marque', 'px.scenes': 'Scènes', 'px.custom': 'Votre scène (facultatif)',
@@ -86,7 +138,20 @@
       'px.costEdit': 'En retouche IA, une retouche rejetée parce qu’elle a modifié le produit est facturée comme une image plus la scène générée qui la remplace.'
     },
     de: {
-      'px.nav': 'Produktstudio', 'px.title': 'Produktfoto-Studio',
+      'px.photo.h': 'Ein Foto des Produkts vor ruhigem Hintergrund, scharf, das ganze Produkt sichtbar. PNG, JPEG oder WebP bis 10 MB. Die Pixel des Produkts bleiben erhalten; nur die Szene darum ändert sich.',
+      'px.brand.h': 'Eine Marke zuordnen, damit die Szenen ihre Farben nutzen und die Bilder in ihrer Galerie und ihren Kampagnen landen.',
+      'px.scenes.h': 'Die Umgebungen für das Produkt: Packshot (weißes Studio), Lifestyle (ein echter Ort), Hero (dramatisches Licht), saisonal. Jede Umgebung ergibt ein Bild.',
+      'px.custom.h': 'Beschreiben Sie Ihre eigene Szene in einer Zeile: wo das Produkt steht, das Licht, die Stimmung. Beispiel: „auf einer Marmorplatte neben frischem Basilikum, weiches Morgenlicht.“',
+      'px.mode.h': 'Originalpixel behält das Produkt genau wie fotografiert und baut die Szene darum (empfohlen für Verpackungen und Etiketten). KI-Bearbeitung lässt das Modell das Produkt neu ausleuchten; jedes Ergebnis wird auf Abweichung geprüft und verworfen, wenn sich das Produkt verändert hat.',
+      'px.quality.h': 'Entwurf für einen schnellen Blick, Standard für Social Posts, Premium für ein Hero-Bild oder Druck. Die Credits pro Bild steigen mit der Stufe.',
+      'px.aspect.h': 'Das Format der Bilder: 1:1 für Feeds, 4:5 für Instagram, 9:16 für Stories, 16:9 für ein Website-Banner.',
+      'px.custom.ex.1.t': 'Küchenplatte',
+      'px.custom.ex.1.b': 'auf einer Marmorplatte neben frischem Basilikum und einem Holzbrett, weiches Morgenlicht von links',
+      'px.custom.ex.2.t': 'Draußen',
+      'px.custom.ex.2.b': 'auf einem bemoosten Stein an einem Gebirgsbach, bedecktes Licht, geringe Tiefenschärfe',
+      'px.custom.ex.3.t': 'Studiofarbe',
+      'px.custom.ex.3.b': 'vor einem nahtlosen Hintergrund in der Markenfarbe, weiches Licht von oben, ein zarter Schatten, sonst nichts',
+'px.nav': 'Produktstudio', 'px.title': 'Produktfoto-Studio',
       'px.sub': 'Laden Sie ein Produktfoto hoch und erhalten Sie Packshots und Lifestyle-Szenen, die das echte Produkt behalten. Jedes Bild zählt wie ein KI-Bild.',
       'px.photo': 'Produktfoto', 'px.pick': 'Foto wählen (PNG, JPEG oder WebP, bis 10 MB)', 'px.replace': 'Anderes Foto wählen',
       'px.brand': 'Marke (optional)', 'px.noBrand': 'Ohne Marke', 'px.scenes': 'Szenen', 'px.custom': 'Eigene Szene (optional)',
@@ -147,7 +212,13 @@
     });
     return e;
   }
-  function lbl(key, input) { return h('div', {}, [h('label', { cls: 'px-lbl', text: T(key) }), input]); }
+  // label + the field's "?" explanation (studio strings <key>.h), then the input
+  function lbl(key, input) {
+    var lab = h('label', { cls: 'px-lbl', text: T(key) });
+    var q = (typeof AP.hint === 'function') ? AP.hint(key + '.h', T(key)) : null;
+    var ex = (typeof AP.examples === 'function') ? AP.examples(key, input) : null;
+    return h('div', {}, [q ? h('div', { cls: 'kh' }, [lab, q]) : lab, input, ex]);
+  }
   function select(opts, value) {
     var s = h('select', { cls: 'inp' });
     opts.forEach(function (o) { s.appendChild(h('option', { value: o.id, text: o.label })); });

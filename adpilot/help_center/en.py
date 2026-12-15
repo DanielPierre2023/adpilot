@@ -77,6 +77,7 @@ C = {
                  "instead of AI pictures. Copy never costs credits."),
                 ("If the address already belongs to one of your brands, that brand is reused. You can still set the "
                  "objective, networks, 1 to {max_variants} variants and the language by hand before you generate."),
+            'Every form field has a small ? button next to its label. It tells you what to put in the field, gives an example and says what the field changes; “Read more in Help” opens the article about that area. On a phone, tap it; a tap outside or Escape closes it. Free-text fields (briefs, scripts, descriptions) also show example chips under the field: one tap inserts a template you then adapt.',
             ],
         },
         "publishall": {
@@ -269,6 +270,9 @@ C = {
                  "deep fake: when you publish it, you must disclose that it is AI-generated (Article 50(4) "
                  "of the EU AI Act), for example with [[kit.aiLabel]] in [[nav.brandkit]]. The presenter "
                  "form shows whether the label is on for the brand."),
+            ('Delete a video with the × on its tile or [[vx.delete]] in the editor: the file, its poster and every '
+             'saved version go after you confirm. A video that is still rendering cannot be deleted until it has '
+             'finished (or failed).'),
             ],
         },
         "intel": {
@@ -774,6 +778,11 @@ C = {
                  "[[bill.nav]] shows which plan includes what, and the owner grants permissions in [[set.team]]."),
                 ("On a phone the first four views sit in the bottom bar and the rest under the More button; every "
                  "view works at phone width."),
+            ('Delete what you no longer need: on a campaign tile on [[nav.dashboard]], the options menu has '
+             '[[dash.delete]] — the campaign leaves your history and its record; pictures that a scheduled post '
+             'already uses stay available to it. In [[vx.nav]] every video tile has a delete button (and the '
+             'editor a [[vx.delete]] button): the file, its poster and all saved versions go. Both ask you to '
+             'confirm and cannot be undone; a video still rendering waits until it has finished.'),
             ],
         },
         "memory": {

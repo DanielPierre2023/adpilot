@@ -4,7 +4,7 @@ Direct provider keys (pasted in the dashboard, stored in Convex). The generator
 tries the providers in order and uses the first that returns an image, so one
 being down or rejecting a request never stops generation:
 
-    openai    -> OpenAI Images (gpt-image-2)   needs OPENAI_API_KEY (org verified)
+    openai    -> OpenAI Images (gpt-image-2.6-sunburst)   needs OPENAI_API_KEY (org verified)
     google    -> Google Gemini image "Nano Banana"  needs GEMINI_API_KEY / GOOGLE_API_KEY
     wavespeed -> the house aggregator's still ladder (catalog.LADDER["image"]), the
                  same WAVESPEED_API_KEY the video / twin / cartoon engines use; house only
@@ -26,7 +26,7 @@ from .base import _http_post
 # Approx. USD per generated image (Dec 2026 list prices; see the market research
 # in the build plan). Used only to ESTIMATE and compare cost before generating.
 IMAGE_COSTS: dict[str, dict[str, float]] = {
-    "openai": {"low": 0.02, "medium": 0.07, "high": 0.19},   # gpt-image-2 tiers
+    "openai": {"low": 0.02, "medium": 0.07, "high": 0.19},   # gpt-image-2.6 tiers (~1.5 MP; 2k high list $0.12)
     "google": {"low": 0.03, "medium": 0.13, "high": 0.19},   # Nano Banana / Imagen
     "flux": {"low": 0.015, "medium": 0.03, "high": 0.07},    # FLUX.2 per ~1MP
     "none": {"low": 0.0, "medium": 0.0, "high": 0.0},
@@ -143,7 +143,7 @@ class OpenAIImageProvider:
     _PIXELS = 1536 * 1024                          # keep cost/latency of the standard sizes
 
     def __init__(self, settings: Settings):
-        self.model = settings.openai_image_model      # gpt-image-2
+        self.model = settings.openai_image_model      # gpt-image-2.6-sunburst (Arena #1 for finished ads, Nov 2026)
         self.key = _key(settings, "OPENAI_API_KEY")
         if not self.key:
             raise RuntimeError("OPENAI_API_KEY is not set")

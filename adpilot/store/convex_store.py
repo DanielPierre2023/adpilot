@@ -221,6 +221,14 @@ class ConvexStore(Store):
         rows = self._query("ads:listAdsets", args) or []
         return [AdSet.model_validate(r) for r in rows]
 
+    def delete_adset(self, brand: str, created_at: str, account_id: Optional[str] = None) -> bool:
+        n = self._mutation("ads:deleteAdset", {"brand": brand, "createdAt": created_at,
+                                                "accountId": self._aid(account_id)})
+        return bool(n)
+
+    def delete_campaign(self, campaign_id: str, account_id: Optional[str] = None) -> bool:
+        return bool(self._mutation("ads:deleteCampaign", {"id": campaign_id, "accountId": self._aid(account_id)}))
+
     # -- brands ------------------------------------------------------------- #
     def save_brand(self, brand: BrandProfile, account_id: Optional[str] = None) -> None:
         self._mutation("brands:saveBrand",

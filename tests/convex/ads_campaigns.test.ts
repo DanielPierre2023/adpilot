@@ -32,3 +32,26 @@ test("saveCampaign persists to adCampaigns and listCampaigns/getCampaign return 
   // tenant scoping: another account sees nothing
   expect(await t.query(api.ads.listCampaigns, { accountId: "acc_2" })).toEqual([]);
 });
+
+test("deleteAdset removes only this account's row with that brand + created_at; deleteCampaign its record", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("ADPILOT_ALLOW_OPEN_STORE", "1");
+  const t = convexTest(schema, modules);
+  const a = "acc_a", b = "acc_b", at = "2026-12-15T10:00:00+00:00";
+  const row = (created_at: string) => ({ brand: "demo", objective: "awareness", variants: [], created_at });
+  await t.mutation(api.ads.saveAdset, { adset: row(at), accountId: a });
+  await t.mutation(api.ads.saveAdset, { adset: row("2026-12-15T11:00:00+00:00"), accountId: a });
+  await t.mutation(api.ads.saveAdset, { adset: row(at), accountId: b });   // same brand + time, other tenant
+  await t.mutation(api.ads.saveCampaign, { campaign: { id: "demo-awareness-1", brand: "demo", variant_ids: ["v1"] }, accountId: a });
+
+  expect(await t.mutation(api.ads.deleteAdset, { brand: "demo", createdAt: at, accountId: a })).toBe(1);
+  const left = await t.query(api.ads.listAdsets, { accountId: a });
+  expect(left.map((r: any) => r.created_at)).toEqual(["2026-12-15T11:00:00+00:00"]);
+  expect((await t.query(api.ads.listAdsets, { accountId: b })).length).toBe(1);   // untouched
+  expect(await t.mutation(api.ads.deleteAdset, { brand: "demo", createdAt: at, accountId: a })).toBe(0);
+
+  expect(await t.mutation(api.ads.deleteCampaign, { id: "demo-awareness-1", accountId: b })).toBe(false);
+  expect((await t.query(api.ads.listCampaigns, { accountId: a })).length).toBe(1);
+  expect(await t.mutation(api.ads.deleteCampaign, { id: "demo-awareness-1", accountId: a })).toBe(true);
+  expect(await t.query(api.ads.listCampaigns, { accountId: a })).toEqual([]);
+});

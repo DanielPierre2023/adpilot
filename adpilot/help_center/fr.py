@@ -81,6 +81,7 @@ C = {
                 ("Si l'adresse appartient déjà à l'une de vos marques, cette marque est réutilisée. Vous pouvez "
                  "toujours définir vous-même l'objectif, les réseaux, de 1 à {max_variants} variantes et la langue "
                  "avant de générer."),
+            'Chaque champ de formulaire a un petit bouton ? à côté de son libellé. Il indique quoi mettre dans le champ, donne un exemple et dit ce que le champ change ; « En savoir plus dans l’Aide » ouvre l’article sur ce domaine. Sur téléphone, touchez-le ; un toucher à l’extérieur ou Échap le ferme. Les champs de texte libre (briefs, scripts, descriptions) affichent aussi des exemples sous le champ : un toucher insère un modèle que vous adaptez ensuite.',
             ],
         },
         "publishall": {
@@ -297,6 +298,9 @@ C = {
                  "qu'il est généré par IA (article 50, paragraphe 4, du règlement européen sur l'IA), par "
                  "exemple avec [[kit.aiLabel]] dans [[nav.brandkit]]. Le formulaire du présentateur "
                  "indique si la mention est activée pour la marque."),
+            ("Supprimez une vidéo avec le × de sa tuile ou [[vx.delete]] dans l'éditeur : le fichier, son affiche "
+             'et chaque version enregistrée disparaissent après confirmation. Une vidéo encore en cours de rendu '
+             "ne peut pas être supprimée avant la fin (ou l'échec) du rendu."),
             ],
         },
         "intel": {
@@ -852,6 +856,12 @@ C = {
                  "autorisations dans [[set.team]]."),
                 ("Sur téléphone, les quatre premières vues sont dans la barre du bas et les autres sous le bouton "
                  "Plus ; chaque vue fonctionne à la largeur d'un téléphone."),
+            ("Supprimez ce dont vous n'avez plus besoin : sur une tuile de campagne du [[nav.dashboard]], le menu "
+             "d'options propose [[dash.delete]] — la campagne quitte votre historique avec son enregistrement ; "
+             'les images déjà utilisées par une publication programmée lui restent disponibles. Dans [[vx.nav]], '
+             "chaque tuile vidéo a un bouton de suppression (et l'éditeur un bouton [[vx.delete]]) : le fichier, "
+             'son affiche et toutes les versions enregistrées disparaissent. Les deux demandent confirmation et '
+             'sont irréversibles ; une vidéo encore en rendu attend la fin du rendu.'),
             ],
         },
         "memory": {

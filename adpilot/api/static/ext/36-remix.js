@@ -7,7 +7,25 @@
 
   var STR = {
     en: {
-      'rx.nav': 'Remix', 'rx.title': 'Ad remix',
+      'rx.brand.h': 'The brand the remix is for. Its kit replaces the original’s look: colours, fonts, logo and voice.',
+      'rx.refs.h': 'The reference ad or picture to learn from: structure, pacing and layout are kept, the content becomes yours. Use only material you own or have the right to use.',
+      'rx.prompt.h': 'What should change: your product, your claim, your setting. Example: “Same layout, our espresso machine on the counter, headline about the 48-hour delivery.”',
+      'rx.script.h': 'The new voice-over or on-screen text, if the original had one. Keep the rhythm of the original: same number of lines, similar length.',
+      'rx.seconds.h': 'The length of the output clip in seconds. Keep the original length to preserve its pacing.',
+      'rx.aspect.h': 'The frame of the result. Match the network you will publish on; 9:16 for Reels and TikTok, 1:1 for feeds.',
+      'rx.prompt.ex.1.t': 'Swap the product',
+      'rx.prompt.ex.1.b': 'Same layout and pacing, our [product] instead of theirs, headline about [benefit], our colours and logo.',
+      'rx.prompt.ex.2.t': 'New angle',
+      'rx.prompt.ex.2.b': 'Keep the structure, change the story to [audience] and their problem [problem]; end on [offer].',
+      'rx.prompt.ex.3.t': 'Local version',
+      'rx.prompt.ex.3.b': 'Same ad for the [country] market: local setting, local prices, our button text.',
+      'rx.script.ex.1.t': 'Mirror the original',
+      'rx.script.ex.1.b': '[Line 1: the hook, same length as the original]\n[Line 2: the benefit]\n[Line 3: the offer and the button]',
+      'rx.script.ex.2.t': 'Shorter',
+      'rx.script.ex.2.b': '[One sentence: what it is]\n[One sentence: why now]',
+      'rx.script.ex.3.t': 'Testimonial',
+      'rx.script.ex.3.b': '“I tried [product] because [reason]. [Result] in [time]. Now I [habit].” [Name], [city]',
+'rx.nav': 'Remix', 'rx.title': 'Ad remix',
       'rx.sub': 'Make a new ad from one you already have: restyle a picture, clone the format of a reference video with your product, or give your own clip a new look.',
       'rx.tab.static': 'Remix a picture', 'rx.tab.clone': 'Clone a video ad', 'rx.tab.restyle': 'Restyle my clip',
       'rx.mode.static': 'picture remix', 'rx.mode.clone': 'video clone', 'rx.mode.restyle': 'restyle',
@@ -42,7 +60,25 @@
       'rx.failed': 'The remix failed: {e}'
     },
     ro: {
-      'rx.nav': 'Remix', 'rx.title': 'Remix de reclame',
+      'rx.brand.h': 'Brandul pentru care e remixul. Kitul lui înlocuiește aspectul originalului: culori, fonturi, logo și voce.',
+      'rx.refs.h': 'Reclama sau imaginea de referință din care se învață: structura, ritmul și așezarea se păstrează, conținutul devine al tău. Folosește doar materiale pe care le deții sau ai dreptul să le folosești.',
+      'rx.prompt.h': 'Ce trebuie să se schimbe: produsul tău, afirmația ta, decorul tău. Exemplu: „Aceeași așezare, espressorul nostru pe blat, titlu despre livrarea în 48 de ore.”',
+      'rx.script.h': 'Noul voice-over sau text de pe ecran, dacă originalul avea unul. Păstrează ritmul originalului: același număr de replici, lungime asemănătoare.',
+      'rx.seconds.h': 'Lungimea clipului rezultat în secunde. Păstrează lungimea originalului ca să-i păstrezi ritmul.',
+      'rx.aspect.h': 'Cadrul rezultatului. Potrivește-l cu rețeaua pe care publici; 9:16 pentru Reels și TikTok, 1:1 pentru feed.',
+      'rx.prompt.ex.1.t': 'Schimbă produsul',
+      'rx.prompt.ex.1.b': 'Aceeași așezare și același ritm, [produsul] nostru în locul lor, titlu despre [beneficiu], culorile și logoul nostru.',
+      'rx.prompt.ex.2.t': 'Unghi nou',
+      'rx.prompt.ex.2.b': 'Păstrează structura, schimbă povestea pentru [public] și problema lor [problema]; încheie cu [oferta].',
+      'rx.prompt.ex.3.t': 'Versiune locală',
+      'rx.prompt.ex.3.b': 'Aceeași reclamă pentru piața din [țară]: decor local, prețuri locale, textul nostru pe buton.',
+      'rx.script.ex.1.t': 'Oglindește originalul',
+      'rx.script.ex.1.b': '[Replica 1: cârligul, aceeași lungime ca originalul]\n[Replica 2: beneficiul]\n[Replica 3: oferta și butonul]',
+      'rx.script.ex.2.t': 'Mai scurt',
+      'rx.script.ex.2.b': '[O propoziție: ce este]\n[O propoziție: de ce acum]',
+      'rx.script.ex.3.t': 'Testimonial',
+      'rx.script.ex.3.b': '„Am încercat [produs] pentru că [motiv]. [Rezultat] în [timp]. Acum [obicei].” [Nume], [oraș]',
+'rx.nav': 'Remix', 'rx.title': 'Remix de reclame',
       'rx.sub': 'Creează o reclamă nouă din una pe care o ai deja: restilizează o imagine, clonează formatul unui videoclip de referință cu produsul tău sau dă clipului tău un aspect nou.',
       'rx.tab.static': 'Remix de imagine', 'rx.tab.clone': 'Clonează o reclamă video', 'rx.tab.restyle': 'Restilizează clipul meu',
       'rx.mode.static': 'remix de imagine', 'rx.mode.clone': 'clonă video', 'rx.mode.restyle': 'restilizare',
@@ -77,7 +113,25 @@
       'rx.failed': 'Remixul a eșuat: {e}'
     },
     el: {
-      'rx.nav': 'Remix', 'rx.title': 'Remix διαφημίσεων',
+      'rx.brand.h': 'Η μάρκα για την οποία είναι το remix. Το κιτ της αντικαθιστά την εμφάνιση του πρωτοτύπου: χρώματα, γραμματοσειρές, λογότυπο και φωνή.',
+      'rx.refs.h': 'Η διαφήμιση ή εικόνα αναφοράς από την οποία μαθαίνουμε: δομή, ρυθμός και διάταξη διατηρούνται, το περιεχόμενο γίνεται δικό σας. Χρησιμοποιήστε μόνο υλικό που σας ανήκει ή έχετε δικαίωμα να χρησιμοποιήσετε.',
+      'rx.prompt.h': 'Τι πρέπει να αλλάξει: το προϊόν σας, ο ισχυρισμός σας, ο χώρος σας. Παράδειγμα: «Ίδια διάταξη, η μηχανή espresso μας στον πάγκο, τίτλος για την παράδοση σε 48 ώρες.»',
+      'rx.script.h': 'Η νέα αφήγηση ή το κείμενο οθόνης, αν το πρωτότυπο είχε. Κρατήστε τον ρυθμό του πρωτοτύπου: ίδιος αριθμός γραμμών, παρόμοιο μήκος.',
+      'rx.seconds.h': 'Η διάρκεια του κλιπ εξόδου σε δευτερόλεπτα. Κρατήστε τη διάρκεια του πρωτοτύπου για να διατηρήσετε τον ρυθμό του.',
+      'rx.aspect.h': 'Το κάδρο του αποτελέσματος. Ταιριάξτε το με το δίκτυο όπου θα δημοσιεύσετε· 9:16 για Reels και TikTok, 1:1 για feed.',
+      'rx.prompt.ex.1.t': 'Αλλαγή προϊόντος',
+      'rx.prompt.ex.1.b': 'Ίδια διάταξη και ρυθμός, το δικό μας [προϊόν] αντί για το δικό τους, τίτλος για το [όφελος], τα χρώματα και το λογότυπό μας.',
+      'rx.prompt.ex.2.t': 'Νέα οπτική',
+      'rx.prompt.ex.2.b': 'Κρατήστε τη δομή, αλλάξτε την ιστορία για [κοινό] και το πρόβλημά τους [πρόβλημα]· κλείστε με [προσφορά].',
+      'rx.prompt.ex.3.t': 'Τοπική εκδοχή',
+      'rx.prompt.ex.3.b': 'Η ίδια διαφήμιση για την αγορά της [χώρα]: τοπικό σκηνικό, τοπικές τιμές, το δικό μας κείμενο στο κουμπί.',
+      'rx.script.ex.1.t': 'Αντικατοπτρισμός του πρωτοτύπου',
+      'rx.script.ex.1.b': '[Γραμμή 1: το άγκιστρο, ίδιο μήκος με το πρωτότυπο]\n[Γραμμή 2: το όφελος]\n[Γραμμή 3: η προσφορά και το κουμπί]',
+      'rx.script.ex.2.t': 'Πιο σύντομο',
+      'rx.script.ex.2.b': '[Μία πρόταση: τι είναι]\n[Μία πρόταση: γιατί τώρα]',
+      'rx.script.ex.3.t': 'Μαρτυρία',
+      'rx.script.ex.3.b': '«Δοκίμασα το [προϊόν] επειδή [λόγος]. [Αποτέλεσμα] σε [χρόνος]. Τώρα [συνήθεια].» [Όνομα], [πόλη]',
+'rx.nav': 'Remix', 'rx.title': 'Remix διαφημίσεων',
       'rx.sub': 'Δημιουργήστε μια νέα διαφήμιση από μια που έχετε ήδη: αλλάξτε το στιλ μιας εικόνας, κλωνοποιήστε τη μορφή ενός βίντεο αναφοράς με το προϊόν σας ή δώστε στο δικό σας κλιπ νέα εμφάνιση.',
       'rx.tab.static': 'Remix εικόνας', 'rx.tab.clone': 'Κλωνοποίηση διαφήμισης βίντεο', 'rx.tab.restyle': 'Νέο στιλ στο κλιπ μου',
       'rx.mode.static': 'remix εικόνας', 'rx.mode.clone': 'κλώνος βίντεο', 'rx.mode.restyle': 'νέο στιλ',
@@ -112,7 +166,25 @@
       'rx.failed': 'Το remix απέτυχε: {e}'
     },
     fr: {
-      'rx.nav': 'Remix', 'rx.title': 'Remix de publicités',
+      'rx.brand.h': 'La marque du remix. Son kit remplace l’aspect de l’original : couleurs, polices, logo et voix.',
+      'rx.refs.h': 'La publicité ou l’image de référence dont on s’inspire : structure, rythme et mise en page sont gardés, le contenu devient le vôtre. N’utilisez que des éléments que vous possédez ou avez le droit d’utiliser.',
+      'rx.prompt.h': 'Ce qui doit changer : votre produit, votre promesse, votre décor. Exemple : « Même mise en page, notre machine à expresso sur le plan de travail, titre sur la livraison en 48 heures. »',
+      'rx.script.h': 'La nouvelle voix off ou le nouveau texte à l’écran, si l’original en avait. Gardez le rythme de l’original : même nombre de lignes, longueur comparable.',
+      'rx.seconds.h': 'La durée du clip de sortie en secondes. Gardez la durée de l’original pour préserver son rythme.',
+      'rx.aspect.h': 'Le cadre du résultat. Alignez-le sur le réseau de publication ; 9:16 pour Reels et TikTok, 1:1 pour les fils.',
+      'rx.prompt.ex.1.t': 'Changer le produit',
+      'rx.prompt.ex.1.b': 'Même mise en page et même rythme, notre [produit] à la place du leur, titre sur [bénéfice], nos couleurs et notre logo.',
+      'rx.prompt.ex.2.t': 'Nouvel angle',
+      'rx.prompt.ex.2.b': 'Garder la structure, changer l’histoire pour [audience] et leur problème [problème] ; finir sur [offre].',
+      'rx.prompt.ex.3.t': 'Version locale',
+      'rx.prompt.ex.3.b': 'La même publicité pour le marché [pays] : décor local, prix locaux, notre texte de bouton.',
+      'rx.script.ex.1.t': 'Reprendre l’original',
+      'rx.script.ex.1.b': '[Ligne 1 : l’accroche, même longueur que l’original]\n[Ligne 2 : le bénéfice]\n[Ligne 3 : l’offre et le bouton]',
+      'rx.script.ex.2.t': 'Plus court',
+      'rx.script.ex.2.b': '[Une phrase : ce que c’est]\n[Une phrase : pourquoi maintenant]',
+      'rx.script.ex.3.t': 'Témoignage',
+      'rx.script.ex.3.b': '« J’ai essayé [produit] parce que [raison]. [Résultat] en [durée]. Maintenant je [habitude]. » [Prénom], [ville]',
+'rx.nav': 'Remix', 'rx.title': 'Remix de publicités',
       'rx.sub': 'Créez une nouvelle publicité à partir d’une existante : restylez une image, clonez le format d’une vidéo de référence avec votre produit, ou donnez un nouveau look à votre propre clip.',
       'rx.tab.static': 'Remixer une image', 'rx.tab.clone': 'Cloner une pub vidéo', 'rx.tab.restyle': 'Restyler mon clip',
       'rx.mode.static': 'remix d’image', 'rx.mode.clone': 'clone vidéo', 'rx.mode.restyle': 'restylage',
@@ -147,7 +219,25 @@
       'rx.failed': 'Le remix a échoué : {e}'
     },
     de: {
-      'rx.nav': 'Remix', 'rx.title': 'Anzeigen-Remix',
+      'rx.brand.h': 'Die Marke des Remix. Ihr Kit ersetzt den Look des Originals: Farben, Schriften, Logo und Stimme.',
+      'rx.refs.h': 'Die Referenzanzeige oder das Referenzbild, von dem gelernt wird: Aufbau, Tempo und Layout bleiben, der Inhalt wird Ihrer. Nur Material verwenden, das Ihnen gehört oder das Sie nutzen dürfen.',
+      'rx.prompt.h': 'Was sich ändern soll: Ihr Produkt, Ihre Aussage, Ihre Umgebung. Beispiel: „Gleiches Layout, unsere Espressomaschine auf der Arbeitsplatte, Headline zur Lieferung in 48 Stunden.“',
+      'rx.script.h': 'Der neue Sprechertext oder Bildschirmtext, falls das Original einen hatte. Rhythmus des Originals behalten: gleiche Zeilenzahl, ähnliche Länge.',
+      'rx.seconds.h': 'Die Länge des Ausgabeclips in Sekunden. Die Länge des Originals behalten, um sein Tempo zu bewahren.',
+      'rx.aspect.h': 'Das Format des Ergebnisses. Passend zum Netzwerk, auf dem Sie veröffentlichen; 9:16 für Reels und TikTok, 1:1 für Feeds.',
+      'rx.prompt.ex.1.t': 'Produkt tauschen',
+      'rx.prompt.ex.1.b': 'Gleiches Layout und Tempo, unser [Produkt] statt ihrem, Headline zu [Nutzen], unsere Farben und unser Logo.',
+      'rx.prompt.ex.2.t': 'Neuer Blickwinkel',
+      'rx.prompt.ex.2.b': 'Struktur behalten, Geschichte auf [Zielgruppe] und ihr Problem [Problem] umschreiben; mit [Angebot] enden.',
+      'rx.prompt.ex.3.t': 'Lokale Version',
+      'rx.prompt.ex.3.b': 'Dieselbe Anzeige für den Markt [Land]: lokale Umgebung, lokale Preise, unser Button-Text.',
+      'rx.script.ex.1.t': 'Original spiegeln',
+      'rx.script.ex.1.b': '[Zeile 1: der Aufhänger, gleiche Länge wie das Original]\n[Zeile 2: der Nutzen]\n[Zeile 3: das Angebot und der Button]',
+      'rx.script.ex.2.t': 'Kürzer',
+      'rx.script.ex.2.b': '[Ein Satz: was es ist]\n[Ein Satz: warum jetzt]',
+      'rx.script.ex.3.t': 'Kundenstimme',
+      'rx.script.ex.3.b': '„Ich habe [Produkt] ausprobiert, weil [Grund]. [Ergebnis] in [Zeit]. Jetzt [Gewohnheit].“ [Name], [Stadt]',
+'rx.nav': 'Remix', 'rx.title': 'Anzeigen-Remix',
       'rx.sub': 'Erstellen Sie eine neue Anzeige aus einer vorhandenen: Geben Sie einem Bild einen neuen Stil, klonen Sie das Format eines Referenzvideos mit Ihrem Produkt oder verleihen Sie Ihrem eigenen Clip einen neuen Look.',
       'rx.tab.static': 'Bild remixen', 'rx.tab.clone': 'Videoanzeige klonen', 'rx.tab.restyle': 'Meinen Clip umgestalten',
       'rx.mode.static': 'Bild-Remix', 'rx.mode.clone': 'Video-Klon', 'rx.mode.restyle': 'Umgestaltung',
@@ -217,7 +307,13 @@
     });
     return e;
   }
-  function lbl(key, input, vars) { return h('div', {}, [h('label', { cls: 'rx-lbl', text: T(key, vars) }), input]); }
+  // label + the field's "?" explanation (studio strings <key>.h), then the input
+  function lbl(key, input, vars) {
+    var lab = h('label', { cls: 'rx-lbl', text: T(key, vars) });
+    var q = (typeof AP.hint === 'function') ? AP.hint(key + '.h', T(key, vars)) : null;
+    var ex = (typeof AP.examples === 'function') ? AP.examples(key, input) : null;
+    return h('div', {}, [q ? h('div', { cls: 'kh' }, [lab, q]) : lab, input, ex]);
+  }
   function select(opts, value) {
     var s = h('select', { cls: 'inp' });
     opts.forEach(function (o) { s.appendChild(h('option', { value: o.id, text: o.label })); });

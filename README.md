@@ -34,6 +34,10 @@ scoped to its account. What a signed-in team can do:
   pre-flight **creative score** with fixes.
 - **Video** — async render jobs: storyboard, AI footage (Kling / Seedance via fal.ai,
   Veo, Runway) or still scenes, voice-over, an editable timeline and Range streaming.
+- **Guided forms** — every field in every form carries a "?" that explains what to put
+  in it, with an example and a link to the Help article, and free-text fields (briefs,
+  scripts, descriptions) offer example templates to insert; five languages. Videos and
+  generated campaigns can be deleted from the dashboard.
 - **Creative tools** — *Animate a creative* turns any generated picture into a short
   image-to-video clip; the *Product studio* makes packshots and lifestyle scenes from one
   product photo (Product Lock keeps the product pixel-true). Both are metered like the

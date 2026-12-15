@@ -475,6 +475,48 @@ def videos_list(limit: int = 50, _r=Depends(require_role("viewer")), aid=Depends
     return {"videos": [{k: r.get(k) for k in keep} for r in rows]}
 
 
+@router.delete("/videos/{doc_id}")
+def video_delete(doc_id: str, _p=Depends(require_perm("campaigns.manage")), _r=Depends(current_user),
+                 aid=Depends(current_account_id)):
+    """Erase a video: the document and its versions, the list row and the rendered file
+    and poster (every aspect's). A video that is still rendering cannot go: its job would
+    write the row again. 404 for another tenant's video, exactly like GET."""
+    from .. import gallery
+    from ..store import get_store
+    from ..video import pipeline as pl
+
+    rec = _doc_or_404(doc_id, aid, _r)
+    meta = pl.get_meta(doc_id, aid) or {}
+    if meta.get("status") == "rendering" and meta.get("renderId"):
+        rr = pl.reconcile(meta["renderId"], aid)        # a dead job is settled, not "rendering"
+        if not rr or rr.get("status") not in ("failed", "ready"):
+            raise HTTPException(409, "this video is still rendering; delete it when it has finished")
+    media = [meta.get("videoId")]
+    for out in (meta.get("outputs") or {}).values():
+        if isinstance(out, dict):
+            media += [out.get("video_id"), out.get("poster_id")]
+    poster = str(meta.get("posterUrl") or "")
+    if poster.startswith("/gallery/"):
+        media.append(poster.rsplit("/", 1)[-1].split(".")[0])
+    blobs = gallery.erase_media([m for m in media if m], aid)
+    s = get_store()
+    versions = 0
+    for v in s.list_records(cd.VERSIONS, aid, where={"docId": doc_id}, limit=500):
+        try:
+            if s.delete_record(cd.VERSIONS, v.get("id") or f"{doc_id}.v{v.get('version')}", aid):
+                versions += 1
+        except Exception:
+            pass
+    for coll in (cd.SEQ, pl.META):
+        try:
+            s.delete_record(coll, doc_id, aid)
+        except Exception:
+            pass
+    s.delete_record(cd.DOCS, doc_id, aid)
+    _log.info("video %s deleted by account %s (%d versions, %d blobs)", doc_id, aid, versions, blobs)
+    return {"deleted": True, "id": doc_id, "versions": versions, "media": blobs, "brand": rec.get("brand")}
+
+
 @router.get("/videos/{doc_id}")
 def video_get(doc_id: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     from ..video import pipeline as pl

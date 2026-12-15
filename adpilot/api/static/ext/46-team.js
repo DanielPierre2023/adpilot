@@ -10,7 +10,22 @@
 
   var STR = {
     en: {
-      'tm.nav': 'Marketing team', 'tm.title': 'Your marketing team', 'tm.sub': 'Nine specialists plan a month for you without a brief: research, positioning, a big idea, pillars, a dated calendar at benchmark cadence, creative specs, publishing rules and measurement — every recommendation with its source. Add, change or remove what you like, then adopt it into the Calendar.',
+      'tm.brand.h': 'The brand the team plans for. Its kit, products and memory are the brief; the better the kit, the better the plan.',
+      'tm.objective.h': 'The one outcome the month is for. The team chooses pillars, formats and the share of offers from it.',
+      'tm.goal.h': 'A number the month should reach, if you have one: sign-ups, followers, bookings. The plan paces towards it and the review measures against it.',
+      'tm.platforms.h': 'The networks the month is planned for. Each slot is made for one network; add only the ones you will publish on.',
+      'tm.primary.h': 'The network that matters most. It gets the hero slots and the first posts of each week.',
+      'tm.followers.h': 'Roughly how many followers you have on the main network. It sets realistic cadence and the benchmarks the review compares against.',
+      'tm.start.h': 'The first day of the planned month. Pick a Monday a few days ahead so the first week can be produced and reviewed.',
+      'tm.prod.tier.h': 'The quality tier the production team renders at: draft to preview the month cheaply, standard for posting, premium for hero slots.',
+      'tm.prod.twin.h': 'Use your twin as the presenter in the slots that call for a person on camera. Needs a finished twin with consent.',
+      'tm.goal.ex.1.t': 'Sign-ups',
+      'tm.goal.ex.1.b': '300 trial sign-ups from Instagram and TikTok this month',
+      'tm.goal.ex.2.t': 'Bookings',
+      'tm.goal.ex.2.b': '40 consultation bookings, mainly from LinkedIn',
+      'tm.goal.ex.3.t': 'Followers',
+      'tm.goal.ex.3.b': 'Grow Instagram from [current] to [target] followers with daily Reels',
+'tm.nav': 'Marketing team', 'tm.title': 'Your marketing team', 'tm.sub': 'Nine specialists plan a month for you without a brief: research, positioning, a big idea, pillars, a dated calendar at benchmark cadence, creative specs, publishing rules and measurement — every recommendation with its source. Add, change or remove what you like, then adopt it into the Calendar.',
       'tm.who': 'Who is this for?', 'tm.who.sub': 'One answer shapes the whole plan: cadence, formats, tone and the asks.',
       'tm.in.company': 'A company or a brand', 'tm.in.company.d': 'Products or services to sell, a site that explains them.', 'tm.in.creator': 'Myself, as a creator', 'tm.in.creator.d': 'Grow an audience and turn it into income.', 'tm.in.agency': 'An agency, for clients', 'tm.in.agency.d': 'Plans per client brand, ready to present.', 'tm.in.other': 'Something else', 'tm.in.other.d': 'A cause, a community, an event, a project.',
       'tm.goal': 'What should the next 30 days achieve? (optional)', 'tm.goal.ph': 'e.g. 500 sign-ups, first 1,000 followers, sell out the spring batch', 'tm.primary': 'Your main network', 'tm.followers': 'Followers there today', 'tm.saveWho': 'Save and meet the team', 'tm.whoSaved': 'Saved — the team plans for this.', 'tm.change': 'Change who this is for',
@@ -36,7 +51,22 @@
       'tm.days': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun'
     },
     ro: {
-      'tm.nav': 'Echipa de marketing', 'tm.title': 'Echipa ta de marketing', 'tm.sub': 'Nouă specialiști îți planifică o lună fără brief: cercetare, poziționare, o idee mare, piloni, un calendar datat la cadența de referință, specificații creative, reguli de publicare și măsurare — fiecare recomandare cu sursa ei. Adaugă, schimbă sau scoate ce vrei, apoi adopt-o în Calendar.',
+      'tm.brand.h': 'Brandul pentru care planifică echipa. Kitul, produsele și memoria lui sunt briefului; cu cât kitul e mai bun, cu atât planul e mai bun.',
+      'tm.objective.h': 'Singurul rezultat pentru care e luna. Echipa alege pilonii, formatele și ponderea ofertelor pornind de la el.',
+      'tm.goal.h': 'Un număr pe care luna ar trebui să-l atingă, dacă ai unul: înscrieri, urmăritori, rezervări. Planul își ia ritmul după el, iar evaluarea măsoară față de el.',
+      'tm.platforms.h': 'Rețelele pentru care e planificată luna. Fiecare slot e făcut pentru o rețea; adaugă doar rețelele pe care vei publica.',
+      'tm.primary.h': 'Rețeaua care contează cel mai mult. Primește sloturile principale și primele postări din fiecare săptămână.',
+      'tm.followers.h': 'Cam câți urmăritori ai pe rețeaua principală. Stabilește un ritm realist și reperele cu care compară evaluarea.',
+      'tm.start.h': 'Prima zi a lunii planificate. Alege o zi de luni, peste câteva zile, ca prima săptămână să poată fi produsă și verificată.',
+      'tm.prod.tier.h': 'Nivelul de calitate la care randează echipa de producție: schiță pentru o previzualizare ieftină a lunii, standard pentru postare, premium pentru sloturile principale.',
+      'tm.prod.twin.h': 'Folosește geamănul tău ca prezentator în sloturile care cer o persoană în fața camerei. Are nevoie de un geamăn finalizat, cu consimțământ.',
+      'tm.goal.ex.1.t': 'Înscrieri',
+      'tm.goal.ex.1.b': '300 de înscrieri la perioada de probă din Instagram și TikTok luna aceasta',
+      'tm.goal.ex.2.t': 'Programări',
+      'tm.goal.ex.2.b': '40 de programări la consultație, mai ales din LinkedIn',
+      'tm.goal.ex.3.t': 'Urmăritori',
+      'tm.goal.ex.3.b': 'Creșterea Instagram de la [actual] la [țintă] urmăritori cu Reels zilnice',
+'tm.nav': 'Echipa de marketing', 'tm.title': 'Echipa ta de marketing', 'tm.sub': 'Nouă specialiști îți planifică o lună fără brief: cercetare, poziționare, o idee mare, piloni, un calendar datat la cadența de referință, specificații creative, reguli de publicare și măsurare — fiecare recomandare cu sursa ei. Adaugă, schimbă sau scoate ce vrei, apoi adopt-o în Calendar.',
       'tm.who': 'Pentru cine e?', 'tm.who.sub': 'Un singur răspuns dă forma întregului plan: cadență, formate, ton și îndemnuri.',
       'tm.in.company': 'O companie sau un brand', 'tm.in.company.d': 'Produse sau servicii de vândut, un site care le explică.', 'tm.in.creator': 'Pentru mine, ca creator', 'tm.in.creator.d': 'Crește o audiență și transform-o în venit.', 'tm.in.agency': 'O agenție, pentru clienți', 'tm.in.agency.d': 'Planuri pe fiecare brand de client, gata de prezentat.', 'tm.in.other': 'Altceva', 'tm.in.other.d': 'O cauză, o comunitate, un eveniment, un proiect.',
       'tm.goal': 'Ce ar trebui să obțină următoarele 30 de zile? (opțional)', 'tm.goal.ph': 'de ex. 500 de înscrieri, primii 1.000 de urmăritori, epuizarea lotului de primăvară', 'tm.primary': 'Rețeaua ta principală', 'tm.followers': 'Urmăritori acolo azi', 'tm.saveWho': 'Salvează și cunoaște echipa', 'tm.whoSaved': 'Salvat — echipa planifică pentru asta.', 'tm.change': 'Schimbă pentru cine e',
@@ -62,7 +92,22 @@
       'tm.days': 'Lu,Ma,Mi,Jo,Vi,Sâ,Du'
     },
     el: {
-      'tm.nav': 'Ομάδα μάρκετινγκ', 'tm.title': 'Η ομάδα μάρκετινγκ σας', 'tm.sub': 'Εννέα ειδικοί σχεδιάζουν έναν μήνα για εσάς χωρίς brief: έρευνα, τοποθέτηση, μια μεγάλη ιδέα, πυλώνες, χρονολογημένο ημερολόγιο στη συχνότητα αναφοράς, προδιαγραφές δημιουργικών, κανόνες δημοσίευσης και μέτρηση — κάθε πρόταση με την πηγή της. Προσθέστε, αλλάξτε ή αφαιρέστε ό,τι θέλετε και υιοθετήστε το στο Ημερολόγιο.',
+      'tm.brand.h': 'Η μάρκα για την οποία σχεδιάζει η ομάδα. Το κιτ, τα προϊόντα και η μνήμη της είναι το brief· όσο καλύτερο το κιτ, τόσο καλύτερο το πλάνο.',
+      'tm.objective.h': 'Το ένα αποτέλεσμα για το οποίο είναι ο μήνας. Η ομάδα διαλέγει πυλώνες, μορφές και μερίδιο προσφορών από αυτό.',
+      'tm.goal.h': 'Ένας αριθμός που πρέπει να φτάσει ο μήνας, αν έχετε: εγγραφές, ακόλουθοι, κρατήσεις. Το πλάνο ρυθμίζει τον ρυθμό του προς αυτόν και η αξιολόγηση μετρά με βάση αυτόν.',
+      'tm.platforms.h': 'Τα δίκτυα για τα οποία σχεδιάζεται ο μήνας. Κάθε θέση φτιάχνεται για ένα δίκτυο· προσθέστε μόνο όσα θα χρησιμοποιήσετε.',
+      'tm.primary.h': 'Το δίκτυο που μετράει περισσότερο. Παίρνει τις κύριες θέσεις και τις πρώτες αναρτήσεις κάθε εβδομάδας.',
+      'tm.followers.h': 'Περίπου πόσους ακόλουθους έχετε στο κύριο δίκτυο. Ορίζει ρεαλιστικό ρυθμό και τα σημεία αναφοράς με τα οποία συγκρίνει η αξιολόγηση.',
+      'tm.start.h': 'Η πρώτη ημέρα του σχεδιασμένου μήνα. Διαλέξτε μια Δευτέρα λίγες μέρες μπροστά, ώστε η πρώτη εβδομάδα να παραχθεί και να ελεγχθεί.',
+      'tm.prod.tier.h': 'Το επίπεδο ποιότητας στο οποίο αποδίδει η ομάδα παραγωγής: πρόχειρο για φθηνή προεπισκόπηση του μήνα, κανονικό για δημοσίευση, premium για τις κύριες θέσεις.',
+      'tm.prod.twin.h': 'Χρησιμοποιήστε τον δίδυμό σας ως παρουσιαστή στις θέσεις που ζητούν πρόσωπο μπροστά στην κάμερα. Απαιτεί ολοκληρωμένο δίδυμο με συγκατάθεση.',
+      'tm.goal.ex.1.t': 'Εγγραφές',
+      'tm.goal.ex.1.b': '300 δοκιμαστικές εγγραφές από Instagram και TikTok αυτόν τον μήνα',
+      'tm.goal.ex.2.t': 'Κρατήσεις',
+      'tm.goal.ex.2.b': '40 κρατήσεις συμβουλευτικής, κυρίως από LinkedIn',
+      'tm.goal.ex.3.t': 'Ακόλουθοι',
+      'tm.goal.ex.3.b': 'Αύξηση του Instagram από [τρέχον] σε [στόχος] ακόλουθους με καθημερινά Reels',
+'tm.nav': 'Ομάδα μάρκετινγκ', 'tm.title': 'Η ομάδα μάρκετινγκ σας', 'tm.sub': 'Εννέα ειδικοί σχεδιάζουν έναν μήνα για εσάς χωρίς brief: έρευνα, τοποθέτηση, μια μεγάλη ιδέα, πυλώνες, χρονολογημένο ημερολόγιο στη συχνότητα αναφοράς, προδιαγραφές δημιουργικών, κανόνες δημοσίευσης και μέτρηση — κάθε πρόταση με την πηγή της. Προσθέστε, αλλάξτε ή αφαιρέστε ό,τι θέλετε και υιοθετήστε το στο Ημερολόγιο.',
       'tm.who': 'Για ποιον είναι;', 'tm.who.sub': 'Μία απάντηση διαμορφώνει όλο το πλάνο: συχνότητα, μορφές, τόνο και κλήσεις σε δράση.',
       'tm.in.company': 'Μια εταιρεία ή μια μάρκα', 'tm.in.company.d': 'Προϊόντα ή υπηρεσίες προς πώληση, ένας ιστότοπος που τα εξηγεί.', 'tm.in.creator': 'Για εμένα, ως δημιουργό', 'tm.in.creator.d': 'Μεγαλώστε ένα κοινό και κάντε το εισόδημα.', 'tm.in.agency': 'Ένα πρακτορείο, για πελάτες', 'tm.in.agency.d': 'Πλάνα ανά μάρκα πελάτη, έτοιμα για παρουσίαση.', 'tm.in.other': 'Κάτι άλλο', 'tm.in.other.d': 'Ένας σκοπός, μια κοινότητα, μια εκδήλωση, ένα έργο.',
       'tm.goal': 'Τι πρέπει να πετύχουν οι επόμενες 30 ημέρες; (προαιρετικό)', 'tm.goal.ph': 'π.χ. 500 εγγραφές, οι πρώτοι 1.000 ακόλουθοι, εξάντληση της ανοιξιάτικης παρτίδας', 'tm.primary': 'Το κύριο δίκτυό σας', 'tm.followers': 'Ακόλουθοι εκεί σήμερα', 'tm.saveWho': 'Αποθήκευση και γνωριμία με την ομάδα', 'tm.whoSaved': 'Αποθηκεύτηκε — η ομάδα σχεδιάζει γι\' αυτό.', 'tm.change': 'Αλλαγή του για ποιον είναι',
@@ -88,7 +133,22 @@
       'tm.days': 'Δευ,Τρί,Τετ,Πέμ,Παρ,Σάβ,Κυρ'
     },
     fr: {
-      'tm.nav': 'Équipe marketing', 'tm.title': 'Votre équipe marketing', 'tm.sub': 'Neuf spécialistes planifient un mois pour vous sans brief : recherche, positionnement, une grande idée, des piliers, un calendrier daté à la cadence de référence, des specs créatives, des règles de publication et la mesure — chaque recommandation avec sa source. Ajoutez, modifiez ou retirez ce que vous voulez, puis adoptez-le dans le Calendrier.',
+      'tm.brand.h': 'La marque pour laquelle l’équipe planifie. Son kit, ses produits et sa mémoire forment le brief ; meilleur est le kit, meilleur est le plan.',
+      'tm.objective.h': 'Le seul résultat visé par le mois. L’équipe en déduit les piliers, les formats et la part d’offres.',
+      'tm.goal.h': 'Un chiffre que le mois doit atteindre, si vous en avez un : inscriptions, abonnés, réservations. Le plan se cale dessus et le bilan le mesure.',
+      'tm.platforms.h': 'Les réseaux pour lesquels le mois est planifié. Chaque créneau est conçu pour un réseau ; n’ajoutez que ceux où vous publierez.',
+      'tm.primary.h': 'Le réseau qui compte le plus. Il reçoit les créneaux phares et les premières publications de chaque semaine.',
+      'tm.followers.h': 'Environ combien d’abonnés vous avez sur le réseau principal. Cela fixe un rythme réaliste et les repères auxquels le bilan compare.',
+      'tm.start.h': 'Le premier jour du mois planifié. Choisissez un lundi dans quelques jours, pour que la première semaine puisse être produite et relue.',
+      'tm.prod.tier.h': 'Le niveau de qualité du rendu de l’équipe de production : brouillon pour prévisualiser le mois à peu de frais, standard pour publier, premium pour les créneaux phares.',
+      'tm.prod.twin.h': 'Utilisez votre jumeau comme présentateur dans les créneaux qui demandent une personne à l’écran. Nécessite un jumeau terminé avec consentement.',
+      'tm.goal.ex.1.t': 'Inscriptions',
+      'tm.goal.ex.1.b': '300 inscriptions à l’essai depuis Instagram et TikTok ce mois-ci',
+      'tm.goal.ex.2.t': 'Réservations',
+      'tm.goal.ex.2.b': '40 réservations de consultation, surtout depuis LinkedIn',
+      'tm.goal.ex.3.t': 'Abonnés',
+      'tm.goal.ex.3.b': 'Faire passer Instagram de [actuel] à [objectif] abonnés avec des Reels quotidiens',
+'tm.nav': 'Équipe marketing', 'tm.title': 'Votre équipe marketing', 'tm.sub': 'Neuf spécialistes planifient un mois pour vous sans brief : recherche, positionnement, une grande idée, des piliers, un calendrier daté à la cadence de référence, des specs créatives, des règles de publication et la mesure — chaque recommandation avec sa source. Ajoutez, modifiez ou retirez ce que vous voulez, puis adoptez-le dans le Calendrier.',
       'tm.who': 'Pour qui est-ce ?', 'tm.who.sub': 'Une réponse façonne tout le plan : cadence, formats, ton et appels à l\'action.',
       'tm.in.company': 'Une entreprise ou une marque', 'tm.in.company.d': 'Des produits ou services à vendre, un site qui les explique.', 'tm.in.creator': 'Moi-même, comme créateur', 'tm.in.creator.d': 'Faire grandir une audience et en faire un revenu.', 'tm.in.agency': 'Une agence, pour des clients', 'tm.in.agency.d': 'Des plans par marque cliente, prêts à présenter.', 'tm.in.other': 'Autre chose', 'tm.in.other.d': 'Une cause, une communauté, un événement, un projet.',
       'tm.goal': 'Que doivent accomplir les 30 prochains jours ? (facultatif)', 'tm.goal.ph': 'p. ex. 500 inscriptions, les 1 000 premiers abonnés, écouler le lot de printemps', 'tm.primary': 'Votre réseau principal', 'tm.followers': 'Abonnés aujourd\'hui', 'tm.saveWho': 'Enregistrer et rencontrer l\'équipe', 'tm.whoSaved': 'Enregistré — l\'équipe planifie pour cela.', 'tm.change': 'Changer pour qui c\'est',
@@ -114,7 +174,22 @@
       'tm.days': 'lun,mar,mer,jeu,ven,sam,dim'
     },
     de: {
-      'tm.nav': 'Marketing-Team', 'tm.title': 'Ihr Marketing-Team', 'tm.sub': 'Neun Spezialisten planen Ihnen einen Monat ohne Briefing: Recherche, Positionierung, eine große Idee, Säulen, ein datierter Kalender in Referenz-Frequenz, Creative-Vorgaben, Veröffentlichungsregeln und Messung – jede Empfehlung mit Quelle. Ergänzen, ändern oder entfernen Sie, was Sie möchten, und übernehmen Sie den Plan in den Kalender.',
+      'tm.brand.h': 'Die Marke, für die das Team plant. Ihr Kit, ihre Produkte und ihr Gedächtnis sind das Briefing; je besser das Kit, desto besser der Plan.',
+      'tm.objective.h': 'Das eine Ergebnis, für das der Monat da ist. Das Team leitet daraus Säulen, Formate und den Anteil der Angebote ab.',
+      'tm.goal.h': 'Eine Zahl, die der Monat erreichen soll, falls Sie eine haben: Anmeldungen, Follower, Buchungen. Der Plan richtet sein Tempo danach, und die Auswertung misst daran.',
+      'tm.platforms.h': 'Die Netzwerke, für die der Monat geplant wird. Jeder Slot wird für ein Netzwerk gemacht; nur die hinzufügen, auf denen Sie veröffentlichen.',
+      'tm.primary.h': 'Das wichtigste Netzwerk. Es bekommt die Hero-Slots und die ersten Posts jeder Woche.',
+      'tm.followers.h': 'Ungefähr wie viele Follower Sie im Hauptnetzwerk haben. Das setzt ein realistisches Tempo und die Vergleichswerte der Auswertung.',
+      'tm.start.h': 'Der erste Tag des geplanten Monats. Wählen Sie einen Montag in ein paar Tagen, damit die erste Woche produziert und geprüft werden kann.',
+      'tm.prod.tier.h': 'Die Qualitätsstufe, in der das Produktionsteam rendert: Entwurf für eine günstige Vorschau des Monats, Standard zum Posten, Premium für Hero-Slots.',
+      'tm.prod.twin.h': 'Ihren Zwilling als Präsentator in den Slots einsetzen, die eine Person vor der Kamera verlangen. Braucht einen fertigen Zwilling mit Einwilligung.',
+      'tm.goal.ex.1.t': 'Anmeldungen',
+      'tm.goal.ex.1.b': '300 Test-Anmeldungen über Instagram und TikTok in diesem Monat',
+      'tm.goal.ex.2.t': 'Buchungen',
+      'tm.goal.ex.2.b': '40 Beratungsbuchungen, vor allem über LinkedIn',
+      'tm.goal.ex.3.t': 'Follower',
+      'tm.goal.ex.3.b': 'Instagram von [aktuell] auf [Ziel] Follower bringen, mit täglichen Reels',
+'tm.nav': 'Marketing-Team', 'tm.title': 'Ihr Marketing-Team', 'tm.sub': 'Neun Spezialisten planen Ihnen einen Monat ohne Briefing: Recherche, Positionierung, eine große Idee, Säulen, ein datierter Kalender in Referenz-Frequenz, Creative-Vorgaben, Veröffentlichungsregeln und Messung – jede Empfehlung mit Quelle. Ergänzen, ändern oder entfernen Sie, was Sie möchten, und übernehmen Sie den Plan in den Kalender.',
       'tm.who': 'Für wen ist das?', 'tm.who.sub': 'Eine Antwort prägt den ganzen Plan: Frequenz, Formate, Ton und Handlungsaufrufe.',
       'tm.in.company': 'Ein Unternehmen oder eine Marke', 'tm.in.company.d': 'Produkte oder Dienstleistungen zu verkaufen, eine Website, die sie erklärt.', 'tm.in.creator': 'Mich selbst, als Creator', 'tm.in.creator.d': 'Ein Publikum aufbauen und daraus Einkommen machen.', 'tm.in.agency': 'Eine Agentur, für Kunden', 'tm.in.agency.d': 'Pläne je Kundenmarke, fertig zur Präsentation.', 'tm.in.other': 'Etwas anderes', 'tm.in.other.d': 'Eine Sache, eine Community, eine Veranstaltung, ein Projekt.',
       'tm.goal': 'Was sollen die nächsten 30 Tage erreichen? (optional)', 'tm.goal.ph': 'z. B. 500 Anmeldungen, die ersten 1.000 Follower, die Frühjahrscharge ausverkaufen', 'tm.primary': 'Ihr Hauptnetzwerk', 'tm.followers': 'Follower dort heute', 'tm.saveWho': 'Speichern und das Team kennenlernen', 'tm.whoSaved': 'Gespeichert – das Team plant dafür.', 'tm.change': 'Ändern, für wen das ist',
@@ -223,7 +298,13 @@
     (kids || []).forEach(function (c) { if (c != null && c !== false) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return e;
   }
-  function lbl(key, input) { return h('div', {}, [h('label', { cls: 'tm-lbl', text: T(key) }), input]); }
+  // label + the field's "?" explanation (studio strings <key>.h), then the input
+  function lbl(key, input) {
+    var lab = h('label', { cls: 'tm-lbl', text: T(key) });
+    var q = (typeof AP.hint === 'function') ? AP.hint(key + '.h', T(key)) : null;
+    var ex = (typeof AP.examples === 'function') ? AP.examples(key, input) : null;
+    return h('div', {}, [q ? h('div', { cls: 'kh' }, [lab, q]) : lab, input, ex]);
+  }
   function select(opts, value, onchange) {
     var s = h('select', { cls: 'inp', onchange: onchange });
     opts.forEach(function (o) { s.appendChild(h('option', { value: o.id, text: o.label })); });

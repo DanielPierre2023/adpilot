@@ -98,6 +98,22 @@ class JSONStore(Store):
                 out.append(a)
         return out
 
+    def delete_adset(self, brand: str, created_at: str, account_id: Optional[str] = None) -> bool:
+        went = False
+        for p in sorted(self._acct_dir(self.adsets_dir, account_id).glob("*.json")):
+            a = AdSet.model_validate_json(p.read_text(encoding="utf-8"))
+            if a.brand == brand and (a.created_at.isoformat() if a.created_at else "") == created_at:
+                p.unlink()
+                went = True
+        return went
+
+    def delete_campaign(self, campaign_id: str, account_id: Optional[str] = None) -> bool:
+        path = self._child(self._acct_dir(self.campaigns_dir, account_id), f"{campaign_id}.json")
+        if not path.exists():
+            return False
+        path.unlink()
+        return True
+
     # -- brands ------------------------------------------------------------- #
     def save_brand(self, brand: BrandProfile, account_id: Optional[str] = None) -> None:
         path = self._child(self._acct_dir(self.brands_dir, account_id), f"{slugify(brand.slug)}.json")

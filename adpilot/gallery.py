@@ -311,6 +311,46 @@ def load_image(image_id: str) -> Optional[bytes]:
         return None
 
 
+def erase_media(media_ids, account_id: Optional[str]) -> int:
+    """Erase media the account owns: the bytes (local file or durable blob), the owner
+    index row and the account's media record. Ids the account does not own are skipped.
+    Returns how many blobs went. Never raises (a deletion is best effort: the record the
+    caller removes is what makes the item disappear from the studio)."""
+    from .store import get_store
+    from .store.records import PLATFORM
+
+    acct = _account(account_id)
+    try:
+        s = get_store()
+    except Exception:
+        return 0
+    durable, gone = [], 0
+    for m in media_ids or []:
+        mid = clean_id(m)
+        if not mid:
+            continue
+        try:
+            if not can_access(mid, acct):
+                continue
+        except Exception:
+            continue
+        if delete_local(mid):
+            gone += 1
+        else:
+            durable.append(mid)
+        for coll, a in ((OWNER_COLLECTION, PLATFORM), (MEDIA_COLLECTION, acct)):
+            try:
+                s.delete_record(coll, mid, a)
+            except Exception:
+                pass
+    if durable:
+        try:
+            gone += int(s.delete_media(durable) or 0)
+        except Exception:
+            pass
+    return gone
+
+
 def delete_local(media_id: str) -> bool:
     """Delete a locally stored image/video file for ``media_id`` (GDPR erasure,
     retention). False when there is no local file (e.g. the media is durable)."""

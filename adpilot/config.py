@@ -58,7 +58,7 @@ class Settings:
     # Gemini: the stable 3.8 Flash text model and Nano Banana 2 (3.1 Flash Image).
     gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-3.8-flash"))
     openrouter_model: str = field(default_factory=lambda: _env("ADPILOT_OPENROUTER_MODEL", "openai/gpt-6-luna"))
-    openai_image_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_IMAGE_MODEL", "gpt-image-2"))
+    openai_image_model: str = field(default_factory=lambda: _env("ADPILOT_OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst"))
     gemini_image_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image"))
 
     # keys (read lazily by providers; kept here only for presence checks) ---- #

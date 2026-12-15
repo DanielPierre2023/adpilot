@@ -52,6 +52,15 @@ class Store(KVRecordsMixin, ABC):
     @abstractmethod
     def list_adsets(self, brand: Optional[str] = None, account_id: Optional[str] = None) -> list[AdSet]: ...
 
+    def delete_adset(self, brand: str, created_at: str, account_id: Optional[str] = None) -> bool:
+        """Delete the account's ad set of ``brand`` saved at ``created_at`` (the ISO time
+        ``list_adsets`` lists it with). True when a row went. Stores override this."""
+        return False
+
+    def delete_campaign(self, campaign_id: str, account_id: Optional[str] = None) -> bool:
+        """Delete one of the account's campaign records. True when it existed."""
+        return False
+
     # -- brands (dynamic, runtime-editable) -------------------------------- #
     # Default no-op implementations so a custom store that only cares about
     # campaigns/ad sets still works; list_brands() returning [] makes the

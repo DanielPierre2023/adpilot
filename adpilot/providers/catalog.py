@@ -2,7 +2,7 @@
 
 Three rungs per category — ``economy`` for simple work, ``standard`` for everyday work,
 ``premium`` for hero assets — each with the exact WaveSpeed model id and the LIST price
-checked on 14 Dec 2026 (promotional discounts ignored, as the margin rule budgets on
+checked on 15 Dec 2026 (promotional discounts ignored, as the margin rule budgets on
 list). ``pick(category, complexity)`` returns the rung for a task; ``usd(category, rung,
 units)`` prices it. ``ADPILOT_LADDER`` (JSON ``{"category": {"rung": "model id"}}``)
 overrides a rung's model without a deploy; an override must be a model the catalogue
@@ -22,7 +22,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-CHECKED = "2026-12-14"
+CHECKED = "2026-12-15"
 RUNGS = ("economy", "standard", "premium")
 COMPLEXITIES = ("simple", "standard", "complex")
 COMPLEXITY_RUNG = {"simple": "economy", "standard": "standard", "complex": "premium"}
@@ -70,8 +70,9 @@ LADDER: dict[str, dict[str, Model]] = {
                          "typography, fast mode", resolution="1K"),
         "standard": Model("black-forest-labs/flux-3.1-image/text-to-image", 0.03, "image",
                           "typography, bounding-box layout control", resolution="1K quality"),
-        "premium": Model("kwaivgi/kling-image-v4.0/text-to-image", 0.063, "image",
-                         "posters, strong typography", resolution="2K"),
+        "premium": Model("openai/gpt-image-2.6-sunburst/text-to-image", 0.05, "image",
+                         "finished ads with copy: every label legible (Arena #1, Nov 2026)",
+                         resolution="1k medium"),
     },
     # footage from a still (the storyboard's shots)
     "video": {

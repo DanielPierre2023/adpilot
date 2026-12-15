@@ -10,7 +10,23 @@
 
   var STR = {
     en: {
-      'tw.nav': 'Twin Studio', 'tw.title': 'Twin Studio', 'tw.sub': 'Your own face and voice, with consent on camera: film yourself saying any script, in any look, in five languages — without a camera day.',
+      'tw.name.h': 'The name of the person this twin is. It is shown in the cast and on the AI label of the clips.',
+      'tw.lang.h': 'The language the consent clip is spoken in. The clip is checked by speech recognition in this language.',
+      'tw.portrait.h': 'A sharp, front-facing photo with the face clearly visible and a plain background. Looks and clips are derived from this exact face.',
+      'tw.consent.pick.h': 'A short video of the person saying the consent sentence shown here, in one take, face visible. Without it no clip is rendered; it protects the person whose face is used.',
+      'tw.script.title.h': 'A name for this script, to find it again: “March offer”, “Welcome video”.',
+      'tw.script.lang.h': 'The language the twin speaks in this script. The cloned voice follows it; dub into other languages after rendering.',
+      'tw.script.rung.h': 'Standard is a natural talking head; premium adds body motion and the most natural lip-sync. Credits per second differ.',
+      'tw.script.captions.h': 'Burn captions into the clip from the script, in the brand font. Recommended: most viewers watch without sound.',
+      'tw.scene.look.h': 'Which saved look (outfit and setting) the twin wears in this scene. Change looks between scenes for variety.',
+      'tw.scene.broll.h': 'Optional footage shown instead of the twin for part of the scene, for example the product in use, while the voice continues.',
+      'tw.scene.ex.1.t': 'Hook',
+      'tw.scene.ex.1.b': 'If you run a [business type], stop scrolling: this changes how you [task].',
+      'tw.scene.ex.2.t': 'Offer',
+      'tw.scene.ex.2.b': 'This week only, [offer] on [product]. Tap the link, it takes thirty seconds.',
+      'tw.scene.ex.3.t': 'Close',
+      'tw.scene.ex.3.b': 'That’s how we [result] for [customer type]. Send me a message if you want the same.',
+'tw.nav': 'Twin Studio', 'tw.title': 'Twin Studio', 'tw.sub': 'Your own face and voice, with consent on camera: film yourself saying any script, in any look, in five languages — without a camera day.',
       'tw.unavailable': 'Twin Studio is not available right now.', 'tw.ai': 'Every clip is marked as AI-generated and the networks’ AI flags are set when you publish it.',
       'tw.new': 'New twin', 'tw.name': 'Name', 'tw.name.ph': 'e.g. Dana', 'tw.lang': 'Language of the consent clip',
       'tw.portrait': 'Portrait', 'tw.portrait.hint': 'A sharp, front-facing photo, the face clearly visible; a plain background works best.', 'tw.portrait.pick': 'Choose a photo',
@@ -43,7 +59,23 @@
       'tw.l.en': 'English', 'tw.l.ro': 'Romanian', 'tw.l.el': 'Greek', 'tw.l.fr': 'French', 'tw.l.de': 'German'
     },
     ro: {
-      'tw.nav': 'Studio geamăn', 'tw.title': 'Studio geamăn', 'tw.sub': 'Fața și vocea ta, cu consimțământ filmat: te filmezi spunând orice text, în orice look, în cinci limbi — fără zi de filmare.',
+      'tw.name.h': 'Numele persoanei al cărei geamăn e acesta. Apare în distribuție și pe eticheta AI a clipurilor.',
+      'tw.lang.h': 'Limba în care e rostit clipul de consimțământ. Clipul e verificat prin recunoaștere vocală în această limbă.',
+      'tw.portrait.h': 'O fotografie clară, din față, cu fața vizibilă și un fundal simplu. Înfățișările și clipurile sunt derivate exact din această față.',
+      'tw.consent.pick.h': 'Un videoclip scurt în care persoana rostește propoziția de consimțământ afișată aici, dintr-o singură filmare, cu fața vizibilă. Fără el nu se randează niciun clip; protejează persoana a cărei față e folosită.',
+      'tw.script.title.h': 'Un nume pentru acest scenariu, ca să-l regăsești: „Oferta de martie”, „Video de bun venit”.',
+      'tw.script.lang.h': 'Limba în care vorbește geamănul în acest scenariu. Vocea clonată o urmează; dublează în alte limbi după randare.',
+      'tw.script.rung.h': 'Standard e un cap vorbitor natural; premium adaugă mișcare a corpului și cea mai naturală sincronizare a buzelor. Creditele pe secundă diferă.',
+      'tw.script.captions.h': 'Imprimă subtitrări în clip din scenariu, în fontul brandului. Recomandat: majoritatea privesc fără sunet.',
+      'tw.scene.look.h': 'Ce înfățișare salvată (ținută și decor) poartă geamănul în această scenă. Schimbă înfățișările între scene pentru varietate.',
+      'tw.scene.broll.h': 'Filmare opțională arătată în locul geamănului pe o parte din scenă, de exemplu produsul în folosire, în timp ce vocea continuă.',
+      'tw.scene.ex.1.t': 'Cârlig',
+      'tw.scene.ex.1.b': 'Dacă ai un [tip de afacere], oprește-te din derulat: asta schimbă felul în care [sarcină].',
+      'tw.scene.ex.2.t': 'Ofertă',
+      'tw.scene.ex.2.b': 'Doar săptămâna asta, [oferta] la [produs]. Apasă pe link, durează treizeci de secunde.',
+      'tw.scene.ex.3.t': 'Încheiere',
+      'tw.scene.ex.3.b': 'Așa obținem [rezultat] pentru [tip de client]. Scrie-mi un mesaj dacă vrei la fel.',
+'tw.nav': 'Studio geamăn', 'tw.title': 'Studio geamăn', 'tw.sub': 'Fața și vocea ta, cu consimțământ filmat: te filmezi spunând orice text, în orice look, în cinci limbi — fără zi de filmare.',
       'tw.unavailable': 'Studioul geamăn nu este disponibil acum.', 'tw.ai': 'Fiecare clip este marcat ca generat de AI, iar la publicare rețelele primesc semnalele AI.',
       'tw.new': 'Geamăn nou', 'tw.name': 'Nume', 'tw.name.ph': 'de ex. Dana', 'tw.lang': 'Limba clipului de consimțământ',
       'tw.portrait': 'Portret', 'tw.portrait.hint': 'O fotografie clară, din față, cu fața bine vizibilă; un fundal simplu merge cel mai bine.', 'tw.portrait.pick': 'Alege o fotografie',
@@ -76,7 +108,23 @@
       'tw.l.en': 'Engleză', 'tw.l.ro': 'Română', 'tw.l.el': 'Greacă', 'tw.l.fr': 'Franceză', 'tw.l.de': 'Germană'
     },
     el: {
-      'tw.nav': 'Στούντιο ειδώλου', 'tw.title': 'Στούντιο ειδώλου', 'tw.sub': 'Το δικό σας πρόσωπο και η δική σας φωνή, με συγκατάθεση στην κάμερα: γυρίστε τον εαυτό σας να λέει οποιοδήποτε κείμενο, με οποιαδήποτε εμφάνιση, σε πέντε γλώσσες — χωρίς ημέρα γυρισμάτων.',
+      'tw.name.h': 'Το όνομα του προσώπου που είναι αυτός ο δίδυμος. Εμφανίζεται στο καστ και στην ένδειξη AI των κλιπ.',
+      'tw.lang.h': 'Η γλώσσα στην οποία λέγεται το κλιπ συγκατάθεσης. Το κλιπ ελέγχεται με αναγνώριση ομιλίας σε αυτή τη γλώσσα.',
+      'tw.portrait.h': 'Μια καθαρή, μετωπική φωτογραφία με το πρόσωπο ευδιάκριτο και απλό φόντο. Εμφανίσεις και κλιπ παράγονται ακριβώς από αυτό το πρόσωπο.',
+      'tw.consent.pick.h': 'Ένα σύντομο βίντεο όπου το πρόσωπο λέει την πρόταση συγκατάθεσης που εμφανίζεται εδώ, σε μία λήψη, με ορατό πρόσωπο. Χωρίς αυτό δεν αποδίδεται κανένα κλιπ· προστατεύει το πρόσωπο του οποίου η όψη χρησιμοποιείται.',
+      'tw.script.title.h': 'Ένα όνομα για αυτό το σενάριο, για να το ξαναβρίσκετε: «Προσφορά Μαρτίου», «Βίντεο καλωσορίσματος».',
+      'tw.script.lang.h': 'Η γλώσσα στην οποία μιλά ο δίδυμος σε αυτό το σενάριο. Η κλωνοποιημένη φωνή την ακολουθεί· μεταγλωττίστε σε άλλες γλώσσες μετά την απόδοση.',
+      'tw.script.rung.h': 'Το κανονικό είναι φυσικό talking head· το premium προσθέτει κίνηση σώματος και τον πιο φυσικό συγχρονισμό χειλιών. Οι μονάδες ανά δευτερόλεπτο διαφέρουν.',
+      'tw.script.captions.h': 'Ενσωματώστε υπότιτλους στο κλιπ από το σενάριο, στη γραμματοσειρά της μάρκας. Συνιστάται: οι περισσότεροι βλέπουν χωρίς ήχο.',
+      'tw.scene.look.h': 'Ποια αποθηκευμένη εμφάνιση (ντύσιμο και χώρο) φορά ο δίδυμος σε αυτή τη σκηνή. Αλλάξτε εμφανίσεις μεταξύ σκηνών για ποικιλία.',
+      'tw.scene.broll.h': 'Προαιρετικά πλάνα που εμφανίζονται αντί για τον δίδυμο σε μέρος της σκηνής, π.χ. το προϊόν σε χρήση, ενώ η φωνή συνεχίζει.',
+      'tw.scene.ex.1.t': 'Άγκιστρο',
+      'tw.scene.ex.1.b': 'Αν έχετε [τύπος επιχείρησης], σταματήστε το scroll: αυτό αλλάζει τον τρόπο που [εργασία].',
+      'tw.scene.ex.2.t': 'Προσφορά',
+      'tw.scene.ex.2.b': 'Μόνο αυτή την εβδομάδα, [προσφορά] στο [προϊόν]. Πατήστε τον σύνδεσμο, παίρνει τριάντα δευτερόλεπτα.',
+      'tw.scene.ex.3.t': 'Κλείσιμο',
+      'tw.scene.ex.3.b': 'Έτσι πετυχαίνουμε [αποτέλεσμα] για [τύπος πελάτη]. Στείλτε μου μήνυμα αν θέλετε το ίδιο.',
+'tw.nav': 'Στούντιο ειδώλου', 'tw.title': 'Στούντιο ειδώλου', 'tw.sub': 'Το δικό σας πρόσωπο και η δική σας φωνή, με συγκατάθεση στην κάμερα: γυρίστε τον εαυτό σας να λέει οποιοδήποτε κείμενο, με οποιαδήποτε εμφάνιση, σε πέντε γλώσσες — χωρίς ημέρα γυρισμάτων.',
       'tw.unavailable': 'Το στούντιο ειδώλου δεν είναι διαθέσιμο αυτή τη στιγμή.', 'tw.ai': 'Κάθε κλιπ επισημαίνεται ως παραγόμενο από AI και κατά τη δημοσίευση ενεργοποιούνται οι σχετικές ενδείξεις AI των δικτύων.',
       'tw.new': 'Νέο είδωλο', 'tw.name': 'Όνομα', 'tw.name.ph': 'π.χ. Ντάνα', 'tw.lang': 'Γλώσσα του κλιπ συγκατάθεσης',
       'tw.portrait': 'Πορτρέτο', 'tw.portrait.hint': 'Μια καθαρή, μετωπική φωτογραφία με το πρόσωπο ευδιάκριτο· ένα απλό φόντο λειτουργεί καλύτερα.', 'tw.portrait.pick': 'Επιλέξτε φωτογραφία',
@@ -109,7 +157,23 @@
       'tw.l.en': 'Αγγλικά', 'tw.l.ro': 'Ρουμανικά', 'tw.l.el': 'Ελληνικά', 'tw.l.fr': 'Γαλλικά', 'tw.l.de': 'Γερμανικά'
     },
     fr: {
-      'tw.nav': 'Studio jumeau', 'tw.title': 'Studio jumeau', 'tw.sub': 'Votre visage et votre voix, avec un consentement filmé : filmez-vous en train de dire n’importe quel texte, dans n’importe quel look, en cinq langues — sans journée de tournage.',
+      'tw.name.h': 'Le nom de la personne dont c’est le jumeau. Il apparaît dans le casting et sur l’étiquette IA des clips.',
+      'tw.lang.h': 'La langue dans laquelle la vidéo de consentement est prononcée. Elle est vérifiée par reconnaissance vocale dans cette langue.',
+      'tw.portrait.h': 'Une photo nette et de face, visage bien visible, fond uni. Les apparences et les clips sont dérivés exactement de ce visage.',
+      'tw.consent.pick.h': 'Une courte vidéo où la personne prononce la phrase de consentement affichée ici, en une prise, visage visible. Sans elle aucun clip n’est rendu ; elle protège la personne dont le visage est utilisé.',
+      'tw.script.title.h': 'Un nom pour ce script, pour le retrouver : « Offre de mars », « Vidéo de bienvenue ».',
+      'tw.script.lang.h': 'La langue que parle le jumeau dans ce script. La voix clonée la suit ; doublez dans d’autres langues après le rendu.',
+      'tw.script.rung.h': 'Standard : un buste parlant naturel ; premium : ajoute le mouvement du corps et la synchronisation labiale la plus naturelle. Les crédits par seconde diffèrent.',
+      'tw.script.captions.h': 'Incruster les sous-titres du script dans le clip, dans la police de la marque. Recommandé : la plupart regardent sans le son.',
+      'tw.scene.look.h': 'Quelle apparence enregistrée (tenue et décor) le jumeau porte dans cette scène. Changez d’apparence entre les scènes pour varier.',
+      'tw.scene.broll.h': 'Plans facultatifs montrés à la place du jumeau pendant une partie de la scène, par exemple le produit en usage, tandis que la voix continue.',
+      'tw.scene.ex.1.t': 'Accroche',
+      'tw.scene.ex.1.b': 'Si vous gérez un [type d’entreprise], arrêtez de scroller : ceci change votre façon de [tâche].',
+      'tw.scene.ex.2.t': 'Offre',
+      'tw.scene.ex.2.b': 'Cette semaine seulement, [offre] sur [produit]. Touchez le lien, ça prend trente secondes.',
+      'tw.scene.ex.3.t': 'Conclusion',
+      'tw.scene.ex.3.b': 'Voilà comment nous obtenons [résultat] pour [type de client]. Envoyez-moi un message si vous voulez la même chose.',
+'tw.nav': 'Studio jumeau', 'tw.title': 'Studio jumeau', 'tw.sub': 'Votre visage et votre voix, avec un consentement filmé : filmez-vous en train de dire n’importe quel texte, dans n’importe quel look, en cinq langues — sans journée de tournage.',
       'tw.unavailable': 'Le studio jumeau n’est pas disponible pour le moment.', 'tw.ai': 'Chaque clip est marqué comme généré par IA et les indicateurs IA des réseaux sont activés à la publication.',
       'tw.new': 'Nouveau jumeau', 'tw.name': 'Nom', 'tw.name.ph': 'p. ex. Dana', 'tw.lang': 'Langue du clip de consentement',
       'tw.portrait': 'Portrait', 'tw.portrait.hint': 'Une photo nette, de face, le visage bien visible ; un fond uni donne les meilleurs résultats.', 'tw.portrait.pick': 'Choisir une photo',
@@ -142,7 +206,23 @@
       'tw.l.en': 'Anglais', 'tw.l.ro': 'Roumain', 'tw.l.el': 'Grec', 'tw.l.fr': 'Français', 'tw.l.de': 'Allemand'
     },
     de: {
-      'tw.nav': 'Zwillingsstudio', 'tw.title': 'Zwillingsstudio', 'tw.sub': 'Ihr eigenes Gesicht und Ihre eigene Stimme, mit Einwilligung vor der Kamera: Filmen Sie sich mit jedem Text, in jedem Look, in fünf Sprachen — ohne Drehtag.',
+      'tw.name.h': 'Der Name der Person, deren Zwilling das ist. Er erscheint in der Besetzung und auf dem KI-Hinweis der Clips.',
+      'tw.lang.h': 'Die Sprache, in der das Einwilligungsvideo gesprochen wird. Es wird per Spracherkennung in dieser Sprache geprüft.',
+      'tw.portrait.h': 'Ein scharfes, frontales Foto mit gut sichtbarem Gesicht und ruhigem Hintergrund. Looks und Clips werden genau aus diesem Gesicht abgeleitet.',
+      'tw.consent.pick.h': 'Ein kurzes Video, in dem die Person den hier gezeigten Einwilligungssatz spricht, in einer Aufnahme, Gesicht sichtbar. Ohne es wird kein Clip gerendert; es schützt die Person, deren Gesicht verwendet wird.',
+      'tw.script.title.h': 'Ein Name für dieses Skript, zum Wiederfinden: „März-Angebot“, „Begrüßungsvideo“.',
+      'tw.script.lang.h': 'Die Sprache, die der Zwilling in diesem Skript spricht. Die geklonte Stimme folgt ihr; in andere Sprachen synchronisieren Sie nach dem Render.',
+      'tw.script.rung.h': 'Standard ist ein natürlicher sprechender Kopf; Premium ergänzt Körperbewegung und die natürlichste Lippensynchronisation. Die Credits pro Sekunde unterscheiden sich.',
+      'tw.script.captions.h': 'Untertitel aus dem Skript in den Clip einbrennen, in der Markenschrift. Empfohlen: die meisten schauen ohne Ton.',
+      'tw.scene.look.h': 'Welchen gespeicherten Look (Kleidung und Umgebung) der Zwilling in dieser Szene trägt. Zwischen Szenen den Look wechseln für Abwechslung.',
+      'tw.scene.broll.h': 'Optionales Footage, das für einen Teil der Szene statt des Zwillings gezeigt wird, etwa das Produkt im Einsatz, während die Stimme weiterläuft.',
+      'tw.scene.ex.1.t': 'Aufhänger',
+      'tw.scene.ex.1.b': 'Wenn Sie ein [Geschäftstyp] führen, hören Sie auf zu scrollen: Das verändert, wie Sie [Aufgabe].',
+      'tw.scene.ex.2.t': 'Angebot',
+      'tw.scene.ex.2.b': 'Nur diese Woche: [Angebot] auf [Produkt]. Auf den Link tippen, dauert dreißig Sekunden.',
+      'tw.scene.ex.3.t': 'Schluss',
+      'tw.scene.ex.3.b': 'So erreichen wir [Ergebnis] für [Kundentyp]. Schreiben Sie mir, wenn Sie dasselbe wollen.',
+'tw.nav': 'Zwillingsstudio', 'tw.title': 'Zwillingsstudio', 'tw.sub': 'Ihr eigenes Gesicht und Ihre eigene Stimme, mit Einwilligung vor der Kamera: Filmen Sie sich mit jedem Text, in jedem Look, in fünf Sprachen — ohne Drehtag.',
       'tw.unavailable': 'Das Zwillingsstudio ist derzeit nicht verfügbar.', 'tw.ai': 'Jeder Clip wird als KI-generiert gekennzeichnet, und beim Veröffentlichen werden die KI-Kennzeichen der Netzwerke gesetzt.',
       'tw.new': 'Neuer Zwilling', 'tw.name': 'Name', 'tw.name.ph': 'z. B. Dana', 'tw.lang': 'Sprache des Einwilligungsclips',
       'tw.portrait': 'Porträt', 'tw.portrait.hint': 'Ein scharfes, frontales Foto mit gut sichtbarem Gesicht; ein ruhiger Hintergrund eignet sich am besten.', 'tw.portrait.pick': 'Foto auswählen',
@@ -197,7 +277,13 @@
     (kids || []).forEach(function (c) { if (c != null && c !== false) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return e;
   }
-  function lbl(key, input, vars) { return h('div', {}, [h('label', { cls: 'tw-lbl', text: T(key, vars) }), input]); }
+  // label + the field's "?" explanation (studio strings <key>.h), then the input
+  function lbl(key, input, vars) {
+    var lab = h('label', { cls: 'tw-lbl', text: T(key, vars) });
+    var q = (typeof AP.hint === 'function') ? AP.hint(key + '.h', T(key, vars)) : null;
+    var ex = (typeof AP.examples === 'function') ? AP.examples(key, input) : null;
+    return h('div', {}, [q ? h('div', { cls: 'kh' }, [lab, q]) : lab, input, ex]);
+  }
   function select(opts, value, onchange) {
     var s = h('select', { cls: 'inp', onchange: onchange });
     opts.forEach(function (o) { s.appendChild(h('option', { value: o.id, text: o.label })); });
@@ -567,6 +653,7 @@
           oninput: function () { sc.text = ta.value; sc.current = false; est.textContent = estText(); } });
         ta.value = sc.text || '';
         box.appendChild(ta);
+        if (!ro && typeof AP.examples === 'function') { var exr = AP.examples('tw.scene', ta); if (exr) box.appendChild(exr); }
         var look = select(lookOpts(), sc.look_id || '', function () { sc.look_id = look.value || null; sc.current = false; est.textContent = estText(); });
         look.disabled = ro;
         var broll = h('input', { cls: 'inp', type: 'text', maxlength: '200', placeholder: T('tw.scene.broll.ph'), value: sc.broll || '', disabled: ro,

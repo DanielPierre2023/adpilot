@@ -36,14 +36,16 @@ TikTok/LinkedIn/YouTube comments, CSV bulk import).
 
 ### Phase 1 — Right model for the job (the ladder)
 
+*Who the best specialist model is for each rubric, with evidence and prices, lives in `MODEL_RESEARCH.md` (checked 15 Dec 2026); the ladder below is what the code runs.*
+
 A catalogue module (`adpilot/providers/catalog.py`) lists, per category, three rungs
 with exact WaveSpeed model ids and list prices, and a `pick(category, complexity)`
-function. All prices are WaveSpeed list prices on 14 Dec 2026 (promotional discounts of
+function. All prices are WaveSpeed list prices on 15 Dec 2026 (promotional discounts of
 5 to 50 percent ignored, as the sheet advises).
 
 | Category | Economy (simple) | Standard | Premium (hero assets) |
 | --- | --- | --- | --- |
-| Picture, text-to-image | Z-Image Turbo $0.005 | Seedream 5.5 $0.02 (transparent PNG) | Nano Banana 3 2K $0.054; posters: Kling Image 4.0 $0.063; max fidelity GPT Image 2.6 Sunburst |
+| Picture, text-to-image | Z-Image Turbo $0.005 | Seedream 5.5 $0.02 (transparent PNG) | Nano Banana 3 2K $0.054; posters and finished ads with copy: GPT Image 2.6 Sunburst $0.05 (also the house OpenAI engine's default since 15 Dec 2026) |
 | Picture, edit / product consistency | Seedream 5.0 Flash edit $0.027 | Seedream 5.5 edit $0.0266; FLUX 3.1 edit (masks, boxes) $0.03 | Nano Banana 3 edit $0.056 (14 references, identity kept) |
 | Video, image-to-video | MiniMax H3 480p $0.04/s | WAN 3.0 720p $0.09/s (2–30 s, audio) | Seedance 2.5 720p $0.324/s; true 1080p: Kling 4.0 $0.2115/s |
 | Video, edit / restyle | MiniMax H3 edit | WAN 3.0 edit 720p | Seedance 2.5 edit 720p $0.396/s |

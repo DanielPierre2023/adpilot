@@ -78,6 +78,37 @@ export const _listAdsets = internalQuery({
   },
 });
 
+export const _deleteAdset = internalMutation({
+  // An ad set has no natural id: the dashboard names it by brand + the created_at it
+  // was listed with. Only rows of THIS account are read, so another tenant's row with
+  // the same brand and time can never go.
+  args: { brand: v.string(), createdAt: v.string(), accountId: v.string() },
+  handler: async (ctx, { brand, createdAt, accountId }) => {
+    const rows = await ctx.db
+      .query("adSets")
+      .withIndex("by_account_brand", (q) => q.eq("accountId", accountId).eq("brand", brand))
+      .collect();
+    let n = 0;
+    for (const r of rows) {
+      if (String((r.data || {}).created_at || "") === createdAt) { await ctx.db.delete(r._id); n += 1; }
+    }
+    return n;
+  },
+});
+
+export const _deleteCampaign = internalMutation({
+  args: { id: v.string(), accountId: v.string() },
+  handler: async (ctx, { id, accountId }) => {
+    const row = await ctx.db
+      .query("adCampaigns")
+      .withIndex("by_account_campaignId", (q) => q.eq("accountId", accountId).eq("campaignId", id))
+      .unique();
+    if (!row) return false;
+    await ctx.db.delete(row._id);
+    return true;
+  },
+});
+
 // --- public, authenticated gateways -------------------------------------------
 export const saveCampaign = mutation({
   args: { campaign: v.any(), accountId: v.string(), auth: v.optional(v.string()) },
@@ -116,5 +147,21 @@ export const listAdsets = query({
   handler: async (ctx, { brand, accountId, auth }) => {
     assertBackend(auth);
     return await ctx.runQuery(internal.ads._listAdsets, { brand, accountId });
+  },
+});
+
+export const deleteAdset = mutation({
+  args: { brand: v.string(), createdAt: v.string(), accountId: v.string(), auth: v.optional(v.string()) },
+  handler: async (ctx, { brand, createdAt, accountId, auth }) => {
+    assertBackend(auth);
+    return await ctx.runMutation(internal.ads._deleteAdset, { brand, createdAt, accountId });
+  },
+});
+
+export const deleteCampaign = mutation({
+  args: { id: v.string(), accountId: v.string(), auth: v.optional(v.string()) },
+  handler: async (ctx, { id, accountId, auth }) => {
+    assertBackend(auth);
+    return await ctx.runMutation(internal.ads._deleteCampaign, { id, accountId });
   },
 });

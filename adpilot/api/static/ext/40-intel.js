@@ -16,6 +16,16 @@
     'intel.curHint': 'The site prices in', 'intel.homeAction': 'The homepage is where customers act (single-page site)',
     'intel.saved': 'Saved', 'intel.lock': 'Product Lock',
     'intel.lockSub': 'Keeps the real product pixels; only the scene is generated.',
+    'intel.mode.h': 'Original pixels keeps the product exactly as photographed and builds the scene around it; recommended for packaging, labels and logos. AI edit lets the model re-light and reshape, and every result is checked for drift: a changed product is rejected.',
+    'intel.productUrl.h': 'The https address of a product picture: a packshot from your website or shop, the product in focus on a plain background. Right-click the picture in your browser and copy its address.',
+    'intel.quality.h': 'Draft for a quick look, standard for social posts, premium for a hero picture or print. Credits per picture rise with the tier.',
+    'intel.scene.h': 'Where to place the product and in what light: “on a marble counter next to fresh basil, soft morning light”. One or two lines; the product itself is not described, it comes from the picture.',
+    'intel.scene.ex.1.t': 'Kitchen counter',
+    'intel.scene.ex.1.b': 'on a marble counter next to fresh basil and a wooden board, soft morning light from the left',
+    'intel.scene.ex.2.t': 'Desk',
+    'intel.scene.ex.2.b': 'on a tidy oak desk beside a laptop and a cup of coffee, window light, calm',
+    'intel.scene.ex.3.t': 'Studio colour',
+    'intel.scene.ex.3.b': 'on a seamless backdrop in the brand colour, soft top light, a faint shadow, nothing else',
     'intel.productUrl': 'Product image URL', 'intel.scene': 'Scene', 'intel.mode': 'Mode',
     'intel.modeComposite': 'Original pixels (recommended)', 'intel.modeEdit': 'AI edit (checked for drift)',
     'intel.quality': 'Quality', 'intel.qLow': 'Draft', 'intel.qMed': 'Standard', 'intel.qHigh': 'Premium',
@@ -39,6 +49,16 @@
     'intel.curHint': 'Site-ul afișează prețuri în', 'intel.homeAction': 'Pagina principală este locul unde clienții acționează (site cu o pagină)',
     'intel.saved': 'Salvat', 'intel.lock': 'Product Lock',
     'intel.lockSub': 'Păstrează pixelii reali ai produsului; doar decorul este generat.',
+    'intel.mode.h': 'Pixeli originali păstrează produsul exact ca în fotografie și construiește scena în jurul lui; recomandat pentru ambalaje, etichete și logouri. Editare AI lasă modelul să re-lumineze și să remodeleze, iar fiecare rezultat e verificat pentru abateri: un produs schimbat e respins.',
+    'intel.productUrl.h': 'Adresa https a unei imagini de produs: un packshot de pe site-ul sau magazinul tău, produsul clar pe fundal simplu. Dă clic dreapta pe imagine în browser și copiază-i adresa.',
+    'intel.quality.h': 'Schiță pentru o privire rapidă, standard pentru postări sociale, premium pentru o imagine hero sau print. Creditele pe imagine cresc cu nivelul.',
+    'intel.scene.h': 'Unde să fie pus produsul și în ce lumină: „pe un blat de marmură lângă busuioc proaspăt, lumină blândă de dimineață”. Una sau două linii; produsul nu se descrie, vine din imagine.',
+    'intel.scene.ex.1.t': 'Blat de bucătărie',
+    'intel.scene.ex.1.b': 'pe un blat de marmură lângă busuioc proaspăt și un tocător de lemn, lumină blândă de dimineață din stânga',
+    'intel.scene.ex.2.t': 'Birou',
+    'intel.scene.ex.2.b': 'pe un birou de stejar ordonat, lângă un laptop și o ceașcă de cafea, lumină de la fereastră, calm',
+    'intel.scene.ex.3.t': 'Culoare de studio',
+    'intel.scene.ex.3.b': 'pe un fundal continuu în culoarea brandului, lumină blândă de sus, o umbră discretă, nimic altceva',
     'intel.productUrl': 'URL imagine produs', 'intel.scene': 'Decor', 'intel.mode': 'Mod',
     'intel.modeComposite': 'Pixeli originali (recomandat)', 'intel.modeEdit': 'Editare AI (verificată)',
     'intel.quality': 'Calitate', 'intel.qLow': 'Schiță', 'intel.qMed': 'Standard', 'intel.qHigh': 'Premium',
@@ -62,6 +82,16 @@
     'intel.curHint': 'Ο ιστότοπος τιμολογεί σε', 'intel.homeAction': 'Η αρχική σελίδα είναι εκεί όπου δρουν οι πελάτες (ιστότοπος μίας σελίδας)',
     'intel.saved': 'Αποθηκεύτηκε', 'intel.lock': 'Product Lock',
     'intel.lockSub': 'Κρατά τα πραγματικά pixel του προϊόντος· μόνο το σκηνικό δημιουργείται.',
+    'intel.mode.h': 'Τα αρχικά pixel κρατούν το προϊόν ακριβώς όπως φωτογραφήθηκε και χτίζουν τη σκηνή γύρω του· συνιστάται για συσκευασίες, ετικέτες και λογότυπα. Η επεξεργασία AI αφήνει το μοντέλο να ξαναφωτίσει και να αναδιαμορφώσει, και κάθε αποτέλεσμα ελέγχεται για απόκλιση: ένα αλλαγμένο προϊόν απορρίπτεται.',
+    'intel.productUrl.h': 'Η διεύθυνση https μιας εικόνας προϊόντος: packshot από τον ιστότοπο ή το κατάστημά σας, το προϊόν εστιασμένο σε απλό φόντο. Δεξί κλικ στην εικόνα στον browser και αντιγράψτε τη διεύθυνσή της.',
+    'intel.quality.h': 'Πρόχειρο για γρήγορη ματιά, κανονικό για αναρτήσεις, premium για εικόνα hero ή εκτύπωση. Οι μονάδες ανά εικόνα ανεβαίνουν με το επίπεδο.',
+    'intel.scene.h': 'Πού να τοποθετηθεί το προϊόν και με τι φως: «σε μαρμάρινο πάγκο δίπλα σε φρέσκο βασιλικό, απαλό πρωινό φως». Μία ή δύο γραμμές· το ίδιο το προϊόν δεν περιγράφεται, έρχεται από την εικόνα.',
+    'intel.scene.ex.1.t': 'Πάγκος κουζίνας',
+    'intel.scene.ex.1.b': 'σε μαρμάρινο πάγκο δίπλα σε φρέσκο βασιλικό και ξύλινη σανίδα, απαλό πρωινό φως από αριστερά',
+    'intel.scene.ex.2.t': 'Γραφείο',
+    'intel.scene.ex.2.b': 'σε τακτοποιημένο δρύινο γραφείο δίπλα σε φορητό υπολογιστή και ένα φλιτζάνι καφέ, φως παραθύρου, ήρεμο',
+    'intel.scene.ex.3.t': 'Χρώμα στούντιο',
+    'intel.scene.ex.3.b': 'σε ενιαίο φόντο στο χρώμα της μάρκας, απαλό φως από πάνω, μια αχνή σκιά, τίποτα άλλο',
     'intel.productUrl': 'URL εικόνας προϊόντος', 'intel.scene': 'Σκηνικό', 'intel.mode': 'Λειτουργία',
     'intel.modeComposite': 'Αρχικά pixel (συνιστάται)', 'intel.modeEdit': 'Επεξεργασία AI (ελέγχεται)',
     'intel.quality': 'Ποιότητα', 'intel.qLow': 'Πρόχειρο', 'intel.qMed': 'Κανονική', 'intel.qHigh': 'Premium',
@@ -85,6 +115,16 @@
     'intel.curHint': 'Le site affiche ses prix en', 'intel.homeAction': 'La page d’accueil est l’endroit où les clients agissent (site d’une page)',
     'intel.saved': 'Enregistré', 'intel.lock': 'Product Lock',
     'intel.lockSub': 'Garde les vrais pixels du produit ; seul le décor est généré.',
+    'intel.mode.h': 'Pixels d’origine garde le produit exactement comme photographié et construit la scène autour ; recommandé pour emballages, étiquettes et logos. Retouche IA laisse le modèle rééclairer et remodeler, et chaque résultat est vérifié : un produit modifié est rejeté.',
+    'intel.productUrl.h': 'L’adresse https d’une image du produit : un packshot de votre site ou boutique, produit net sur fond uni. Clic droit sur l’image dans le navigateur, puis copiez son adresse.',
+    'intel.quality.h': 'Brouillon pour un coup d’œil, standard pour les publications, premium pour une image hero ou l’impression. Les crédits par image augmentent avec le niveau.',
+    'intel.scene.h': 'Où placer le produit et dans quelle lumière : « sur un plan de travail en marbre près de basilic frais, douce lumière du matin ». Une ou deux lignes ; le produit lui-même n’est pas décrit, il vient de l’image.',
+    'intel.scene.ex.1.t': 'Plan de travail',
+    'intel.scene.ex.1.b': 'sur un plan de travail en marbre près de basilic frais et d’une planche en bois, douce lumière du matin venant de la gauche',
+    'intel.scene.ex.2.t': 'Bureau',
+    'intel.scene.ex.2.b': 'sur un bureau en chêne bien rangé à côté d’un ordinateur portable et d’une tasse de café, lumière de fenêtre, calme',
+    'intel.scene.ex.3.t': 'Couleur studio',
+    'intel.scene.ex.3.b': 'sur un fond uni dans la couleur de la marque, douce lumière zénithale, une ombre légère, rien d’autre',
     'intel.productUrl': 'URL de l’image produit', 'intel.scene': 'Décor', 'intel.mode': 'Mode',
     'intel.modeComposite': 'Pixels d’origine (recommandé)', 'intel.modeEdit': 'Retouche IA (vérifiée)',
     'intel.quality': 'Qualité', 'intel.qLow': 'Brouillon', 'intel.qMed': 'Standard', 'intel.qHigh': 'Premium',
@@ -108,6 +148,16 @@
     'intel.curHint': 'Die Website zeigt Preise in', 'intel.homeAction': 'Die Startseite ist der Ort, an dem Kunden handeln (One-Pager)',
     'intel.saved': 'Gespeichert', 'intel.lock': 'Product Lock',
     'intel.lockSub': 'Behält die echten Produktpixel; nur die Szene wird generiert.',
+    'intel.mode.h': 'Originalpixel behält das Produkt genau wie fotografiert und baut die Szene darum; empfohlen für Verpackungen, Etiketten und Logos. KI-Bearbeitung lässt das Modell neu ausleuchten und umformen, und jedes Ergebnis wird auf Abweichung geprüft: ein verändertes Produkt wird verworfen.',
+    'intel.productUrl.h': 'Die https-Adresse eines Produktbilds: ein Packshot von Ihrer Website oder Ihrem Shop, das Produkt scharf vor ruhigem Hintergrund. Im Browser mit rechts auf das Bild klicken und die Bildadresse kopieren.',
+    'intel.quality.h': 'Entwurf für einen schnellen Blick, Standard für Social Posts, Premium für ein Hero-Bild oder Druck. Die Credits pro Bild steigen mit der Stufe.',
+    'intel.scene.h': 'Wo das Produkt stehen soll und in welchem Licht: „auf einer Marmorplatte neben frischem Basilikum, weiches Morgenlicht“. Ein oder zwei Zeilen; das Produkt selbst wird nicht beschrieben, es kommt aus dem Bild.',
+    'intel.scene.ex.1.t': 'Küchenplatte',
+    'intel.scene.ex.1.b': 'auf einer Marmorplatte neben frischem Basilikum und einem Holzbrett, weiches Morgenlicht von links',
+    'intel.scene.ex.2.t': 'Schreibtisch',
+    'intel.scene.ex.2.b': 'auf einem aufgeräumten Eichenschreibtisch neben Laptop und Kaffeetasse, Fensterlicht, ruhig',
+    'intel.scene.ex.3.t': 'Studiofarbe',
+    'intel.scene.ex.3.b': 'vor einem nahtlosen Hintergrund in der Markenfarbe, weiches Licht von oben, ein zarter Schatten, sonst nichts',
     'intel.productUrl': 'Produktbild-URL', 'intel.scene': 'Szene', 'intel.mode': 'Modus',
     'intel.modeComposite': 'Originalpixel (empfohlen)', 'intel.modeEdit': 'KI-Bearbeitung (geprüft)',
     'intel.quality': 'Qualität', 'intel.qLow': 'Entwurf', 'intel.qMed': 'Standard', 'intel.qHigh': 'Premium',
@@ -308,9 +358,14 @@
     card.appendChild(el('p', 'ix-sub', AP.t('intel.lockSub')));
     var form = el('div', 'ix-form');
     function field(label, input) {
-      var w = el('label', 'fld');
-      w.appendChild(el('div', 'ix-k', AP.t(label)));
+      var w = el('div', 'fld');
+      if (!input.id) input.id = 'ix_' + label.replace(/[^a-zA-Z0-9]/g, '_');
+      var k = document.createElement('label'); k.className = 'ix-k'; k.htmlFor = input.id; k.textContent = AP.t(label);
+      var q = (typeof AP.hint === 'function') ? AP.hint(label + '.h', AP.t(label)) : null;
+      if (q) { var kh = el('div', 'kh'); kh.appendChild(k); kh.appendChild(q); w.appendChild(kh); } else w.appendChild(k);
       w.appendChild(input);
+      var ex = (typeof AP.examples === 'function') ? AP.examples(label, input) : null;
+      if (ex) w.appendChild(ex);
       form.appendChild(w);
       return input;
     }

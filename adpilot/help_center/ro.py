@@ -79,6 +79,7 @@ C = {
                 ("Dacă adresa aparține deja unuia dintre brandurile dumneavoastră, acel brand este refolosit. Puteți "
                  "totuși să setați manual obiectivul, rețelele, între 1 și {max_variants} variante și limba înainte "
                  "de generare."),
+            'Fiecare câmp de formular are un mic buton ? lângă eticheta lui. Vă spune ce să puneți în câmp, dă un exemplu și explică ce schimbă câmpul; „Citește mai mult în Ajutor” deschide articolul despre acea zonă. Pe telefon, atingeți-l; o atingere în afara lui sau Escape îl închide. Câmpurile de text liber (briefuri, scenarii, descrieri) afișează și exemple sub câmp: o atingere inserează un șablon pe care îl adaptați.',
             ],
         },
         "publishall": {
@@ -286,6 +287,9 @@ C = {
                  "generat de AI (articolul 50 alineatul (4) din Regulamentul UE privind inteligența "
                  "artificială), de exemplu cu [[kit.aiLabel]] din [[nav.brandkit]]. Formularul pentru "
                  "prezentator arată dacă eticheta este activată pentru brand."),
+            ('Șterge un videoclip cu × de pe card sau cu [[vx.delete]] din editor: fișierul, afișul și fiecare '
+             'versiune salvată dispar după confirmare. Un videoclip care încă se randează nu poate fi șters până '
+             'nu s-a terminat (sau a eșuat).'),
             ],
         },
         "intel": {
@@ -823,6 +827,12 @@ C = {
                  "[[set.team]]."),
                 ("Pe telefon, primele patru vizualizări stau în bara de jos, iar restul sub butonul Mai multe; fiecare "
                  "vizualizare funcționează la lățimea telefonului."),
+            ('Șterge ce nu mai ai nevoie: pe un card de campanie din [[nav.dashboard]], meniul de opțiuni are '
+             '[[dash.delete]] — campania dispare din istoric împreună cu înregistrarea ei; imaginile pe care o '
+             'postare programată le folosește deja îi rămân disponibile. În [[vx.nav]] fiecare card video are un '
+             'buton de ștergere (iar editorul un buton [[vx.delete]]): fișierul, afișul și toate versiunile '
+             'salvate dispar. Ambele cer confirmare și nu pot fi anulate; un videoclip care încă se randează '
+             'așteaptă până se termină.'),
             ],
         },
         "memory": {
