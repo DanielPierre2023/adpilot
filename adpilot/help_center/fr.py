@@ -368,6 +368,44 @@ C = {
                  "deuxième réseau et des collaborations."),
             ],
         },
+        "twin": {
+            "title": "Studio jumeau : votre visage et votre voix, avec consentement",
+            "intro": ("[[tw.nav]] vous filme sans journée de tournage : un portrait et un court clip de consentement "
+                      "créent un jumeau qui dit n'importe quel texte, dans n'importe quel look, dans les cinq langues "
+                      "du studio, avec votre propre voix. Le consentement est filmé et vérifié avant que le jumeau "
+                      "puisse servir ; les clips sont marqués comme générés par IA et les indicateurs IA des réseaux "
+                      "sont activés à la publication."),
+            "steps": [
+                ("Ouvrez [[tw.nav]], donnez un nom au jumeau, choisissez la langue du clip de consentement et une "
+                 "photo nette, de face, puis appuyez sur [[tw.create]]. Le jumeau affiche sa phrase de consentement "
+                 "avec un code à quatre chiffres."),
+                ("Enregistrez un clip de 10 à 120 secondes : lisez la phrase à voix haute, le code chiffre par chiffre, "
+                 "puis continuez à parler naturellement pendant environ 30 secondes. Choisissez le fichier et appuyez "
+                 "sur [[tw.consent.send]]. Le clip est vérifié : le code doit être audible et la durée conforme. "
+                 "L'enregistrement devient aussi la référence de la voix."),
+                ("Ajoutez des looks avec [[tw.looks.add]] : une tenue, un décor ou un autre éclairage, décrits en "
+                 "quelques mots ; la personne reste la même. Chaque look coûte une petite redevance image ; un jumeau "
+                 "en conserve jusqu'à douze."),
+                ("Choisissez une voix avec [[tw.voice.use]] : la voix instantanée est clonée à partir de "
+                 "l'enregistrement à chaque rendu ; le clone HD est créé une fois puis parle en qualité studio "
+                 "(offres avec présentateur premium)."),
+                ("Appuyez sur [[tw.scripts.new]], écrivez jusqu'à huit scènes, choisissez un look par scène et, si vous "
+                 "le souhaitez, un plan de coupe B-roll. Choisissez le niveau des images, les formats (9:16, 1:1, 16:9, "
+                 "4:5) et le style des sous-titres. L'estimation affiche les secondes et les crédits avant d'appuyer "
+                 "sur [[tw.render]]."),
+                ("Modifiez une scène et relancez le rendu : seules les scènes modifiées sont refilmées, les autres "
+                 "gardent leurs images. Appuyez sur [[tw.translate.go]] pour doubler le script dans une autre langue "
+                 "avec la même voix ; les clips arrivent dans la galerie, prêts à publier ou à glisser dans un spot."),
+            ],
+            "notes": [
+                ("Les images sont facturées par tranche de 15 secondes entamée au niveau choisi, la parole par tranche "
+                 "de 1 000 caractères entamée au niveau de la voix, et un plan de coupe une fois par scène ; les looks "
+                 "et la mise en place de la voix sont des frais uniques. La vérification du consentement est gratuite."),
+                ("Le code prononcé et la durée du clip sont vérifiés ; la correspondance du visage ne l'est pas encore. "
+                 "Supprimer un jumeau retire ses looks, sa voix et l'enregistrement de référence ; les clips terminés "
+                 "restent dans la galerie. La voix n'est jamais utilisée pour le contenu d'un autre compte."),
+            ],
+        },
         "connect": {
             "title": "Connecter vos comptes sociaux",
             "intro": ("Vous vous connectez sur le site de chaque réseau ; AdPilot ne voit jamais votre mot de passe et "

@@ -13,6 +13,7 @@ from .. import entitlements as ent
 _RATE = {"score": ("ADPILOT_RATE_SCORE_PER_MIN", 30), "radar": ("ADPILOT_RATE_RADAR_PER_MIN", 4),
          "expand": ("ADPILOT_RATE_EXPAND_PER_MIN", 6), "memory": ("ADPILOT_RATE_MEMORY_PER_MIN", 60),
          "plan": ("ADPILOT_RATE_PLAN_PER_MIN", 6), "cast": ("ADPILOT_RATE_CAST_PER_MIN", 4),
+         "twin": ("ADPILOT_RATE_TWIN_PER_MIN", 12),
          "remix": ("ADPILOT_RATE_REMIX_PER_MIN", 6), "upload_video": ("ADPILOT_RATE_UPLOAD_VIDEO_PER_MIN", 10),
          "cartoon": ("ADPILOT_RATE_CARTOON_PER_MIN", 10), "team": ("ADPILOT_RATE_TEAM_PER_MIN", 4)}
 

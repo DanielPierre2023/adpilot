@@ -68,6 +68,18 @@ def worst_costs_usd() -> dict[tuple[str, str], tuple[str, float]]:
         chain = ws.avatar_chain(tier)
         who, usd = max(((m, ws.avatar_cost_usd(BLOCK_S, m)) for m in chain), key=lambda x: x[1])
         out[("presenter", q)] = (who, usd)
+    # Twin Studio: talking footage per block on each ladder rung, speech per started 1k
+    # characters, a voice clone, a look (one 2k edit with the portrait as reference) and a
+    # 5 s B-roll cutaway on the video ladder's economy rung
+    from adpilot.providers import catalog
+    from adpilot.twin import scripts as twin_scripts
+    for rung, cx in twin_scripts.RUNG_COMPLEXITY.items():
+        out[("avatar", rung)] = (catalog.pick("avatar", cx).id, catalog.usd("avatar", cx, BLOCK_S))
+    for rung, cx in (("economy", "simple"), ("premium", "complex")):
+        out[("speech", rung)] = (catalog.pick("speech", cx).id, catalog.usd("speech", cx, 1))
+        out[("clone", rung)] = (catalog.pick("clone", cx).id, catalog.usd("clone", cx, 1))
+    out[("image", "look")] = ("image-edit", ws.image_edit_cost_usd("2k", 2))
+    out[("video", "broll")] = ("wavespeed-draft", ws.cost_usd(twin_scripts.BROLL_S, "draft"))
     return out
 
 

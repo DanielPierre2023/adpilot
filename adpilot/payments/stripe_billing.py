@@ -309,6 +309,8 @@ def product_description(spec: dict) -> str:
         tools.append(n(f["mascots"], "mascots") + " per brand")
     if f["presenters"]:
         tools.append(n(f["presenters"], "presenters") + " per brand" + (", premium tier" if f["premium_presenter"] else ""))
+    if f.get("twins"):
+        tools.append(n(f["twins"], "twins") + " (own face and voice)")
     nets = list(p["paid_networks"])
     if nets:
         tools.append("paid ads on " + ("all networks" if len(nets) >= len(ent.ALL_NETWORKS) else ", ".join(nets)))

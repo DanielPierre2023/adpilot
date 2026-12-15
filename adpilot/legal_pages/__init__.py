@@ -195,11 +195,21 @@ def weights_table(lang: str) -> str:
     for k, v in ent.CREDIT_WEIGHTS.get("image", {}).items():
         rows.append([_ui(lang, "w_image", q=q(k)), str(v)])
     for k, v in ent.CREDIT_WEIGHTS.get("video", {}).items():
-        label = _ui(lang, "w_motion", s=ent.VIDEO_BLOCK_SECONDS) if k == "motion" else \
-            _ui(lang, "w_video", q=q(k), s=ent.VIDEO_BLOCK_SECONDS)
+        if k == "motion":
+            label = _ui(lang, "w_motion", s=ent.VIDEO_BLOCK_SECONDS)
+        elif k == "broll":
+            label = _ui(lang, "w_broll")
+        else:
+            label = _ui(lang, "w_video", q=q(k), s=ent.VIDEO_BLOCK_SECONDS)
         rows.append([label, str(v)])
     for k, v in ent.CREDIT_WEIGHTS.get("cast", {}).items():
         rows.append([_ui(lang, "w_cast_" + k), str(v)])
+    for k, v in ent.CREDIT_WEIGHTS.get("avatar", {}).items():
+        rows.append([_ui(lang, "w_avatar", q=q(k), s=ent.VIDEO_BLOCK_SECONDS), str(v)])
+    for k, v in ent.CREDIT_WEIGHTS.get("speech", {}).items():
+        rows.append([_ui(lang, "w_speech", q=q(k)), str(v)])
+    for k, v in ent.CREDIT_WEIGHTS.get("clone", {}).items():
+        rows.append([_ui(lang, "w_clone", q=q(k)), str(v)])
     for _k, v in ent.CREDIT_WEIGHTS.get("copy", {}).items():
         rows.append([_ui(lang, "w_copy"), str(v)])
     return _table([_ui(lang, "th_output"), _ui(lang, "th_cost")], rows)

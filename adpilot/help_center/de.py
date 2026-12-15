@@ -371,6 +371,45 @@ C = {
                  "Netzwerk, dann Serienproduktion, dann ein zweites Netzwerk und Kooperationen."),
             ],
         },
+        "twin": {
+            "title": "Zwillingsstudio: Ihr Gesicht und Ihre Stimme, mit Einwilligung",
+            "intro": ("[[tw.nav]] filmt Sie ohne Drehtag: Ein Porträt und ein kurzer Einwilligungsclip ergeben einen "
+                      "Zwilling, der jeden Text in jedem Look und in den fünf Studiosprachen mit Ihrer eigenen Stimme "
+                      "spricht. Die Einwilligung wird vor der Kamera aufgezeichnet und geprüft, bevor der Zwilling "
+                      "verwendet werden kann; die Clips werden als KI-generiert gekennzeichnet, und beim Veröffentlichen "
+                      "werden die KI-Kennzeichen der Netzwerke gesetzt."),
+            "steps": [
+                ("Öffnen Sie [[tw.nav]], geben Sie dem Zwilling einen Namen, wählen Sie die Sprache des "
+                 "Einwilligungsclips und ein scharfes, frontales Foto und drücken Sie [[tw.create]]. Der Zwilling zeigt "
+                 "seinen Einwilligungssatz mit einem vierstelligen Code."),
+                ("Nehmen Sie einen Clip von 10 bis 120 Sekunden auf: Lesen Sie den Satz laut vor, den Code Ziffer für "
+                 "Ziffer, und sprechen Sie dann etwa 30 Sekunden natürlich weiter. Wählen Sie die Datei und drücken Sie "
+                 "[[tw.consent.send]]. Der Clip wird geprüft: Der Code muss zu hören sein und die Länge passen. Die "
+                 "Aufnahme wird zugleich die Referenz für die Stimme."),
+                ("Fügen Sie mit [[tw.looks.add]] Looks hinzu: ein Outfit, eine Umgebung oder anderes Licht, in wenigen "
+                 "Worten beschrieben; die Person bleibt dieselbe. Jeder Look kostet eine kleine Bildgebühr; ein Zwilling "
+                 "behält bis zu zwölf."),
+                ("Wählen Sie mit [[tw.voice.use]] eine Stimme: Die Sofortstimme wird bei jedem Rendern aus der Aufnahme "
+                 "geklont; der HD-Klon wird einmal erstellt und spricht danach in Studioqualität (Tarife mit "
+                 "Premium-Presenter)."),
+                ("Drücken Sie [[tw.scripts.new]], schreiben Sie bis zu acht Szenen, wählen Sie je Szene einen Look und "
+                 "nach Wunsch einen B-Roll-Zwischenschnitt. Wählen Sie die Aufnahmestufe, die Formate (9:16, 1:1, 16:9, "
+                 "4:5) und den Untertitelstil. Die Schätzung zeigt Sekunden und Credits, bevor Sie [[tw.render]] "
+                 "drücken."),
+                ("Bearbeiten Sie eine Szene und rendern Sie erneut: Nur geänderte Szenen werden neu gefilmt, die übrigen "
+                 "behalten ihre Aufnahmen. Drücken Sie [[tw.translate.go]], um das Skript mit derselben Stimme in eine "
+                 "andere Sprache zu synchronisieren; die Clips landen in der Galerie, bereit zum Veröffentlichen oder "
+                 "für einen Spot."),
+            ],
+            "notes": [
+                ("Aufnahmen werden je angefangene 15 Sekunden auf der gewählten Stufe berechnet, Sprache je angefangene "
+                 "1.000 Zeichen auf der Stimmstufe und ein Zwischenschnitt einmal je Szene; Looks und die Einrichtung "
+                 "der Stimme sind einmalige Gebühren. Die Prüfung der Einwilligung kostet nichts."),
+                ("Geprüft werden der gesprochene Code und die Cliplänge; der Gesichtsabgleich wird noch nicht geprüft. "
+                 "Das Löschen eines Zwillings entfernt seine Looks, seine Stimme und die Referenzaufnahme; fertige Clips "
+                 "bleiben in der Galerie. Die Stimme wird nie für Inhalte eines anderen Kontos verwendet."),
+            ],
+        },
         "connect": {
             "title": "Social-Media-Konten verbinden",
             "intro": ("Sie melden sich auf der Website des jeweiligen Netzwerks an; AdPilot sieht Ihr Passwort nie und "

@@ -64,8 +64,10 @@ def test_plan_feature_matrix_is_the_approved_one():
     for k, v in f.items():
         assert set(v) == set(e.FEATURE_KEYS), k
     assert f["free"] == {"cartoon": True, "cartoon_trial": 2, "mascots": 0, "remix": False, "clone": False,
-                         "restyle": False, "presenters": 0, "premium_presenter": False}
+                         "restyle": False, "presenters": 0, "premium_presenter": False, "twins": 0}
     assert f["creator"]["mascots"] == 1 and f["creator"]["presenters"] == 1 and f["creator"]["remix"]
+    assert f["creator"]["twins"] == 1 and f["business"]["twins"] == 3 and f["agency"]["twins"] == 10
+    assert f["agency_pro"]["twins"] == -1 and f["enterprise"]["twins"] == -1 and f["owner"]["twins"] == -1
     assert not f["creator"]["clone"] and not f["creator"]["restyle"] and not f["creator"]["premium_presenter"]
     assert f["business"]["mascots"] == 3 and f["business"]["presenters"] == 3
     assert f["business"]["clone"] and f["business"]["restyle"] and f["business"]["premium_presenter"]

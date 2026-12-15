@@ -72,6 +72,15 @@ parameter on every task; admin "engines" panel shows the rung used.
 
 ### Phase 2 — Your face, your voice (Twin Studio)
 
+> **Shipped (branch, 15 Dec 2026):** `adpilot/twin/` (twins per account with the consent sentence
+> and code, the `twin.verify` job: audio extracted, transcribed on the house speech-to-text, code
+> heard; looks via the premium image-edit rung; instant and HD voice; `scripts.py` with the
+> estimate, per-kind reservations, the `twin.render` job with per-scene reuse, B-roll cutaways,
+> captions and cuts per aspect, and transcreated dubbing), routes under `/twins/*`, the studio
+> view `47-twin.js`, the help article, pricing/terms rows and `tests/test_twin_studio*.py`.
+> Not yet: the face match of the consent clip (recorded as *not checked*), phone capture in the
+> browser, lip-synced dubbing of finished footage (dubbing re-renders the scenes instead).
+
 What HeyGen asks for (1 to 2 minutes of continuous video, a consent clip under 30 s with
 a spoken two-digit code, 30 minutes on camera) versus what the WaveSpeed avatar models
 need (one portrait photo + audio). We take the easy path and keep the consent bar:

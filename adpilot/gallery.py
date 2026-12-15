@@ -71,7 +71,7 @@ def record_owner(media_id: str, kind: str, account_id: Optional[str], size: int 
         acct = _account(account_id)
         s = get_store()
         s.put_record(MEDIA_COLLECTION, mid, {"kind": kind, "bytes": int(size),
-                     "mime": "video/mp4" if kind == "video" else "image/png",
+                     "mime": {"video": "video/mp4", "audio": "audio/mpeg"}.get(kind, "image/png"),
                      "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds")}, acct)
         s.put_record(OWNER_COLLECTION, mid, {"owner": acct, "kind": kind}, PLATFORM)
     except Exception:
@@ -230,6 +230,40 @@ def save_video(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[
         return None
     record_owner(vid, "video", account_id, len(data))
     return vid, f"/video/file/{vid}"
+
+
+def save_audio(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[str, str]]:
+    """Persist audio bytes (MP3) durably for the account; returns ``(id, "")`` (audio has
+    no public url: it is read back server-side only, e.g. a twin's reference voice).
+    Never raises."""
+    if not data:
+        return None
+    sid = _save_durable(data)
+    if sid:
+        record_owner(sid, "audio", account_id, len(data))
+        return sid, ""
+    aid_ = _secrets.token_hex(16)
+    try:
+        (_dir() / f"{aid_}.mp3").write_bytes(data)
+    except Exception:
+        return None
+    record_owner(aid_, "audio", account_id, len(data))
+    return aid_, ""
+
+
+def load_audio(audio_id: str) -> Optional[bytes]:
+    """Audio bytes for an id from :func:`save_audio` — durable store first, then local disk."""
+    aid_ = clean_id(audio_id)
+    if not aid_:
+        return None
+    d = load_durable(aid_)
+    if d is not None:
+        return d
+    try:
+        p = _dir() / f"{aid_}.mp3"
+        return p.read_bytes() if p.is_file() else None
+    except Exception:
+        return None
 
 
 def load_video(video_id: str) -> Optional[bytes]:

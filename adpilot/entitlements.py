@@ -123,30 +123,43 @@ CREDIT_WEIGHTS: dict[str, dict[str, int]] = {
     # one-time casting: a brand mascot sheet (portrait + poses) / a generated presenter (portraits)
     "cast": {"mascot": 11, "presenter": 12},
     "copy": {"standard": 0},
+    # Twin Studio (adpilot/twin): the person's own face and voice on the model ladder
+    # (providers/catalog.py). "avatar": a talking-twin clip per started 15 s, by rung;
+    # "speech": the twin's cloned voice per started 1,000 characters (economy = reference-
+    # audio clone, premium = the one-time premium clone's HD voice); "clone": making the
+    # voice (economy once, premium once); image "look": one outfit / setting variant of the
+    # portrait; video "broll": one cutaway clip (economy footage rung, at most 15 s).
+    "avatar": {"economy": 4, "standard": 11, "premium": 25},
+    "speech": {"economy": 1, "premium": 2},
+    "clone": {"economy": 3, "premium": 30},
 }
+CREDIT_WEIGHTS["image"]["look"] = 3
+CREDIT_WEIGHTS["video"]["broll"] = 10
+BLOCK_KINDS = ("video", "avatar")       # charged per started VIDEO_BLOCK_SECONDS block
 VIDEO_BLOCK_SECONDS = 15
 
 # Creative features by plan (approved Dec 2026). Counts are per BRAND and -1 = unlimited:
 # "mascots" / "presenters" are how many cast characters a brand may keep. "cartoon_trial"
-# is the number of watermarked cartoon stills the Free plan may make in total.
+# is the number of watermarked cartoon stills the Free plan may make in total. "twins" is
+# per ACCOUNT: how many digital twins (own face + voice, Twin Studio) the account may keep.
 PLAN_FEATURES: dict[str, dict] = {
     "free": {"cartoon": True, "cartoon_trial": 2, "mascots": 0, "remix": False, "clone": False,
-             "restyle": False, "presenters": 0, "premium_presenter": False},
+             "restyle": False, "presenters": 0, "premium_presenter": False, "twins": 0},
     "creator": {"cartoon": True, "cartoon_trial": 0, "mascots": 1, "remix": True, "clone": False,
-                "restyle": False, "presenters": 1, "premium_presenter": False},
+                "restyle": False, "presenters": 1, "premium_presenter": False, "twins": 1},
     "business": {"cartoon": True, "cartoon_trial": 0, "mascots": 3, "remix": True, "clone": True,
-                 "restyle": True, "presenters": 3, "premium_presenter": True},
+                 "restyle": True, "presenters": 3, "premium_presenter": True, "twins": 3},
     "agency": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
-               "restyle": True, "presenters": 10, "premium_presenter": True},
+               "restyle": True, "presenters": 10, "premium_presenter": True, "twins": 10},
     "agency_pro": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
-                   "restyle": True, "presenters": -1, "premium_presenter": True},
+                   "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1},
     "enterprise": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
-                   "restyle": True, "presenters": -1, "premium_presenter": True},
+                   "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1},
     "owner": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
-              "restyle": True, "presenters": -1, "premium_presenter": True},
+              "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1},
 }
 FEATURE_KEYS = ("cartoon", "cartoon_trial", "mascots", "remix", "clone", "restyle", "presenters",
-                "premium_presenter")
+                "premium_presenter", "twins")
 for _k, _p in PLANS.items():
     _p["features"] = dict(PLAN_FEATURES[_k])
 
@@ -253,7 +266,7 @@ def feature(plan_name: Optional[str], key: str):
 # what to call a feature in an entitlement error (tenant-facing, no provider names)
 _FEATURE_LABEL = {"cartoon": "Cartoon style", "remix": "Ad remix", "clone": "Video ad clone",
                   "restyle": "Own-ad restyle", "premium_presenter": "The premium presenter tier",
-                  "mascots": "Brand mascots", "presenters": "Generated presenters"}
+                  "mascots": "Brand mascots", "presenters": "Generated presenters", "twins": "Twin Studio"}
 
 
 def require_feature(account_id: Optional[str], key: str) -> dict:
@@ -267,8 +280,9 @@ def require_feature(account_id: Optional[str], key: str) -> dict:
 
 
 def cast_limit(account_id: Optional[str], key: str) -> int:
-    """How many cast ``key`` ("mascots" / "presenters") a brand may keep (-1 = unlimited)."""
-    if key not in ("mascots", "presenters"):
+    """How many cast ``key`` ("mascots" / "presenters") a brand may keep, or "twins" an
+    account may keep (-1 = unlimited)."""
+    if key not in ("mascots", "presenters", "twins"):
         raise ValueError(f"unknown cast kind {key!r}")
     return int(plan(plan_of(_norm(account_id)))["features"][key])
 
@@ -283,7 +297,7 @@ def credits_for(kind: str, units: int = 1, *, quality: str = "standard",
     if w is None:
         raise ValueError(f"unknown quality {quality!r} for {kind}")
     n = max(0, int(units))
-    if kind == "video":
+    if kind in BLOCK_KINDS:
         n *= max(1, math.ceil(max(1, int(duration_s)) / VIDEO_BLOCK_SECONDS))
     return w * n
 

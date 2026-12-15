@@ -353,6 +353,43 @@ C = {
                  "rețea la început, apoi producție în serie, apoi o a doua rețea și colaborări."),
             ],
         },
+        "twin": {
+            "title": "Studio geamăn: fața și vocea dumneavoastră, cu consimțământ",
+            "intro": ("[[tw.nav]] vă filmează fără zi de filmare: un portret și un clip scurt de consimțământ creează un "
+                      "geamăn care spune orice text, în orice look, în cele cinci limbi ale studioului, cu vocea "
+                      "dumneavoastră. Consimțământul se înregistrează pe cameră și se verifică înainte ca geamănul să "
+                      "poată fi folosit; clipurile sunt marcate ca generate de AI, iar la publicare rețelele primesc "
+                      "semnalele AI."),
+            "steps": [
+                ("Deschideți [[tw.nav]], dați-i geamănului un nume, alegeți limba clipului de consimțământ și o "
+                 "fotografie clară, din față, apoi apăsați [[tw.create]]. Geamănul își afișează propoziția de "
+                 "consimțământ cu un cod din patru cifre."),
+                ("Înregistrați un clip de 10 până la 120 de secunde: citiți propoziția cu voce tare, codul cifră cu "
+                 "cifră, apoi vorbiți natural încă vreo 30 de secunde. Alegeți fișierul și apăsați [[tw.consent.send]]. "
+                 "Clipul se verifică: codul trebuie să se audă, iar durata să se încadreze. Înregistrarea devine și "
+                 "referința vocii."),
+                ("Adăugați look-uri cu [[tw.looks.add]]: o ținută, un decor sau o altă lumină, descrise în câteva "
+                 "cuvinte; persoana rămâne aceeași. Fiecare look costă o taxă mică de imagine; un geamăn păstrează până "
+                 "la douăsprezece."),
+                ("Alegeți o voce cu [[tw.voice.use]]: vocea instant se clonează din înregistrare la fiecare randare; "
+                 "clona HD se face o singură dată și apoi vorbește la calitate de studio (planurile cu prezentator "
+                 "premium)."),
+                ("Apăsați [[tw.scripts.new]], scrieți până la opt scene, alegeți un look pentru fiecare scenă și, dacă "
+                 "doriți, un cadru B-roll. Alegeți nivelul filmării, formatele (9:16, 1:1, 16:9, 4:5) și stilul "
+                 "subtitrărilor. Estimarea arată secundele și creditele înainte să apăsați [[tw.render]]."),
+                ("Editați o scenă și randați din nou: doar scenele editate se filmează din nou, restul își păstrează "
+                 "cadrele. Apăsați [[tw.translate.go]] pentru a dubla scenariul în altă limbă cu aceeași voce; clipurile "
+                 "ajung în galerie, gata de publicat sau de pus într-un spot."),
+            ],
+            "notes": [
+                ("Filmarea se taxează la fiecare 15 secunde începute pe nivelul ales, vorbirea la fiecare 1.000 de "
+                 "caractere începute pe nivelul vocii, iar cadrul B-roll o dată pe scenă; look-urile și configurarea "
+                 "vocii sunt taxe unice. Verificarea consimțământului nu costă nimic."),
+                ("Se verifică codul rostit și durata clipului; potrivirea feței nu se verifică încă. Ștergerea unui "
+                 "geamăn elimină look-urile, vocea și înregistrarea de referință; clipurile gata rămân în galerie. "
+                 "Vocea nu este folosită niciodată pentru conținutul altui cont."),
+            ],
+        },
         "connect": {
             "title": "Conectarea conturilor sociale",
             "intro": ("Vă autentificați pe site-ul fiecărei rețele; AdPilot nu vă vede niciodată parola și păstrează "

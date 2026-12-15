@@ -336,6 +336,40 @@ C = {
                  "then batching, then a second network and collaborations."),
             ],
         },
+        "twin": {
+            "title": "Twin Studio: your own face and voice, with consent",
+            "intro": ("[[tw.nav]] films you without a camera day: one portrait and a short consent clip make a twin "
+                      "that says any script in any look, in the five studio languages, with your own voice. The "
+                      "consent is recorded on camera and checked before the twin can be used; clips are marked as "
+                      "AI-generated and the networks' AI flags are set when you publish them."),
+            "steps": [
+                ("Open [[tw.nav]], give the twin a name, choose the language of the consent clip and a sharp, "
+                 "front-facing photo, then press [[tw.create]]. The twin shows its consent sentence with a "
+                 "four-digit code."),
+                ("Record a clip of 10 to 120 seconds: read the sentence aloud, the code digit by digit, then keep "
+                 "talking naturally for about 30 seconds. Choose the file and press [[tw.consent.send]]. The clip is "
+                 "checked: the code must be heard and the length must fit. The recording also becomes the voice "
+                 "reference."),
+                ("Add looks with [[tw.looks.add]]: an outfit, a setting or a lighting change, described in a few "
+                 "words; the person stays the same. Each look costs a small image fee; a twin keeps up to twelve."),
+                ("Choose a voice with [[tw.voice.use]]: the instant voice is cloned from the recording at every "
+                 "render; the HD clone is made once and then speaks in studio quality (premium presenter plans)."),
+                ("Press [[tw.scripts.new]], write up to eight scenes, pick a look per scene and, if you like, a "
+                 "B-roll cutaway. Choose the footage tier, the cuts (9:16, 1:1, 16:9, 4:5) and the caption style. "
+                 "The estimate shows the seconds and credits before you press [[tw.render]]."),
+                ("Edit a scene and render again: only the edited scenes are filmed again, the rest keep their "
+                 "footage. Press [[tw.translate.go]] to dub the script into another language with the same voice; "
+                 "the clips land in the gallery, ready to publish or to drop into a spot."),
+            ],
+            "notes": [
+                ("Footage is charged per started 15 seconds on the chosen tier, speech per started 1,000 characters "
+                 "on the voice tier, and a cutaway once per scene; the looks and the voice set-up are one-time fees. "
+                 "Nothing is charged for the consent check."),
+                ("The spoken code and the clip length are checked; the face match is not checked yet. Deleting a twin "
+                 "removes its looks, its voice and the reference recording; finished clips stay in the gallery. The "
+                 "voice is never used for another account's content."),
+            ],
+        },
         "connect": {
             "title": "Connect your social accounts",
             "intro": ("You sign in on each network's own site; AdPilot never sees your password and stores the access "

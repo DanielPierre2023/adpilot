@@ -515,7 +515,8 @@ class WaveSpeedProvider(VideoProvider):
         return d if isinstance(d, dict) else {}
 
     def _upload(self, image: bytes, mime: str, key: str, name: str = "frame") -> str:
-        ext = {"image/jpeg": "jpg", "image/webp": "webp", "audio/mpeg": "mp3", "video/mp4": "mp4"}.get(mime, "png")
+        ext = {"image/jpeg": "jpg", "image/webp": "webp", "audio/mpeg": "mp3", "audio/wav": "wav",
+               "video/mp4": "mp4"}.get(mime, "png")
         st, body = _http_bytes("POST", f"{self.BASE}/media/upload/binary",
                                headers={"Authorization": f"Bearer {key}", "Content-Type": mime,
                                         "file": f"{name}.{ext}"}, data=image, timeout=90)
@@ -659,6 +660,85 @@ class WaveSpeedProvider(VideoProvider):
         if not self._ID_RE.match(rid):
             raise ProviderError("wavespeed: no prediction id in the response")
         return Submitted(self.name, model, rid, 0)
+
+    # -- Twin Studio (adpilot/twin): the ladder's avatar, speech and clone rungs
+    # (providers/catalog.py picks the model; the bodies below speak each family's vocabulary).
+    # Avatar: image + audio -> the person saying it (InfiniteTalk, HeyGen Avatar IV, OmniHuman).
+    # Speech: text -> audio in a cloned voice: HeyGen Voice (Turbo) clones instantly from a
+    # reference recording and returns WAV; MiniMax Speech 2.8 HD speaks with a voice id made
+    # once by MiniMax Voice Clone ($1.60). Every id is checked against _MODEL_RE; keys go to
+    # api.wavespeed.ai only; output urls are untrusted.
+    TWIN_ASPECTS = ("9:16", "1:1", "16:9", "4:5")
+    SPEECH_LANG = {"en": "English", "ro": "Romanian", "el": "Greek", "fr": "French", "de": "German"}
+
+    def twin_avatar_body(self, model: str, image_url: str, audio_url: str, prompt: str, aspect: str) -> dict:
+        fam = self.avatar_family(model)
+        payload: dict = {"image": image_url, "audio": audio_url}
+        if prompt:
+            payload["prompt"] = prompt[:1000]
+        if fam == "heygen":
+            payload.update(resolution="1080p", expressiveness="medium")
+            if aspect in self.TWIN_ASPECTS:
+                payload["aspect_ratio"] = aspect
+        elif fam == "seedance":
+            payload["resolution"] = "720p"
+        return payload
+
+    def submit_twin_avatar(self, model: str, image: bytes, mime: str, audio: bytes, prompt: str,
+                           aspect: str, key: str) -> Submitted:
+        """Upload the twin's picture and the speech, start ``model``; same poll."""
+        if not model or not self._MODEL_RE.match(model):
+            raise ProviderRejected("wavespeed: no talking-avatar model on this rung")
+        if not image or not audio:
+            raise ProviderRejected("wavespeed: a twin clip needs a picture and speech")
+        image_url = self._upload(image, mime, key, "twin")
+        audio_url = self._upload(audio, "audio/mpeg", key, "speech")
+        return self._submit_json(model, self.twin_avatar_body(model, image_url, audio_url, prompt, aspect), key)
+
+    def speech_body(self, model: str, text: str, language: str, *, reference_audio_url: str = "",
+                    voice_id: str = "") -> dict:
+        fam = "heygen" if "heygen" in (model or "") else ("minimax" if "minimax" in (model or "") else "generic")
+        lang = (language or "en")[:2].lower()
+        if fam == "heygen":
+            payload: dict = {"text": text[:5000], "language": lang, "expressiveness_boost": 0.8}
+            if reference_audio_url:
+                payload["reference_audio"] = reference_audio_url
+            return payload
+        if fam == "minimax":
+            payload = {"text": text[:5000], "voice_id": voice_id or "Friendly_Person", "format": "mp3",
+                       "sample_rate": 44100, "bitrate": 128000, "channel": "1"}
+            if lang in self.SPEECH_LANG:
+                payload["language_boost"] = self.SPEECH_LANG[lang]
+            return payload
+        return {"text": text[:5000], "language": lang}
+
+    def submit_speech(self, model: str, text: str, language: str, key: str, *, reference_audio: bytes = b"",
+                      voice_id: str = "") -> Submitted:
+        """Text -> speech on ``model``: a reference recording (uploaded) clones the voice on the
+        instant-clone models; a voice id (from :meth:`submit_voice_clone`) on the others."""
+        if not model or not self._MODEL_RE.match(model):
+            raise ProviderRejected("wavespeed: no speech model on this rung")
+        if not (text or "").strip():
+            raise ProviderRejected("wavespeed: nothing to say")
+        ref_url = self._upload(reference_audio, "audio/mpeg", key, "reference") if reference_audio else ""
+        body = self.speech_body(model, text.strip(), language, reference_audio_url=ref_url, voice_id=voice_id)
+        return self._submit_json(model, body, key)
+
+    def submit_voice_clone(self, model: str, audio: bytes, key: str, *, custom_voice_id: str,
+                           language: str = "en") -> Submitted:
+        """Make a reusable voice id from a recording (the premium clone); same poll (the
+        voice id is the one we chose; the output is only a preview)."""
+        if not model or not self._MODEL_RE.match(model):
+            raise ProviderRejected("wavespeed: no voice-clone model on this rung")
+        if not audio or not re.match(r"^[A-Za-z0-9_-]{6,64}$", custom_voice_id or ""):
+            raise ProviderRejected("wavespeed: a voice clone needs a recording and a voice id")
+        url = self._upload(audio, "audio/mpeg", key, "voice")
+        payload = {"audio": url, "custom_voice_id": custom_voice_id, "model": "speech-02-hd",
+                   "need_noise_reduction": True, "need_volume_normalization": True, "accuracy": 0.8}
+        lang = (language or "en")[:2].lower()
+        if lang in self.SPEECH_LANG:
+            payload["language_boost"] = self.SPEECH_LANG[lang]
+        return self._submit_json(model, payload, key)
 
     # -- portraits (presenter casting): a text brief -> a photoreal portrait of a person who
     # does not exist. 2k output ($0.07 list) so the face holds up as the avatar model's

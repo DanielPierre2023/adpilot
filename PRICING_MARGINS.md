@@ -44,6 +44,15 @@ Conventions
 | presenter premium (15 s; bills as video/premium) | 130 | seedance talking-avatar 0.30 per s | 4.500 | same | 4.500 | 4.140 | 14.820 | 19.500 | 72% | 72% | 3.58x | yes |
 | cast/mascot (portrait + 4 poses, Default speed) | 11 | fal portrait 0.07 + 4 x 0.15 | 0.670 | same | 0.670 | 0.616 | 1.254 | 1.650 | 51% | 51% | 2.03x | yes |
 | cast/presenter (4 portraits) | 12 | fal 4 x portrait 0.07 | 0.280 | same | 0.280 | 0.258 | 1.368 | 1.800 | 81% | 81% | 5.31x | yes |
+| image/look (twin look: 2k edit + portrait ref) | 3 | wavespeed image-edit 2k + 1 ref | 0.080 | same | 0.080 | 0.074 | 0.342 | 0.450 | 78% | 78% | 4.65x | yes |
+| video/broll (5 s cutaway, economy video rung) | 10 | wavespeed minimax 0.02 per s | 0.100 | same | 0.100 | 0.092 | 1.140 | 1.500 | 92% | 92% | 12.39x | yes |
+| avatar/economy (twin footage, 15 s block) | 4 | wavespeed infinitetalk-fast 0.015 per s | 0.225 | same | 0.225 | 0.207 | 0.456 | 0.600 | 55% | 55% | 2.20x | yes |
+| avatar/standard (twin footage, 15 s block) | 11 | heygen avatar-iv 0.045 per s | 0.675 | same | 0.675 | 0.621 | 1.254 | 1.650 | 50% | 50% | 2.02x | yes |
+| avatar/premium (twin footage, 15 s block) | 25 | omni-human 2.0 0.10 per s | 1.500 | same | 1.500 | 1.380 | 2.850 | 3.750 | 52% | 52% | 2.07x | yes |
+| speech/economy (twin voice, per started 1k chars) | 1 | heygen voice turbo 0.005 per 1k | 0.005 | same | 0.005 | 0.005 | 0.114 | 0.150 | 96% | 96% | 24.8x | yes |
+| speech/premium (HD cloned voice, per 1k chars) | 2 | minimax speech-2.8-hd 0.10 per 1k | 0.100 | same | 0.100 | 0.092 | 0.228 | 0.300 | 60% | 60% | 2.48x | yes |
+| clone/economy (instant clone from the consent recording) | 3 | heygen voice turbo (reference audio) | 0.000 | same | 0.000 | 0.000 | 0.342 | 0.450 | 100% | 100% | n/a | yes |
+| clone/premium (one-time HD voice clone) | 30 | minimax voice-clone 1.60 once | 1.600 | same | 1.600 | 1.472 | 3.420 | 4.500 | 57% | 57% | 2.32x | yes |
 | copy/standard (text only) | 0 | LLM, see section 3 | — | — | — | — | 0 | 0 | — | — | — | un-metered |
 
 Weight changes made by the Dec 2026 review (raised to the smallest passing integer;

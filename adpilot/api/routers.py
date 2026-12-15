@@ -22,6 +22,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_ops,
     routes_planner,
     routes_presenters,
+    routes_twin,
     routes_public,
     routes_product,
     routes_publish,
@@ -56,6 +57,7 @@ ROUTERS: list = [
     routes_planner.router,        # /plans: campaign planner (dated creative slots for the Calendar)
     routes_team.router,           # /team: Campaign OS — the marketing team that plans unasked
     routes_presenters.router,     # /presenters: cast synthetic presenters per brand (job), list, patch, delete
+    routes_twin.router,           # /twins: Twin Studio — own face + voice with consent, looks, scripts (jobs)
     routes_remix.router,          # /remix/static|clone|restyle (jobs), /remix/runs, /media/upload-video
     routes_cartoon.router,        # /cartoon/stills (job), /cartoon/runs, /mascots/cast (job), /mascots
     routes_agency.router,         # agency: clients, approvals + /review, ads, API keys, /mcp

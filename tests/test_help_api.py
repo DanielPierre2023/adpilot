@@ -14,7 +14,7 @@ from adpilot import help_center, kb
 from adpilot.help_center import CONTENT, LANGS, STRUCTURE
 
 PATH = "/help/api/articles"
-NEW = ("dashboard", "memory", "radar", "markets", "compliance", "settings", "quality", "clients")
+NEW = ("dashboard", "memory", "radar", "markets", "compliance", "settings", "quality", "clients", "twin")
 VENDORS = ("openai", "gemini", "anthropic", "wavespeed", "kling", "seedance", "runway", "veo", "minimax",
            "heygen", "elevenlabs", "ideogram")
 
