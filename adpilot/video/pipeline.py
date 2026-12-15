@@ -410,7 +410,7 @@ def _advance_shots(rec: dict, acct: dict, aid: str) -> bool:
             shot["status"] = "degraded"
             shot["error"] = "the house spend ceiling is reached"
             continue
-        image, mime = _start_image(sc, aid)
+        image, mime = _start_image(sc, aid, doc.get("aspect") or "9:16")
         spec = vr.ShotSpec(prompt=sc.get("prompt") or "", duration_s=shot["seconds"],
                            aspect=doc.get("aspect") or "9:16", quality=quality, image=image, image_mime=mime)
         try:
@@ -458,9 +458,13 @@ def accounts_pref(acct: dict) -> str:
     return ((acct or {}).get("providers") or {}).get("video") or ""
 
 
-def _start_image(scene: dict, aid: str) -> tuple[Optional[bytes], str]:
-    """The scene's start frame (image-to-video) — only an asset this account owns."""
+def _start_image(scene: dict, aid: str, aspect: str = "") -> tuple[Optional[bytes], str]:
+    """The scene's start frame (image-to-video) — only an asset this account owns — fitted
+    to the output ``aspect`` (blur fill when the picture's aspect differs), so the model
+    generates the clip at the aspect the spot is cut to and nothing is cropped away."""
     from .. import gallery
+    from .assemble import BASE_DIMS
+    from .fit import fit_image
 
     aid_ = scene.get("asset_id")
     if not aid_ or not _owned(aid_, aid):
@@ -468,6 +472,11 @@ def _start_image(scene: dict, aid: str) -> tuple[Optional[bytes], str]:
     data = gallery.load_image(aid_)
     if not data:
         return None, "image/png"
+    W, H = BASE_DIMS.get(aspect or "", (0, 0))
+    if W and H:
+        fitted = fit_image(data, W, H)             # also caps the size (providers cap inline images)
+        if fitted:
+            return fitted, "image/jpeg"
     try:                                           # providers cap inline images (Runway: 5 MB)
         import io
 

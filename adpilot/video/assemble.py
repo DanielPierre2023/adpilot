@@ -71,6 +71,15 @@ def probe_duration(path: str) -> float:
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
 
 
+def probe_dims(path: str) -> tuple[int, int]:
+    """The first video stream's width x height ((0, 0) if unreadable)."""
+    import re
+
+    p = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", path], capture_output=True, timeout=60)
+    m = re.search(rb"Video:.*?\b(\d{2,5})x(\d{2,5})\b", p.stderr or b"")
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
 def has_audio(path: str) -> bool:
     p = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", path], capture_output=True, timeout=60)
     return b"Audio:" in (p.stderr or b"")
@@ -237,11 +246,13 @@ def scene_overlay(W: int, H: int, text: str, kit: BrandKit, *, show_logo: bool =
     if show_logo:
         _logo_or_wordmark(img, logo=kit.logo_image(), name=kit.name, family=kit.font_family)
     if text:
+        # the title treatment: large, on a dark plate that reads over bright footage,
+        # in the upper third so it never fights the subject at the centre
         portrait = H > W
-        size = int(min(W, H) * (0.064 if portrait else 0.058))
+        size = int(min(W, H) * (0.072 if portrait else 0.06))
         _text_block(img, text, family=kit.font_family, size=size,
-                    center_y=H * (0.40 if portrait else 0.42), color=(255, 255, 255, 255),
-                    box=(0, 0, 0, 120))
+                    center_y=H * (0.30 if portrait else 0.34), color=(255, 255, 255, 255),
+                    box=(0, 0, 0, 150), maxw_frac=0.86)
     if kit.watermark:
         from PIL import ImageDraw
 
@@ -355,9 +366,34 @@ class SpotInput:
     language: str = ""                                   # the spot's language (shaping hint)
 
 
+def _fitted_still(src: str, W: int, H: int) -> str:
+    """The still fitted to the frame (blur fill when its aspect differs), written next to
+    the source; the source path itself when it already fits or cannot be read."""
+    from .fit import fit_image, mismatch
+
+    try:
+        from PIL import Image
+
+        with Image.open(src) as im:
+            sw, sh = im.size
+        if not mismatch(sw, sh, W, H):
+            return src
+        with open(src, "rb") as f:
+            data = fit_image(f.read(), W, H, fmt="PNG")
+    except Exception:
+        return src
+    if not data:
+        return src
+    out = src + ".fit.png"
+    with open(out, "wb") as f:
+        f.write(data)
+    return out
+
+
 def _still_segment(src_png: str, overlay_png: str, d: float, W: int, H: int, out: str,
                    fade_in: bool, zoom: float = 0.08) -> None:
     frames = max(2, int(round(d * FPS)))
+    src_png = _fitted_still(src_png, W, H)
     vf = (f"[0:v]scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,crop={W * 2}:{H * 2},"
           f"zoompan=z='1+{zoom}*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
           f"d={frames}:s={W}x{H}:fps={FPS},setsar=1[b];"
@@ -372,9 +408,12 @@ def _still_segment(src_png: str, overlay_png: str, d: float, W: int, H: int, out
 
 def _clip_segment(clip: str, overlay_png: str, trim: float, d: float, W: int, H: int, out: str,
                   fade_in: bool) -> None:
+    from .fit import ffmpeg_fit
+
     frames = max(2, int(round(d * FPS)))
-    vf = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,"
-          f"fps={FPS},tpad=stop_mode=clone:stop_duration={d:.3f},trim=duration={d:.3f},"
+    sw, sh = probe_dims(clip)
+    vf = (ffmpeg_fit(W, H, sw, sh, "0:v", "fit") + ";"
+          f"[fit]fps={FPS},tpad=stop_mode=clone:stop_duration={d:.3f},trim=duration={d:.3f},"
           f"setpts=PTS-STARTPTS[b];"
           f"[1:v]format=rgba,fade=t=in:st=0.15:d=0.35:alpha=1[t];[b][t]overlay=0:0")
     if fade_in:

@@ -275,7 +275,7 @@ class CaptionStyle(_M):
     style: Literal["box", "highlight", "oneword", "slam", "topline"] = "highlight"   # adpilot.video.captions.STYLES
     position: Literal["top", "center", "bottom"] = "bottom"
     accent: str = Field("#ffd60a", pattern=_COLOR)              # the lit / key word
-    font_family: str = Field("Inter", pattern=_FONT)
+    font_family: str = Field("", pattern=r"^[A-Za-z0-9 _-]{0,64}$")   # "" = the brand's font
     color: str = Field("#ffffff", pattern=_COLOR)
     background: str = Field("#000000b3", pattern=_COLOR)
     size: float = Field(1.0, ge=0.5, le=2.0)                  # relative to the default size

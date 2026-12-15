@@ -61,8 +61,15 @@ class AnimateCreate(BaseModel):
     aspect: Literal["9:16", "1:1", "4:5", "16:9"] = "9:16"
     quality: Literal["draft", "standard", "premium", "4k"] = "standard"
     engine: Optional[str] = Field(None, max_length=16)       # v1..v5 (opaque) or "" = account default
-    headline: Optional[str] = Field(None, max_length=120)    # becomes the clip's title
+    headline: Optional[str] = Field(None, max_length=120)    # the clip's title and its on-screen text
     prompt: Optional[str] = Field(None, max_length=1000)     # extra motion direction
+    # the creative's clean picture (its AI photo without the composed text): animated instead
+    # of the finished creative, so the headline is drawn as live text, never baked and cropped
+    background_id: Optional[str] = Field(None, max_length=128)
+    text: Optional[str] = Field(None, max_length=300)        # on-screen text; default: the headline
+    cta: Optional[str] = Field(None, max_length=80)          # end card button; default: the brand's
+    url: Optional[str] = Field(None, max_length=2000)        # end card link; default: the brand's
+    music: bool = True                                       # a bundled music bed under the clip
 
 
 class PresenterCreate(BaseModel):
@@ -260,6 +267,7 @@ def video_create(req: VideoCreate, request: Request, _p=Depends(require_perm("ca
     return JSONResponse(spec, status_code=202)
 
 
+END_CARD_S = 2.0        # the animated creative's end card (brand, button, link)
 _ANIMATE_PROMPT = ("Bring this finished advertising still to life with subtle, premium cinematic motion: "
                    "a slow push-in or gentle parallax, soft light and shadow drift, a hint of natural movement "
                    "in the scene. Keep the product, people, colours and composition exactly as in the picture. "
@@ -269,7 +277,9 @@ _ANIMATE_PROMPT = ("Bring this finished advertising still to life with subtle, p
 @router.post("/videos/animate", status_code=202)
 def video_animate(req: AnimateCreate, request: Request, _p=Depends(require_perm("campaigns.manage")),
                   acct=Depends(require_active_account)):
-    """Animate a creative: one image-to-video scene from an own picture, no end card, no sound."""
+    """Animate a creative: one image-to-video scene from the creative's clean picture (or the
+    finished creative), its headline as live on-screen text, a brand end card with the
+    button and the link, and a music bed — billed as one video block at the quality."""
     from .. import clients as _clients
     from .. import entitlements as ent
     from .. import gallery
@@ -290,6 +300,13 @@ def video_animate(req: AnimateCreate, request: Request, _p=Depends(require_perm(
     image_id = gallery.clean_id(req.image_id)
     if not image_id or not pl._owned(image_id, aid):          # another account's picture is "unknown"
         raise HTTPException(404, "unknown image")
+    # the clean background (no composed text) is what moves; the finished creative only
+    # when there is none — then its text is in the picture already and none is drawn
+    clean = gallery.clean_id(req.background_id) if req.background_id else ""
+    if clean and pl._owned(clean, aid) and gallery.load_image(clean):
+        image_id, drawn = clean, True
+    else:
+        drawn = False
     engine = ""
     if req.engine:
         engine = vr.alias_of(req.engine)
@@ -301,16 +318,30 @@ def video_animate(req: AnimateCreate, request: Request, _p=Depends(require_perm(
         primary = b.primary_color
     except Exception:
         primary = "#0f172a"
-    title = (req.headline or "").strip() or f"{b.name} · animated creative"
+    headline = (req.headline or "").strip()
+    title = headline or f"{b.name} · animated creative"
+    text = (req.text if req.text is not None else headline).strip() if drawn else ""
+    cta = (req.cta or "").strip() or (getattr(b, "default_cta", "") or "")
+    url = (req.url or "").strip()
+    if not url.startswith("https://"):
+        url = getattr(b, "default_landing_url", None) or getattr(b, "url", "") or ""
+    end_card = {"headline": (getattr(b, "tagline", "") or b.name or "")[:200], "cta": cta[:80],
+                "duration": END_CARD_S}
+    if url.startswith("https://"):
+        end_card["url"] = url[:2000]
     doc_id = "v" + _rand.token_hex(10)
     try:
         doc = cd.VideoDoc.model_validate({
             "kind": "video", "id": doc_id, "brand": b.slug, "title": title[:120], "aspect": req.aspect,
-            "duration": float(req.duration), "quality": req.quality, "engine": engine, "outputs": [req.aspect],
-            "scenes": [{"sid": "s1", "duration": float(req.duration), "prompt": prompt[:4000], "text": "",
+            "duration": float(req.duration) + END_CARD_S, "quality": req.quality, "engine": engine,
+            "outputs": [req.aspect],
+            "scenes": [{"sid": "s1", "duration": float(req.duration), "prompt": prompt[:4000], "text": text[:300],
                         "voiceover": "", "transition": "cut", "source": "generated", "asset_id": image_id,
                         "color": primary}],
-            "captions": [], "audio": {"voiceover_text": "", "voice": "", "music_track": ""}, "end_card": None,
+            "captions": [],
+            "audio": {"voiceover_text": "", "voice": "", "music_track": "uplift" if req.music else "",
+                      "music_volume": 0.2},
+            "end_card": end_card,
             "language": getattr(b, "language", None) or "en"})
     except ValidationError as e:
         _log.warning("animate -> video document failed: %s", e)

@@ -237,9 +237,13 @@ C = {
                  "house voice-over the words follow the speech; otherwise their timing is estimated from the text."),
                 ("[[vx.saveRender]] makes only the shots you changed again and charges only for those. Changes to "
                  "text or order are free."),
-                ("[[vx.animate]] on an ad turns its picture into a {animate_card_s}-second clip without "
-                 "end card or sound, billed as one {block_s}-second video block, at standard quality "
-                 "({w_standard} credits) when available. The clip opens under [[vx.nav]]."),
+                ("[[vx.animate]] on an ad brings its picture to life: the clean AI photo (never the finished "
+                 "creative, so nothing is cropped) moves for {animate_card_s} seconds with the headline as "
+                 "on-screen text in the brand font, then a brand end card with the button and the link, "
+                 "over a music bed. A picture of another shape is fitted whole into the reel over a soft "
+                 "blur, never cut. Billed as one {block_s}-second video block at standard quality "
+                 "({w_standard} credits) when available. The clip opens under [[vx.nav]], where every "
+                 "text, the end card and the music can be changed before the next render."),
                 ("[[vx.pr]]: a person from your photo says your script (up to {pr_chars} characters) in a "
                  "house voice. Presenter spots always run on AdPilot credits, never on your own keys: "
                  "standard quality, {w_standard} credits per started {block_s} seconds of speech."),

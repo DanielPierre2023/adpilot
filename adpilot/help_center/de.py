@@ -266,10 +266,13 @@ C = {
                  "wird ihr Timing aus dem Text geschätzt."),
                 ("[[vx.saveRender]] erstellt nur die geänderten Shots neu und berechnet nur diese. Änderungen an Text "
                  "oder Reihenfolge sind kostenlos."),
-                ("[[vx.animate]] an einer Anzeige macht aus ihrem Bild einen Clip von {animate_card_s} "
-                 "Sekunden ohne Endkarte und ohne Ton, berechnet als ein Videoblock von {block_s} "
-                 "Sekunden, in Standardqualität ({w_standard} Credits), sofern verfügbar. Der Clip öffnet "
-                 "sich unter [[vx.nav]]."),
+                ("[[vx.animate]] an einer Anzeige erweckt ihr Bild zum Leben: das saubere KI-Foto (nie das fertige "
+                 "Creative, damit nichts beschnitten wird) bewegt sich {animate_card_s} Sekunden lang mit der "
+                 "Headline als Bildschirmtext in der Markenschrift, dann folgt eine Marken-Endkarte mit Button und "
+                 "Link, über einem Musikbett. Ein Bild in anderem Format wird ganz, über einer weichen Unschärfe, "
+                 "ins Reel gesetzt, nie abgeschnitten. Berechnet als ein Videoblock von {block_s} Sekunden in "
+                 "Standardqualität ({w_standard} Credits), sofern verfügbar. Der Clip öffnet sich unter [[vx.nav]], "
+                 "wo jeder Text, die Endkarte und die Musik vor dem nächsten Rendern geändert werden können."),
                 ("[[vx.pr]]: Eine Person aus Ihrem Foto spricht Ihr Skript (bis zu {pr_chars} Zeichen) mit "
                  "einer AdPilot-Stimme. Presenter-Spots laufen immer über AdPilot-Credits, nie über Ihre "
                  "eigenen Schlüssel: Qualität Standard, {w_standard} Credits je angefangene {block_s} "

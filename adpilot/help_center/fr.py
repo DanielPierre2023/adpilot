@@ -261,10 +261,13 @@ C = {
                  "une voix off AdPilot, les mots suivent la parole ; sinon leur calage est estimé d'après le texte."),
                 ("[[vx.saveRender]] refait uniquement les plans modifiés et ne facture que ceux-là. Les modifications "
                  "de texte ou d'ordre sont gratuites."),
-                ("[[vx.animate]] sur une publicité transforme son image en un clip de {animate_card_s} "
-                 "secondes, sans carton final ni son, facturé comme une tranche vidéo de {block_s} "
-                 "secondes, en qualité standard ({w_standard} crédits) lorsqu'elle est disponible. Le clip "
-                 "s'ouvre dans [[vx.nav]]."),
+                ("[[vx.animate]] sur une publicité donne vie à son image : la photo IA propre (jamais la création "
+                 "finale, pour que rien ne soit rogné) bouge pendant {animate_card_s} secondes avec le titre en "
+                 "texte à l'écran dans la police de la marque, puis un carton final de marque avec le bouton et le "
+                 "lien, sur un fond musical. Une image d'un autre format est placée entière dans le reel sur un "
+                 "flou doux, jamais coupée. Facturé comme une tranche vidéo de {block_s} secondes, en qualité "
+                 "standard ({w_standard} crédits) lorsqu'elle est disponible. Le clip s'ouvre dans [[vx.nav]], où "
+                 "chaque texte, le carton final et la musique se modifient avant le prochain rendu."),
                 ("[[vx.pr]] : une personne de votre photo dit votre texte (jusqu'à {pr_chars} caractères) "
                  "avec une voix AdPilot. Les spots avec présentateur utilisent toujours des crédits "
                  "AdPilot, jamais vos propres clés : qualité standard, {w_standard} crédits par tranche de "

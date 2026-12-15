@@ -250,10 +250,13 @@ C = {
                  "accent). Cu o voce AdPilot, cuvintele urmează vorbirea; altfel, sincronizarea este estimată din text."),
                 ("[[vx.saveRender]] reface doar cadrele modificate și taxează doar pentru acestea. Modificările de "
                  "text sau de ordine sunt gratuite."),
-                ("[[vx.animate]] pe o reclamă transformă imaginea ei într-un clip de {animate_card_s} "
-                 "secunde, fără cadru final și fără sunet, taxat ca un interval video de {block_s} "
-                 "secunde, la calitate standard ({w_standard} credite) când este disponibilă. Clipul se "
-                 "deschide în [[vx.nav]]."),
+                ("[[vx.animate]] pe o reclamă îi dă viață imaginii: fotografia AI curată (niciodată reclama "
+                 "finală, ca nimic să nu fie tăiat) se mișcă {animate_card_s} secunde cu titlul ca text pe "
+                 "ecran în fontul brandului, apoi un cadru final de brand cu butonul și linkul, peste un fond "
+                 "muzical. O imagine cu altă formă este încadrată întreagă în reel peste un fundal estompat, "
+                 "niciodată tăiată. Taxat ca un interval video de {block_s} secunde, la calitate standard "
+                 "({w_standard} credite) când este disponibilă. Clipul se deschide în [[vx.nav]], unde fiecare "
+                 "text, cadrul final și muzica pot fi schimbate înainte de următoarea randare."),
                 ("[[vx.pr]]: o persoană din fotografia dumneavoastră rostește scenariul (până la "
                  "{pr_chars} de caractere) cu o voce AdPilot. Spoturile cu prezentator rulează întotdeauna "
                  "pe credite AdPilot, niciodată pe cheile proprii: calitate standard, {w_standard} credite "

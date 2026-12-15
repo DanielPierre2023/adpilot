@@ -404,9 +404,11 @@ def test_animate_a_creative_is_one_image_to_video_scene_billed_as_video(env):
     assert out["mode"] == "animated creative" and "kling" not in r.text and "wavespeed" not in r.text
     assert e.available(aid) == before - 59
     doc = c.get(f"/videos/{out['video_doc_id']}").json()["doc"]
-    assert doc["title"] == "Spring drop" and doc["duration"] == 6 and doc["aspect"] == "1:1"
-    assert doc["end_card"] is None and doc["audio"]["voice"] == "" and doc["audio"]["music_track"] == ""
+    assert doc["title"] == "Spring drop" and doc["duration"] == 8 and doc["aspect"] == "1:1"
+    assert doc["end_card"]["duration"] == 2.0 and doc["audio"]["voice"] == ""
+    assert doc["audio"]["music_track"] == "uplift"             # a music bed; the end card carries the brand
     assert len(doc["scenes"]) == 1 and doc["scenes"][0]["asset_id"] == img_id
+    assert doc["scenes"][0]["text"] == ""                     # the finished creative already carries its text
     assert doc["scenes"][0]["source"] == "generated" and "slow push-in" in doc["scenes"][0]["prompt"]
 
     _drain(env)
