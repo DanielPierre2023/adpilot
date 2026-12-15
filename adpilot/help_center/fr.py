@@ -355,12 +355,22 @@ C = {
                  "une accroche, ignorez un créneau ou retirez-le."),
                 ("Appuyez sur [[tm.adopt]] : les créneaux deviennent un plan de campagne, visible dans [[pub.calendar]] et "
                  "dans [[cp.nav]], où chacun est généré comme brief le jour venu."),
+                ("Laissez l'[[tm.prod.title]] les construire : choisissez la qualité des plans (le brouillon est le moins "
+                 "cher), distribuez votre jumeau comme présentateur si vous en avez un, lisez l'estimation en crédits, puis "
+                 "appuyez sur [[tm.prod.build]]. Les visuels fixes passent par le parcours Créer avec un tour de critique (un faible "
+                 "est refait une fois), les vidéos deviennent des spots réalisés, et chaque pièce terminée arrive dans la bobine "
+                 "de revue, semaine par semaine : approuvez-la, approuvez la semaine ou demandez une reprise. Les pièces "
+                 "approuvées sont déjà dans leur créneau du Calendrier."),
                 ("Gardez à portée de main les règles de publication et les seuils de mesure : répondez dans l\'heure pendant "
                  "les six premières heures, boostez seulement les publications qui dépassent votre médiane, remplacez une "
                  "création quand son coût par résultat grimpe, et accordez trois semaines à un pilier et huit au feuilleton "
                  "avant de les juger."),
             ],
             "notes": [
+                ("L'équipe de production facture chaque pièce comme le studio : une image standard par visuel, des plans "
+                 "brouillon ou standard par 15 secondes de vidéo, les blocs d'avatar et de voix du jumeau quand il présente. "
+                 "L'estimation est le plafond ; un créneau que le solde ne couvre plus est marqué et attend une recharge. Les "
+                 "créneaux vidéo demandent une offre avec vidéo."),
                 ("Un lancement utilise une génération de texte et aucun crédit ; rien n\'est publié et aucune image n\'est "
                  "créée tant que vous ne générez pas un créneau. Sans rédacteur IA, l\'équipe planifie tout de même à partir "
                  "du profil de la marque et des références. Les créateurs reçoivent un plan par stade selon le nombre "

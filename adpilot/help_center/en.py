@@ -325,11 +325,19 @@ C = {
                  "slot or remove it."),
                 ("Press [[tm.adopt]]: the slots become a campaign plan, visible in [[pub.calendar]] and in [[cp.nav]], "
                  "where each one is generated as a brief when its day comes."),
+                ("Let the [[tm.prod.title]] build it: choose the footage tier (draft is the cheapest), cast your twin as the presenter if you have one, read the estimate in credits, then press [[tm.prod.build]]. Stills go through "
+                 "the Create run with a critic round (a weak one is rebuilt once), videos become directed spots, and every "
+                 "finished piece lands in the review reel, week by week: approve it, approve the week, or ask for a redo. "
+                 "Approved pieces are already in their Calendar slot."),
                 ("Keep the publishing rules and the measurement thresholds at hand: reply within the hour for the "
                  "first six hours, boost only posts that beat your median, rotate a creative when its cost per result "
                  "climbs, and give a pillar three weeks and the show format eight before judging them."),
             ],
             "notes": [
+                ("The production team charges each piece as the studio would: one standard image per still, draft or standard "
+                 "footage per 15 seconds of video, the twin's avatar and speech blocks when it presents. The estimate is the "
+                 "ceiling; a slot the balance can no longer cover is marked and waits for a top-up. Video slots need a plan "
+                 "with video."),
                 ("A run uses one text generation and no credits; nothing is published and no picture is made until "
                  "you generate a slot. Without an AI writer the team still plans from the brand profile and the "
                  "benchmarks. Creators get a stage plan by follower count: daily short video on one network to start, "

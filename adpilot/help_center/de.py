@@ -360,11 +360,21 @@ C = {
                  "Aufhänger, überspringen Sie einen Slot oder entfernen Sie ihn."),
                 ("Klicken Sie auf [[tm.adopt]]: Die Slots werden zu einem Kampagnenplan, sichtbar im [[pub.calendar]] und "
                  "unter [[cp.nav]], wo jeder an seinem Tag als Briefing erzeugt wird."),
+                ("Lassen Sie das [[tm.prod.title]] bauen: Wählen Sie die Footage-Stufe (Entwurf ist am günstigsten), besetzen "
+                 "Sie Ihren Zwilling als Präsentator, wenn Sie einen haben, lesen Sie die Schätzung in Credits und klicken Sie "
+                 "auf [[tm.prod.build]]. Stills laufen durch den Erstellen-Lauf mit einer Kritikrunde (ein schwaches wird einmal "
+                 "neu gebaut), Videos werden zu inszenierten Spots, und jedes fertige Stück landet Woche für Woche in der "
+                 "Review-Rolle: freigeben, die Woche freigeben oder neu bauen lassen. Freigegebene Stücke stehen bereits in "
+                 "ihrem Kalender-Slot."),
                 ("Behalten Sie die Veröffentlichungsregeln und Messschwellen im Blick: Antworten Sie in den ersten sechs "
                  "Stunden innerhalb einer Stunde, bewerben Sie nur Beiträge über Ihrem Median, wechseln Sie ein Creative, "
                  "wenn die Kosten je Ergebnis steigen, und geben Sie einer Säule drei Wochen und der Serie acht, bevor Sie urteilen."),
             ],
             "notes": [
+                ("Das Produktionsteam berechnet jedes Stück wie das Studio: ein Standardbild je Still, Entwurfs- oder "
+                 "Standard-Footage je 15 Sekunden Video, die Avatar- und Sprachblöcke des Zwillings, wenn er präsentiert. Die "
+                 "Schätzung ist die Obergrenze; ein Slot, den das Guthaben nicht mehr deckt, wird markiert und wartet auf eine "
+                 "Aufladung. Video-Slots brauchen einen Tarif mit Video."),
                 ("Ein Lauf nutzt eine Textgenerierung und keine Credits; nichts wird veröffentlicht und kein Bild entsteht, "
                  "bevor Sie einen Slot erzeugen. Ohne KI-Texter plant das Team dennoch aus dem Markenprofil und den "
                  "Referenzen. Creator erhalten einen Stufenplan nach Followerzahl: zum Start täglich kurze Videos auf einem "

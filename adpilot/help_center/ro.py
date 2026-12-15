@@ -342,11 +342,21 @@ C = {
                  "slot sau scoateți-l."),
                 ("Apăsați [[tm.adopt]]: sloturile devin un plan de campanie, vizibil în [[pub.calendar]] și în [[cp.nav]], "
                  "unde fiecare este generat ca brief când îi vine ziua."),
+                ("Lăsați [[tm.prod.title]] să le construiască: alegeți nivelul de filmare (schița este cea mai ieftină), "
+                 "distribuiți geamănul dumneavoastră ca prezentator dacă aveți unul, citiți estimarea în credite, apoi apăsați "
+                 "[[tm.prod.build]]. Imaginile trec prin rularea din Creează cu o rundă de critic (una slabă este refăcută o "
+                 "dată), videoclipurile devin spoturi regizate, iar fiecare piesă terminată ajunge în rola de revizuire, "
+                 "săptămână cu săptămână: aprobați-o, aprobați săptămâna sau cereți o refacere. Piesele aprobate sunt deja în "
+                 "slotul lor din Calendar."),
                 ("Păstrați la îndemână regulile de publicare și pragurile de măsurare: răspundeți într-o oră în primele șase "
                  "ore, promovați doar postările care depășesc mediana dumneavoastră, rotiți un creativ când costul pe rezultat "
                  "crește și acordați unui pilon trei săptămâni, iar formatului-serial opt, înainte de a le judeca."),
             ],
             "notes": [
+                ("Echipa de producție taxează fiecare piesă ca studioul: o imagine standard per vizual, filmare schiță sau "
+                 "standard la fiecare 15 secunde de video, blocurile de avatar și voce ale geamănului când prezintă. Estimarea "
+                 "este plafonul; un slot pe care soldul nu îl mai acoperă este marcat și așteaptă o alimentare. Sloturile video "
+                 "au nevoie de un plan cu video."),
                 ("O rulare folosește o singură generare de text și niciun credit; nimic nu se publică și nicio imagine nu se "
                  "creează până nu generați un slot. Fără un scriitor AI, echipa planifică totuși din profilul brandului și din "
                  "referințe. Creatorii primesc un plan pe etape după numărul de urmăritori: video scurt zilnic pe o singură "

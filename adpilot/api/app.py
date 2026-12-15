@@ -1184,6 +1184,14 @@ def generate(req: GenerateRequest, request: Request):
     the chosen category's own page when one is picked. Each variant is reviewed
     for banned claims + brand voice, and gets a real AI photo (failover chain)
     with the branded composer as the always-available fallback."""
+    _account_rate_limit(request, "generate")
+    return generate_core(req, user=getattr(request.state, "user", None))
+
+
+def generate_core(req: GenerateRequest, *, user: Optional[dict]):
+    """The /generate run for ``user``'s account, callable outside a request (the
+    production team's job builds a plan's stills with it). Raises HTTPException the
+    same way the route does; the caller rate-limits."""
     import base64 as _b64
     import os as _os
 
@@ -1192,19 +1200,18 @@ def generate(req: GenerateRequest, request: Request):
     from ..generate.director import direct_campaign
     from ..models import AdCopy, AdVariant
 
-    _account_rate_limit(request, "generate")
     from ..providers.images import estimate_image_cost, get_image_providers
 
     b = load_brands().get(req.brand)
     from .. import clients as _clients
 
-    if not b or not _clients.brand_allowed(getattr(request.state, "user", None), req.brand):
+    if not b or not _clients.brand_allowed(user, req.brand):
         raise HTTPException(404, f"unknown brand '{req.brand}'", headers={"X-AdPilot-Code": "unknown_brand"})
 
     # Per-account: which image engine, whose keys (BYO), and the credit meter.
     from .. import entitlements as _ent
 
-    acct = accounts.get_or_create(accounts.current_account_id(getattr(request.state, "user", None)))
+    acct = accounts.get_or_create(accounts.current_account_id(user))
     img_engine = accounts.provider_for(acct, "image")           # house default: openai (GPT Image 2)
     # BYO keys only count on plans that include BYO; otherwise the house keys run and
     # the account pays credits (a saved key is ignored, not silently free).

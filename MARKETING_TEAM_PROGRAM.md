@@ -114,7 +114,20 @@ flags set on publish (`isAiGenerated`, `containsSyntheticMedia`), delete-on-requ
 > `/team/*`, the studio view `46-team.js` (entry question, feed, editable sections, adopt), the
 > help article `campaignos` in five languages, tests in `tests/test_campaign_os.py` and
 > `tests/test_team_studio_ext.py`. Not yet: share-of-voice and listening baselines (step 0), the
-> credit cap for the first week's assets, the Stories cadence.
+> Stories cadence.
+>
+> **Production team shipped (branch, 15 Dec 2026):** `adpilot/campaign_os/production.py` — the
+> adopted Calendar built unasked as the `team.produce` job: image/carousel/story slots through the
+> Create run (`generate_core`) with a critic round (Creative Score; a still under 50 is rebuilt
+> once with the critique in its brief, at most three rebuilds a run), video slots as directed
+> spots at the chosen footage tier (draft/standard, the network's benchmark minimum capped at
+> 30 s), or the account's consented twin presenting a one-to-three-line script when it is cast.
+> The estimate is the credit ceiling shown before the run (plus the retry reserve); a slot the
+> balance no longer covers is marked unfunded, a video slot on a plan without video is marked,
+> compliance blocks are authored failures. Finished pieces wait in a weekly review reel
+> (approve / approve the week / redo) and are written into their Calendar slot as generated.
+> Routes `GET|POST /team/plans/{id}/production`, `…/items/{sid}`, `…/approve`; card in
+> `46-team.js`; tests in `tests/test_production.py`.
 
 On first entry the studio asks one question: *Who is this for?* — my company / myself
 as a creator / my clients (agency) / something else (an event, a cause, a product

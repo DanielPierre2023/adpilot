@@ -7,6 +7,12 @@ PATCH  /team/plans/{id}             edit: drop / change slots, ideas, pillars, p
 DELETE /team/plans/{id}
 POST   /team/plans/{id}/adopt       write the calendar into the campaign planner (the Calendar view)
 GET    /team/benchmarks             the facts the team plans with, each with its source
+
+The production team (``adpilot/campaign_os/production.py``), on an adopted plan:
+GET    /team/plans/{id}/production                  the run (or none), the estimate and the options
+POST   /team/plans/{id}/production                  build the visuals (job ``team.produce``; 202)
+POST   /team/plans/{id}/production/items/{sid}      {action: approve | redo}
+POST   /team/plans/{id}/production/approve          {week?} approve every finished item (of a week)
 """
 from __future__ import annotations
 
@@ -18,8 +24,10 @@ from typing import Optional
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from .. import entitlements as ent
+from .. import planner
 from ..campaign_os import benchmarks as B
-from ..campaign_os import team
+from ..campaign_os import production, team
 from ..models import MAX_PLATFORMS, Objective, Platform
 from ._intel_common import brand_or_404, rate_limit
 from .deps import check_brand_access, current_account_id, current_user, new_router, require_perm, require_role
@@ -180,3 +188,118 @@ def benchmarks_get(_r=Depends(require_role("viewer"))):
                                 "seconds": list(s["seconds"]), "platforms": s["platforms"], "why": s["why"].public()}
                                for s in B.CREATOR_STAGES],
             "sources": B.all_sources(), "checked": B.CHECKED}
+
+
+# --------------------------------------------------------------------------- #
+# the production team
+# --------------------------------------------------------------------------- #
+class ProduceIn(BaseModel):
+    tier: str = Field("draft", pattern="^(draft|standard)$")
+    twin_id: Optional[str] = Field(None, max_length=40)
+    weeks: Optional[list[int]] = Field(None, max_length=12)
+
+
+class ItemAction(BaseModel):
+    action: str = Field(pattern="^(approve|redo)$")
+
+
+class ApproveIn(BaseModel):
+    week: Optional[int] = Field(None, ge=1, le=60)
+
+
+def _twins_ready(aid: str) -> list[dict]:
+    from .. import twin as tw
+
+    try:
+        return [{"id": r["id"], "name": r.get("name"), "language": r.get("language")}
+                for r in tw._records(aid) if production.twin_ready(r)]
+    except Exception:
+        return []
+
+
+def _twin(aid: str, tid: Optional[str]) -> Optional[dict]:
+    from .. import twin as tw
+
+    if not tid:
+        return None
+    rec = tw.get(aid, tid)
+    if not production.twin_ready(rec):
+        raise HTTPException(422, "that twin is not ready to present (consent and voice must both be done)")
+    return rec
+
+
+def _adopted(p: dict, aid: str) -> dict:
+    pplan = planner.get(p.get("planner_id") or "", aid) if p.get("planner_id") else None
+    if not pplan:
+        raise HTTPException(422, "adopt the plan first: the production team builds the Calendar")
+    return pplan
+
+
+@router.get("/team/plans/{pid}/production")
+def production_get(pid: str, tier: str = "draft", twin_id: Optional[str] = None, _r=Depends(require_role("viewer")),
+                   user=Depends(current_user), aid=Depends(current_account_id)):
+    p = _plan_or_404(pid, aid, user)
+    rec = production.for_plan(p, aid)
+    est = None
+    pplan = planner.get(p.get("planner_id") or "", aid) if p.get("planner_id") else None
+    if pplan:
+        try:
+            twin = _twin(aid, twin_id)
+        except HTTPException:
+            twin = None
+        est = production.estimate(aid, pplan, tier=tier if tier in production.TIERS else "draft", twin=twin)
+    return {"production": production.public(rec), "estimate": est, "adopted": bool(pplan),
+            "options": {"tiers": list(production.TIERS), "twins": _twins_ready(aid),
+                        "video": bool(ent.plan(ent.plan_of(aid))["video"])}}
+
+
+@router.post("/team/plans/{pid}/production", status_code=202)
+def production_start(pid: str, body: ProduceIn, _p=Depends(require_perm("campaigns.manage")),
+                     user=Depends(current_user), aid=Depends(current_account_id)):
+    p = _plan_or_404(pid, aid, user)
+    rate_limit("team", aid)
+    if p.get("status") != "ready":
+        raise HTTPException(409, "the team is still working on this plan")
+    pplan = _adopted(p, aid)
+    twin = _twin(aid, body.twin_id)
+    try:
+        rec = production.start(aid, p, pplan, tier=body.tier, twin=twin, weeks=body.weeks)
+    except ent.EntitlementError as e:
+        raise ent.http_error(e)
+    except ValueError as e:
+        code = 409 if "still working" in str(e) else 422
+        raise HTTPException(code, str(e))
+    p["production_id"] = rec["id"]
+    team.save(aid, p)
+    return production.public(rec)
+
+
+def _production_or_404(p: dict, aid: str) -> dict:
+    rec = production.for_plan(p, aid)
+    if not rec:
+        raise HTTPException(404, "nothing has been produced for this plan yet")
+    return rec
+
+
+@router.post("/team/plans/{pid}/production/items/{sid}")
+def production_item(pid: str, sid: str, body: ItemAction, _p=Depends(require_perm("campaigns.manage")),
+                    user=Depends(current_user), aid=Depends(current_account_id)):
+    p = _plan_or_404(pid, aid, user)
+    rec = _production_or_404(p, aid)
+    if body.action == "redo":
+        rate_limit("team", aid)
+    try:
+        rec = production.review(aid, rec, sid[:16], body.action)
+    except LookupError:
+        raise HTTPException(404, "unknown item")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return production.public(rec)
+
+
+@router.post("/team/plans/{pid}/production/approve")
+def production_approve(pid: str, body: ApproveIn, _p=Depends(require_perm("campaigns.manage")),
+                       user=Depends(current_user), aid=Depends(current_account_id)):
+    p = _plan_or_404(pid, aid, user)
+    rec = _production_or_404(p, aid)
+    return production.public(production.approve_all(aid, rec, body.week))

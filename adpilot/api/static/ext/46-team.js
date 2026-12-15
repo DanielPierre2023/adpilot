@@ -142,6 +142,67 @@
   };
   Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
 
+  // The production team (POST /team/plans/{id}/production): the adopted Calendar built
+  // slot by slot, a critic round on every still, a review reel per week.
+  var PROD = {
+    en: {
+      'tm.prod.title': 'Production team', 'tm.prod.sub': 'Builds every planned slot of the adopted Calendar: stills through the Create run with a critic round (a weak one is rebuilt once), videos as directed spots, or your twin presenting when you cast one. Each finished piece waits here for your approval.',
+      'tm.prod.notAdopted': 'Adopt the plan first — the production team builds the Calendar.', 'tm.prod.tier': 'Footage tier', 'tm.prod.tier.draft': 'Draft footage (cheapest)', 'tm.prod.tier.standard': 'Standard footage',
+      'tm.prod.twin': 'Presenter', 'tm.prod.twin.none': 'No twin — directed video', 'tm.prod.est': '{n} items · about {c} credits ({s} stills, {v} videos)', 'tm.prod.estRetry': 'plus up to {r} credits for the critic\'s rebuilds', 'tm.prod.balance': '{b} credits left',
+      'tm.prod.noVideo': '{n} video slots need a plan with video; the team will mark them and build the rest.', 'tm.prod.short': 'Not enough credits for this run: top up or build fewer weeks.', 'tm.prod.nothing': 'Every slot of this plan is built or skipped already.',
+      'tm.prod.build': 'Build the visuals', 'tm.prod.again': 'Build the remaining slots', 'tm.prod.building': 'Starting…', 'tm.prod.started': 'The production team is at work.', 'tm.prod.progress': '{d} of {n} built', 'tm.prod.credits': '{c} credits used',
+      'tm.prod.review': 'Review reel', 'tm.prod.week': 'Week {n}', 'tm.prod.approve': 'Approve', 'tm.prod.approveWeek': 'Approve the week', 'tm.prod.approveAll': 'Approve everything', 'tm.prod.redo': 'Redo', 'tm.prod.open': 'Open', 'tm.prod.approvedToast': 'Approved', 'tm.prod.redoToast': 'Queued again',
+      'tm.prod.score': 'Score {s}', 'tm.prod.rebuilt': 'Rebuilt after the critic', 'tm.prod.critic': 'Critic',
+      'tm.prod.engine.still': 'Still', 'tm.prod.engine.video': 'Video', 'tm.prod.engine.twin': 'Twin',
+      'tm.prod.is.pending': 'Waiting', 'tm.prod.is.working': 'Building', 'tm.prod.is.review': 'To review', 'tm.prod.is.approved': 'Approved', 'tm.prod.is.failed': 'Not built', 'tm.prod.is.unfunded': 'Out of credits'
+    },
+    ro: {
+      'tm.prod.title': 'Echipa de producție', 'tm.prod.sub': 'Construiește fiecare slot planificat din Calendarul adoptat: imagini prin rularea din Creează cu o rundă de critic (una slabă e refăcută o dată), video ca spoturi regizate sau geamănul tău ca prezentator când îl distribui. Fiecare piesă terminată așteaptă aici aprobarea ta.',
+      'tm.prod.notAdopted': 'Adoptă mai întâi planul — echipa de producție construiește Calendarul.', 'tm.prod.tier': 'Nivel de filmare', 'tm.prod.tier.draft': 'Filmare schiță (cea mai ieftină)', 'tm.prod.tier.standard': 'Filmare standard',
+      'tm.prod.twin': 'Prezentator', 'tm.prod.twin.none': 'Fără geamăn — video regizat', 'tm.prod.est': '{n} piese · circa {c} credite ({s} imagini, {v} video)', 'tm.prod.estRetry': 'plus până la {r} credite pentru refacerile criticului', 'tm.prod.balance': '{b} credite rămase',
+      'tm.prod.noVideo': '{n} sloturi video au nevoie de un plan cu video; echipa le marchează și construiește restul.', 'tm.prod.short': 'Credite insuficiente pentru această rulare: alimentează sau construiește mai puține săptămâni.', 'tm.prod.nothing': 'Fiecare slot al planului e deja construit sau sărit.',
+      'tm.prod.build': 'Construiește vizualurile', 'tm.prod.again': 'Construiește sloturile rămase', 'tm.prod.building': 'Pornește…', 'tm.prod.started': 'Echipa de producție lucrează.', 'tm.prod.progress': '{d} din {n} construite', 'tm.prod.credits': '{c} credite folosite',
+      'tm.prod.review': 'Rola de revizuire', 'tm.prod.week': 'Săptămâna {n}', 'tm.prod.approve': 'Aprobă', 'tm.prod.approveWeek': 'Aprobă săptămâna', 'tm.prod.approveAll': 'Aprobă tot', 'tm.prod.redo': 'Refă', 'tm.prod.open': 'Deschide', 'tm.prod.approvedToast': 'Aprobat', 'tm.prod.redoToast': 'Pus din nou la coadă',
+      'tm.prod.score': 'Scor {s}', 'tm.prod.rebuilt': 'Refăcut după critic', 'tm.prod.critic': 'Critic',
+      'tm.prod.engine.still': 'Imagine', 'tm.prod.engine.video': 'Video', 'tm.prod.engine.twin': 'Geamăn',
+      'tm.prod.is.pending': 'Așteaptă', 'tm.prod.is.working': 'Se construiește', 'tm.prod.is.review': 'De revizuit', 'tm.prod.is.approved': 'Aprobat', 'tm.prod.is.failed': 'Neconstruit', 'tm.prod.is.unfunded': 'Fără credite'
+    },
+    el: {
+      'tm.prod.title': 'Ομάδα παραγωγής', 'tm.prod.sub': 'Χτίζει κάθε προγραμματισμένη θέση του υιοθετημένου Ημερολογίου: εικόνες μέσα από τη ροή Δημιουργίας με έναν γύρο κριτικής (μια αδύναμη ξαναχτίζεται μία φορά), βίντεο ως σκηνοθετημένα σποτ ή το δίδυμό σας ως παρουσιαστή όταν το επιλέξετε. Κάθε έτοιμο κομμάτι περιμένει εδώ την έγκρισή σας.',
+      'tm.prod.notAdopted': 'Υιοθετήστε πρώτα το πλάνο — η ομάδα παραγωγής χτίζει το Ημερολόγιο.', 'tm.prod.tier': 'Βαθμίδα πλάνων', 'tm.prod.tier.draft': 'Πρόχειρα πλάνα (φθηνότερα)', 'tm.prod.tier.standard': 'Κανονικά πλάνα',
+      'tm.prod.twin': 'Παρουσιαστής', 'tm.prod.twin.none': 'Χωρίς δίδυμο — σκηνοθετημένο βίντεο', 'tm.prod.est': '{n} κομμάτια · περίπου {c} μονάδες ({s} εικόνες, {v} βίντεο)', 'tm.prod.estRetry': 'συν έως {r} μονάδες για τα ξαναχτισίματα της κριτικής', 'tm.prod.balance': '{b} μονάδες διαθέσιμες',
+      'tm.prod.noVideo': '{n} θέσεις βίντεο χρειάζονται πρόγραμμα με βίντεο· η ομάδα τις σημειώνει και χτίζει τις υπόλοιπες.', 'tm.prod.short': 'Δεν αρκούν οι μονάδες για αυτή την εκτέλεση: προσθέστε ή χτίστε λιγότερες εβδομάδες.', 'tm.prod.nothing': 'Κάθε θέση του πλάνου είναι ήδη χτισμένη ή παραλειμμένη.',
+      'tm.prod.build': 'Χτίσιμο των οπτικών', 'tm.prod.again': 'Χτίσιμο των υπόλοιπων θέσεων', 'tm.prod.building': 'Εκκίνηση…', 'tm.prod.started': 'Η ομάδα παραγωγής εργάζεται.', 'tm.prod.progress': '{d} από {n} έτοιμα', 'tm.prod.credits': '{c} μονάδες χρησιμοποιήθηκαν',
+      'tm.prod.review': 'Ρολό ελέγχου', 'tm.prod.week': 'Εβδομάδα {n}', 'tm.prod.approve': 'Έγκριση', 'tm.prod.approveWeek': 'Έγκριση εβδομάδας', 'tm.prod.approveAll': 'Έγκριση όλων', 'tm.prod.redo': 'Ξανά', 'tm.prod.open': 'Άνοιγμα', 'tm.prod.approvedToast': 'Εγκρίθηκε', 'tm.prod.redoToast': 'Μπήκε ξανά στην ουρά',
+      'tm.prod.score': 'Βαθμολογία {s}', 'tm.prod.rebuilt': 'Ξαναχτίστηκε μετά την κριτική', 'tm.prod.critic': 'Κριτική',
+      'tm.prod.engine.still': 'Εικόνα', 'tm.prod.engine.video': 'Βίντεο', 'tm.prod.engine.twin': 'Δίδυμο',
+      'tm.prod.is.pending': 'Σε αναμονή', 'tm.prod.is.working': 'Χτίζεται', 'tm.prod.is.review': 'Για έλεγχο', 'tm.prod.is.approved': 'Εγκρίθηκε', 'tm.prod.is.failed': 'Δεν χτίστηκε', 'tm.prod.is.unfunded': 'Χωρίς μονάδες'
+    },
+    fr: {
+      'tm.prod.title': 'Équipe de production', 'tm.prod.sub': 'Construit chaque créneau planifié du Calendrier adopté : les visuels fixes par le parcours Créer avec un tour de critique (un faible est refait une fois), les vidéos comme spots réalisés, ou votre jumeau en présentateur quand vous le distribuez. Chaque pièce terminée attend ici votre approbation.',
+      'tm.prod.notAdopted': 'Adoptez d\'abord le plan — l\'équipe de production construit le Calendrier.', 'tm.prod.tier': 'Qualité des plans', 'tm.prod.tier.draft': 'Plans brouillon (le moins cher)', 'tm.prod.tier.standard': 'Plans standard',
+      'tm.prod.twin': 'Présentateur', 'tm.prod.twin.none': 'Sans jumeau — vidéo réalisée', 'tm.prod.est': '{n} pièces · environ {c} crédits ({s} visuels, {v} vidéos)', 'tm.prod.estRetry': 'plus jusqu\'à {r} crédits pour les reprises de la critique', 'tm.prod.balance': '{b} crédits restants',
+      'tm.prod.noVideo': '{n} créneaux vidéo demandent une offre avec vidéo ; l\'équipe les marque et construit le reste.', 'tm.prod.short': 'Crédits insuffisants pour ce lancement : rechargez ou construisez moins de semaines.', 'tm.prod.nothing': 'Chaque créneau de ce plan est déjà construit ou ignoré.',
+      'tm.prod.build': 'Construire les visuels', 'tm.prod.again': 'Construire les créneaux restants', 'tm.prod.building': 'Démarrage…', 'tm.prod.started': 'L\'équipe de production est au travail.', 'tm.prod.progress': '{d} sur {n} construits', 'tm.prod.credits': '{c} crédits utilisés',
+      'tm.prod.review': 'Bobine de revue', 'tm.prod.week': 'Semaine {n}', 'tm.prod.approve': 'Approuver', 'tm.prod.approveWeek': 'Approuver la semaine', 'tm.prod.approveAll': 'Tout approuver', 'tm.prod.redo': 'Refaire', 'tm.prod.open': 'Ouvrir', 'tm.prod.approvedToast': 'Approuvé', 'tm.prod.redoToast': 'Remis en file',
+      'tm.prod.score': 'Score {s}', 'tm.prod.rebuilt': 'Refait après la critique', 'tm.prod.critic': 'Critique',
+      'tm.prod.engine.still': 'Visuel', 'tm.prod.engine.video': 'Vidéo', 'tm.prod.engine.twin': 'Jumeau',
+      'tm.prod.is.pending': 'En attente', 'tm.prod.is.working': 'En construction', 'tm.prod.is.review': 'À revoir', 'tm.prod.is.approved': 'Approuvé', 'tm.prod.is.failed': 'Non construit', 'tm.prod.is.unfunded': 'Plus de crédits'
+    },
+    de: {
+      'tm.prod.title': 'Produktionsteam', 'tm.prod.sub': 'Baut jeden geplanten Slot des übernommenen Kalenders: Stills über den Erstellen-Lauf mit einer Kritikrunde (ein schwaches wird einmal neu gebaut), Videos als inszenierte Spots oder Ihr Zwilling als Präsentator, wenn Sie ihn besetzen. Jedes fertige Stück wartet hier auf Ihre Freigabe.',
+      'tm.prod.notAdopted': 'Übernehmen Sie zuerst den Plan – das Produktionsteam baut den Kalender.', 'tm.prod.tier': 'Footage-Stufe', 'tm.prod.tier.draft': 'Entwurfs-Footage (am günstigsten)', 'tm.prod.tier.standard': 'Standard-Footage',
+      'tm.prod.twin': 'Präsentator', 'tm.prod.twin.none': 'Kein Zwilling – inszeniertes Video', 'tm.prod.est': '{n} Stücke · etwa {c} Credits ({s} Stills, {v} Videos)', 'tm.prod.estRetry': 'plus bis zu {r} Credits für die Neubauten der Kritik', 'tm.prod.balance': '{b} Credits übrig',
+      'tm.prod.noVideo': '{n} Video-Slots brauchen einen Tarif mit Video; das Team markiert sie und baut den Rest.', 'tm.prod.short': 'Nicht genug Credits für diesen Lauf: aufladen oder weniger Wochen bauen.', 'tm.prod.nothing': 'Jeder Slot dieses Plans ist bereits gebaut oder übersprungen.',
+      'tm.prod.build': 'Visuals bauen', 'tm.prod.again': 'Restliche Slots bauen', 'tm.prod.building': 'Startet…', 'tm.prod.started': 'Das Produktionsteam arbeitet.', 'tm.prod.progress': '{d} von {n} gebaut', 'tm.prod.credits': '{c} Credits verbraucht',
+      'tm.prod.review': 'Review-Rolle', 'tm.prod.week': 'Woche {n}', 'tm.prod.approve': 'Freigeben', 'tm.prod.approveWeek': 'Woche freigeben', 'tm.prod.approveAll': 'Alles freigeben', 'tm.prod.redo': 'Neu bauen', 'tm.prod.open': 'Öffnen', 'tm.prod.approvedToast': 'Freigegeben', 'tm.prod.redoToast': 'Wieder eingereiht',
+      'tm.prod.score': 'Score {s}', 'tm.prod.rebuilt': 'Nach der Kritik neu gebaut', 'tm.prod.critic': 'Kritik',
+      'tm.prod.engine.still': 'Still', 'tm.prod.engine.video': 'Video', 'tm.prod.engine.twin': 'Zwilling',
+      'tm.prod.is.pending': 'Wartet', 'tm.prod.is.working': 'Wird gebaut', 'tm.prod.is.review': 'Zur Freigabe', 'tm.prod.is.approved': 'Freigegeben', 'tm.prod.is.failed': 'Nicht gebaut', 'tm.prod.is.unfunded': 'Keine Credits'
+    }
+  };
+  Object.keys(PROD).forEach(function (l) { AP.i18n.add(l, PROD[l]); });
+
   function T(k, vars) {
     var s = AP.t(k);
     Object.keys(vars || {}).forEach(function (v) { s = s.split('{' + v + '}').join(String(vars[v])); });
@@ -224,12 +285,18 @@
       '.tm-slot .d{font-family:var(--fm);font-size:12px;font-weight:700}.tm-slot .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.tm-slot .f .inp{margin-top:6px}' +
       '.tm-slot .acts{display:flex;flex-direction:column;gap:6px}' +
       '.tm-ul{margin:0;padding-left:18px;font-size:13px}.tm-ul li{margin:4px 0}' +
+      '.tm-prod-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}.tm-prod-est{margin-top:12px;font-size:13.5px}.tm-prod-est b{font-family:var(--fd)}' +
+      '.tm-prog{height:8px;border-radius:999px;background:var(--wash);overflow:hidden;margin:10px 0 4px}.tm-prog .fill{height:100%;background:var(--accent);border-radius:999px;transition:width .4s var(--ease)}' +
+      '.tm-reel{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:8px}' +
+      '.tm-piece{background:var(--panel);border:1px solid var(--glass-b);border-radius:var(--r-tile);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-btn)}.tm-piece.approved{border-color:var(--ok-ink)}' +
+      '.tm-piece .pic{aspect-ratio:1/1;background:var(--wash);display:grid;place-items:center;overflow:hidden}.tm-piece .pic img{width:100%;height:100%;object-fit:cover;display:block}.tm-piece .pic .ph{font-family:var(--fm);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}' +
+      '.tm-piece .body{padding:10px 12px;display:grid;gap:6px;font-size:12.5px}.tm-piece .hl{font-weight:600;font-size:13px;overflow-wrap:anywhere}.tm-piece .tm-note{margin-top:0}.tm-piece .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}' +
       '.tm-empty{border:1px dashed var(--line2);border-radius:var(--r-card);padding:32px 16px;text-align:center;color:var(--ink);font-size:13.5px;background-color:var(--panel);-webkit-backdrop-filter:var(--filter);backdrop-filter:var(--filter)}' +
       '@media (max-width:640px){.tm-slot,.tm-step,.tm-idea{grid-template-columns:minmax(0,1fr)}.tm-slot .acts{flex-direction:row;flex-wrap:wrap;margin-top:8px}.tm-bar{grid-template-columns:minmax(0,1fr) 44px auto}.tm-bar .rail{grid-column:1/-1}' +
-      '.tm-head h1{font-size:20px;flex:1 1 100%;order:-1}.tm-card{padding:16px 14px}.tm-step .n{display:none}}' }));
+      '.tm-head h1{font-size:20px;flex:1 1 100%;order:-1}.tm-card{padding:16px 14px}.tm-step .n{display:none}.tm-reel{grid-template-columns:repeat(2,minmax(0,1fr))}}' }));
   }
 
-  var S = { root: null, mode: 'list', plan: null, brands: null, profile: null, timer: null, intent: null };
+  var S = { root: null, mode: 'list', plan: null, brands: null, profile: null, timer: null, intent: null, prod: null, prodTimer: null };
   function api(p, o) { return AP.api(p, o); }
   async function brands() { if (!S.brands) S.brands = (await api('/brands', { quiet: true })) || []; return S.brands; }
   async function profile() { if (!S.profile) { try { S.profile = (await api('/team/profile', { quiet: true })) || {}; } catch (e) { S.profile = {}; } } return S.profile; }
@@ -358,7 +425,7 @@
     var p = S.plan;
     var wrap = h('div', { cls: 'tm' }); root.appendChild(wrap);
     wrap.appendChild(h('div', { cls: 'tm-head' }, [
-      h('button', { cls: 'btn ghost sm', type: 'button', text: '← ' + T('tm.back'), onclick: function () { stopPoll(); S.mode = 'list'; S.plan = null; drawList(); } }),
+      h('button', { cls: 'btn ghost sm', type: 'button', text: '← ' + T('tm.back'), onclick: function () { stopPoll(); stopProdPoll(); S.mode = 'list'; S.plan = null; drawList(); } }),
       h('h1', { text: (p.brand || '') + ' · ' + T('tm.o.' + (p.objective || 'awareness')) }),
       h('span', { cls: 'tm-tag ' + (p.status || 'queued'), text: T('tm.st.' + (p.status || 'queued')) }),
       h('button', { cls: 'btn ghost sm', type: 'button', text: T('tm.delete'), onclick: async function () {
@@ -384,6 +451,7 @@
     if (p.idea) wrap.appendChild(ideaCard(p));
     if (p.pillars) wrap.appendChild(pillarCard(p));
     if (p.calendar) wrap.appendChild(calendarCard(p));
+    if (p.calendar && p.status === 'ready') wrap.appendChild(productionCard(p));
     if (p.specs) wrap.appendChild(specsCard(p));
     if (p.publishing) wrap.appendChild(publishingCard(p));
     if (p.measurement) wrap.appendChild(measurementCard(p));
@@ -488,6 +556,112 @@
     }
     row.appendChild(left); row.appendChild(h('div', { cls: 'f' }, [meta, theme, hook])); row.appendChild(acts);
     return row;
+  }
+
+  // ---- the production team -------------------------------------------------------
+  function stopProdPoll() { if (S.prodTimer) { clearTimeout(S.prodTimer); S.prodTimer = null; } }
+  function prodQuery() {
+    var q = '?tier=' + enc(S.prod && S.prod.tier || 'draft');
+    if (S.prod && S.prod.twin) q += '&twin_id=' + enc(S.prod.twin);
+    return q;
+  }
+  function productionCard(p) {
+    if (!S.prod || S.prod.planId !== p.id) S.prod = { planId: p.id, tier: 'draft', twin: '', data: null };
+    var card = h('div', { cls: 'tm-card tm-prod' }, [h('h2', { text: T('tm.prod.title') }), h('div', { cls: 'tm-sub', text: T('tm.prod.sub') })]);
+    var body = h('div', {}); card.appendChild(body);
+    if (!p.planner_id) { body.appendChild(h('div', { cls: 'tm-note', text: T('tm.prod.notAdopted') })); return card; }
+    loadProduction(p, body);
+    return card;
+  }
+  async function loadProduction(p, body) {
+    stopProdPoll();
+    var d;
+    try { d = await api('/team/plans/' + enc(p.id) + '/production' + prodQuery(), { quiet: true }); } catch (e) { return; }
+    S.prod.data = d;
+    drawProduction(p, body);
+    var run = d.production;
+    if (run && (run.status === 'queued' || run.status === 'running')) S.prodTimer = setTimeout(function () { loadProduction(p, body); }, 4000);
+  }
+  function drawProduction(p, body) {
+    clear(body);
+    var d = S.prod.data, est = d.estimate, run = d.production, opts = d.options || {};
+    var busy = run && (run.status === 'queued' || run.status === 'running');
+    // the options and the estimate (while nothing runs)
+    if (!busy && est) {
+      var tiers = [{ id: 'draft', label: T('tm.prod.tier.draft') }, { id: 'standard', label: T('tm.prod.tier.standard') }];
+      var tier = select(tiers, S.prod.tier, function () { S.prod.tier = tier.value; loadProduction(p, body); });
+      var twins = [{ id: '', label: T('tm.prod.twin.none') }].concat((opts.twins || []).map(function (t) { return { id: t.id, label: t.name || t.id }; }));
+      var twin = select(twins, S.prod.twin, function () { S.prod.twin = twin.value; loadProduction(p, body); });
+      var grid = h('div', { cls: 'tm-prod-opts' }, [lbl('tm.prod.tier', tier)]);
+      if ((opts.twins || []).length) grid.appendChild(lbl('tm.prod.twin', twin));
+      if (est.items && opts.video) body.appendChild(grid);
+      var be = est.by_engine || {}, stills = (be.still || {}).items || 0, videos = ((be.video || {}).items || 0) + ((be.twin || {}).items || 0);
+      var line = h('div', { cls: 'tm-prod-est' }, [h('b', { text: est.items ? T('tm.prod.est', { n: est.items, c: est.credits, s: stills, v: videos }) : T('tm.prod.nothing') })]);
+      if (est.items && est.retry_reserve) line.appendChild(h('div', { cls: 'tm-note', text: T('tm.prod.estRetry', { r: est.retry_reserve }) }));
+      if (est.balance != null) line.appendChild(h('div', { cls: 'tm-note', text: T('tm.prod.balance', { b: est.balance }) }));
+      if (est.unavailable) line.appendChild(h('div', { cls: 'tm-note', text: T('tm.prod.noVideo', { n: est.unavailable }) }));
+      if (est.items && !est.affordable) line.appendChild(h('div', { cls: 'tm-note', text: T('tm.prod.short') }));
+      body.appendChild(line);
+      if (est.items) {
+        var go = h('button', { cls: 'btn pri', type: 'button', text: T(run ? 'tm.prod.again' : 'tm.prod.build'), disabled: !est.affordable });
+        go.addEventListener('click', async function () {
+          go.disabled = true; go.textContent = T('tm.prod.building');
+          var reqBody = { tier: S.prod.tier }; if (S.prod.twin) reqBody.twin_id = S.prod.twin;
+          try { await api('/team/plans/' + enc(p.id) + '/production', { method: 'POST', body: reqBody }); AP.toast(T('tm.prod.started')); loadProduction(p, body); }
+          catch (e) { go.disabled = false; go.textContent = T('tm.prod.build'); }
+        });
+        body.appendChild(h('div', { cls: 'tm-row', style: 'margin-top:12px' }, [go]));
+      }
+    }
+    if (!run) return;
+    // the run: progress, then the review reel by week
+    var tot = run.totals || {}, n = tot.items || 0, done = n - (run.items || []).filter(function (i) { return i.status === 'pending' || i.status === 'working'; }).length;
+    var head = h('div', { cls: 'tm-row', style: 'margin-top:14px' }, [h('span', { cls: 'tm-tag ' + (run.status === 'ready' ? 'ready' : run.status === 'failed' ? 'failed' : 'running'), text: T('tm.st.' + (run.status || 'queued')) }),
+      h('span', { cls: 'tm-sub', text: T('tm.prod.progress', { d: done, n: n }) }), tot.credits_used ? h('span', { cls: 'tm-sub', text: '· ' + T('tm.prod.credits', { c: tot.credits_used }) }) : null]);
+    body.appendChild(head);
+    if (busy) body.appendChild(h('div', { cls: 'tm-prog' }, [h('div', { cls: 'fill', style: 'width:' + (n ? Math.round(done * 100 / n) : 0) + '%' })]));
+    if (run.error) body.appendChild(h('div', { cls: 'tm-note', text: run.error }));
+    var reviewable = (run.items || []).filter(function (i) { return i.status === 'review'; }).length;
+    var title = h('div', { cls: 'tm-row', style: 'margin-top:14px' }, [h('div', { cls: 'tm-lbl', style: 'margin:0;margin-right:auto', text: T('tm.prod.review') })]);
+    if (reviewable > 1) title.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: T('tm.prod.approveAll'), onclick: function () { prodAction(p, body, '/approve', {}); } }));
+    body.appendChild(title);
+    var weeks = {};
+    (run.items || []).forEach(function (i) { (weeks[i.week || 1] = weeks[i.week || 1] || []).push(i); });
+    Object.keys(weeks).sort(function (a, b) { return a - b; }).forEach(function (w) {
+      var items = weeks[w], open = items.filter(function (i) { return i.status === 'review'; }).length;
+      var wh = h('div', { cls: 'tm-row', style: 'margin-top:10px' }, [h('div', { cls: 'tm-week', style: 'margin:0;margin-right:auto', text: T('tm.prod.week', { n: w }) })]);
+      if (open > 1) wh.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: T('tm.prod.approveWeek'), onclick: function () { prodAction(p, body, '/approve', { week: Number(w) }); } }));
+      body.appendChild(wh);
+      var reel = h('div', { cls: 'tm-reel' });
+      items.forEach(function (i) { reel.appendChild(piece(p, body, i)); });
+      body.appendChild(reel);
+    });
+  }
+  function piece(p, body, i) {
+    var el = h('div', { cls: 'tm-piece ' + (i.status || '') });
+    var pic = h('div', { cls: 'pic' });
+    var img = i.image_url || i.poster_url;
+    if (img) pic.appendChild(h('img', { src: AP.safeUrl(img), alt: i.headline || i.hook || '', loading: 'lazy' }));
+    else pic.appendChild(h('span', { cls: 'ph', text: T('tm.prod.engine.' + (i.engine || 'still')) }));
+    el.appendChild(pic);
+    var meta = h('div', { cls: 'meta', style: 'display:flex;flex-wrap:wrap;gap:6px' }, [h('span', { cls: 'tm-tag ' + (i.status === 'approved' || i.status === 'review' ? 'done' : i.status === 'failed' || i.status === 'unfunded' ? 'failed' : 'running'), text: T('tm.prod.is.' + (i.status || 'pending')) }),
+      h('span', { cls: 'tm-tag', text: T('tm.prod.engine.' + (i.engine || 'still')) }), h('span', { cls: 'tm-tag', text: NET[i.platform] || i.platform || '' }),
+      i.score != null ? h('span', { cls: 'tm-tag ' + (i.score >= 70 ? 'done' : ''), text: T('tm.prod.score', { s: i.score }) }) : null]);
+    var b = h('div', { cls: 'body' }, [h('div', { cls: 'tm-sub', text: dayLabel(i.date || '') }), meta, h('div', { cls: 'hl', text: i.headline || i.hook || i.theme || '' })]);
+    if (i.verdict === 'rebuilt') b.appendChild(h('div', { cls: 'tm-note', text: T('tm.prod.rebuilt') }));
+    if (i.critic && i.critic.length && i.status === 'review') b.appendChild(h('div', { cls: 'tm-note', text: T('tm.prod.critic') + ': ' + i.critic.join(' ') }));
+    if (i.note) b.appendChild(h('div', { cls: 'tm-note', text: i.note }));
+    var acts = h('div', { cls: 'acts' });
+    var url = i.video_url || i.image_url;
+    if (url) acts.appendChild(h('a', { cls: 'btn ghost sm', href: AP.safeUrl(url), target: '_blank', rel: 'noopener', text: T('tm.prod.open') }));
+    if (i.status === 'review') acts.appendChild(h('button', { cls: 'btn pri sm', type: 'button', text: T('tm.prod.approve'), onclick: function () { prodAction(p, body, '/items/' + enc(i.sid), { action: 'approve' }, 'tm.prod.approvedToast'); } }));
+    if (i.status === 'review' || i.status === 'approved' || i.status === 'failed' || i.status === 'unfunded') acts.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: T('tm.prod.redo'), onclick: function () { prodAction(p, body, '/items/' + enc(i.sid), { action: 'redo' }, 'tm.prod.redoToast'); } }));
+    b.appendChild(acts); el.appendChild(b);
+    return el;
+  }
+  async function prodAction(p, body, tail, reqBody, toastKey) {
+    try { var r = await api('/team/plans/' + enc(p.id) + '/production' + tail, { method: 'POST', body: reqBody }); if (toastKey) AP.toast(T(toastKey)); S.prod.data.production = r; drawProduction(p, body); if (r.status === 'queued' || r.status === 'running') loadProduction(p, body); }
+    catch (e) { /* toasted */ }
   }
   function specsCard(p) {
     var host = h('div', { cls: 'tm-kv' });

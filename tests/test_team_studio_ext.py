@@ -61,13 +61,19 @@ global.window={AdPilot:{
     used |= {f"tm.wk.{a}" for a in set(team.ARCS)} | {f"tm.st.{s}" for s in team.STATUSES}
     used |= {f"tm.o.{o}" for o in ("awareness", "traffic", "leads", "sales", "subscriptions", "engagement", "app_installs")}
     used |= {f"tm.f.{x}" for x in ("image", "video", "carousel", "story")}
+    from adpilot.campaign_os import production
+
+    used |= {f"tm.prod.is.{x}" for x in production.ITEM_STATUSES} | {f"tm.prod.engine.{x}" for x in production.ENGINES}
+    used |= {f"tm.prod.tier.{x}" for x in production.TIERS} | {"tm.prod.approvedToast", "tm.prod.redoToast"}
     assert used <= keys, used - keys
     # the Greek table says μάρκα, never the English word
     el = " ".join(langs["el"].values()).lower()
     assert "brand" not in el and "social" not in el
     # the routes the backend serves
-    for path in ("'/team/profile'", "'/team/run'", "'/team/plans'", "'/team/plans/' + enc(", "'/adopt'"):
+    for path in ("'/team/profile'", "'/team/run'", "'/team/plans'", "'/team/plans/' + enc(", "'/adopt'",
+                 "'/production'", "'/production' + tail", "'/items/' + enc(", "'/approve'"):
         assert path in src, path
+    assert "AP.safeUrl(url)" in src and "AP.safeUrl(img)" in src                 # produced media goes through the URL guard
     assert "window.switchView('ext-calendar')" in src          # adoption leads to the Calendar
     assert "{ method: 'PATCH', body: body, quiet: true }" in src  # edits go through PATCH /team/plans/{id}
 
