@@ -270,6 +270,11 @@ C = {
                  "acoperă niciodată logoul, titlul sau filigranul și nu trece niciodată peste cadrul final. O subtitrare "
                  "care nu ar trece este mutată în următorul loc liber sau mărită, niciodată eliminată; previzualizarea "
                  "arată câte au fost mutate."),
+                ("Subtitrările, textul de pe ecran și cadrul final folosesc fontul propriu al brandului din "
+                 "[[nav.brandkit]], același ca la imagini, astfel încât un clip arată ca imaginile statice ale brandului. "
+                 "Acolo unde acel font nu are litere pentru limbă (arabă, ebraică, hindi, thailandeză, chineză, japoneză, "
+                 "coreeană), intervine un font inclus potrivit, iar rândurile de la dreapta la stânga sunt aranjate "
+                 "corect; o subtitrare nu rămâne niciodată ca pătrate goale."),
                 ("Un cadru pe care niciun motor video nu l-a putut realiza este înlocuit cu o culoare a brandului și "
                  "nu se taxează; dacă întreaga randare eșuează, creditele vă sunt returnate."),
                 ("Fiecare videoclip generat poartă în fișierul MP4 marcajul AI care poate fi citit "

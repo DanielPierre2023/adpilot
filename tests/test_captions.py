@@ -168,10 +168,17 @@ def test_assembler_burns_word_captions_as_one_overlay_and_not_over_the_end_card(
     # the first word's box sits in the lower part of the frame while it is spoken ...
     t, r, b, left = C.safe_zone("9:16")
     y = int(H * (1 - b)) - int(min(W, H) * 0.025) - int(min(W, H) * 0.046 * 1.7 * 0.6)
-    px = _frame_px(str(tmp_path / "o.mp4"), 0.45, W // 2, y)
-    assert max(px) - min(px) < 40 and max(px) < 90          # the dark caption box, not the blue scene
+    from PIL import Image
+
+    with Image.open(tmp_path / "w" / "cap0.png") as cap:       # the overlay frame itself
+        alpha = [cap.getpixel((x, y))[3] for x in range(W)]
+    x0 = next(x for x, a in enumerate(alpha) if a > 0)          # the box's left edge ...
+    x = x0 + 6                                                  # ... probed in its padding, off the letters
+    assert cap.getpixel((x, y))[:3] == (0, 0, 0)
+    px = _frame_px(str(tmp_path / "o.mp4"), 0.45, x, y)
+    assert max(px) < 90                                     # the dark caption box, not the blue scene (b=216)
     # ... and the end card carries no caption box at all
-    px2 = _frame_px(str(tmp_path / "o.mp4"), 2.6, W // 2, y)
+    px2 = _frame_px(str(tmp_path / "o.mp4"), 2.6, x, y)
     assert px2 != px
 
 

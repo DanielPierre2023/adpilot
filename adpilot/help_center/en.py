@@ -253,6 +253,11 @@ C = {
                  "the app's buttons and description sit on a reel), keeps a readable size and contrast, never covers "
                  "the logo, headline or watermark and never runs over the end card. A caption that would fail is "
                  "moved to the next clear spot or enlarged, never dropped; the preview says how many were moved."),
+                ("Captions, the on-screen text and the end card are set in the brand's own font from [[nav.brandkit]], "
+                 "the same one the pictures use, so a clip looks like the brand's stills. Where that font has no "
+                 "letters for the language (Arabic, Hebrew, Hindi, Thai, Chinese, Japanese, Korean), a matching "
+                 "bundled typeface steps in and right-to-left lines are shaped correctly; a caption is never left "
+                 "as empty boxes."),
                 ("A shot that no video engine could make is replaced by a brand colour and is not charged; if the "
                  "whole render fails, the credits are given back."),
                 ("Every generated video carries the machine-readable AI marker in the MP4 file. A "

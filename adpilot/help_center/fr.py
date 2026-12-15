@@ -281,6 +281,11 @@ C = {
                  "contraste lisibles, ne couvre jamais le logo, le titre ou le filigrane et ne déborde jamais sur la carte "
                  "de fin. Un sous-titre qui échouerait est déplacé vers l'endroit libre suivant ou agrandi, jamais "
                  "supprimé ; l'aperçu indique combien ont été déplacés."),
+                ("Les sous-titres, le texte à l'écran et le carton final sont composés dans la police propre de la marque "
+                 "définie dans [[nav.brandkit]], la même que celle des images, pour qu'un clip ressemble aux visuels fixes "
+                 "de la marque. Là où cette police n'a pas de lettres pour la langue (arabe, hébreu, hindi, thaï, chinois, "
+                 "japonais, coréen), une police intégrée adaptée prend le relais et les lignes de droite à gauche sont "
+                 "correctement façonnées ; un sous-titre ne reste jamais en carrés vides."),
                 ("Un plan qu'aucun moteur vidéo n'a pu produire est remplacé par une couleur de la marque et n'est pas "
                  "facturé ; si le rendu complet échoue, les crédits vous sont rendus."),
                 ("Chaque vidéo générée porte dans le fichier MP4 le marqueur IA lisible par machine. Un "

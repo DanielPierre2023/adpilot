@@ -151,7 +151,9 @@ class Shaper:
 
     # -- drawing ---------------------------------------------------------- #
     def draw_line(self, draw, x: float, top: float, text: str, fill, line_height: float,
-                  para_rtl: bool, stroke: int = 0) -> None:
+                  para_rtl: bool, stroke: int = 0, stroke_fill=None) -> None:
+        """``stroke_fill`` defaults to ``fill`` (a fattened letter); a contrasting colour
+        gives an outlined letter (video "slam" captions)."""
         lh = self.line_px(line_height)
         baseline = top + (lh - (self.ascent + self.descent)) / 2 + self.ascent
         for run, rtl in self.visual(text, para_rtl):
@@ -160,7 +162,7 @@ class Shaper:
             kw = self._kw(rtl)
             try:
                 draw.text((x, baseline), txt, font=font, fill=fill, anchor="ls",
-                          stroke_width=stroke, stroke_fill=fill if stroke else None, **kw)
+                          stroke_width=stroke, stroke_fill=(stroke_fill or fill) if stroke else None, **kw)
             except Exception:
                 draw.text((x, baseline), txt, font=font, fill=fill, anchor="ls")
             x += self.run_width(run, rtl)

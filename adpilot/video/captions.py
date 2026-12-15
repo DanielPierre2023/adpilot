@@ -300,7 +300,7 @@ def _lines(d, words: list[str], fnt, maxw: int, max_lines: int) -> list[list[int
     cur: list[int] = []
     for i, w in enumerate(words):
         trial = " ".join(words[j] for j in cur + [i])
-        if cur and d.textlength(trial, font=fnt) > maxw:
+        if cur and fnt.width(trial) > maxw:
             lines.append(cur)
             cur = [i]
         else:
@@ -338,15 +338,17 @@ def render(W: int, H: int, seg: Segment, style: dict, *, aspect: str, avoid: lis
         report.enlarged += 1
     t, r, b, left = safe_zone(aspect)
     maxw = int(W * (1 - r - left) - min(W, H) * 0.08)
-    fnt = font(style.get("font_family") or "Inter", size, text=text)
+    family = style.get("font_family") or "Inter"
+    lang = str(style.get("language") or "")
+    fnt = font(family, size, language=lang)
     # shrink a single line down to the floor before wrapping it
-    while st["lines"] == 1 and d.textlength(text, font=fnt) > maxw and size > floor:
+    while st["lines"] == 1 and fnt.width(text) > maxw and size > floor:
         size = max(floor, int(size * 0.92))
-        fnt = font(style.get("font_family") or "Inter", size, text=text)
+        fnt = font(family, size, language=lang)
     lines = _lines(d, words, fnt, maxw, max(1, st["lines"]) if st["lines"] > 1 else 4)
     lh = int(size * 1.22)
     pad = int(size * (0.45 if name != "slam" else 0.15))
-    widths = [d.textlength(" ".join(words[i] for i in ln), font=fnt) for ln in lines]
+    widths = [fnt.width(" ".join(words[i] for i in ln)) for ln in lines]
     bw = int(max(widths) + pad * 2)
     bh = int(lh * len(lines) + pad * 1.6)
     position = "center" if name == "slam" else "top" if name == "topline" else (style.get("position") or "bottom")
@@ -360,24 +362,33 @@ def render(W: int, H: int, seg: Segment, style: dict, *, aspect: str, avoid: lis
     if name == "topline" and len(words) > 1:
         key = max(range(len(words)), key=lambda i: len(re.sub(r"\W", "", words[i])))
     ty = y + int(pad * 0.8)
+    gap = fnt.width(" ")
     for ln, lw in zip(lines, widths):
         tx = x + (bw - lw) / 2
-        for i in ln:
+        # a right-to-left line reads from the right: words go down in visual order
+        order = list(reversed(ln)) if _rtl(" ".join(words[i] for i in ln)) else ln
+        for i in order:
             w = words[i]
-            wl = d.textlength(w, font=fnt)
+            wl = fnt.width(w)
             lit = (seg.hi is not None and i == seg.hi) or (key is not None and i == key)
             if lit and name == "highlight":
                 px, py = int(size * 0.18), int(size * 0.08)
                 d.rounded_rectangle([tx - px, ty - py, tx + wl + px, ty + lh - py], radius=int(size * 0.25),
                                     fill=accent_c)
-                d.text((tx, ty), w, font=fnt, fill=_ink_on(accent_c))
+                fnt.draw(d, tx, ty, w, _ink_on(accent_c), lh=lh)
             elif name == "slam":
-                d.text((tx, ty), w, font=fnt, fill=text_c, stroke_width=stroke, stroke_fill=(10, 12, 24, 255))
+                fnt.draw(d, tx, ty, w, text_c, lh=lh, stroke=stroke, stroke_fill=(10, 12, 24, 255))
             else:
-                d.text((tx, ty), w, font=fnt, fill=accent_c if lit else text_c)
-            tx += wl + d.textlength(" ", font=fnt)
+                fnt.draw(d, tx, ty, w, accent_c if lit else text_c, lh=lh)
+            tx += wl + gap
         ty += lh
     return img
+
+
+def _rtl(text: str) -> bool:
+    from ..render.fonts import text_direction
+
+    return text_direction(text) == "rtl"
 
 
 def _ink_on(rgba) -> tuple:

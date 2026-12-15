@@ -285,6 +285,11 @@ C = {
                  "Kontrast, verdeckt nie Logo, Überschrift oder Wasserzeichen und läuft nie über die Abschlusskarte. Ein "
                  "Untertitel, der durchfallen würde, wird an die nächste freie Stelle verschoben oder vergrößert, nie "
                  "entfernt; die Vorschau zeigt, wie viele verschoben wurden."),
+                ("Untertitel, Bildschirmtext und Abschlusskarte sind in der eigenen Schrift der Marke aus [[nav.brandkit]] "
+                 "gesetzt, derselben wie bei den Bildern, damit ein Clip wie die Standbilder der Marke aussieht. Wo diese "
+                 "Schrift keine Buchstaben für die Sprache hat (Arabisch, Hebräisch, Hindi, Thai, Chinesisch, Japanisch, "
+                 "Koreanisch), springt eine passende mitgelieferte Schrift ein, und Zeilen von rechts nach links werden "
+                 "korrekt geformt; ein Untertitel bleibt nie als leere Kästchen stehen."),
                 ("Ein Shot, den keine Video-Engine erstellen konnte, wird durch eine Markenfarbe ersetzt und nicht "
                  "berechnet; schlägt das gesamte Rendering fehl, erhalten Sie die Credits zurück."),
                 ("Jedes generierte Video trägt in der MP4-Datei die maschinenlesbare KI-Kennzeichnung. Ein "

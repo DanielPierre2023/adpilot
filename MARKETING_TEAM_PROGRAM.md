@@ -129,6 +129,13 @@ flags set on publish (`isAiGenerated`, `containsSyntheticMedia`), delete-on-requ
 > Routes `GET|POST /team/plans/{id}/production`, `…/items/{sid}`, `…/approve`; card in
 > `46-team.js`; tests in `tests/test_production.py`.
 
+> **Clip typography (branch, 15 Dec 2026):** captions, on-screen text, wordmark and end card
+> are drawn by the stills' font engine (`adpilot/render/fonts.py` + `text.py`) through
+> `assemble.Face`: the brand's declared web font (cached once, as for a still), the bundled Noto
+> for any script it lacks, right-to-left paragraphs shaped — never an OS font. The clip's
+> brand kit takes the brand's headline family (`pipeline.brand_font`); a caption style can
+> still name its own. Tests in `tests/test_video_fonts.py`.
+
 On first entry the studio asks one question: *Who is this for?* — my company / myself
 as a creator / my clients (agency) / something else (an event, a cause, a product
 launch). Everything after that runs as a job with a visible team feed ("Strategist:

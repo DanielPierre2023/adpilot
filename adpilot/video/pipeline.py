@@ -532,6 +532,26 @@ def _store_clip(shot: dict, data: bytes, sub, aid: str) -> None:
 # --------------------------------------------------------------------------- #
 # Assembly
 # --------------------------------------------------------------------------- #
+def brand_font(b) -> str:
+    """The brand's headline family for a clip's text, as the stills pick it: the brand's
+    declared web font when it is available (cached once, like a still's), else the
+    closest bundled style. Default Inter."""
+    declared = list(getattr(b, "fonts", None) or []) if b is not None else []
+    if not declared:
+        return "Inter"
+    try:
+        from ..render import fonts, webfonts
+
+        try:
+            webfonts.ensure_families(declared, limit=2)
+        except Exception:
+            pass
+        head, _body = fonts.brand_families(declared)
+        return head or "Inter"
+    except Exception:
+        return "Inter"
+
+
 def _brand_kit(doc: dict, acct: dict, aid: str):
     from .. import entitlements as ent
     from .. import gallery
@@ -545,7 +565,7 @@ def _brand_kit(doc: dict, acct: dict, aid: str):
         b = None
     kit = BrandKit(name=(getattr(b, "name", "") or doc.get("brand") or "")[:40],
                    watermark=bool(ent.plan(ent.plan_of(aid)).get("watermark")),
-                   font_family=(doc.get("caption_style") or {}).get("font_family") or "Inter")
+                   font_family=(doc.get("caption_style") or {}).get("font_family") or brand_font(b))
     if b is not None:
         try:
             kit.primary, kit.accent = b.primary_color, b.accent_color
@@ -685,7 +705,8 @@ def _assemble_and_store(rec: dict, acct: dict, aid: str, ctx: jobs.JobContext) -
                              quality=doc.get("quality") or "standard",
                              end_card=dict(ec) if ec else None, captions=doc.get("captions") or [],
                              caption_style=doc.get("caption_style") or {}, music_path=music_path,
-                             music_volume=float(audio.get("music_volume", 0.22)), voiceover_path=whole_vo)
+                             music_volume=float(audio.get("music_volume", 0.22)), voiceover_path=whole_vo,
+                             language=str(doc.get("language") or ""))
             out = os.path.join(work, f"out-{n}.mp4")
             info = assemble(spot, os.path.join(work, f"a{n}"), out, on_step=_beat)
             # EU AI Act Art. 50(2): a finished spot with any generated element (the

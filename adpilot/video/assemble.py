@@ -93,32 +93,55 @@ def _rgba(h: Optional[str], default=(15, 23, 42, 255)) -> tuple:
     return default
 
 
-def _needs_wide_script(text: str) -> bool:
-    return any(ord(c) > 0x24F for c in text or "")
+class Face:
+    """One family / weight / size for the clip's text, drawn by the stills' font engine
+    (``adpilot.render``): the brand's own font where it covers the text, the bundled Noto
+    for every other script (Arabic, Hebrew, Devanagari, Thai, CJK), right-to-left
+    paragraphs shaped, never an OS font, so a clip renders the same on every machine
+    and looks like the brand's stills. ``width`` measures and ``draw`` paints one line
+    whose box top is ``y`` and whose height is ``lh`` (default 1.22 em)."""
+
+    def __init__(self, family: str, size: int, *, bold: bool = True, language: str = ""):
+        from ..render import fonts as _f
+        from ..render.text import Shaper
+
+        fam = (family or "").strip() or "Inter"
+        if not _f.family_file(fam, bold):
+            try:                                     # a brand web font already cached
+                _f._web_family(fam)
+            except Exception:
+                pass
+            if not _f.family_file(fam, bold):
+                fam = "Inter"
+        self.family = fam
+        self.sh = Shaper(fam, bold, max(8, int(size)), language or "")
+        self.size = self.sh.size
+
+    def width(self, text: str) -> float:
+        return self.sh.measure(text or "")
+
+    def draw(self, d, x: float, y: float, text: str, fill, *, lh: Optional[float] = None,
+             stroke: int = 0, stroke_fill=None) -> None:
+        from ..render import fonts as _f
+
+        if not text:
+            return
+        lh = float(lh or self.size * 1.22)
+        self.sh.draw_line(d, x, y, text, fill, lh / self.size, _f.text_direction(text) == "rtl",
+                          stroke, stroke_fill)
 
 
-def font(family: str, size: int, *, bold: bool = True, text: str = ""):
-    """Brand font when it covers ``text``; Inter (Latin, Greek, Cyrillic) otherwise."""
-    from PIL import ImageFont
-
-    fam = (family or "").strip().lower()
-    names = []
-    if fam == "poppins" and not _needs_wide_script(text):
-        names.append("Poppins-Bold.ttf")
-    names += ["Inter-SemiBold.otf" if bold else "Inter-Regular.otf", "Inter-Regular.otf"]
-    for n in names:
-        try:
-            return ImageFont.truetype(str(_FONTS / n), max(8, int(size)))
-        except Exception:
-            continue
-    return ImageFont.load_default()
+def font(family: str, size: int, *, bold: bool = True, text: str = "", language: str = "") -> Face:
+    """The face for ``family`` at ``size`` (``text`` is accepted for the old call shape;
+    the face resolves fonts per character, so it needs no sample)."""
+    return Face(family, size, bold=bold, language=language)
 
 
-def _wrap(draw, text: str, fnt, maxw: int, max_lines: int = 4) -> list[str]:
+def _wrap(draw, text: str, fnt: Face, maxw: int, max_lines: int = 4) -> list[str]:
     words, lines, cur = (text or "").split(), [], ""
     for w in words:
         t = (cur + " " + w).strip()
-        if not cur or draw.textlength(t, font=fnt) <= maxw:
+        if not cur or fnt.width(t) <= maxw:
             cur = t
         else:
             lines.append(cur)
@@ -142,7 +165,7 @@ def _text_block(img, text: str, *, family: str, size: int, center_y: float, colo
     if not lines:
         return
     lh = int(size * 1.22)
-    widths = [d.textlength(ln, font=fnt) for ln in lines]
+    widths = [fnt.width(ln) for ln in lines]
     bw = int(max(widths) + size * pad * 2)
     bh = int(lh * len(lines) + size * pad * 1.6)
     x0 = (W - bw) // 2
@@ -152,7 +175,7 @@ def _text_block(img, text: str, *, family: str, size: int, center_y: float, colo
         d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=int(size * 0.35), fill=box)
     y = y0 + size * pad * 0.8
     for ln, w in zip(lines, widths):
-        d.text(((W - w) / 2, y), ln, font=fnt, fill=color)
+        fnt.draw(d, (W - w) / 2, y, ln, color, lh=lh)
         y += lh
 
 
@@ -178,8 +201,8 @@ def _logo_or_wordmark(img, *, logo, name: str, family: str, corner: str = "tl") 
     d = ImageDraw.Draw(img)
     size = int(min(W, H) * 0.034)
     fnt = font(family, size, text=name)
-    d.text((m + 2, m + 2), name[:32], font=fnt, fill=(0, 0, 0, 110))
-    d.text((m, m), name[:32], font=fnt, fill=(255, 255, 255, 235))
+    fnt.draw(d, m + 2, m + 2, name[:32], (0, 0, 0, 110))
+    fnt.draw(d, m, m, name[:32], (255, 255, 255, 235))
 
 
 @dataclass
@@ -224,7 +247,7 @@ def scene_overlay(W: int, H: int, text: str, kit: BrandKit, *, show_logo: bool =
 
         d = ImageDraw.Draw(img)
         f = font("inter", int(min(W, H) * 0.022), bold=False)
-        d.text((W - int(W * 0.30), H - int(H * 0.04)), "Made with AdPilot", font=f, fill=(255, 255, 255, 150))
+        f.draw(d, W - int(W * 0.30), H - int(H * 0.04), "Made with AdPilot", (255, 255, 255, 150), lh=f.size)
     return img
 
 
@@ -266,26 +289,26 @@ def end_card_frame(W: int, H: int, kit: BrandKit, *, headline: str, cta: str, ur
         img.alpha_composite(lg, ((W - lg.width) // 2, int(y - lg.height / 2)))
     elif kit.name:
         f = font(kit.font_family, int(min(W, H) * 0.075), text=kit.name)
-        tw = d.textlength(kit.name[:40], font=f)
-        d.text(((W - tw) / 2, y - f.size / 2), kit.name[:40], font=f, fill=(255, 255, 255, 255))
+        tw = f.width(kit.name[:40])
+        f.draw(d, (W - tw) / 2, y - f.size / 2, kit.name[:40], (255, 255, 255, 255), lh=f.size)
     if headline:
         _text_block(img, headline, family=kit.font_family, size=int(min(W, H) * 0.058),
                     center_y=H * 0.50, color=(255, 255, 255, 255), box=None)
     if cta:
         f = font(kit.font_family, int(min(W, H) * 0.048), text=cta)
-        tw = d.textlength(cta[:40], font=f)
+        tw = f.width(cta[:40])
         bw, bh = int(tw + f.size * 2.2), int(f.size * 2.1)
         bx, by = (W - bw) // 2, int(H * 0.66)
         acc = _rgba(kit.accent, (255, 255, 255, 255))
         d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=bh // 2, fill=acc)
         lum = 0.299 * acc[0] + 0.587 * acc[1] + 0.114 * acc[2]
-        d.text(((W - tw) / 2, by + (bh - f.size) / 2 - f.size * 0.08), cta[:40], font=f,
-               fill=(15, 23, 42, 255) if lum > 150 else (255, 255, 255, 255))
+        f.draw(d, (W - tw) / 2, by, cta[:40],
+               (15, 23, 42, 255) if lum > 150 else (255, 255, 255, 255), lh=bh)
     if url:
         disp = url.replace("https://", "").replace("http://", "").rstrip("/")[:60]
         f = font("inter", int(min(W, H) * 0.03), bold=False, text=disp)
-        tw = d.textlength(disp, font=f)
-        d.text(((W - tw) / 2, H * 0.80), disp, font=f, fill=(255, 255, 255, 220))
+        tw = f.width(disp)
+        f.draw(d, (W - tw) / 2, H * 0.80, disp, (255, 255, 255, 220), lh=f.size)
     return img
 
 
@@ -329,6 +352,7 @@ class SpotInput:
     music_path: Optional[str] = None
     music_volume: float = 0.22
     voiceover_path: Optional[str] = None                 # whole-spot VO (if no per-scene lines)
+    language: str = ""                                   # the spot's language (shaping hint)
 
 
 def _still_segment(src_png: str, overlay_png: str, d: float, W: int, H: int, out: str,
@@ -434,7 +458,10 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     n_in = 1
     vchain = ""
     vlast = "0:v"
-    style = spot.caption_style or {}
+    # captions in the brand's font unless the style names one, shaped for the language
+    style = dict(spot.caption_style or {})
+    style.setdefault("font_family", spot.kit.font_family or "Inter")
+    style.setdefault("language", spot.language or "")
     caps = [c for c in (spot.captions or []) if (c.get("text") or "").strip()][:MAX_CAPTIONS]
     cap_report: dict = {}
     if style.get("enabled", True) and caps:
