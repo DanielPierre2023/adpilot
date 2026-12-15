@@ -174,7 +174,7 @@ def test_parallel_batches_land_in_their_own_slots_when_one_returns_extra_variant
     (its slots grow). The second batch must still fill its own slots, not shifted ones."""
     js = (_pick("putSlot") + "\n" + _pick("genBatch") + "\n" + _pick("retrySlot") + r"""
 let SLOTS = [];
-const t = k => k, errText = e => String(e), renderSlots = () => {}, progress = () => {}, _extEmit = () => {}, refreshCredits = () => {}, toast = () => {};
+const t = k => k, errText = e => String(e), renderSlots = () => {}, progress = () => {}, _extEmit = () => {}, refreshCredits = () => {}, toast = () => {}, tagRun = () => {};
 window = {__variants: []}; const currentCfg = () => null;
 const waits = {};
 function api(path, method, body) {

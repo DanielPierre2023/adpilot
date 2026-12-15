@@ -149,6 +149,8 @@ C = {
                 ("Direkt an der Anzeige: [[xpl.action]] bearbeitet alle Formate auf einmal, [[ext.copyCaption]] "
                  "kopiert den Text, und [[ip.scoreTitle]] bewertet die Anzeige von 0 bis 100 mit [[ip.fixes]]. Eine "
                  "ältere Anzeige, deren Text Teil des Bildes ist, lässt sich mit [[ed.rebuild]] in Ebenen umwandeln."),
+                            ("[[ed.deleteAd]] in der Kopfzeile des Editors oder [[card.delete]] auf der Anzeige entfernt nur diese eine Anzeige aus der Kampagne und dem Dashboard; die letzte Anzeige eines Laufs nimmt die ganze Kampagne mit. Bereits geplante Beiträge behalten ihr Bild."),
+                ("Poster- und typografische Anzeigen liegen auf einer formatfüllenden Farbfläche ([[ed.role.bg_gradient]] unter [[ed.layers]]). Wählen Sie unter [[ed.background]] ein Bild, macht der Editor diese Fläche durchscheinend, damit das Bild sichtbar wird; bei einer älteren Anzeige bietet das Feld [[ed.bgReveal]] an. Löschen Sie die Fläche für das reine Bild oder erhöhen Sie ihre Deckkraft für eine kräftigere Tönung."),
             ],
         },
         "product": {

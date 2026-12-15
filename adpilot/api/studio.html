@@ -758,6 +758,8 @@
   .acts .a:hover{border-color:var(--accent-line);background:var(--inner2)}
   .acts .a.pub{background:var(--solid);color:var(--on-solid);border-color:transparent}
   .acts .a.ext-act{flex:1 1 auto}
+.acts .a.del{color:var(--bad);border-color:var(--bad-line);flex:0 0 auto}
+.acts .a.del:hover{background:var(--bad-btn)}
   .slot.pending .imgwrap{background:linear-gradient(100deg,var(--wash) 30%,var(--inner2) 50%,var(--wash) 70%);background-size:200% 100%;animation:sh 1.3s infinite}
   .slot .ph{height:12px;border-radius:6px;background:var(--wash);margin:6px 0}
   .slot.failed .imgwrap,.slot.stopped .imgwrap{background:var(--wash);color:var(--muted);flex-direction:column;gap:10px;padding:18px;text-align:center;font-size:13px}
@@ -1400,6 +1402,7 @@
       <div class="sp"></div>
       <button type="button" class="btn ghost sm" data-act="edUndo" id="edUndoBtn" data-i18n-aria="ed.undo" aria-label="Undo" data-i18n-title="ed.undoTip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
       <button type="button" class="btn ghost sm" data-act="edRedo" id="edRedoBtn" data-i18n-aria="ed.redo" aria-label="Redo" data-i18n-title="ed.redoTip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+      <button type="button" class="btn ghost sm danger" data-act="edDelAd" data-i18n="ed.deleteAd">Delete ad</button>
       <button type="button" class="btn ghost sm hide-m" data-act="edToggleSafe" id="edSafeBtn" aria-pressed="false" data-i18n="ed.safe">Safe zone</button>
       <button type="button" class="btn ghost sm hide-m" data-act="edExport" data-i18n="ed.export">Export PNG</button>
       <button type="button" class="btn pri sm" data-act="edSave" id="edSaveBtn" data-i18n="ed.save">Save</button>
@@ -1733,7 +1736,7 @@ en:{
 'ed.fit.cover':'Fill','ed.fit.contain':'Fit inside','ed.logoUrlNote':'This logo links to your website, so it cannot be drawn on the final picture. Upload it in the Brand kit.',
 'ed.position':'Position and size','ed.geom.x':'Left','ed.geom.y':'Top','ed.geom.w':'Width','ed.geom.h':'Height','ed.opacity':'Opacity',
 'ed.forward':'Bring forward','ed.backward':'Send back','ed.duplicate':'Duplicate','ed.lock':'Lock','ed.unlock':'Unlock','ed.delete':'Delete','ed.custom':'Custom colour',
-'ed.newText':'Your headline','ed.ctaDefault':'Learn more','ed.tooMany':'A creative can have at most 100 layers.','ed.deleted':'Layer deleted',
+'ed.newText':'Your headline','ed.ctaDefault':'Learn more','ed.tooMany':'A creative can have at most 100 layers.','ed.deleted':'Layer deleted','ed.deleteAd':'Delete ad','ed.bgRevealed':'The colour canvas layer was made see-through so your picture shows. Adjust or delete it under Layers.','ed.bgCovered':'A full-size colour layer hides the picture on the canvas.','ed.bgReveal':'Show the picture','ed.role.bg_gradient':'Colour canvas','ed.role.glow':'Glow','ed.role.scrim':'Dark overlay','ed.role.wash':'Top shade','ed.role.card':'Photo frame','ed.role.card_shadow':'Frame shadow','ed.role.rule':'Accent line','card.delete':'Delete','card.deleteAria':'Delete this ad','card.deleteConfirm':'Delete “{name}”? It leaves this campaign and the dashboard; posts already scheduled keep their picture. This cannot be undone.','card.deleted':'Ad deleted.',
 'ed.uploading':'Uploading…','ed.badFile':'Use a PNG, JPEG or WebP picture.','ed.undone':'Undone','ed.redone':'Redone',
 'ed.bg.original':'The original generated picture','ed.bg.generated':'A new AI background','ed.bg.uploaded':'Your uploaded picture','ed.bg.color':'A solid colour',
 'ed.bgUpload':'Upload picture','ed.bgOriginal':'Use the original picture','ed.bgColorOnly':'Use colour only','ed.bgColor':'Background colour',
@@ -2012,7 +2015,7 @@ ro:{
 'ed.fit.cover':'Umple','ed.fit.contain':'Încape','ed.logoUrlNote':'Logoul acesta e un link către site, deci nu poate fi desenat în imaginea finală. Încarcă-l în Kitul de brand.',
 'ed.position':'Poziție și dimensiune','ed.geom.x':'Stânga','ed.geom.y':'Sus','ed.geom.w':'Lățime','ed.geom.h':'Înălțime','ed.opacity':'Opacitate',
 'ed.forward':'Adu în față','ed.backward':'Trimite în spate','ed.duplicate':'Duplică','ed.lock':'Blochează','ed.unlock':'Deblochează','ed.delete':'Șterge','ed.custom':'Culoare personalizată',
-'ed.newText':'Titlul tău','ed.ctaDefault':'Află mai multe','ed.tooMany':'O reclamă poate avea cel mult 100 de straturi.','ed.deleted':'Strat șters',
+'ed.newText':'Titlul tău','ed.ctaDefault':'Află mai multe','ed.tooMany':'O reclamă poate avea cel mult 100 de straturi.','ed.deleted':'Strat șters','ed.deleteAd':'Șterge reclama','ed.bgRevealed':'Stratul de culoare a fost făcut transparent ca să se vadă imaginea. Îl poți ajusta sau șterge în Straturi.','ed.bgCovered':'Un strat de culoare pe toată suprafața acoperă imaginea de pe pânză.','ed.bgReveal':'Arată imaginea','ed.role.bg_gradient':'Fundal de culoare','ed.role.glow':'Strălucire','ed.role.scrim':'Umbră întunecată','ed.role.wash':'Umbră sus','ed.role.card':'Ramă foto','ed.role.card_shadow':'Umbra ramei','ed.role.rule':'Linie de accent','card.delete':'Șterge','card.deleteAria':'Șterge această reclamă','card.deleteConfirm':'Ștergi „{name}”? Dispare din această campanie și din panou; postările deja programate își păstrează imaginea. Acțiunea nu poate fi anulată.','card.deleted':'Reclama a fost ștearsă.',
 'ed.uploading':'Se încarcă…','ed.badFile':'Folosește o imagine PNG, JPEG sau WebP.','ed.undone':'Anulat','ed.redone':'Refăcut',
 'ed.bg.original':'Imaginea generată inițial','ed.bg.generated':'Un fundal AI nou','ed.bg.uploaded':'Imaginea încărcată de tine','ed.bg.color':'O culoare plină',
 'ed.bgUpload':'Încarcă o imagine','ed.bgOriginal':'Folosește imaginea originală','ed.bgColorOnly':'Doar culoare','ed.bgColor':'Culoarea fundalului',
@@ -2287,7 +2290,7 @@ el:{
 'ed.fit.cover':'Γέμισμα','ed.fit.contain':'Χωράει ολόκληρη','ed.logoUrlNote':'Αυτό το λογότυπο είναι σύνδεσμος προς τον ιστότοπό σας, οπότε δεν σχεδιάζεται στην τελική εικόνα. Ανεβάστε το στην Ταυτότητα μάρκας.',
 'ed.position':'Θέση και μέγεθος','ed.geom.x':'Αριστερά','ed.geom.y':'Πάνω','ed.geom.w':'Πλάτος','ed.geom.h':'Ύψος','ed.opacity':'Αδιαφάνεια',
 'ed.forward':'Μπροστά','ed.backward':'Πίσω','ed.duplicate':'Διπλότυπο','ed.lock':'Κλείδωμα','ed.unlock':'Ξεκλείδωμα','ed.delete':'Διαγραφή','ed.custom':'Προσαρμοσμένο χρώμα',
-'ed.newText':'Ο τίτλος σας','ed.ctaDefault':'Μάθετε περισσότερα','ed.tooMany':'Μια διαφήμιση μπορεί να έχει έως 100 επίπεδα.','ed.deleted':'Το επίπεδο διαγράφηκε',
+'ed.newText':'Ο τίτλος σας','ed.ctaDefault':'Μάθετε περισσότερα','ed.tooMany':'Μια διαφήμιση μπορεί να έχει έως 100 επίπεδα.','ed.deleted':'Το επίπεδο διαγράφηκε','ed.deleteAd':'Διαγραφή διαφήμισης','ed.bgRevealed':'Το επίπεδο χρώματος έγινε ημιδιαφανές για να φαίνεται η εικόνα σας. Προσαρμόστε ή διαγράψτε το στα Επίπεδα.','ed.bgCovered':'Ένα επίπεδο χρώματος σε πλήρες μέγεθος κρύβει την εικόνα στον καμβά.','ed.bgReveal':'Εμφάνιση της εικόνας','ed.role.bg_gradient':'Χρωματιστός καμβάς','ed.role.glow':'Λάμψη','ed.role.scrim':'Σκούρα επικάλυψη','ed.role.wash':'Σκίαση επάνω','ed.role.card':'Πλαίσιο φωτογραφίας','ed.role.card_shadow':'Σκιά πλαισίου','ed.role.rule':'Γραμμή έμφασης','card.delete':'Διαγραφή','card.deleteAria':'Διαγραφή αυτής της διαφήμισης','card.deleteConfirm':'Να διαγραφεί η «{name}»; Φεύγει από αυτή την καμπάνια και τον πίνακα· οι ήδη προγραμματισμένες αναρτήσεις κρατούν την εικόνα τους. Η ενέργεια δεν αναιρείται.','card.deleted':'Η διαφήμιση διαγράφηκε.',
 'ed.uploading':'Ανέβασμα…','ed.badFile':'Χρησιμοποιήστε εικόνα PNG, JPEG ή WebP.','ed.undone':'Αναιρέθηκε','ed.redone':'Επαναλήφθηκε',
 'ed.bg.original':'Η αρχική εικόνα','ed.bg.generated':'Νέο φόντο AI','ed.bg.uploaded':'Η εικόνα που ανεβάσατε','ed.bg.color':'Ένα συμπαγές χρώμα',
 'ed.bgUpload':'Ανέβασμα εικόνας','ed.bgOriginal':'Χρήση της αρχικής εικόνας','ed.bgColorOnly':'Μόνο χρώμα','ed.bgColor':'Χρώμα φόντου',
@@ -2562,7 +2565,7 @@ fr:{
 'ed.fit.cover':'Remplir','ed.fit.contain':'Contenir','ed.logoUrlNote':'Ce logo est un lien vers votre site, il n’est donc pas dessiné dans l’image finale. Importez-le dans le kit de marque.',
 'ed.position':'Position et taille','ed.geom.x':'Gauche','ed.geom.y':'Haut','ed.geom.w':'Largeur','ed.geom.h':'Hauteur','ed.opacity':'Opacité',
 'ed.forward':'Avancer','ed.backward':'Reculer','ed.duplicate':'Dupliquer','ed.lock':'Verrouiller','ed.unlock':'Déverrouiller','ed.delete':'Supprimer','ed.custom':'Couleur personnalisée',
-'ed.newText':'Votre titre','ed.ctaDefault':'En savoir plus','ed.tooMany':'Une annonce peut contenir jusqu’à 100 calques.','ed.deleted':'Calque supprimé',
+'ed.newText':'Votre titre','ed.ctaDefault':'En savoir plus','ed.tooMany':'Une annonce peut contenir jusqu’à 100 calques.','ed.deleted':'Calque supprimé','ed.deleteAd':'Supprimer l’annonce','ed.bgRevealed':'Le calque de couleur a été rendu translucide pour laisser voir votre image. Ajustez-le ou supprimez-le dans Calques.','ed.bgCovered':'Un calque de couleur plein cadre cache l’image sur la toile.','ed.bgReveal':'Afficher l’image','ed.role.bg_gradient':'Fond de couleur','ed.role.glow':'Halo','ed.role.scrim':'Voile sombre','ed.role.wash':'Ombre en haut','ed.role.card':'Cadre photo','ed.role.card_shadow':'Ombre du cadre','ed.role.rule':'Filet d’accent','card.delete':'Supprimer','card.deleteAria':'Supprimer cette annonce','card.deleteConfirm':'Supprimer « {name} » ? Elle quitte cette campagne et le tableau de bord ; les publications déjà planifiées gardent leur image. Cette action est définitive.','card.deleted':'Annonce supprimée.',
 'ed.uploading':'Importation…','ed.badFile':'Utilisez une image PNG, JPEG ou WebP.','ed.undone':'Annulé','ed.redone':'Rétabli',
 'ed.bg.original':'L’image d’origine','ed.bg.generated':'Un nouvel arrière-plan IA','ed.bg.uploaded':'Votre image importée','ed.bg.color':'Une couleur unie',
 'ed.bgUpload':'Importer une image','ed.bgOriginal':'Utiliser l’image d’origine','ed.bgColorOnly':'Couleur seule','ed.bgColor':'Couleur de fond',
@@ -2837,7 +2840,7 @@ de:{
 'ed.fit.cover':'Füllen','ed.fit.contain':'Ganz zeigen','ed.logoUrlNote':'Dieses Logo ist ein Link zu Ihrer Website und wird daher nicht ins fertige Bild gezeichnet. Laden Sie es im Markenkit hoch.',
 'ed.position':'Position und Größe','ed.geom.x':'Links','ed.geom.y':'Oben','ed.geom.w':'Breite','ed.geom.h':'Höhe','ed.opacity':'Deckkraft',
 'ed.forward':'Nach vorne','ed.backward':'Nach hinten','ed.duplicate':'Duplizieren','ed.lock':'Sperren','ed.unlock':'Entsperren','ed.delete':'Löschen','ed.custom':'Eigene Farbe',
-'ed.newText':'Ihre Überschrift','ed.ctaDefault':'Mehr erfahren','ed.tooMany':'Eine Anzeige kann bis zu 100 Ebenen haben.','ed.deleted':'Ebene gelöscht',
+'ed.newText':'Ihre Überschrift','ed.ctaDefault':'Mehr erfahren','ed.tooMany':'Eine Anzeige kann bis zu 100 Ebenen haben.','ed.deleted':'Ebene gelöscht','ed.deleteAd':'Anzeige löschen','ed.bgRevealed':'Die Farbfläche wurde durchscheinend gemacht, damit Ihr Bild sichtbar ist. Passen Sie sie unter Ebenen an oder löschen Sie sie.','ed.bgCovered':'Eine formatfüllende Farbfläche verdeckt das Bild auf der Leinwand.','ed.bgReveal':'Bild zeigen','ed.role.bg_gradient':'Farbfläche','ed.role.glow':'Leuchten','ed.role.scrim':'Dunkle Abdeckung','ed.role.wash':'Schatten oben','ed.role.card':'Fotorahmen','ed.role.card_shadow':'Rahmenschatten','ed.role.rule':'Akzentlinie','card.delete':'Löschen','card.deleteAria':'Diese Anzeige löschen','card.deleteConfirm':'„{name}“ löschen? Sie verschwindet aus dieser Kampagne und dem Dashboard; bereits geplante Beiträge behalten ihr Bild. Das lässt sich nicht rückgängig machen.','card.deleted':'Anzeige gelöscht.',
 'ed.uploading':'Wird hochgeladen…','ed.badFile':'Verwenden Sie ein PNG-, JPEG- oder WebP-Bild.','ed.undone':'Rückgängig gemacht','ed.redone':'Wiederholt',
 'ed.bg.original':'Das Originalbild','ed.bg.generated':'Ein neuer KI-Hintergrund','ed.bg.uploaded':'Ihr hochgeladenes Bild','ed.bg.color':'Eine einfarbige Fläche',
 'ed.bgUpload':'Bild hochladen','ed.bgOriginal':'Originalbild verwenden','ed.bgColorOnly':'Nur Farbe','ed.bgColor':'Hintergrundfarbe',
@@ -3960,7 +3963,7 @@ async function genBatch(run,p,cfg){
   try{
     const r=await api('/generate','POST',{brand:cfg.brand,platforms:[p],objective:cfg.objective,n_variants:mine.length,want_images:true,focus:cfg.focus,language:cfg.language},{signal:run.ctrl.signal});
     if(run.stopped) return;
-    const vs=(r&&r.variants)||[];
+    const vs=(r&&r.variants)||[]; tagRun(vs,r&&r.created_at);
     let last=-1;
     mine.forEach((o,k)=>{ const i=putSlot(o,vs[k]?{state:'ready',v:vs[k],plat:p,cfg}:{state:'failed',plat:p,cfg,why:t('run.missing')}); if(i>last) last=i; });
     if(vs.length>mine.length&&last>=0){ const extra=vs.slice(mine.length).map(v=>({state:'ready',v,plat:p,cfg})); SLOTS.splice(last+1,0,...extra); run.total+=extra.length; }
@@ -3986,7 +3989,7 @@ async function retrySlot(si){
   SLOTS[si]=pend; renderSlots();
   try{
     const r=await api('/generate','POST',{brand:cfg.brand,platforms:[s.plat],objective:cfg.objective,n_variants:1,want_images:true,focus:cfg.focus,language:cfg.language});
-    const v=((r&&r.variants)||[])[0];
+    const v=((r&&r.variants)||[])[0]; tagRun(v?[v]:[],r&&r.created_at);
     putSlot(pend,v?{state:'ready',v,plat:s.plat,cfg}:(old?{state:'ready',v:old,plat:s.plat,cfg}:{state:'failed',plat:s.plat,cfg,why:t('run.missing')}));
     renderSlots();
     if(v) _extEmit('adset:generated', Object.assign({},r,{variants:window.__variants.slice()}));
@@ -4003,6 +4006,26 @@ function angleLabels(){ const o={}; ['benefit','proof','offer','curiosity','how'
 function clearResults(){ if(RUN) return; SLOTS=[]; renderSlots(); const r=$('rTitle'); if(r) r.textContent=t('results.title'); applyTargetInfo(); }
 // Reopened campaigns and extensions hand over a plain list of variants.
 function renderResults(vs){ SLOTS=(vs||[]).map(v=>({state:'ready',v,plat:v.platform,cfg:null})); renderSlots(); }
+// The history row (brand + created_at) each shown ad belongs to: DELETE /history/variant
+// needs it. Kept beside the variant, never inside it, so nothing posts it back.
+const VAT=new WeakMap();
+function tagRun(vs,at){ (vs||[]).forEach(v=>{ if(v&&typeof v==='object'&&at) VAT.set(v,String(at)); }); }
+async function deleteVariant(i){
+  const vs=window.__variants||[], v=vs[i]; if(!v) return;
+  const c=v.ad_copy||{}; const name=c.headline||t('card.variant',{v:c.variant||String(i+1)});
+  const ok=await confirmDlg(t('card.deleteConfirm',{name}),t('card.delete'),true); if(!ok) return;
+  const at=VAT.get(v)||'', slug=v.brand||(current&&current.slug)||'';
+  if(at&&v.id&&slug){
+    try{ await api('/history/variant?brand='+encodeURIComponent(slug)+'&at='+encodeURIComponent(at)+'&id='+encodeURIComponent(v.id),'DELETE'); }
+    catch(e){ if(!(e&&e.status===404)){ toast(e,true); return; } }
+  }
+  if(ED.open&&ED.v===v){ ED.places.forEach(p=>{ p.dirty=false; }); await edClose(); }
+  const si=SLOTS.findIndex(s=>s.state==='ready'&&s.v===v); if(si>=0) SLOTS.splice(si,1);
+  renderSlots(); toast(t('card.deleted'));
+  if(DASH&&Array.isArray(DASH.hist)) DASH.hist=DASH.hist.map(r=>(r.brand===slug&&(r.created_at||'')===at&&typeof r.variants==='number')?Object.assign({},r,{variants:Math.max(0,r.variants-1)}):r);
+}
+ACT.delVar=(el)=>deleteVariant(+el.dataset.i);
+ACT.edDelAd=()=>{ if(ED.open) deleteVariant(ED.vi); };
 function renderSlots(){
   const host=$('results'); if(!host) return;
   window.__variants=[]; window.__imgs={};
@@ -4076,6 +4099,7 @@ function renderCard(v,i,si){
           <button type="button" class="a editor-up" data-act="regen" data-slot="${si}" title="${esc(t('card.regenTip'))}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>${esc(t('card.regen'))}</button>
           <button type="button" class="a pub editor-up" data-act="pubOne"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg>${esc(t('card.publish'))}</button>
           ${_extCardActionsHtml(i)}
+          <button type="button" class="a del" data-act="delVar" data-i="${i}" aria-label="${esc(t('card.deleteAria'))}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>${esc(t('card.delete'))}</button>
         </div>
       </div></article>`;
 }
@@ -5011,7 +5035,7 @@ async function openCampaign(slug, at){
   await pickBrand(i); switchView('studio');
   try{
     const r=await api('/history/creatives?brand='+encodeURIComponent(slug)+(at?('&at='+encodeURIComponent(at)):''));
-    const vs=r.variants||[];
+    const vs=r.variants||[]; tagRun(vs,r.created_at||at);
     if(vs.length){
       await applyOverrides(vs);
       renderResults(vs);
@@ -5133,6 +5157,13 @@ ACT.edApplyAll=async()=>{ edFlushPend();
 function edRenderAll(){ edRenderPlaces(); edRenderStage(); edRenderLayersList(); edRenderPane(); edButtons();
   $('edSafeBtn').setAttribute('aria-pressed',String(ED.safe)); }
 function edBgSrc(bg){ if(!bg) return ''; if(validAsset(bg.asset_id)) return '/gallery/'+bg.asset_id; return bg.url?safeUrl(bg.url,'img'):''; }
+// The poster and typographic layouts paint a full-canvas colour layer (role bg_gradient)
+// over the background. A picture chosen under Background would land behind it and
+// nothing would change on the canvas: make such a layer see-through when a picture is set.
+function edOpaqueHex(v){ const m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(String(v||'')); return !!m&&(!m[2]||parseInt(m[2],16)>=230); }
+function edCoverLayers(d){ return ((d&&d.layers)||[]).filter(l=>l&&l.type==='shape'&&!(+l.blur)&&(l.opacity==null||+l.opacity>=.9)&&+l.x<=.01&&+l.y<=.01&&+l.w>=.98&&+l.h>=.98&&edOpaqueHex(l.fill)&&(!l.fill_end||edOpaqueHex(l.fill_end))); }
+function edRevealBg(){ const d=edDoc(); if(!d||!edBgSrc(d.background)) return false; const cov=edCoverLayers(d); if(!cov.length) return false; cov.forEach(l=>{ l.opacity=.45; }); return true; }
+function edBgChanged(){ const shown=edRevealBg(); edRenderAll(); if(shown) toast(t('ed.bgRevealed')); }
 function edFont(f){ return ED_FONTS[f]||ED_FONTS.Inter; }
 function edStyle(l,d,s){
   const op=(l.opacity==null?1:clamp(+l.opacity,0,1));
@@ -5269,7 +5300,8 @@ function edLayerInner(l,d,s){
   const src=validAsset(l.asset_id)?'/gallery/'+l.asset_id:(l.url?safeUrl(l.url,'img'):'');
   return {style:'',html:src?`<img src="${esc(src)}" alt="" style="object-fit:${l.type==='image'&&l.fit==='cover'?'cover':'contain'}">`:`<div class="cta-in" style="border:2px dashed rgba(255,255,255,.7);color:#fff;font-size:12px">${esc(t('ed.layer.'+l.type))}</div>`};
 }
-function edLayerName(l){ const n=t('ed.layer.'+l.type); return (l.type==='text'||l.type==='cta')&&l.text?n+': '+String(l.text).slice(0,40):n; }
+function edLayerName(l){ const n=t('ed.layer.'+l.type); if((l.type==='text'||l.type==='cta')&&l.text) return n+': '+String(l.text).slice(0,40);
+  const rk='ed.role.'+String(l.role||''); return l.role&&hintText(rk)?n+': '+t(rk):n; }
 function edLayerHtml(l,d,s,zi){
   const inner=edLayerInner(l,d,s), sel=ED.sel===l.id;
   const hs=sel&&!l.locked?['nw','ne','sw','se'].map(h=>`<span class="ed-h h-${h}" data-h="${h}" aria-hidden="true"></span>`).join(''):'';
@@ -5467,7 +5499,7 @@ $('edFile').addEventListener('change',async ev=>{
   try{
     $('edStatus').textContent=t('ed.uploading');
     const id=await uploadImage(f);
-    if(purpose==='bg'){ edPush(); const d=edDoc(); d.background=Object.assign({},d.background,{asset_id:id,url:null,crop:null,prompt:'',provider:''}); edRenderAll(); }
+    if(purpose==='bg'){ edPush(); const d=edDoc(); d.background=Object.assign({},d.background,{asset_id:id,url:null,crop:null,prompt:'',provider:''}); edBgChanged(); }
     else if(purpose==='logo'){ edAdd({id:edUid('l'),type:'logo',asset_id:id,x:.06,y:.05,w:.22,h:.1,rotation:0,opacity:1,locked:false}); }
     else if(purpose==='replace'&&ED.sel){ const l=edLayer(ED.sel); if(l){ edPush(); l.asset_id=id; delete l.url; edRefreshLayer(l); } }
     else edAdd({id:edUid('i'),type:'image',asset_id:id,fit:'cover',x:.1,y:.1,w:.5,h:.4,rotation:0,opacity:1,locked:false});
@@ -5605,6 +5637,7 @@ function edRenderBg(){
     <div class="sub" style="margin-top:6px">${esc(t('ed.bg.'+kind))}</div>
     <div class="row" style="margin-top:10px"><button type="button" class="btn ghost sm" data-act="edBgUpload">${esc(t('ed.bgUpload'))}</button>${ED.key&&kind!=='original'?`<button type="button" class="btn ghost sm" data-act="edBgOriginal">${esc(t('ed.bgOriginal'))}</button>`:''}${src?`<button type="button" class="btn ghost sm" data-act="edBgClear">${esc(t('ed.bgColorOnly'))}</button>`:''}</div>
     <div class="k">${esc(t('ed.bgColor'))}</div>${edSwatches('bgcolor',b.color,['#ffffff','#111111','#f4f1ea'])}`;
+  if(src&&edCoverLayers(d).length) h+=`<div class="ed-note" role="status">${esc(t('ed.bgCovered'))} <button type="button" class="btn ghost sm" data-act="edBgReveal" style="margin-top:6px">${esc(t('ed.bgReveal'))}</button></div>`;
   if(src) h+=`<div class="k">${esc(t('ed.crop'))}</div>
     <label class="sub" for="edZoom">${esc(t('ed.zoom'))}</label><input class="ed-range" id="edZoom" type="range" min="100" max="400" value="${Math.round(edZoomOf()*100)}" data-input="edZoom" data-change="edZoom"${ED.bgNat?'':' disabled'}>
     <div class="row" style="margin-top:6px"><button type="button" class="btn ghost sm" data-act="edCrop" aria-pressed="${ED.crop}">${esc(t(ED.crop?'ed.cropDone':'ed.reposition'))}</button><button type="button" class="btn ghost sm" data-act="edCropReset">${esc(t('ed.cropReset'))}</button></div>`;
@@ -5613,7 +5646,8 @@ function edRenderBg(){
   $('edPaneBg').innerHTML=h;
 }
 ACT.edBgUpload=()=>{ ED.filePurpose='bg'; $('edFile').click(); };
-ACT.edBgOriginal=()=>{ const d=edDoc(); edPush(); d.background=Object.assign({},d.background,{asset_id:ED.key,url:null,crop:null,prompt:'',provider:''}); edRenderAll(); };
+ACT.edBgOriginal=()=>{ const d=edDoc(); edPush(); d.background=Object.assign({},d.background,{asset_id:ED.key,url:null,crop:null,prompt:'',provider:''}); edBgChanged(); };
+ACT.edBgReveal=()=>{ const d=edDoc(); if(!d||!edCoverLayers(d).length) return; edPush(); edBgChanged(); };
 ACT.edBgClear=()=>{ const d=edDoc(); edPush(); d.background={color:validHex(d.background.color)?d.background.color:'#ffffff'}; edRenderAll(); };
 const _edColorAct=ACT.edColor;
 ACT.edColor=(el)=>{ if(el.dataset.prop==='bgcolor'){ const d=edDoc(); edPush(); d.background=Object.assign({},d.background,{color:el.dataset.v}); edRenderStage(); edRenderBg(); edRenderPlaces(); return; } _edColorAct(el); };
@@ -5633,7 +5667,7 @@ ACT.edBgGen=async(el)=>{
   try{
     const r=await api('/studio/background','POST',{brand:current.slug,prompt,width:d.width,height:d.height});
     edPush(); d.background=Object.assign({},d.background,{asset_id:r.asset_id,url:null,crop:null,prompt:prompt,provider:''});
-    edRenderAll(); toast(r.byo?t('ed.bgDoneByo'):tn('ed.bgDone',Number(r.credits_used)||0)); refreshCredits();
+    edBgChanged(); toast(r.byo?t('ed.bgDoneByo'):tn('ed.bgDone',Number(r.credits_used)||0)); refreshCredits();
   }catch(e){ toast(e,true); }
   finally{ const b=$('edBgGen'); if(b){ b.disabled=false; b.textContent=t('ed.bgGenerate'); } }
 };

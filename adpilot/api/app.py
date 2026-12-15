@@ -122,7 +122,7 @@ def _required_role(method: str, path: str) -> str:
         return "perm:campaigns.manage"
     if path.startswith("/brands") and method in ("POST", "PUT", "DELETE"):
         return "perm:campaigns.manage"
-    if path == "/history" and method == "DELETE":
+    if path in ("/history", "/history/variant") and method == "DELETE":
         return "perm:campaigns.manage"                # erase a generated campaign
     return "viewer"
 
@@ -2162,9 +2162,10 @@ def history_delete(request: Request, brand: str, at: str):
         adsets = store.list_adsets(brand)
     except Exception:
         adsets = []
-    chosen = next((a for a in adsets if (a.created_at.isoformat() if a.created_at else "") == at), None)
+    chosen = next((a for a in adsets if _same_at(a, at)), None)
     if chosen is None:
         raise HTTPException(status_code=404, detail="unknown campaign")
+    at = _adset_at(chosen)
     if not store.delete_adset(brand, at):
         raise HTTPException(status_code=404, detail="unknown campaign")
     vids = {v.id for v in chosen.variants}
@@ -2189,6 +2190,61 @@ def history_delete(request: Request, brand: str, at: str):
             _log.warning("history delete: campaign record %s: %s", c.id, type(e).__name__)
     _log.info("campaign history row deleted: brand=%s at=%s (%d campaign records)", brand, at, campaigns)
     return {"deleted": True, "brand": brand, "created_at": at, "campaigns": campaigns}
+
+
+def _adset_at(a) -> str:
+    return a.created_at.isoformat() if a.created_at else ""
+
+
+def _same_at(a, at: str) -> bool:
+    """The history row's key as the dashboard lists it (``isoformat``, ``+00:00``) or as
+    the generate response serialises it (``Z``)."""
+    mine = _adset_at(a)
+    return bool(mine) and (mine == at or mine.replace("+00:00", "Z") == at.replace("+00:00", "Z"))
+
+
+@app.delete("/history/variant")
+def history_variant_delete(request: Request, brand: str, at: str, id: str):
+    """Erase ONE ad from a generated campaign: the variant leaves the history row and the
+    campaign record's variant list; when it was the run's last ad the whole row goes
+    (as DELETE /history). Pictures stay stored while a scheduled post or a saved
+    creative may still use them. 404 when the row or the ad is not the caller's."""
+    from .deps import check_brand_access
+
+    check_brand_access(getattr(request.state, "user", None), brand, "campaign")
+    store = get_store()
+    try:
+        adsets = store.list_adsets(brand)
+    except Exception:
+        adsets = []
+    chosen = next((a for a in adsets if _same_at(a, at)), None)
+    if chosen is None:
+        raise HTTPException(status_code=404, detail="unknown campaign")
+    keep = [v for v in chosen.variants if v.id != id]
+    if len(keep) == len(chosen.variants):
+        raise HTTPException(status_code=404, detail="unknown ad")
+    key = _adset_at(chosen)
+    if not keep:
+        out = history_delete(request, brand, key)
+        out.update({"id": id, "remaining": 0})
+        return out
+    # the stores key an ad set by brand + created_at: replace the row in place
+    chosen.variants = keep
+    if not store.delete_adset(brand, key):
+        raise HTTPException(status_code=404, detail="unknown campaign")
+    store.save_adset(chosen)
+    records = 0
+    try:
+        for c in store.list_campaigns(brand):
+            if c.created_at == chosen.created_at and id in (c.variant_ids or []):
+                c.variant_ids = [x for x in c.variant_ids if x != id]
+                store.save_campaign(c)
+                records += 1
+    except Exception as e:
+        _log.warning("ad delete: campaign record: %s", type(e).__name__)
+    _log.info("ad deleted from history: brand=%s at=%s (%d left)", brand, key, len(keep))
+    return {"deleted": True, "brand": brand, "created_at": key, "id": id, "remaining": len(keep),
+            "campaigns": records}
 
 
 @app.get("/history/creatives")
@@ -2217,7 +2273,7 @@ def history_creatives(brand: str, at: str | None = None):
     variants = [refresh_variant(v.model_dump(mode="json"), _ctx_account()) for v in chosen.variants]
     for v in variants:
         _public_extra((v.get("ad_copy") or {}).get("extra"))
-    return {"brand": chosen.brand, "variants": variants}
+    return {"brand": chosen.brand, "created_at": _iso(chosen), "variants": variants}
 
 
 def _media_access(request: Optional[Request], media_id: str) -> bool:

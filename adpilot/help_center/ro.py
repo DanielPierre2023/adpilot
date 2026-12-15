@@ -141,6 +141,8 @@ C = {
                 ("Direct pe reclamă: [[xpl.action]] editează toate dimensiunile odată, [[ext.copyCaption]] copiază "
                  "textul, iar [[ip.scoreTitle]] notează reclama de la 0 la 100, cu [[ip.fixes]]. O reclamă mai veche, "
                  "la care textul face parte din imagine, poate fi transformată în straturi cu [[ed.rebuild]]."),
+                            ("[[ed.deleteAd]] din antetul editorului sau [[card.delete]] de pe reclamă elimină doar acea reclamă din campanie și din panou; ultima reclamă a rulării ia cu ea toată campania. Postările deja programate își păstrează imaginea."),
+                ("Reclamele poster și tipografice stau pe un strat de culoare pe toată suprafața ([[ed.role.bg_gradient]] în [[ed.layers]]). Când alegeți o imagine în [[ed.background]], editorul face acel strat transparent ca imaginea să se vadă; pentru o reclamă mai veche, panoul oferă [[ed.bgReveal]]. Ștergeți stratul pentru imaginea simplă sau măriți-i opacitatea pentru o nuanță mai puternică."),
             ],
         },
         "product": {

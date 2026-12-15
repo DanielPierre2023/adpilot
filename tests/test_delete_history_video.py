@@ -161,3 +161,63 @@ def test_store_delete_adset_matches_brand_and_time_only(tmp_path, monkeypatch):
     assert len(s.list_adsets("demo", "acc2")) == 1              # the other tenant's row stays
     assert s.delete_adset("demo", t1.isoformat(), "acc1") is False
     assert s.delete_campaign("nope", "acc1") is False
+
+
+# --------------------------------------------------------------------------- #
+# one ad out of a generated campaign (card action / editor "Delete ad")
+# --------------------------------------------------------------------------- #
+def _generate_two(c, brand="demo"):
+    c.post("/brands", json={"name": "Demo", "slug": brand, "url": "https://demo.example", "languages": ["en"]})
+    r = c.post("/generate", json={"brand": brand, "platforms": ["meta"], "n_variants": 2, "want_images": False})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["variants"]) == 2 and body["created_at"]
+    return body
+
+
+def test_delete_one_ad_keeps_the_rest_of_the_run(monkeypatch, tmp_path):
+    c = _client(monkeypatch, tmp_path)
+    run = _generate_two(c)
+    v1, v2 = run["variants"]
+    assert v1["id"] != v2["id"]
+    # the generate response's created_at (``Z``) names the same row the dashboard lists
+    r = c.delete("/history/variant", params={"brand": "demo", "at": run["created_at"], "id": v1["id"]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["deleted"] is True and body["id"] == v1["id"] and body["remaining"] == 1
+    hist = c.get("/history").json()["campaigns"]
+    assert len(hist) == 1 and hist[0]["variants"] == 1
+    re = c.get("/history/creatives", params={"brand": "demo", "at": hist[0]["created_at"]}).json()
+    assert [v["id"] for v in re["variants"]] == [v2["id"]]
+    assert re["created_at"] == hist[0]["created_at"]
+    camp = c.get("/campaigns").json()
+    assert len(camp) == 1 and camp[0]["variant_ids"] == [v2["id"]]
+    # gone is gone; an unknown ad is 404 too
+    assert c.delete("/history/variant", params={"brand": "demo", "at": run["created_at"], "id": v1["id"]}).status_code == 404
+    assert c.delete("/history/variant", params={"brand": "demo", "at": run["created_at"], "id": "nope"}).status_code == 404
+    # the last ad takes the whole row and its campaign record with it
+    r = c.delete("/history/variant", params={"brand": "demo", "at": hist[0]["created_at"], "id": v2["id"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["remaining"] == 0 and r.json()["campaigns"] == 1
+    assert c.get("/history").json()["campaigns"] == []
+    assert c.get("/campaigns").json() == []
+
+
+def test_delete_one_ad_is_private_to_the_account(monkeypatch, tmp_path):
+    a = _client(monkeypatch, tmp_path, "a@x.com")
+    run = _generate_two(a)
+    b = _client(monkeypatch, tmp_path, "b@x.com")
+    b.post("/brands", json={"name": "Demo", "slug": "demo", "url": "https://demo.example"})
+    vid = run["variants"][0]["id"]
+    assert b.delete("/history/variant", params={"brand": "demo", "at": run["created_at"], "id": vid}).status_code == 404
+    assert len(a.get("/history/creatives", params={"brand": "demo"}).json()["variants"]) == 2
+    # a viewer member of the same account may look but not erase
+    from adpilot.api.app import app
+
+    inv = a.post("/account/invites", json={"email": "v@x.com", "role": "viewer"})
+    if inv.status_code == 200 and inv.json().get("token"):
+        viewer = TestClient(app)
+        acc = viewer.post("/auth/invite/accept", json={"token": inv.json()["token"], "password": "password1"})
+        if acc.status_code == 200:
+            assert viewer.delete("/history/variant", params={"brand": "demo", "at": run["created_at"], "id": vid}).status_code == 403
+    assert a.delete("/history/variant", params={"brand": "demo", "at": run["created_at"], "id": vid}).status_code == 200

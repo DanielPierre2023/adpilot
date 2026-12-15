@@ -146,6 +146,8 @@ C = {
                  "copie le texte et [[ip.scoreTitle]] note l'annonce de 0 à 100 avec des [[ip.fixes]]. Une annonce "
                  "plus ancienne dont le texte fait partie de l'image peut être convertie en calques avec "
                  "[[ed.rebuild]]."),
+                            ("[[ed.deleteAd]] dans l’en-tête de l’éditeur, ou [[card.delete]] sur l’annonce, retire cette seule annonce de la campagne et du tableau de bord ; la dernière annonce d’une génération emporte toute la campagne. Les publications déjà planifiées gardent leur image."),
+                ("Les annonces affiche et typographiques reposent sur un calque de couleur plein cadre ([[ed.role.bg_gradient]] dans [[ed.layers]]). Quand vous choisissez une image dans [[ed.background]], l’éditeur rend ce calque translucide pour laisser voir l’image ; pour une annonce plus ancienne, le panneau propose [[ed.bgReveal]]. Supprimez le calque pour l’image seule, ou augmentez son opacité pour une teinte plus marquée."),
             ],
         },
         "product": {

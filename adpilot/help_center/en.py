@@ -136,6 +136,8 @@ C = {
                 ("On the ad itself: [[xpl.action]] edits every size at once, [[ext.copyCaption]] copies the text, "
                  "and [[ip.scoreTitle]] scores the ad from 0 to 100 with [[ip.fixes]]. An older ad whose words are "
                  "part of the picture can be turned into layers with [[ed.rebuild]]."),
+                            ("[[ed.deleteAd]] in the editor header, or [[card.delete]] on the ad, removes that one ad from the campaign and the dashboard; the run's last ad takes the whole campaign with it. Posts already scheduled keep their picture."),
+                ("Poster and typographic ads sit on a full-size colour layer ([[ed.role.bg_gradient]] under [[ed.layers]]). When you choose a picture under [[ed.background]], the editor makes that layer see-through so the picture shows; for an older ad the pane offers [[ed.bgReveal]]. Delete the layer for the plain picture, or raise its opacity for a stronger tint."),
             ],
         },
         "product": {
