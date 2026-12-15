@@ -42,7 +42,7 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "api" / "help.html"
 # (group, articles) in page order — the same grouping drives the studio's Help view
 STRUCTURE: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("start", ("account", "first", "dashboard", "publishall")),
-    ("create", ("brandkit", "editor", "quality", "product", "cartoon", "plan")),
+    ("create", ("brandkit", "editor", "quality", "product", "cartoon", "plan", "campaignos")),
     ("video", ("video", "remix")),
     ("intelligence", ("intel", "memory", "radar", "markets", "compliance")),
     ("publish", ("connect", "sheet", "calendar", "holds", "ads")),

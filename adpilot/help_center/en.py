@@ -305,6 +305,37 @@ C = {
                  "and are a split for your media spend; AdPilot does not spend them."),
             ],
         },
+        "campaignos": {
+            "title": "Your marketing team: a month planned without a brief",
+            "intro": ("[[tm.nav]] is a team of nine specialists that plans a month for a brand on its own: research, "
+                      "a one-page positioning, ten scored ideas (two kept, one piloted small), content pillars with the "
+                      "brand-to-activation split, a dated 30-day calendar at the published posting cadence of each network, "
+                      "creative specs, publishing rules, measurement thresholds and a refresh loop. Every recommendation "
+                      "quotes the study or guideline it rests on, so you can argue with it."),
+            "steps": [
+                ("Open [[tm.nav]] and answer the one question: who is this for — a company or brand, yourself as a "
+                 "creator, an agency for its clients, or something else. Add the goal of the next 30 days if you have "
+                 "one; creators also name their main network and its follower count. Press [[tm.saveWho]]."),
+                ("Pick the brand, the objective, the networks and the first posting day, then press [[tm.go]]. The team "
+                 "works in the background; each specialist's step appears in the feed as it finishes."),
+                ("Read the positioning and the kept ideas. Edit any text inline, remove an idea you do not believe in, "
+                 "or drop a pillar; the shares rebalance."),
+                ("Review the calendar week by week: every post has a day inside the network's best window, a format "
+                 "from the network's mix, a pillar, a hook archetype and a theme. Change a theme or a hook, skip a "
+                 "slot or remove it."),
+                ("Press [[tm.adopt]]: the slots become a campaign plan, visible in [[pub.calendar]] and in [[cp.nav]], "
+                 "where each one is generated as a brief when its day comes."),
+                ("Keep the publishing rules and the measurement thresholds at hand: reply within the hour for the "
+                 "first six hours, boost only posts that beat your median, rotate a creative when its cost per result "
+                 "climbs, and give a pillar three weeks and the show format eight before judging them."),
+            ],
+            "notes": [
+                ("A run uses one text generation and no credits; nothing is published and no picture is made until "
+                 "you generate a slot. Without an AI writer the team still plans from the brand profile and the "
+                 "benchmarks. Creators get a stage plan by follower count: daily short video on one network to start, "
+                 "then batching, then a second network and collaborations."),
+            ],
+        },
         "connect": {
             "title": "Connect your social accounts",
             "intro": ("You sign in on each network's own site; AdPilot never sees your password and stores the access "

@@ -322,6 +322,37 @@ C = {
                  "împărțire a cheltuielilor dumneavoastră media; AdPilot nu le cheltuiește."),
             ],
         },
+        "campaignos": {
+            "title": "Echipa dumneavoastră de marketing: o lună planificată fără brief",
+            "intro": ("[[tm.nav]] este o echipă de nouă specialiști care planifică singură o lună pentru un brand: cercetare, "
+                      "o poziționare pe o pagină, zece idei punctate (două păstrate, una pilotată la scară mică), piloni de "
+                      "conținut cu împărțirea brand–activare, un calendar datat pe 30 de zile la cadența publicată a fiecărei "
+                      "rețele, specificații creative, reguli de publicare, praguri de măsurare și o buclă de împrospătare. "
+                      "Fiecare recomandare citează studiul sau ghidul pe care se sprijină, ca să o puteți contesta."),
+            "steps": [
+                ("Deschideți [[tm.nav]] și răspundeți la singura întrebare: pentru cine este — o companie sau un brand, "
+                 "dumneavoastră ca creator, o agenție pentru clienții ei sau altceva. Adăugați obiectivul următoarelor 30 de "
+                 "zile dacă aveți unul; creatorii numesc și rețeaua principală și numărul de urmăritori. Apăsați [[tm.saveWho]]."),
+                ("Alegeți brandul, obiectivul, rețelele și prima zi de postare, apoi apăsați [[tm.go]]. Echipa lucrează în "
+                 "fundal; pasul fiecărui specialist apare în flux pe măsură ce se termină."),
+                ("Citiți poziționarea și ideile păstrate. Editați orice text direct, scoateți o idee în care nu credeți sau "
+                 "renunțați la un pilon; procentele se reechilibrează."),
+                ("Verificați calendarul săptămână cu săptămână: fiecare postare are o zi în fereastra optimă a rețelei, un "
+                 "format din mixul rețelei, un pilon, un tip de cârlig și o temă. Schimbați o temă sau un cârlig, săriți un "
+                 "slot sau scoateți-l."),
+                ("Apăsați [[tm.adopt]]: sloturile devin un plan de campanie, vizibil în [[pub.calendar]] și în [[cp.nav]], "
+                 "unde fiecare este generat ca brief când îi vine ziua."),
+                ("Păstrați la îndemână regulile de publicare și pragurile de măsurare: răspundeți într-o oră în primele șase "
+                 "ore, promovați doar postările care depășesc mediana dumneavoastră, rotiți un creativ când costul pe rezultat "
+                 "crește și acordați unui pilon trei săptămâni, iar formatului-serial opt, înainte de a le judeca."),
+            ],
+            "notes": [
+                ("O rulare folosește o singură generare de text și niciun credit; nimic nu se publică și nicio imagine nu se "
+                 "creează până nu generați un slot. Fără un scriitor AI, echipa planifică totuși din profilul brandului și din "
+                 "referințe. Creatorii primesc un plan pe etape după numărul de urmăritori: video scurt zilnic pe o singură "
+                 "rețea la început, apoi producție în serie, apoi o a doua rețea și colaborări."),
+            ],
+        },
         "connect": {
             "title": "Conectarea conturilor sociale",
             "intro": ("Vă autentificați pe site-ul fiecărei rețele; AdPilot nu vă vede niciodată parola și păstrează "

@@ -334,6 +334,40 @@ C = {
                  "dans la devise de la marque et répartissent vos dépenses média ; AdPilot ne les dépense pas."),
             ],
         },
+        "campaignos": {
+            "title": "Votre équipe marketing : un mois planifié sans brief",
+            "intro": ("[[tm.nav]] est une équipe de neuf spécialistes qui planifie seule un mois pour une marque : recherche, "
+                      "positionnement en une page, dix idées notées (deux retenues, une pilotée en petit), piliers de contenu "
+                      "avec le partage marque–activation, calendrier daté de 30 jours à la cadence publiée de chaque réseau, "
+                      "specs créatives, règles de publication, seuils de mesure et boucle de renouvellement. Chaque "
+                      "recommandation cite l\'étude ou la ligne directrice sur laquelle elle repose, pour que vous puissiez la discuter."),
+            "steps": [
+                ("Ouvrez [[tm.nav]] et répondez à la seule question : pour qui est-ce — une entreprise ou une marque, "
+                 "vous-même comme créateur, une agence pour ses clients, ou autre chose. Ajoutez l\'objectif des 30 prochains "
+                 "jours si vous en avez un ; les créateurs indiquent aussi leur réseau principal et son nombre d\'abonnés. "
+                 "Appuyez sur [[tm.saveWho]]."),
+                ("Choisissez la marque, l\'objectif, les réseaux et le premier jour de publication, puis appuyez sur [[tm.go]]. "
+                 "L\'équipe travaille en arrière-plan ; l\'étape de chaque spécialiste apparaît dans le fil dès qu\'elle se termine."),
+                ("Lisez le positionnement et les idées retenues. Modifiez n\'importe quel texte en place, retirez une idée à "
+                 "laquelle vous ne croyez pas ou supprimez un pilier ; les parts se rééquilibrent."),
+                ("Relisez le calendrier semaine par semaine : chaque publication a un jour dans la meilleure fenêtre du "
+                 "réseau, un format du mix du réseau, un pilier, un archétype d\'accroche et un thème. Changez un thème ou "
+                 "une accroche, ignorez un créneau ou retirez-le."),
+                ("Appuyez sur [[tm.adopt]] : les créneaux deviennent un plan de campagne, visible dans [[pub.calendar]] et "
+                 "dans [[cp.nav]], où chacun est généré comme brief le jour venu."),
+                ("Gardez à portée de main les règles de publication et les seuils de mesure : répondez dans l\'heure pendant "
+                 "les six premières heures, boostez seulement les publications qui dépassent votre médiane, remplacez une "
+                 "création quand son coût par résultat grimpe, et accordez trois semaines à un pilier et huit au feuilleton "
+                 "avant de les juger."),
+            ],
+            "notes": [
+                ("Un lancement utilise une génération de texte et aucun crédit ; rien n\'est publié et aucune image n\'est "
+                 "créée tant que vous ne générez pas un créneau. Sans rédacteur IA, l\'équipe planifie tout de même à partir "
+                 "du profil de la marque et des références. Les créateurs reçoivent un plan par stade selon le nombre "
+                 "d\'abonnés : vidéo courte quotidienne sur un seul réseau pour commencer, puis production en série, puis un "
+                 "deuxième réseau et des collaborations."),
+            ],
+        },
         "connect": {
             "title": "Connecter vos comptes sociaux",
             "intro": ("Vous vous connectez sur le site de chaque réseau ; AdPilot ne voit jamais votre mot de passe et "

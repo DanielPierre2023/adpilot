@@ -338,6 +338,39 @@ C = {
                  "und teilen Ihre Mediaausgaben auf; AdPilot gibt sie nicht aus."),
             ],
         },
+        "campaignos": {
+            "title": "Ihr Marketing-Team: ein Monat, geplant ohne Briefing",
+            "intro": ("[[tm.nav]] ist ein Team aus neun Spezialisten, das einen Monat für eine Marke eigenständig plant: "
+                      "Recherche, eine Positionierung auf einer Seite, zehn bewertete Ideen (zwei behalten, eine klein pilotiert), "
+                      "Inhaltssäulen mit der Marken-Aktivierungs-Verteilung, ein datierter 30-Tage-Kalender in der "
+                      "veröffentlichten Frequenz jedes Netzwerks, Creative-Vorgaben, Veröffentlichungsregeln, Messschwellen und "
+                      "eine Erneuerungsschleife. Jede Empfehlung nennt die Studie oder Richtlinie, auf der sie beruht, damit Sie "
+                      "ihr widersprechen können."),
+            "steps": [
+                ("Öffnen Sie [[tm.nav]] und beantworten Sie die eine Frage: Für wen ist das – ein Unternehmen oder eine "
+                 "Marke, Sie selbst als Creator, eine Agentur für ihre Kunden oder etwas anderes. Ergänzen Sie das Ziel der "
+                 "nächsten 30 Tage, wenn Sie eines haben; Creator nennen auch ihr Hauptnetzwerk und dessen Followerzahl. "
+                 "Klicken Sie auf [[tm.saveWho]]."),
+                ("Wählen Sie Marke, Ziel, Netzwerke und den ersten Veröffentlichungstag und klicken Sie auf [[tm.go]]. Das "
+                 "Team arbeitet im Hintergrund; der Schritt jedes Spezialisten erscheint im Feed, sobald er fertig ist."),
+                ("Lesen Sie die Positionierung und die behaltenen Ideen. Bearbeiten Sie jeden Text direkt, entfernen Sie "
+                 "eine Idee, an die Sie nicht glauben, oder streichen Sie eine Säule; die Anteile gleichen sich aus."),
+                ("Prüfen Sie den Kalender Woche für Woche: Jeder Beitrag hat einen Tag im besten Fenster des Netzwerks, ein "
+                 "Format aus dem Mix des Netzwerks, eine Säule, einen Aufhänger-Typ und ein Thema. Ändern Sie Thema oder "
+                 "Aufhänger, überspringen Sie einen Slot oder entfernen Sie ihn."),
+                ("Klicken Sie auf [[tm.adopt]]: Die Slots werden zu einem Kampagnenplan, sichtbar im [[pub.calendar]] und "
+                 "unter [[cp.nav]], wo jeder an seinem Tag als Briefing erzeugt wird."),
+                ("Behalten Sie die Veröffentlichungsregeln und Messschwellen im Blick: Antworten Sie in den ersten sechs "
+                 "Stunden innerhalb einer Stunde, bewerben Sie nur Beiträge über Ihrem Median, wechseln Sie ein Creative, "
+                 "wenn die Kosten je Ergebnis steigen, und geben Sie einer Säule drei Wochen und der Serie acht, bevor Sie urteilen."),
+            ],
+            "notes": [
+                ("Ein Lauf nutzt eine Textgenerierung und keine Credits; nichts wird veröffentlicht und kein Bild entsteht, "
+                 "bevor Sie einen Slot erzeugen. Ohne KI-Texter plant das Team dennoch aus dem Markenprofil und den "
+                 "Referenzen. Creator erhalten einen Stufenplan nach Followerzahl: zum Start täglich kurze Videos auf einem "
+                 "Netzwerk, dann Serienproduktion, dann ein zweites Netzwerk und Kooperationen."),
+            ],
+        },
         "connect": {
             "title": "Social-Media-Konten verbinden",
             "intro": ("Sie melden sich auf der Website des jeweiligen Netzwerks an; AdPilot sieht Ihr Passwort nie und "

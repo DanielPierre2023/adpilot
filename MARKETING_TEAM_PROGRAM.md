@@ -100,6 +100,13 @@ flags set on publish (`isAiGenerated`, `containsSyntheticMedia`), delete-on-requ
 
 ### Phase 3 — The team that works unasked (Campaign OS)
 
+> **Shipped (branch, 15 Dec 2026):** `adpilot/campaign_os/` (benchmarks with sources, the nine-step
+> team run as the `team.campaign` job, plan records, adoption into the planner), routes under
+> `/team/*`, the studio view `46-team.js` (entry question, feed, editable sections, adopt), the
+> help article `campaignos` in five languages, tests in `tests/test_campaign_os.py` and
+> `tests/test_team_studio_ext.py`. Not yet: share-of-voice and listening baselines (step 0), the
+> credit cap for the first week's assets, the Stories cadence.
+
 On first entry the studio asks one question: *Who is this for?* — my company / myself
 as a creator / my clients (agency) / something else (an event, a cause, a product
 launch). Everything after that runs as a job with a visible team feed ("Strategist:
