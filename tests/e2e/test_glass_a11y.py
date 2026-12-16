@@ -154,6 +154,30 @@ def test_scheduled_popover_is_a_disclosure(browser, base_url):
     ctx.close()
 
 
+def test_scheduled_popover_survives_the_dashboards_staged_redraw(browser, base_url):
+    """Regression: the dashboard loads in five pieces and redraws after each. A redraw
+    while the scheduled list was open wiped it together with its button, so Escape then
+    closed nothing and focus fell to the body (flaky in CI, where the pieces land late).
+    The list is now reopened on the new button and the focus stays on it."""
+    ctx = _ctx(browser, base_url, 1440, 900)
+    page = ctx.new_page()
+    _sign_in(page, base_url)
+    page.wait_for_selector('[data-act="dashSched"]')
+    page.locator('[data-act="dashSched"]').click()
+    page.wait_for_timeout(100)
+    got = page.evaluate("""() => { dashRenderAll();                 // what a late-arriving piece does
+        const p = document.querySelector('.db-sched'), b = document.querySelector('[data-act="dashSched"]');
+        return {open: !!p, next: !!p && b.nextElementSibling === p, expanded: b.getAttribute('aria-expanded'),
+                focusOnBtn: document.activeElement === b, one: document.querySelectorAll('.db-sched').length}; }""")
+    assert got == {"open": True, "next": True, "expanded": "true", "focusOnBtn": True, "one": 1}
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(100)
+    assert page.evaluate("!document.querySelector('.db-sched') && document.activeElement.dataset.act === 'dashSched'")
+    # a redraw with nothing open opens nothing
+    assert page.evaluate("(dashRenderAll(), !document.querySelector('.db-pop'))")
+    ctx.close()
+
+
 @pytest.mark.parametrize("motion,want", [("reduce", "auto"), ("no-preference", "smooth")])
 def test_programmatic_scrolling_honours_reduced_motion(browser, base_url, motion, want):
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1, reduced_motion=motion)

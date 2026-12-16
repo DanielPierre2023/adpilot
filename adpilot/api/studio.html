@@ -4826,7 +4826,20 @@ function dashRenderAct(){
       +`<button type="button" class="db-pin${on?' on':''}" data-act="dashPin" data-i="${i}" aria-pressed="${on?'true':'false'}" aria-label="${esc(t(on?'dash.unpin':'dash.pin',{what:who}))}" title="${esc(t(on?'dash.unpin':'dash.pin',{what:who}))}">${dIc('pin')}</button></div></li>`;
   }).join('');
 }
-function dashRenderAll(){ dashRenderHead(); dashRenderBrand(); dashRenderCamp(); dashRenderPlan(); dashRenderCal(); dashRenderAct(); }
+// The dashboard loads in five pieces and redraws after each one. A popover open at that
+// moment (the scheduled list, a menu) must not be wiped with its anchor: close it, draw,
+// and open it again on the button that replaced the anchor, keeping the focus there.
+function dashRenderAll(){
+  const p=_dashPop, act=p?p.btn.dataset.act:'', idx=p?p.btn.dataset.i:undefined;
+  const had=!!p&&(document.activeElement===p.btn||p.el.contains(document.activeElement));
+  if(p) dashClosePop(false);
+  dashRenderHead(); dashRenderBrand(); dashRenderCamp(); dashRenderPlan(); dashRenderCal(); dashRenderAct();
+  if(!act||typeof ACT[act]!=='function') return;
+  const nb=document.querySelector('[data-act="'+act+'"]'+(idx!==undefined?'[data-i="'+idx+'"]':''));
+  if(!nb) return;
+  ACT[act](nb);
+  if(had&&_dashPop&&_dashPop.el.getAttribute('role')!=='menu') nb.focus();
+}
 
 async function loadDashboard(){
   const seq=++DASH.seq, now=Date.now(); DASH.now=now;
