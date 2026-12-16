@@ -394,7 +394,7 @@ def run_verify(ctx: jobs.JobContext) -> dict:
         _put(rec, tid, aid)
         raise jobs.PermanentError("The consent check is not available right now — try again later.")
     ctx.progress(45, "checking the spoken code")
-    transcript = stt.transcribe(audio, rec.get("language") or "en")
+    transcript = stt.transcribe(audio, rec.get("language") or "en", account_id=aid)
     if transcript is None:
         raise RuntimeError("transcription failed")           # retried by the job runner
     heard = code_heard(transcript, str(c.get("code") or ""))

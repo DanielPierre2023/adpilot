@@ -88,7 +88,7 @@ def tenv(env, monkeypatch):
     monkeypatch.setattr(tw, "_extract_audio", lambda clip: b"ID3consent-audio")
     monkeypatch.setattr(tw, "_seconds_of", lambda data, suffix: 20.0 if suffix == ".mp4" and data == _clip() else 8.0)
     heard = {"text": "I am Dana. I allow this account to make videos with my face and my voice. My code is {code}."}
-    monkeypatch.setattr(stt, "transcribe", lambda audio, language="en": heard["text"])
+    monkeypatch.setattr(stt, "transcribe", lambda audio, language="en", **k: heard["text"])
     env.update(ws=ws, heard=heard, tw=tw)
     return env
 
@@ -222,9 +222,10 @@ def test_twin_studio_is_closed_without_the_house_engines(env, monkeypatch):
     img_id, _ = gallery.save(_png(), account_id=env["aid"])
     r = c.post("/twins", json={"name": "Dana", "portrait_image_id": img_id})
     assert r.status_code == 503 and r.json()["detail"]["code"] == "twin_unavailable"
-    monkeypatch.setenv("WAVESPEED_API_KEY", "house-ws-key")           # the engine without speech-to-text
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "el-key")               # speech-to-text without the engine
     assert c.get("/twins").json()["available"] is False
-    monkeypatch.setenv("ELEVENLABS_API_KEY", "el-key")
+    monkeypatch.delenv("ELEVENLABS_API_KEY")
+    monkeypatch.setenv("WAVESPEED_API_KEY", "house-ws-key")           # the one key: engine + its speech-to-text
     assert c.get("/twins").json()["available"] is True
 
 
