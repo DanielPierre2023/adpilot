@@ -238,8 +238,117 @@ class BrandKit:
             return None
 
 
-def scene_overlay(W: int, H: int, text: str, kit: BrandKit, *, show_logo: bool = True):
-    """Transparent layer: the scene's on-screen text + the logo/wordmark."""
+# Where the scene title may sit, as fractions of the frame height, preferred first:
+# the upper third (the classic title position), the top band under the logo, and
+# the lower-middle band above the captions. ``title_center`` picks the first band
+# that does not cover a face in the footage (see ``skin_fraction``).
+TITLE_BANDS = {True: (0.30, 0.17, 0.62), False: (0.34, 0.16, 0.66)}     # portrait / landscape
+TITLE_BAND_H = 0.18                                                     # a band's height, of H
+SKIN_MAX = 0.035                                                        # a band "has a face" above this
+
+
+def skin_fraction(img, box: tuple[float, float, float, float]) -> float:
+    """Share of skin-toned pixels inside ``box`` (fractions of the frame: x0, y0, x1, y1)
+    of a PIL image. YCbCr skin thresholds (Cb 77-127, Cr 133-173), the standard
+    cheap face/skin test: it needs no model and runs on a thumbnail in a millisecond."""
+    import numpy as np
+
+    W, H = img.size
+    x0, y0 = int(W * max(0.0, box[0])), int(H * max(0.0, box[1]))
+    x1, y1 = int(W * min(1.0, box[2])), int(H * min(1.0, box[3]))
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return 0.0
+    arr = np.asarray(img.convert("YCbCr").crop((x0, y0, x1, y1)), dtype=np.int16)
+    y, cb, cr = arr[..., 0], arr[..., 1], arr[..., 2]
+    skin = (cb >= 77) & (cb <= 127) & (cr >= 133) & (cr <= 173) & (y > 40) & (y < 250)
+    return float(skin.mean())
+
+
+TITLE_NEED = {True: 0.14, False: 0.19}        # the title block's height (two lines), of H
+TOP_LIMIT = 0.06                              # under the frame's top margin
+BOTTOM_LIMIT = {True: 0.70, False: 0.88}      # above the platform's bottom zone (captions.SAFE)
+
+
+def title_center(frame, W: int, H: int, face: Optional[tuple[float, float]] = None) -> float:
+    """The title's centre (fraction of H) for a scene whose footage looks like
+    ``frame`` (a PIL image, any size). With a face in the frame (``face_band``) the
+    title goes ABOVE it when there is room, else BELOW it, else into the band with the
+    least skin; without a face, the preferred band (the upper third)."""
+    portrait = H > W
+    bands = TITLE_BANDS[portrait]
+    if frame is None:
+        return bands[0]
+    fb = face if face is not None else face_band(frame)
+    if fb is None:
+        return bands[0]
+    need = TITLE_NEED[portrait]
+    y0, y1 = fb
+    if y0 - TOP_LIMIT >= need:
+        return round(max(TOP_LIMIT + need / 2, y0 - need / 2 - 0.01), 3)
+    if BOTTOM_LIMIT[portrait] - y1 >= need:
+        return round(y1 + need / 2 + 0.01, 3)
+    try:
+        thumb = frame.convert("RGB")
+        thumb.thumbnail((160, 160))
+        scores = [skin_fraction(thumb, (0.07, c - TITLE_BAND_H / 2, 0.93, c + TITLE_BAND_H / 2)) for c in bands]
+    except Exception:
+        return bands[0]
+    # the least skin; when the bands tie (a face that fills the frame), the one farthest
+    # from the face's centre, so the title sits over the neck or hair rather than the eyes
+    mid = (y0 + y1) / 2
+    return min(bands, key=lambda c: (round(scores[bands.index(c)], 2), -abs(c - mid)))
+
+
+def face_band(frame, *, min_row: float = 0.12, pad: float = 0.0) -> Optional[tuple[float, float]]:
+    """(y0, y1) of the face in ``frame`` as fractions of H: the tallest run of rows in
+    which at least ``min_row`` of the middle 86 % of pixels are skin-toned, padded a
+    little; None when the frame shows no face-sized skin area. Captions are kept
+    out of it (``captions.plan`` takes it as an extra box to avoid)."""
+    import numpy as np
+
+    if frame is None:
+        return None
+    try:
+        thumb = frame.convert("RGB")
+        thumb.thumbnail((160, 160))
+        W, H = thumb.size
+        arr = np.asarray(thumb.convert("YCbCr").crop((int(W * 0.07), 0, int(W * 0.93), H)), dtype=np.int16)
+        y, cb, cr = arr[..., 0], arr[..., 1], arr[..., 2]
+        rows = ((cb >= 77) & (cb <= 127) & (cr >= 133) & (cr <= 173) & (y > 40) & (y < 250)).mean(axis=1)
+    except Exception:
+        return None
+    best, cur = None, None
+    for i, v in enumerate(list(rows) + [0.0]):
+        if v >= min_row:
+            cur = (cur[0], i) if cur else (i, i)
+        elif cur:
+            if best is None or cur[1] - cur[0] > best[1] - best[0]:
+                best = cur
+            cur = None
+    if best is None or (best[1] - best[0] + 1) < H * 0.08:          # smaller than a face: hands, props
+        return None
+    return max(0.0, best[0] / H - pad), min(1.0, (best[1] + 1) / H + pad)
+
+
+def sample_frame(path: str, at: float, workdir: str, name: str):
+    """A small PIL image of the clip at ``at`` seconds (None when ffmpeg cannot read it)."""
+    from PIL import Image
+
+    out = Path(workdir) / f"{name}.png"
+    try:
+        _run(["-ss", f"{max(0.0, at):.3f}", "-i", path, "-frames:v", "1", "-vf", "scale=160:-2", str(out)],
+             timeout=min(FFMPEG_TIMEOUT, 60))
+        with Image.open(out) as im:
+            im.load()
+            return im.convert("RGB")
+    except Exception:
+        return None
+
+
+def scene_overlay(W: int, H: int, text: str, kit: BrandKit, *, show_logo: bool = True,
+                  title_y: Optional[float] = None):
+    """Transparent layer: the scene's on-screen text + the logo/wordmark. ``title_y`` is
+    the title's centre as a fraction of H (``title_center``); default: the upper third."""
     from PIL import Image
 
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -247,11 +356,12 @@ def scene_overlay(W: int, H: int, text: str, kit: BrandKit, *, show_logo: bool =
         _logo_or_wordmark(img, logo=kit.logo_image(), name=kit.name, family=kit.font_family)
     if text:
         # the title treatment: large, on a dark plate that reads over bright footage,
-        # in the upper third so it never fights the subject at the centre
+        # in a band that keeps clear of the subject's face (title_center)
         portrait = H > W
         size = int(min(W, H) * (0.072 if portrait else 0.06))
+        cy = float(title_y) if title_y else TITLE_BANDS[portrait][0]
         _text_block(img, text, family=kit.font_family, size=size,
-                    center_y=H * (0.30 if portrait else 0.34), color=(255, 255, 255, 255),
+                    center_y=H * cy, color=(255, 255, 255, 255),
                     box=(0, 0, 0, 150), maxw_frac=0.86)
     if kit.watermark:
         from PIL import ImageDraw
@@ -442,10 +552,33 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     segs: list[str] = []
     starts: list[float] = []
     t = 0.0
+    title_bands: list[float] = []
+    face_boxes: list[tuple[int, int, int, int]] = []
     for i, sc in enumerate(spot.scenes):
         d = max(0.5, float(sc.duration))
         ov = wd / f"ov{i}.png"
-        scene_overlay(W, H, sc.text, spot.kit).save(ov)
+        ty = None
+        frame = None
+        if sc.kind == "clip" and sc.path:
+            frame = sample_frame(sc.path, float(sc.trim_start or 0) + d / 2, str(wd), f"probe{i}")
+        elif sc.kind == "image" and sc.path:
+            try:
+                from PIL import Image
+
+                with Image.open(sc.path) as im:
+                    im.thumbnail((160, 160))
+                    frame = im.convert("RGB")
+            except Exception:
+                frame = None
+        fb = face_band(frame)
+        if fb:                                  # captions keep a little clear of the chin and hairline
+            face_boxes.append((int(W * 0.07), int(H * max(0.0, fb[0] - 0.03)), int(W * 0.93),
+                               int(H * min(1.0, fb[1] + 0.03))))
+        if (sc.text or "").strip():
+            ty = title_center(frame, W, H, face=fb)
+            if ty not in title_bands:
+                title_bands.append(ty)
+        scene_overlay(W, H, sc.text, spot.kit, title_y=ty).save(ov)
         seg = wd / f"seg{i}.mp4"
         beat()
         fade = sc.transition in ("fade", "zoom", "slide") and i > 0
@@ -499,6 +632,8 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     vlast = "0:v"
     # captions in the brand's font unless the style names one, shaped for the language
     style = dict(spot.caption_style or {})
+    if title_bands and max(title_bands) >= 0.5 and not style.get("position"):
+        style["position"] = "top"         # the title had to sit under a face: captions take the top
     style.setdefault("font_family", spot.kit.font_family or "Inter")
     style.setdefault("language", spot.language or "")
     caps = [c for c in (spot.captions or []) if (c.get("text") or "").strip()][:MAX_CAPTIONS]
@@ -515,8 +650,8 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
                 timed[_caps.norm_text(" ".join(w.text for w in ws))] = ws
         body_end = total - (float(spot.end_card.get("duration") or 0) if spot.end_card else 0.0)
         segs, frames, rep = _caps.plan(caps, style, W, H, aspect=spot.aspect, body_end=body_end, timed=timed,
-                                       headline=any((sc.text or "").strip() for sc in spot.scenes),
-                                       watermark=spot.kit.watermark, workdir=str(wd))
+                                       headline=bool(title_bands), watermark=spot.kit.watermark,
+                                       headline_bands=title_bands, avoid_extra=face_boxes, workdir=str(wd))
         cap_report = rep.as_dict()
         if segs:
             from PIL import Image
@@ -584,4 +719,5 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
           "-movflags", "+faststart", out_path])
     poster = str(wd / "poster.png")
     _run(["-ss", f"{min(1.0, total / 3):.3f}", "-i", out_path, "-frames:v", "1", poster])
-    return {"duration": total, "width": W, "height": H, "poster": poster, "captions": cap_report}
+    return {"duration": total, "width": W, "height": H, "poster": poster, "captions": cap_report,
+            "title_bands": title_bands, "faces": len(face_boxes)}

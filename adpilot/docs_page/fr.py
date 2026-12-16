@@ -203,7 +203,8 @@ C = {
                  "passe finale, chaque sous-titre est vérifié par rapport à la zone sûre de la plateforme, une taille "
                  "minimale, un contraste minimal et le logo, le titre, le filigrane et la carte de fin ; un "
                  "sous-titre qui échouerait est déplacé vers l'endroit libre suivant ou agrandi, jamais supprimé, "
-                 "et le résultat du rendu indique combien ont été déplacés."),
+                 "et le résultat du rendu indique combien ont été déplacés. "
+                 "Le titre à l'écran est placé scène par scène à partir d'une image échantillon : au-dessus d'un visage détecté quand il y a de la marge, sinon en dessous ; la bande du titre et le visage sont transmis au planificateur de sous-titres comme zones à éviter. La phrase de conclusion du carton final est nettoyée du libellé du bouton et du lien, que le carton dessine lui-même, afin qu'aucun n'apparaisse deux fois."),
                 ("[[vx.animate]], sur la carte d'une création, transforme son image enregistrée en un clip "
                  "vidéo de {animate_card_s} secondes généré à partir de cette image, sans carton final ni son (POST /videos/animate "
                  "accepte de {animate_min} à {animate_max} secondes et une qualité ; la carte demande la qualité "
@@ -275,6 +276,7 @@ C = {
                  "créent jamais d'application de développeur. L'opérateur de la plateforme enregistre une application "
                  "par réseau et en définit les identifiants sur le backend. Les jetons d'accès sont stockés chiffrés "
                  "(AES-256-GCM). Seul le propriétaire de l'espace de travail peut connecter des réseaux."),
+                ("Une publication avec photo ou vidéo n'affiche pas de carte de lien ; le lien du site voyage donc deux fois : dans le texte, derrière un court appel à l'action dans la langue de la marque (publish/link_line.py), et en PREMIER COMMENTAIRE de la publication, derrière le libellé du bouton de l'annonce ou une formule selon l'objectif (publish/first_comment.py : abonnements → inscription, ventes → acheter maintenant, prospects → nous contacter, sinon en savoir plus), publié par POST ../comments sur la publication dès qu'elle est en ligne. POST /publish et /publish/all prennent les cta et objective de l'annonce pour cela ; l'aperçu renvoie le first_comment prévu par destination. Le commentaire nécessite pages_manage_engagement / instagram_manage_comments (demandés à la connexion, non requis pour publier) : sans eux la publication part et son résultat enregistre first_comment.ok=false. Une publication confiée au planificateur natif de Facebook ne reçoit pas de commentaire."),
             ],
             "gate_pending": "pas encore approuvé",
             "gate_ok": "approuvé",

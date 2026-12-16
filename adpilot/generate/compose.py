@@ -98,9 +98,22 @@ _logo_cache: "OrderedDict" = OrderedDict()   # bounded LRU of decoded logos
 _LOGO_CACHE_MAX = 128
 
 
-def _load_logo(url: Optional[str], max_px: int):
+def _load_logo(url: Optional[str], max_px: int, account_id: Optional[str] = None):
+    """The brand logo as an RGBA image fitted into ``max_px``: a kit upload
+    (``/gallery/<id>``, read from the gallery when the account may see it) or a website
+    logo (fetched through netguard). None when there is nothing usable."""
     if not url:
         return None
+    from .. import gallery
+
+    ref = gallery.ref_id(url)
+    if ref:
+        if account_id is None:
+            from ..request_ctx import get_account
+
+            account_id = get_account()
+        if not gallery.can_access(ref, account_id):
+            return None
     key = (url, max_px)
     if key in _logo_cache:
         _logo_cache.move_to_end(key)
@@ -108,9 +121,15 @@ def _load_logo(url: Optional[str], max_px: int):
     out = None
     try:
         from ..netguard import open_image_bytes, safe_get
-        r = safe_get(url, headers={"User-Agent": _UA}, timeout=8, max_bytes=5_000_000)
-        r.raise_for_status()
-        img = open_image_bytes(r.content, mode="RGBA")
+        if ref:
+            raw = gallery.load_image(ref)
+            if not raw:
+                raise ValueError("missing asset")
+        else:
+            r = safe_get(url, headers={"User-Agent": _UA}, timeout=8, max_bytes=5_000_000)
+            r.raise_for_status()
+            raw = r.content
+        img = open_image_bytes(raw, mode="RGBA")
         w, h = img.size
         scale = min(max_px / max(w, 1), (max_px * 0.5) / max(h, 1))
         if scale < 1:

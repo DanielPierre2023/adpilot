@@ -124,6 +124,7 @@ C = {
                 "Klicken Sie auf [[kit.save]].",
             ],
             "notes": [
+                ("Das Logo im Kit erscheint auf jedem Bild und auf der Abschlusskarte des Videos. Ein auf Ihrer Website gefundenes Logo wird beim Anlegen der Marke in das Kit übernommen; bei einer früher angelegten Marke drücken Sie [[kit.useSiteLogo]] unter dem Logo oder laden ein PNG mit transparentem Hintergrund hoch."),
                 ("Der Texter vermeidet die Wörter unter [[kit.banned]], und der Editor warnt Sie, wenn ein Text eines "
                  "davon enthält."),
             ],
@@ -295,6 +296,7 @@ C = {
                  "Kontrast, verdeckt nie Logo, Überschrift oder Wasserzeichen und läuft nie über die Abschlusskarte. Ein "
                  "Untertitel, der durchfallen würde, wird an die nächste freie Stelle verschoben oder vergrößert, nie "
                  "entfernt; die Vorschau zeigt, wie viele verschoben wurden."),
+                ("Der Bildschirmtitel verdeckt keine Gesichter: AdPilot sieht sich das Material jeder Szene an und setzt den Titel über die Person, wenn Platz ist, sonst darunter, und die Untertitel halten Abstand zu Gesicht und Titel. Die Abschlusskarte zeigt Schlusszeile, Button und Domain je einmal; eine Schlusszeile, die die Button-Beschriftung oder den Link wiederholt, wird gekürzt."),
                 ("Untertitel, Bildschirmtext und Abschlusskarte sind in der eigenen Schrift der Marke aus [[nav.brandkit]] "
                  "gesetzt, derselben wie bei den Bildern, damit ein Clip wie die Standbilder der Marke aussieht. Wo diese "
                  "Schrift keine Buchstaben für die Sprache hat (Arabisch, Hebräisch, Hindi, Thai, Chinesisch, Japanisch, "
@@ -481,6 +483,7 @@ C = {
                 ("Jedes Ziel ist ein Beitrag und verbraucht eine Veröffentlichung. Facebook-Beiträge, die {fb_min} "
                  "Minuten bis {fb_max_days} Tage im Voraus geplant sind, werden in der Regel an den eigenen Planer von "
                  "Facebook übergeben ([[pub.status.scheduled_remote]]); alle anderen sendet der Planer von AdPilot."),
+                ("Ein Beitrag mit Bild oder Video erhält den Website-Link zusätzlich als ersten Kommentar, hinter der Beschriftung des Anzeigen-Buttons (oder, ohne Button, einer Formel zum Ziel: „Hier anmelden“, „Jetzt kaufen“, „Kontakt aufnehmen“, „Mehr erfahren“) in der Sprache der Marke, sodass der Link direkt unter dem Beitrag steht, wo Leser als Nächstes hinsehen; die Vorschau zeigt ihn als [[pub.firstComment]]. Der Kommentar braucht die beim Verbinden erteilte Interaktionsberechtigung; ein Beitrag, dessen Konto sie nicht hat, geht ohne Kommentar hinaus, und die Beitragsdetails sagen das. An den eigenen Planer von Facebook übergebene Beiträge erhalten keinen Kommentar, weil nichts kommentiert werden kann, bevor es live ist."),
             ],
         },
         "calendar": {

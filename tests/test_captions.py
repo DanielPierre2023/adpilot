@@ -90,7 +90,8 @@ def test_placement_keeps_the_reels_safe_zone_and_moves_off_the_headline():
     avoid = C.avoid_boxes(W, H, headline=True, watermark=True)
     x, y, moved = C.place(W, H, 700, 140, aspect="9:16", position="bottom", avoid=avoid)
     assert not moved and y + 140 <= H * (1 - b) and x + 700 <= W * (1 - r) and y >= H * t
-    # a centred box lands on the headline band and moves to the next clear spot
+    # a centred box lands on a headline band drawn mid-frame and moves to the next clear spot
+    avoid = C.avoid_boxes(W, H, headline=True, watermark=True, bands=[0.46])
     x2, y2, moved2 = C.place(W, H, 700, 140, aspect="9:16", position="center", avoid=avoid)
     assert moved2 and y2 != int((H * t + H * (1 - b)) / 2 + (H * (1 - b) - H * t) * 0.12 - 70)
     assert H * t <= y2 and y2 + 140 <= H * (1 - b)

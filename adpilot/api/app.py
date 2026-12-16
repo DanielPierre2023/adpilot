@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import __version__
 from .. import auth
 from .. import brand_memory as _brand_memory
+from .. import gallery, request_ctx
 from ..shield import provenance as _provenance
 from ..config import get_settings, load_brands
 from ..generate import generate_adset
@@ -1029,6 +1030,9 @@ def _apply_upsert(base: BrandProfile, req: BrandUpsert) -> BrandProfile:
         val = getattr(req, f)
         if val is not None:
             data[f] = val
+    _ref = gallery.ref_id(req.logo_url)
+    if _ref and not gallery.can_access(_ref, request_ctx.get_account()):
+        raise HTTPException(400, "that logo is not in this workspace's gallery: upload it again")
     if req.url:
         data["url"] = req.url
     if req.colors is not None:
@@ -1118,8 +1122,42 @@ def create_brand(req: BrandUpsert, request: Request = None):  # type: ignore[ass
             base.site_intel = existing.site_intel
         base.homepage_is_action_page = base.homepage_is_action_page or existing.homepage_is_action_page
     brand = _apply_upsert(base, req)
+    if not gallery.ref_id(brand.logo_url):
+        _import_site_logo(brand)                 # one fetch now, never again per creative
     get_store().save_brand(brand)
     return brand
+
+
+def _import_site_logo(brand: BrandProfile) -> bool:
+    """Turn the logo the extractor found on the website into a kit asset
+    (``/gallery/<id>``), so every creative, video end card and the editor use the same
+    file without fetching the site again. False when the site's logo is unusable (the
+    kit then says so and asks for an upload)."""
+    url = getattr(brand, "logo_url", None)
+    if not url or not str(url).startswith(("http://", "https://")):
+        return False
+    aid = _rp_logo_asset(url, request_ctx.get_account() or "default")
+    if not aid:
+        return False
+    brand.logo_url = f"/gallery/{aid}"
+    return True
+
+
+@app.post("/brands/{slug}/logo/import", response_model=BrandProfile)
+def import_brand_logo(slug: str):
+    """Make the website logo a kit asset for a brand added before uploads were
+    resolved on creatives. 422 when the site's logo cannot be fetched or read (upload
+    a PNG in the kit instead)."""
+    current = load_brands().get(slug)
+    if not current:
+        raise HTTPException(404, f"unknown brand '{slug}'")
+    if gallery.ref_id(current.logo_url):
+        return current
+    if not _import_site_logo(current):
+        raise HTTPException(422, "the website's logo could not be read: upload a PNG with a transparent background")
+    current.slug = slugify(slug)
+    get_store().save_brand(current)
+    return current
 
 
 @app.put("/brands/{slug}", response_model=BrandProfile)
@@ -1132,6 +1170,8 @@ def update_brand(slug: str, req: BrandUpsert):
         current.name = req.name
     brand = _apply_upsert(current, req)
     brand.slug = slugify(slug)
+    if req.logo_url and not gallery.ref_id(brand.logo_url):
+        _import_site_logo(brand)                 # a pasted logo link becomes a kit asset
     get_store().save_brand(brand)
     return brand
 

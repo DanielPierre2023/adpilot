@@ -178,10 +178,17 @@ def fetch(url: str) -> tuple[bytes, str]:
 
 
 def logo_asset(url: Optional[str], account_id: str) -> Optional[str]:
-    """Gallery asset id of the brand logo for this account (cached), or None."""
+    """Gallery asset id of the brand logo for this account (cached), or None.
+
+    A kit upload is already an asset (``/gallery/<id>``): it is used as it is when the
+    account may see it, with no fetch. A website logo (http URL) is fetched once."""
+    from .. import gallery
+
+    ref = gallery.ref_id(url)
+    if ref:
+        return ref if gallery.can_access(ref, account_id) else None
     if not url or not isinstance(url, str) or not url.startswith(("http://", "https://")):
         return None
-    from .. import gallery
     from ..store import get_store
 
     key = hashlib.sha256(url.encode()).hexdigest()[:40]

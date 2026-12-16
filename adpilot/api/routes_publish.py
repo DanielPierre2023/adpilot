@@ -95,6 +95,8 @@ class PublishIn(BaseModel):
     # "short" (YouTube Shorts) is stored as "reel", "video" as "post"
     format: Literal["post", "carousel", "reel", "story", "short", "video"] = "post"
     options: dict = Field(default_factory=dict)                 # flat network settings (TikTok privacy ...)
+    cta: Optional[str] = Field(None, max_length=80)             # the ad's button label (first comment)
+    objective: Optional[str] = Field(None, max_length=40)       # the campaign objective (first comment)
     platform: Optional[str] = Field(None, max_length=32)        # legacy: primary connection
     destinations: list[str] = Field(default_factory=list, max_length=50)
     scheduled_for: Optional[str] = Field(None, max_length=64)
@@ -108,6 +110,8 @@ class VariantIn(BaseModel):
     platform: str = Field("", max_length=32)                    # the variant's network ("" = any)
     caption: str = Field("", max_length=70000)
     link: Optional[str] = Field(None, max_length=2048)
+    cta: Optional[str] = Field(None, max_length=80)
+    objective: Optional[str] = Field(None, max_length=40)
     media: list[MediaIn] = Field(default_factory=list, max_length=35)
     format: Literal["post", "carousel", "reel", "story", "short", "video"] = "post"
 
@@ -258,6 +262,15 @@ def _resolve_destinations(req: PublishIn, aid: str) -> list[dict]:
 _FORMAT_ALIASES = {"short": "reel", "video": "post"}
 
 
+def _with_comment(options: dict, first_comment: Optional[str]) -> dict:
+    """The post's options with its first comment (reaches the connector as
+    ``PostPayload.extra["first_comment"]``)."""
+    out = dict(options or {})
+    if first_comment:
+        out["first_comment"] = first_comment
+    return out
+
+
 def _options(req: PublishIn) -> dict:
     from ..publish.publishers import clean_options
 
@@ -265,6 +278,24 @@ def _options(req: PublishIn) -> dict:
         return clean_options(req.options)
     except ValueError as e:
         raise _bad(400, str(e), "bad_options")
+
+
+_COMMENT_NETWORKS = ("meta", "facebook", "instagram")
+
+
+def _first_comment(link: Optional[str], brand, net: str, media: list, *, cta: Optional[str],
+                   objective: Optional[str]) -> Optional[str]:
+    """The first comment for a media post on a network that takes one: the ad's call
+    to action and the website link (``publish/first_comment.py``)."""
+    from ..publish import first_comment as _fc
+    from ..publish import link_line as _ll
+
+    if (net or "").lower() not in _COMMENT_NETWORKS or not media:
+        return None
+    lnk = _ll.link_for(link, brand)
+    if not lnk:
+        return None
+    return _fc.text(lnk, _ll.language_of(brand), cta=cta, objective=objective)
 
 
 def _caption_for(req: PublishIn, c: dict) -> str:
@@ -317,6 +348,7 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
                            "message": "reconnect this account (its permission expired or was removed)"})
         plan.append({"connection": _conn.public(c), "network": net,
                      "format": _specs.resolve_format(net, req.format, media), "caption": cap,
+                     "first_comment": _first_comment(link, bprof, net, media, cta=req.cta, objective=req.objective),
                      "issues": issues,
                      "native_schedule": bool(sf) and net == "meta" and _sched.native_enabled()})
     return plan, media, sf, link
@@ -459,7 +491,7 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
                     target=c.get("target"), target_name=c.get("name") or c.get("username"),
                     timezone_name=req.timezone, group_id=group, account_id=aid,
                     idempotency_key=req.idempotency_key, created_by=(user or {}).get("id"),
-                    options=_options(req), pub_hold=hold, held=approval)
+                    options=_with_comment(_options(req), d.get("first_comment")), pub_hold=hold, held=approval)
             except _sched.ScheduleError as e:
                 if hold:
                     grant.left += 1
@@ -622,6 +654,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
                                 "reason": issues[0].get("code") or "invalid_post", "message": issues[0]["message"]})
                 continue
             pairs.append({"i": i, "cid": c["id"], "conn": c, "net": net, "caption": caption, "link": link,
+                          "first_comment": _first_comment(link, bprof, net, media, cta=v.cta, objective=v.objective),
                           "media": [m.to_dict() for m in media], "fmt": _specs.resolve_format(net, fmt, media)})
     if not pairs:
         raise HTTPException(422, {"detail": "none of the variants can be posted to the connected accounts"
@@ -689,6 +722,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
                     media=pr["media"], fmt=pr["fmt"], connection_id=c["id"], target=c.get("target"),
                     target_name=c.get("name") or c.get("username"), timezone_name=tz, group_id=group,
                     account_id=aid, created_by=(user or {}).get("id"), pub_hold=hold, held=approval,
+                    options=_with_comment({}, pr.get("first_comment")),
                     idempotency_key=f"{req.idempotency_key}-{pr['i']}" if req.idempotency_key else None)
             except _sched.ScheduleError as e:
                 if hold:

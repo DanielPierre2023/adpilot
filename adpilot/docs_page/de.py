@@ -213,7 +213,8 @@ C = {
                  "Durchgang wird jeder Untertitel gegen die sichere Zone der Plattform, eine Mindestgröße, einen "
                  "Mindestkontrast sowie Logo, Überschrift, Wasserzeichen und Abschlusskarte geprüft; ein Untertitel, "
                  "der durchfallen würde, wird an die nächste freie Stelle verschoben oder vergrößert, nie entfernt, "
-                 "und das Render-Ergebnis meldet, wie viele verschoben wurden."),
+                 "und das Render-Ergebnis meldet, wie viele verschoben wurden. "
+                 "Der Bildschirmtitel wird je Szene aus einem Beispielbild des Materials platziert: über einem erkannten Gesicht, wenn Platz ist, sonst darunter; Titelband und Gesicht werden dem Untertitel-Planer als zu meidende Bereiche übergeben. Die Schlusszeile der Abschlusskarte wird um Button-Beschriftung und Link bereinigt, die die Karte selbst zeichnet, sodass nichts doppelt erscheint."),
                 ("[[vx.animate]] an einer Anzeige macht aus ihrem gespeicherten Bild einen Image-to-Video-Clip von "
                  "{animate_card_s} Sekunden ohne Endkarte und ohne Ton (POST /videos/animate akzeptiert {animate_min} "
                  "bis {animate_max} Sekunden und eine Qualität; über die Anzeige wird Standard angefordert, sofern "
@@ -282,6 +283,7 @@ C = {
                  "muss dafür eine Entwickler-App anlegen. Der Plattformbetreiber registriert eine App pro Netzwerk und "
                  "hinterlegt deren Zugangsdaten im Backend. Zugriffstoken werden verschlüsselt gespeichert (AES-256-GCM). Nur der "
                  "Inhaber des Arbeitsbereichs kann Netzwerke verbinden."),
+                ("Ein Foto- oder Videobeitrag zeigt keine Link-Karte, daher reist der Website-Link zweimal: im Text hinter einem kurzen Aufruf in der Sprache der Marke (publish/link_line.py) und als ERSTER KOMMENTAR des Beitrags hinter der Beschriftung des Anzeigen-Buttons oder einer Formel zum Ziel (publish/first_comment.py: Abonnements → anmelden, Verkäufe → jetzt kaufen, Leads → Kontakt aufnehmen, sonst mehr erfahren), gesendet per POST ../comments auf den Beitrag, sobald er live ist. POST /publish und /publish/all nehmen dafür cta und objective der Anzeige entgegen; die Vorschau liefert das geplante first_comment je Ziel. Der Kommentar braucht pages_manage_engagement / instagram_manage_comments (beim Verbinden angefragt, zum Veröffentlichen nicht erforderlich): ohne sie geht der Beitrag hinaus, und sein Ergebnis hält first_comment.ok=false fest. Ein an den nativen Planer von Facebook übergebener Beitrag erhält keinen Kommentar."),
             ],
             "gate_pending": "noch nicht freigegeben",
             "gate_ok": "freigegeben",

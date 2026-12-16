@@ -117,6 +117,7 @@ C = {
                 "Apăsați [[kit.save]].",
             ],
             "notes": [
+                ("Logoul din kit apare pe fiecare imagine și pe cadrul final al videoclipului. Un logo găsit pe site este adăugat în kit când adăugați brandul; pentru un brand adăugat mai devreme, apăsați [[kit.useSiteLogo]] sub logo sau încărcați un PNG cu fundal transparent."),
                 ("Redactorul evită cuvintele din [[kit.banned]], iar editorul vă avertizează când un text folosește "
                  "unul dintre ele."),
             ],
@@ -280,6 +281,7 @@ C = {
                  "acoperă niciodată logoul, titlul sau filigranul și nu trece niciodată peste cadrul final. O subtitrare "
                  "care nu ar trece este mutată în următorul loc liber sau mărită, niciodată eliminată; previzualizarea "
                  "arată câte au fost mutate."),
+                ("Titlul de pe ecran nu acoperă fețele: AdPilot se uită la filmarea fiecărei scene și pune titlul deasupra persoanei când este loc, altfel dedesubt, iar subtitrările ocolesc fața și titlul. Cadrul final arată replica de încheiere, butonul și domeniul o singură dată fiecare; o replică de încheiere care repetă textul butonului sau linkul este scurtată."),
                 ("Subtitrările, textul de pe ecran și cadrul final folosesc fontul propriu al brandului din "
                  "[[nav.brandkit]], același ca la imagini, astfel încât un clip arată ca imaginile statice ale brandului. "
                  "Acolo unde acel font nu are litere pentru limbă (arabă, ebraică, hindi, thailandeză, chineză, japoneză, "
@@ -458,6 +460,7 @@ C = {
                 ("Fiecare destinație este o postare și folosește o publicare. Postările Facebook planificate între "
                  "{fb_min} minute și {fb_max_days} de zile înainte sunt de regulă predate programatorului propriu al "
                  "Facebook ([[pub.status.scheduled_remote]]); pe celelalte le trimite programatorul AdPilot."),
+                ("O postare cu imagine sau videoclip primește și linkul site-ului ca prim comentariu, în spatele textului de pe butonul reclamei (sau, fără buton, al unei formule pentru obiectiv: „Înscrie-te aici”, „Cumpără acum”, „Scrie-ne”, „Află mai multe”) în limba brandului, astfel încât linkul stă chiar sub postare, unde se uită cititorul mai departe; previzualizarea îl arată ca [[pub.firstComment]]. Comentariul are nevoie de permisiunea de interacțiune acordată la conectare; o postare al cărei cont nu o are pleacă fără comentariu, iar detaliile postării spun acest lucru. Postările predate programatorului propriu al Facebook nu primesc comentariu, pentru că nimic nu poate fi comentat înainte de a fi live."),
             ],
         },
         "calendar": {

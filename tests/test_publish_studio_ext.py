@@ -81,7 +81,8 @@ process.stdout.write(JSON.stringify({{
     assert res["bad"] is None
     assert res["paths"] == ["/gallery/abc", "/video/file/v1", None, None, None, None, "https://cdn.test/a.jpg"]
     assert res["variant"] == {"caption": "H\n\nP\n\n#a #b", "link": "https://x.test",
-                              "media": [{"type": "image", "url": "/gallery/g1"}]}
+                              "media": [{"type": "image", "url": "/gallery/g1"}],
+                              "cta": None, "objective": None}
     assert res["tags"] == 2
 
 
@@ -566,8 +567,9 @@ def test_publish_all_is_one_click_with_undo_and_connects_first_when_needed(tmp_p
     b = res["body"]
     assert b["brand"] == "acme" and re.fullmatch(r"ui-[0-9a-f]{16}", b["idempotency_key"]) and b["timezone"]
     assert b["variants"] == [
-        {"platform": "meta", "caption": "H1\n\nP1\n\n#a", "link": None, "media": [{"type": "image", "url": "/gallery/i1"}]},
-        {"platform": "linkedin", "caption": "H2\n\nP2", "link": "https://acme.test", "media": []}]
+        {"platform": "meta", "caption": "H1\n\nP1\n\n#a", "link": None, "media": [{"type": "image", "url": "/gallery/i1"}],
+         "cta": None, "objective": None},
+        {"platform": "linkedin", "caption": "H2\n\nP2", "link": "https://acme.test", "media": [], "cta": None, "objective": None}]
     # the summary toast: count, networks from the registry, quota and skipped notes, Undo + calendar
     assert res["toastCount"] == 1 and res["toastRole"] == "status"
     t = res["toastText"]

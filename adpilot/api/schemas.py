@@ -1,6 +1,7 @@
 """Request bodies for the HTTP API (responses reuse the core models)."""
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -28,6 +29,9 @@ def _abs_url(v):
     from ..brand.urls import web_url_field
 
     return web_url_field(v, normalize=True)
+
+
+_GALLERY_REF = re.compile(r"^/gallery/[A-Za-z0-9_-]{8,128}(?:\.(?:png|jpe?g|webp))?$")
 
 
 class ExtractRequest(BaseModel):
@@ -218,7 +222,16 @@ class BrandUpsert(BaseModel):
     def _site_url_ok(cls, v):
         return _web_url(v)
 
-    @field_validator("logo_url", "hero_image_url", "default_landing_url")
+    @field_validator("logo_url")
+    @classmethod
+    def _logo_url_ok(cls, v):
+        # the brand kit's own upload is saved as a gallery reference ("/gallery/<id>");
+        # the render pipeline resolves it to the asset without any fetch
+        if isinstance(v, str) and _GALLERY_REF.match(v.strip()):
+            return v.strip()
+        return _abs_url(v)
+
+    @field_validator("hero_image_url", "default_landing_url")
     @classmethod
     def _asset_url_ok(cls, v):
         return _abs_url(v)

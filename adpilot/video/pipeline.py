@@ -584,11 +584,11 @@ def _brand_kit(doc: dict, acct: dict, aid: str):
     if logo_id and _owned(logo_id, aid):
         kit.logo_png = gallery.load_image(logo_id)
     if not kit.logo_png and b is not None and getattr(b, "logo_url", None):
-        kit.logo_png = _brand_logo_png(b.logo_url)
+        kit.logo_png = _brand_logo_png(b.logo_url, aid)
     return kit
 
 
-def _brand_logo_png(url: str) -> Optional[bytes]:
+def _brand_logo_png(url: str, account_id: Optional[str] = None) -> Optional[bytes]:
     """The brand's own logo (its ``logo_url``) as PNG bytes, fetched through netguard
     by the image composer's loader (SSRF-guarded, cached, size-bounded); None on any
     failure, so the spot falls back to the brand-name wordmark."""
@@ -597,7 +597,7 @@ def _brand_logo_png(url: str) -> Optional[bytes]:
     try:
         from ..generate.compose import _load_logo
 
-        im = _load_logo(url, 600)
+        im = _load_logo(url, 600, account_id)
         if im is None:
             return None
         buf = io.BytesIO()

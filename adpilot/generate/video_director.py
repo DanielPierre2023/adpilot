@@ -142,7 +142,7 @@ BRIEF: {brief}
 
 Return ONLY JSON:
 {{"beats":[{{"t_start":0,"t_end":2,"scene":"what we see","shot":"framing + camera move","on_screen_text":"native, glanceable","voiceover":"native line or empty","branding":"logo / lower-third / end-card"}}]}}
-The LAST beat is the CTA end-card ({brief.get('end_card')}). All on_screen_text and voiceover in '{brief.get('language','en')}'."""
+The LAST beat is the CTA end-card ({brief.get('end_card')}): its on_screen_text is the closing line ONLY (a promise or the tagline). Never write the button label or the link into it: the button and the domain are drawn on the card separately. All on_screen_text and voiceover in '{brief.get('language','en')}'."""
 
 
 def master_prompt_prompt(brief: dict, storyboard: dict, brand) -> str:

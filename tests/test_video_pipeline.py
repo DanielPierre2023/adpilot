@@ -933,11 +933,11 @@ def test_brand_logo_url_is_used_on_the_spot_through_netguard(monkeypatch, tmp_pa
     monkeypatch.setattr(cfg, "load_brands", lambda **kw: {"demo": brand})
     asked = []
     monkeypatch.setattr(compose, "_load_logo",
-                        lambda url, px: asked.append(url) or Image.new("RGBA", (40, 20), (255, 0, 0, 255)))
+                        lambda url, px, aid=None: asked.append(url) or Image.new("RGBA", (40, 20), (255, 0, 0, 255)))
     kit = pl._brand_kit({"brand": "demo"}, {}, "house")
     assert asked == ["https://cdn.example/logo.png"]
     assert kit.logo_image() is not None and kit.logo_image().size == (40, 20)
-    monkeypatch.setattr(compose, "_load_logo", lambda url, px: None)
+    monkeypatch.setattr(compose, "_load_logo", lambda url, px, aid=None: None)
     assert pl._brand_kit({"brand": "demo"}, {}, "house").logo_png is None
 
 

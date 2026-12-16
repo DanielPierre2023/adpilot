@@ -209,7 +209,8 @@ C = {
                  "Înainte de pasul final, fiecare subtitrare este verificată față de zona sigură a platformei, o "
                  "mărime minimă, un contrast minim și logo, titlu, filigran și cadru final; o subtitrare care nu "
                  "trece este mutată în următorul loc liber sau mărită, niciodată eliminată, iar rezultatul randării "
-                 "arată câte au fost mutate."),
+                 "arată câte au fost mutate. "
+                 "Titlul de pe ecran este plasat per scenă dintr-un cadru de probă al filmării: deasupra unei fețe detectate când există loc, altfel sub ea; banda titlului și fața sunt transmise planificatorului de subtitrări ca zone de evitat. Replica de încheiere a cadrului final este curățată de textul butonului și de link, pe care cardul le desenează singur, astfel încât niciunul nu apare de două ori."),
                 ("[[vx.animate]] pe cardul unei reclame transformă imaginea ei salvată într-un singur clip video de "
                  "{animate_card_s} secunde generat din imagine, fără cadru final și fără sunet (POST /videos/animate "
                  "acceptă între {animate_min} și {animate_max} secunde și o calitate; cardul cere calitatea standard "
@@ -278,6 +279,7 @@ C = {
                  "niciodată o aplicație de dezvoltator. Operatorul platformei înregistrează câte o aplicație pentru "
                  "fiecare rețea și îi setează datele de acces în backend. Tokenurile de acces sunt stocate criptat "
                  "(AES-256-GCM). Doar proprietarul spațiului de lucru poate conecta rețele."),
+                ("O postare cu fotografie sau videoclip nu afișează un card de link, așa că linkul site-ului circulă de două ori: în text, în spatele unui scurt îndemn în limba brandului (publish/link_line.py), și ca PRIM COMENTARIU al postării, în spatele textului de pe butonul reclamei sau al unei formule pentru obiectiv (publish/first_comment.py: abonamente → înscrie-te, vânzări → cumpără acum, leaduri → scrie-ne, altfel află mai multe), publicat prin POST ../comments pe postare imediat ce postarea este live. POST /publish și /publish/all primesc cta și objective ale reclamei pentru asta; previzualizarea întoarce first_comment planificat pentru fiecare destinație. Comentariul are nevoie de pages_manage_engagement / instagram_manage_comments (cerute la conectare, nu obligatorii pentru publicare): fără ele postarea pleacă, iar rezultatul ei înregistrează first_comment.ok=false. O postare predată programatorului nativ al Facebook nu primește comentariu."),
             ],
             "gate_pending": "încă neaprobată",
             "gate_ok": "aprobată",

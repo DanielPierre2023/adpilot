@@ -114,6 +114,7 @@ C = {
                 "Press [[kit.save]].",
             ],
             "notes": [
+                ("The logo in the kit goes on every picture and on the video end card. A logo found on your website is added to the kit when you add the brand; for a brand added earlier, press [[kit.useSiteLogo]] under the logo, or upload a PNG with a transparent background."),
                 ("The writer avoids the words in [[kit.banned]], and the editor warns you when a text uses one."),
             ],
         },
@@ -263,6 +264,7 @@ C = {
                  "the app's buttons and description sit on a reel), keeps a readable size and contrast, never covers "
                  "the logo, headline or watermark and never runs over the end card. A caption that would fail is "
                  "moved to the next clear spot or enlarged, never dropped; the preview says how many were moved."),
+                ("The on-screen title keeps off faces: AdPilot looks at each scene's footage and places the title above the person when there is room, otherwise below, and the captions keep clear of the face and the title. The end card shows the closing line, the button and the domain once each; a closing line that repeats the button label or the link is trimmed."),
                 ("Captions, the on-screen text and the end card are set in the brand's own font from [[nav.brandkit]], "
                  "the same one the pictures use, so a clip looks like the brand's stills. Where that font has no "
                  "letters for the language (Arabic, Hebrew, Hindi, Thai, Chinese, Japanese, Korean), a matching "
@@ -435,6 +437,7 @@ C = {
                 ("Each destination is one post and uses one publish. Facebook posts planned {fb_min} minutes to "
                  "{fb_max_days} days ahead are normally handed to Facebook's own scheduler ([[pub.status.scheduled_remote]]); "
                  "AdPilot's scheduler sends the others."),
+                ("A post with a picture or video also gets the website link as its first comment, behind the ad's button label (or, without one, a phrase for the objective: “Sign up here”, “Buy now”, “Get in touch”, “Find out more”) in the brand's language, so the link sits right under the post, where readers look next; the preview shows it as [[pub.firstComment]]. The comment needs the engagement permission granted when you connect; a post whose account lacks it goes out without the comment, and the post's details say so. Posts handed to Facebook's own scheduler get no comment, because nothing can be commented on before it is live."),
             ],
         },
         "calendar": {

@@ -751,6 +751,15 @@
   .card .pt{font-size:13px;color:var(--muted);line-height:1.45;margin-bottom:8px;white-space:pre-wrap}
   .card .tags{font-size:12px;color:var(--accent2);font-weight:600;margin:0 0 8px;line-height:1.5;word-break:break-word}
   .card .linkline{font-size:12px;color:var(--muted);margin:0 0 8px;word-break:break-all}
+  .card .body.top{flex:0 0 auto;padding-bottom:10px}
+  .card .body.top .pt{margin-bottom:0}
+  .card .adlink{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--inner);padding:10px 14px}
+  .card .adlink .dom{font-family:var(--fm);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:3px;word-break:break-all}
+  .card .adlink .row{display:flex;align-items:center;gap:10px}
+  .card .adlink .txt{flex:1;min-width:0}
+  .card .adlink .hl{margin:0}
+  .card .adlink .ds{font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:2px}
+  .card .adlink .ctab{flex:none;border:1px solid var(--line2);border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:700;background:var(--panel);color:var(--ink);white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
   .card .meta{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 12px}
   .card .grow{flex:1}
   .acts{display:flex;flex-wrap:wrap;gap:6px}
@@ -1624,7 +1633,7 @@ en:{
 'card.variant':'Variant {v}','card.edit':'Edit','card.download':'Download','card.publish':'Publish','card.regen':'New version',
 'card.regenTip':'Replace this ad with a new one (costs one AI picture)','card.regenConfirm':'Make a new version of this ad? It replaces the current one and costs the credits of one AI picture.',
 'card.editAria':'Open this ad in the editor','card.alt':'Ad creative: {headline}','card.noImage':'No picture','card.edited':'Edited',
-'card.downloaded':'Picture downloaded. Download all also includes the ad copy.',
+'card.downloaded':'Picture downloaded. Download all also includes the ad copy.','card.adlink.h':'How the link shows under the ad: your domain, the headline, the description and the button. Posts also get the link as a first comment.',
 'angle.benefit':'Benefit','angle.proof':'Proof','angle.offer':'Offer','angle.curiosity':'Curiosity','angle.how':'How-to','angle.direct':'Direct','angle.fomo':'Urgency','angle.seasonal':'Seasonal',
 'pill.aiPhoto':'AI picture','pill.graphic':'Branded graphic','pill.fellBack':'Picture fell back','pill.review.one':'{n} to review','pill.review.other':'{n} to review',
 'pill.voice':'Voice check','pill.aiCopy':'AI copy','pill.templateCopy':'Template copy',
@@ -1647,7 +1656,7 @@ en:{
 'kit.look':'Look','kit.role.primary':'Primary','kit.role.accent':'Accent','kit.role.bg':'Background','kit.role.fg':'Text',
 'kit.fontHead':'Headline font','kit.fontBody':'Body font','kit.logo':'Logo','kit.logoAlt':'{brand} logo','kit.noLogo':'No logo',
 'kit.uploadLogo':'Upload logo','kit.removeLogo':'Remove logo','kit.logoSaved':'Logo saved',
-'kit.logoExternal':'This logo comes from your website. Upload it here so the editor can place it on your ads.',
+'kit.logoExternal':'This logo comes from your website. Add it to the kit and it goes on every picture and video, or upload a PNG.','kit.useSiteLogo':'Add this logo to the kit','kit.logoImported':'Logo added: it now goes on every picture and on the video end card.','kit.logoImportFail':'The logo on your website could not be read. Upload a PNG with a transparent background instead.',
 'kit.defaults':'Campaign defaults','kit.defaultCta':'Default button text','kit.landing':'Default landing page','kit.landingPh':'https://your-company.com/offer',
 'kit.languages':'Languages (codes)','kit.languagesPh':'e.g. en, ro','kit.currency':'Currency',
 'kit.delete':'Delete brand','kit.deleteConfirm':'Delete {brand}? Its brand kit and site map are removed. Campaigns you already made stay in your history.',
@@ -1903,7 +1912,7 @@ ro:{
 'card.variant':'Varianta {v}','card.edit':'Editează','card.download':'Descarcă','card.publish':'Publică','card.regen':'Versiune nouă',
 'card.regenTip':'Înlocuiește reclama cu una nouă (costă o imagine AI)','card.regenConfirm':'Faci o versiune nouă a acestei reclame? O înlocuiește pe cea actuală și costă creditele unei imagini AI.',
 'card.editAria':'Deschide reclama în editor','card.alt':'Reclamă: {headline}','card.noImage':'Fără imagine','card.edited':'Editată',
-'card.downloaded':'Imaginea a fost descărcată. „Descarcă tot” include și textele reclamelor.',
+'card.downloaded':'Imaginea a fost descărcată. „Descarcă tot” include și textele reclamelor.','card.adlink.h':'Așa apare linkul sub reclamă: domeniul tău, titlul, descrierea și butonul. Postările primesc linkul și ca prim comentariu.',
 'angle.benefit':'Beneficiu','angle.proof':'Dovadă','angle.offer':'Ofertă','angle.curiosity':'Curiozitate','angle.how':'Cum se face','angle.direct':'Direct','angle.fomo':'Urgență','angle.seasonal':'Sezonier',
 'pill.aiPhoto':'Imagine AI','pill.graphic':'Grafică de brand','pill.fellBack':'Imagine de rezervă','pill.review.one':'{n} de verificat','pill.review.few':'{n} de verificat','pill.review.other':'{n} de verificat',
 'pill.voice':'Ton verificat','pill.aiCopy':'Text AI','pill.templateCopy':'Text din șablon',
@@ -1926,7 +1935,7 @@ ro:{
 'kit.look':'Aspect','kit.role.primary':'Principală','kit.role.accent':'Accent','kit.role.bg':'Fundal','kit.role.fg':'Text',
 'kit.fontHead':'Font pentru titluri','kit.fontBody':'Font pentru text','kit.logo':'Logo','kit.logoAlt':'Logoul {brand}','kit.noLogo':'Fără logo',
 'kit.uploadLogo':'Încarcă logoul','kit.removeLogo':'Elimină logoul','kit.logoSaved':'Logoul a fost salvat',
-'kit.logoExternal':'Logoul acesta vine de pe site. Încarcă-l aici ca editorul să-l poată pune pe reclame.',
+'kit.logoExternal':'Logoul acesta vine de pe site. Adaugă-l în kit și apare pe fiecare imagine și videoclip, sau încarcă un PNG.','kit.useSiteLogo':'Adaugă logoul în kit','kit.logoImported':'Logo adăugat: apare de acum pe fiecare imagine și pe cardul final al videoclipurilor.','kit.logoImportFail':'Logoul de pe site nu a putut fi citit. Încarcă în schimb un PNG cu fundal transparent.',
 'kit.defaults':'Setări implicite pentru campanii','kit.defaultCta':'Textul implicit al butonului','kit.landing':'Pagina de destinație implicită','kit.landingPh':'https://firma-ta.ro/oferta',
 'kit.languages':'Limbi (coduri)','kit.languagesPh':'ex. ro, en','kit.currency':'Monedă',
 'kit.delete':'Șterge brandul','kit.deleteConfirm':'Ștergi {brand}? Kitul de brand și harta site-ului se elimină. Campaniile deja făcute rămân în istoric.',
@@ -2178,7 +2187,7 @@ el:{
 'card.variant':'Παραλλαγή {v}','card.edit':'Επεξεργασία','card.download':'Λήψη','card.publish':'Δημοσίευση','card.regen':'Νέα εκδοχή',
 'card.regenTip':'Αντικαταστήστε τη διαφήμιση με νέα (κοστίζει μία εικόνα AI)','card.regenConfirm':'Να φτιαχτεί νέα εκδοχή αυτής της διαφήμισης; Αντικαθιστά την τρέχουσα και κοστίζει τις μονάδες μίας εικόνας AI.',
 'card.editAria':'Άνοιγμα της διαφήμισης στον επεξεργαστή','card.alt':'Διαφήμιση: {headline}','card.noImage':'Χωρίς εικόνα','card.edited':'Επεξεργασμένη',
-'card.downloaded':'Η εικόνα κατέβηκε. Η «Λήψη όλων» περιλαμβάνει και τα κείμενα.',
+'card.downloaded':'Η εικόνα κατέβηκε. Η «Λήψη όλων» περιλαμβάνει και τα κείμενα.','card.adlink.h':'Έτσι εμφανίζεται ο σύνδεσμος κάτω από τη διαφήμιση: η διεύθυνση του ιστότοπού σας, ο τίτλος, η περιγραφή και το κουμπί. Οι αναρτήσεις παίρνουν τον σύνδεσμο και ως πρώτο σχόλιο.',
 'angle.benefit':'Όφελος','angle.proof':'Απόδειξη','angle.offer':'Προσφορά','angle.curiosity':'Περιέργεια','angle.how':'Οδηγός','angle.direct':'Άμεσο','angle.fomo':'Επείγον','angle.seasonal':'Εποχικό',
 'pill.aiPhoto':'Εικόνα AI','pill.graphic':'Γραφικό μάρκας','pill.fellBack':'Εφεδρική εικόνα','pill.review.one':'{n} για έλεγχο','pill.review.other':'{n} για έλεγχο',
 'pill.voice':'Έλεγχος ύφους','pill.aiCopy':'Κείμενο AI','pill.templateCopy':'Κείμενο προτύπου',
@@ -2201,7 +2210,7 @@ el:{
 'kit.look':'Εμφάνιση','kit.role.primary':'Κύριο','kit.role.accent':'Τόνος','kit.role.bg':'Φόντο','kit.role.fg':'Κείμενο',
 'kit.fontHead':'Γραμματοσειρά τίτλων','kit.fontBody':'Γραμματοσειρά κειμένου','kit.logo':'Λογότυπο','kit.logoAlt':'Λογότυπο {brand}','kit.noLogo':'Χωρίς λογότυπο',
 'kit.uploadLogo':'Ανέβασμα λογότυπου','kit.removeLogo':'Αφαίρεση λογότυπου','kit.logoSaved':'Το λογότυπο αποθηκεύτηκε',
-'kit.logoExternal':'Αυτό το λογότυπο προέρχεται από τον ιστότοπό σας. Ανεβάστε το εδώ για να μπορεί ο επεξεργαστής να το τοποθετεί στις διαφημίσεις.',
+'kit.logoExternal':'Αυτό το λογότυπο προέρχεται από τον ιστότοπό σας. Προσθέστε το στο κιτ και μπαίνει σε κάθε εικόνα και βίντεο, ή ανεβάστε ένα PNG.','kit.useSiteLogo':'Προσθήκη του λογότυπου στο κιτ','kit.logoImported':'Το λογότυπο προστέθηκε: μπαίνει πλέον σε κάθε εικόνα και στην τελική κάρτα των βίντεο.','kit.logoImportFail':'Το λογότυπο του ιστότοπού σας δεν μπόρεσε να διαβαστεί. Ανεβάστε αντ’ αυτού ένα PNG με διαφανές φόντο.',
 'kit.defaults':'Προεπιλογές καμπάνιας','kit.defaultCta':'Προεπιλεγμένο κείμενο κουμπιού','kit.landing':'Προεπιλεγμένη σελίδα προορισμού','kit.landingPh':'https://h-etaireia-sou.gr/prosfora',
 'kit.languages':'Γλώσσες (κωδικοί)','kit.languagesPh':'π.χ. el, en','kit.currency':'Νόμισμα',
 'kit.delete':'Διαγραφή μάρκας','kit.deleteConfirm':'Διαγραφή της μάρκας {brand}; Αφαιρούνται η ταυτότητα και ο χάρτης του ιστότοπου. Οι καμπάνιες που έχετε ήδη φτιάξει μένουν στο ιστορικό.',
@@ -2453,7 +2462,7 @@ fr:{
 'card.variant':'Variante {v}','card.edit':'Modifier','card.download':'Télécharger','card.publish':'Publier','card.regen':'Nouvelle version',
 'card.regenTip':'Remplacer cette annonce par une nouvelle (coûte une image IA)','card.regenConfirm':'Créer une nouvelle version de cette annonce ? Elle remplace l’actuelle et coûte les crédits d’une image IA.',
 'card.editAria':'Ouvrir cette annonce dans l’éditeur','card.alt':'Annonce : {headline}','card.noImage':'Pas d’image','card.edited':'Modifiée',
-'card.downloaded':'Image téléchargée. « Tout télécharger » inclut aussi les textes.',
+'card.downloaded':'Image téléchargée. « Tout télécharger » inclut aussi les textes.','card.adlink.h':'Ainsi s’affiche le lien sous l’annonce : votre domaine, le titre, la description et le bouton. Les publications reçoivent aussi le lien en premier commentaire.',
 'angle.benefit':'Bénéfice','angle.proof':'Preuve','angle.offer':'Offre','angle.curiosity':'Curiosité','angle.how':'Mode d’emploi','angle.direct':'Direct','angle.fomo':'Urgence','angle.seasonal':'Saisonnier',
 'pill.aiPhoto':'Image IA','pill.graphic':'Visuel de marque','pill.fellBack':'Image de secours','pill.review.one':'{n} à revoir','pill.review.other':'{n} à revoir',
 'pill.voice':'Ton vérifié','pill.aiCopy':'Texte IA','pill.templateCopy':'Texte modèle',
@@ -2476,7 +2485,7 @@ fr:{
 'kit.look':'Apparence','kit.role.primary':'Principale','kit.role.accent':'Accent','kit.role.bg':'Fond','kit.role.fg':'Texte',
 'kit.fontHead':'Police des titres','kit.fontBody':'Police du texte','kit.logo':'Logo','kit.logoAlt':'Logo de {brand}','kit.noLogo':'Pas de logo',
 'kit.uploadLogo':'Importer un logo','kit.removeLogo':'Retirer le logo','kit.logoSaved':'Logo enregistré',
-'kit.logoExternal':'Ce logo provient de votre site. Importez-le ici pour que l’éditeur puisse le placer sur vos annonces.',
+'kit.logoExternal':'Ce logo provient de votre site. Ajoutez-le au kit et il figurera sur chaque image et vidéo, ou importez un PNG.','kit.useSiteLogo':'Ajouter ce logo au kit','kit.logoImported':'Logo ajouté : il figure désormais sur chaque image et sur la carte finale des vidéos.','kit.logoImportFail':'Le logo de votre site n’a pas pu être lu. Importez plutôt un PNG à fond transparent.',
 'kit.defaults':'Réglages de campagne par défaut','kit.defaultCta':'Texte du bouton par défaut','kit.landing':'Page de destination par défaut','kit.landingPh':'https://votre-entreprise.fr/offre',
 'kit.languages':'Langues (codes)','kit.languagesPh':'ex. fr, en','kit.currency':'Devise',
 'kit.delete':'Supprimer la marque','kit.deleteConfirm':'Supprimer {brand} ? Son kit de marque et la carte du site sont supprimés. Les campagnes déjà créées restent dans votre historique.',
@@ -2728,7 +2737,7 @@ de:{
 'card.variant':'Variante {v}','card.edit':'Bearbeiten','card.download':'Herunterladen','card.publish':'Veröffentlichen','card.regen':'Neue Version',
 'card.regenTip':'Diese Anzeige durch eine neue ersetzen (kostet ein KI-Bild)','card.regenConfirm':'Eine neue Version dieser Anzeige erstellen? Sie ersetzt die aktuelle und kostet die Credits eines KI-Bildes.',
 'card.editAria':'Diese Anzeige im Editor öffnen','card.alt':'Anzeige: {headline}','card.noImage':'Kein Bild','card.edited':'Bearbeitet',
-'card.downloaded':'Bild heruntergeladen. „Alle herunterladen“ enthält auch die Texte.',
+'card.downloaded':'Bild heruntergeladen. „Alle herunterladen“ enthält auch die Texte.','card.adlink.h':'So erscheint der Link unter der Anzeige: Ihre Domain, die Überschrift, die Beschreibung und der Button. Beiträge erhalten den Link zusätzlich als ersten Kommentar.',
 'angle.benefit':'Nutzen','angle.proof':'Beleg','angle.offer':'Angebot','angle.curiosity':'Neugier','angle.how':'Anleitung','angle.direct':'Direkt','angle.fomo':'Dringlichkeit','angle.seasonal':'Saisonal',
 'pill.aiPhoto':'KI-Bild','pill.graphic':'Markengrafik','pill.fellBack':'Ersatzbild','pill.review.one':'{n} zu prüfen','pill.review.other':'{n} zu prüfen',
 'pill.voice':'Tonalität geprüft','pill.aiCopy':'KI-Text','pill.templateCopy':'Vorlagentext',
@@ -2751,7 +2760,7 @@ de:{
 'kit.look':'Erscheinungsbild','kit.role.primary':'Primär','kit.role.accent':'Akzent','kit.role.bg':'Hintergrund','kit.role.fg':'Text',
 'kit.fontHead':'Schrift für Überschriften','kit.fontBody':'Schrift für Fließtext','kit.logo':'Logo','kit.logoAlt':'Logo von {brand}','kit.noLogo':'Kein Logo',
 'kit.uploadLogo':'Logo hochladen','kit.removeLogo':'Logo entfernen','kit.logoSaved':'Logo gespeichert',
-'kit.logoExternal':'Dieses Logo stammt von Ihrer Website. Laden Sie es hier hoch, damit der Editor es in Ihre Anzeigen setzen kann.',
+'kit.logoExternal':'Dieses Logo stammt von Ihrer Website. Fügen Sie es dem Kit hinzu, dann erscheint es auf jedem Bild und Video, oder laden Sie ein PNG hoch.','kit.useSiteLogo':'Logo zum Kit hinzufügen','kit.logoImported':'Logo hinzugefügt: Es erscheint jetzt auf jedem Bild und auf der Schlusskarte der Videos.','kit.logoImportFail':'Das Logo Ihrer Website konnte nicht gelesen werden. Laden Sie stattdessen ein PNG mit transparentem Hintergrund hoch.',
 'kit.defaults':'Kampagnen-Standards','kit.defaultCta':'Standard-Buttontext','kit.landing':'Standard-Zielseite','kit.landingPh':'https://ihr-unternehmen.de/angebot',
 'kit.languages':'Sprachen (Codes)','kit.languagesPh':'z. B. de, en','kit.currency':'Währung',
 'kit.delete':'Marke löschen','kit.deleteConfirm':'{brand} löschen? Markenkit und Website-Übersicht werden entfernt. Bereits erstellte Kampagnen bleiben in Ihrem Verlauf.',
@@ -2938,6 +2947,7 @@ function safeUrl(u,kind){
   try{ const p=new URL(s, location.origin); if(p.protocol==='http:'||p.protocol==='https:') return p.href; }catch(_){}
   return '';
 }
+function linkHost(u){ try{ const h=new URL(String(u||''),location.origin).hostname.replace(/^www\./,''); return h&&h!==location.hostname?h.toUpperCase():''; }catch(_){ return ''; } }
 function galleryId(u){ const m=/^\/gallery\/([A-Za-z0-9_-]{8,128})(?:\.(?:png|jpe?g|webp))?$/.exec(String(u||'')); return m?m[1]:''; }
 function validAsset(id){ return /^[A-Za-z0-9_-]{8,128}$/.test(String(id||'')); }
 function validHex(h){ return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(String(h||'')); }
@@ -4083,12 +4093,21 @@ function renderCard(v,i,si){
   const slug=(v.brand||(current&&current.slug)||'adpilot');
   window.__imgs=window.__imgs||{}; window.__imgs[i]={img,text:`${c.headline||''}\n\n${c.primary_text||''}\n\nCTA: ${c.cta||''}${x.link?'\nLink: '+x.link:''}${tags.length?'\n\n'+tags.join(' '):''}`,name:slug+'-'+v.platform+'-'+(c.variant||i+1)};
   const alt=t('card.alt',{headline:c.headline||''});
+  // the card reads like the feed unit it becomes: text above, picture, then the link
+  // footer every network draws under a link ad (domain · headline · description · button)
+  const host=linkHost(x.link||(current&&current.url)||'');
+  const cta=c.cta||t('ed.ctaDefault');
   return `<article class="card" data-slot="${si}" data-i="${i}" aria-label="${esc(platLabel(v.platform)+' · '+t('card.variant',{v:c.variant||String(i+1)}))}">
-      <div class="imgwrap">${x.angle?`<span class="angle">${esc(ANG[x.angle]||x.angle)}</span>`:''}${x.edited?`<span class="edited">${esc(t('card.edited'))}</span>`:''}${img?`<button type="button" class="imgbtn" data-act="edit" data-i="${i}" aria-label="${esc(t('card.editAria'))}"><img src="${esc(img)}" alt="${esc(alt)}" loading="lazy"></button>`:`<span class="noimg">${esc(t('card.noImage'))}</span>`}</div>
-      <div class="body">
+      <div class="body top">
         <div class="plat">${esc(platLabel(v.platform))} · ${esc(t('card.variant',{v:c.variant||String(i+1)}))}${role}</div>
-        <h3 class="hl">${esc(c.headline)}</h3>
         <div class="pt">${esc(c.primary_text)}</div>
+      </div>
+      <div class="imgwrap">${x.angle?`<span class="angle">${esc(ANG[x.angle]||x.angle)}</span>`:''}${x.edited?`<span class="edited">${esc(t('card.edited'))}</span>`:''}${img?`<button type="button" class="imgbtn" data-act="edit" data-i="${i}" aria-label="${esc(t('card.editAria'))}"><img src="${esc(img)}" alt="${esc(alt)}" loading="lazy"></button>`:`<span class="noimg">${esc(t('card.noImage'))}</span>`}</div>
+      <div class="adlink" title="${esc(t('card.adlink.h'))}">
+        ${host?`<div class="dom">${esc(host)}</div>`:''}
+        <div class="row"><div class="txt"><h3 class="hl">${esc(c.headline)}</h3>${c.description?`<div class="ds">${esc(c.description)}</div>`:''}</div><span class="ctab">${esc(cta)}</span></div>
+      </div>
+      <div class="body">
         ${tagline}
         ${linkline}
         <div class="meta">${x.source==='llm'?`<span class="pillx ai">${esc(t('pill.aiCopy'))}</span>`:`<span class="pillx">${esc(t('pill.templateCopy'))}</span>`}${imgpill}${comp}${note}${cerr}</div>
@@ -5836,7 +5855,7 @@ function renderKit(){
       <div class="kh"><div class="k">${esc(t('kit.logo'))}</div>${hintHTML('kit.logo.h',t('kit.logo'))}</div>
       <div class="row"><div class="logoprev" id="k_logoPrev">${logo?`<img src="${esc(logo)}" alt="${esc(t('kit.logoAlt',{brand:b.name}))}">`:esc(t('kit.noLogo'))}</div>
         <div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="btn ghost sm editor-up" data-act="kitLogo">${esc(t('kit.uploadLogo'))}</button>${b.logo_url?`<button type="button" class="btn ghost sm editor-up" data-act="kitLogoRemove">${esc(t('kit.removeLogo'))}</button>`:''}</div></div>
-      ${b.logo_url&&!galleryId(b.logo_url)?`<div class="sub" style="margin-top:6px">${esc(t('kit.logoExternal'))}</div>`:''}
+      ${b.logo_url&&!galleryId(b.logo_url)?`<div class="sub" style="margin-top:6px">${esc(t('kit.logoExternal'))}</div><div style="margin-top:6px"><button type="button" class="btn ghost sm editor-up" data-act="kitLogoImport">${esc(t('kit.useSiteLogo'))}</button></div>`:''}
       <input type="file" id="k_logoFile" accept="image/png,image/jpeg,image/webp" class="sr-only" tabindex="-1" aria-hidden="true">
     </div>
     <div class="panel kit-sec"><h2>${esc(t('kit.defaults'))}</h2>
@@ -5874,6 +5893,9 @@ async function kitLogoFile(ev){
   try{ const id=await uploadImage(f); current=await api('/brands/'+encodeURIComponent(current.slug),'PUT',{logo_url:'/gallery/'+id}); toast(t('kit.logoSaved')); renderKit(); renderBrand({keepResults:true}); }
   catch(e){ toast(e,true); }
 }
+ACT.kitLogoImport=async(el)=>{ if(!current) return; el.disabled=true;
+  try{ current=await api('/brands/'+encodeURIComponent(current.slug)+'/logo/import','POST'); toast(t('kit.logoImported')); renderKit(); renderBrand({keepResults:true}); }
+  catch(e){ el.disabled=false; toast(t('kit.logoImportFail'),true); } };
 ACT.kitLogoRemove=async()=>{ try{ current=await api('/brands/'+encodeURIComponent(current.slug),'PUT',{logo_url:''}); renderKit(); renderBrand({keepResults:true}); }catch(e){ toast(e,true); } };
 ACT.kitSave=async(el)=>{
   const g=id=>($(id)?$(id).value.trim():'');

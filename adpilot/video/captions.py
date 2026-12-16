@@ -254,13 +254,17 @@ def safe_zone(aspect: str) -> tuple[float, float, float, float]:
     return SAFE.get(aspect, SAFE["9:16"])
 
 
-def avoid_boxes(W: int, H: int, *, headline: bool, watermark: bool) -> list[tuple[int, int, int, int]]:
-    """Rectangles a caption must not cover: the logo corner, the scene headline band
-    (``scene_overlay`` draws it around 40 % down a portrait frame), the watermark."""
+def avoid_boxes(W: int, H: int, *, headline: bool, watermark: bool,
+                bands: Optional[list[float]] = None) -> list[tuple[int, int, int, int]]:
+    """Rectangles a caption must not cover: the logo corner, the scene headline band(s)
+    (``bands``: the title centres ``assemble.title_center`` chose, as fractions of H;
+    without them the default upper-third band), the watermark."""
     out = [(0, 0, int(W * 0.34), int(H * 0.09))]                     # logo / wordmark
     if headline:
-        cy = H * (0.40 if H > W else 0.42)
-        out.append((0, int(cy - H * 0.09), W, int(cy + H * 0.09)))
+        half = 0.07 if bands else 0.09          # a measured title block is two lines (~0.14 H)
+        for c in (bands or [0.30 if H > W else 0.34]):
+            cy = H * float(c)
+            out.append((0, int(cy - H * half), W, int(cy + H * half)))
     if watermark:
         out.append((int(W * 0.66), int(H * 0.93), W, H))
     return out
@@ -418,15 +422,19 @@ def write_overlay_list(segs: list[Segment], frames: list[str], blank: str, total
 
 def plan(captions: list[dict], style: dict, W: int, H: int, *, aspect: str, body_end: float,
          timed: Optional[dict] = None, headline: bool = True, watermark: bool = False,
-         workdir: str = "") -> tuple[list[Segment], list[str], Report]:
-    """Segments, their PNG frames (written to ``workdir``) and the report."""
+         workdir: str = "", headline_bands: Optional[list[float]] = None,
+         avoid_extra: Optional[list] = None) -> tuple[list[Segment], list[str], Report]:
+    """Segments, their PNG frames (written to ``workdir``) and the report.
+    ``avoid_extra``: more rectangles (pixels) a caption must not cover, e.g. the faces
+    ``assemble.face_band`` found in the footage."""
     from pathlib import Path
 
     name = style.get("style") if style.get("style") in STYLES else DEFAULT_STYLE
     rep = Report(style=name)
     segs, rep.timed = segments(captions, name, timed=timed, body_end=body_end)
     rep.segments = len(segs)
-    avoid = avoid_boxes(W, H, headline=headline, watermark=watermark)
+    avoid = avoid_boxes(W, H, headline=headline, watermark=watermark, bands=headline_bands)
+    avoid += [tuple(int(v) for v in b) for b in (avoid_extra or []) if len(b) == 4]
     frames: list[str] = []
     wd = Path(workdir) if workdir else None
     for i, seg in enumerate(segs):

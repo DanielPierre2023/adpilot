@@ -119,6 +119,7 @@ C = {
                 "Appuyez sur [[kit.save]].",
             ],
             "notes": [
+                ("Le logo du kit figure sur chaque image et sur le carton final de la vidéo. Un logo trouvé sur votre site est ajouté au kit quand vous ajoutez la marque ; pour une marque ajoutée plus tôt, appuyez sur [[kit.useSiteLogo]] sous le logo ou importez un PNG à fond transparent."),
                 ("Le rédacteur évite les mots de la rubrique [[kit.banned]], et l'éditeur vous avertit lorsqu'un texte "
                  "en utilise un."),
             ],
@@ -291,6 +292,7 @@ C = {
                  "contraste lisibles, ne couvre jamais le logo, le titre ou le filigrane et ne déborde jamais sur la carte "
                  "de fin. Un sous-titre qui échouerait est déplacé vers l'endroit libre suivant ou agrandi, jamais "
                  "supprimé ; l'aperçu indique combien ont été déplacés."),
+                ("Le titre à l'écran ne couvre pas les visages : AdPilot examine les images de chaque scène et place le titre au-dessus de la personne quand il y a de la place, sinon en dessous, et les sous-titres évitent le visage et le titre. Le carton final montre la phrase de conclusion, le bouton et le domaine une seule fois chacun ; une phrase de conclusion qui répète le libellé du bouton ou le lien est raccourcie."),
                 ("Les sous-titres, le texte à l'écran et le carton final sont composés dans la police propre de la marque "
                  "définie dans [[nav.brandkit]], la même que celle des images, pour qu'un clip ressemble aux visuels fixes "
                  "de la marque. Là où cette police n'a pas de lettres pour la langue (arabe, hébreu, hindi, thaï, chinois, "
@@ -477,6 +479,7 @@ C = {
                  "prévues de {fb_min} minutes à {fb_max_days} jours à l'avance sont normalement confiées au "
                  "planificateur de Facebook ([[pub.status.scheduled_remote]]) ; le planificateur d'AdPilot envoie "
                  "les autres."),
+                ("Une publication avec image ou vidéo reçoit aussi le lien du site en premier commentaire, derrière le libellé du bouton de l'annonce (ou, sans bouton, une formule selon l'objectif : « Inscrivez-vous ici », « Achetez maintenant », « Contactez-nous », « En savoir plus ») dans la langue de la marque, de sorte que le lien se trouve juste sous la publication, là où le lecteur regarde ensuite ; l'aperçu le montre comme [[pub.firstComment]]. Le commentaire nécessite l'autorisation d'interaction accordée à la connexion ; une publication dont le compte ne l'a pas part sans commentaire, et le détail de la publication le dit. Les publications confiées au planificateur de Facebook n'en reçoivent pas, car rien ne peut être commenté avant d'être en ligne."),
             ],
         },
         "calendar": {

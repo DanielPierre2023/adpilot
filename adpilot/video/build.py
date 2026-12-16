@@ -29,6 +29,41 @@ def _s(v, n: int) -> str:
     return re.sub(r"\s+", " ", str(v or "")).strip()[:n]
 
 
+def clean_end_headline(headline: str, cta: str, dest: str) -> str:
+    """The end card's closing line without the button label and the link: both are
+    drawn on the card on their own (the CTA pill, the domain line), so a director line
+    such as "Mouflon. Software your business runs on. Learn more: mouflon.top" comes
+    back as "Mouflon. Software your business runs on." Empty when nothing else is left."""
+    h = " ".join(str(headline or "").split())
+    if not h:
+        return ""
+    hosts = set()
+    if dest:
+        try:
+            from urllib.parse import urlparse
+
+            host = (urlparse(dest if "://" in dest else "https://" + dest).hostname or "").lower()
+        except ValueError:
+            host = ""
+        if host:
+            hosts.add(host)
+            hosts.add(host[4:] if host.startswith("www.") else "www." + host)
+    # the destination (full URL or bare domain, with or without a trailing path)
+    h = re.sub(r"https?://\S+", " ", h, flags=re.I)
+    for host in sorted(hosts, key=len, reverse=True):
+        h = re.sub(r"(?<![\w.])" + re.escape(host) + r"(?:/\S*)?", " ", h, flags=re.I)
+    # the button label, with the separator it was glued on with ("Learn more:", "- Learn more")
+    label = " ".join(str(cta or "").split())
+    if label:
+        h = re.sub(r"(?:^|(?<=[\s.!?,;:\-–—(]))" + re.escape(label) + r"(?=$|[\s.!?,;:\-–—)])", " ", h, flags=re.I)
+    h = re.sub(r"\s+", " ", h)
+    h = re.sub(r"\s*[:\-–—|•·]+\s*$", "", h)                 # a dangling "Learn more:" colon/dash
+    h = re.sub(r"^\s*[:\-–—|•·]+\s*", "", h)
+    h = re.sub(r"\s+([.!?,;:])", r"\1", h).strip()
+    h = re.sub(r"([.!?])\s*[.]+$", r"\1", h)                 # "line. ." after a removal
+    return h if len(re.sub(r"[^\w]", "", h)) >= 3 else ""
+
+
 def _music_for(brief: dict) -> str:
     pace = str(brief.get("pace") or "").lower()
     for k, v in _PACE_TO_TRACK.items():
@@ -64,9 +99,10 @@ def doc_from_spec(spec: dict, brand, *, doc_id: str, quality: str = "standard", 
     ec = brief.get("end_card") or {}
     cta = _s(ec.get("cta_label") or (end_beat or {}).get("on_screen_text") or getattr(brand, "default_cta", ""), 80)
     dest = _s(ec.get("destination_url") or getattr(brand, "default_landing_url", None) or getattr(brand, "url", ""), 2000)
-    headline = _s((end_beat or {}).get("on_screen_text"), 200)
-    if not headline or headline == cta:
-        headline = _s(getattr(brand, "tagline", "") or getattr(brand, "name", ""), 200)
+    headline = clean_end_headline(_s((end_beat or {}).get("on_screen_text"), 200), cta, dest)
+    if not headline:
+        headline = clean_end_headline(_s(getattr(brand, "tagline", "") or getattr(brand, "name", ""), 200), cta, dest) \
+            or _s(getattr(brand, "name", ""), 200)
     end_len = 2.5
     if end_beat:
         try:

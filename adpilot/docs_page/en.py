@@ -193,7 +193,11 @@ C = {
                  "from the house voice-over when there is one and estimated from the text otherwise. Before the "
                  "final pass every caption is checked against the platform's safe zone, a minimum size, a minimum "
                  "contrast and the logo, headline, watermark and end card; a failing caption is moved to the next "
-                 "clear spot or enlarged, never dropped, and the render result reports how many were moved."),
+                 "clear spot or enlarged, never dropped, and the render result reports how many were moved. The "
+                 "on-screen title is placed per scene from a sample frame of the footage: above a detected face when "
+                 "there is headroom, else below it; the title band and the face are passed to the caption planner as "
+                 "regions to avoid. The end card's closing line is cleaned of the button label and the link, which the "
+                 "card draws on its own, so neither appears twice."),
                 ("[[vx.animate]] on a creative card turns its saved picture into one {animate_card_s}-second "
                  "image-to-video clip without end card or sound (POST /videos/animate accepts {animate_min} to "
                  "{animate_max} seconds and a quality; the card asks for standard when it is available). It is billed "
@@ -255,6 +259,15 @@ C = {
                 ("Tenants connect their accounts with OAuth on each network's own site; they never create a developer "
                  "app. The platform operator registers one app per network and sets its credentials on the backend. "
                  "Access tokens are stored encrypted (AES-256-GCM). Only the workspace owner can connect networks."),
+                ("A photo or video post shows no link card, so the website link travels twice: in the caption behind "
+                 "a short call to action in the brand's language (publish/link_line.py), and as the post's FIRST "
+                 "COMMENT behind the ad's button label or an objective phrase (publish/first_comment.py: "
+                 "subscriptions → sign up, sales → buy now, leads → get in touch, else find out more), posted through "
+                 "POST ../comments on the post right after the post is live. POST /publish and /publish/all take the ad's "
+                 "cta and objective for that; the preview returns the planned first_comment per destination. The "
+                 "comment needs pages_manage_engagement / instagram_manage_comments (asked for at connect time, not "
+                 "required to publish): without it the post goes out and its result records first_comment.ok=false. "
+                 "A post handed to Facebook's native scheduler gets no comment."),
             ],
             "gate_pending": "not approved yet",
             "gate_ok": "approved",

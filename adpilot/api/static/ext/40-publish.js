@@ -17,7 +17,7 @@
       'pub.fmt.post': 'Post', 'pub.fmt.carousel': 'Carousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.when': 'When', 'pub.now': 'Post now', 'pub.schedule': 'Schedule', 'pub.timezone': 'Time zone',
       'pub.allVariants': 'Publish all variants', 'pub.allVariantsNote': 'Each variant goes out with its own caption and image.',
-      'pub.check': 'Check', 'pub.preview': 'Preview', 'pub.sending': 'Publishing…',
+      'pub.check': 'Check', 'pub.preview': 'Preview', 'pub.firstComment': 'First comment', 'pub.sending': 'Publishing…',
       'pub.pickDest': 'Choose at least one destination', 'pub.pickTime': 'Pick a date and time',
       'pub.pastTime': 'That time is in the past', 'pub.noMedia': 'This creative has no saved image, so it will be posted as text.',
       'pub.viewPost': 'View post', 'pub.calendar': 'Calendar', 'pub.month': 'Month', 'pub.week': 'Week',
@@ -76,7 +76,7 @@
       'pub.fmt.post': 'Postare', 'pub.fmt.carousel': 'Carusel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.when': 'Când', 'pub.now': 'Publică acum', 'pub.schedule': 'Programează', 'pub.timezone': 'Fus orar',
       'pub.allVariants': 'Publică toate variantele', 'pub.allVariantsNote': 'Fiecare variantă pleacă cu textul și imaginea ei.',
-      'pub.check': 'Verifică', 'pub.preview': 'Previzualizare', 'pub.sending': 'Se publică…',
+      'pub.check': 'Verifică', 'pub.preview': 'Previzualizare', 'pub.firstComment': 'Primul comentariu', 'pub.sending': 'Se publică…',
       'pub.pickDest': 'Alege cel puțin o destinație', 'pub.pickTime': 'Alege data și ora',
       'pub.pastTime': 'Ora aleasă este în trecut', 'pub.noMedia': 'Această creație nu are o imagine salvată, așa că va fi publicată ca text.',
       'pub.viewPost': 'Vezi postarea', 'pub.calendar': 'Calendar', 'pub.month': 'Lună', 'pub.week': 'Săptămână',
@@ -135,7 +135,7 @@
       'pub.fmt.post': 'Ανάρτηση', 'pub.fmt.carousel': 'Καρουζέλ', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.when': 'Πότε', 'pub.now': 'Δημοσίευση τώρα', 'pub.schedule': 'Προγραμματισμός', 'pub.timezone': 'Ζώνη ώρας',
       'pub.allVariants': 'Δημοσίευση όλων των παραλλαγών', 'pub.allVariantsNote': 'Κάθε παραλλαγή φεύγει με το δικό της κείμενο και εικόνα.',
-      'pub.check': 'Έλεγχος', 'pub.preview': 'Προεπισκόπηση', 'pub.sending': 'Δημοσίευση…',
+      'pub.check': 'Έλεγχος', 'pub.preview': 'Προεπισκόπηση', 'pub.firstComment': 'Πρώτο σχόλιο', 'pub.sending': 'Δημοσίευση…',
       'pub.pickDest': 'Επιλέξτε τουλάχιστον έναν προορισμό', 'pub.pickTime': 'Επιλέξτε ημερομηνία και ώρα',
       'pub.pastTime': 'Η ώρα αυτή έχει περάσει', 'pub.noMedia': 'Αυτό το δημιουργικό δεν έχει αποθηκευμένη εικόνα, οπότε θα δημοσιευτεί ως κείμενο.',
       'pub.viewPost': 'Προβολή ανάρτησης', 'pub.calendar': 'Ημερολόγιο', 'pub.month': 'Μήνας', 'pub.week': 'Εβδομάδα',
@@ -194,7 +194,7 @@
       'pub.fmt.post': 'Publication', 'pub.fmt.carousel': 'Carrousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.when': 'Quand', 'pub.now': 'Publier maintenant', 'pub.schedule': 'Programmer', 'pub.timezone': 'Fuseau horaire',
       'pub.allVariants': 'Publier toutes les variantes', 'pub.allVariantsNote': 'Chaque variante part avec son propre texte et son image.',
-      'pub.check': 'Vérifier', 'pub.preview': 'Aperçu', 'pub.sending': 'Publication…',
+      'pub.check': 'Vérifier', 'pub.preview': 'Aperçu', 'pub.firstComment': 'Premier commentaire', 'pub.sending': 'Publication…',
       'pub.pickDest': 'Choisissez au moins une destination', 'pub.pickTime': 'Choisissez une date et une heure',
       'pub.pastTime': 'Cette heure est déjà passée', 'pub.noMedia': 'Cette création n’a pas d’image enregistrée : elle sera publiée en texte.',
       'pub.viewPost': 'Voir la publication', 'pub.calendar': 'Calendrier', 'pub.month': 'Mois', 'pub.week': 'Semaine',
@@ -253,7 +253,7 @@
       'pub.fmt.post': 'Beitrag', 'pub.fmt.carousel': 'Karussell', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.when': 'Wann', 'pub.now': 'Jetzt posten', 'pub.schedule': 'Planen', 'pub.timezone': 'Zeitzone',
       'pub.allVariants': 'Alle Varianten veröffentlichen', 'pub.allVariantsNote': 'Jede Variante geht mit ihrem eigenen Text und Bild raus.',
-      'pub.check': 'Prüfen', 'pub.preview': 'Vorschau', 'pub.sending': 'Wird veröffentlicht…',
+      'pub.check': 'Prüfen', 'pub.preview': 'Vorschau', 'pub.firstComment': 'Erster Kommentar', 'pub.sending': 'Wird veröffentlicht…',
       'pub.pickDest': 'Wählen Sie mindestens ein Ziel', 'pub.pickTime': 'Wählen Sie Datum und Uhrzeit',
       'pub.pastTime': 'Dieser Zeitpunkt liegt in der Vergangenheit', 'pub.noMedia': 'Dieses Creative hat kein gespeichertes Bild und wird als Text gepostet.',
       'pub.viewPost': 'Beitrag ansehen', 'pub.calendar': 'Kalender', 'pub.month': 'Monat', 'pub.week': 'Woche',
@@ -388,7 +388,8 @@
     var tags = (x.hashtags || []).join(' ');
     var caption = [c.headline, c.primary_text, tags].filter(function (p) { return p; }).join('\n\n');
     var img = mediaPath(x.image || x.image_url);
-    return { caption: caption, link: x.link || null, media: img ? [{ type: 'image', url: img }] : [] };
+    return { caption: caption, link: x.link || null, media: img ? [{ type: 'image', url: img }] : [],
+      cta: c.cta || null, objective: x.objective || null };
   }
   function countHashtags(s) { return (String(s || '').match(/(^|\s)#[^\s#]+/g) || []).length; }
   function randKey() {
@@ -492,6 +493,8 @@
     '.appub-pv .md.story{max-height:360px}' +
     '.appub-pv .cp{padding:9px 11px;font-size:13px;white-space:pre-wrap;word-break:break-word}' +
     '.appub-pv .cp .more{color:var(--muted)}' +
+    '.appub-pv .fc{padding:0 11px 10px;font-size:12.5px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;word-break:break-word}' +
+    '.appub-pv .fc .k{font-family:var(--fm);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;flex:none}' +
     '.appub-iss{padding:0 11px 9px;font-size:12px}' +
     '.appub-iss div{margin-top:3px}' +
     '.appub-iss .error{color:var(--bad)}.appub-iss .warning{color:var(--warn-ink)}' +
@@ -657,6 +660,7 @@
       var caps = {};
       Object.keys(nets()).forEach(function (n) { caps[n] = variantCtx ? v.caption : captionFor(n); });
       return { brand: brand.slug, caption: v.caption || '', captions: caps, link: v.link || null,
+        cta: v.cta || null, objective: v.objective || null,
         media: v.media || [], format: st.fmt, destinations: Object.keys(st.picked).filter(function (k) { return st.picked[k]; }),
         scheduled_for: scheduledIso(), timezone: st.mode === 'schedule' ? st.tz : null,
         idempotency_key: key + (i == null ? '' : '-' + i) };
@@ -756,6 +760,11 @@
       var p = st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0];
       return p && typeof p.caption === 'string' ? p.caption : '';
     }
+    // the first comment the server will post under the live post (link + call to action)
+    function plannedComment(id) {
+      var p = st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0];
+      return p && typeof p.first_comment === 'string' && !p.native_schedule ? p.first_comment : '';
+    }
     function issuesFor(id) {
       var p = st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0];
       return p ? p.issues || [] : [];
@@ -777,13 +786,15 @@
           if (src) md = h('div', { cls: 'md' + (st.fmt === 'story' ? ' story' : '') }, [
             m.type === 'video' ? h('video', { src: src, muted: true, playsinline: true, controls: true, preload: 'metadata' }) : h('img', { src: src, alt: m.alt || '' })]);
         }
+        var fc = plannedComment(d.id);
+        var fcEl = fc ? h('div', { cls: 'fc' }, [h('span', { cls: 'k', text: t('pub.firstComment') }), h('span', { text: fc })]) : null;
         var iss = h('div', { cls: 'appub-iss' });
         issuesFor(d.id).forEach(function (i) { iss.appendChild(h('div', { cls: i.level, text: i.message })); });
         var name = d.platform === 'instagram' ? (d.username || d.name) : (d.name || d.target);
         var parts = st.fmt === 'story' ? [md] : (d.platform === 'instagram' ? [md, cp] : [cp, md]);
         right.appendChild(h('div', { cls: 'appub-pv' }, [h('div', { cls: 'ph' }, [h('span', { cls: 'av' }),
           h('span', { text: name || '' }), h('span', { cls: 'appub-net', text: (d.network_label || d.platform) + ' · ' + t('pub.fmt.' + st.fmt) })])]
-          .concat(parts).concat([iss])));
+          .concat(parts).concat([fcEl, iss])));
       });
     }
     // "Publish all variants": each variant goes only to the picked destinations of its
@@ -919,7 +930,7 @@
         // while the studio is still generating, "Publish all variants" would send only the
         // finished ones: offer this card's variant alone until the run is over
         var waiting = typeof AP.generating === 'function' && !!AP.generating();
-        return openSheet({ brand: brand, caption: c.caption, link: c.link, media: c.media,
+        return openSheet({ brand: brand, caption: c.caption, link: c.link, media: c.media, cta: c.cta, objective: c.objective,
                            variants: waiting ? [v] : vs, kind: 'variant', waiting: waiting });
       }
     }
@@ -1383,7 +1394,8 @@
       var body = { brand: brand.slug, timezone: localTz(), idempotency_key: randKey(),
         variants: vs.map(function (v) {
           var c = fromVariant(v);
-          return { platform: String((v && v.platform) || ''), caption: c.caption, link: c.link, media: c.media };
+          return { platform: String((v && v.platform) || ''), caption: c.caption, link: c.link, media: c.media,
+            cta: c.cta, objective: c.objective };
         }) };
       return api('/publish/all', { method: 'POST', body: body, quiet: true }).then(function (res) {
         batchToast(res);

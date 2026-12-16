@@ -52,6 +52,10 @@ from .base import ConnectorError, NetworkConnector, NotSupported, PostPayload, P
 PAGE_PUBLISH_SCOPES = ("pages_show_list", "pages_manage_posts", "pages_read_engagement")
 IG_PUBLISH_SCOPES = ("instagram_basic", "instagram_content_publish")
 REQUIRED_SCOPES = PAGE_PUBLISH_SCOPES + IG_PUBLISH_SCOPES + ("business_management",)
+# asked for at connect time so the first comment (publish/first_comment.py) can be
+# posted; a connection without them still publishes (the comment is then skipped and
+# the post's result says why), so they are not part of the publish check
+COMMENT_SCOPES = ("pages_manage_engagement", "instagram_manage_comments")
 SCHEDULE_MIN_S = 10 * 60
 SCHEDULE_MAX_S = 30 * 24 * 3600
 POLL_INTERVAL_S = 3.0
@@ -60,6 +64,23 @@ DEFAULT_POLL_BUDGET_S = 30.0
 
 def _fail(error: str, kind: str = "permanent", **raw) -> PublishResult:
     return PublishResult(ok=False, error=str(error)[:300], raw={"error_kind": kind, **raw})
+
+
+def _first_comment(object_id: str, token: str, payload: "PostPayload") -> Optional[dict]:
+    """Post the first comment (``payload.extra["first_comment"]``) under a post that is
+    live. Never fails the publish: the result says whether it went up, and a missing
+    permission is named so the UI can ask for a reconnect."""
+    msg = (payload.extra or {}).get("first_comment")
+    if not msg or not isinstance(msg, str):
+        return None
+    try:
+        res = graph.post(f"{graph.check_path(str(object_id))}/comments", token, message=msg[:2000])
+        return {"ok": True, "id": res.get("id"), "text": msg[:2000]}
+    except graph.GraphError as e:
+        return {"ok": False, "error": str(e)[:200], "text": msg[:2000],
+                "needs_scope": e.code in (10, 200) or "permission" in str(e).lower()}
+    except Exception as e:                            # network: the post is live, the comment is not
+        return {"ok": False, "error": type(e).__name__, "text": msg[:2000]}
 
 
 def _graph_fail(e: graph.GraphError, **raw) -> PublishResult:
@@ -115,7 +136,7 @@ class MetaConnector(NetworkConnector):
         if not cfg.get("app_id"):
             raise ConnectorError("Meta App ID is not configured")
         q = {"client_id": cfg["app_id"], "redirect_uri": redirect_uri, "state": state,
-             "scope": ",".join(REQUIRED_SCOPES), "response_type": "code"}
+             "scope": ",".join(REQUIRED_SCOPES + COMMENT_SCOPES), "response_type": "code"}
         import os
 
         cfg_id = (os.environ.get("META_LOGIN_CONFIG_ID") or "").strip()
@@ -304,8 +325,12 @@ class MetaConnector(NetworkConnector):
                     permalink = pl if pl.startswith("https://") else "https://www.facebook.com" + pl
             except Exception:
                 pass
-        return PublishResult(ok=True, remote_id=str(rid), permalink=permalink, scheduled=bool(sched),
-                             raw={"response": res})
+        raw: dict = {"response": res}
+        if not sched:
+            fc = _first_comment(str(rid), token, payload)
+            if fc:
+                raw["first_comment"] = fc
+        return PublishResult(ok=True, remote_id=str(rid), permalink=permalink, scheduled=bool(sched), raw=raw)
 
     def delete(self, target: Target, token: str, remote_id: str) -> bool:
         try:
@@ -477,7 +502,11 @@ class InstagramConnector(NetworkConnector):
             permalink = graph.get(graph.check_path(str(mid)), token, fields="permalink").get("permalink")
         except Exception:
             pass
-        return PublishResult(ok=True, remote_id=str(mid), permalink=permalink, raw={"container": creation})
+        raw = {"container": creation}
+        fc = _first_comment(str(mid), token, payload)
+        if fc:
+            raw["first_comment"] = fc
+        return PublishResult(ok=True, remote_id=str(mid), permalink=permalink, raw=raw)
 
     def delete(self, target: Target, token: str, remote_id: str) -> bool:
         raise NotSupported("Instagram does not allow deleting posts through its API; delete it in the app")

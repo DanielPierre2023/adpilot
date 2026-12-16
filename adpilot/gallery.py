@@ -130,6 +130,18 @@ def legacy_media_served() -> bool:
     return not media_migrate.safe_to_stop_serving(st)
 
 
+_REF_RE = re.compile(r"^/gallery/([A-Za-z0-9_-]{8,128})(?:\.(?:png|jpe?g|webp))?$")
+
+
+def ref_id(value: object) -> Optional[str]:
+    """The media id behind a gallery reference such as ``/gallery/<id>`` (the form the
+    brand kit saves an uploaded logo as), or None for anything else."""
+    if not isinstance(value, str):
+        return None
+    m = _REF_RE.match(value.strip())
+    return clean_id(m.group(1)) if m else None
+
+
 def can_access(media_id: str, account_id: Optional[str], *, platform_admin: bool = False) -> bool:
     if not clean_id(media_id):
         return False
