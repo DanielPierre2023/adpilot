@@ -630,7 +630,7 @@ def _tts_timed(text: str, doc: dict, acct: dict, workdir: str, name: str, *, byo
     if byo_ok:
         audio, words = tts.synth_timed(text, voice, doc.get("language") or "en", source="byo", account=acct)
     if audio is None and house_ok:
-        audio, words = tts.synth_timed(text, voice, doc.get("language") or "en", source="house")
+        audio, words = tts.synth_timed(text, voice, doc.get("language") or "en", source="house", account=acct)
     if not audio:
         return None, None
     p = os.path.join(workdir, f"{name}.mp3")

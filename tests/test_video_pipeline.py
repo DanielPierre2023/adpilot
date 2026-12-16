@@ -111,7 +111,7 @@ def env(monkeypatch, tmp_path):
     assert cust.post("/brands", json={"name": "Demo", "slug": "demo", "url": "https://demo.example"}).status_code == 200
     from adpilot import entitlements as e
 
-    return {"cust": cust, "other": other, "aid": aid, "oid": oid, "fal": fal, "clock": clock,
+    return {"cust": cust, "other": other, "admin": admin, "aid": aid, "oid": oid, "fal": fal, "clock": clock,
             "e": e, "fetched": fetched, "vr": vr}
 
 

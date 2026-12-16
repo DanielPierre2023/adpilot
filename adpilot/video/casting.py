@@ -19,6 +19,12 @@ When the aggregator has no portrait model (or rejects the brief) the house image
 design: no customer key is ever used, the house spend ceilings are checked before the
 fee is reserved and before every submit, and the spend is recorded at the submit.
 Provider and model names never reach the tenant.
+
+**The house cast.** Six default presenters (:data:`HOUSE_CAST`) belong to the platform
+under the reserved owner :data:`HOUSE_OWNER` and are visible to every account, so a new
+account can film a presenter spot before casting anyone. :func:`seed_house` makes them
+once (idempotent; a failed one is retried after an hour), on the house ceilings only, with
+no credits involved. Tenants can use a house presenter but never rename or forget one.
 """
 from __future__ import annotations
 
@@ -29,6 +35,7 @@ import time
 from typing import Optional
 
 from .. import jobs
+from ..store.records import HOUSE_CAST as HOUSE_OWNER
 from . import pipeline as pl
 
 _log = logging.getLogger("adpilot.video.casting")
@@ -42,6 +49,31 @@ ASPECT = "4:5"
 SIZE = (1024, 1280)             # the house image chain's size for the same aspect
 _ID_RE = re.compile(r"^c[0-9a-f]{20}$")
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+HOUSE_RETRY_S = 3600            # a failed house casting is tried again after this long
+
+# The default presenters every account can film. The brief is the identity, the voice is
+# the default voice of the spot. Edit here; a changed brief is a new presenter (old records
+# keep their own brief). Names are first names only: no real person is depicted.
+HOUSE_CAST = (
+    {"name": "Mara", "voice": "warm",
+     "brief": "a woman in her late thirties, warm smile, natural make-up, shoulder-length dark hair, "
+              "linen shirt, bright home office with plants, soft daylight"},
+    {"name": "Jonas", "voice": "deep",
+     "brief": "a man in his early fifties, short grey beard, navy blazer over a plain t-shirt, "
+              "calm trustworthy expression, clean light studio background, even light"},
+    {"name": "Elena", "voice": "calm",
+     "brief": "a woman in her mid forties, calm confident look, silver-streaked hair tied back, "
+              "dark turtleneck, minimalist office with a window, natural light"},
+    {"name": "Andrei", "voice": "bright",
+     "brief": "a man in his mid twenties, athletic, friendly energetic smile, hoodie, "
+              "modern kitchen, phone-camera look, morning light"},
+    {"name": "Sofia", "voice": "bright",
+     "brief": "a woman in her late twenties, lively open smile, curly hair, denim jacket, "
+              "sunny cafe terrace, golden hour light"},
+    {"name": "Nikos", "voice": "calm",
+     "brief": "a man in his late thirties, relaxed, light stubble, olive shirt with rolled sleeves, "
+              "workshop with wooden shelves, warm daylight"},
+)
 
 # four takes of the same person: the brief is the identity, these vary the framing
 TAKES = (
@@ -90,6 +122,42 @@ def fee() -> int:
     return ent.credits_for("cast", 1, quality="presenter")
 
 
+def house_enabled() -> bool:
+    """The default cast is on unless the operator sets ``ADPILOT_HOUSE_CAST=0``."""
+    import os
+
+    return (os.environ.get("ADPILOT_HOUSE_CAST") or "1").strip().lower() not in ("0", "false", "no", "off")
+
+
+def is_house(rec: Optional[dict]) -> bool:
+    return bool(rec and rec.get("house"))
+
+
+def _budget_ok(aid: str, usd: float, house: bool) -> bool:
+    """House-cast portraits count against the platform's monthly cap only; a tenant's
+    casting also against the account's own house-spend ceiling."""
+    if not house:
+        return pl._house_budget_ok(aid, usd)
+    from .. import usage
+
+    try:
+        return usage.remaining() >= usd
+    except Exception:
+        return False
+
+
+def _spend(aid: str, usd: float, house: bool) -> None:
+    if not house:
+        pl._record_spend(aid, usd)
+        return
+    from .. import usage
+
+    try:
+        usage.add_usage(usd, 0)
+    except Exception:
+        pass
+
+
 def _records(aid: str, brand: Optional[str] = None, *, limit: int = 200) -> list[dict]:
     rows = pl._store().list_records(CAST, aid, limit=limit)
     out = [r for r in rows if r.get("status") != "deleted" and (not brand or r.get("brand") == brand)]
@@ -111,6 +179,28 @@ def get(aid: str, pid: str) -> Optional[dict]:
     return rec
 
 
+def get_house(pid: str) -> Optional[dict]:
+    """A house presenter by id (None for a tenant's own or an unknown one)."""
+    rec = get(HOUSE_OWNER, pid)
+    return rec if is_house(rec) else None
+
+
+def get_any(aid: str, pid: str) -> Optional[dict]:
+    """The account's own presenter, else a house one."""
+    return get(aid, pid) or get_house(pid)
+
+
+def face_owner(rec: dict, aid: str) -> str:
+    """The gallery owner a presenter's portraits must have: the account, or the house cast."""
+    return HOUSE_OWNER if is_house(rec) else aid
+
+
+def face_ok(rec: dict, image_id: Optional[str], aid: str) -> bool:
+    from .. import gallery
+
+    return bool(image_id) and gallery.owner_of(image_id) == face_owner(rec, aid)
+
+
 def public(rec: dict) -> dict:
     """What a tenant sees (no provider or model names; portraits as own-gallery urls)."""
     pics = [{"image_id": p.get("imageId"), "url": p.get("url")} for p in rec.get("portraits") or [] if p.get("imageId")]
@@ -119,7 +209,61 @@ def public(rec: dict) -> dict:
             "voice": rec.get("voice"), "status": rec.get("status"), "portraits": pics,
             "chosen_image_id": chosen, "credits": rec.get("creditsReserved") if rec.get("status") in ("queued", "running")
             else int(rec.get("creditsUsed") or 0), "error": rec.get("error"), "job_id": rec.get("jobId"),
-            "ai_generated": True, "createdAt": rec.get("createdAt")}
+            "ai_generated": True, "house": is_house(rec), "createdAt": rec.get("createdAt")}
+
+
+def house_records() -> list[dict]:
+    """The house cast in :data:`HOUSE_CAST` order (every status but deleted)."""
+    order = {e["name"]: i for i, e in enumerate(HOUSE_CAST)}
+    try:
+        rows = [r for r in _records(HOUSE_OWNER) if is_house(r)]
+    except Exception:
+        return []
+    rows.sort(key=lambda r: order.get(r.get("name"), len(order)))
+    return rows
+
+
+def seed_house(*, force: bool = False) -> list[dict]:
+    """Queue the castings the house cast still lacks. Idempotent: an entry with a queued,
+    running or ready record is left alone; a failed one is retried after
+    :data:`HOUSE_RETRY_S` (at once with ``force``). Returns the records queued now.
+    Never raises (the default cast must not break a tenant's request)."""
+    if not house_enabled():
+        return []
+    try:
+        if not available():
+            return []
+        have = house_records()
+        now = time.time()
+        out = []
+        for entry in HOUSE_CAST:
+            same = [r for r in have if r.get("name") == entry["name"]]
+            if any(r.get("status") in ("queued", "running", "ready") for r in same):
+                continue
+            failed = [r for r in same if r.get("status") == "failed"]
+            if failed and not force and now - float(max(float(r.get("createdAt") or 0) for r in failed)) < HOUSE_RETRY_S:
+                continue
+            for r in failed:                       # one live record per name
+                r["status"] = "deleted"
+                _put(r, r["id"], HOUSE_OWNER)
+            out.append(_start_house(entry))
+        return out
+    except Exception as e:
+        _log.warning("seeding the house cast failed: %s", type(e).__name__)
+        return []
+
+
+def _start_house(entry: dict) -> dict:
+    pid = "c" + _rand.token_hex(10)
+    rec = {"brand": "", "name": entry["name"], "brief": clean_brief(entry["brief"]), "voice": entry.get("voice") or "warm",
+           "status": "queued", "stage": "submit", "portraits": [], "subs": [], "chosenImageId": None, "house": True,
+           "reservationId": None, "creditsReserved": 0, "creditsUsed": 0, "spendUsd": 0.0,
+           "createdAt": time.time(), "error": None}
+    pl._store().put_record(CAST, pid, rec, HOUSE_OWNER)
+    job = jobs.enqueue(JOB_KIND, {"cast_id": pid}, HOUSE_OWNER, max_attempts=3, idempotency_key=f"cast:{pid}")
+    rec["jobId"] = job["id"]
+    pl._store().put_record(CAST, pid, rec, HOUSE_OWNER)
+    return {**public({**rec, "id": pid}), "job_id": job["id"]}
 
 
 def face_of(rec: dict) -> Optional[str]:
@@ -238,6 +382,7 @@ def _tick(ctx: jobs.JobContext, rec: dict, pid: str, aid: str) -> dict:
 
     p = _provider()
     key = vr.house_key(p)
+    house = is_house(rec)
     rec["status"] = "running"
     if rec.get("stage") == "submit":
         ctx.progress(5, "casting the presenter")
@@ -245,14 +390,14 @@ def _tick(ctx: jobs.JobContext, rec: dict, pid: str, aid: str) -> dict:
             subs = []
             for i in range(PORTRAITS):
                 usd = p.portrait_cost_usd()
-                if not pl._house_budget_ok(aid, usd):
+                if not _budget_ok(aid, usd, house):
                     break
                 try:
                     sub = p.submit_portrait(prompt_for(rec.get("brief") or "", i), ASPECT, key)
                 except vr.ProviderRejected as e:
                     _log.info("portrait model refused casting %s: %s", pid, type(e).__name__)
                     break
-                pl._record_spend(aid, usd)           # the vendor bills from the submit on
+                _spend(aid, usd, house)              # the vendor bills from the submit on
                 rec["spendUsd"] = round(float(rec.get("spendUsd") or 0) + usd, 4)
                 subs.append({"sub": sub.to_dict(), "take": i, "state": "pending"})
             if subs:
@@ -340,8 +485,9 @@ def _fallback_portraits(ctx: jobs.JobContext, rec: dict, aid: str) -> None:
     if not R.available("photoreal"):
         return
     per = R.estimate("photoreal", "medium")["usd"] or 0.04
+    house = is_house(rec)
     for i in range(PORTRAITS):
-        if not pl._house_budget_ok(aid, per):
+        if not _budget_ok(aid, per, house):
             break
         ctx.progress(int(10 + 70 * i / PORTRAITS), "casting the presenter")
         try:
@@ -352,7 +498,7 @@ def _fallback_portraits(ctx: jobs.JobContext, rec: dict, aid: str) -> None:
         if not out or not out.image:
             continue
         if out.usd:
-            pl._record_spend(aid, float(out.usd))
+            _spend(aid, float(out.usd), house)
             rec["spendUsd"] = round(float(rec.get("spendUsd") or 0) + float(out.usd), 4)
         saved = _store_portrait(out.image, aid)
         if saved:
@@ -364,7 +510,7 @@ def _finish(rec: dict, pid: str, aid: str) -> dict:
 
     if not rec.get("portraits"):
         raise jobs.PermanentError("no portrait could be made")
-    res = ent.get_reservation(aid, rec.get("reservationId") or "")
+    res = ent.get_reservation(aid, rec["reservationId"]) if rec.get("reservationId") else None
     credits = 0
     if res is not None and res.status == "reserved":
         ent.commit(res, used_units=1, ref=f"presenters/cast:{pid}")
@@ -379,7 +525,7 @@ def _fail(rec: dict, pid: str, aid: str, error: str) -> None:
     from .. import entitlements as ent
 
     try:
-        res = ent.get_reservation(aid, rec.get("reservationId") or "")
+        res = ent.get_reservation(aid, rec["reservationId"]) if rec.get("reservationId") else None
         if res is not None and res.status == "reserved":
             ent.release(res, note="presenter casting failed")
     except Exception as e:

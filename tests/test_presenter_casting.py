@@ -111,6 +111,7 @@ def _casting_env(env, monkeypatch, ws):
     monkeypatch.setenv("WAVESPEED_API_KEY", "house-ws-key")
     monkeypatch.setenv("OPENAI_API_KEY", "house-oa-key")
     monkeypatch.setenv("ADPILOT_RATE_CAST_PER_MIN", "1000")
+    monkeypatch.setenv("ADPILOT_HOUSE_CAST", "0")           # the default cast has its own test
     monkeypatch.setattr(env["vr"], "_http", ws)
     monkeypatch.setattr(env["vr"], "_http_bytes", ws.upload)
     monkeypatch.setattr(tts, "synth", lambda *a, **k: b"ID3fake-mp3")
@@ -128,7 +129,8 @@ def test_casting_makes_four_portraits_for_a_one_time_fee(env, monkeypatch):
     e, aid, c, ws = env["e"], env["aid"], env["cust"], CastingWaveSpeed()
     _casting_env(env, monkeypatch, ws)
     lst = c.get("/presenters?brand=demo").json()
-    assert lst == {"presenters": [], "limit_per_brand": 3, "credits": 12, "available": True, "premium_in_plan": True}
+    assert lst == {"presenters": [], "limit_per_brand": 3, "credits": 12, "available": True, "premium_in_plan": True,
+                   "house": []}
     before = e.available(aid)
     r = _cast(c)
     assert r.status_code == 202, r.text
@@ -382,3 +384,108 @@ def test_casting_respects_roles_and_the_house_ceilings(env, monkeypatch):
     assert _cast(c, brief="too short").status_code == 422
     assert _cast(c, voice="nobody").status_code == 422
     assert _cast(c, brief="x" * 500).status_code == 422
+
+
+# --------------------------------------------------------------------------- #
+# the house cast: default presenters every account can film
+# --------------------------------------------------------------------------- #
+def test_the_house_cast_is_seeded_once_and_filmable_by_every_account(env, monkeypatch):
+    from adpilot import entitlements as ent
+    from adpilot import gallery, usage
+    from adpilot.video import casting
+
+    e, aid, c, o, ws = env["e"], env["aid"], env["cust"], env["other"], CastingWaveSpeed()
+    _casting_env(env, monkeypatch, ws)
+    monkeypatch.setenv("ADPILOT_HOUSE_CAST", "1")
+    spent_before = usage.get_usage()["spend"]
+    r = c.get("/presenters?brand=demo")
+    assert r.status_code == 200
+    house = r.json()["house"]
+    assert [p["name"] for p in house] == [x["name"] for x in casting.HOUSE_CAST]             # cast order
+    assert all(p["house"] is True and p["status"] == "queued" and p["credits"] == 0 and p["brand"] == "" for p in house)
+    assert r.json()["presenters"] == []
+    # a second listing (any account) queues nothing more
+    n_jobs = len(ws.calls)
+    assert len(o.get("/presenters").json()["house"]) == len(casting.HOUSE_CAST) and len(ws.calls) == n_jobs
+    assert casting.seed_house() == []
+    _drain(env)
+    posts = [x for x in ws.calls if x["method"] == "POST"]
+    assert len(posts) == 4 * len(casting.HOUSE_CAST) and all(x["url"] == PORTRAIT_URL for x in posts)
+    house = c.get("/presenters?brand=demo").json()["house"]
+    assert all(p["status"] == "ready" and len(p["portraits"]) == 4 for p in house)
+    mara = [p for p in house if p["name"] == "Mara"][0]
+    assert mara["voice"] == "warm"
+    # the portraits belong to the house cast: every account may view them, none owns them
+    for p in mara["portraits"]:
+        assert gallery.owner_of(p["image_id"]) == casting.HOUSE_OWNER
+        assert gallery.can_access(p["image_id"], aid) and gallery.can_access(p["image_id"], env["oid"])
+        assert c.get(p["url"]).status_code == 200 and o.get(p["url"]).status_code == 200
+    # spend: the platform's monthly meter only, no account credits, no account house-spend
+    assert usage.get_usage()["spend"] == pytest.approx(spent_before + 0.07 * 4 * len(casting.HOUSE_CAST))
+    assert float(ent.snapshot(aid)["houseSpendUsd"]) == 0 and float(ent.snapshot(casting.HOUSE_OWNER)["houseSpendUsd"]) == 0
+    # tenants cannot rename or forget a house presenter
+    assert c.patch(f"/presenters/{mara['id']}", json={"name": "x"}).status_code == 404
+    assert c.delete(f"/presenters/{mara['id']}").status_code == 404
+    assert len(c.get("/presenters").json()["house"]) == len(casting.HOUSE_CAST)
+    # both accounts film the same default presenter, on their own brand, with its voice
+    assert o.post("/brands", json={"name": "Other", "slug": "other", "url": "https://other.example"}).status_code == 200
+    ws.calls.clear()
+    before = e.available(aid)
+    r = c.post("/videos/presenter", json={"brand": "demo", "presenter_id": mara["id"], "script": SCRIPT, "aspect": "9:16"})
+    assert r.status_code == 202, r.text
+    out = r.json()
+    assert out["presenter_id"] == mara["id"] and e.available(aid) == before - 59
+    doc = c.get(f"/videos/{out['video_doc_id']}").json()["doc"]
+    assert doc["audio"]["voice"] == "warm" and doc["scenes"][0]["asset_id"] == mara["chosen_image_id"]
+    r2 = o.post("/videos/presenter", json={"brand": "other", "presenter_id": mara["id"], "script": SCRIPT, "voice": "deep"})
+    assert r2.status_code == 202, r2.text
+    _drain(env)
+    assert _job(env, out["job_id"])["status"] == "succeeded", _job(env, out["job_id"])
+    j2 = o.get(f"/jobs/{r2.json()['job_id']}").json()
+    assert j2["status"] == "succeeded", j2
+    submits = [x for x in ws.calls if x["method"] == "POST"]
+    assert len(submits) == 2 and all(x["url"].endswith("/heygen/avatar-6/turbo") for x in submits)
+    # a house presenter never satisfies a tenant-only lookup
+    assert casting.get(aid, mara["id"]) is None and casting.get_house(mara["id"])["name"] == "Mara"
+    assert casting.get_house("c" + "0" * 20) is None
+
+
+def test_the_house_cast_retries_failures_and_the_admin_can_force_it(env, monkeypatch):
+    from adpilot.video import casting
+
+    c, admin, ws = env["cust"], env["admin"], CastingWaveSpeed(refuse={"google/nano-banana-3/text-to-image"})
+    _casting_env(env, monkeypatch, ws)
+    monkeypatch.setenv("ADPILOT_HOUSE_CAST", "1")
+    monkeypatch.setattr(env["vr"], "_http_bytes", ws.upload)
+    from adpilot.providers import router as R
+
+    monkeypatch.setattr(R, "available", lambda task: False)       # no fallback chain either: every casting fails
+    st = admin.get("/admin/api/presenters/house").json()
+    assert st["enabled"] is True and st["available"] is True and st["wanted"] == [x["name"] for x in casting.HOUSE_CAST]
+    assert st["presenters"] == []
+    assert c.get("/admin/api/presenters/house").status_code in (401, 403)       # platform admin only
+    r = admin.post("/admin/api/presenters/house", json={})
+    assert r.status_code == 200 and len(r.json()["queued"]) == len(casting.HOUSE_CAST)
+    _drain(env)
+    house = c.get("/presenters").json()["house"]
+    assert len(house) == len(casting.HOUSE_CAST) and all(p["status"] == "failed" for p in house)
+    assert all(p["credits"] == 0 for p in house)
+    # within the hour nothing is retried; force recasts at once and the failed ones disappear
+    assert casting.seed_house() == []
+    assert admin.post("/admin/api/presenters/house", json={}).json()["queued"] == []
+    ws.refuse = set()
+    r = admin.post("/admin/api/presenters/house", json={"force": True})
+    assert r.status_code == 200 and len(r.json()["queued"]) == len(casting.HOUSE_CAST)
+    _drain(env)
+    house = c.get("/presenters").json()["house"]
+    assert len(house) == len(casting.HOUSE_CAST) and all(p["status"] == "ready" for p in house)
+    # after the hour a failed one is retried by the next listing
+    env["clock"].t += casting.HOUSE_RETRY_S + 1
+    rec = casting.house_records()[0]
+    rec["status"], rec["createdAt"] = "failed", __import__("time").time() - casting.HOUSE_RETRY_S - 5
+    casting._put(rec, rec["id"], casting.HOUSE_OWNER)
+    assert len(casting.seed_house()) == 1
+    # switched off: nothing is listed and nothing is seeded
+    monkeypatch.setenv("ADPILOT_HOUSE_CAST", "0")
+    assert c.get("/presenters").json()["house"] == []
+    assert admin.post("/admin/api/presenters/house", json={}).status_code == 409

@@ -280,6 +280,10 @@ C = {
                  "marque conserve autant de présentateurs que son offre le permet et les filme encore et "
                  "encore. Le niveau premium ({w_premium} crédits par tranche de {block_s} secondes de parole "
                  "commencée) est inclus à partir de l'offre Business."),
+                ("Présentateurs inclus : six personnes synthétiques (marquées « [[vx.cast.houseTag]] ») sont prêtes pour "
+                 "chaque compte, sans frais de casting — choisissez-en une, écrivez le script et filmez. Elles sont "
+                 "partagées par tous les comptes et ne peuvent être ni renommées ni oubliées ; castez la vôtre pour un "
+                 "visage réservé à votre marque."),
             ],
             "notes": [
                 ("Avant la passe finale, chaque sous-titre est vérifié : il reste dans la zone sûre de la plateforme (où "

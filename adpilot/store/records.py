@@ -48,6 +48,9 @@ from typing import Any, Iterable, Optional
 
 PLATFORM = "__platform__"
 HOUSE = "default"
+# the platform's shared presenter cast: records and portraits every tenant may *view*
+# (never write). A reserved owner, not an account anyone can sign in to.
+HOUSE_CAST = "housecast"
 DEFAULT_LIMIT = 200
 MAX_LIMIT = 1000
 RESERVED = ("id", "accountId", "updatedAt")

@@ -2587,6 +2587,30 @@ def admin_bugs(request: Request, status: Optional[str] = None):
     return {"bugs": _bugs.list_bugs(status), "counts": _bugs.counts()}
 
 
+@app.get("/admin/api/presenters/house")
+def admin_house_cast(request: Request):
+    """The platform's default presenter cast and whether its engine is configured."""
+    from ..video import casting as _casting
+
+    return {"enabled": _casting.house_enabled(), "available": _casting.available(),
+            "wanted": [e["name"] for e in _casting.HOUSE_CAST],
+            "presenters": [_casting.public(r) for r in _casting.house_records()]}
+
+
+@app.post("/admin/api/presenters/house")
+def admin_house_cast_seed(request: Request, payload: Optional[dict] = None):
+    """(Re)cast the default presenters that are missing or failed. ``{"force": true}``
+    retries failed ones at once instead of after the hour."""
+    from ..video import casting as _casting
+
+    if not _casting.house_enabled():
+        raise HTTPException(409, "the default cast is switched off on this deployment")
+    if not _casting.available():
+        raise HTTPException(503, "no portrait engine is configured")
+    queued = _casting.seed_house(force=bool((payload or {}).get("force")))
+    return {"queued": queued, "presenters": [_casting.public(r) for r in _casting.house_records()]}
+
+
 @app.post("/admin/api/bugs/{bug_id}")
 def admin_bug_update(bug_id: str, payload: dict, request: Request):
     from .. import bugs as _bugs

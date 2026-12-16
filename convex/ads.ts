@@ -78,6 +78,15 @@ export const _listAdsets = internalQuery({
   },
 });
 
+// The row stores created_at as the backend serialises it ("...Z"); the dashboard names
+// the row by the same instant in isoformat ("...+00:00"). Both must match the row.
+function sameInstant(a: string, b: string): boolean {
+  const norm = (s: string) => s.trim().replace(/\+00:00$/, "Z");
+  if (norm(a) === norm(b)) return true;
+  const x = Date.parse(a), y = Date.parse(b);
+  return Number.isFinite(x) && Number.isFinite(y) && x === y;
+}
+
 export const _deleteAdset = internalMutation({
   // An ad set has no natural id: the dashboard names it by brand + the created_at it
   // was listed with. Only rows of THIS account are read, so another tenant's row with
@@ -90,7 +99,7 @@ export const _deleteAdset = internalMutation({
       .collect();
     let n = 0;
     for (const r of rows) {
-      if (String((r.data || {}).created_at || "") === createdAt) { await ctx.db.delete(r._id); n += 1; }
+      if (sameInstant(String((r.data || {}).created_at || ""), createdAt)) { await ctx.db.delete(r._id); n += 1; }
     }
     return n;
   },

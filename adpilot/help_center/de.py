@@ -284,6 +284,10 @@ C = {
                  "synthetische Person für die Marke (vier Porträts, einmalig {cast_credits} Credits); die Marke "
                  "hält so viele Presenter, wie ihr Plan erlaubt, und dreht sie immer wieder. Die Stufe Premium "
                  "({w_premium} Credits je angefangene {block_s} Sekunden) ist ab dem Plan Business enthalten."),
+                ("Enthaltene Presenter: sechs synthetische Personen (markiert „[[vx.cast.houseTag]]“) stehen jedem Konto "
+                 "bereit, ohne Casting-Gebühr — einen wählen, Skript schreiben, drehen. Sie werden von allen Konten geteilt "
+                 "und können weder umbenannt noch vergessen werden; casten Sie Ihren eigenen für ein Gesicht, das nur Ihre "
+                 "Marke nutzt."),
             ],
             "notes": [
                 ("Vor dem letzten Durchgang wird jeder Untertitel geprüft: Er bleibt in der sicheren Zone der Plattform "

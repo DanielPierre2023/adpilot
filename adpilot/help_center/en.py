@@ -254,6 +254,9 @@ C = {
                  "person for the brand (four portraits, {cast_credits} credits once); the brand keeps as many "
                  "presenters as its plan allows and films them again and again. The premium tier "
                  "({w_premium} credits per started {block_s} seconds) is included from the Business plan."),
+                ("Included presenters: six synthetic people (marked “[[vx.cast.houseTag]]”) are ready for every account, "
+                 "no casting fee — pick one, write the script and film. They are shared by all accounts and cannot be "
+                 "renamed or forgotten; cast your own for a face only your brand uses."),
             ],
             "notes": [
                 ("Before the final pass every caption is checked: it stays inside the platform's safe zone (where "

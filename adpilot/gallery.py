@@ -33,6 +33,8 @@ import secrets as _secrets
 from pathlib import Path
 from typing import Optional, Tuple
 
+from .store.records import HOUSE_CAST
+
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
 # a media id as it appears in URLs: our 32-hex disk ids or a Convex storage id
 MEDIA_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
@@ -139,6 +141,8 @@ def can_access(media_id: str, account_id: Optional[str], *, platform_admin: bool
         return False         # fail closed: an unreadable index must not make media "legacy"
     if not found:
         return legacy_media_served()
+    if owner == HOUSE_CAST:
+        return True          # the shared presenter cast's portraits: viewable by every signed-in account
     return owner == _account(account_id)
 
 

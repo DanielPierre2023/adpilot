@@ -5,7 +5,8 @@
   the portraits (see :mod:`adpilot.video.casting`). **402** ``not_in_plan`` when the plan
   has no presenters, ``cast_limit`` when the brand already keeps the plan's number.
 * ``GET  /presenters?brand=``       — the account's cast presenters (agency members: only
-  their clients' brands), newest first.
+  their clients' brands), newest first, plus ``house``: the platform's default presenters
+  every account may film (seeded on first use; see :func:`casting.seed_house`).
 * ``PATCH /presenters/{id}``        — rename, or choose which portrait is the face.
 * ``DELETE /presenters/{id}``       — forget a presenter (its portraits stay in the gallery
   for spots already made).
@@ -99,9 +100,13 @@ def presenters_list(brand: Optional[str] = None, _r=Depends(require_role("viewer
     if allowed is not None:
         rows = [r for r in rows if r.get("brand") in allowed]
     p = ent.plan(ent.plan_of(aid))
+    house: list = []
+    if casting.house_enabled():
+        casting.seed_house()                       # idempotent; never raises
+        house = [casting.public(r) for r in casting.house_records()]
     return {"presenters": [casting.public(r) for r in rows], "limit_per_brand": int(p["features"]["presenters"]),
             "credits": casting.fee(), "available": casting.available(),
-            "premium_in_plan": bool(p["features"]["premium_presenter"])}
+            "premium_in_plan": bool(p["features"]["premium_presenter"]), "house": house}
 
 
 @router.patch("/presenters/{pid}")

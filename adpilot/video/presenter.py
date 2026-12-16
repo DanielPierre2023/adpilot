@@ -199,8 +199,12 @@ def _tick(ctx: jobs.JobContext, rec: dict, aid: str) -> dict:
     rec["status"] = "running"
 
     if rec.get("stage") == "voice":
+        from . import casting as _casting
+
         image_id = str(pr.get("imageId") or "")
-        if not _IMG_RE.match(image_id) or not pl._owned(image_id, aid):
+        house = _casting.get_house(str(pr.get("castId") or "")) if pr.get("castId") else None
+        if not _IMG_RE.match(image_id) or not (pl._owned(image_id, aid)
+                                               or (house and _casting.face_ok(house, image_id, aid))):
             raise jobs.PermanentError("the presenter photo is gone")
         image = gallery.load_image(image_id)
         if not image:
@@ -208,7 +212,7 @@ def _tick(ctx: jobs.JobContext, rec: dict, aid: str) -> dict:
         ctx.progress(8, "recording the voice")
         doc = rec.get("doc") or {}
         audio = tts.synth(pr.get("script") or "", pr.get("voice") or "", doc.get("language") or "en",
-                          source="house")
+                          source="house", account={"id": aid})
         if not audio:
             raise jobs.PermanentError("no voice engine is configured for the presenter")
         rec["speechSeconds"] = round(_seconds_of(audio, ".mp3") or float(pr.get("estimatedSeconds") or 0), 2)

@@ -6,6 +6,10 @@ Providers, tried in order (APIs checked Dec 2026):
   (``xi-api-key``; ``model_id`` default ``eleven_v4``, override ``ADPILOT_ELEVENLABS_MODEL``;
   voice default ``ADPILOT_ELEVENLABS_VOICE``). Multilingual; the answer carries the audio
   (base64) and character timestamps, which become the captions' word times.
+* ``wavespeed``  — the house aggregator's HD speech model (the catalogue's ``speech``
+  ladder, premium rung: stock voice ids) when neither direct key is set. The platform
+  already runs on this key, so a voice-over never silently falls away. Submit + poll;
+  no word times (captions are then timed by word length).
 * ``openai``     — ``POST https://api.openai.com/v1/audio/speech`` (``gpt-4o-mini-tts``,
   override ``ADPILOT_OPENAI_TTS_MODEL``). OpenAI has deprecated this endpoint's models
   with shutdown on 2027-01-06; ElevenLabs is therefore first in the chain.
@@ -65,8 +69,90 @@ def _post(url: str, headers: dict, body: dict, timeout: int = 60) -> bytes:
 
 
 def available(source: str = "house", account: Optional[dict] = None) -> bool:
-    return bool(_key(source, account, ("elevenlabs",), ("ELEVENLABS_API_KEY",))
-                or _key(source, account, ("openai",), ("OPENAI_API_KEY",)))
+    if _key(source, account, ("elevenlabs",), ("ELEVENLABS_API_KEY",)) or \
+            _key(source, account, ("openai",), ("OPENAI_API_KEY",)):
+        return True
+    return source == "house" and _ws_ready()
+
+
+# -- the house aggregator's speech model (stock voices) ------------------------------- #
+# Style -> the HD model's system voice ids (its option list; a clone id is a twin's own).
+WS_VOICES = {"warm": "Friendly_Person", "bright": "Lively_Girl", "deep": "Deep_Voice_Man", "calm": "Calm_Woman"}
+WS_POLL_S = 2.0
+WS_MAX_WAIT_S = 150.0
+
+
+def _ws():
+    from ..providers import video_router as vr
+
+    try:
+        p = vr.get_provider("wavespeed")
+    except KeyError:
+        return None, ""
+    return p, vr.house_key(p)
+
+
+def _ws_model() -> str:
+    from ..providers import catalog
+
+    try:
+        m = catalog.pick("speech", "complex").id
+    except Exception:
+        return ""
+    return m if "minimax" in m else ""            # stock voice ids are the MiniMax family's
+
+
+def _ws_ready() -> bool:
+    p, key = _ws()
+    return bool(p and key and _ws_model())
+
+
+def _ws_synth(text: str, voice: str, language: str, account: Optional[dict]) -> Optional[bytes]:
+    """Text -> MP3 on the aggregator's HD speech model: submit, poll (bounded), download.
+    The list price per 1k characters is recorded as house spend for the account."""
+    import time
+
+    from ..providers import catalog
+    from ..providers import video_router as vr
+    from . import pipeline as pl
+    from .fetch import fetch_media
+
+    p, key = _ws()
+    model = _ws_model()
+    if not (p and key and model):
+        return None
+    aid = pl._aid((account or {}).get("id") if account else None)
+    usd = catalog.usd("speech", "complex", max(1.0, -(-len(text) // 1000)))
+    if not pl._house_budget_ok(aid, usd):
+        _log.info("house speech skipped: budget")
+        return None
+    try:
+        sub = p.submit_speech(model, text, language, key, voice_id=WS_VOICES.get(voice, "Friendly_Person"))
+    except vr.ProviderError as e:
+        _log.warning("house speech refused: %s", type(e).__name__)
+        return None
+    pl._record_spend(aid, usd)
+    deadline = time.monotonic() + WS_MAX_WAIT_S
+    while True:
+        try:
+            res = p.poll(sub, key)
+        except Exception as e:
+            _log.warning("house speech poll failed: %s", type(e).__name__)
+            return None
+        if res.state == "done" and str(res.url or "").startswith("https://"):
+            try:
+                audio = fetch_media(res.url)
+            except Exception as e:
+                _log.warning("house speech download failed: %s", type(e).__name__)
+                return None
+            return audio or None
+        if res.state != "pending":
+            _log.warning("house speech failed upstream: %s", str(res.error or "")[:120])
+            return None
+        if time.monotonic() > deadline:
+            _log.warning("house speech timed out")
+            return None
+        time.sleep(WS_POLL_S)
 
 
 def synth(text: str, voice: str = "", language: str = "en", *, source: str = "house",
@@ -137,4 +223,8 @@ def synth_timed(text: str, voice: str = "", language: str = "en", *, source: str
                                           "like a premium commercial voice-over."}), None
         except Exception as e:
             _log.warning("OpenAI TTS failed: %s", type(e).__name__)
+    if source == "house":
+        audio = _ws_synth(text, voice, language, account)
+        if audio:
+            return audio, None
     return None, None

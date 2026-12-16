@@ -269,6 +269,10 @@ C = {
                  "brandul păstrează atâția prezentatori cât permite planul și îi filmează din nou și din nou. "
                  "Nivelul premium ({w_premium} credite pentru fiecare interval început de {block_s} secunde) "
                  "este inclus începând cu planul Business."),
+                ("Prezentatori incluși: șase persoane sintetice (marcate „[[vx.cast.houseTag]]”) sunt pregătite pentru "
+                 "orice cont, fără taxă de casting — alegeți unul, scrieți scenariul și filmați. Sunt comuni tuturor "
+                 "conturilor și nu pot fi redenumiți sau uitați; distribuiți propriul prezentator pentru un chip folosit "
+                 "doar de brandul dumneavoastră."),
             ],
             "notes": [
                 ("Înainte de pasul final, fiecare subtitrare este verificată: rămâne în zona sigură a platformei (unde "

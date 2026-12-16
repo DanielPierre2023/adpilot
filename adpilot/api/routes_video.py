@@ -389,11 +389,11 @@ def video_presenter(req: PresenterCreate, request: Request, _p=Depends(require_p
     voice = req.voice
     cast_id = None
     if req.presenter_id:
-        cast = _casting.get(aid, req.presenter_id)
-        if not cast or cast.get("brand") != req.brand:
+        cast = _casting.get_any(aid, req.presenter_id)         # the account's own, or a house presenter
+        if not cast or (not _casting.is_house(cast) and cast.get("brand") != req.brand):
             raise HTTPException(404, "unknown presenter")
         image_id = _casting.face_of(cast)
-        if not image_id or not pl._owned(image_id, aid):
+        if not image_id or not _casting.face_ok(cast, image_id, aid):
             raise HTTPException(409, {"message": "This presenter is not ready yet.", "code": "presenter_not_ready"})
         cast_id = cast["id"]
         if "voice" not in req.model_fields_set and cast.get("voice"):

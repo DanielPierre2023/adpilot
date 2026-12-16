@@ -208,7 +208,9 @@ C = {
                  "higher-fidelity engine; the standard chain has two engines in failover order. Cast presenters (POST "
                  "/presenters/cast, GET /presenters) are synthetic people a brand keeps: four AI-marked portraits for "
                  "a one-time {cast_credits}-credit fee, a per-brand number set by the plan, then filmed with "
-                 "presenter_id instead of a photo."),
+                 "presenter_id instead of a photo. GET /presenters also returns house: the platform's six default "
+                 "presenters (seeded once on the house engines, no credits), which every account may film but not "
+                 "rename or delete."),
                 ("[[rx.nav]] (ad remix, house engines only): POST /remix/static edits one of the account's own "
                  "pictures from a prompt (+ up to {remix_refs} own reference pictures), {remix_credits} image credits; "
                  "POST /remix/clone makes a new ad in the format of an uploaded reference video (POST "

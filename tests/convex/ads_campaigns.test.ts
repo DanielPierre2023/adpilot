@@ -55,3 +55,20 @@ test("deleteAdset removes only this account's row with that brand + created_at; 
   expect(await t.mutation(api.ads.deleteCampaign, { id: "demo-awareness-1", accountId: a })).toBe(true);
   expect(await t.query(api.ads.listCampaigns, { accountId: a })).toEqual([]);
 });
+
+test("deleteAdset matches the stored 'Z' timestamp when the dashboard sends '+00:00' (and the reverse)", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("ADPILOT_ALLOW_OPEN_STORE", "1");
+  const t = convexTest(schema, modules);
+  const a = "acc_a";
+  const row = (created_at: string) => ({ brand: "demo", objective: "awareness", variants: [], created_at });
+  // the backend stores pydantic's JSON form (microseconds + Z); the history row key is isoformat (+00:00)
+  await t.mutation(api.ads.saveAdset, { adset: row("2026-12-15T20:05:05.454068Z"), accountId: a });
+  await t.mutation(api.ads.saveAdset, { adset: row("2026-12-15T21:00:00+00:00"), accountId: a });
+  await t.mutation(api.ads.saveAdset, { adset: row("2026-12-15T22:00:00.000000Z"), accountId: a });
+  expect(await t.mutation(api.ads.deleteAdset, { brand: "demo", createdAt: "2026-12-15T20:05:05.454068+00:00", accountId: a })).toBe(1);
+  expect(await t.mutation(api.ads.deleteAdset, { brand: "demo", createdAt: "2026-12-15T21:00:00Z", accountId: a })).toBe(1);
+  // a different second never matches
+  expect(await t.mutation(api.ads.deleteAdset, { brand: "demo", createdAt: "2026-12-15T22:00:01+00:00", accountId: a })).toBe(0);
+  expect((await t.query(api.ads.listAdsets, { accountId: a })).length).toBe(1);
+});
