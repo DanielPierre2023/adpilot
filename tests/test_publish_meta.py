@@ -659,7 +659,7 @@ def test_status_and_specs_endpoints(env, monkeypatch):
     assert st["scheduler_configured"] is True and st["public_origin_configured"] is True
     assert st["meta_app_configured"] is False
     sp = c.get("/publish/specs").json()["networks"]
-    assert sp["instagram"]["caption_max"] == 2200 and sp["meta"]["formats"] == ["post", "carousel"]
+    assert sp["instagram"]["caption_max"] == 2200 and sp["meta"]["formats"] == ["post", "link", "carousel"]
 
 
 # --------------------------------------------------------------------------- #

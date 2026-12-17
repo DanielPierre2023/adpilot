@@ -14,7 +14,12 @@
       'pub.noDest': 'No connected accounts for this brand yet.',
       'pub.connect': 'Connect Facebook & Instagram', 'pub.reconnect': 'Reconnect',
       'pub.caption': 'Caption', 'pub.format': 'Format',
-      'pub.fmt.post': 'Post', 'pub.fmt.carousel': 'Carousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.fmt.post': 'Post', 'pub.fmt.link': 'Link post', 'pub.fmt.carousel': 'Carousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.card': 'Link card', 'pub.card.h': 'Facebook shows this under the picture: your domain, the headline, the description and a button. The button follows the ad’s call to action. Instagram has no link cards: there the link goes into the caption and the first comment.',
+      'pub.headline': 'Headline', 'pub.description': 'Description', 'pub.card.ok': '{domain} is verified for this Page: the card shows your creative, with the button.',
+      'pub.card.unverified': '{domain} is not verified for this Page yet: this goes out as a photo post (picture, link in the caption and first comment) without the card and button. Verify the domain once in Meta Business Manager.',
+      'pub.card.unverifiedLink': '{domain} is not verified for this Page yet: Facebook shows the website’s own preview picture and title on the card, not your creative. Verify the domain once in Meta Business Manager.',
+      'pub.card.how': 'How to verify the domain', 'pub.btn.LEARN_MORE': 'Learn more', 'pub.btn.SIGN_UP': 'Sign up', 'pub.btn.SHOP_NOW': 'Shop now', 'pub.btn.SUBSCRIBE': 'Subscribe', 'pub.btn.DOWNLOAD': 'Download', 'pub.btn.BOOK_TRAVEL': 'Book now', 'pub.btn.GET_QUOTE': 'Get quote', 'pub.btn.WATCH_MORE': 'Watch more',
       'pub.when': 'When', 'pub.now': 'Post now', 'pub.schedule': 'Schedule', 'pub.timezone': 'Time zone',
       'pub.allVariants': 'Publish all variants', 'pub.allVariantsNote': 'Each variant goes out with its own caption and image.',
       'pub.check': 'Check', 'pub.preview': 'Preview', 'pub.firstComment': 'First comment', 'pub.sending': 'Publishing…',
@@ -73,7 +78,12 @@
       'pub.noDest': 'Niciun cont conectat pentru acest brand.',
       'pub.connect': 'Conectează Facebook și Instagram', 'pub.reconnect': 'Reconectează',
       'pub.caption': 'Text', 'pub.format': 'Format',
-      'pub.fmt.post': 'Postare', 'pub.fmt.carousel': 'Carusel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.fmt.post': 'Postare', 'pub.fmt.link': 'Postare cu link', 'pub.fmt.carousel': 'Carusel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.card': 'Cardul linkului', 'pub.card.h': 'Facebook arată sub imagine: domeniul tău, titlul, descrierea și un buton. Butonul urmează îndemnul reclamei. Instagram nu are carduri de link: acolo linkul intră în text și în primul comentariu.',
+      'pub.headline': 'Titlu', 'pub.description': 'Descriere', 'pub.card.ok': '{domain} este verificat pentru această pagină: cardul arată creația ta, cu butonul.',
+      'pub.card.unverified': '{domain} nu este încă verificat pentru această pagină: postarea pleacă drept postare foto (imagine, link în text și în primul comentariu), fără card și buton. Verifică domeniul o singură dată în Meta Business Manager.',
+      'pub.card.unverifiedLink': '{domain} nu este încă verificat pentru această pagină: Facebook arată pe card imaginea și titlul de previzualizare ale site-ului, nu creația ta. Verifică domeniul o singură dată în Meta Business Manager.',
+      'pub.card.how': 'Cum verifici domeniul', 'pub.btn.LEARN_MORE': 'Află mai multe', 'pub.btn.SIGN_UP': 'Înscrie-te', 'pub.btn.SHOP_NOW': 'Cumpără acum', 'pub.btn.SUBSCRIBE': 'Abonează-te', 'pub.btn.DOWNLOAD': 'Descarcă', 'pub.btn.BOOK_TRAVEL': 'Rezervă', 'pub.btn.GET_QUOTE': 'Cere ofertă', 'pub.btn.WATCH_MORE': 'Vezi mai mult',
       'pub.when': 'Când', 'pub.now': 'Publică acum', 'pub.schedule': 'Programează', 'pub.timezone': 'Fus orar',
       'pub.allVariants': 'Publică toate variantele', 'pub.allVariantsNote': 'Fiecare variantă pleacă cu textul și imaginea ei.',
       'pub.check': 'Verifică', 'pub.preview': 'Previzualizare', 'pub.firstComment': 'Primul comentariu', 'pub.sending': 'Se publică…',
@@ -132,7 +142,12 @@
       'pub.noDest': 'Δεν υπάρχουν συνδεδεμένοι λογαριασμοί για αυτή τη μάρκα.',
       'pub.connect': 'Σύνδεση Facebook & Instagram', 'pub.reconnect': 'Επανασύνδεση',
       'pub.caption': 'Κείμενο', 'pub.format': 'Μορφή',
-      'pub.fmt.post': 'Ανάρτηση', 'pub.fmt.carousel': 'Καρουζέλ', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.fmt.post': 'Ανάρτηση', 'pub.fmt.link': 'Ανάρτηση με σύνδεσμο', 'pub.fmt.carousel': 'Καρουζέλ', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.card': 'Κάρτα συνδέσμου', 'pub.card.h': 'Το Facebook δείχνει κάτω από την εικόνα: τον ιστότοπό σας, τον τίτλο, την περιγραφή και ένα κουμπί. Το κουμπί ακολουθεί το κάλεσμα της διαφήμισης. Το Instagram δεν έχει κάρτες συνδέσμου: εκεί ο σύνδεσμος μπαίνει στο κείμενο και στο πρώτο σχόλιο.',
+      'pub.headline': 'Τίτλος', 'pub.description': 'Περιγραφή', 'pub.card.ok': 'Το {domain} είναι επαληθευμένο για αυτή τη σελίδα: η κάρτα δείχνει το δημιουργικό σας, με το κουμπί.',
+      'pub.card.unverified': 'Το {domain} δεν είναι ακόμη επαληθευμένο για αυτή τη σελίδα: η ανάρτηση φεύγει ως ανάρτηση φωτογραφίας (εικόνα, σύνδεσμος στο κείμενο και στο πρώτο σχόλιο), χωρίς κάρτα και κουμπί. Επαληθεύστε τον ιστότοπο μία φορά στο Meta Business Manager.',
+      'pub.card.unverifiedLink': 'Το {domain} δεν είναι ακόμη επαληθευμένο για αυτή τη σελίδα: το Facebook δείχνει στην κάρτα την εικόνα και τον τίτλο προεπισκόπησης του ιστότοπου, όχι το δημιουργικό σας. Επαληθεύστε τον ιστότοπο μία φορά στο Meta Business Manager.',
+      'pub.card.how': 'Πώς επαληθεύετε τον ιστότοπο', 'pub.btn.LEARN_MORE': 'Μάθετε περισσότερα', 'pub.btn.SIGN_UP': 'Εγγραφείτε', 'pub.btn.SHOP_NOW': 'Αγοράστε τώρα', 'pub.btn.SUBSCRIBE': 'Γίνετε συνδρομητής', 'pub.btn.DOWNLOAD': 'Λήψη', 'pub.btn.BOOK_TRAVEL': 'Κράτηση', 'pub.btn.GET_QUOTE': 'Ζητήστε προσφορά', 'pub.btn.WATCH_MORE': 'Δείτε περισσότερα',
       'pub.when': 'Πότε', 'pub.now': 'Δημοσίευση τώρα', 'pub.schedule': 'Προγραμματισμός', 'pub.timezone': 'Ζώνη ώρας',
       'pub.allVariants': 'Δημοσίευση όλων των παραλλαγών', 'pub.allVariantsNote': 'Κάθε παραλλαγή φεύγει με το δικό της κείμενο και εικόνα.',
       'pub.check': 'Έλεγχος', 'pub.preview': 'Προεπισκόπηση', 'pub.firstComment': 'Πρώτο σχόλιο', 'pub.sending': 'Δημοσίευση…',
@@ -191,7 +206,12 @@
       'pub.noDest': 'Aucun compte connecté pour cette marque.',
       'pub.connect': 'Connecter Facebook et Instagram', 'pub.reconnect': 'Reconnecter',
       'pub.caption': 'Texte', 'pub.format': 'Format',
-      'pub.fmt.post': 'Publication', 'pub.fmt.carousel': 'Carrousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.fmt.post': 'Publication', 'pub.fmt.link': 'Publication avec lien', 'pub.fmt.carousel': 'Carrousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.card': 'Carte du lien', 'pub.card.h': 'Facebook affiche sous l’image : votre domaine, le titre, la description et un bouton. Le bouton suit l’appel à l’action de la publicité. Instagram n’a pas de carte de lien : le lien y va dans le texte et dans le premier commentaire.',
+      'pub.headline': 'Titre', 'pub.description': 'Description', 'pub.card.ok': '{domain} est vérifié pour cette Page : la carte montre votre création, avec le bouton.',
+      'pub.card.unverified': '{domain} n’est pas encore vérifié pour cette Page : la publication part en photo (image, lien dans le texte et dans le premier commentaire), sans carte ni bouton. Vérifiez le domaine une fois dans Meta Business Manager.',
+      'pub.card.unverifiedLink': '{domain} n’est pas encore vérifié pour cette Page : Facebook montre sur la carte l’image et le titre d’aperçu du site, pas votre création. Vérifiez le domaine une fois dans Meta Business Manager.',
+      'pub.card.how': 'Comment vérifier le domaine', 'pub.btn.LEARN_MORE': 'En savoir plus', 'pub.btn.SIGN_UP': 'S’inscrire', 'pub.btn.SHOP_NOW': 'Acheter', 'pub.btn.SUBSCRIBE': 'S’abonner', 'pub.btn.DOWNLOAD': 'Télécharger', 'pub.btn.BOOK_TRAVEL': 'Réserver', 'pub.btn.GET_QUOTE': 'Demander un devis', 'pub.btn.WATCH_MORE': 'Voir plus',
       'pub.when': 'Quand', 'pub.now': 'Publier maintenant', 'pub.schedule': 'Programmer', 'pub.timezone': 'Fuseau horaire',
       'pub.allVariants': 'Publier toutes les variantes', 'pub.allVariantsNote': 'Chaque variante part avec son propre texte et son image.',
       'pub.check': 'Vérifier', 'pub.preview': 'Aperçu', 'pub.firstComment': 'Premier commentaire', 'pub.sending': 'Publication…',
@@ -250,7 +270,12 @@
       'pub.noDest': 'Für diese Marke sind noch keine Konten verbunden.',
       'pub.connect': 'Facebook & Instagram verbinden', 'pub.reconnect': 'Neu verbinden',
       'pub.caption': 'Text', 'pub.format': 'Format',
-      'pub.fmt.post': 'Beitrag', 'pub.fmt.carousel': 'Karussell', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.fmt.post': 'Beitrag', 'pub.fmt.link': 'Link-Beitrag', 'pub.fmt.carousel': 'Karussell', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
+      'pub.card': 'Link-Karte', 'pub.card.h': 'Facebook zeigt unter dem Bild: Ihre Domain, die Überschrift, die Beschreibung und einen Button. Der Button folgt dem Handlungsaufruf der Anzeige. Instagram hat keine Link-Karten: dort kommt der Link in den Text und in den ersten Kommentar.',
+      'pub.headline': 'Überschrift', 'pub.description': 'Beschreibung', 'pub.card.ok': '{domain} ist für diese Seite verifiziert: die Karte zeigt Ihr Motiv, mit dem Button.',
+      'pub.card.unverified': '{domain} ist für diese Seite noch nicht verifiziert: der Beitrag geht als Foto-Beitrag hinaus (Bild, Link im Text und im ersten Kommentar), ohne Karte und Button. Verifizieren Sie die Domain einmal im Meta Business Manager.',
+      'pub.card.unverifiedLink': '{domain} ist für diese Seite noch nicht verifiziert: Facebook zeigt auf der Karte das Vorschaubild und den Titel der Website, nicht Ihr Motiv. Verifizieren Sie die Domain einmal im Meta Business Manager.',
+      'pub.card.how': 'So verifizieren Sie die Domain', 'pub.btn.LEARN_MORE': 'Mehr erfahren', 'pub.btn.SIGN_UP': 'Registrieren', 'pub.btn.SHOP_NOW': 'Jetzt kaufen', 'pub.btn.SUBSCRIBE': 'Abonnieren', 'pub.btn.DOWNLOAD': 'Herunterladen', 'pub.btn.BOOK_TRAVEL': 'Jetzt buchen', 'pub.btn.GET_QUOTE': 'Angebot anfordern', 'pub.btn.WATCH_MORE': 'Mehr ansehen',
       'pub.when': 'Wann', 'pub.now': 'Jetzt posten', 'pub.schedule': 'Planen', 'pub.timezone': 'Zeitzone',
       'pub.allVariants': 'Alle Varianten veröffentlichen', 'pub.allVariantsNote': 'Jede Variante geht mit ihrem eigenen Text und Bild raus.',
       'pub.check': 'Prüfen', 'pub.preview': 'Vorschau', 'pub.firstComment': 'Erster Kommentar', 'pub.sending': 'Wird veröffentlicht…',
@@ -389,7 +414,7 @@
     var caption = [c.headline, c.primary_text, tags].filter(function (p) { return p; }).join('\n\n');
     var img = mediaPath(x.image || x.image_url);
     return { caption: caption, link: x.link || null, media: img ? [{ type: 'image', url: img }] : [],
-      cta: c.cta || null, objective: x.objective || null };
+      cta: c.cta || null, objective: x.objective || null, headline: c.headline || '', description: c.primary_text || '' };
   }
   function countHashtags(s) { return (String(s || '').match(/(^|\s)#[^\s#]+/g) || []).length; }
   function randKey() {
@@ -493,6 +518,15 @@
     '.appub-pv .md.story{max-height:360px}' +
     '.appub-pv .cp{padding:9px 11px;font-size:13px;white-space:pre-wrap;word-break:break-word}' +
     '.appub-pv .cp .more{color:var(--muted)}' +
+    '.appub-pv .lc{border-top:1px solid var(--work-line);border-bottom:1px solid var(--work-line);background:var(--inner);padding:9px 11px}' +
+    '.appub-pv .lc .dom{font-family:var(--fm);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:3px;word-break:break-all}' +
+    '.appub-pv .lc .row{display:flex;align-items:center;gap:10px}.appub-pv .lc .txt{flex:1;min-width:0}' +
+    '.appub-pv .lc .hl{font-weight:700;font-size:13.5px;line-height:1.25}.appub-pv .lc .ds{font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:2px}' +
+    '.appub-pv .lc .ctab{flex:none;border:1px solid var(--line2,var(--work-line));border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:700;background:var(--panel,#fff);color:var(--ink);white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}' +
+    '.appub-pv .lcs{padding:6px 11px 0;font-size:12px;line-height:1.4}.appub-pv .lcs.ok{color:var(--ok-ink)}.appub-pv .lcs.warn{color:var(--warn-ink)}' +
+    '.appub-pv .lcs a{color:inherit;font-weight:700;text-decoration:underline;margin-left:4px}' +
+    '.appub-card{margin-top:4px}.appub-card input{display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid var(--field-b);border-radius:12px;padding:8px 10px;font:inherit;font-size:13.5px;background-color:var(--field);color:var(--ink);min-height:40px}' +
+    '.appub-hint{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}' +
     '.appub-pv .fc{padding:0 11px 10px;font-size:12.5px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;word-break:break-word}' +
     '.appub-pv .fc .k{font-family:var(--fm);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;flex:none}' +
     '.appub-iss{padding:0 11px 9px;font-size:12px}' +
@@ -632,7 +666,7 @@
     if (!brand || !brand.slug) { AP.toast(t('pub.noDest'), true); return; }
     var ui = overlay();
     var key = randKey();
-    var st = { dests: [], picked: {}, captions: {}, edited: {}, fmt: 'post', mode: 'now',
+    var st = { dests: [], picked: {}, captions: {}, edited: {}, fmt: 'post', mode: 'now', headline: ctx.headline || '', description: ctx.description || '',
       tz: localTz(), local: '', all: !!(ctx.all && ctx.variants && ctx.variants.length > 1), specs: {}, plan: null, busy: false };
     var closeBtn = h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.close'), onclick: ui.close });
     ui.sheet.appendChild(h('div', { cls: 'appub-head' }, [h('h2', { text: t('pub.publish') + ' · ' + (brand.name || brand.slug) }), closeBtn]));
@@ -661,6 +695,7 @@
       Object.keys(nets()).forEach(function (n) { caps[n] = variantCtx ? v.caption : captionFor(n); });
       return { brand: brand.slug, caption: v.caption || '', captions: caps, link: v.link || null,
         cta: v.cta || null, objective: v.objective || null,
+        headline: (variantCtx ? v.headline : st.headline) || null, description: (variantCtx ? v.description : st.description) || null,
         media: v.media || [], format: st.fmt, destinations: Object.keys(st.picked).filter(function (k) { return st.picked[k]; }),
         scheduled_for: scheduledIso(), timezone: st.mode === 'schedule' ? st.tz : null,
         idempotency_key: key + (i == null ? '' : '-' + i) };
@@ -713,12 +748,24 @@
       if (!Object.keys(allowed).length) allowed.post = true;
       if (!allowed[st.fmt]) st.fmt = 'post';
       var fsel = h('select');
-      ['post', 'carousel', 'reel', 'story'].forEach(function (f) {
+      ['post', 'link', 'carousel', 'reel', 'story'].forEach(function (f) {
         if (allowed[f]) { var o = h('option', { value: f, text: t('pub.fmt.' + f) }); if (f === st.fmt) o.selected = true; fsel.appendChild(o); }
       });
       fsel.addEventListener('change', function () { st.fmt = fsel.value; renderRight(); schedulePreview(); });
       left.appendChild(h('div', { cls: 'appub-k', text: t('pub.format') }));
       left.appendChild(h('div', { cls: 'appub-row' }, [fsel]));
+      // the link card (Facebook, one picture): headline + description under the picture
+      var m0 = (ctx.media || []);
+      if (allowed.link && m0.length === 1 && m0[0].type !== 'video' && !st.all) {
+        left.appendChild(h('div', { cls: 'appub-k', text: t('pub.card') }));
+        var hl = h('input', { type: 'text', maxlength: '200', placeholder: t('pub.headline'), 'aria-label': t('pub.headline') });
+        hl.value = st.headline;
+        hl.addEventListener('input', function () { st.headline = hl.value; schedulePreview(); });
+        var ds = h('input', { type: 'text', maxlength: '400', placeholder: t('pub.description'), 'aria-label': t('pub.description') });
+        ds.value = st.description;
+        ds.addEventListener('input', function () { st.description = ds.value; schedulePreview(); });
+        left.appendChild(h('div', { cls: 'appub-card' }, [hl, ds, h('div', { cls: 'appub-hint', text: t('pub.card.h') })]));
+      }
       // when
       left.appendChild(h('div', { cls: 'appub-k', text: t('pub.when') }));
       var bNow = h('button', { type: 'button', cls: st.mode === 'now' ? 'on' : '', text: t('pub.now') });
@@ -767,7 +814,28 @@
     }
     function issuesFor(id) {
       var p = st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0];
-      return p ? p.issues || [] : [];
+      // the domain note is rendered as the card's own status line, in the studio language
+      return p ? (p.issues || []).filter(function (i) { return i.code !== 'domain_unverified'; }) : [];
+    }
+    function planFor(id) {
+      return st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0] || null;
+    }
+    // the link card Facebook renders under the picture (domain, headline, description, button)
+    // and its status: verified domain = the creative is the card picture
+    function cardEls(p) {
+      var c = p && p.link_card;
+      if (!c) return [];
+      var out = [];
+      if (p.format === 'link') {
+        out.push(h('div', { cls: 'lc' }, [h('div', { cls: 'dom', text: c.domain || '' }),
+          h('div', { cls: 'row' }, [h('div', { cls: 'txt' }, [h('div', { cls: 'hl', text: c.name || '' }), c.description ? h('div', { cls: 'ds', text: c.description }) : null]),
+            h('span', { cls: 'ctab', text: t('pub.btn.' + (c.cta_type || 'LEARN_MORE')) })])]));
+      }
+      var dom = c.domain || '';
+      if (c.verified === true) out.push(h('div', { cls: 'lcs ok', text: '✓ ' + t('pub.card.ok').replace('{domain}', dom) }));
+      else out.push(h('div', { cls: 'lcs warn' }, [h('span', { text: '⚠ ' + t(p.format === 'link' ? 'pub.card.unverifiedLink' : 'pub.card.unverified').replace('{domain}', dom) }),
+        h('a', { href: '#help/publish', text: t('pub.card.how'), onclick: function () { ui.close(); } })]));
+      return out;
     }
     function renderRight() {
       clear(right);
@@ -776,6 +844,7 @@
       st.dests.forEach(function (d) {
         if (!st.picked[d.id]) return;
         var cap = plannedCaption(d.id) || captionFor(d.platform);
+        var pl = planFor(d.id), fmt = (pl && pl.format) || st.fmt;
         var limit = d.platform === 'instagram' ? 125 : 480;
         var chars = Array.from(cap);
         var cp = h('div', { cls: 'cp' }, [chars.slice(0, limit).join('')]);
@@ -783,7 +852,7 @@
         var md = null;
         if (m) {
           var src = safe(m.url, m.type === 'video' ? null : 'img');
-          if (src) md = h('div', { cls: 'md' + (st.fmt === 'story' ? ' story' : '') }, [
+          if (src) md = h('div', { cls: 'md' + (fmt === 'story' ? ' story' : '') }, [
             m.type === 'video' ? h('video', { src: src, muted: true, playsinline: true, controls: true, preload: 'metadata' }) : h('img', { src: src, alt: m.alt || '' })]);
         }
         var fc = plannedComment(d.id);
@@ -791,10 +860,10 @@
         var iss = h('div', { cls: 'appub-iss' });
         issuesFor(d.id).forEach(function (i) { iss.appendChild(h('div', { cls: i.level, text: i.message })); });
         var name = d.platform === 'instagram' ? (d.username || d.name) : (d.name || d.target);
-        var parts = st.fmt === 'story' ? [md] : (d.platform === 'instagram' ? [md, cp] : [cp, md]);
+        var parts = fmt === 'story' ? [md] : (d.platform === 'instagram' ? [md, cp] : [cp, md]);
         right.appendChild(h('div', { cls: 'appub-pv' }, [h('div', { cls: 'ph' }, [h('span', { cls: 'av' }),
-          h('span', { text: name || '' }), h('span', { cls: 'appub-net', text: (d.network_label || d.platform) + ' · ' + t('pub.fmt.' + st.fmt) })])]
-          .concat(parts).concat([fcEl, iss])));
+          h('span', { text: name || '' }), h('span', { cls: 'appub-net', text: (d.network_label || d.platform) + ' · ' + t('pub.fmt.' + fmt) })])]
+          .concat(parts).concat(cardEls(pl)).concat([fcEl, iss])));
       });
     }
     // "Publish all variants": each variant goes only to the picked destinations of its
@@ -931,6 +1000,7 @@
         // finished ones: offer this card's variant alone until the run is over
         var waiting = typeof AP.generating === 'function' && !!AP.generating();
         return openSheet({ brand: brand, caption: c.caption, link: c.link, media: c.media, cta: c.cta, objective: c.objective,
+                           headline: c.headline, description: c.description,
                            variants: waiting ? [v] : vs, kind: 'variant', waiting: waiting });
       }
     }

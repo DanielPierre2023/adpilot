@@ -5,6 +5,10 @@
 The studio uses ``public_specs()`` for its character counters and format pickers,
 so the limits live in exactly one place.
 
+A Facebook ``link`` post is one picture plus the website link: Facebook renders the
+link card (domain, headline, description) and a button under the picture
+(``publish/link_card.py``); photo posts never show a card.
+
 Sources (checked 2026-12-11): Instagram Graph API "IG User Media" reference
 (caption 2,200 chars / 30 hashtags / 20 mentions; feed image JPEG <= 8 MB, aspect
 4:5 to 1.91:1; Reels 3 s to 15 min, <= 300 MB; Story video 3 to 60 s, <= 100 MB;
@@ -18,14 +22,14 @@ from typing import Optional
 
 from .media import MediaRef
 
-FORMATS = ("post", "carousel", "reel", "story")
+FORMATS = ("post", "link", "carousel", "reel", "story")
 MB = 1024 * 1024
 
 SPECS: dict = {
     "meta": {
         "label": "Facebook Page",
         "caption_max": 63206,
-        "formats": ["post", "carousel"],
+        "formats": ["post", "link", "carousel"],
         "carousel": {"min": 2, "max": 10, "types": ["image"]},
         "image_max_bytes": 10 * MB,
         "video_max_s": 240 * 60,
@@ -111,6 +115,8 @@ def resolve_format(network: str, fmt: Optional[str], media: list[MediaRef]) -> s
         return "story"
     if f == "post" and len(media) > 1:
         f = "carousel"
+    if f == "link" and (len(media) != 1 or media[0].type != "image"):
+        f = "post" if len(media) <= 1 else "carousel"       # a link post is one picture + a link
     if network == "instagram" and f == "post" and len(media) == 1 and media[0].type == "video":
         f = "reel"
     return f
@@ -138,13 +144,15 @@ def validate(network: str, fmt: Optional[str], caption: str, media: list[MediaRe
         out.append(_warn("story_caption", "Instagram Stories do not show a caption"))
     if net == "instagram" and link:
         out.append(_warn("link", "Instagram does not make links in captions clickable"))
+    if f == "link" and not link:
+        out.append(_err("link_required", "a link post needs the website link (the card under the picture points at it)"))
     if not media:
         if sp.get("media_required") or f in ("carousel", "reel", "story"):
             out.append(_err("media_required", f"{sp['label']} {f} posts need an image or video"))
         elif not caption.strip() and not link:
             out.append(_err("empty", "add a caption, a link or media"))
         return out
-    if f in ("post", "reel", "story") and len(media) > 1:
+    if f in ("post", "link", "reel", "story") and len(media) > 1:
         out.append(_err("too_many", f"a {f} takes one image or video"))
     if f == "carousel":
         c = sp.get("carousel") or {}

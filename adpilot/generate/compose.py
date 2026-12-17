@@ -121,6 +121,7 @@ def _load_logo(url: Optional[str], max_px: int, account_id: Optional[str] = None
     out = None
     try:
         from ..netguard import open_image_bytes, safe_get
+        ctype = ""
         if ref:
             raw = gallery.load_image(ref)
             if not raw:
@@ -129,6 +130,12 @@ def _load_logo(url: Optional[str], max_px: int, account_id: Optional[str] = None
             r = safe_get(url, headers={"User-Agent": _UA}, timeout=8, max_bytes=5_000_000)
             r.raise_for_status()
             raw = r.content
+            ctype = r.headers.get("content-type", "") or ""
+        from ..render import logo as _logo
+        if _logo.is_svg(raw, ctype):             # a vector logo (many sites only have the SVG badge)
+            raw = _logo.rasterize_svg(raw, max(256, int(max_px) * 2)) or b""
+            if not raw:
+                raise ValueError("svg could not be rasterised")
         img = open_image_bytes(raw, mode="RGBA")
         w, h = img.size
         scale = min(max_px / max(w, 1), (max_px * 0.5) / max(h, 1))

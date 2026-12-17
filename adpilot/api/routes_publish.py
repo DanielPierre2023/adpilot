@@ -92,11 +92,14 @@ class PublishIn(BaseModel):
     image: Optional[str] = Field(None, max_length=2048)         # legacy single image
     video: Optional[str] = Field(None, max_length=2048)
     media: list[MediaIn] = Field(default_factory=list, max_length=35)
-    # "short" (YouTube Shorts) is stored as "reel", "video" as "post"
-    format: Literal["post", "carousel", "reel", "story", "short", "video"] = "post"
+    # "short" (YouTube Shorts) is stored as "reel", "video" as "post"; "link" is the
+    # Facebook link post (one picture + the link card and button under it)
+    format: Literal["post", "link", "carousel", "reel", "story", "short", "video"] = "post"
     options: dict = Field(default_factory=dict)                 # flat network settings (TikTok privacy ...)
-    cta: Optional[str] = Field(None, max_length=80)             # the ad's button label (first comment)
-    objective: Optional[str] = Field(None, max_length=40)       # the campaign objective (first comment)
+    cta: Optional[str] = Field(None, max_length=80)             # the ad's button label (first comment, button)
+    objective: Optional[str] = Field(None, max_length=40)       # the campaign objective (first comment, button)
+    headline: Optional[str] = Field(None, max_length=200)       # the link card's title (else the caption's first line)
+    description: Optional[str] = Field(None, max_length=400)    # the link card's text under the title
     platform: Optional[str] = Field(None, max_length=32)        # legacy: primary connection
     destinations: list[str] = Field(default_factory=list, max_length=50)
     scheduled_for: Optional[str] = Field(None, max_length=64)
@@ -112,8 +115,10 @@ class VariantIn(BaseModel):
     link: Optional[str] = Field(None, max_length=2048)
     cta: Optional[str] = Field(None, max_length=80)
     objective: Optional[str] = Field(None, max_length=40)
+    headline: Optional[str] = Field(None, max_length=200)
+    description: Optional[str] = Field(None, max_length=400)
     media: list[MediaIn] = Field(default_factory=list, max_length=35)
-    format: Literal["post", "carousel", "reel", "story", "short", "video"] = "post"
+    format: Literal["post", "link", "carousel", "reel", "story", "short", "video"] = "post"
 
 
 class PublishAllIn(BaseModel):
@@ -156,13 +161,14 @@ def _check_link(link: Optional[str]) -> Optional[str]:
     return link.strip()
 
 
-def _with_link(caption: str, link: Optional[str], brand, net: str, media: list) -> str:
+def _with_link(caption: str, link: Optional[str], brand, net: str, media: list, fmt: str = "post") -> str:
     """A post with media gets the website link in its caption behind a short call to
     action in the brand's language (media posts show no link card); the variant's link,
-    else the brand's landing page. Text posts keep the link as a link card."""
+    else the brand's landing page. Text posts and link posts keep the link as a link
+    card (the card under the picture carries it, with the button)."""
     from ..publish import link_line as _ll
 
-    if not media:
+    if not media or fmt == "link":
         return caption
     lnk = _ll.link_for(link, brand)
     if not lnk:
@@ -262,12 +268,14 @@ def _resolve_destinations(req: PublishIn, aid: str) -> list[dict]:
 _FORMAT_ALIASES = {"short": "reel", "video": "post"}
 
 
-def _with_comment(options: dict, first_comment: Optional[str]) -> dict:
-    """The post's options with its first comment (reaches the connector as
-    ``PostPayload.extra["first_comment"]``)."""
+def _with_comment(options: dict, first_comment: Optional[str], link_card: Optional[dict] = None) -> dict:
+    """The post's options with its first comment and, for a Facebook link post, the
+    link card (both reach the connector as ``PostPayload.extra``)."""
     out = dict(options or {})
     if first_comment:
         out["first_comment"] = first_comment
+    if link_card and link_card.get("format") == "link":
+        out["link_card"] = {k: link_card.get(k) for k in ("name", "description", "cta_type", "domain")}
     return out
 
 
@@ -281,6 +289,41 @@ def _options(req: PublishIn) -> dict:
 
 
 _COMMENT_NETWORKS = ("meta", "facebook", "instagram")
+_LINK_CARD_NETWORKS = ("meta", "facebook")
+
+
+def _link_card(req_fmt: str, c: dict, link: Optional[str], brand, net: str, media: list, *, caption: str,
+               headline: Optional[str], description: Optional[str], cta: Optional[str],
+               objective: Optional[str]) -> tuple[str, Optional[dict]]:
+    """The format a Facebook destination really gets and its link card.
+
+    One picture with a usable link is published as a LINK POST (the card with domain,
+    headline, description and a button under the picture) when the link's domain is
+    verified for the Page's business, so Facebook accepts the creative as the card
+    picture. Unverified, a "post" stays a photo post (the picture at full size, the link
+    in the caption and the first comment) and the card says what to verify; a format
+    "link" asked for explicitly is kept (the card then shows the website's own preview
+    picture). Other networks: unchanged."""
+    from ..publish import link_card as _lc
+    from ..publish import link_line as _ll
+
+    fmt = _specs.resolve_format(net, req_fmt, media)
+    if (net or "").lower() not in _LINK_CARD_NETWORKS or len(media) != 1 or media[0].type != "image":
+        return fmt, None
+    lnk = _ll.link_for(link, brand)
+    card = _lc.build(lnk, brand, caption=caption, headline=headline, description=description, cta=cta,
+                     objective=objective)
+    if not card:
+        return fmt, None
+    verified = None
+    if c.get("token") and c.get("target"):
+        verified = _lc.can_customize_cached(card["link"], c["token"], str(c.get("target")))
+    card["verified"] = verified
+    if req_fmt == "link":
+        card["format"] = "link"
+    else:
+        card["format"] = "link" if verified else "post"
+    return card["format"], card
 
 
 def _first_comment(link: Optional[str], brand, net: str, media: list, *, cta: Optional[str],
@@ -335,9 +378,18 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
     plan = []
     for c in dests:
         net = c.get("platform") or ""
-        cap = _with_link(_caption_for(req, c), link, bprof, net, media)
+        fmt, card = _link_card(req.format, c, link, bprof, net, media, caption=_caption_for(req, c),
+                               headline=req.headline, description=req.description, cta=req.cta,
+                               objective=req.objective)
+        cap = _with_link(_caption_for(req, c), link, bprof, net, media, fmt)
         cap = _ai_label.apply(cap, bprof)                       # opt-in visible label (Art. 50(4))
-        issues = _specs.validate(net, req.format, cap, media, link=link)
+        issues = _specs.validate(net, fmt, cap, media, link=link or (card or {}).get("link"))
+        if card and fmt == "link" and card.get("verified") is not True:
+            issues.append({"level": "warning", "code": "domain_unverified",
+                           "message": _unverified_note(card, custom=True)})
+        elif card and fmt != "link" and card.get("verified") is not True:
+            issues.append({"level": "warning", "code": "domain_unverified",
+                           "message": _unverified_note(card, custom=False)})
         gate = _gate_note(net)
         if gate:                        # the root cause first: nothing else can be fixed here
             issues.insert(0, {"level": "error", "code": "approval_required", "message": gate})
@@ -347,11 +399,33 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
             issues.append({"level": "error", "code": "needs_reconnect",
                            "message": "reconnect this account (its permission expired or was removed)"})
         plan.append({"connection": _conn.public(c), "network": net,
-                     "format": _specs.resolve_format(net, req.format, media), "caption": cap,
+                     "format": fmt, "caption": cap,
                      "first_comment": _first_comment(link, bprof, net, media, cta=req.cta, objective=req.objective),
+                     "link_card": card,
                      "issues": issues,
                      "native_schedule": bool(sf) and net == "meta" and _sched.native_enabled()})
     return plan, media, sf, link
+
+
+def _post_link(link: Optional[str], entry: dict) -> Optional[str]:
+    """The link stored with the post: for a link post the card's link (the variant's,
+    else the brand's site), which the connector posts as the card."""
+    card = entry.get("link_card") or {}
+    if (entry.get("format") or entry.get("fmt")) == "link" and card.get("link"):
+        return card["link"]
+    return link
+
+
+def _unverified_note(card: dict, *, custom: bool) -> str:
+    dom = card.get("domain") or "the website"
+    if custom:
+        return (f"{dom} is not verified for this Page's business yet: Facebook shows the website's own preview "
+                f"picture and title on the card instead of your creative. Verify the domain in Meta Business "
+                f"Manager (Brand Safety and Suitability, Domains) to publish the creative with the card.")
+    return (f"{dom} is not verified for this Page's business yet, so this goes out as a photo post: the picture "
+            f"with the link in the caption and the first comment, without the link card and button. Verify the "
+            f"domain in Meta Business Manager (Brand Safety and Suitability, Domains) once; the next post gets "
+            f"the card and the button automatically.")
 
 
 def _post_view(p: Optional[dict]) -> Optional[dict]:
@@ -486,12 +560,13 @@ def publish(req: PublishIn, _p=Depends(require_perm("campaigns.manage")),
             hold = grant.take()
             try:
                 post = _sched.enqueue(
-                    req.brand, d["network"], d["caption"], link=link, scheduled_for=sf,
+                    req.brand, d["network"], d["caption"], link=_post_link(link, d), scheduled_for=sf,
                     media=[m.to_dict() for m in media], fmt=d["format"], connection_id=c["id"],
                     target=c.get("target"), target_name=c.get("name") or c.get("username"),
                     timezone_name=req.timezone, group_id=group, account_id=aid,
                     idempotency_key=req.idempotency_key, created_by=(user or {}).get("id"),
-                    options=_with_comment(_options(req), d.get("first_comment")), pub_hold=hold, held=approval)
+                    options=_with_comment(_options(req), d.get("first_comment"), d.get("link_card")),
+                    pub_hold=hold, held=approval)
             except _sched.ScheduleError as e:
                 if hold:
                     grant.left += 1
@@ -646,16 +721,18 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
                 skipped.append({"variant": i, "network": net, "destination": c.get("id"),
                                 "reason": "approval_required", "message": gate})
                 continue
-            caption = _with_link(v.caption, link, bprof, net, media)
+            pfmt, card = _link_card(fmt, c, link, bprof, net, media, caption=v.caption, headline=v.headline,
+                                    description=v.description, cta=v.cta, objective=v.objective)
+            caption = _with_link(v.caption, link, bprof, net, media, pfmt)
             caption = _ai_label.apply(caption, bprof)            # opt-in visible label (Art. 50(4))
-            issues = _specs.errors(_specs.validate(net, fmt, caption, media, link=link))
+            issues = _specs.errors(_specs.validate(net, pfmt, caption, media, link=link or (card or {}).get("link")))
             if issues:
                 skipped.append({"variant": i, "network": net, "destination": c.get("id"),
                                 "reason": issues[0].get("code") or "invalid_post", "message": issues[0]["message"]})
                 continue
             pairs.append({"i": i, "cid": c["id"], "conn": c, "net": net, "caption": caption, "link": link,
                           "first_comment": _first_comment(link, bprof, net, media, cta=v.cta, objective=v.objective),
-                          "media": [m.to_dict() for m in media], "fmt": _specs.resolve_format(net, fmt, media)})
+                          "link_card": card, "media": [m.to_dict() for m in media], "fmt": pfmt})
     if not pairs:
         raise HTTPException(422, {"detail": "none of the variants can be posted to the connected accounts"
                                             + (": " + skipped[0]["message"] if skipped and skipped[0].get("message")
@@ -718,11 +795,11 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
             hold = grant.take() if grant else None
             try:
                 post = _sched.enqueue(
-                    req.brand, pr["net"], pr["caption"], link=pr["link"], scheduled_for=pr["when"].isoformat(),
+                    req.brand, pr["net"], pr["caption"], link=_post_link(pr["link"], pr), scheduled_for=pr["when"].isoformat(),
                     media=pr["media"], fmt=pr["fmt"], connection_id=c["id"], target=c.get("target"),
                     target_name=c.get("name") or c.get("username"), timezone_name=tz, group_id=group,
                     account_id=aid, created_by=(user or {}).get("id"), pub_hold=hold, held=approval,
-                    options=_with_comment({}, pr.get("first_comment")),
+                    options=_with_comment({}, pr.get("first_comment"), pr.get("link_card")),
                     idempotency_key=f"{req.idempotency_key}-{pr['i']}" if req.idempotency_key else None)
             except _sched.ScheduleError as e:
                 if hold:

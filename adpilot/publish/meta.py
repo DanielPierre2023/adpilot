@@ -295,6 +295,7 @@ class MetaConnector(NetworkConnector):
             sched = {"published": "false", "scheduled_publish_time": int(payload.scheduled_unix)}
         items = _items(payload)
         page = graph.check_path(target.id)
+        card_raw: Optional[dict] = None
         try:
             videos = [m for m in items if m["type"] == "video"]
             if videos:
@@ -314,6 +315,9 @@ class MetaConnector(NetworkConnector):
                 att = {f"attached_media[{i}]": json.dumps({"media_fbid": x}) for i, x in enumerate(ids)}
                 res = graph.post(f"{page}/feed", token, message=payload.caption or None,
                                  link=payload.link or None, **att, **sched)
+                rid = res.get("id")
+            elif items and payload.format == "link" and payload.link and items[0]["type"] == "image":
+                res, card_raw = self._link_post(page, token, payload, items[0], sched)
                 rid = res.get("id")
             elif items:
                 res = graph.post(f"{page}/photos", token, url=items[0]["url"],
@@ -337,11 +341,51 @@ class MetaConnector(NetworkConnector):
             except Exception:
                 pass
         raw: dict = {"response": res}
+        if card_raw:
+            raw["link_card"] = card_raw
         if not sched:
             fc = _first_comment(str(rid), token, payload)
             if fc:
                 raw["first_comment"] = fc
         return PublishResult(ok=True, remote_id=str(rid), permalink=permalink, scheduled=bool(sched), raw=raw)
+
+    @staticmethod
+    def _link_post(page: str, token: str, payload: PostPayload, item: dict, sched: dict) -> tuple[dict, dict]:
+        """``POST /{page}/feed`` as a LINK POST: the message, the link and, when the Page
+        owns the link (domain verified: ``link_card.can_customize``, which is also the
+        pre-scrape the reference requires before a new link is posted), the creative as
+        the card picture with the headline and description; plus the button
+        (``call_to_action``). When Facebook could not be asked about ownership the custom
+        card is tried anyway. A refused button or a refused custom card never loses the
+        post: the next attempt goes without that part and the result says so."""
+        from . import link_card as _lc
+
+        card = (payload.extra or {}).get("link_card") or {}
+        owned = _lc.can_customize(payload.link, token)
+        custom = {"picture": item["url"], "name": card.get("name") or None,
+                  "description": card.get("description") or None} if owned is not False else {}
+        cta = card.get("cta_type") or _lc.DEFAULT_TYPE
+        button = {"call_to_action": json.dumps({"type": cta, "value": {"link": payload.link}})} if cta in _lc.TYPES else {}
+        info: dict = {"custom_picture": bool(custom), "verified": owned, "button": cta if button else None}
+        base = {"message": payload.caption or None, "link": payload.link, **sched}
+        for attempt in range(3):
+            try:
+                return graph.post(f"{page}/feed", token, **base, **custom, **button), info
+            except graph.GraphError as e:
+                if e.kind in ("auth", "rate", "transient") or not (custom or button):
+                    raise
+                msg = str(e).lower()
+                # a verified Page's custom card is known to be accepted: its button goes first;
+                # otherwise the custom card goes first unless the error names the button
+                if button and ("call_to_action" in msg or owned is True or not custom):
+                    button = {}                      # the button was refused: the post still goes out
+                    info.update(button=None, note=f"Facebook refused the button: {str(e)[:160]}")
+                elif custom:
+                    custom = {}                      # the custom card was refused (ownership): plain card
+                    info.update(custom_picture=False, note=f"Facebook refused the custom card: {str(e)[:160]}")
+                else:
+                    raise
+        raise graph.GraphError("Facebook refused the link post", status=400)
 
     def delete(self, target: Target, token: str, remote_id: str) -> bool:
         try:

@@ -240,7 +240,8 @@ def _via_connector(name: str):
             for k in ("ig_container", "ig_children", "retry_after", "needs_connect", "code", "subcode"):
                 if raw.get(k) is not None:
                     out[k] = raw[k]
-        out["raw"] = {k: v for k, v in raw.items() if k in ("container", "already", "note", "first_comment")}
+        out["raw"] = {k: v for k, v in raw.items()
+                      if k in ("container", "already", "note", "first_comment", "link_card")}
         return out
 
     return _pub

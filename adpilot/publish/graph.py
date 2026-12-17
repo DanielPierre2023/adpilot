@@ -78,10 +78,11 @@ def _client(timeout: float) -> httpx.Client:
 
 
 def request(method: str, path: str, *, token: Optional[str] = None, data: Optional[dict] = None,
-            params: Optional[dict] = None, timeout: float = 30.0) -> dict:
-    """Call Graph and return the JSON object. Raises :class:`GraphError`."""
+            params: Optional[dict] = None, timeout: float = 30.0, root: bool = False) -> dict:
+    """Call Graph and return the JSON object. Raises :class:`GraphError`. ``root``
+    addresses the versioned root itself (``/v27.0/?id=<url>``: the URL node)."""
     method = method.upper()
-    url = f"{graph_base()}/{check_path(path)}"
+    url = f"{graph_base()}/" if root and not path else f"{graph_base()}/{check_path(path)}"
     params = dict(params or {})
     body = dict(data or {}) if data is not None else None
     if token:
@@ -110,6 +111,11 @@ def request(method: str, path: str, *, token: Optional[str] = None, data: Option
 
 def get(path: str, token: Optional[str] = None, **params) -> dict:
     return request("GET", path, token=token, params=params)
+
+
+def get_root(token: Optional[str] = None, **params) -> dict:
+    """``GET /<version>/?...``: the URL node (``id=<url>``), which has no path."""
+    return request("GET", "", token=token, params=params, timeout=15.0, root=True)
 
 
 def post(path: str, token: Optional[str] = None, **data) -> dict:

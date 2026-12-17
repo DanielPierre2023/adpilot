@@ -82,7 +82,7 @@ process.stdout.write(JSON.stringify({{
     assert res["paths"] == ["/gallery/abc", "/video/file/v1", None, None, None, None, "https://cdn.test/a.jpg"]
     assert res["variant"] == {"caption": "H\n\nP\n\n#a #b", "link": "https://x.test",
                               "media": [{"type": "image", "url": "/gallery/g1"}],
-                              "cta": None, "objective": None}
+                              "cta": None, "objective": None, "headline": "H", "description": "P"}
     assert res["tags"] == 2
 
 

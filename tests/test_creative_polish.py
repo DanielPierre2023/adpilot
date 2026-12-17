@@ -119,7 +119,7 @@ def test_website_logo_is_imported_into_the_kit_on_demand(env, monkeypatch):
     saved = gallery.save(_png(), aid)[0]
     seen = []
 
-    def fake_logo_asset(url, account_id):
+    def fake_logo_asset(url, account_id, **kw):
         seen.append((url, account_id))
         return saved if url.startswith("https://") else None
 
@@ -149,7 +149,7 @@ def test_website_logo_is_imported_into_the_kit_on_demand(env, monkeypatch):
     assert cust.post("/brands/nope/logo/import").status_code == 404
     # a logo the site will not give up
     _store_logo("https://mouflon.top/missing.png")
-    monkeypatch.setattr(appmod, "_rp_logo_asset", lambda u, a: None)
+    monkeypatch.setattr(appmod, "_rp_logo_asset", lambda u, a, **kw: None)
     r = cust.post("/brands/mouflon/logo/import")
     assert r.status_code == 422 and "upload a PNG" in r.text
 
@@ -161,7 +161,7 @@ def test_new_brand_gets_its_website_logo_in_the_kit(env, monkeypatch):
     saved = gallery.save(_png(), aid)[0]
     appmod = sys.modules["adpilot.api.app"]          # the package attribute is the FastAPI object
 
-    monkeypatch.setattr(appmod, "_rp_logo_asset", lambda u, a: saved if u.startswith("http") else None)
+    monkeypatch.setattr(appmod, "_rp_logo_asset", lambda u, a, **kw: saved if u.startswith("http") else None)
     r = cust.post("/brands", json={"name": "Acme", "slug": "acme", "url": "https://acme.test",
                                    "logo_url": "https://acme.test/logo.png"})
     assert r.status_code == 200, r.text
@@ -170,7 +170,7 @@ def test_new_brand_gets_its_website_logo_in_the_kit(env, monkeypatch):
     r = cust.put("/brands/mouflon", json={"logo_url": "https://mouflon.top/brand/logo.png"})
     assert r.status_code == 200 and r.json()["logo_url"] == f"/gallery/{saved}"
     # one the site will not give up stays a link (the kit then offers "Add this logo to the kit")
-    monkeypatch.setattr(appmod, "_rp_logo_asset", lambda u, a: None)
+    monkeypatch.setattr(appmod, "_rp_logo_asset", lambda u, a, **kw: None)
     r = cust.put("/brands/mouflon", json={"logo_url": "https://mouflon.top/missing.png"})
     assert r.status_code == 200 and r.json()["logo_url"] == "https://mouflon.top/missing.png"
 

@@ -177,11 +177,12 @@ def fetch(url: str) -> tuple[bytes, str]:
             pass
 
 
-def logo_asset(url: Optional[str], account_id: str) -> Optional[str]:
+def logo_asset(url: Optional[str], account_id: str, *, force: bool = False) -> Optional[str]:
     """Gallery asset id of the brand logo for this account (cached), or None.
 
     A kit upload is already an asset (``/gallery/<id>``): it is used as it is when the
-    account may see it, with no fetch. A website logo (http URL) is fetched once."""
+    account may see it, with no fetch. A website logo (http URL) is fetched once; a
+    failed fetch is remembered for a day unless ``force`` (the user pressed import)."""
     from .. import gallery
 
     ref = gallery.ref_id(url)
@@ -199,7 +200,7 @@ def logo_asset(url: Optional[str], account_id: str) -> Optional[str]:
         cached = None
     if cached:
         aid = cached.get("asset_id")
-        if aid is None and time.time() - float(cached.get("updatedAt") or 0) < 86400:
+        if aid is None and not force and time.time() - float(cached.get("updatedAt") or 0) < 86400:
             return None                              # remembered failure (retried after a day)
         if aid and gallery.can_access(aid, account_id):
             return aid

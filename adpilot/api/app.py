@@ -1136,7 +1136,7 @@ def _import_site_logo(brand: BrandProfile) -> bool:
     url = getattr(brand, "logo_url", None)
     if not url or not str(url).startswith(("http://", "https://")):
         return False
-    aid = _rp_logo_asset(url, request_ctx.get_account() or "default")
+    aid = _rp_logo_asset(url, request_ctx.get_account() or "default", force=True)
     if not aid:
         return False
     brand.logo_url = f"/gallery/{aid}"
@@ -1184,11 +1184,11 @@ def delete_brand(slug: str):
     return {"deleted": slug, "note": "seed brand remains in brands.yaml" if still_seeded else "removed"}
 
 
-def _rp_logo_asset(url, account_id):
+def _rp_logo_asset(url, account_id, force=False):
     from ..render.logo import logo_asset
 
     try:
-        return logo_asset(url, account_id)
+        return logo_asset(url, account_id, force=force)
     except Exception:
         return None
 
