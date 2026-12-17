@@ -352,6 +352,9 @@ def test_preview_plans_a_first_comment_for_media_posts_on_meta_networks(env):
 def test_facebook_publish_posts_the_first_comment_under_the_live_post(env):
     cust, other, aid, oid, fake = env
     _connect(aid)
+    from graph_fake import graph_error
+
+    fake.on("POST", "111/feed", graph_error(100, "(#100) Only owners of the URL have the ability to specify the picture, name, thumbnail or description params."))
     fake.on("POST", "111/photos", {"id": "ph1", "post_id": "111_9"})
     fake.on("GET", "111_9", {"permalink_url": "https://www.facebook.com/111/posts/9"})
     fake.on("POST", "111_9/comments", {"id": "111_9_c1"})
@@ -372,6 +375,7 @@ def test_missing_comment_permission_never_fails_the_publish(env):
     from graph_fake import graph_error
 
     _connect(aid)
+    fake.on("POST", "111/feed", graph_error(100, "(#100) Only owners of the URL have the ability to specify the picture, name, thumbnail or description params."))
     fake.on("POST", "111/photos", {"id": "ph1", "post_id": "111_9"})
     fake.on("GET", "111_9", {"permalink_url": "https://www.facebook.com/111/posts/9"})
     fake.on("POST", "111_9/comments", graph_error(200, "(#200) Requires pages_manage_engagement permission"))

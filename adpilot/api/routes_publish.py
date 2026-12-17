@@ -275,7 +275,8 @@ def _with_comment(options: dict, first_comment: Optional[str], link_card: Option
     if first_comment:
         out["first_comment"] = first_comment
     if link_card and link_card.get("format") == "link":
-        out["link_card"] = {k: link_card.get(k) for k in ("name", "description", "cta_type", "domain")}
+        out["link_card"] = {k: link_card.get(k) for k in ("name", "description", "cta_type", "domain",
+                                                          "fallback", "photo_caption")}
     return out
 
 
@@ -298,12 +299,14 @@ def _link_card(req_fmt: str, c: dict, link: Optional[str], brand, net: str, medi
     """The format a Facebook destination really gets and its link card.
 
     One picture with a usable link is published as a LINK POST (the card with domain,
-    headline, description and a button under the picture) when the link's domain is
-    verified for the Page's business, so Facebook accepts the creative as the card
-    picture. Unverified, a "post" stays a photo post (the picture at full size, the link
-    in the caption and the first comment) and the card says what to verify; a format
-    "link" asked for explicitly is kept (the card then shows the website's own preview
-    picture). Other networks: unchanged."""
+    headline, description and a button under the picture): the connector always tries
+    the creative as the card picture, and Facebook decides. The pre-check
+    (``can_customize_cached``) only tells the studio what to expect. When Facebook
+    refuses the creative on the card (the Page does not own the domain) the card's
+    ``fallback`` applies: a "post" asked for (the automatic choice) falls back to a photo
+    post (the picture at full size, the link in the caption, ``photo_caption``, and the
+    first comment); a format "link" asked for explicitly keeps the card with the
+    website's own preview picture. Other networks: unchanged."""
     from ..publish import link_card as _lc
     from ..publish import link_line as _ll
 
@@ -320,10 +323,10 @@ def _link_card(req_fmt: str, c: dict, link: Optional[str], brand, net: str, medi
         verified, why = _lc.can_customize_cached(card["link"], c["token"], str(c.get("target")))
     card["verified"] = verified
     card["reason"] = why or None
-    if req_fmt == "link":
-        card["format"] = "link"
-    else:
-        card["format"] = "link" if verified else "post"
+    card["format"] = "link"
+    card["fallback"] = "card" if req_fmt == "link" else "photo"
+    if card["fallback"] == "photo":           # the caption the photo post would carry (with the link line)
+        card["photo_caption"] = _ai_label.apply(_with_link(caption, link, brand, net, media, "post"), brand)
     return card["format"], card
 
 
@@ -385,12 +388,9 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
         cap = _with_link(_caption_for(req, c), link, bprof, net, media, fmt)
         cap = _ai_label.apply(cap, bprof)                       # opt-in visible label (Art. 50(4))
         issues = _specs.validate(net, fmt, cap, media, link=link or (card or {}).get("link"))
-        if card and fmt == "link" and card.get("verified") is not True:
+        if card and card.get("verified") is not True:
             issues.append({"level": "warning", "code": "domain_unverified",
-                           "message": _unverified_note(card, custom=True)})
-        elif card and fmt != "link" and card.get("verified") is not True:
-            issues.append({"level": "warning", "code": "domain_unverified",
-                           "message": _unverified_note(card, custom=False)})
+                           "message": _unverified_note(card)})
         gate = _gate_note(net)
         if gate:                        # the root cause first: nothing else can be fixed here
             issues.insert(0, {"level": "error", "code": "approval_required", "message": gate})
@@ -417,21 +417,25 @@ def _post_link(link: Optional[str], entry: dict) -> Optional[str]:
     return link
 
 
-def _unverified_note(card: dict, *, custom: bool) -> str:
+_OWNERSHIP_STEPS = ("In Meta Business Manager: Brand Safety and Suitability, Domains: verify the domain, press "
+                    "Connect assets on it and tick this Page; the Page must belong to the same business "
+                    "(Business settings, Accounts, Pages), and the connection here must be this Page's own.")
+
+
+def _unverified_note(card: dict) -> str:
+    """What the studio says when the pre-check did not say yes: the publish still
+    tries the creative on the card; Facebook's answer decides what goes out."""
     dom = card.get("domain") or "the website"
+    end = ("the card with the website's own preview picture and title" if card.get("fallback") == "card"
+           else "a photo post (the picture at full size, the link in the caption and the first comment), and "
+                "the post's details show Facebook's answer")
     if card.get("verified") is None:
-        return (f"Facebook could not be asked whether this Page owns {dom} ({card.get('reason') or 'no answer'}); "
-                f"the post goes out as a photo post unless you choose the link post. Check again in a moment, "
-                f"or reconnect the Page if this persists.")
-    if custom:
-        return (f"{dom} is not verified for this Page's business yet: Facebook shows the website's own preview "
-                f"picture and title on the card instead of your creative. Verify the domain in Meta Business "
-                f"Manager (Brand Safety and Suitability, Domains) and connect this Page to it (Connect assets, "
-                f"Pages) to publish the creative with the card.")
-    return (f"{dom} is not verified for this Page's business yet, so this goes out as a photo post: the picture "
-            f"with the link in the caption and the first comment, without the link card and button. Verify the "
-            f"domain in Meta Business Manager (Brand Safety and Suitability, Domains) once and connect this Page "
-            f"to it (Connect assets, Pages); the next post gets the card and the button automatically.")
+        return (f"Facebook could not be asked whether this Page owns {dom} ({card.get('reason') or 'no answer'}). "
+                f"The publish still tries your creative on the card with the button; if Facebook refuses it, "
+                f"the post goes out as {end}. Check again in a moment, or reconnect the Page if this persists.")
+    return (f"Facebook says this Page does not own {dom} yet ({card.get('reason') or 'no reason given'}). "
+            f"The publish still tries your creative on the card with the button; if Facebook refuses it, "
+            f"the post goes out as {end}. {_OWNERSHIP_STEPS}")
 
 
 def _post_view(p: Optional[dict]) -> Optional[dict]:

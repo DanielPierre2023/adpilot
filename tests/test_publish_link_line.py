@@ -7,7 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from adpilot.publish import link_line as ll
+from graph_fake import graph_error
 from tests.test_publish_meta import FakeGraph, ORIGIN  # noqa: F401  (fixture plumbing)
+
+REFUSED = "(#100) Only owners of the URL have the ability to specify the picture, name, thumbnail or description params."
 
 
 class _Brand:
@@ -93,11 +96,14 @@ def test_a_facebook_photo_post_carries_the_website_link_line(env):
     img = gallery.save(_png(), None)[1]
     fake.on("POST", "111/photos", {"id": "ph1", "post_id": "111_9"})
     fake.on("GET", "111_9", {"permalink_url": "https://www.facebook.com/111/posts/9"})
+    fake.on("POST", "111/feed", graph_error(100, REFUSED))   # the creative on the link card is refused
     body = {"brand": "ziar", "caption": "Transilvania, văzută de aproape", "media": [{"url": img}],
             "link": "https://transilvaniatimes.com/", "destinations": ["meta:111"]}
     pv = c.post("/publish/preview", json=body)
     assert pv.status_code == 200, pv.text
-    shown = pv.json()["destinations"][0]["caption"]
+    dest = pv.json()["destinations"][0]
+    assert dest["format"] == "link" and dest["caption"] == "Transilvania, văzută de aproape"   # the card carries the link
+    shown = dest["link_card"]["photo_caption"]                 # the photo post's caption, should Facebook refuse
     assert shown.startswith("Transilvania, văzută de aproape\n\n👉 ") and "https://transilvaniatimes.com/" in shown
     r = c.post("/publish", json=body)
     assert r.status_code == 200, r.text
@@ -113,12 +119,14 @@ def test_without_a_variant_link_the_brand_site_is_used_and_text_posts_keep_their
 
     img = gallery.save(_png(), None)[1]
     fake.on("POST", "111/photos", {"id": "ph1", "post_id": "111_9"})
-    fake.on("POST", "111/feed", {"id": "111_10"})
+    # the picture is tried on the link card first; Facebook refuses it (the Page does not own
+    # the domain), so the photo post follows, with the link line in its caption
+    fake.on("POST", "111/feed", [graph_error(100, REFUSED), {"id": "111_10"}])
     r = c.post("/publish", json={"brand": "ziar", "caption": "Salut", "media": [{"url": img}], "destinations": ["meta:111"]})
     assert r.status_code == 200, r.text
     assert "https://ziar.example" in fake.sent("POST", "111/photos")[0]["caption"]
     r = c.post("/publish", json={"brand": "ziar", "caption": "Salut", "link": "https://ziar.example/a",
                                  "destinations": ["meta:111"]})
     assert r.status_code == 200, r.text
-    feed = fake.sent("POST", "111/feed")[0]
+    feed = fake.sent("POST", "111/feed")[-1]
     assert feed["message"] == "Salut" and feed["link"] == "https://ziar.example/a"   # link card, no line

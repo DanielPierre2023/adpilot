@@ -1193,6 +1193,18 @@ def _rp_logo_asset(url, account_id, force=False):
         return None
 
 
+def _rp_ensure_logo(brand, account_id):
+    """The brand's logo asset for a creative: the kit asset, else the website logo
+    (``render.logo.ensure_brand_logo``: fetched in any format, SVG included, and looked
+    up on the site again when the brand has none). Never raises."""
+    from ..render.logo import ensure_brand_logo
+
+    try:
+        return ensure_brand_logo(brand, account_id)
+    except Exception:
+        return None
+
+
 def _image_prompt(brand: BrandProfile, copy, focus: Optional[str] = None) -> str:
     """A photorealistic ad-image brief built from the brand + this variant's angle.
     Deliberately asks for NO text/logos in the image — the headline, CTA and logo
@@ -1467,8 +1479,8 @@ def generate_core(req: GenerateRequest, *, user: Optional[dict]):
                     elif cap_limited and providers:
                         c.extra["image_note"] = "spend cap reached — branded graphic used"
                 try:
-                    if "id" not in _logo:
-                        _logo["id"] = _rp_logo_asset(b.logo_url, acct["id"])
+                    if "id" not in _logo:            # the website's logo, in any format, found whatever it takes
+                        _logo["id"] = _rp_ensure_logo(b, acct["id"])
                     cid = _rp.new_concept_id()
                     bg_id = _rp.store_background(raw, acct["id"]) if raw else None
                     concept_obj = _rp.build_concept(

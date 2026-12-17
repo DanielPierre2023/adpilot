@@ -30,6 +30,10 @@ MIN_SIDE = 40
 TARGET_LONG = 800
 CACHE = "logo_assets"
 _UA = "Mozilla/5.0 (compatible; AdPilotBrandBot/1.0)"
+# the decoder's version: a remembered failure from an older decoder (no SVG, no ICO) is
+# not a failure of THIS one, so it is retried instead of honoured for a day
+VERSION = 2
+_SITE_RETRY_S = 3600
 
 
 def sanitize_svg(svg: str) -> str:
@@ -200,7 +204,8 @@ def logo_asset(url: Optional[str], account_id: str, *, force: bool = False) -> O
         cached = None
     if cached:
         aid = cached.get("asset_id")
-        if aid is None and not force and time.time() - float(cached.get("updatedAt") or 0) < 86400:
+        if aid is None and not force and cached.get("v") == VERSION \
+                and time.time() - float(cached.get("updatedAt") or 0) < 86400:
             return None                              # remembered failure (retried after a day)
         if aid and gallery.can_access(aid, account_id):
             return aid
@@ -214,7 +219,103 @@ def logo_asset(url: Optional[str], account_id: str, *, force: bool = False) -> O
     except Exception as e:
         _log.info("logo fetch failed: %s", type(e).__name__)
     try:
-        store.put_record(CACHE, key, {"asset_id": asset, "url": url[:2048]}, account_id)
+        store.put_record(CACHE, key, {"asset_id": asset, "url": url[:2048], "v": VERSION}, account_id)
+    except Exception:
+        pass
+    return asset
+
+
+def find_site_logo(site_url: Optional[str], *, timeout: int = 12, render: bool = True) -> Optional[str]:
+    """The logo URL the website shows, through the extractor's cascade (an ``<img>``
+    hint, the rendered DOM when the page is a JS shell, the web manifest, the usual
+    paths, the icons): SVG, PNG, JPEG, WebP, ICO or GIF, whatever the site has. None
+    when the site shows nothing usable. Never raises."""
+    if not site_url or not str(site_url).startswith(("http://", "https://")):
+        return None
+    try:
+        from bs4 import BeautifulSoup
+
+        from ..brand import extractor as _ex
+
+        resp = _ex._get(str(site_url), timeout=timeout)
+        if resp.status_code >= 400:
+            return None
+        html = resp.text
+        final_url = str(resp.url)
+        soup = BeautifulSoup(html[: _ex.PAGE_BYTES], "html.parser")
+        dom: dict = {}
+
+        def _render() -> Optional[str]:
+            if "dom" not in dom:
+                dom["dom"] = _ex._render_dom(final_url, html)
+            return dom["dom"]
+
+        url, _src = _ex._pick_logo(soup, final_url, render=_render if render else None)
+        return url
+    except Exception as e:
+        _log.info("site logo lookup failed: %s", type(e).__name__)
+        return None
+
+
+def ensure_brand_logo(brand, account_id: str, *, save: bool = True) -> Optional[str]:
+    """The gallery asset id of the brand's logo, found whatever it takes, so every
+    creative and video carries it: the kit upload or imported asset as it is; the
+    website logo the extractor noted (``logo_url``) fetched and decoded in any format;
+    and when there is none, or it cannot be read, the website is looked at again for
+    its logo (once an hour per brand when nothing is found). A logo that is found
+    becomes the brand's kit asset (``/gallery/<id>``), saved on the brand when ``save``,
+    so the next creative needs no fetch. None only when the website really shows no
+    usable logo (the layout then uses the brand-name wordmark)."""
+    from .. import gallery
+
+    url = getattr(brand, "logo_url", None)
+    ref = gallery.ref_id(url)
+    if ref:
+        if gallery.can_access(ref, account_id):
+            return ref
+        url = None                                   # another account's asset: not this brand's
+    asset = None
+    if url and isinstance(url, str) and url.startswith(("http://", "https://")):
+        asset = logo_asset(url, account_id)
+    site = getattr(brand, "url", None)
+    if not asset and site and str(site).startswith(("http://", "https://")):
+        asset = _site_logo_asset(str(site), account_id)
+    if asset:
+        try:
+            brand.logo_url = f"/gallery/{asset}"
+            if save:
+                from ..store import get_store
+
+                get_store().save_brand(brand, account_id)
+        except Exception as e:
+            _log.info("brand logo could not be saved: %s", type(e).__name__)
+    return asset
+
+
+def _site_logo_asset(site: str, account_id: str) -> Optional[str]:
+    """``find_site_logo`` + ``logo_asset`` remembered per site (a found logo for good,
+    nothing found for an hour), so a site without a logo is not fetched per creative."""
+    from .. import gallery
+    from ..store import get_store
+
+    key = "site-" + hashlib.sha256(site.encode()).hexdigest()[:40]
+    store = get_store()
+    try:
+        cached = store.get_record(CACHE, key, account_id)
+    except Exception:
+        cached = None
+    if cached:
+        aid = cached.get("asset_id")
+        if aid and gallery.can_access(aid, account_id):
+            return aid
+        if aid is None and cached.get("v") == VERSION \
+                and time.time() - float(cached.get("updatedAt") or 0) < _SITE_RETRY_S:
+            return None
+    found = find_site_logo(site)
+    asset = logo_asset(found, account_id, force=True) if found else None
+    try:
+        store.put_record(CACHE, key, {"asset_id": asset, "url": (found or "")[:2048], "site": site[:2048],
+                                      "v": VERSION}, account_id)
     except Exception:
         pass
     return asset

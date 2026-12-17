@@ -122,5 +122,11 @@ def post(path: str, token: Optional[str] = None, **data) -> dict:
     return request("POST", path, token=token, data={k: v for k, v in data.items() if v is not None})
 
 
+def post_root(token: Optional[str] = None, **data) -> dict:
+    """``POST /<version>/?id=<url>&scrape=true``: re-scrape a URL (the URL node)."""
+    return request("POST", "", token=token, data={k: v for k, v in data.items() if v is not None},
+                   timeout=20.0, root=True)
+
+
 def delete(path: str, token: Optional[str] = None) -> dict:
     return request("DELETE", path, token=token, data={})

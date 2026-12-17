@@ -95,9 +95,13 @@ def test_publish_all_schedules_each_variant_to_its_own_network_spaced(env):
     for p in posts:
         by_dest.setdefault(p["connection_id"], []).append(p)
     # meta variants -> the Page and Instagram; the LinkedIn one -> LinkedIn only; TikTok has nowhere to go
+    # Facebook: a link post whose card carries the link (the photo-post fallback keeps the
+    # link line); Instagram and LinkedIn: the link line in the caption
     assert sorted((p["connection_id"], p["caption"]) for p in posts) == sorted([
-        ("meta:111", _L("Meta A")), ("meta:111", _L("Meta B")), ("instagram:1784", _L("Meta A")),
+        ("meta:111", "Meta A"), ("meta:111", "Meta B"), ("instagram:1784", _L("Meta A")),
         ("instagram:1784", _L("Meta B")), ("linkedin:urn:li:organization:9", _L("LinkedIn A"))])
+    assert sorted(p["options"]["link_card"]["photo_caption"] for p in posts if p["connection_id"] == "meta:111") \
+        == [_L("Meta A"), _L("Meta B")]
     assert out["summary"]["skipped"] == [{"variant": 3, "network": "tiktok", "reason": "no_destination"}]
     assert out["summary"]["count"] == 5 and out["summary"]["timezone"] == "Europe/Athens"
     assert {p["status"] for p in posts} == {"scheduled"} and len({p["group_id"] for p in posts}) == 1
@@ -377,13 +381,15 @@ def test_brand_ai_label_is_opt_in_and_added_once_to_queued_captions(env):
     assert b["ai_label"] is False and b["ai_label_text"] is None
     one = [{"platform": "meta", "caption": "Meta A", "media": [_URL]}]
     off = owner.post("/publish/all", json={"brand": "acme", "variants": one, "timezone": "Europe/Athens"}).json()
-    assert [p["caption"] for p in off["posts"]] == [_L("Meta A")]
+    assert [p["caption"] for p in off["posts"]] == ["Meta A"]                        # link post: the card has the link
+    assert [p["options"]["link_card"]["photo_caption"] for p in off["posts"]] == [_L("Meta A")]
 
     r = owner.put("/brands/acme", json={"name": "Acme", "ai_label": True, "ai_label_text": " Made with AI\n "})
     assert r.status_code == 200, r.text
     assert r.json()["ai_label"] is True and r.json()["ai_label_text"] == "Made with AI"
     on = owner.post("/publish/all", json={"brand": "acme", "variants": one, "timezone": "Europe/Athens"}).json()
-    assert [p["caption"] for p in on["posts"]] == [_L("Meta A") + "\n\nMade with AI"]   # link line, then the label
+    assert [p["caption"] for p in on["posts"]] == ["Meta A\n\nMade with AI"]
+    assert [p["options"]["link_card"]["photo_caption"] for p in on["posts"]] == [_L("Meta A") + "\n\nMade with AI"]   # link line, then the label
     one_post = owner.post("/publish", json={"brand": "acme", "platform": "meta", "caption": "Hello\n\nMade with AI",
                                             "scheduled_for": _SOON(3)}).json()
     assert [p["caption"] for p in one_post["posts"]] == ["Hello\n\nMade with AI"]       # never doubled

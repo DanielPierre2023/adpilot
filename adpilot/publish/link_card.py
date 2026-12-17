@@ -117,13 +117,7 @@ _cache: dict = {}
 _lock = threading.Lock()
 
 
-def ask_ownership(link: str, token: str) -> tuple[Optional[bool], str]:
-    """Ask Facebook whether the Page behind ``token`` may customise the card of
-    ``link`` (picture, headline, description): ``(True, "")``, ``(False, why)`` or
-    ``(None, why)`` when Facebook could not be asked (network, token). This is also the
-    pre-scrape the reference asks for before a new link is posted."""
-    if not _is_http(link) or not token:
-        return None, "no link or no Page token"
+def _ask(link: str, token: str) -> tuple[Optional[bool], str]:
     try:
         res = graph.get_root(token, id=str(link).strip(), fields="ownership_permissions{can_customize_link_posts}")
     except graph.GraphError as e:
@@ -135,6 +129,43 @@ def ask_ownership(link: str, token: str) -> tuple[Optional[bool], str]:
     if perms.get("can_customize_link_posts"):
         return True, ""
     return False, "Facebook says this Page does not own the link's domain"
+
+
+_RESCRAPE_S = 600
+_rescraped: dict = {}
+
+
+def ask_ownership(link: str, token: str, *, rescrape: bool = False) -> tuple[Optional[bool], str]:
+    """Ask Facebook whether the Page behind ``token`` may customise the card of
+    ``link`` (picture, headline, description): ``(True, "")``, ``(False, why)`` or
+    ``(None, why)`` when Facebook could not be asked (network, token). This is also the
+    pre-scrape the reference asks for before a new link is posted.
+
+    With ``rescrape`` a "no" is not taken at face value: Facebook's copy of the link
+    may predate the domain verification, so the URL is re-scraped once
+    (``POST /?id=<url>&scrape=true``, at most every ten minutes per link) and the
+    question is asked again."""
+    if not _is_http(link) or not token:
+        return None, "no link or no Page token"
+    val, why = _ask(link, token)
+    if val is not False or not rescrape:
+        return val, why
+    key = str(link).strip()
+    now = time.time()
+    with _lock:
+        if _rescraped.get(key, 0) > now - _RESCRAPE_S:
+            return val, why
+        _rescraped[key] = now
+        if len(_rescraped) > 2000:
+            for k in [k for k, t in _rescraped.items() if t <= now - _RESCRAPE_S][:1000]:
+                _rescraped.pop(k, None)
+    try:
+        graph.post_root(token, id=key, scrape="true")
+    except graph.GraphError as e:
+        _log.info("link re-scrape failed: %s", str(e)[:120])
+        return val, why
+    again, why2 = _ask(link, token)
+    return (again, why2) if again is not None else (val, why)
 
 
 def can_customize(link: str, token: str) -> Optional[bool]:
@@ -165,3 +196,4 @@ def can_customize_cached(link: str, token: str, page: str) -> tuple[Optional[boo
 def forget() -> None:
     with _lock:
         _cache.clear()
+        _rescraped.clear()

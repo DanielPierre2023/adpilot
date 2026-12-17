@@ -318,7 +318,7 @@ class MetaConnector(NetworkConnector):
                 rid = res.get("id")
             elif items and payload.format == "link" and payload.link and items[0]["type"] == "image":
                 res, card_raw = self._link_post(page, token, payload, items[0], sched)
-                rid = res.get("id")
+                rid = res.get("post_id") or res.get("id")
             elif items:
                 res = graph.post(f"{page}/photos", token, url=items[0]["url"],
                                  caption=payload.caption or None, alt_text_custom=items[0]["alt"] or None,
@@ -351,22 +351,31 @@ class MetaConnector(NetworkConnector):
 
     @staticmethod
     def _link_post(page: str, token: str, payload: PostPayload, item: dict, sched: dict) -> tuple[dict, dict]:
-        """``POST /{page}/feed`` as a LINK POST: the message, the link and, when the Page
-        owns the link (domain verified: ``link_card.can_customize``, which is also the
-        pre-scrape the reference requires before a new link is posted), the creative as
-        the card picture with the headline and description; plus the button
-        (``call_to_action``). When Facebook could not be asked about ownership the custom
-        card is tried anyway. A refused button or a refused custom card never loses the
-        post: the next attempt goes without that part and the result says so."""
+        """``POST /{page}/feed`` as a LINK POST: the message, the link, the creative as
+        the card picture with the headline and description (the custom card) and the
+        button (``call_to_action``).
+
+        Facebook, not the pre-check, decides: the custom card is ALWAYS tried first,
+        after the ownership question (``link_card.ask_ownership`` with a re-scrape on a
+        "no", which is also the pre-scrape the reference requires before a new link is
+        posted). A refused part never loses the post. A refused button goes without the
+        button. A refused custom card (the Page does not own the domain) goes on as the
+        card's ``fallback`` says: ``"photo"`` (the studio's automatic choice) publishes the
+        creative as a photo post with the link in the caption (``photo_caption``);
+        ``"card"`` (a link post asked for explicitly) publishes the plain link card with
+        the website's own preview picture, and the button. The result's ``link_card``
+        says what really went out: ``format``, ``custom_picture``, ``verified``,
+        ``button`` and Facebook's own words in ``refused``/``note``."""
         from . import link_card as _lc
 
         card = (payload.extra or {}).get("link_card") or {}
-        owned, why = _lc.ask_ownership(payload.link, token)
+        owned, why = _lc.ask_ownership(payload.link, token, rescrape=True)
         custom = {"picture": item["url"], "name": card.get("name") or None,
-                  "description": card.get("description") or None} if owned is not False else {}
+                  "description": card.get("description") or None}
         cta = card.get("cta_type") or _lc.DEFAULT_TYPE
         button = {"call_to_action": json.dumps({"type": cta, "value": {"link": payload.link}})} if cta in _lc.TYPES else {}
-        info: dict = {"custom_picture": bool(custom), "verified": owned, "button": cta if button else None}
+        fallback = "photo" if card.get("fallback") == "photo" else "card"
+        info: dict = {"format": "link", "custom_picture": True, "verified": owned, "button": cta if button else None}
         if why:
             info["reason"] = why
         base = {"message": payload.caption or None, "link": payload.link, **sched}
@@ -383,8 +392,15 @@ class MetaConnector(NetworkConnector):
                     button = {}                      # the button was refused: the post still goes out
                     info.update(button=None, note=f"Facebook refused the button: {str(e)[:160]}")
                 elif custom:
-                    custom = {}                      # the custom card was refused (ownership): plain card
-                    info.update(custom_picture=False, note=f"Facebook refused the custom card: {str(e)[:160]}")
+                    custom = {}                      # the custom card was refused (ownership)
+                    info.update(custom_picture=False, refused=str(e)[:200],
+                                note=f"Facebook refused the creative on the card: {str(e)[:160]}")
+                    if fallback == "photo":          # the creative matters more than the card: photo post
+                        info["format"] = "post"
+                        res = graph.post(f"{page}/photos", token, url=item["url"],
+                                         caption=card.get("photo_caption") or payload.caption or None,
+                                         alt_text_custom=item.get("alt") or None, **sched)
+                        return res, info
                 else:
                     raise
         raise graph.GraphError("Facebook refused the link post", status=400)

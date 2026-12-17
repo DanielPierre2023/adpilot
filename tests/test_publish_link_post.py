@@ -81,10 +81,13 @@ def test_preview_makes_a_link_post_when_the_page_owns_the_domain(env):
     by = {d["network"]: d for d in r.json()["destinations"]}
     fb = by["meta"]
     assert fb["format"] == "link"
-    assert fb["link_card"] == {"link": "https://mouflon.top", "domain": "mouflon.top", "name": "Wake up wild",
-                               "description": "A mountain story for city minds. Read it tonight.",
-                               "cta_type": "LEARN_MORE", "verified": True, "reason": None, "format": "link"}
+    card = dict(fb["link_card"])
+    photo_caption = card.pop("photo_caption")
+    assert card == {"link": "https://mouflon.top", "domain": "mouflon.top", "name": "Wake up wild",
+                    "description": "A mountain story for city minds. Read it tonight.",
+                    "cta_type": "LEARN_MORE", "verified": True, "reason": None, "format": "link", "fallback": "photo"}
     assert "https://mouflon.top" not in fb["caption"]            # the card carries the link, not the caption
+    assert "https://mouflon.top" in photo_caption                # the photo post's caption, should Facebook refuse
     assert fb["first_comment"] == "Read the story 👉 https://mouflon.top"
     assert not [i for i in fb["issues"] if i["code"] == "domain_unverified"]
     # Instagram has no link posts: picture post, link line in the caption, first comment
@@ -99,49 +102,48 @@ def test_preview_makes_a_link_post_when_the_page_owns_the_domain(env):
     assert len(fake.sent("GET", "")) == 1
 
 
-def test_preview_keeps_a_photo_post_and_explains_when_the_domain_is_not_verified(env):
+def test_preview_plans_the_link_post_anyway_and_explains_when_the_domain_is_not_verified(env):
     cust, aid, fake = env
     fake.on("GET", "", NOT_OWNED)
     r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
                                             "destinations": ["meta:111"]})
     fb = r.json()["destinations"][0]
-    assert fb["format"] == "post" and fb["link_card"]["verified"] is False and fb["link_card"]["format"] == "post"
-    assert "https://mouflon.top" in fb["caption"]                 # photo post: the link line stays
+    # Facebook, not the pre-check, decides: the link post with the creative is tried; the
+    # fallback is a photo post whose caption carries the link line
+    assert fb["format"] == "link" and fb["link_card"]["verified"] is False
+    assert fb["link_card"]["fallback"] == "photo" and "https://mouflon.top" in fb["link_card"]["photo_caption"]
+    assert "https://mouflon.top" not in fb["caption"]
+    warn = [i for i in fb["issues"] if i["code"] == "domain_unverified"]
+    assert len(warn) == 1 and warn[0]["level"] == "warning"
+    msg = warn[0]["message"]
+    assert "mouflon.top" in msg and "Business Manager" in msg and "Connect assets" in msg
+    assert "still tries your creative" in msg and "photo post" in msg and "does not own the link's domain" in msg
     # "not verified" is never remembered: the user verifies the domain and the very next
-    # preview shows the link post (only a yes is cached)
+    # preview shows the verified card (only a yes is cached)
     fake.on("GET", "", OWNED)
     r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
                                             "destinations": ["meta:111"]})
-    assert r.json()["destinations"][0]["format"] == "link" and len(fake.sent("GET", "")) == 2
+    assert r.json()["destinations"][0]["link_card"]["verified"] is True and len(fake.sent("GET", "")) == 2
     fake.on("GET", "", NOT_OWNED)
     from adpilot.publish import link_card
 
     link_card.forget()                                            # the yes is remembered; drop it for the rest
-    warn = [i for i in fb["issues"] if i["code"] == "domain_unverified"]
-    assert len(warn) == 1 and warn[0]["level"] == "warning"
-    assert "mouflon.top" in warn[0]["message"] and "Business Manager" in warn[0]["message"]
-    # asked for explicitly, the link post is kept and the warning says the card shows the site's picture
+    # asked for explicitly, the fallback is the plain card with the site's own picture
     r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
                                             "format": "link", "destinations": ["meta:111"]})
     fb = r.json()["destinations"][0]
-    assert fb["format"] == "link"
+    assert fb["format"] == "link" and fb["link_card"]["fallback"] == "card"
+    assert "photo_caption" not in fb["link_card"]
     assert "own preview picture" in [i for i in fb["issues"] if i["code"] == "domain_unverified"][0]["message"]
-    # Facebook unreachable: nothing breaks, the post stays a photo post
+    # Facebook unreachable: nothing breaks, the link post is still planned
     fake.routes.clear()
     link_card.forget()
     r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
                                             "destinations": ["meta:111"]})
-    assert r.status_code == 200 and r.json()["destinations"][0]["format"] == "post"
+    assert r.status_code == 200 and r.json()["destinations"][0]["format"] == "link"
     lc = r.json()["destinations"][0]["link_card"]
     assert lc["verified"] is None and "no fake for" in lc["reason"]
     assert "could not be asked" in [i for i in r.json()["destinations"][0]["issues"] if i["code"] == "domain_unverified"][0]["message"]
-    # a no carries Facebook's reason and the Connect-assets hint
-    fake.on("GET", "", NOT_OWNED)
-    r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
-                                            "destinations": ["meta:111"]})
-    lc = r.json()["destinations"][0]["link_card"]
-    assert lc["verified"] is False and "does not own" in lc["reason"]
-    assert "Connect assets" in [i for i in r.json()["destinations"][0]["issues"] if i["code"] == "domain_unverified"][0]["message"]
 
 
 def test_link_post_needs_one_picture_and_a_link():
@@ -190,35 +192,76 @@ def test_facebook_publishes_the_creative_as_a_link_post_with_card_and_button(env
     # the ownership pre-check ran before the post (the reference requires it for new links)
     kinds = [(m, p) for (m, p, _d) in fake.calls]
     assert kinds.index(("GET", "")) < kinds.index(("POST", "111/feed"))
-    assert post["result"]["raw"]["link_card"] == {"custom_picture": True, "verified": True, "button": "SIGN_UP"}
+    assert post["result"]["raw"]["link_card"] == {"format": "link", "custom_picture": True, "verified": True,
+                                                  "button": "SIGN_UP"}
     assert post["result"]["raw"]["first_comment"]["ok"] is True
     assert post["permalink"] == "https://www.facebook.com/111/posts/9"
 
 
-def test_unverified_domain_posts_the_picture_as_a_photo_post_unless_a_link_post_is_asked_for(env):
+REFUSED = "(#100) Only owners of the URL have the ability to specify the picture, name, thumbnail or description params."
+
+
+def test_facebook_decides_the_pre_check_only_warns(env):
+    """The pre-check says no (it lags behind Business Manager, or the Page was just
+    connected) but Facebook accepts the custom card: the creative goes out ON the card."""
     cust, aid, fake = env
     fake.on("GET", "", NOT_OWNED)
+    fake.on("POST", "", {"success": True})                        # the re-scrape of the link
+    fake.on("POST", "111/feed", {"id": "111_12"})
+    fake.on("GET", "111_12", {"permalink_url": "https://www.facebook.com/111/posts/12"})
+    fake.on("POST", "111_12/comments", {"id": "c"})
+    r = cust.post("/publish", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
+                                    "destinations": ["meta:111"]})
+    post = r.json()["posts"][0]
+    assert post["status"] == "posted" and post["format"] == "link", post
+    f = fake.sent("POST", "111/feed")[0]
+    assert f["picture"].startswith(ORIGIN + "/m/image/") and f["name"] == "Wake up wild"
+    assert fake.sent("POST", "111/photos") == []
+    card = post["result"]["raw"]["link_card"]
+    assert card["format"] == "link" and card["custom_picture"] is True and card["verified"] is False
+    # the "no" made the connector re-scrape the link once and ask again (the reference's pre-scrape)
+    scrapes = fake.sent("POST", "")
+    assert len(scrapes) == 1 and scrapes[0]["id"] == "https://mouflon.top" and scrapes[0]["scrape"] == "true"
+    assert len(fake.sent("GET", "")) == 3                         # plan pre-check, ask, ask again after the scrape
+
+
+def test_unverified_domain_falls_back_to_a_photo_post_only_when_facebook_refuses(env):
+    cust, aid, fake = env
+    fake.on("GET", "", NOT_OWNED)
+    fake.on("POST", "", {"success": True})
+    fake.on("POST", "111/feed", graph_error(100, REFUSED))
     fake.on("POST", "111/photos", {"id": "ph1", "post_id": "111_7"})
     fake.on("GET", "111_7", {"permalink_url": "https://www.facebook.com/111/posts/7"})
     fake.on("POST", "111_7/comments", {"id": "c"})
     r = cust.post("/publish", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
                                     "destinations": ["meta:111"]})
     post = r.json()["posts"][0]
-    assert post["status"] == "posted" and post["format"] == "post"
-    assert len(fake.sent("POST", "111/photos")) == 1 and fake.sent("POST", "111/feed") == []
-    # explicit link post: no custom picture/name (Facebook would refuse them), but the button
-    fake.on("POST", "111/feed", {"id": "111_8"})
+    assert post["status"] == "posted", post
+    feed = fake.sent("POST", "111/feed")
+    assert len(feed) == 1 and "picture" in feed[0]                # the creative on the card was tried first
+    photos = fake.sent("POST", "111/photos")
+    assert len(photos) == 1 and "https://mouflon.top" in photos[0]["caption"]   # the photo post keeps the link
+    assert post["permalink"] == "https://www.facebook.com/111/posts/7"
+    card = post["result"]["raw"]["link_card"]
+    assert card["format"] == "post" and card["custom_picture"] is False and card["verified"] is False
+    assert card["refused"] == REFUSED and "refused the creative" in card["note"]
+    assert card["reason"] == "Facebook says this Page does not own the link's domain"
+    assert post["result"]["raw"]["first_comment"]["ok"] is True
+    # explicit link post: the plain card (the site's own picture) and the button are kept
+    fake.on("POST", "111/feed", [graph_error(100, REFUSED), {"id": "111_8"}])
     fake.on("GET", "111_8", {"permalink_url": "https://www.facebook.com/111/posts/8"})
     fake.on("POST", "111_8/comments", {"id": "c2"})
     r = cust.post("/publish", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
                                     "format": "link", "objective": "sales", "destinations": ["meta:111"]})
     post = r.json()["posts"][0]
     assert post["status"] == "posted" and post["format"] == "link", post
-    f = fake.sent("POST", "111/feed")[0]
-    assert "picture" not in f and "name" not in f and f["link"] == "https://mouflon.top"
-    assert json.loads(f["call_to_action"])["type"] == "SHOP_NOW"
-    assert post["result"]["raw"]["link_card"] == {"custom_picture": False, "verified": False, "button": "SHOP_NOW",
-                                                  "reason": "Facebook says this Page does not own the link's domain"}
+    feed = fake.sent("POST", "111/feed")
+    assert len(feed) == 3 and "picture" in feed[1] and "picture" not in feed[2] and "name" not in feed[2]
+    assert feed[2]["link"] == "https://mouflon.top" and json.loads(feed[2]["call_to_action"])["type"] == "SHOP_NOW"
+    card = post["result"]["raw"]["link_card"]
+    assert card["format"] == "link" and card["custom_picture"] is False and card["button"] == "SHOP_NOW"
+    assert card["refused"] == REFUSED
+    assert len(fake.sent("POST", "")) == 1                        # the re-scrape runs once per link, not per post
 
 
 def test_a_refused_button_never_loses_the_post(env):
@@ -253,7 +296,7 @@ def test_when_facebook_cannot_be_asked_the_custom_card_is_tried_and_dropped_if_r
     assert len(feed) == 2 and "picture" in feed[0] and "picture" not in feed[1]
     assert "call_to_action" in feed[1]                             # the button is kept
     card = post["result"]["raw"]["link_card"]
-    assert card["verified"] is None and card["custom_picture"] is False and "custom card" in card["note"]
+    assert card["verified"] is None and card["custom_picture"] is False and "refused the creative" in card["note"]
 
 
 def test_publish_all_carries_the_variant_headline_and_description_to_the_card(env):
@@ -266,8 +309,10 @@ def test_publish_all_carries_the_variant_headline_and_description_to_the_card(en
     posts = r.json()["posts"]
     fb = [p for p in posts if p["platform"] == "meta"][0]
     assert fb["format"] == "link"
-    assert fb["options"]["link_card"] == {"name": "Sleep like a stone", "description": "Wool duvets, made in the Carpathians.",
-                                          "cta_type": "SHOP_NOW", "domain": "mouflon.top"}
+    lc = dict(fb["options"]["link_card"])
+    assert "https://mouflon.top" in lc.pop("photo_caption")
+    assert lc == {"name": "Sleep like a stone", "description": "Wool duvets, made in the Carpathians.",
+                  "cta_type": "SHOP_NOW", "domain": "mouflon.top", "fallback": "photo"}
     assert "https://mouflon.top" not in fb["caption"]
     ig = [p for p in posts if p["platform"] == "instagram"][0]
     assert ig["format"] == "post" and "link_card" not in (ig.get("options") or {})

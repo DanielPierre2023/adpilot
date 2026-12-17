@@ -583,8 +583,17 @@ def _brand_kit(doc: dict, acct: dict, aid: str):
     logo_id = (doc.get("end_card") or {}).get("logo_asset_id")
     if logo_id and _owned(logo_id, aid):
         kit.logo_png = gallery.load_image(logo_id)
-    if not kit.logo_png and b is not None and getattr(b, "logo_url", None):
-        kit.logo_png = _brand_logo_png(b.logo_url, aid)
+    if not kit.logo_png and b is not None:
+        try:                                 # the website's logo in any format, found whatever it takes
+            from ..render.logo import ensure_brand_logo
+
+            lid = ensure_brand_logo(b, aid)
+            if lid:
+                kit.logo_png = gallery.load_image(lid)
+        except Exception:
+            pass
+        if not kit.logo_png and getattr(b, "logo_url", None):
+            kit.logo_png = _brand_logo_png(b.logo_url, aid)
     return kit
 
 

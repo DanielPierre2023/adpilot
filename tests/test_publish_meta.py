@@ -97,6 +97,10 @@ def _mp4(seconds: float, w=1080, h=1920) -> bytes:
 def test_facebook_photo_post_reads_permalink(env):
     c, fake = env
     _connect()
+    # one picture + the brand's site = a link post is tried first; here Facebook refuses the
+    # creative on the card (the domain is not the Page's), so the photo post follows
+    fake.on("POST", "111/feed", graph_error(100, "(#100) Only owners of the URL have the ability to specify "
+                                                "the picture, name, thumbnail or description params."))
     fake.on("POST", "111/photos", {"id": "ph1", "post_id": "111_9"})
     fake.on("GET", "111_9", {"permalink_url": "https://www.facebook.com/111/posts/9"})
     img = _image()
