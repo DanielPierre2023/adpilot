@@ -107,6 +107,16 @@ def test_preview_keeps_a_photo_post_and_explains_when_the_domain_is_not_verified
     fb = r.json()["destinations"][0]
     assert fb["format"] == "post" and fb["link_card"]["verified"] is False and fb["link_card"]["format"] == "post"
     assert "https://mouflon.top" in fb["caption"]                 # photo post: the link line stays
+    # "not verified" is never remembered: the user verifies the domain and the very next
+    # preview shows the link post (only a yes is cached)
+    fake.on("GET", "", OWNED)
+    r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
+                                            "destinations": ["meta:111"]})
+    assert r.json()["destinations"][0]["format"] == "link" and len(fake.sent("GET", "")) == 2
+    fake.on("GET", "", NOT_OWNED)
+    from adpilot.publish import link_card
+
+    link_card.forget()                                            # the yes is remembered; drop it for the rest
     warn = [i for i in fb["issues"] if i["code"] == "domain_unverified"]
     assert len(warn) == 1 and warn[0]["level"] == "warning"
     assert "mouflon.top" in warn[0]["message"] and "Business Manager" in warn[0]["message"]
@@ -118,8 +128,6 @@ def test_preview_keeps_a_photo_post_and_explains_when_the_domain_is_not_verified
     assert "own preview picture" in [i for i in fb["issues"] if i["code"] == "domain_unverified"][0]["message"]
     # Facebook unreachable: nothing breaks, the post stays a photo post
     fake.routes.clear()
-    from adpilot.publish import link_card
-
     link_card.forget()
     r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
                                             "destinations": ["meta:111"]})

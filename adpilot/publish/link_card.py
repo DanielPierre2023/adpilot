@@ -136,8 +136,10 @@ def can_customize(link: str, token: str) -> Optional[bool]:
 
 
 def can_customize_cached(link: str, token: str, page: str) -> Optional[bool]:
-    """``can_customize`` remembered for an hour per Page and domain (the studio
-    preview asks on every keystroke; a verified domain stays verified)."""
+    """``can_customize`` remembered for an hour per Page and domain, but only when
+    the answer is yes: a verified domain stays verified, while "not verified" is the
+    state the user is busy changing in Business Manager, so it is asked again on every
+    preview (debounced by the studio) and the first preview after verifying is right."""
     key = (str(page), _host(str(link or "")))
     now = time.time()
     with _lock:
@@ -145,7 +147,7 @@ def can_customize_cached(link: str, token: str, page: str) -> Optional[bool]:
         if hit and hit[1] > now:
             return hit[0]
     val = can_customize(link, token)
-    if val is not None:
+    if val is True:
         with _lock:
             _cache[key] = (val, now + _TTL_S)
             if len(_cache) > 2000:
