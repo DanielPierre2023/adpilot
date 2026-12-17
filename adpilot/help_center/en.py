@@ -437,7 +437,7 @@ C = {
                 ("Each destination is one post and uses one publish. Facebook posts planned {fb_min} minutes to "
                  "{fb_max_days} days ahead are normally handed to Facebook's own scheduler ([[pub.status.scheduled_remote]]); "
                  "AdPilot's scheduler sends the others."),
-                ("A post with a picture or video also gets the website link as its first comment, behind the ad's button label (or, without one, a phrase for the objective: “Sign up here”, “Buy now”, “Get in touch”, “Find out more”) in the brand's language, so the link sits right under the post, where readers look next; the preview shows it as [[pub.firstComment]]. The comment needs the engagement permission granted when you connect; a post whose account lacks it goes out without the comment, and the post's details say so. Posts handed to Facebook's own scheduler get no comment, because nothing can be commented on before it is live."),
+                ("A post with a picture or video also gets the website link as its first comment, behind the ad's button label (or, without one, a phrase for the objective: “Sign up here”, “Buy now”, “Get in touch”, “Find out more”) in the brand's language, so the link sits right under the post, where readers look next; the preview shows it as [[pub.firstComment]]. The comment needs the comment permission on the platform's Facebook app; where it is not available, the post goes out without the comment and the post's details say so. Posts handed to Facebook's own scheduler get no comment, because nothing can be commented on before it is live."),
             ],
         },
         "calendar": {

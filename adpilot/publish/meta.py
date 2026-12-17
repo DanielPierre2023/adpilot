@@ -56,6 +56,17 @@ REQUIRED_SCOPES = PAGE_PUBLISH_SCOPES + IG_PUBLISH_SCOPES + ("business_managemen
 # posted; a connection without them still publishes (the comment is then skipped and
 # the post's result says why), so they are not part of the publish check
 COMMENT_SCOPES = ("pages_manage_engagement", "instagram_manage_comments")
+
+
+def comment_scopes() -> tuple:
+    """The comment permissions to put in the login request: only when the platform's
+    Meta app has been granted them (META_COMMENT_SCOPES=1). Facebook's login dialog
+    refuses the WHOLE sign-in with "Invalid Scopes" when an app asks for a permission
+    it does not have, so they are never requested by default."""
+    import os
+
+    on = (os.environ.get("META_COMMENT_SCOPES") or "").strip().lower() in ("1", "true", "yes", "on")
+    return COMMENT_SCOPES if on else ()
 SCHEDULE_MIN_S = 10 * 60
 SCHEDULE_MAX_S = 30 * 24 * 3600
 POLL_INTERVAL_S = 3.0
@@ -136,7 +147,7 @@ class MetaConnector(NetworkConnector):
         if not cfg.get("app_id"):
             raise ConnectorError("Meta App ID is not configured")
         q = {"client_id": cfg["app_id"], "redirect_uri": redirect_uri, "state": state,
-             "scope": ",".join(REQUIRED_SCOPES + COMMENT_SCOPES), "response_type": "code"}
+             "scope": ",".join(REQUIRED_SCOPES + comment_scopes()), "response_type": "code"}
         import os
 
         cfg_id = (os.environ.get("META_LOGIN_CONFIG_ID") or "").strip()

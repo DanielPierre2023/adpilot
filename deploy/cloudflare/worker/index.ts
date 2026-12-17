@@ -98,7 +98,7 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   // agency custom review domains (Cloudflare for SaaS custom hostnames)
   "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID",
   // Meta publishing extras
-  "META_LOGIN_CONFIG_ID", "META_API_VERSION", "ADPILOT_FB_NATIVE_SCHEDULE",
+  "META_LOGIN_CONFIG_ID", "META_COMMENT_SCOPES", "META_API_VERSION", "ADPILOT_FB_NATIVE_SCHEDULE",
   // intelligence: competitor radar, C2PA signing, per-account rate limits
   "ADPILOT_META_AD_LIBRARY_TOKEN", "ADPILOT_C2PA_CERT_FILE", "ADPILOT_C2PA_KEY_FILE", "ADPILOT_C2PA_ALG",
   "ADPILOT_C2PA_TSA_URL", "ADPILOT_RATE_SCORE_PER_MIN", "ADPILOT_RATE_RADAR_PER_MIN",

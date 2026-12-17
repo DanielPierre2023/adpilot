@@ -405,8 +405,22 @@ def test_instagram_publish_comments_after_media_publish(env):
     assert len(sent) == 1 and sent[0]["message"] == "Buy now 👉 https://mouflon.top"
 
 
-def test_meta_connect_asks_for_the_comment_permissions(env):
-    from adpilot.publish import meta
+def test_meta_login_asks_for_the_comment_permissions_only_when_the_app_has_them(env, monkeypatch):
+    """Facebook refuses the WHOLE login ("Invalid Scopes") when an app asks for a
+    permission it was not granted, so the comment scopes stay out of the request until
+    the operator turns them on; the publish scopes are unchanged either way."""
+    from adpilot.publish import base, meta
 
-    assert "pages_manage_engagement" in meta.COMMENT_SCOPES and "instagram_manage_comments" in meta.COMMENT_SCOPES
-    assert not set(meta.COMMENT_SCOPES) & set(meta.REQUIRED_SCOPES)   # optional: old connections keep working
+    monkeypatch.setenv("META_APP_ID", "123")
+    monkeypatch.setenv("META_APP_SECRET", "s3cret")
+    monkeypatch.delenv("META_LOGIN_CONFIG_ID", raising=False)
+    monkeypatch.delenv("META_COMMENT_SCOPES", raising=False)
+    c = base.get("meta")
+    url = c.auth_url("st", "https://studio.example/connect/meta/callback")
+    assert "pages_manage_engagement" not in url and "instagram_manage_comments" not in url
+    for s in meta.REQUIRED_SCOPES:
+        assert s in url
+    monkeypatch.setenv("META_COMMENT_SCOPES", "1")
+    url = c.auth_url("st", "https://studio.example/connect/meta/callback")
+    assert "pages_manage_engagement" in url and "instagram_manage_comments" in url
+    assert not set(meta.COMMENT_SCOPES) & set(meta.REQUIRED_SCOPES)   # never required to publish

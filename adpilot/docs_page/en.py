@@ -265,8 +265,8 @@ C = {
                  "subscriptions → sign up, sales → buy now, leads → get in touch, else find out more), posted through "
                  "POST ../comments on the post right after the post is live. POST /publish and /publish/all take the ad's "
                  "cta and objective for that; the preview returns the planned first_comment per destination. The "
-                 "comment needs pages_manage_engagement / instagram_manage_comments (asked for at connect time, not "
-                 "required to publish): without it the post goes out and its result records first_comment.ok=false. "
+                 "comment needs pages_manage_engagement / instagram_manage_comments (requested at connect time only "
+                 "when the platform's Meta app has been granted them, never required to publish): without it the post goes out and its result records first_comment.ok=false. "
                  "A post handed to Facebook's native scheduler gets no comment."),
             ],
             "gate_pending": "not approved yet",
