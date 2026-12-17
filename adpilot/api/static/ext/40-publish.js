@@ -42,6 +42,17 @@
       'pub.notMovable': 'This post can no longer be moved.', 'pub.dragHint': 'Drag a post to another day to reschedule it.',
       'pub.connections': 'Publishing connections',
       'pub.connSub': 'Facebook Pages and Instagram accounts AdPilot can publish to. Map each one to the brands that use it; an unmapped account is available to every brand.',
+      'pub.own.btn': 'Link card check', 'pub.own.hint': 'Asks Facebook why your creative may not go on the link card of this Page and names the missing step in Meta Business Manager.', 'pub.own.loading': 'Asking Facebook…', 'pub.own.brand': 'Website of',
+      'pub.own.page': 'Posts as Page', 'pub.own.business': 'Business', 'pub.own.none': 'none',
+      'pub.own.domains': 'Domains verified in the business', 'pub.own.unreadable': 'could not be read (the sign-in lacks the business permission; reconnect Facebook)',
+      'pub.own.site': 'Website', 'pub.own.yes': 'Facebook: this Page owns it', 'pub.own.no': 'Facebook: this Page does not own it', 'pub.own.unknown': 'Facebook could not be asked',
+      'pub.own.d.ok': 'All set: {page} ({id}) owns {domain}. Your creative goes on the link card with the button.',
+      'pub.own.d.unknown': 'Facebook could not be asked whether {page} owns {domain}: {reason}. Try again in a minute, or reconnect Facebook.',
+      'pub.own.d.page_mismatch': 'The stored sign-in posts as another Page ({page}, {id}), not as this one. Reconnect Facebook and pick the right Page.',
+      'pub.own.d.no_business': '{page} ({id}) belongs to no Meta business, so no verified domain can be connected to it. In Meta Business Manager, Business settings, Accounts, Pages: add this Page to the business where {domain} is verified. Then open the domain, press Connect assets and tick the Page.',
+      'pub.own.d.domain_not_in_business': '{page} belongs to the business {business}, whose verified domains are: {domains}. {domain} is not among them. Verify {domain} in THAT business (Business settings, Brand safety and suitability, Domains), then press Connect assets and tick the Page.',
+      'pub.own.d.page_not_connected': '{domain} is verified in the business {business} and {page} ({id}) belongs to it, but Facebook still says the Page does not own the link ({reason}). On the domain press Connect assets and make sure exactly this Page, ID {id}, is ticked. The link was just re-scraped; wait a few minutes and press the check again.',
+      'pub.own.d.not_owned': 'Facebook says {page} does not own {domain} ({reason}). In Meta Business Manager verify the domain, press Connect assets on it and tick this Page (ID {id}); the Page must be an asset of the same business.',
       'pub.checkConn': 'Check', 'pub.disconnect': 'Disconnect', 'pub.default': 'Default', 'pub.makeDefault': 'Make default',
       'pub.brands': 'Brands', 'pub.expires': 'Token expires', 'pub.missingScopes': 'Missing permissions',
       'pub.conn.connected': 'Connected', 'pub.conn.expiring': 'Expiring soon', 'pub.conn.needs_reconnect': 'Needs reconnect', 'pub.conn.pending': 'Pending',
@@ -109,6 +120,17 @@
       'pub.notMovable': 'Această postare nu mai poate fi mutată.', 'pub.dragHint': 'Trage o postare în altă zi pentru a o reprograma.',
       'pub.connections': 'Conexiuni de publicare',
       'pub.connSub': 'Paginile Facebook și conturile Instagram în care AdPilot poate publica. Asociază fiecare cont cu brandurile care îl folosesc; un cont neasociat e disponibil pentru toate brandurile.',
+      'pub.own.btn': 'Verifică cardul linkului', 'pub.own.hint': 'Întreabă Facebook de ce creația ta nu poate apărea pe cardul linkului acestei Pagini și numește pasul care lipsește în Meta Business Manager.', 'pub.own.loading': 'Întreb Facebook…', 'pub.own.brand': 'Site-ul pentru',
+      'pub.own.page': 'Publică drept Pagina', 'pub.own.business': 'Afacere', 'pub.own.none': 'niciuna',
+      'pub.own.domains': 'Domenii verificate în afacere', 'pub.own.unreadable': 'nu au putut fi citite (autentificarea nu are permisiunea de afacere; reconectează Facebook)',
+      'pub.own.site': 'Site', 'pub.own.yes': 'Facebook: această Pagină îl deține', 'pub.own.no': 'Facebook: această Pagină nu îl deține', 'pub.own.unknown': 'Facebook nu a putut fi întrebat',
+      'pub.own.d.ok': 'Totul e gata: {page} ({id}) deține {domain}. Creația ta apare pe cardul linkului, cu buton.',
+      'pub.own.d.unknown': 'Facebook nu a putut fi întrebat dacă {page} deține {domain}: {reason}. Încearcă din nou peste un minut sau reconectează Facebook.',
+      'pub.own.d.page_mismatch': 'Autentificarea salvată publică drept altă Pagină ({page}, {id}), nu drept aceasta. Reconectează Facebook și alege Pagina corectă.',
+      'pub.own.d.no_business': '{page} ({id}) nu aparține niciunei afaceri Meta, deci niciun domeniu verificat nu poate fi conectat la ea. În Meta Business Manager, Setări afacere, Conturi, Pagini: adaugă această Pagină la afacerea în care {domain} este verificat. Apoi deschide domeniul, apasă Conectează resurse și bifează Pagina.',
+      'pub.own.d.domain_not_in_business': '{page} aparține afacerii {business}, ale cărei domenii verificate sunt: {domains}. {domain} nu se află printre ele. Verifică {domain} în ACEA afacere (Setări afacere, Siguranța brandului, Domenii), apoi apasă Conectează resurse și bifează Pagina.',
+      'pub.own.d.page_not_connected': '{domain} este verificat în afacerea {business} și {page} ({id}) îi aparține, dar Facebook spune în continuare că Pagina nu deține linkul ({reason}). La domeniu apasă Conectează resurse și asigură-te că exact această Pagină, ID {id}, este bifată. Linkul tocmai a fost rescanat; așteaptă câteva minute și apasă din nou verificarea.',
+      'pub.own.d.not_owned': 'Facebook spune că {page} nu deține {domain} ({reason}). În Meta Business Manager verifică domeniul, apasă Conectează resurse la el și bifează această Pagină (ID {id}); Pagina trebuie să fie o resursă a aceleiași afaceri.',
       'pub.checkConn': 'Verifică', 'pub.disconnect': 'Deconectează', 'pub.default': 'Implicit', 'pub.makeDefault': 'Setează implicit',
       'pub.brands': 'Branduri', 'pub.expires': 'Tokenul expiră', 'pub.missingScopes': 'Permisiuni lipsă',
       'pub.conn.connected': 'Conectat', 'pub.conn.expiring': 'Expiră curând', 'pub.conn.needs_reconnect': 'Necesită reconectare', 'pub.conn.pending': 'În așteptare',
@@ -176,6 +198,17 @@
       'pub.notMovable': 'Αυτή η ανάρτηση δεν μπορεί πια να μετακινηθεί.', 'pub.dragHint': 'Σύρετε μια ανάρτηση σε άλλη μέρα για να αλλάξετε την ώρα της.',
       'pub.connections': 'Συνδέσεις δημοσίευσης',
       'pub.connSub': 'Σελίδες Facebook και λογαριασμοί Instagram όπου μπορεί να δημοσιεύει το AdPilot. Αντιστοιχίστε τον καθένα με τις μάρκες που τον χρησιμοποιούν· ένας λογαριασμός χωρίς αντιστοίχιση είναι διαθέσιμος σε όλες.',
+      'pub.own.btn': 'Έλεγχος κάρτας συνδέσμου', 'pub.own.hint': 'Ρωτά το Facebook γιατί το δημιουργικό σας ίσως δεν μπαίνει στην κάρτα συνδέσμου αυτής της Σελίδας και ονομάζει το βήμα που λείπει στο Meta Business Manager.', 'pub.own.loading': 'Ερώτηση στο Facebook…', 'pub.own.brand': 'Ιστότοπος της μάρκας',
+      'pub.own.page': 'Δημοσιεύει ως Σελίδα', 'pub.own.business': 'Επιχείρηση', 'pub.own.none': 'καμία',
+      'pub.own.domains': 'Επαληθευμένοι τομείς στην επιχείρηση', 'pub.own.unreadable': 'δεν ήταν δυνατή η ανάγνωση (η σύνδεση δεν έχει το δικαίωμα επιχείρησης· συνδεθείτε ξανά στο Facebook)',
+      'pub.own.site': 'Ιστότοπος', 'pub.own.yes': 'Facebook: αυτή η Σελίδα τον κατέχει', 'pub.own.no': 'Facebook: αυτή η Σελίδα δεν τον κατέχει', 'pub.own.unknown': 'Δεν ήταν δυνατή η ερώτηση στο Facebook',
+      'pub.own.d.ok': 'Όλα έτοιμα: η {page} ({id}) κατέχει το {domain}. Το δημιουργικό σας μπαίνει στην κάρτα συνδέσμου με το κουμπί.',
+      'pub.own.d.unknown': 'Δεν ήταν δυνατό να ρωτηθεί το Facebook αν η {page} κατέχει το {domain}: {reason}. Δοκιμάστε ξανά σε ένα λεπτό ή συνδεθείτε ξανά στο Facebook.',
+      'pub.own.d.page_mismatch': 'Η αποθηκευμένη σύνδεση δημοσιεύει ως άλλη Σελίδα ({page}, {id}), όχι ως αυτή. Συνδεθείτε ξανά στο Facebook και επιλέξτε τη σωστή Σελίδα.',
+      'pub.own.d.no_business': 'Η {page} ({id}) δεν ανήκει σε καμία επιχείρηση Meta, άρα κανένας επαληθευμένος τομέας δεν μπορεί να συνδεθεί μαζί της. Στο Meta Business Manager, Ρυθμίσεις επιχείρησης, Λογαριασμοί, Σελίδες: προσθέστε αυτή τη Σελίδα στην επιχείρηση όπου είναι επαληθευμένο το {domain}. Έπειτα ανοίξτε τον τομέα, πατήστε Σύνδεση στοιχείων και τσεκάρετε τη Σελίδα.',
+      'pub.own.d.domain_not_in_business': 'Η {page} ανήκει στην επιχείρηση {business}, της οποίας οι επαληθευμένοι τομείς είναι: {domains}. Το {domain} δεν είναι ανάμεσά τους. Επαληθεύστε το {domain} σε ΕΚΕΙΝΗ την επιχείρηση (Ρυθμίσεις επιχείρησης, Ασφάλεια μάρκας, Τομείς), μετά πατήστε Σύνδεση στοιχείων και τσεκάρετε τη Σελίδα.',
+      'pub.own.d.page_not_connected': 'Το {domain} είναι επαληθευμένο στην επιχείρηση {business} και η {page} ({id}) της ανήκει, αλλά το Facebook λέει ακόμη ότι η Σελίδα δεν κατέχει τον σύνδεσμο ({reason}). Στον τομέα πατήστε Σύνδεση στοιχείων και βεβαιωθείτε ότι είναι τσεκαρισμένη ακριβώς αυτή η Σελίδα, ID {id}. Ο σύνδεσμος μόλις σαρώθηκε ξανά· περιμένετε λίγα λεπτά και πατήστε ξανά τον έλεγχο.',
+      'pub.own.d.not_owned': 'Το Facebook λέει ότι η {page} δεν κατέχει το {domain} ({reason}). Στο Meta Business Manager επαληθεύστε τον τομέα, πατήστε Σύνδεση στοιχείων σε αυτόν και τσεκάρετε αυτή τη Σελίδα (ID {id})· η Σελίδα πρέπει να είναι στοιχείο της ίδιας επιχείρησης.',
       'pub.checkConn': 'Έλεγχος', 'pub.disconnect': 'Αποσύνδεση', 'pub.default': 'Προεπιλογή', 'pub.makeDefault': 'Ορισμός ως προεπιλογή',
       'pub.brands': 'Μάρκες', 'pub.expires': 'Το token λήγει', 'pub.missingScopes': 'Άδειες που λείπουν',
       'pub.conn.connected': 'Συνδεδεμένο', 'pub.conn.expiring': 'Λήγει σύντομα', 'pub.conn.needs_reconnect': 'Θέλει επανασύνδεση', 'pub.conn.pending': 'Σε αναμονή',
@@ -243,6 +276,17 @@
       'pub.notMovable': 'Cette publication ne peut plus être déplacée.', 'pub.dragHint': 'Faites glisser une publication vers un autre jour pour la reprogrammer.',
       'pub.connections': 'Connexions de publication',
       'pub.connSub': 'Les Pages Facebook et comptes Instagram sur lesquels AdPilot peut publier. Associez chacun aux marques qui l’utilisent ; un compte non associé est disponible pour toutes les marques.',
+      'pub.own.btn': 'Vérifier la carte du lien', 'pub.own.hint': 'Cette vérification interroge Facebook sur la raison pour laquelle votre création ne peut pas aller sur la carte du lien de cette Page, et nomme l’étape manquante dans Meta Business Manager.', 'pub.own.loading': 'Question à Facebook…', 'pub.own.brand': 'Site web de',
+      'pub.own.page': 'Publie en tant que Page', 'pub.own.business': 'Entreprise', 'pub.own.none': 'aucune',
+      'pub.own.domains': 'Domaines vérifiés dans l’entreprise', 'pub.own.unreadable': 'illisibles (la connexion n’a pas l’autorisation entreprise ; reconnectez Facebook)',
+      'pub.own.site': 'Site web', 'pub.own.yes': 'Facebook : cette Page en est propriétaire', 'pub.own.no': 'Facebook : cette Page n’en est pas propriétaire', 'pub.own.unknown': 'Facebook n’a pas pu être interrogé',
+      'pub.own.d.ok': 'Tout est prêt : {page} ({id}) est propriétaire de {domain}. Votre création part sur la carte du lien, avec le bouton.',
+      'pub.own.d.unknown': 'Facebook n’a pas pu être interrogé sur la propriété de {domain} par {page} : {reason}. Réessayez dans une minute ou reconnectez Facebook.',
+      'pub.own.d.page_mismatch': 'La connexion enregistrée publie en tant qu’une autre Page ({page}, {id}), pas celle-ci. Reconnectez Facebook et choisissez la bonne Page.',
+      'pub.own.d.no_business': '{page} ({id}) n’appartient à aucune entreprise Meta ; aucun domaine vérifié ne peut donc lui être connecté. Dans Meta Business Manager, Paramètres de l’entreprise, Comptes, Pages : ajoutez cette Page à l’entreprise où {domain} est vérifié. Ouvrez ensuite le domaine, appuyez sur Connecter des ressources et cochez la Page.',
+      'pub.own.d.domain_not_in_business': '{page} appartient à l’entreprise {business}, dont les domaines vérifiés sont : {domains}. {domain} n’en fait pas partie. Vérifiez {domain} dans CETTE entreprise (Paramètres de l’entreprise, Sécurité de la marque, Domaines), puis appuyez sur Connecter des ressources et cochez la Page.',
+      'pub.own.d.page_not_connected': '{domain} est vérifié dans l’entreprise {business} et {page} ({id}) lui appartient, mais Facebook dit encore que la Page n’est pas propriétaire du lien ({reason}). Sur le domaine, appuyez sur Connecter des ressources et vérifiez que c’est exactement cette Page, ID {id}, qui est cochée. Le lien vient d’être réanalysé ; attendez quelques minutes et relancez la vérification.',
+      'pub.own.d.not_owned': 'Facebook dit que {page} n’est pas propriétaire de {domain} ({reason}). Dans Meta Business Manager, vérifiez le domaine, appuyez sur Connecter des ressources et cochez cette Page (ID {id}) ; la Page doit être une ressource de la même entreprise.',
       'pub.checkConn': 'Vérifier', 'pub.disconnect': 'Déconnecter', 'pub.default': 'Par défaut', 'pub.makeDefault': 'Définir par défaut',
       'pub.brands': 'Marques', 'pub.expires': 'Le jeton expire', 'pub.missingScopes': 'Autorisations manquantes',
       'pub.conn.connected': 'Connecté', 'pub.conn.expiring': 'Expire bientôt', 'pub.conn.needs_reconnect': 'Reconnexion requise', 'pub.conn.pending': 'En attente',
@@ -310,6 +354,17 @@
       'pub.notMovable': 'Dieser Beitrag kann nicht mehr verschoben werden.', 'pub.dragHint': 'Ziehen Sie einen Beitrag auf einen anderen Tag, um ihn neu zu planen.',
       'pub.connections': 'Veröffentlichungs-Verbindungen',
       'pub.connSub': 'Facebook-Seiten und Instagram-Konten, auf denen AdPilot veröffentlichen kann. Ordnen Sie jedes Konto den Marken zu, die es nutzen; ein nicht zugeordnetes Konto steht allen Marken zur Verfügung.',
+      'pub.own.btn': 'Link-Karte prüfen', 'pub.own.hint': 'Fragt Facebook, warum Ihr Motiv nicht auf die Link-Karte dieser Seite darf, und nennt den fehlenden Schritt im Meta Business Manager.', 'pub.own.loading': 'Facebook wird gefragt…', 'pub.own.brand': 'Website von',
+      'pub.own.page': 'Veröffentlicht als Seite', 'pub.own.business': 'Unternehmen', 'pub.own.none': 'keines',
+      'pub.own.domains': 'Im Unternehmen verifizierte Domains', 'pub.own.unreadable': 'nicht lesbar (die Anmeldung hat keine Unternehmensberechtigung; Facebook neu verbinden)',
+      'pub.own.site': 'Website', 'pub.own.yes': 'Facebook: diese Seite besitzt sie', 'pub.own.no': 'Facebook: diese Seite besitzt sie nicht', 'pub.own.unknown': 'Facebook konnte nicht gefragt werden',
+      'pub.own.d.ok': 'Alles bereit: {page} ({id}) besitzt {domain}. Ihr Motiv kommt mit dem Button auf die Link-Karte.',
+      'pub.own.d.unknown': 'Facebook konnte nicht gefragt werden, ob {page} {domain} besitzt: {reason}. Versuchen Sie es in einer Minute erneut oder verbinden Sie Facebook neu.',
+      'pub.own.d.page_mismatch': 'Die gespeicherte Anmeldung veröffentlicht als eine andere Seite ({page}, {id}), nicht als diese. Verbinden Sie Facebook neu und wählen Sie die richtige Seite.',
+      'pub.own.d.no_business': '{page} ({id}) gehört zu keinem Meta-Unternehmen, daher kann keine verifizierte Domain damit verbunden werden. Im Meta Business Manager, Unternehmenseinstellungen, Konten, Seiten: fügen Sie diese Seite dem Unternehmen hinzu, in dem {domain} verifiziert ist. Öffnen Sie dann die Domain, drücken Sie Assets verbinden und haken Sie die Seite an.',
+      'pub.own.d.domain_not_in_business': '{page} gehört zum Unternehmen {business}, dessen verifizierte Domains sind: {domains}. {domain} ist nicht darunter. Verifizieren Sie {domain} in DIESEM Unternehmen (Unternehmenseinstellungen, Markensicherheit, Domains), drücken Sie dann Assets verbinden und haken Sie die Seite an.',
+      'pub.own.d.page_not_connected': '{domain} ist im Unternehmen {business} verifiziert und {page} ({id}) gehört dazu, doch Facebook sagt weiterhin, die Seite besitze den Link nicht ({reason}). Drücken Sie bei der Domain Assets verbinden und stellen Sie sicher, dass genau diese Seite, ID {id}, angehakt ist. Der Link wurde gerade neu gescannt; warten Sie einige Minuten und prüfen Sie erneut.',
+      'pub.own.d.not_owned': 'Facebook sagt, {page} besitze {domain} nicht ({reason}). Verifizieren Sie im Meta Business Manager die Domain, drücken Sie dort Assets verbinden und haken Sie diese Seite an (ID {id}); die Seite muss ein Asset desselben Unternehmens sein.',
       'pub.checkConn': 'Prüfen', 'pub.disconnect': 'Trennen', 'pub.default': 'Standard', 'pub.makeDefault': 'Als Standard setzen',
       'pub.brands': 'Marken', 'pub.expires': 'Token läuft ab', 'pub.missingScopes': 'Fehlende Berechtigungen',
       'pub.conn.connected': 'Verbunden', 'pub.conn.expiring': 'Läuft bald ab', 'pub.conn.needs_reconnect': 'Neu verbinden nötig', 'pub.conn.pending': 'Ausstehend',
@@ -1349,6 +1404,7 @@
       api('/publish/connections/' + encodeURIComponent(c.id), { method: 'DELETE' }).then(function () { renderConnections(host); }, function () {});
     } }));
     row.appendChild(acts);
+    if (c.platform === 'meta' && c.connected) row.appendChild(ownershipCheck(c, brands));
     if (brands.length) {
       var det = h('details', null, [h('summary', { text: t('pub.brands') + ' (' + ((c.brands || []).length || '∗') + ')' })]);
       var boxes = brands.map(function (b) {
@@ -1365,6 +1421,55 @@
       row.appendChild(det);
     }
     return row;
+  }
+  // Why Facebook refuses the creative on the link card (GET /publish/connections/{id}/
+  // link-ownership): the Page the sign-in posts as, its business, the domains verified
+  // there, Facebook's own answer for the brand's website and the one step that is
+  // missing (pub.own.d.<diagnosis>). Owner-only like the rest of the panel.
+  function ownershipCheck(c, brands) {
+    var box = h('div', { cls: 'appub-own' });
+    var mapped = (c.brands && c.brands.length) ? brands.filter(function (b) { return c.brands.indexOf(b.slug) >= 0; }) : brands;
+    if (!mapped.length) mapped = brands;
+    var sel = null;
+    if (mapped.length > 1) {
+      sel = h('select', { cls: 'inp sm', 'aria-label': t('pub.own.brand'), title: t('pub.own.brand') });
+      mapped.forEach(function (b) { sel.appendChild(h('option', { value: b.slug, text: b.name || b.slug })); });
+      var cur = brandNow();     // the brand open in the studio first, when the Page may post for it
+      if (cur && cur.slug && mapped.some(function (b) { return b.slug === cur.slug; })) sel.value = cur.slug;
+    }
+    var out = h('div');
+    var btn = h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.own.btn'), title: t('pub.own.hint'), onclick: function () {
+      var slug = sel ? sel.value : (mapped[0] && mapped[0].slug);
+      clear(out); out.appendChild(h('div', { cls: 'appub-note', text: t('pub.own.loading') }));
+      btn.disabled = true;
+      api('/publish/connections/' + encodeURIComponent(c.id) + '/link-ownership' + (slug ? '?brand=' + encodeURIComponent(slug) : ''), { quiet: true })
+        .then(function (d) { btn.disabled = false; clear(out); out.appendChild(ownershipView(d || {})); },
+          function (e) { btn.disabled = false; clear(out); out.appendChild(h('div', { cls: 'appub-warn', text: (e && e.message) || t('pub.own.unknown') })); });
+    } });
+    var line = h('div', { cls: 'appub-row', style: 'margin-top:8px' }, [btn]);
+    if (sel) line.appendChild(sel);
+    box.appendChild(line);
+    box.appendChild(h('div', { cls: 'appub-note', text: t('pub.own.hint') }));
+    box.appendChild(out);
+    return box;
+  }
+  function ownershipView(d) {
+    var page = d.page || {}, biz = d.business || {};
+    var dl = h('div', { cls: 'appub-note' });
+    function kv(k, v) { dl.appendChild(h('div', null, [h('b', { text: t(k) + ': ' }), String(v)])); }
+    kv('pub.own.page', page.id ? (page.name || '') + ' (' + page.id + ')' : (d.connection_page_id || '—'));
+    kv('pub.own.business', biz.id ? (biz.name || '') + ' (' + biz.id + ')' : t('pub.own.none'));
+    if (biz.id) kv('pub.own.domains', d.domains == null ? t('pub.own.unreadable') : (d.domains.length ? d.domains.join(', ') : t('pub.own.none')));
+    var answer = d.owned === true ? 'pub.own.yes' : d.owned === false ? 'pub.own.no' : 'pub.own.unknown';
+    kv('pub.own.site', (d.domain || d.link || '—') + ' · ' + t(answer) + (d.reason && d.owned !== true ? ' (' + d.reason + ')' : ''));
+    var code = String(d.diagnosis || 'unknown');
+    if (!/^[a-z_]+$/.test(code) || t('pub.own.d.' + code) === 'pub.own.d.' + code) code = 'unknown';
+    var vars = { page: page.name || t('pub.own.page'), id: page.id || d.connection_page_id || '?', business: biz.name ? biz.name + ' (' + biz.id + ')' : t('pub.own.none'),
+      domains: (d.domains && d.domains.length) ? d.domains.join(', ') : t('pub.own.none'), domain: d.domain || d.link || '?', reason: d.reason || '' };
+    var wrap = h('div');
+    wrap.appendChild(dl);
+    wrap.appendChild(h('div', { cls: code === 'ok' ? 'appub-note' : 'appub-warn', text: tv('pub.own.d.' + code, vars) }));
+    return wrap;
   }
   if (AP.registerSettingsPanel) AP.registerSettingsPanel({ id: 'publish-connections', title: 'pub.connections', order: 10, render: renderConnections });
 

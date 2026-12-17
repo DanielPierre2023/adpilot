@@ -142,6 +142,8 @@ def check(base: str) -> list[str]:
         st, _, body = _get(base, path)
         if st != 200:
             out.append(f"{path}: {st} {body[:120]!r}")
+        elif path == "/health" and b'"svg_logo": true' not in body and b'"svg_logo":true' not in body:
+            out.append("/health: the container cannot rasterise SVG logos (svg_logo is not true)")
     st, hdr, body = _get(base, "/app")
     out.extend(_asset_checks(base, st, hdr, body))
     # the studio core script is served split out of the page as /app/studio.js?v=<hash>

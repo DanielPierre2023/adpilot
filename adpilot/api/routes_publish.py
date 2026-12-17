@@ -18,6 +18,7 @@ callbacks.
 | ``PUT /publish/connections/{cid}`` | owner | Map an account to brands |
 | ``DELETE /publish/connections/{cid}`` | owner | Disconnect one account |
 | ``POST /publish/connections/{cid}/check`` | owner | Re-check the token now |
+| ``GET /publish/connections/{cid}/link-ownership`` | owner | Why Facebook refuses your creative on the link card |
 | ``POST /publish/run-due`` | cron secret | The scheduler runner (public path, fails closed) |
 | ``POST /meta/deauthorize`` | Meta signed_request | Forget tokens of a user who removed the app |
 | ``POST /meta/data-deletion`` | Meta signed_request | Delete that user's connections; returns a status URL + code |
@@ -1285,6 +1286,37 @@ def publish_connection_check(cid: str, _r=Depends(require_role("owner")), aid=De
     if not c:
         raise _bad(404, "unknown connection", "unknown_connection")
     return check_connection(c, aid)
+
+
+@router.get("/publish/connections/{cid}/link-ownership")
+def publish_connection_link_ownership(cid: str, brand: Optional[str] = None, link: Optional[str] = None,
+                                      _r=Depends(require_role("owner")), aid=Depends(current_account_id)):
+    """Why Facebook does (not) let this Page put your creative on the link card
+    (``publish/link_ownership.py``): the Page the token posts as, its business, the
+    domains verified there, Facebook's own ownership answer for the brand's website
+    (or ``link``) and a ``diagnosis`` code naming the missing step. Facebook connections
+    only; asks Facebook live (no cache) and re-scrapes the link once when the answer is
+    no."""
+    from ..publish import link_line as _ll
+    from ..publish import link_ownership as _own
+
+    c = _conn.get_by_id(cid, aid)
+    if not c:
+        raise _bad(404, "unknown connection", "unknown_connection")
+    if c.get("platform") != "meta":
+        raise _bad(400, "link cards exist on Facebook Pages only", "not_a_facebook_page")
+    b = None
+    if brand:
+        b = _brands(aid).get(brand)
+        if b is None:
+            raise _bad(404, f"unknown brand {brand!r}", "unknown_brand")
+    if link is not None and not _ll._is_http(link):
+        raise _bad(400, "link must be an http(s) URL", "bad_link")
+    lnk = _ll.link_for(link, b)
+    out = _own.diagnose(lnk, c.get("token"), str(c.get("target") or "") or None)
+    out["connection"] = cid
+    out["brand"] = brand
+    return out
 
 
 def check_stale_connections(limit: int = 20, max_age_s: float = 24 * 3600) -> int:

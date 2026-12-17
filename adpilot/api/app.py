@@ -450,7 +450,12 @@ def _account_rate_limit(request: Request, kind: str) -> None:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": __version__}
+    """Liveness (PUBLIC, no secrets). ``svg_logo`` says whether this container can
+    rasterise SVG logos (``resvg``), so a website whose logo is an SVG gets it on every
+    creative; it is what the live check after a deploy looks at."""
+    from ..render import logo as _logo
+
+    return {"status": "ok", "version": __version__, "svg_logo": _logo.svg_available()}
 
 
 @app.get("/readyz")
