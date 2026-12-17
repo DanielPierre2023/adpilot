@@ -193,7 +193,7 @@ def test_facebook_publishes_the_creative_as_a_link_post_with_card_and_button(env
     kinds = [(m, p) for (m, p, _d) in fake.calls]
     assert kinds.index(("GET", "")) < kinds.index(("POST", "111/feed"))
     assert post["result"]["raw"]["link_card"] == {"format": "link", "custom_picture": True, "verified": True,
-                                                  "button": "SIGN_UP"}
+                                                  "button": "SIGN_UP", "card_picture": "creative"}
     assert post["result"]["raw"]["first_comment"]["ok"] is True
     assert post["permalink"] == "https://www.facebook.com/111/posts/9"
 
@@ -406,3 +406,155 @@ def test_logo_import_reads_the_svg_badge_and_retries_a_remembered_failure(env, m
     png = gallery.load_image(gallery.ref_id(r.json()["logo_url"]))
     im = Image.open(io.BytesIO(png))
     assert im.format == "PNG" and min(im.size) >= 300
+
+
+# --------------------------------------------------------------------------- #
+# the card picture: Facebook shows it at 1.91:1, so the card gets the creative's
+# card-size rendition (headline, button and logo inside), never a cropped feed picture
+# --------------------------------------------------------------------------- #
+def _generate(cust, monkeypatch, platform="meta"):
+    import adpilot.api.app  # noqa: F401  (the module; adpilot.api.app the attribute is the FastAPI object)
+
+    monkeypatch.setattr(sys.modules["adpilot.api.app"], "_rp_ensure_logo", lambda *a, **k: None)   # no website fetch
+    r = cust.post("/generate", json={"brand": "mouflon", "platforms": [platform], "n_variants": 1})
+    assert r.status_code == 200, r.text
+    v = r.json()["variants"][0]
+    return v, v["ad_copy"]["extra"]
+
+
+def _gallery_id(url: str) -> str:
+    from urllib.parse import urlparse
+
+    from adpilot import gallery
+
+    return gallery.ref_id(urlparse(url).path.replace("/m/image/", "/gallery/"))
+
+
+def test_the_card_picture_is_the_creatives_card_size_rendition(env, monkeypatch):
+    cust, aid, fake = env
+    v, x = _generate(cust, monkeypatch)
+    sizes = {c["placement"]: (c["width"], c["height"]) for c in x["creatives"]}
+    assert sizes["landscape"] == (1200, 628)                      # rendered at generation for Facebook
+    card_img = next(c for c in x["creatives"] if c["placement"] == "landscape")
+    primary = x["image_url"]                                      # the 1:1 feed picture the studio publishes
+    assert x["placement"] == "square" and _gallery_id(primary) != card_img["image_id"]
+    fake.on("GET", "", OWNED)
+    r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": primary}],
+                                            "concept_id": x["concept_id"], "destinations": ["meta:111"]})
+    fb = r.json()["destinations"][0]
+    assert fb["format"] == "link"
+    assert fb["link_card"]["picture"] == card_img["image_url"] and fb["link_card"]["picture_size"] == [1200, 628]
+    assert not [i for i in fb["issues"] if i["code"] == "card_crop"]
+    # the post itself: the card picture is the card-size rendition, the message and card unchanged
+    fake.on("POST", "111/feed", {"id": "111_21"})
+    fake.on("GET", "111_21", {"permalink_url": "https://www.facebook.com/111/posts/21"})
+    fake.on("POST", "111_21/comments", {"id": "c"})
+    r = cust.post("/publish", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": primary}],
+                                    "concept_id": x["concept_id"], "destinations": ["meta:111"]})
+    post = r.json()["posts"][0]
+    assert post["status"] == "posted" and post["format"] == "link", post
+    f = fake.sent("POST", "111/feed")[0]
+    assert f["picture"].startswith(ORIGIN + "/m/image/") and _gallery_id(f["picture"]) == card_img["image_id"]
+    assert f["name"] == "Wake up wild" and f["link"] == "https://mouflon.top"
+    assert post["result"]["raw"]["link_card"]["card_picture"] == "wide"
+    # the stored post remembers the card picture as an own-media path (never a signed URL)
+    stored = cust.get(f"/publish/posts/{post['id']}").json()
+    assert stored["options"]["link_card"]["picture"] == card_img["image_url"]
+
+
+def test_the_photo_fallback_keeps_the_feed_creative_not_the_card_picture(env, monkeypatch):
+    cust, aid, fake = env
+    v, x = _generate(cust, monkeypatch)
+    primary = x["image_url"]
+    fake.on("GET", "", NOT_OWNED)
+    fake.on("POST", "", {"success": True})
+    fake.on("POST", "111/feed", graph_error(100, REFUSED))
+    fake.on("POST", "111/photos", {"id": "ph9", "post_id": "111_9"})
+    fake.on("GET", "111_9", {"permalink_url": "https://www.facebook.com/111/posts/9"})
+    fake.on("POST", "111_9/comments", {"id": "c"})
+    r = cust.post("/publish", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": primary}],
+                                    "destinations": ["meta:111"]})
+    post = r.json()["posts"][0]
+    assert post["status"] == "posted" and post["result"]["raw"]["link_card"]["format"] == "post", post
+    card_id = next(c["image_id"] for c in x["creatives"] if c["placement"] == "landscape")
+    assert _gallery_id(fake.sent("POST", "111/feed")[0]["picture"]) == card_id      # the card was tried wide
+    photo = fake.sent("POST", "111/photos")[0]
+    assert _gallery_id(photo["url"]) == _gallery_id(primary)                        # the photo post: full creative
+
+
+def test_an_older_creative_gets_its_card_rendition_the_first_time_it_is_published(env, monkeypatch):
+    """A concept rendered before the card size existed: the publish lays the card-size
+    picture out from the creative's own document, stores it and adds it to the concept
+    (so the next publish reuses it). The studio's concept hint is not needed."""
+    from adpilot.render import pipeline as _rp
+    from adpilot.store import get_store
+
+    cust, aid, fake = env
+    v, x = _generate(cust, monkeypatch)
+    cid = x["concept_id"]
+    rec = get_store().get_record(_rp.CONCEPTS, cid, aid)
+    rec["docs"] = [d for d in rec["docs"] if d["placement"] != "landscape"]
+    get_store().put_record(_rp.CONCEPTS, cid, {k: v for k, v in rec.items() if k not in ("id", "accountId", "updatedAt")}, aid)
+    before = {d["image_id"] for d in rec["docs"]}
+    fake.on("GET", "", OWNED)
+    r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": x["image_url"]}],
+                                            "destinations": ["meta:111"]})
+    lc = r.json()["destinations"][0]["link_card"]
+    assert lc["picture"] and lc["picture_size"] == [1200, 628]
+    new_id = _gallery_id(lc["picture"])
+    assert new_id not in before
+    img = cust.get(lc["picture"])
+    assert img.status_code == 200 and Image.open(io.BytesIO(img.content)).size == (1200, 628)
+    after = get_store().get_record(_rp.CONCEPTS, cid, aid)
+    wide = [d for d in after["docs"] if d["placement"] == "landscape"]
+    assert len(wide) == 1 and wide[0]["image_id"] == new_id and wide[0]["id"] == f"{cid}-landscape"
+    doc = cust.get(f"/creatives/{cid}-landscape").json()
+    assert (doc["width"], doc["height"]) == (1200, 628) and doc["concept_id"] == cid
+    assert {la["role"] for la in doc["layers"]} >= {"headline", "cta"}
+    # the second preview reuses it: no new picture
+    r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": x["image_url"]}],
+                                            "destinations": ["meta:111"]})
+    assert _gallery_id(r.json()["destinations"][0]["link_card"]["picture"]) == new_id
+
+
+def test_an_uploaded_picture_warns_that_facebook_crops_it_and_a_wide_one_does_not(env):
+    cust, aid, fake = env
+    fake.on("GET", "", OWNED)
+    r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
+                                            "destinations": ["meta:111"]})
+    fb = r.json()["destinations"][0]
+    assert fb["format"] == "link" and "picture" not in fb["link_card"]
+    warn = [i for i in fb["issues"] if i["code"] == "card_crop"]
+    assert len(warn) == 1 and warn[0]["level"] == "warning" and "1080x1350" in warn[0]["message"]
+    assert "1.91:1" in warn[0]["message"] and "photo post" in warn[0]["message"]
+    r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION,
+                                            "media": [{"url": _image(aid, 1200, 628)}], "destinations": ["meta:111"]})
+    fb = r.json()["destinations"][0]
+    assert "picture" not in fb["link_card"] and not [i for i in fb["issues"] if i["code"] == "card_crop"]
+    # a warning never blocks the post
+    fake.on("POST", "111/feed", {"id": "111_31"})
+    fake.on("GET", "111_31", {"permalink_url": "https://www.facebook.com/111/posts/31"})
+    fake.on("POST", "111_31/comments", {"id": "c"})
+    r = cust.post("/publish", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
+                                    "destinations": ["meta:111"]})
+    assert r.status_code == 200 and r.json()["posts"][0]["status"] == "posted"
+
+
+def test_a_card_picture_of_another_workspace_is_never_sent(env):
+    """Defence in depth: the stored card picture goes through the same ownership check
+    as every other media reference when the post is sent."""
+    from adpilot import gallery
+    from adpilot.publish.publishers import _payload
+
+    cust, aid, fake = env
+    mine = gallery.save(_png(1200, 628), aid)
+    theirs = gallery.save(_png(1200, 628), "someone-else")
+    rec = {"platform": "meta", "accountId": aid, "caption": "x", "link": "https://mouflon.top",
+           "image": f"/gallery/{mine[0]}.png", "format": "link",
+           "options": {"link_card": {"name": "n", "picture": f"/gallery/{theirs[0]}.png", "picture_size": [1200, 628]}}}
+    card = _payload(rec, "meta").extra["link_card"]
+    assert "picture" not in card and "picture_size" not in card and card["name"] == "n"
+    rec["options"]["link_card"]["picture"] = f"/gallery/{mine[0]}.png"
+    card = _payload(rec, "meta").extra["link_card"]
+    assert card["picture"].startswith(ORIGIN + "/m/image/") and card["picture_size"] == [1200, 628]
+    assert rec["options"]["link_card"]["picture"] == f"/gallery/{mine[0]}.png"     # the stored post is untouched

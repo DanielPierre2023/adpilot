@@ -54,7 +54,7 @@ def test_generate_builds_every_preferred_placement(client):
     by = {v["platform"]: v["ad_copy"]["extra"] for v in r.json()["variants"]}
     meta = by["meta"]
     assert [(c["placement"], c["width"], c["height"]) for c in meta["creatives"]] == [
-        ("square", 1080, 1080), ("portrait", 1080, 1350), ("story", 1080, 1920)]
+        ("square", 1080, 1080), ("portrait", 1080, 1350), ("story", 1080, 1920), ("landscape", 1200, 628)]
     # backwards compatible: one primary image + its ids, plus the new per-creative fields
     # (the studio track drops the inline base64 from responses once the stored copy exists)
     assert meta["image_url"] and meta.get("image", "data:image/png;base64,").startswith("data:image/png;base64,")
@@ -70,7 +70,7 @@ def test_generate_builds_every_preferred_placement(client):
         assert other.get(f"/creatives/{c['creative_doc_id']}").status_code == 404
         assert other.get(c["image_url"]).status_code == 404
     concept = cust.get(f"/creatives/concepts/{meta['concept_id']}").json()
-    assert [d["placement"] for d in concept["docs"]] == ["square", "portrait", "story"]
+    assert [d["placement"] for d in concept["docs"]] == ["square", "portrait", "story", "landscape"]
     assert other.get(f"/creatives/concepts/{meta['concept_id']}").status_code == 404
 
 
@@ -167,7 +167,7 @@ def test_story_concepts_lead_with_the_vertical_creative(client, monkeypatch):
     assert r.status_code == 200, r.text
     ex = r.json()["variants"][0]["ad_copy"]["extra"]
     assert ex["format"] == "story" and ex["placement"] == "story"
-    assert [c["placement"] for c in ex["creatives"]] == ["story", "square", "portrait"]
+    assert [c["placement"] for c in ex["creatives"]] == ["story", "square", "portrait", "landscape"]
     # an explicit choice is honoured as given
     r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 1,
                                      "placements": ["square"]})
@@ -245,4 +245,4 @@ def test_generate_survives_a_bad_max_placements_value(client, monkeypatch):
     monkeypatch.setenv("ADPILOT_MAX_PLACEMENTS", "lots")
     r = cust.post("/generate", json={"brand": "demo", "platforms": ["meta"], "n_variants": 1})
     assert r.status_code == 200, r.text
-    assert len(r.json()["variants"][0]["ad_copy"]["extra"]["creatives"]) == 3
+    assert len(r.json()["variants"][0]["ad_copy"]["extra"]["creatives"]) == 4     # 3 feed sizes + the link card

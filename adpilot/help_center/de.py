@@ -498,6 +498,7 @@ C = {
                  "[[pub.checkConn]] schlägt fehl: Facebook beendet eine Anmeldung, wenn sich das Passwort ändert, wenn "
                  "sich die Berechtigungen der App ändern oder wenn die Person ihre Rolle auf der Seite verliert. "
                  "[[pub.disconnect]], erneut [[pub.connect]], dann [[pub.checkConn]]."),
+                ("Das Bild auf der Karte ist abgeschnitten: Überschrift oder Button fehlen. Facebook zeigt das Bild einer Link-Karte in 1.91:1 (1200x628) und schneidet alles ab, was höher ist. Jedes für Facebook erzeugte Motiv wird deshalb ein zweites Mal in Kartengröße gesetzt, mit Überschrift, Badge, Button und Logo im Bild, und die Veröffentlichung sendet diese Version als Kartenbild; die Versionen 4:5 und 1:1 bleiben für Fotobeiträge und Instagram. Die Vorschau im Veröffentlichungsblatt zeigt das Kartenbild und sagt es unter der Karte. Ein Motiv aus der Zeit vor dieser Version erhält sein Kartenbild bei der ersten Veröffentlichung. Ein hochgeladenes Bild hat keinen Satz, der neu gesetzt werden könnte: Facebook schneidet seine Mitte heraus, laden Sie also eine Version mit 1200x628 hoch oder veröffentlichen Sie es als Fotobeitrag."),
                 ("Ein Beitrag ging als Foto-Beitrag statt als Link-Beitrag raus: Öffnen Sie ihn im [[pub.calendar]]; "
                  "seine Details sagen, was wirklich rausging, und nennen Facebooks Grund wörtlich. Beheben Sie den oben "
                  "genannten Schritt und veröffentlichen Sie den nächsten Beitrag; ein bereits veröffentlichter Beitrag "

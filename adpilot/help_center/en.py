@@ -447,6 +447,7 @@ C = {
                  "Facebook ends a sign-in when the password changes, when the app's permissions change or when the "
                  "person loses their role on the Page. [[pub.disconnect]], [[pub.connect]] again, then "
                  "[[pub.checkConn]]."),
+                ("The picture on the card is cut: the headline or the button is missing. Facebook shows a link card's picture at 1.91:1 (1200x628) and crops anything taller. Every creative generated for Facebook is therefore laid out a second time at the card size, with the headline, badge, button and logo inside, and the publish sends that version as the card picture; the 4:5 and 1:1 versions stay for photo posts and Instagram. The preview in the publish sheet shows the card-size picture and says so under the card. A creative made before this version gets its card-size picture the first time it is published. An uploaded picture has no layout to redo: Facebook crops its middle, so upload a 1200x628 version or publish it as a photo post."),
                 ("A post went out as a photo post instead of a link post: open it in [[pub.calendar]]; its details "
                  "say what really went out and Facebook's reason word for word. Fix the step named above and "
                  "publish the next post; a post that is already out is not changed."),

@@ -370,12 +370,16 @@ class MetaConnector(NetworkConnector):
 
         card = (payload.extra or {}).get("link_card") or {}
         owned, why = _lc.ask_ownership(payload.link, token, rescrape=True)
-        custom = {"picture": item["url"], "name": card.get("name") or None,
+        # the card picture: the creative's 1.91:1 rendition (Facebook shows the card picture
+        # at that ratio and would crop a feed picture); the photo fallback keeps the creative
+        wide = card.get("picture") if isinstance(card.get("picture"), str) and card["picture"].startswith("https://") else None
+        custom = {"picture": wide or item["url"], "name": card.get("name") or None,
                   "description": card.get("description") or None}
         cta = card.get("cta_type") or _lc.DEFAULT_TYPE
         button = {"call_to_action": json.dumps({"type": cta, "value": {"link": payload.link}})} if cta in _lc.TYPES else {}
         fallback = "photo" if card.get("fallback") == "photo" else "card"
-        info: dict = {"format": "link", "custom_picture": True, "verified": owned, "button": cta if button else None}
+        info: dict = {"format": "link", "custom_picture": True, "verified": owned, "button": cta if button else None,
+                      "card_picture": "wide" if wide else "creative"}
         if why:
             info["reason"] = why
         base = {"message": payload.caption or None, "link": payload.link, **sched}

@@ -492,6 +492,7 @@ C = {
                  "Facebook met fin à une connexion quand le mot de passe change, quand les autorisations de "
                  "l'application changent ou quand la personne perd son rôle sur la Page. [[pub.disconnect]], de nouveau "
                  "[[pub.connect]], puis [[pub.checkConn]]."),
+                ("L'image de la carte est coupée : le titre ou le bouton manque. Facebook affiche l'image d'une carte de lien en 1.91:1 (1200x628) et coupe tout ce qui est plus haut. Chaque création générée pour Facebook est donc mise en page une seconde fois au format carte, avec le titre, le badge, le bouton et le logo à l'intérieur, et la publication envoie cette version comme image de la carte ; les versions 4:5 et 1:1 restent pour les publications photo et Instagram. L'aperçu de la feuille de publication montre l'image au format carte et l'indique sous la carte. Une création faite avant cette version reçoit son image au format carte lors de sa première publication. Une image importée n'a pas de mise en page à refaire : Facebook en coupe le milieu, importez donc une version 1200x628 ou publiez-la en publication photo."),
                 ("Une publication est partie en publication photo au lieu d'une publication avec lien : ouvrez-la dans "
                  "[[pub.calendar]] ; ses détails disent ce qui est vraiment parti et la raison de Facebook mot pour mot. "
                  "Corrigez l'étape nommée ci-dessus et publiez la suivante ; une publication déjà partie n'est pas "

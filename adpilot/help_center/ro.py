@@ -471,6 +471,7 @@ C = {
                  "Facebook încheie o autentificare când se schimbă parola, când se schimbă permisiunile aplicației sau "
                  "când persoana își pierde rolul pe Pagină. [[pub.disconnect]], din nou [[pub.connect]], apoi "
                  "[[pub.checkConn]]."),
+                ("Imaginea de pe card este tăiată: titlul sau butonul lipsește. Facebook arată imaginea unui card de link la 1.91:1 (1200x628) și taie tot ce este mai înalt. De aceea fiecare creație generată pentru Facebook este aranjată a doua oară la dimensiunea cardului, cu titlul, eticheta, butonul și logoul înăuntru, iar publicarea trimite acea versiune ca imagine a cardului; versiunile 4:5 și 1:1 rămân pentru postările foto și Instagram. Previzualizarea din foaia de publicare arată imaginea la dimensiunea cardului și o spune sub card. O creație făcută înainte de această versiune primește imaginea la dimensiunea cardului la prima publicare. O imagine încărcată nu are un aranjament de refăcut: Facebook îi taie mijlocul, așa că încărcați o versiune 1200x628 sau publicați-o ca postare foto."),
                 ("O postare a plecat ca postare foto în loc de postare cu link: deschideți-o în [[pub.calendar]]; "
                  "detaliile ei spun ce a plecat de fapt și motivul Facebook, cuvânt cu cuvânt. Rezolvați pasul numit "
                  "mai sus și publicați următoarea postare; o postare deja plecată nu se modifică."),

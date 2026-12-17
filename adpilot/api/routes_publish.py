@@ -101,6 +101,7 @@ class PublishIn(BaseModel):
     objective: Optional[str] = Field(None, max_length=40)       # the campaign objective (first comment, button)
     headline: Optional[str] = Field(None, max_length=200)       # the link card's title (else the caption's first line)
     description: Optional[str] = Field(None, max_length=400)    # the link card's text under the title
+    concept_id: Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]{1,64}$")  # the creative's concept
     platform: Optional[str] = Field(None, max_length=32)        # legacy: primary connection
     destinations: list[str] = Field(default_factory=list, max_length=50)
     scheduled_for: Optional[str] = Field(None, max_length=64)
@@ -118,6 +119,7 @@ class VariantIn(BaseModel):
     objective: Optional[str] = Field(None, max_length=40)
     headline: Optional[str] = Field(None, max_length=200)
     description: Optional[str] = Field(None, max_length=400)
+    concept_id: Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]{1,64}$")
     media: list[MediaIn] = Field(default_factory=list, max_length=35)
     format: Literal["post", "link", "carousel", "reel", "story", "short", "video"] = "post"
 
@@ -277,7 +279,8 @@ def _with_comment(options: dict, first_comment: Optional[str], link_card: Option
         out["first_comment"] = first_comment
     if link_card and link_card.get("format") == "link":
         out["link_card"] = {k: link_card.get(k) for k in ("name", "description", "cta_type", "domain",
-                                                          "fallback", "photo_caption")}
+                                                          "fallback", "photo_caption", "picture", "picture_size")
+                            if link_card.get(k) is not None}
     return out
 
 
@@ -296,7 +299,8 @@ _LINK_CARD_NETWORKS = ("meta", "facebook")
 
 def _link_card(req_fmt: str, c: dict, link: Optional[str], brand, net: str, media: list, *, caption: str,
                headline: Optional[str], description: Optional[str], cta: Optional[str],
-               objective: Optional[str]) -> tuple[str, Optional[dict]]:
+               objective: Optional[str], aid: Optional[str] = None,
+               concept_id: Optional[str] = None) -> tuple[str, Optional[dict]]:
     """The format a Facebook destination really gets and its link card.
 
     One picture with a usable link is published as a LINK POST (the card with domain,
@@ -326,9 +330,52 @@ def _link_card(req_fmt: str, c: dict, link: Optional[str], brand, net: str, medi
     card["reason"] = why or None
     card["format"] = "link"
     card["fallback"] = "card" if req_fmt == "link" else "photo"
+    card.update(_card_picture(media[0], aid, concept_id))
     if card["fallback"] == "photo":           # the caption the photo post would carry (with the link line)
         card["photo_caption"] = _ai_label.apply(_with_link(caption, link, brand, net, media, "post"), brand)
     return card["format"], card
+
+
+CARD_ASPECT = 1200 / 628                 # Facebook shows the link card picture at 1.91:1
+_CARD_TOLERANCE = 0.12
+
+
+def _card_picture(m, aid: Optional[str], concept_id: Optional[str]) -> dict:
+    """The card picture for the creative ``m`` (its MediaRef): the 1.91:1 rendition of
+    the same concept (``render.pipeline.card_picture``), so Facebook's card shows the
+    whole ad and crops nothing. ``{}`` when the picture is already that wide, or is not
+    a laid-out creative (then the picture itself is the card picture)."""
+    from ..render import pipeline as _rp
+
+    mid = getattr(m, "media_id", None)
+    w, h = getattr(m, "width", None), getattr(m, "height", None)
+    if not mid or not aid:
+        return {}
+    if w and h and abs(w / h - CARD_ASPECT) <= _CARD_TOLERANCE:
+        return {}
+    try:
+        wide = _rp.card_picture(mid, aid, concept_id=concept_id)
+    except Exception as e:                  # never loses the post: the creative itself goes on the card
+        _log.warning("card picture lookup failed: %s", type(e).__name__)
+        wide = None
+    if not wide:
+        return {}
+    return {"picture": wide["image_url"], "picture_size": [wide["width"], wide["height"]],
+            "picture_doc_id": wide.get("creative_doc_id")}
+
+
+def _card_crop_issue(card: Optional[dict], media: list) -> Optional[dict]:
+    """A warning when a link post's picture is not 1.91:1 and has no card rendition:
+    Facebook crops it on the card (an uploaded photo, a composite without a layout)."""
+    if not card or card.get("format") != "link" or card.get("picture") or not media:
+        return None
+    w, h = getattr(media[0], "width", None), getattr(media[0], "height", None)
+    if not w or not h or abs(w / h - CARD_ASPECT) <= _CARD_TOLERANCE:
+        return None
+    return {"level": "warning", "code": "card_crop",
+            "message": (f"This picture is {w}x{h}; Facebook shows a link card picture at 1.91:1 (1200x628) and "
+                        f"crops the rest. Creatives generated in the studio get a card-size rendition; for an "
+                        f"uploaded picture, use a 1200x628 version or publish it as a photo post.")}
 
 
 def _first_comment(link: Optional[str], brand, net: str, media: list, *, cta: Optional[str],
@@ -385,13 +432,16 @@ def _plan(req: PublishIn, aid: str, user: Optional[dict] = None
         net = c.get("platform") or ""
         fmt, card = _link_card(req.format, c, link, bprof, net, media, caption=_caption_for(req, c),
                                headline=req.headline, description=req.description, cta=req.cta,
-                               objective=req.objective)
+                               objective=req.objective, aid=aid, concept_id=req.concept_id)
         cap = _with_link(_caption_for(req, c), link, bprof, net, media, fmt)
         cap = _ai_label.apply(cap, bprof)                       # opt-in visible label (Art. 50(4))
         issues = _specs.validate(net, fmt, cap, media, link=link or (card or {}).get("link"))
         if card and card.get("verified") is not True:
             issues.append({"level": "warning", "code": "domain_unverified",
                            "message": _unverified_note(card)})
+        crop = _card_crop_issue(card, media)
+        if crop:
+            issues.append(crop)
         gate = _gate_note(net)
         if gate:                        # the root cause first: nothing else can be fixed here
             issues.insert(0, {"level": "error", "code": "approval_required", "message": gate})
@@ -733,7 +783,8 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
                                 "reason": "approval_required", "message": gate})
                 continue
             pfmt, card = _link_card(fmt, c, link, bprof, net, media, caption=v.caption, headline=v.headline,
-                                    description=v.description, cta=v.cta, objective=v.objective)
+                                    description=v.description, cta=v.cta, objective=v.objective, aid=aid,
+                                    concept_id=v.concept_id)
             caption = _with_link(v.caption, link, bprof, net, media, pfmt)
             caption = _ai_label.apply(caption, bprof)            # opt-in visible label (Art. 50(4))
             issues = _specs.errors(_specs.validate(net, pfmt, caption, media, link=link or (card or {}).get("link")))

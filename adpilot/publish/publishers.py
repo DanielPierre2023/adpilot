@@ -201,6 +201,16 @@ def _payload(rec: dict, network: Optional[str] = None):
             u = _media_url(extra.pop(key), account)
             if u:
                 extra[key] = u
+    card = extra.get("link_card")
+    if isinstance(card, dict):          # the link card's picture (the 1.91:1 rendition): same ownership check
+        card = dict(card)
+        pic = card.pop("picture", None)
+        u = _media_url(pic, account) if pic else None
+        if u:
+            card["picture"] = u
+        else:
+            card.pop("picture_size", None)
+        extra["link_card"] = card
     extra.update({k: rec[k] for k in ("ig_container", "ig_children", "poll_budget_s") if rec.get(k)})
     p = PostPayload(caption=rec.get("caption") or "", link=rec.get("link") or None, format=fmt,
                     image_url=image_url, video_url=video_url,

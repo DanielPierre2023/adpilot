@@ -51,7 +51,7 @@ PLACEMENTS: dict[str, Placement] = {
     "portrait": Placement("portrait", "Feed portrait", "4:5", 1080, 1350),
     "story": Placement("story", "Stories", "9:16", 1080, 1920, (0.14, 0.0, 0.20, 0.0)),
     "reel": Placement("reel", "Reels / TikTok", "9:16", 1080, 1920, (0.12, 0.13, 0.30, 0.0)),
-    "landscape": Placement("landscape", "Landscape link", "1.91:1", 1200, 628),
+    "landscape": Placement("landscape", "Link card", "1.91:1", 1200, 628),
     "wide": Placement("wide", "Widescreen", "16:9", 1600, 900),
     "pin": Placement("pin", "Pinterest pin", "2:3", 1000, 1500),
 }
@@ -103,13 +103,32 @@ def max_per_concept(default: int = 4) -> int:
     return max(1, min(len(PLACEMENTS), n))
 
 
+# Networks whose post unit is the LINK POST (publish/link_card.py): Facebook shows the
+# card picture at 1.91:1, so every creative for them is also rendered at that size.
+LINK_CARD_PLATFORMS = (Platform.meta,)
+LINK_CARD_KEY = "landscape"
+
+
+def link_card_placement(platform: Platform) -> Optional[Placement]:
+    """The 1.91:1 placement a link post's card picture is rendered at (None for a
+    network without link cards)."""
+    if platform not in LINK_CARD_PLATFORMS:
+        return None
+    return for_platform(platform, LINK_CARD_KEY)
+
+
 def for_request(platform: Platform, *, placements: Optional[Iterable[str]] = None,
                 formats: Optional[Iterable[CreativeFormat]] = None, limit: int = 4) -> list[Placement]:
     """Placements to build for one platform: explicit placement keys win, then
-    explicit formats, then the platform's preferred formats. Deduplicated by size."""
+    explicit formats, then the platform's preferred formats. Deduplicated by size.
+
+    Without an explicit choice, a link-card network (Facebook) always gets the 1.91:1
+    card size too, even when the limit is tight: a feed creative Facebook crops to
+    the card ratio loses its headline, so the card gets its own rendition."""
     from ..platforms.specs import PLATFORM_SPECS
 
     keys: list[str] = []
+    card: Optional[Placement] = None
     if placements:
         keys = [str(k).strip().lower() for k in placements]
     elif formats:
@@ -117,6 +136,9 @@ def for_request(platform: Platform, *, placements: Optional[Iterable[str]] = Non
     else:
         spec = PLATFORM_SPECS.get(platform)
         keys = [_FORMAT_KEY.get(f, "") for f in (spec.preferred_formats if spec else [])] or ["portrait"]
+        card = link_card_placement(platform)
+        if card is not None and LINK_CARD_KEY not in keys:
+            keys.append(LINK_CARD_KEY)
     out: list[Placement] = []
     seen: set[tuple[int, int, str]] = set()
     for k in keys:
@@ -130,6 +152,11 @@ def for_request(platform: Platform, *, placements: Optional[Iterable[str]] = Non
         out.append(p)
         if len(out) >= max(1, limit):
             break
+    if card is not None and not any(p.key == card.key for p in out):
+        if len(out) >= max(1, limit) and len(out) > 1:
+            out[-1] = card                       # the card size matters more than the last extra size
+        else:
+            out.append(card)
     return out or [PLACEMENTS["portrait"]]
 
 

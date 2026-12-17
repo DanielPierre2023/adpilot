@@ -22,7 +22,7 @@
       'pub.card.unknown': 'Facebook could not be asked whether this Page owns {domain} ({reason}). The publish still tries your creative on the card with the button; if Facebook refuses it, the post goes out as a photo post. Press Check again in a moment; if it persists, reconnect the Page.',
       'pub.card.went.link': 'Published as a link post: your creative on the card, with the {button} button.', 'pub.card.went.plain': 'Published as a link post with the website’s own preview picture: Facebook refused your creative on the card ({reason}).',
       'pub.card.went.photo': 'Published as a photo post: Facebook refused your creative on the link card ({reason}). In Meta Business Manager verify the domain, press Connect assets on it and tick this Page, then publish again.', 'pub.card.went.nobtn': 'Facebook refused the button ({reason}).',
-      'pub.card.how': 'How to verify the domain', 'pub.btn.LEARN_MORE': 'Learn more', 'pub.btn.SIGN_UP': 'Sign up', 'pub.btn.SHOP_NOW': 'Shop now', 'pub.btn.SUBSCRIBE': 'Subscribe', 'pub.btn.DOWNLOAD': 'Download', 'pub.btn.BOOK_TRAVEL': 'Book now', 'pub.btn.GET_QUOTE': 'Get quote', 'pub.btn.WATCH_MORE': 'Watch more',
+      'pub.card.how': 'How to verify the domain', 'pub.card.wide': 'The card shows the card-size version of your creative ({w}×{h}, 1.91:1), laid out for Facebook’s card: headline, button and logo stay in the picture, nothing is cut.', 'pub.card.crop': 'This picture is {w}×{h}; Facebook shows a link card picture at 1.91:1 (1200×628) and cuts the rest. Creatives generated in the studio get a card-size version on their own; for an uploaded picture use a 1200×628 version or publish it as a photo post.', 'pub.btn.LEARN_MORE': 'Learn more', 'pub.btn.SIGN_UP': 'Sign up', 'pub.btn.SHOP_NOW': 'Shop now', 'pub.btn.SUBSCRIBE': 'Subscribe', 'pub.btn.DOWNLOAD': 'Download', 'pub.btn.BOOK_TRAVEL': 'Book now', 'pub.btn.GET_QUOTE': 'Get quote', 'pub.btn.WATCH_MORE': 'Watch more',
       'pub.when': 'When', 'pub.now': 'Post now', 'pub.schedule': 'Schedule', 'pub.timezone': 'Time zone',
       'pub.allVariants': 'Publish all variants', 'pub.allVariantsNote': 'Each variant goes out with its own caption and image.',
       'pub.check': 'Check', 'pub.preview': 'Preview', 'pub.firstComment': 'First comment', 'pub.sending': 'Publishing…',
@@ -100,7 +100,7 @@
       'pub.card.unknown': 'Facebook nu a putut fi întrebat dacă această pagină deține {domain} ({reason}). Publicarea încearcă oricum creația ta pe card, cu butonul; dacă Facebook o refuză, postarea pleacă drept postare foto. Apasă din nou Verifică peste puțin timp; dacă persistă, reconectează pagina.',
       'pub.card.went.link': 'Publicată ca postare cu link: creația ta pe card, cu butonul {button}.', 'pub.card.went.plain': 'Publicată ca postare cu link, cu imaginea de previzualizare a site-ului: Facebook a refuzat creația ta pe card ({reason}).',
       'pub.card.went.photo': 'Publicată ca postare foto: Facebook a refuzat creația ta pe cardul de link ({reason}). În Meta Business Manager verifică domeniul, apasă Conectează activele pe el și bifează această pagină, apoi publică din nou.', 'pub.card.went.nobtn': 'Facebook a refuzat butonul ({reason}).',
-      'pub.card.how': 'Cum verifici domeniul', 'pub.btn.LEARN_MORE': 'Află mai multe', 'pub.btn.SIGN_UP': 'Înscrie-te', 'pub.btn.SHOP_NOW': 'Cumpără acum', 'pub.btn.SUBSCRIBE': 'Abonează-te', 'pub.btn.DOWNLOAD': 'Descarcă', 'pub.btn.BOOK_TRAVEL': 'Rezervă', 'pub.btn.GET_QUOTE': 'Cere ofertă', 'pub.btn.WATCH_MORE': 'Vezi mai mult',
+      'pub.card.how': 'Cum verifici domeniul', 'pub.card.wide': 'Cardul arată versiunea la dimensiunea cardului a creației tale ({w}×{h}, 1.91:1), aranjată pentru cardul Facebook: titlul, butonul și logoul rămân în imagine, nimic nu e tăiat.', 'pub.card.crop': 'Această imagine are {w}×{h}; Facebook arată imaginea cardului de link la 1.91:1 (1200×628) și taie restul. Creațiile generate în studio primesc singure o versiune la dimensiunea cardului; pentru o imagine încărcată folosește o versiune 1200×628 sau public-o ca postare foto.', 'pub.btn.LEARN_MORE': 'Află mai multe', 'pub.btn.SIGN_UP': 'Înscrie-te', 'pub.btn.SHOP_NOW': 'Cumpără acum', 'pub.btn.SUBSCRIBE': 'Abonează-te', 'pub.btn.DOWNLOAD': 'Descarcă', 'pub.btn.BOOK_TRAVEL': 'Rezervă', 'pub.btn.GET_QUOTE': 'Cere ofertă', 'pub.btn.WATCH_MORE': 'Vezi mai mult',
       'pub.when': 'Când', 'pub.now': 'Publică acum', 'pub.schedule': 'Programează', 'pub.timezone': 'Fus orar',
       'pub.allVariants': 'Publică toate variantele', 'pub.allVariantsNote': 'Fiecare variantă pleacă cu textul și imaginea ei.',
       'pub.check': 'Verifică', 'pub.preview': 'Previzualizare', 'pub.firstComment': 'Primul comentariu', 'pub.sending': 'Se publică…',
@@ -178,7 +178,7 @@
       'pub.card.unknown': 'Δεν ήταν δυνατό να ρωτηθεί το Facebook αν αυτή η σελίδα κατέχει το {domain} ({reason}). Η δημοσίευση δοκιμάζει έτσι κι αλλιώς το δημιουργικό σας στην κάρτα, με το κουμπί· αν το Facebook το απορρίψει, η ανάρτηση φεύγει ως ανάρτηση φωτογραφίας. Πατήστε ξανά Έλεγχος σε λίγο· αν επιμένει, συνδέστε ξανά τη σελίδα.',
       'pub.card.went.link': 'Δημοσιεύτηκε ως ανάρτηση συνδέσμου: το δημιουργικό σας στην κάρτα, με το κουμπί {button}.', 'pub.card.went.plain': 'Δημοσιεύτηκε ως ανάρτηση συνδέσμου με την εικόνα προεπισκόπησης του ιστότοπου: το Facebook απέρριψε το δημιουργικό σας στην κάρτα ({reason}).',
       'pub.card.went.photo': 'Δημοσιεύτηκε ως ανάρτηση φωτογραφίας: το Facebook απέρριψε το δημιουργικό σας στην κάρτα συνδέσμου ({reason}). Στο Meta Business Manager επαληθεύστε τον τομέα, πατήστε Σύνδεση στοιχείων σε αυτόν και τσεκάρετε αυτή τη σελίδα, και δημοσιεύστε ξανά.', 'pub.card.went.nobtn': 'Το Facebook απέρριψε το κουμπί ({reason}).',
-      'pub.card.how': 'Πώς επαληθεύετε τον ιστότοπο', 'pub.btn.LEARN_MORE': 'Μάθετε περισσότερα', 'pub.btn.SIGN_UP': 'Εγγραφείτε', 'pub.btn.SHOP_NOW': 'Αγοράστε τώρα', 'pub.btn.SUBSCRIBE': 'Γίνετε συνδρομητής', 'pub.btn.DOWNLOAD': 'Λήψη', 'pub.btn.BOOK_TRAVEL': 'Κράτηση', 'pub.btn.GET_QUOTE': 'Ζητήστε προσφορά', 'pub.btn.WATCH_MORE': 'Δείτε περισσότερα',
+      'pub.card.how': 'Πώς επαληθεύετε τον ιστότοπο', 'pub.card.wide': 'Η κάρτα δείχνει την έκδοση του δημιουργικού σας στο μέγεθος της κάρτας ({w}×{h}, 1.91:1), στημένη για την κάρτα του Facebook: τίτλος, κουμπί και λογότυπο μένουν μέσα στην εικόνα, τίποτα δεν κόβεται.', 'pub.card.crop': 'Αυτή η εικόνα είναι {w}×{h}· το Facebook δείχνει την εικόνα της κάρτας συνδέσμου σε 1.91:1 (1200×628) και κόβει το υπόλοιπο. Τα δημιουργικά που παράγονται στο στούντιο αποκτούν μόνα τους μια έκδοση στο μέγεθος της κάρτας· για μια εικόνα που ανεβάσατε, χρησιμοποιήστε μια έκδοση 1200×628 ή δημοσιεύστε την ως ανάρτηση φωτογραφίας.', 'pub.btn.LEARN_MORE': 'Μάθετε περισσότερα', 'pub.btn.SIGN_UP': 'Εγγραφείτε', 'pub.btn.SHOP_NOW': 'Αγοράστε τώρα', 'pub.btn.SUBSCRIBE': 'Γίνετε συνδρομητής', 'pub.btn.DOWNLOAD': 'Λήψη', 'pub.btn.BOOK_TRAVEL': 'Κράτηση', 'pub.btn.GET_QUOTE': 'Ζητήστε προσφορά', 'pub.btn.WATCH_MORE': 'Δείτε περισσότερα',
       'pub.when': 'Πότε', 'pub.now': 'Δημοσίευση τώρα', 'pub.schedule': 'Προγραμματισμός', 'pub.timezone': 'Ζώνη ώρας',
       'pub.allVariants': 'Δημοσίευση όλων των παραλλαγών', 'pub.allVariantsNote': 'Κάθε παραλλαγή φεύγει με το δικό της κείμενο και εικόνα.',
       'pub.check': 'Έλεγχος', 'pub.preview': 'Προεπισκόπηση', 'pub.firstComment': 'Πρώτο σχόλιο', 'pub.sending': 'Δημοσίευση…',
@@ -256,7 +256,7 @@
       'pub.card.unknown': 'Facebook n’a pas pu être interrogé pour savoir si cette Page possède {domain} ({reason}). La publication tente quand même votre création sur la carte, avec le bouton ; si Facebook la refuse, le post part en publication photo. Appuyez de nouveau sur Vérifier dans un instant ; si cela persiste, reconnectez la Page.',
       'pub.card.went.link': 'Publié en post avec lien : votre création sur la carte, avec le bouton {button}.', 'pub.card.went.plain': 'Publié en post avec lien et l’image d’aperçu du site : Facebook a refusé votre création sur la carte ({reason}).',
       'pub.card.went.photo': 'Publié en publication photo : Facebook a refusé votre création sur la carte de lien ({reason}). Dans Meta Business Manager, vérifiez le domaine, appuyez sur Connecter les ressources et cochez cette Page, puis publiez à nouveau.', 'pub.card.went.nobtn': 'Facebook a refusé le bouton ({reason}).',
-      'pub.card.how': 'Comment vérifier le domaine', 'pub.btn.LEARN_MORE': 'En savoir plus', 'pub.btn.SIGN_UP': 'S’inscrire', 'pub.btn.SHOP_NOW': 'Acheter', 'pub.btn.SUBSCRIBE': 'S’abonner', 'pub.btn.DOWNLOAD': 'Télécharger', 'pub.btn.BOOK_TRAVEL': 'Réserver', 'pub.btn.GET_QUOTE': 'Demander un devis', 'pub.btn.WATCH_MORE': 'Voir plus',
+      'pub.card.how': 'Comment vérifier le domaine', 'pub.card.wide': 'La carte montre la version au format carte de votre création ({w}×{h}, 1.91:1), mise en page pour la carte Facebook : le titre, le bouton et le logo restent dans l’image, rien n’est coupé.', 'pub.card.crop': 'Cette image fait {w}×{h} ; Facebook affiche l’image d’une carte de lien en 1.91:1 (1200×628) et coupe le reste. Les créations générées dans le studio reçoivent d’elles-mêmes une version au format carte ; pour une image importée, utilisez une version 1200×628 ou publiez-la en publication photo.', 'pub.btn.LEARN_MORE': 'En savoir plus', 'pub.btn.SIGN_UP': 'S’inscrire', 'pub.btn.SHOP_NOW': 'Acheter', 'pub.btn.SUBSCRIBE': 'S’abonner', 'pub.btn.DOWNLOAD': 'Télécharger', 'pub.btn.BOOK_TRAVEL': 'Réserver', 'pub.btn.GET_QUOTE': 'Demander un devis', 'pub.btn.WATCH_MORE': 'Voir plus',
       'pub.when': 'Quand', 'pub.now': 'Publier maintenant', 'pub.schedule': 'Programmer', 'pub.timezone': 'Fuseau horaire',
       'pub.allVariants': 'Publier toutes les variantes', 'pub.allVariantsNote': 'Chaque variante part avec son propre texte et son image.',
       'pub.check': 'Vérifier', 'pub.preview': 'Aperçu', 'pub.firstComment': 'Premier commentaire', 'pub.sending': 'Publication…',
@@ -334,7 +334,7 @@
       'pub.card.unknown': 'Facebook konnte nicht gefragt werden, ob diese Seite {domain} besitzt ({reason}). Die Veröffentlichung versucht Ihr Motiv trotzdem auf der Karte, mit dem Button; lehnt Facebook es ab, geht der Beitrag als Fotobeitrag hinaus. Drücken Sie gleich noch einmal Prüfen; bleibt es so, verbinden Sie die Seite neu.',
       'pub.card.went.link': 'Als Link-Beitrag veröffentlicht: Ihr Motiv auf der Karte, mit dem Button {button}.', 'pub.card.went.plain': 'Als Link-Beitrag mit dem Vorschaubild der Website veröffentlicht: Facebook hat Ihr Motiv auf der Karte abgelehnt ({reason}).',
       'pub.card.went.photo': 'Als Fotobeitrag veröffentlicht: Facebook hat Ihr Motiv auf der Link-Karte abgelehnt ({reason}). Verifizieren Sie im Meta Business Manager die Domain, drücken Sie dort auf Assets verbinden und haken Sie diese Seite an, dann erneut veröffentlichen.', 'pub.card.went.nobtn': 'Facebook hat den Button abgelehnt ({reason}).',
-      'pub.card.how': 'So verifizieren Sie die Domain', 'pub.btn.LEARN_MORE': 'Mehr erfahren', 'pub.btn.SIGN_UP': 'Registrieren', 'pub.btn.SHOP_NOW': 'Jetzt kaufen', 'pub.btn.SUBSCRIBE': 'Abonnieren', 'pub.btn.DOWNLOAD': 'Herunterladen', 'pub.btn.BOOK_TRAVEL': 'Jetzt buchen', 'pub.btn.GET_QUOTE': 'Angebot anfordern', 'pub.btn.WATCH_MORE': 'Mehr ansehen',
+      'pub.card.how': 'So verifizieren Sie die Domain', 'pub.card.wide': 'Die Karte zeigt die Kartenversion Ihres Motivs ({w}×{h}, 1.91:1), gesetzt für die Facebook-Karte: Überschrift, Button und Logo bleiben im Bild, nichts wird abgeschnitten.', 'pub.card.crop': 'Dieses Bild hat {w}×{h}; Facebook zeigt das Bild einer Link-Karte in 1.91:1 (1200×628) und schneidet den Rest ab. Im Studio erzeugte Motive erhalten von selbst eine Kartenversion; für ein hochgeladenes Bild verwenden Sie eine Version mit 1200×628 oder veröffentlichen es als Fotobeitrag.', 'pub.btn.LEARN_MORE': 'Mehr erfahren', 'pub.btn.SIGN_UP': 'Registrieren', 'pub.btn.SHOP_NOW': 'Jetzt kaufen', 'pub.btn.SUBSCRIBE': 'Abonnieren', 'pub.btn.DOWNLOAD': 'Herunterladen', 'pub.btn.BOOK_TRAVEL': 'Jetzt buchen', 'pub.btn.GET_QUOTE': 'Angebot anfordern', 'pub.btn.WATCH_MORE': 'Mehr ansehen',
       'pub.when': 'Wann', 'pub.now': 'Jetzt posten', 'pub.schedule': 'Planen', 'pub.timezone': 'Zeitzone',
       'pub.allVariants': 'Alle Varianten veröffentlichen', 'pub.allVariantsNote': 'Jede Variante geht mit ihrem eigenen Text und Bild raus.',
       'pub.check': 'Prüfen', 'pub.preview': 'Vorschau', 'pub.firstComment': 'Erster Kommentar', 'pub.sending': 'Wird veröffentlicht…',
@@ -483,8 +483,10 @@
     var tags = (x.hashtags || []).join(' ');
     var caption = [c.headline, c.primary_text, tags].filter(function (p) { return p; }).join('\n\n');
     var img = mediaPath(x.image || x.image_url);
+    var cid = /^[A-Za-z0-9_-]{1,64}$/.test(x.concept_id || '') ? x.concept_id : null;
     return { caption: caption, link: x.link || null, media: img ? [{ type: 'image', url: img }] : [],
-      cta: c.cta || null, objective: x.objective || null, headline: c.headline || '', description: c.primary_text || '' };
+      cta: c.cta || null, objective: x.objective || null, headline: c.headline || '', description: c.primary_text || '',
+      concept_id: cid };
   }
   function countHashtags(s) { return (String(s || '').match(/(^|\s)#[^\s#]+/g) || []).length; }
   function randKey() {
@@ -586,6 +588,7 @@
     '.appub-pv .md{background:#0f1016;display:flex;align-items:center;justify-content:center;max-height:280px;overflow:hidden}' +
     '.appub-pv .md img,.appub-pv .md video{max-width:100%;max-height:280px;display:block}' +
     '.appub-pv .md.story{max-height:360px}' +
+    '.appub-pv .md.wide{aspect-ratio:1.91/1;max-height:none}.appub-pv .md.wide img{width:100%;height:100%;object-fit:cover;max-height:none}' +
     '.appub-pv .cp{padding:9px 11px;font-size:13px;white-space:pre-wrap;word-break:break-word}' +
     '.appub-pv .cp .more{color:var(--muted)}' +
     '.appub-pv .lc{border-top:1px solid var(--work-line);border-bottom:1px solid var(--work-line);background:var(--inner);padding:9px 11px}' +
@@ -766,7 +769,8 @@
       return { brand: brand.slug, caption: v.caption || '', captions: caps, link: v.link || null,
         cta: v.cta || null, objective: v.objective || null,
         headline: (variantCtx ? v.headline : st.headline) || null, description: (variantCtx ? v.description : st.description) || null,
-        media: v.media || [], format: st.fmt, destinations: Object.keys(st.picked).filter(function (k) { return st.picked[k]; }),
+        media: v.media || [], format: st.fmt, concept_id: v.concept_id || null,
+        destinations: Object.keys(st.picked).filter(function (k) { return st.picked[k]; }),
         scheduled_for: scheduledIso(), timezone: st.mode === 'schedule' ? st.tz : null,
         idempotency_key: key + (i == null ? '' : '-' + i) };
     }
@@ -885,13 +889,19 @@
     function issuesFor(id) {
       var p = st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0];
       // the domain note is rendered as the card's own status line, in the studio language
-      return p ? (p.issues || []).filter(function (i) { return i.code !== 'domain_unverified'; }) : [];
+      return p ? (p.issues || []).filter(function (i) { return i.code !== 'domain_unverified' && i.code !== 'card_crop'; }) : [];
     }
     function planFor(id) {
       return st.plan && (st.plan.destinations || []).filter(function (d) { return d.connection && d.connection.id === id; })[0] || null;
     }
     // the link card Facebook renders under the picture (domain, headline, description, button)
     // and its status: verified domain = the creative is the card picture
+    // the picture Facebook puts on the card: the creative's 1.91:1 rendition when the
+    // plan has one (nothing cut), else the creative itself
+    function cardPicture(p) {
+      var c = p && p.link_card;
+      return c && p.format === 'link' && c.picture ? safe(c.picture, 'img') : null;
+    }
     function cardEls(p) {
       var c = p && p.link_card;
       if (!c) return [];
@@ -900,6 +910,12 @@
         out.push(h('div', { cls: 'lc' }, [h('div', { cls: 'dom', text: c.domain || '' }),
           h('div', { cls: 'row' }, [h('div', { cls: 'txt' }, [h('div', { cls: 'hl', text: c.name || '' }), c.description ? h('div', { cls: 'ds', text: c.description }) : null]),
             h('span', { cls: 'ctab', text: t('pub.btn.' + (c.cta_type || 'LEARN_MORE')) })])]));
+        var sz = c.picture_size || [];
+        var m0 = (st.plan && st.plan.media || [])[0] || {};
+        if (c.picture) out.push(h('div', { cls: 'lcs ok', text: '✓ ' + t('pub.card.wide').replace('{w}', String(sz[0] || 1200)).replace('{h}', String(sz[1] || 628)) }));
+        else if ((p.issues || []).some(function (i) { return i.code === 'card_crop'; })) {
+          out.push(h('div', { cls: 'lcs warn', text: '⚠ ' + t('pub.card.crop').replace('{w}', String(m0.width || '?')).replace('{h}', String(m0.height || '?')) }));
+        }
       }
       var dom = c.domain || '';
       if (c.verified === true) out.push(h('div', { cls: 'lcs ok', text: '✓ ' + t('pub.card.ok').replace('{domain}', dom) }));
@@ -922,7 +938,10 @@
         var cp = h('div', { cls: 'cp' }, [chars.slice(0, limit).join('')]);
         if (chars.length > limit) cp.appendChild(h('span', { cls: 'more', text: '… ' }));
         var md = null;
-        if (m) {
+        var wide = cardPicture(pl);
+        if (wide) {                                   // a link post shows only its card: the card-size picture
+          md = h('div', { cls: 'md wide' }, [h('img', { src: wide, alt: m && m.alt || '' })]);
+        } else if (m) {
           var src = safe(m.url, m.type === 'video' ? null : 'img');
           if (src) md = h('div', { cls: 'md' + (fmt === 'story' ? ' story' : '') }, [
             m.type === 'video' ? h('video', { src: src, muted: true, playsinline: true, controls: true, preload: 'metadata' }) : h('img', { src: src, alt: m.alt || '' })]);
@@ -1072,7 +1091,7 @@
         // finished ones: offer this card's variant alone until the run is over
         var waiting = typeof AP.generating === 'function' && !!AP.generating();
         return openSheet({ brand: brand, caption: c.caption, link: c.link, media: c.media, cta: c.cta, objective: c.objective,
-                           headline: c.headline, description: c.description,
+                           headline: c.headline, description: c.description, concept_id: c.concept_id,
                            variants: waiting ? [v] : vs, kind: 'variant', waiting: waiting });
       }
     }

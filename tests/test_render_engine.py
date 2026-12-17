@@ -182,8 +182,9 @@ def test_platform_placements_use_spec_sizes():
     from adpilot.render import placements as P
 
     meta = P.for_request(Platform.meta)
+    # Facebook's link card shows its picture at 1.91:1: every Meta creative gets that size too
     assert [(p.key, p.width, p.height) for p in meta] == [
-        ("square", 1080, 1080), ("portrait", 1080, 1350), ("story", 1080, 1920)]
+        ("square", 1080, 1080), ("portrait", 1080, 1350), ("story", 1080, 1920), ("landscape", 1200, 628)]
     x = P.for_request(Platform.x, formats=[CreativeFormat.landscape])
     assert (x[0].key, x[0].width, x[0].height) == ("wide", 1600, 900)
     li = P.for_request(Platform.linkedin, placements=["landscape"])
@@ -193,13 +194,30 @@ def test_platform_placements_use_spec_sizes():
     assert [p.key for p in P.for_request(Platform.meta, placements=["pin", "story"])] == ["pin", "story"]
 
 
+def test_the_link_card_size_survives_a_tight_placement_limit():
+    """ADPILOT_MAX_PLACEMENTS=2 still renders the card size for Facebook (in place of the
+    last feed size); explicit choices are never overridden; other networks are untouched."""
+    from adpilot.models import Platform
+    from adpilot.render import placements as P
+
+    two = P.for_request(Platform.meta, limit=2)
+    assert [p.key for p in two] == ["square", "landscape"]
+    one = P.for_request(Platform.meta, limit=1)
+    assert [p.key for p in one] == ["square", "landscape"]       # the card size is never the only size dropped
+    assert [p.key for p in P.for_request(Platform.meta, placements=["portrait"])] == ["portrait"]
+    assert "landscape" not in [p.key for p in P.for_request(Platform.tiktok)]
+    card = P.link_card_placement(Platform.meta)
+    assert (card.key, card.ratio, card.width, card.height) == ("landscape", "1.91:1", 1200, 628)
+    assert P.link_card_placement(Platform.linkedin) is None
+
+
 
 def test_director_story_format_leads_with_the_vertical_placement():
     from adpilot.models import Platform
     from adpilot.render import placements as P
 
     meta = P.for_request(Platform.meta)
-    assert [p.key for p in P.for_concept(meta, Platform.meta, "story")] == ["story", "square", "portrait"]
+    assert [p.key for p in P.for_concept(meta, Platform.meta, "story")] == ["story", "square", "portrait", "landscape"]
     reel = P.for_concept(meta, Platform.meta, "short_video")
     assert reel[0].key == "reel" and [p.key for p in reel].count("story") == 0
     assert P.for_concept(meta, Platform.meta, "single_image") == meta
