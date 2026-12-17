@@ -28,20 +28,11 @@ CSS = """@font-face {
 """
 
 
-class _Raw:
-    def __init__(self, data: bytes):
-        self.data = data
-
-    def read(self, n, decode_content=True):
-        return self.data[:n]
-
-
 class _Resp:
-    def __init__(self, status: int, data: bytes = b""):
-        self.status_code, self.raw, self.headers = status, _Raw(data), {}
+    """What netguard.safe_get returns: the whole bounded body, no stream."""
 
-    def close(self):
-        pass
+    def __init__(self, status: int, data: bytes = b""):
+        self.status_code, self.content, self.headers = status, data, {}
 
 
 @pytest.fixture()

@@ -459,6 +459,57 @@ C = {
                  "encore activé le réseau. Seul le propriétaire du compte peut connecter des réseaux."),
             ],
         },
+        "fbproblems": {
+            "title": "Problèmes de publication sur Facebook et comment les résoudre",
+            "intro": ("Les raisons les plus fréquentes pour lesquelles une publication Facebook ne part pas, ou part sans "
+                      "votre création sur la carte du lien, et l'étape qui corrige chaque cas. [[pub.own.btn]] sur la Page, "
+                      "dans [[pub.connections]], interroge Facebook et nomme l'étape manquante."),
+            "steps": [
+                ("La carte sous l'image montre l'aperçu du site lui-même, pas votre création. Facebook n'accepte votre "
+                 "image, votre titre et votre description sur la carte du lien que lorsque la Page possède le domaine du "
+                 "lien : le domaine est vérifié dans une entreprise Meta, la Page est une ressource de cette même "
+                 "entreprise et la Page est cochée sous Connecter des ressources du domaine. Ouvrez [[nav.settings]], "
+                 "[[pub.connections]], appuyez sur [[pub.own.btn]] sur la Page et lisez la ligne par laquelle il "
+                 "se termine."),
+                ("La vérification dit que la Page n'appartient à aucune entreprise : dans Meta Business Manager "
+                 "(business.facebook.com), Paramètres de l'entreprise, Comptes, Pages, Ajouter, ajoutez la Page qui "
+                 "publie à l'entreprise où le domaine est vérifié. Une Page qui vient d'être ajoutée peut afficher "
+                 "quelques jours la mention « examen nécessaire » ; cela ne bloque pas la publication."),
+                ("La vérification dit que le domaine est vérifié dans une autre entreprise, ou dans aucune : vérifiez-le "
+                 "dans l'entreprise qui possède la Page qui publie (Paramètres de l'entreprise, Sécurité de la marque et "
+                 "adéquation, Domaines, Ajouter ; prouvez-le avec l'enregistrement DNS, le fichier HTML ou la balise "
+                 "meta que Meta propose, puis appuyez sur Vérifier)."),
+                ("La vérification dit que Facebook refuse toujours la propriété alors que les deux sont en place : "
+                 "ouvrez le domaine, appuyez sur Connecter des ressources et cochez exactement la Page indiquée par la "
+                 "vérification, avec le même identifiant. Facebook garde un moment une ancienne lecture du lien : "
+                 "attendez quelques minutes et relancez la vérification. Chaque publication avec lien demande de toute "
+                 "façon à Facebook de relire le lien avant de partir."),
+                ("La vérification dit que les domaines vérifiés n'ont pas pu être lus : la connexion n'a pas "
+                 "l'autorisation d'entreprise. Appuyez sur [[pub.disconnect]] sur la Page, puis de nouveau sur "
+                 "[[pub.connect]], accordez toutes les autorisations proposées par Facebook et choisissez la Page qui "
+                 "publie."),
+                ("La connexion affiche une erreur, « invalid scopes » ou un jeton expiré, ou [[pub.checkConn]] échoue : "
+                 "Facebook met fin à une connexion quand le mot de passe change, quand les autorisations de "
+                 "l'application changent ou quand la personne perd son rôle sur la Page. [[pub.disconnect]], de nouveau "
+                 "[[pub.connect]], puis [[pub.checkConn]]."),
+                ("Une publication est partie en publication photo au lieu d'une publication avec lien : ouvrez-la dans "
+                 "[[pub.calendar]] ; ses détails disent ce qui est vraiment parti et la raison de Facebook mot pour mot. "
+                 "Corrigez l'étape nommée ci-dessus et publiez la suivante ; une publication déjà partie n'est pas "
+                 "modifiée."),
+                ("Instagram n'a pas de carte de lien : le lien reste dans la légende et dans le premier commentaire. "
+                 "Publier là-bas exige un compte Instagram professionnel (entreprise ou créateur) lié à la Page ; liez-le "
+                 "dans les paramètres de la Page sur Facebook, puis reconnectez-vous ici."),
+            ],
+            "notes": [
+                ("Ajouter une Page à une entreprise ne change aucun rôle : les mêmes personnes continuent de la gérer. "
+                 "Seul un administrateur de la Page peut la connecter ici, et seul un administrateur de l'entreprise "
+                 "peut ajouter la Page ou vérifier le domaine."),
+                ("Facebook peut refuser une publication pour ses propres raisons (une Page restreinte, un lien qu'il a "
+                 "signalé, une légende rejetée par ses règles) ; les détails de la publication montrent le message de "
+                 "Facebook. Un domaine non vérifié pour l'entreprise de la Page montre sur la carte l'image d'aperçu du "
+                 "site, jamais une carte vide."),
+            ],
+        },
         "sheet": {
             "title": "Fenêtre de publication : destinations, légendes et horaires",
             "intro": "Pour maîtriser entièrement une annonce ou un ensemble : où elle va, avec quelle légende et quand.",

@@ -463,6 +463,60 @@ C = {
                  "nicht freigeschaltet hat. Nur der Inhaber des Kontos kann Netzwerke verbinden."),
             ],
         },
+        "fbproblems": {
+            "title": "Probleme beim Veröffentlichen auf Facebook und ihre Lösung",
+            "intro": ("Die häufigsten Gründe, warum ein Facebook-Beitrag nicht rausgeht oder ohne Ihr Motiv auf der "
+                      "Link-Karte rausgeht, und der eine Schritt, der jeden Fall behebt. [[pub.own.btn]] an der Seite in "
+                      "[[pub.connections]] fragt Facebook und nennt Ihnen den fehlenden Schritt."),
+            "steps": [
+                ("Die Karte unter dem Bild zeigt die Vorschau der Website selbst, nicht Ihr Motiv. Facebook übernimmt "
+                 "Ihr Bild, Ihre Überschrift und Ihre Beschreibung auf der Link-Karte nur, wenn die Seite die Domain des "
+                 "Links besitzt: Die Domain ist in einem Meta-Unternehmen verifiziert, die Seite ist ein Asset desselben "
+                 "Unternehmens, und die Seite ist unter Assets verbinden der Domain angehakt. Öffnen Sie "
+                 "[[nav.settings]], [[pub.connections]], klicken Sie an der Seite auf [[pub.own.btn]] und lesen Sie die "
+                 "Zeile, mit der die Prüfung endet."),
+                ("Die Prüfung sagt, die Seite gehört zu keinem Unternehmen: Fügen Sie im Meta Business Manager "
+                 "(business.facebook.com) unter Unternehmenseinstellungen, Konten, Seiten, Hinzufügen die Seite, die "
+                 "veröffentlicht, dem Unternehmen hinzu, in dem die Domain verifiziert ist. Eine gerade hinzugefügte "
+                 "Seite kann einige Tage den Hinweis „Überprüfung erforderlich“ zeigen; er blockiert das "
+                 "Veröffentlichen nicht."),
+                ("Die Prüfung sagt, die Domain ist in einem anderen oder in keinem Unternehmen verifiziert: "
+                 "Verifizieren Sie sie in dem Unternehmen, dem die veröffentlichende Seite gehört "
+                 "(Unternehmenseinstellungen, Markensicherheit und Eignung, Domains, Hinzufügen; weisen Sie sie mit "
+                 "dem DNS-Eintrag, der HTML-Datei oder dem Meta-Tag nach, das Meta anbietet, und klicken Sie auf "
+                 "Verifizieren)."),
+                ("Die Prüfung sagt, Facebook verweigert den Besitz weiterhin, obwohl beides vorhanden ist: Öffnen Sie "
+                 "die Domain, klicken Sie auf Assets verbinden und haken Sie genau die Seite an, die die Prüfung zeigt, "
+                 "mit derselben ID. Facebook behält eine alte Lesung des Links eine Weile: Warten Sie einige Minuten "
+                 "und starten Sie die Prüfung erneut. Jeder Link-Beitrag lässt Facebook den Link ohnehin neu lesen, "
+                 "bevor er rausgeht."),
+                ("Die Prüfung sagt, die verifizierten Domains konnten nicht gelesen werden: Der Anmeldung fehlt die "
+                 "Unternehmensberechtigung. Klicken Sie an der Seite auf [[pub.disconnect]], dann erneut auf "
+                 "[[pub.connect]], erteilen Sie jede Berechtigung, die Facebook vorschlägt, und wählen Sie die Seite, "
+                 "die veröffentlicht."),
+                ("Die Verbindung zeigt einen Fehler, „invalid scopes“ oder ein abgelaufenes Token, oder "
+                 "[[pub.checkConn]] schlägt fehl: Facebook beendet eine Anmeldung, wenn sich das Passwort ändert, wenn "
+                 "sich die Berechtigungen der App ändern oder wenn die Person ihre Rolle auf der Seite verliert. "
+                 "[[pub.disconnect]], erneut [[pub.connect]], dann [[pub.checkConn]]."),
+                ("Ein Beitrag ging als Foto-Beitrag statt als Link-Beitrag raus: Öffnen Sie ihn im [[pub.calendar]]; "
+                 "seine Details sagen, was wirklich rausging, und nennen Facebooks Grund wörtlich. Beheben Sie den oben "
+                 "genannten Schritt und veröffentlichen Sie den nächsten Beitrag; ein bereits veröffentlichter Beitrag "
+                 "wird nicht geändert."),
+                ("Instagram hat keine Link-Karten: Der Link bleibt in der Bildunterschrift und im ersten Kommentar. "
+                 "Veröffentlichen dort braucht ein professionelles Instagram-Konto (Unternehmen oder Creator), das mit "
+                 "der Seite verknüpft ist; verknüpfen Sie es in den Einstellungen der Seite auf Facebook und verbinden "
+                 "Sie hier neu."),
+            ],
+            "notes": [
+                ("Eine Seite einem Unternehmen hinzuzufügen ändert keine Rollen: Dieselben Personen verwalten sie "
+                 "weiter. Nur ein Administrator der Seite kann sie hier verbinden, und nur ein Administrator des "
+                 "Unternehmens kann die Seite hinzufügen oder die Domain verifizieren."),
+                ("Facebook kann einen Beitrag aus eigenen Gründen ablehnen (eine eingeschränkte Seite, ein von ihm "
+                 "markierter Link, eine Bildunterschrift gegen seine Regeln); die Details des Beitrags zeigen Facebooks "
+                 "Meldung. Eine für das Unternehmen der Seite nicht verifizierte Domain zeigt auf der Karte das "
+                 "Vorschaubild der Website, nie eine leere Karte."),
+            ],
+        },
         "sheet": {
             "title": "Veröffentlichungsfenster: Ziele, Texte und Zeiten",
             "intro": ("Für die volle Kontrolle über eine Anzeige oder ein ganzes Set: wohin sie geht, mit welchem Text "

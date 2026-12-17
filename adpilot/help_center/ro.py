@@ -441,6 +441,53 @@ C = {
                  "proprietarul contului poate conecta rețele."),
             ],
         },
+        "fbproblems": {
+            "title": "Probleme la publicarea pe Facebook și cum le rezolvați",
+            "intro": ("Cele mai frecvente motive pentru care o postare pe Facebook nu pleacă sau pleacă fără creația "
+                      "dumneavoastră pe cardul linkului, și pasul care rezolvă fiecare caz. [[pub.own.btn]] pe Pagină, în "
+                      "[[pub.connections]], întreabă Facebook și numește pasul care lipsește."),
+            "steps": [
+                ("Cardul de sub imagine arată previzualizarea proprie a site-ului, nu creația dumneavoastră. Facebook "
+                 "acceptă imaginea, titlul și descrierea dumneavoastră pe cardul linkului doar când Pagina deține domeniul "
+                 "linkului: domeniul este verificat într-o afacere Meta, Pagina este o resursă a aceleiași afaceri, iar "
+                 "Pagina este bifată la Conectează activele pe domeniu. Deschideți [[nav.settings]], [[pub.connections]], "
+                 "apăsați [[pub.own.btn]] pe Pagină și citiți rândul cu care se încheie."),
+                ("Verificarea spune că Pagina nu aparține niciunei afaceri: în Meta Business Manager "
+                 "(business.facebook.com), Setări afacere, Conturi, Pagini, Adaugă, adăugați Pagina care publică la "
+                 "afacerea în care domeniul este verificat. O Pagină abia adăugată poate afișa câteva zile mențiunea "
+                 "'este necesară o analiză'; aceasta nu blochează publicarea."),
+                ("Verificarea spune că domeniul este verificat în altă afacere sau în niciuna: verificați-l în afacerea "
+                 "care deține Pagina care publică (Setări afacere, Siguranța brandului și adecvare, Domenii, Adaugă; "
+                 "dovediți-l cu înregistrarea DNS, fișierul HTML sau eticheta meta oferite de Meta, apoi apăsați "
+                 "Verifică)."),
+                ("Verificarea spune că Facebook neagă în continuare deținerea deși ambele sunt la locul lor: deschideți "
+                 "domeniul, apăsați Conectează activele și bifați exact Pagina arătată de verificare, cu același ID. "
+                 "Facebook păstrează o vreme o citire veche a linkului: așteptați câteva minute și apăsați din nou "
+                 "verificarea. Fiecare postare cu link cere oricum Facebook să recitească linkul înainte de a pleca."),
+                ("Verificarea spune că domeniile verificate nu au putut fi citite: autentificarea nu are permisiunea de "
+                 "afacere. Apăsați [[pub.disconnect]] pe Pagină, apoi din nou [[pub.connect]], acordați toate "
+                 "permisiunile propuse de Facebook și alegeți Pagina care publică."),
+                ("Conexiunea arată o eroare, 'invalid scopes' sau un token expirat, ori [[pub.checkConn]] eșuează: "
+                 "Facebook încheie o autentificare când se schimbă parola, când se schimbă permisiunile aplicației sau "
+                 "când persoana își pierde rolul pe Pagină. [[pub.disconnect]], din nou [[pub.connect]], apoi "
+                 "[[pub.checkConn]]."),
+                ("O postare a plecat ca postare foto în loc de postare cu link: deschideți-o în [[pub.calendar]]; "
+                 "detaliile ei spun ce a plecat de fapt și motivul Facebook, cuvânt cu cuvânt. Rezolvați pasul numit "
+                 "mai sus și publicați următoarea postare; o postare deja plecată nu se modifică."),
+                ("Instagram nu are carduri de link: linkul rămâne în descriere și în primul comentariu. Publicarea "
+                 "acolo cere un cont Instagram profesional (business sau creator) asociat Paginii; asociați-l în "
+                 "setările Paginii pe Facebook, apoi reconectați aici."),
+            ],
+            "notes": [
+                ("Adăugarea unei Pagini la o afacere nu schimbă niciun rol: aceleași persoane o administrează în "
+                 "continuare. Doar un administrator al Paginii o poate conecta aici și doar un administrator al "
+                 "afacerii poate adăuga Pagina sau verifica domeniul."),
+                ("Facebook poate refuza o postare din motive proprii (o Pagină restricționată, un link semnalat de el, "
+                 "o descriere respinsă de politicile sale); detaliile postării arată mesajul Facebook. Un domeniu "
+                 "neverificat pentru afacerea Paginii arată pe card imaginea de previzualizare a site-ului, niciodată "
+                 "un card gol."),
+            ],
+        },
         "sheet": {
             "title": "Fereastra de publicare: destinații, texte și ore",
             "intro": "Pentru control complet asupra unei reclame sau a unui set: unde merge, cu ce text și când.",

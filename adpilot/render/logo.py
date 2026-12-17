@@ -30,9 +30,10 @@ MIN_SIDE = 40
 TARGET_LONG = 800
 CACHE = "logo_assets"
 _UA = "Mozilla/5.0 (compatible; AdPilotBrandBot/1.0)"
-# the decoder's version: a remembered failure from an older decoder (no SVG, no ICO) is
-# not a failure of THIS one, so it is retried instead of honoured for a day
-VERSION = 2
+# the decoder's version: a remembered failure from an older decoder (no SVG, no ICO;
+# v2 could not read netguard's response at all) is not a failure of THIS one, so it is
+# retried instead of honoured for a day
+VERSION = 3
 _SITE_RETRY_S = 3600
 
 
@@ -164,21 +165,23 @@ def normalize(data: bytes, content_type: str = "") -> Optional[bytes]:
 
 
 def fetch(url: str) -> tuple[bytes, str]:
-    from ..netguard import safe_get
+    """(bytes, content-type) of the logo at ``url``; (b"", "") when it is not there,
+    is larger than MAX_BYTES or cannot be fetched safely. netguard's ``safe_get``
+    returns the whole (bounded) body: there is no stream to read, so the byte limit
+    is passed to it (a larger answer raises FetchLimitError, caught here)."""
+    from ..netguard import FetchLimitError, safe_get
 
-    r = safe_get(url, headers={"User-Agent": _UA, "Accept": "image/*,*/*;q=0.5"}, timeout=10, stream=True)
     try:
-        if r.status_code != 200:
-            return b"", ""
-        data = r.raw.read(MAX_BYTES + 1, decode_content=True)
-        if len(data) > MAX_BYTES:
-            return b"", ""
-        return data, r.headers.get("content-type", "")
-    finally:
-        try:
-            r.close()
-        except Exception:
-            pass
+        r = safe_get(url, headers={"User-Agent": _UA, "Accept": "image/*,*/*;q=0.5"}, timeout=10,
+                     max_bytes=MAX_BYTES)
+    except FetchLimitError:
+        return b"", ""
+    if r.status_code != 200:
+        return b"", ""
+    data = r.content or b""
+    if len(data) > MAX_BYTES:
+        return b"", ""
+    return data, r.headers.get("content-type", "") or ""
 
 
 def logo_asset(url: Optional[str], account_id: str, *, force: bool = False) -> Optional[str]:

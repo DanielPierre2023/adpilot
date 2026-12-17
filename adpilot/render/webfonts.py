@@ -129,11 +129,15 @@ def _miss(key: str) -> None:
 
 
 def _read(resp, limit: int) -> Optional[bytes]:
+    """The whole body of a netguard response (``safe_get`` returns it bounded, there
+    is no stream), or None when it is larger than ``limit``."""
     try:
-        data = resp.raw.read(limit + 1, decode_content=True)
+        data = resp.content
     except Exception:
         return None
-    return data if len(data) <= limit else None
+    if not isinstance(data, (bytes, bytearray)):
+        return None
+    return bytes(data) if len(data) <= limit else None
 
 
 def _css(family: str, weights: str) -> Optional[str]:
@@ -141,7 +145,7 @@ def _css(family: str, weights: str) -> Optional[str]:
 
     q = quote_plus(family) + (f":wght@{weights}" if weights else "")
     r = safe_get(f"{CSS_URL}?family={q}", headers={"User-Agent": _UA, "Accept": "text/css"},
-                 timeout=8, stream=True)
+                 timeout=8, max_bytes=MAX_CSS_BYTES + 1)
     try:
         if r.status_code != 200:
             return None
@@ -174,7 +178,7 @@ def _download(url: str) -> Optional[bytes]:
     u = urlparse(url)
     if u.scheme != "https" or u.hostname != FONT_HOST:
         return None
-    r = safe_get(url, headers={"User-Agent": _UA}, timeout=10, stream=True, max_redirects=0)
+    r = safe_get(url, headers={"User-Agent": _UA}, timeout=10, max_redirects=0, max_bytes=MAX_FONT_BYTES + 1)
     try:
         if r.status_code != 200:
             return None

@@ -521,6 +521,20 @@ def build_brand_map(
         return targets
 
     sections = discover_sections(home, base, limit=max_targets)
+    # A JavaScript shell (the HTML holds no links; the menu only exists once the
+    # scripts run) maps to nothing from the static page. Render it the way the brand
+    # extractor does (Browser Run, else a local browser) and read the menu from the
+    # rendered DOM, so a one-page-looking shell still maps every section it shows.
+    if not sections and (time.monotonic() - start) <= budget_s:
+        try:
+            from .extractor import _render_dom
+
+            rendered = _render_dom(base, resp.text, timeout=int(min(timeout, 20)))
+            if rendered:
+                sections = discover_sections(BeautifulSoup(rendered[:400_000], "html.parser"), base,
+                                             limit=max_targets)
+        except Exception:
+            pass
     # Supplement from the sitemap so JS-rendered sites (whose nav has no static <a> links)
     # still map every page — the fix for "Map site found nothing". Skipped once the time
     # budget is spent, so a tight/serverless request never adds the extra sitemap fetches.

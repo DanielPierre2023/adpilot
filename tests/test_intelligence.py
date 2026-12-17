@@ -128,3 +128,35 @@ def test_analyze_link_offline(monkeypatch):
     t = I.analyze_link(b, "https://transilvaniatimes.com/doneaza", router=None)
     assert t["objective"] == "donations"
     assert t["added"] == "manual"
+
+
+def test_build_brand_map_renders_a_javascript_shell(monkeypatch):
+    """A site whose HTML is an empty app shell (the menu exists only after the
+    scripts run) maps to nothing from the static page: the mapper renders the DOM
+    the way the brand extractor does and reads the menu from it."""
+    b = _brand()
+    shell = ('<html><head><script src="/app.js"></script><script src="/vendor.js"></script></head>'
+             '<body><div id="root"></div></body></html>')
+    rendered = ('<html><body><nav><a href="/services">Services</a><a href="/pricing">Pricing</a>'
+                '<a href="/contact">Contact</a></nav><main><p>Custom software from plain words.</p></main>'
+                '</body></html>')
+    calls: list[str] = []
+
+    def fake_get(url, timeout=12, tries=3):
+        calls.append(url)
+        if url.rstrip("/").endswith("transilvaniatimes.com"):
+            return _Resp(shell, "https://transilvaniatimes.com/")
+        return _Resp("<html><body><p>section page</p></body></html>", url)
+
+    from adpilot.brand import extractor as ex
+    monkeypatch.setattr(I, "_get", fake_get)
+    monkeypatch.setattr(I, "sitemap_sections", lambda *a, **k: [])
+    monkeypatch.setattr(ex, "_render_dom", lambda url, html, timeout=20: rendered)
+    targets = I.build_brand_map(b, router=None, depth="shallow", max_targets=8)
+    labels = {t["label"] for t in targets}
+    assert {"Services", "Pricing", "Contact"} <= labels, labels
+
+    # no renderer: the map still returns, with the brand overview only
+    monkeypatch.setattr(ex, "_render_dom", lambda url, html, timeout=20: None)
+    targets = I.build_brand_map(b, router=None, depth="shallow", max_targets=8)
+    assert [t["key"] for t in targets] == ["brand"]

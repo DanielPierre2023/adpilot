@@ -192,3 +192,64 @@ def test_the_video_brand_kit_carries_the_website_logo(env, monkeypatch):
     assert kit.logo_png and Image.open(io.BytesIO(kit.logo_png)).format == "PNG"
     saved = _brand(aid)
     assert gallery.ref_id(saved.logo_url) and kit.logo_png == gallery.load_image(gallery.ref_id(saved.logo_url))
+
+
+# --------------------------------------------------------------------------- #
+# Regression: netguard's safe_get returns a SafeResponse (the whole, bounded body;
+# no ``raw`` stream). The logo fetch read ``r.raw`` and so raised on EVERY website
+# logo, remembered the failure for a day and left every creative without the logo.
+# --------------------------------------------------------------------------- #
+def test_fetch_reads_netguards_safe_response(monkeypatch):
+    from adpilot import netguard
+    from adpilot.render import logo as _logo
+
+    seen: dict = {}
+
+    def fake_safe_get(url, **kw):
+        seen.update(kw)
+        return netguard.SafeResponse(200, {"content-type": "image/svg+xml"}, SVG, url)
+
+    monkeypatch.setattr(netguard, "safe_get", fake_safe_get)
+    data, ctype = _logo.fetch("https://brand.example/logo.svg")
+    assert data == SVG and ctype == "image/svg+xml"
+    assert "stream" not in seen and seen.get("max_bytes") == _logo.MAX_BYTES
+
+    def too_big(url, **kw):
+        raise netguard.FetchLimitError("response larger than 3145728 bytes")
+
+    monkeypatch.setattr(netguard, "safe_get", too_big)
+    assert _logo.fetch("https://brand.example/huge.png") == (b"", "")
+
+    monkeypatch.setattr(netguard, "safe_get",
+                        lambda url, **kw: netguard.SafeResponse(404, {}, b"", url))
+    assert _logo.fetch("https://brand.example/missing.png") == (b"", "")
+
+
+def test_a_website_logo_reaches_the_gallery_through_netguard(env, monkeypatch):
+    """End to end with the real SafeResponse: the SVG badge becomes a gallery PNG
+    asset (nothing is faked between logo_asset and the fetch)."""
+    from adpilot import netguard
+    from adpilot.render import logo as _logo
+
+    monkeypatch.setattr(netguard, "safe_get",
+                        lambda url, **kw: netguard.SafeResponse(200, {"content-type": "image/svg+xml"}, SVG, url))
+    aid = _logo.logo_asset("https://brand.example/media/logo-light.svg", "acct-1")
+    assert aid, "the website logo was not stored"
+    from adpilot import gallery
+    png = gallery.load_image(aid)
+    assert png and png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_a_failure_remembered_by_the_stream_reading_decoder_is_retried(env, monkeypatch):
+    """v2 could not read netguard's response at all, so a logo failure it remembered
+    (every website logo, for a day) is retried by this decoder."""
+    from adpilot import netguard
+    from adpilot.render import logo as _logo
+    from adpilot.store import get_store
+
+    url = "https://brand.example/logo.svg"
+    key = __import__("hashlib").sha256(url.encode()).hexdigest()[:40]
+    get_store().put_record(_logo.CACHE, key, {"asset_id": None, "url": url, "v": 2}, "acct-1")
+    monkeypatch.setattr(netguard, "safe_get",
+                        lambda u, **kw: netguard.SafeResponse(200, {"content-type": "image/svg+xml"}, SVG, u))
+    assert _logo.logo_asset(url, "acct-1")

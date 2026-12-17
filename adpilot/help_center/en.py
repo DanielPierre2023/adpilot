@@ -418,6 +418,51 @@ C = {
                  "owner can connect networks."),
             ],
         },
+        "fbproblems": {
+            "title": "Facebook publishing problems and how to fix them",
+            "intro": ("The most common reasons a Facebook post does not go out, or goes out without your creative on "
+                      "the link card, and the one step that fixes each. [[pub.own.btn]] on the Page in "
+                      "[[pub.connections]] asks Facebook and names the missing step for you."),
+            "steps": [
+                ("The card under the picture shows the website's own preview, not your creative. Facebook accepts "
+                 "your picture, headline and description on a link card only when the Page owns the link's domain: "
+                 "the domain is verified in a Meta business, the Page is an asset of that same business, and the "
+                 "Page is ticked under the domain's Connect assets. Open [[nav.settings]], [[pub.connections]], "
+                 "press [[pub.own.btn]] on the Page and read the one line it ends with."),
+                ("The check says the Page belongs to no business: in Meta Business Manager (business.facebook.com), "
+                 "Business settings, Accounts, Pages, Add, add the Page that posts to the business where the domain "
+                 "is verified. A Page newly added to a business can show a 'review needed' notice for a few days; "
+                 "it does not block posting."),
+                ("The check says the domain is verified in another business, or in none: verify it in the business "
+                 "that owns the posting Page (Business settings, Brand safety and suitability, Domains, Add; prove it "
+                 "with the DNS record, the HTML file or the meta tag Meta offers, then press Verify)."),
+                ("The check says Facebook still denies ownership although both are in place: open the domain, press "
+                 "Connect assets and tick exactly the Page the check shows, with the same ID. Facebook keeps an old "
+                 "reading of a link for a while: wait a few minutes and press the check again. Every link post also "
+                 "asks Facebook to read the link afresh before it goes out."),
+                ("The check says the verified domains could not be read: the sign-in has no business permission. "
+                 "Press [[pub.disconnect]] on the Page, then [[pub.connect]] again, grant every permission Facebook "
+                 "proposes and pick the Page that posts."),
+                ("The connection shows an error, 'invalid scopes' or an expired token, or [[pub.checkConn]] fails: "
+                 "Facebook ends a sign-in when the password changes, when the app's permissions change or when the "
+                 "person loses their role on the Page. [[pub.disconnect]], [[pub.connect]] again, then "
+                 "[[pub.checkConn]]."),
+                ("A post went out as a photo post instead of a link post: open it in [[pub.calendar]]; its details "
+                 "say what really went out and Facebook's reason word for word. Fix the step named above and "
+                 "publish the next post; a post that is already out is not changed."),
+                ("Instagram has no link cards: the link stays in the caption and the first comment. Publishing "
+                 "there needs a professional (business or creator) Instagram account linked to the Page; link it "
+                 "in the Page's settings on Facebook, then reconnect here."),
+            ],
+            "notes": [
+                ("Adding a Page to a business changes no roles: the same people keep managing it. Only an admin of "
+                 "the Page can connect it here, and only an admin of the business can add the Page or verify the "
+                 "domain."),
+                ("Facebook can refuse a post for its own reasons (a restricted Page, a link it flagged, a caption "
+                 "its policies reject); the post's details show Facebook's message. A domain that is not verified "
+                 "for the Page's business shows the website's own preview picture on the card, never a blank card."),
+            ],
+        },
         "sheet": {
             "title": "Publish sheet: destinations, captions and times",
             "intro": "For full control over one ad or a whole set: where it goes, with which caption, and when.",

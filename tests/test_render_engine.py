@@ -485,21 +485,12 @@ def test_logo_fetch_uses_netguard_and_caches(env, monkeypatch):
 
     calls = []
 
-    class _Resp:
-        status_code = 200
-        headers = {"content-type": "image/png"}
-
-        def __init__(self, data):
-            self.raw = io.BytesIO(data)
-            self.raw.read = (lambda f: (lambda n, decode_content=True: f(n)))(self.raw.read)
-
-        def close(self):
-            pass
-
     def fake_get(url, **kw):
         calls.append(url)
         netguard.assert_safe_url(url) if "127.0.0.1" in url else None
-        return _Resp(_png(Image.new("RGBA", (300, 100), (200, 30, 30, 255))))
+        # what safe_get really returns: the whole bounded body, no stream
+        return netguard.SafeResponse(200, {"content-type": "image/png"},
+                                     _png(Image.new("RGBA", (300, 100), (200, 30, 30, 255))), url)
 
     monkeypatch.setattr(netguard, "safe_get", fake_get)
     a = logo.logo_asset("https://brand.example/logo.png", "acme")
