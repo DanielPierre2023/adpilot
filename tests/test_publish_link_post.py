@@ -83,7 +83,7 @@ def test_preview_makes_a_link_post_when_the_page_owns_the_domain(env):
     assert fb["format"] == "link"
     assert fb["link_card"] == {"link": "https://mouflon.top", "domain": "mouflon.top", "name": "Wake up wild",
                                "description": "A mountain story for city minds. Read it tonight.",
-                               "cta_type": "LEARN_MORE", "verified": True, "format": "link"}
+                               "cta_type": "LEARN_MORE", "verified": True, "reason": None, "format": "link"}
     assert "https://mouflon.top" not in fb["caption"]            # the card carries the link, not the caption
     assert fb["first_comment"] == "Read the story 👉 https://mouflon.top"
     assert not [i for i in fb["issues"] if i["code"] == "domain_unverified"]
@@ -132,7 +132,16 @@ def test_preview_keeps_a_photo_post_and_explains_when_the_domain_is_not_verified
     r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
                                             "destinations": ["meta:111"]})
     assert r.status_code == 200 and r.json()["destinations"][0]["format"] == "post"
-    assert r.json()["destinations"][0]["link_card"]["verified"] is None
+    lc = r.json()["destinations"][0]["link_card"]
+    assert lc["verified"] is None and "no fake for" in lc["reason"]
+    assert "could not be asked" in [i for i in r.json()["destinations"][0]["issues"] if i["code"] == "domain_unverified"][0]["message"]
+    # a no carries Facebook's reason and the Connect-assets hint
+    fake.on("GET", "", NOT_OWNED)
+    r = cust.post("/publish/preview", json={"brand": "mouflon", "caption": CAPTION, "media": [{"url": _image(aid)}],
+                                            "destinations": ["meta:111"]})
+    lc = r.json()["destinations"][0]["link_card"]
+    assert lc["verified"] is False and "does not own" in lc["reason"]
+    assert "Connect assets" in [i for i in r.json()["destinations"][0]["issues"] if i["code"] == "domain_unverified"][0]["message"]
 
 
 def test_link_post_needs_one_picture_and_a_link():
@@ -208,7 +217,8 @@ def test_unverified_domain_posts_the_picture_as_a_photo_post_unless_a_link_post_
     f = fake.sent("POST", "111/feed")[0]
     assert "picture" not in f and "name" not in f and f["link"] == "https://mouflon.top"
     assert json.loads(f["call_to_action"])["type"] == "SHOP_NOW"
-    assert post["result"]["raw"]["link_card"] == {"custom_picture": False, "verified": False, "button": "SHOP_NOW"}
+    assert post["result"]["raw"]["link_card"] == {"custom_picture": False, "verified": False, "button": "SHOP_NOW",
+                                                  "reason": "Facebook says this Page does not own the link's domain"}
 
 
 def test_a_refused_button_never_loses_the_post(env):

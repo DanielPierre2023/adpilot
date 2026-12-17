@@ -315,10 +315,11 @@ def _link_card(req_fmt: str, c: dict, link: Optional[str], brand, net: str, medi
                      objective=objective)
     if not card:
         return fmt, None
-    verified = None
+    verified, why = None, "no Page token"
     if c.get("token") and c.get("target"):
-        verified = _lc.can_customize_cached(card["link"], c["token"], str(c.get("target")))
+        verified, why = _lc.can_customize_cached(card["link"], c["token"], str(c.get("target")))
     card["verified"] = verified
+    card["reason"] = why or None
     if req_fmt == "link":
         card["format"] = "link"
     else:
@@ -418,14 +419,19 @@ def _post_link(link: Optional[str], entry: dict) -> Optional[str]:
 
 def _unverified_note(card: dict, *, custom: bool) -> str:
     dom = card.get("domain") or "the website"
+    if card.get("verified") is None:
+        return (f"Facebook could not be asked whether this Page owns {dom} ({card.get('reason') or 'no answer'}); "
+                f"the post goes out as a photo post unless you choose the link post. Check again in a moment, "
+                f"or reconnect the Page if this persists.")
     if custom:
         return (f"{dom} is not verified for this Page's business yet: Facebook shows the website's own preview "
                 f"picture and title on the card instead of your creative. Verify the domain in Meta Business "
-                f"Manager (Brand Safety and Suitability, Domains) to publish the creative with the card.")
+                f"Manager (Brand Safety and Suitability, Domains) and connect this Page to it (Connect assets, "
+                f"Pages) to publish the creative with the card.")
     return (f"{dom} is not verified for this Page's business yet, so this goes out as a photo post: the picture "
             f"with the link in the caption and the first comment, without the link card and button. Verify the "
-            f"domain in Meta Business Manager (Brand Safety and Suitability, Domains) once; the next post gets "
-            f"the card and the button automatically.")
+            f"domain in Meta Business Manager (Brand Safety and Suitability, Domains) once and connect this Page "
+            f"to it (Connect assets, Pages); the next post gets the card and the button automatically.")
 
 
 def _post_view(p: Optional[dict]) -> Optional[dict]:

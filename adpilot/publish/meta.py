@@ -361,12 +361,14 @@ class MetaConnector(NetworkConnector):
         from . import link_card as _lc
 
         card = (payload.extra or {}).get("link_card") or {}
-        owned = _lc.can_customize(payload.link, token)
+        owned, why = _lc.ask_ownership(payload.link, token)
         custom = {"picture": item["url"], "name": card.get("name") or None,
                   "description": card.get("description") or None} if owned is not False else {}
         cta = card.get("cta_type") or _lc.DEFAULT_TYPE
         button = {"call_to_action": json.dumps({"type": cta, "value": {"link": payload.link}})} if cta in _lc.TYPES else {}
         info: dict = {"custom_picture": bool(custom), "verified": owned, "button": cta if button else None}
+        if why:
+            info["reason"] = why
         base = {"message": payload.caption or None, "link": payload.link, **sched}
         for attempt in range(3):
             try:

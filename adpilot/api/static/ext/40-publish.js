@@ -17,8 +17,9 @@
       'pub.fmt.post': 'Post', 'pub.fmt.link': 'Link post', 'pub.fmt.carousel': 'Carousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.card': 'Link card', 'pub.card.h': 'Facebook shows this under the picture: your domain, the headline, the description and a button. The button follows the ad’s call to action. Instagram has no link cards: there the link goes into the caption and the first comment.',
       'pub.headline': 'Headline', 'pub.description': 'Description', 'pub.card.ok': '{domain} is verified for this Page: the card shows your creative, with the button.',
-      'pub.card.unverified': '{domain} is not verified for this Page yet: this goes out as a photo post (picture, link in the caption and first comment) without the card and button. Verify the domain once in Meta Business Manager.',
-      'pub.card.unverifiedLink': '{domain} is not verified for this Page yet: Facebook shows the website’s own preview picture and title on the card, not your creative. Verify the domain once in Meta Business Manager.',
+      'pub.card.unverified': '{domain} is not verified for this Page yet: this goes out as a photo post (picture, link in the caption and first comment) without the card and button. Verify the domain once in Meta Business Manager and connect this Page to it (Domains, Connect assets, Pages).',
+      'pub.card.unverifiedLink': '{domain} is not verified for this Page yet: Facebook shows the website’s own preview picture and title on the card, not your creative. Verify the domain once in Meta Business Manager and connect this Page to it (Domains, Connect assets, Pages).',
+      'pub.card.unknown': 'Facebook could not be asked whether this Page owns {domain} ({reason}). Press Check again in a moment; if it persists, reconnect the Page.',
       'pub.card.how': 'How to verify the domain', 'pub.btn.LEARN_MORE': 'Learn more', 'pub.btn.SIGN_UP': 'Sign up', 'pub.btn.SHOP_NOW': 'Shop now', 'pub.btn.SUBSCRIBE': 'Subscribe', 'pub.btn.DOWNLOAD': 'Download', 'pub.btn.BOOK_TRAVEL': 'Book now', 'pub.btn.GET_QUOTE': 'Get quote', 'pub.btn.WATCH_MORE': 'Watch more',
       'pub.when': 'When', 'pub.now': 'Post now', 'pub.schedule': 'Schedule', 'pub.timezone': 'Time zone',
       'pub.allVariants': 'Publish all variants', 'pub.allVariantsNote': 'Each variant goes out with its own caption and image.',
@@ -81,8 +82,9 @@
       'pub.fmt.post': 'Postare', 'pub.fmt.link': 'Postare cu link', 'pub.fmt.carousel': 'Carusel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.card': 'Cardul linkului', 'pub.card.h': 'Facebook arată sub imagine: domeniul tău, titlul, descrierea și un buton. Butonul urmează îndemnul reclamei. Instagram nu are carduri de link: acolo linkul intră în text și în primul comentariu.',
       'pub.headline': 'Titlu', 'pub.description': 'Descriere', 'pub.card.ok': '{domain} este verificat pentru această pagină: cardul arată creația ta, cu butonul.',
-      'pub.card.unverified': '{domain} nu este încă verificat pentru această pagină: postarea pleacă drept postare foto (imagine, link în text și în primul comentariu), fără card și buton. Verifică domeniul o singură dată în Meta Business Manager.',
-      'pub.card.unverifiedLink': '{domain} nu este încă verificat pentru această pagină: Facebook arată pe card imaginea și titlul de previzualizare ale site-ului, nu creația ta. Verifică domeniul o singură dată în Meta Business Manager.',
+      'pub.card.unverified': '{domain} nu este încă verificat pentru această pagină: postarea pleacă drept postare foto (imagine, link în text și în primul comentariu), fără card și buton. Verifică domeniul o singură dată în Meta Business Manager și conectează această pagină la el (Domenii, Conectează activele, Pagini).',
+      'pub.card.unverifiedLink': '{domain} nu este încă verificat pentru această pagină: Facebook arată pe card imaginea și titlul de previzualizare ale site-ului, nu creația ta. Verifică domeniul o singură dată în Meta Business Manager și conectează această pagină la el (Domenii, Conectează activele, Pagini).',
+      'pub.card.unknown': 'Facebook nu a putut fi întrebat dacă această pagină deține {domain} ({reason}). Apasă din nou Verifică peste puțin timp; dacă persistă, reconectează pagina.',
       'pub.card.how': 'Cum verifici domeniul', 'pub.btn.LEARN_MORE': 'Află mai multe', 'pub.btn.SIGN_UP': 'Înscrie-te', 'pub.btn.SHOP_NOW': 'Cumpără acum', 'pub.btn.SUBSCRIBE': 'Abonează-te', 'pub.btn.DOWNLOAD': 'Descarcă', 'pub.btn.BOOK_TRAVEL': 'Rezervă', 'pub.btn.GET_QUOTE': 'Cere ofertă', 'pub.btn.WATCH_MORE': 'Vezi mai mult',
       'pub.when': 'Când', 'pub.now': 'Publică acum', 'pub.schedule': 'Programează', 'pub.timezone': 'Fus orar',
       'pub.allVariants': 'Publică toate variantele', 'pub.allVariantsNote': 'Fiecare variantă pleacă cu textul și imaginea ei.',
@@ -145,8 +147,9 @@
       'pub.fmt.post': 'Ανάρτηση', 'pub.fmt.link': 'Ανάρτηση με σύνδεσμο', 'pub.fmt.carousel': 'Καρουζέλ', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.card': 'Κάρτα συνδέσμου', 'pub.card.h': 'Το Facebook δείχνει κάτω από την εικόνα: τον ιστότοπό σας, τον τίτλο, την περιγραφή και ένα κουμπί. Το κουμπί ακολουθεί το κάλεσμα της διαφήμισης. Το Instagram δεν έχει κάρτες συνδέσμου: εκεί ο σύνδεσμος μπαίνει στο κείμενο και στο πρώτο σχόλιο.',
       'pub.headline': 'Τίτλος', 'pub.description': 'Περιγραφή', 'pub.card.ok': 'Το {domain} είναι επαληθευμένο για αυτή τη σελίδα: η κάρτα δείχνει το δημιουργικό σας, με το κουμπί.',
-      'pub.card.unverified': 'Το {domain} δεν είναι ακόμη επαληθευμένο για αυτή τη σελίδα: η ανάρτηση φεύγει ως ανάρτηση φωτογραφίας (εικόνα, σύνδεσμος στο κείμενο και στο πρώτο σχόλιο), χωρίς κάρτα και κουμπί. Επαληθεύστε τον ιστότοπο μία φορά στο Meta Business Manager.',
-      'pub.card.unverifiedLink': 'Το {domain} δεν είναι ακόμη επαληθευμένο για αυτή τη σελίδα: το Facebook δείχνει στην κάρτα την εικόνα και τον τίτλο προεπισκόπησης του ιστότοπου, όχι το δημιουργικό σας. Επαληθεύστε τον ιστότοπο μία φορά στο Meta Business Manager.',
+      'pub.card.unverified': 'Το {domain} δεν είναι ακόμη επαληθευμένο για αυτή τη σελίδα: η ανάρτηση φεύγει ως ανάρτηση φωτογραφίας (εικόνα, σύνδεσμος στο κείμενο και στο πρώτο σχόλιο), χωρίς κάρτα και κουμπί. Επαληθεύστε τον ιστότοπο μία φορά στο Meta Business Manager και συνδέστε αυτή τη σελίδα με αυτόν (Τομείς, Σύνδεση στοιχείων, Σελίδες).',
+      'pub.card.unverifiedLink': 'Το {domain} δεν είναι ακόμη επαληθευμένο για αυτή τη σελίδα: το Facebook δείχνει στην κάρτα την εικόνα και τον τίτλο προεπισκόπησης του ιστότοπου, όχι το δημιουργικό σας. Επαληθεύστε τον ιστότοπο μία φορά στο Meta Business Manager και συνδέστε αυτή τη σελίδα με αυτόν (Τομείς, Σύνδεση στοιχείων, Σελίδες).',
+      'pub.card.unknown': 'Δεν ήταν δυνατό να ρωτηθεί το Facebook αν αυτή η σελίδα κατέχει το {domain} ({reason}). Πατήστε ξανά Έλεγχος σε λίγο· αν επιμένει, συνδέστε ξανά τη σελίδα.',
       'pub.card.how': 'Πώς επαληθεύετε τον ιστότοπο', 'pub.btn.LEARN_MORE': 'Μάθετε περισσότερα', 'pub.btn.SIGN_UP': 'Εγγραφείτε', 'pub.btn.SHOP_NOW': 'Αγοράστε τώρα', 'pub.btn.SUBSCRIBE': 'Γίνετε συνδρομητής', 'pub.btn.DOWNLOAD': 'Λήψη', 'pub.btn.BOOK_TRAVEL': 'Κράτηση', 'pub.btn.GET_QUOTE': 'Ζητήστε προσφορά', 'pub.btn.WATCH_MORE': 'Δείτε περισσότερα',
       'pub.when': 'Πότε', 'pub.now': 'Δημοσίευση τώρα', 'pub.schedule': 'Προγραμματισμός', 'pub.timezone': 'Ζώνη ώρας',
       'pub.allVariants': 'Δημοσίευση όλων των παραλλαγών', 'pub.allVariantsNote': 'Κάθε παραλλαγή φεύγει με το δικό της κείμενο και εικόνα.',
@@ -209,8 +212,9 @@
       'pub.fmt.post': 'Publication', 'pub.fmt.link': 'Publication avec lien', 'pub.fmt.carousel': 'Carrousel', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.card': 'Carte du lien', 'pub.card.h': 'Facebook affiche sous l’image : votre domaine, le titre, la description et un bouton. Le bouton suit l’appel à l’action de la publicité. Instagram n’a pas de carte de lien : le lien y va dans le texte et dans le premier commentaire.',
       'pub.headline': 'Titre', 'pub.description': 'Description', 'pub.card.ok': '{domain} est vérifié pour cette Page : la carte montre votre création, avec le bouton.',
-      'pub.card.unverified': '{domain} n’est pas encore vérifié pour cette Page : la publication part en photo (image, lien dans le texte et dans le premier commentaire), sans carte ni bouton. Vérifiez le domaine une fois dans Meta Business Manager.',
-      'pub.card.unverifiedLink': '{domain} n’est pas encore vérifié pour cette Page : Facebook montre sur la carte l’image et le titre d’aperçu du site, pas votre création. Vérifiez le domaine une fois dans Meta Business Manager.',
+      'pub.card.unverified': '{domain} n’est pas encore vérifié pour cette Page : la publication part en photo (image, lien dans le texte et dans le premier commentaire), sans carte ni bouton. Vérifiez le domaine une fois dans Meta Business Manager et connectez-y cette Page (Domaines, Connecter des actifs, Pages).',
+      'pub.card.unverifiedLink': '{domain} n’est pas encore vérifié pour cette Page : Facebook montre sur la carte l’image et le titre d’aperçu du site, pas votre création. Vérifiez le domaine une fois dans Meta Business Manager et connectez-y cette Page (Domaines, Connecter des actifs, Pages).',
+      'pub.card.unknown': 'Facebook n’a pas pu être interrogé pour savoir si cette Page possède {domain} ({reason}). Appuyez de nouveau sur Vérifier dans un instant ; si cela persiste, reconnectez la Page.',
       'pub.card.how': 'Comment vérifier le domaine', 'pub.btn.LEARN_MORE': 'En savoir plus', 'pub.btn.SIGN_UP': 'S’inscrire', 'pub.btn.SHOP_NOW': 'Acheter', 'pub.btn.SUBSCRIBE': 'S’abonner', 'pub.btn.DOWNLOAD': 'Télécharger', 'pub.btn.BOOK_TRAVEL': 'Réserver', 'pub.btn.GET_QUOTE': 'Demander un devis', 'pub.btn.WATCH_MORE': 'Voir plus',
       'pub.when': 'Quand', 'pub.now': 'Publier maintenant', 'pub.schedule': 'Programmer', 'pub.timezone': 'Fuseau horaire',
       'pub.allVariants': 'Publier toutes les variantes', 'pub.allVariantsNote': 'Chaque variante part avec son propre texte et son image.',
@@ -273,8 +277,9 @@
       'pub.fmt.post': 'Beitrag', 'pub.fmt.link': 'Link-Beitrag', 'pub.fmt.carousel': 'Karussell', 'pub.fmt.reel': 'Reel', 'pub.fmt.story': 'Story',
       'pub.card': 'Link-Karte', 'pub.card.h': 'Facebook zeigt unter dem Bild: Ihre Domain, die Überschrift, die Beschreibung und einen Button. Der Button folgt dem Handlungsaufruf der Anzeige. Instagram hat keine Link-Karten: dort kommt der Link in den Text und in den ersten Kommentar.',
       'pub.headline': 'Überschrift', 'pub.description': 'Beschreibung', 'pub.card.ok': '{domain} ist für diese Seite verifiziert: die Karte zeigt Ihr Motiv, mit dem Button.',
-      'pub.card.unverified': '{domain} ist für diese Seite noch nicht verifiziert: der Beitrag geht als Foto-Beitrag hinaus (Bild, Link im Text und im ersten Kommentar), ohne Karte und Button. Verifizieren Sie die Domain einmal im Meta Business Manager.',
-      'pub.card.unverifiedLink': '{domain} ist für diese Seite noch nicht verifiziert: Facebook zeigt auf der Karte das Vorschaubild und den Titel der Website, nicht Ihr Motiv. Verifizieren Sie die Domain einmal im Meta Business Manager.',
+      'pub.card.unverified': '{domain} ist für diese Seite noch nicht verifiziert: der Beitrag geht als Foto-Beitrag hinaus (Bild, Link im Text und im ersten Kommentar), ohne Karte und Button. Verifizieren Sie die Domain einmal im Meta Business Manager und verbinden Sie diese Seite damit (Domains, Assets verbinden, Seiten).',
+      'pub.card.unverifiedLink': '{domain} ist für diese Seite noch nicht verifiziert: Facebook zeigt auf der Karte das Vorschaubild und den Titel der Website, nicht Ihr Motiv. Verifizieren Sie die Domain einmal im Meta Business Manager und verbinden Sie diese Seite damit (Domains, Assets verbinden, Seiten).',
+      'pub.card.unknown': 'Facebook konnte nicht gefragt werden, ob diese Seite {domain} besitzt ({reason}). Drücken Sie gleich noch einmal Prüfen; bleibt es so, verbinden Sie die Seite neu.',
       'pub.card.how': 'So verifizieren Sie die Domain', 'pub.btn.LEARN_MORE': 'Mehr erfahren', 'pub.btn.SIGN_UP': 'Registrieren', 'pub.btn.SHOP_NOW': 'Jetzt kaufen', 'pub.btn.SUBSCRIBE': 'Abonnieren', 'pub.btn.DOWNLOAD': 'Herunterladen', 'pub.btn.BOOK_TRAVEL': 'Jetzt buchen', 'pub.btn.GET_QUOTE': 'Angebot anfordern', 'pub.btn.WATCH_MORE': 'Mehr ansehen',
       'pub.when': 'Wann', 'pub.now': 'Jetzt posten', 'pub.schedule': 'Planen', 'pub.timezone': 'Zeitzone',
       'pub.allVariants': 'Alle Varianten veröffentlichen', 'pub.allVariantsNote': 'Jede Variante geht mit ihrem eigenen Text und Bild raus.',
@@ -833,7 +838,9 @@
       }
       var dom = c.domain || '';
       if (c.verified === true) out.push(h('div', { cls: 'lcs ok', text: '✓ ' + t('pub.card.ok').replace('{domain}', dom) }));
-      else out.push(h('div', { cls: 'lcs warn' }, [h('span', { text: '⚠ ' + t(p.format === 'link' ? 'pub.card.unverifiedLink' : 'pub.card.unverified').replace('{domain}', dom) }),
+      else out.push(h('div', { cls: 'lcs warn' }, [h('span', { text: '⚠ ' + (c.verified === null || c.verified === undefined
+          ? t('pub.card.unknown').replace('{domain}', dom).replace('{reason}', c.reason || '…')
+          : t(p.format === 'link' ? 'pub.card.unverifiedLink' : 'pub.card.unverified').replace('{domain}', dom)) }),
         h('a', { href: '#help/publish', text: t('pub.card.how'), onclick: function () { ui.close(); } })]));
       return out;
     }

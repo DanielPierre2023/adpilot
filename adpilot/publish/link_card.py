@@ -117,26 +117,32 @@ _cache: dict = {}
 _lock = threading.Lock()
 
 
-def can_customize(link: str, token: str) -> Optional[bool]:
+def ask_ownership(link: str, token: str) -> tuple[Optional[bool], str]:
     """Ask Facebook whether the Page behind ``token`` may customise the card of
-    ``link`` (picture, headline, description): True / False, None when Facebook could
-    not be asked (network, token). This is also the pre-scrape the reference asks for
-    before a new link is posted."""
+    ``link`` (picture, headline, description): ``(True, "")``, ``(False, why)`` or
+    ``(None, why)`` when Facebook could not be asked (network, token). This is also the
+    pre-scrape the reference asks for before a new link is posted."""
     if not _is_http(link) or not token:
-        return None
+        return None, "no link or no Page token"
     try:
         res = graph.get_root(token, id=str(link).strip(), fields="ownership_permissions{can_customize_link_posts}")
     except graph.GraphError as e:
         _log.info("link ownership check failed: %s", str(e)[:120])
-        return None
+        return None, str(e)[:200]
     perms = res.get("ownership_permissions") if isinstance(res, dict) else None
     if not isinstance(perms, dict) or "can_customize_link_posts" not in perms:
-        return False
-    return bool(perms.get("can_customize_link_posts"))
+        return False, "Facebook returned no ownership permissions for this link"
+    if perms.get("can_customize_link_posts"):
+        return True, ""
+    return False, "Facebook says this Page does not own the link's domain"
 
 
-def can_customize_cached(link: str, token: str, page: str) -> Optional[bool]:
-    """``can_customize`` remembered for an hour per Page and domain, but only when
+def can_customize(link: str, token: str) -> Optional[bool]:
+    return ask_ownership(link, token)[0]
+
+
+def can_customize_cached(link: str, token: str, page: str) -> tuple[Optional[bool], str]:
+    """``ask_ownership`` remembered for an hour per Page and domain, but only when
     the answer is yes: a verified domain stays verified, while "not verified" is the
     state the user is busy changing in Business Manager, so it is asked again on every
     preview (debounced by the studio) and the first preview after verifying is right."""
@@ -145,15 +151,15 @@ def can_customize_cached(link: str, token: str, page: str) -> Optional[bool]:
     with _lock:
         hit = _cache.get(key)
         if hit and hit[1] > now:
-            return hit[0]
-    val = can_customize(link, token)
+            return hit[0], ""
+    val, why = ask_ownership(link, token)
     if val is True:
         with _lock:
             _cache[key] = (val, now + _TTL_S)
             if len(_cache) > 2000:
                 for k in [k for k, v in _cache.items() if v[1] <= now][:1000]:
                     _cache.pop(k, None)
-    return val
+    return val, why
 
 
 def forget() -> None:
