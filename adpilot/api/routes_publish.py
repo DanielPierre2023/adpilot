@@ -1554,6 +1554,7 @@ def dm_flows_update(fid: str, body: DmFlowIn, _p=Depends(require_perm("campaigns
                     user=Depends(current_user), aid=Depends(current_account_id)):
     from ..publish import comment_dm as _dm
 
+    _dm_brand(body.brand, aid, user)              # the body's brand first, whatever the flow id
     cur = _dm.get_flow(fid, aid)
     if not cur:
         raise _bad(404, "unknown flow", "unknown_flow")

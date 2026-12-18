@@ -597,9 +597,14 @@ BODY_BRAND_ROUTES = [
     ("PUT", "/creatives/{doc_id}", {"id": "cdchunked1", "kind": "image", "brand": _H, "placement": "meta_feed",
                                       "width": 400, "height": 500, "layers": []}),
     ("PUT", "/videos/{doc_id}", {"brand": _H}),
+    ("PUT", "/publish/scorecard/manual", {"brand": _H, "connection_id": "conn-open-1", "followers": 10}),
+    ("POST", "/publish/dm-flows/preview", {"brand": _H, "connection_id": "conn-open-1", "keywords": ["guide"]}),
+    ("POST", "/publish/dm-flows", {"brand": _H, "connection_id": "conn-open-1", "keywords": ["guide"],
+                                   "offer": "link", "url": "https://p.example.com/guide"}),
+    ("PUT", "/publish/dm-flows/{fid}", {"brand": _H, "connection_id": "conn-open-1", "enabled": False}),
 ]
 _PATH_IDS = {"/studio/copy/{key}": "/studio/copy/imgchunked01", "/creatives/{doc_id}": "/creatives/cdchunked1",
-             "/videos/{doc_id}": "/videos/vdopen9"}
+             "/videos/{doc_id}": "/videos/vdopen9", "/publish/dm-flows/{fid}": "/publish/dm-flows/dmopen9"}
 
 
 def _chunked(body: dict):
