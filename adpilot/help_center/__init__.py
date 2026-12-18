@@ -45,7 +45,7 @@ STRUCTURE: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("create", ("brandkit", "editor", "quality", "product", "cartoon", "plan", "campaignos")),
     ("video", ("video", "remix", "twin")),
     ("intelligence", ("intel", "memory", "radar", "markets", "compliance")),
-    ("publish", ("connect", "fbproblems", "sheet", "calendar", "holds", "ads")),
+    ("publish", ("connect", "fbproblems", "sheet", "calendar", "holds", "engage", "ads")),
     ("team", ("team", "clients", "whitelabel", "api")),
     ("billing", ("billing", "vat", "overage", "cancel", "settings")),
     ("account", ("security", "data", "ai", "cookies", "problems")),

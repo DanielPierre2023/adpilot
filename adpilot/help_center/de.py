@@ -589,6 +589,53 @@ C = {
                  "übertragen."),
             ],
         },
+        "engage": {
+            "title": "Engagement: die Social-Media-Scorecard und Kommentar-zu-Nachricht-Abläufe",
+            "intro": ("[[eg.nav]] hat zwei Werkzeuge für die Konten, die Sie verbunden haben. Die [[eg.tab.score]] liest "
+                      "Follower, die Beiträge der letzten 28 Tage und die Interaktionen pro Beitrag jedes verbundenen Kontos, "
+                      "mit der Berechtigung, die das Konto bereits hat, und bewertet sie gegen den veröffentlichten Richtwert "
+                      "2026 jedes Netzwerks. [[eg.tab.dm]] beobachtet die Kommentare unter den Beiträgen, die Sie "
+                      "veröffentlichen: ein Kommentar mit Ihrem Stichwort erhält eine öffentliche Antwort und eine private "
+                      "Nachricht mit dem Link, dem Code oder der Buchungsseite."),
+            "steps": [
+                ("Öffnen Sie [[eg.nav]], wählen Sie die Marke und lesen Sie die Karte: die Note (A bis F), die Punktzahl von "
+                 "100 und die drei Teile dahinter. Engagement wiegt 55, Frequenz 30 und Verteilung 15; nur was gemessen werden "
+                 "konnte, zählt. Der Kasten „Nächster Schritt“ nennt die eine Änderung, die die meisten Punkte bringt."),
+                ("Jedes Konto hat seine eigene Karte: Follower und Größenklasse, Beiträge pro Woche gegenüber dem empfohlenen "
+                 "Bereich, die Engagement-Rate gegenüber dem Netzwerkdurchschnitt und den Marken stark und exzellent, und die "
+                 "Quellenzeile (aus dem Konto gelesen oder von Hand eingetragen). Drücken Sie [[eg.sc.refresh]], um die Netzwerke "
+                 "neu zu lesen; sonst werden die Zahlen eine Stunde behalten."),
+                ("Wo ein Netzwerk nicht gelesen werden kann (eine fehlende Berechtigung, ein Tarif ohne Beiträge oder ein "
+                 "Netzwerk ohne Kontozahlen), sagt die Karte das und bietet [[eg.sc.manual]] an: tragen Sie Follower, die "
+                 "Beiträge der letzten 28 Tage, die durchschnittlichen Interaktionen pro Beitrag und, für TikTok, Threads, "
+                 "LinkedIn und Pinterest, die durchschnittlichen Aufrufe oder Impressionen ein. Aus dem Konto gelesene Zahlen "
+                 "gehen immer vor eingetragenen."),
+                ("Öffnen Sie [[eg.tab.dm]] und drücken Sie [[eg.dm.new]]. Wählen Sie die Facebook-Seite oder das "
+                 "Instagram-Konto, einen veröffentlichten Beitrag oder jeden Beitrag der letzten zwei Wochen, bis zu fünf "
+                 "Stichwörter, was die Person erhält und dessen Namen, den Link oder den Code. [[eg.dm.draft]] schreibt die "
+                 "öffentlichen Antworten, die private Nachricht und den Button in der Sprache der Marke; passen Sie sie frei an. "
+                 "Fügen Sie ein paar echte Kommentare ein und drücken Sie [[eg.dm.test.go]], um zu sehen, welche die "
+                 "Stichwörter beantworten."),
+                ("Drücken Sie [[eg.dm.save]]. Alle 15 Minuten liest der Ablauf die neuen Kommentare unter den beobachteten "
+                 "Beiträgen; ein Kommentar mit einem Stichwort (groß oder klein, Akzente ignoriert) erhält die nächste "
+                 "öffentliche Antwort der Reihe nach und die private Nachricht, Ihre eigenen Kommentare werden übersprungen und "
+                 "jeder Kommentar wird einmal beantwortet. [[eg.dm.run]] prüft sofort; [[eg.dm.pause]] hält den Ablauf an, ohne "
+                 "ihn zu löschen."),
+            ],
+            "notes": [
+                ("Abläufe brauchen die Nachrichten-Berechtigungen von Meta auf der Verbindung (Kommentare lesen, antworten, "
+                 "private Antworten senden). Die Zeile des Kontos in [[eg.tab.dm]] sagt, ob es bereit ist, zum Erteilen neu "
+                 "verbunden werden muss oder darauf wartet, dass die Plattform sie von Meta erhält. Ein Ablauf, der auf eine "
+                 "fehlende Berechtigung stößt, pausiert sich selbst und nennt die Berechtigung."),
+                ("Meta erlaubt eine private Antwort pro Kommentar, innerhalb von sieben Tagen, nur von der Seite oder dem "
+                 "Konto, dem der Beitrag gehört. Auf Facebook öffnet sich der Link über einen Button; private "
+                 "Instagram-Antworten haben keine Buttons, der Link wird daher in den Text gesetzt und ist in der App "
+                 "antippbar. Mehrstufige Gespräche gehören nicht dazu."),
+                ("Richtwerte stammen aus den auf jeder Karte genannten veröffentlichten Branchenstudien 2026 (Socialinsider, "
+                 "Rival IQ, Buffer, Hootsuite) und werden mit jeder Version aufgefrischt; sie beschreiben Durchschnitte, nicht "
+                 "die Obergrenze Ihres Publikums."),
+            ],
+        },
         "ads": {
             "title": "Bezahlte Anzeigen bei Meta",
             "intro": ("Bezahlte Kampagnen lassen sich derzeit bei {paid_networks} starten. Jede Kampagne wird pausiert "

@@ -583,6 +583,51 @@ C = {
                  "renouvellent à chaque période ; un pack acheté de 100 publications est reporté."),
             ],
         },
+        "engage": {
+            "title": "Engagement : la scorecard réseaux sociaux et les automatisations commentaire vers message",
+            "intro": ("[[eg.nav]] a deux outils pour les comptes que vous avez connectés. La [[eg.tab.score]] lit les abonnés, "
+                      "les publications des 28 derniers jours et les interactions par publication de chaque compte connecté, "
+                      "avec l’autorisation que le compte a déjà, et les note face au repère publié pour 2026 de chaque réseau. "
+                      "[[eg.tab.dm]] surveille les commentaires des publications que vous publiez : un commentaire avec votre "
+                      "mot-clé reçoit une réponse publique et un message privé avec le lien, le code ou la page de réservation."),
+            "steps": [
+                ("Ouvrez [[eg.nav]], choisissez la marque et lisez la carte : la note (A à F), le score sur 100 et les trois "
+                 "parties derrière. L’engagement pèse 55, la cadence 30 et la répartition 15 ; seul ce qui a pu être mesuré "
+                 "compte. L’encadré « Prochain pas » nomme le seul changement qui rapporte le plus de points."),
+                ("Chaque compte a sa carte : abonnés et catégorie de taille, publications par semaine face à la plage "
+                 "recommandée, taux d’engagement face à la moyenne du réseau et aux seuils solide et excellent, et la ligne de "
+                 "source (lu sur le compte ou saisi à la main). Appuyez sur [[eg.sc.refresh]] pour relire les réseaux ; sinon "
+                 "les chiffres sont gardés une heure."),
+                ("Quand un réseau ne peut pas être lu (autorisation manquante, offre qui ne renvoie pas les publications, ou "
+                 "réseau sans chiffres de compte), la carte le dit et propose [[eg.sc.manual]] : saisissez les abonnés, les "
+                 "publications des 28 derniers jours, les interactions moyennes par publication et, pour TikTok, Threads, "
+                 "LinkedIn et Pinterest, les vues ou impressions moyennes. Les chiffres lus sur le compte l’emportent toujours "
+                 "sur ceux saisis."),
+                ("Ouvrez [[eg.tab.dm]] et appuyez sur [[eg.dm.new]]. Choisissez la Page Facebook ou le compte Instagram, une "
+                 "publication ou chaque publication des deux dernières semaines, jusqu’à cinq mots-clés, ce que la personne "
+                 "reçoit et son nom, le lien ou le code. [[eg.dm.draft]] écrit les réponses publiques, le message privé et le "
+                 "bouton dans la langue de la marque ; modifiez-les librement. Collez quelques commentaires réels et appuyez sur "
+                 "[[eg.dm.test.go]] pour voir auxquels les mots-clés répondent."),
+                ("Appuyez sur [[eg.dm.save]]. Toutes les 15 minutes, l’automatisation lit les nouveaux commentaires des publications "
+                 "surveillées ; un commentaire avec un mot-clé (majuscules ou minuscules, accents ignorés) reçoit la réponse "
+                 "publique suivante à tour de rôle et le message privé, vos propres commentaires sont ignorés et chaque "
+                 "commentaire est traité une fois. [[eg.dm.run]] vérifie tout de suite ; [[eg.dm.pause]] arrête l’automatisation sans la "
+                 "supprimer."),
+            ],
+            "notes": [
+                ("Les automatisations ont besoin des autorisations de messagerie Meta sur la connexion (lire les commentaires, répondre, "
+                 "envoyer des réponses privées). La ligne du compte dans [[eg.tab.dm]] dit s’il est prêt, s’il faut le "
+                 "reconnecter pour les accorder, ou s’il attend que la plateforme les reçoive de Meta. Une automatisation qui rencontre "
+                 "une autorisation manquante se met en pause et nomme l’autorisation."),
+                ("Meta autorise une réponse privée par commentaire, sous sept jours, seulement depuis la Page ou le compte qui "
+                 "possède la publication. Sur Facebook le lien s’ouvre par un bouton ; les réponses privées Instagram n’ont pas "
+                 "de boutons, le lien est donc ajouté au texte et se touche dans l’application. Les conversations en plusieurs "
+                 "étapes n’en font pas partie."),
+                ("Les repères viennent des études sectorielles publiées pour 2026 nommées sur chaque carte (Socialinsider, "
+                 "Rival IQ, Buffer, Hootsuite) et sont rafraîchis à chaque version ; ils décrivent des moyennes, pas le "
+                 "plafond de votre audience."),
+            ],
+        },
         "ads": {
             "title": "Publicités payantes sur Meta",
             "intro": ("Des campagnes payantes peuvent être lancées aujourd'hui sur {paid_networks}. Chaque campagne est "

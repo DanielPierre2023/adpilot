@@ -558,6 +558,49 @@ C = {
                  "fiecare perioadă; un pachet cumpărat de 100 de publicări se reportează."),
             ],
         },
+        "engage": {
+            "title": "Engagement: scorecardul social media și automatizările comentariu către mesaj",
+            "intro": ("[[eg.nav]] are două unelte pentru conturile pe care le-ați conectat. [[eg.tab.score]] citește "
+                      "urmăritorii, postările din ultimele 28 de zile și interacțiunile pe postare ale fiecărui cont conectat, "
+                      "cu permisiunea pe care contul o are deja, și le notează față de reperul publicat pentru 2026 al "
+                      "fiecărei rețele. [[eg.tab.dm]] urmărește comentariile de la postările pe care le publicați: un "
+                      "comentariu cu cuvântul dumneavoastră cheie primește un răspuns public și un mesaj privat cu linkul, "
+                      "codul sau pagina de programare."),
+            "steps": [
+                ("Deschideți [[eg.nav]], alegeți brandul și citiți cardul: nota (de la A la F), scorul din 100 și cele trei "
+                 "părți din spatele lui. Engagementul cântărește 55, cadența 30 și răspândirea 15; contează doar ce s-a putut "
+                 "măsura. Caseta „Următoarea mutare” numește singura schimbare care aduce cele mai multe puncte."),
+                ("Fiecare cont are cardul lui: urmăritorii și categoria de mărime, postările pe săptămână față de intervalul "
+                 "recomandat, rata de engagement față de media rețelei și pragurile puternic și excelent, și rândul sursei "
+                 "(citit din cont sau scris de mână). Apăsați [[eg.sc.refresh]] pentru a citi rețelele din nou; altfel cifrele "
+                 "se păstrează o oră."),
+                ("Acolo unde o rețea nu poate fi citită (o permisiune lipsă, un plan care nu returnează postările sau o rețea "
+                 "fără cifre de cont), cardul o spune și oferă [[eg.sc.manual]]: scrieți urmăritorii, postările din ultimele "
+                 "28 de zile, media interacțiunilor pe postare și, pentru TikTok, Threads, LinkedIn și Pinterest, media "
+                 "vizualizărilor sau afișărilor. Cifrele citite din cont au întotdeauna prioritate față de cele scrise."),
+                ("Deschideți [[eg.tab.dm]] și apăsați [[eg.dm.new]]. Alegeți pagina Facebook sau contul Instagram, o postare "
+                 "publicată sau fiecare postare din ultimele două săptămâni, până la cinci cuvinte-cheie, ce primește persoana "
+                 "și numele acestui lucru, linkul sau codul. [[eg.dm.draft]] scrie răspunsurile publice, mesajul privat și "
+                 "butonul în limba brandului; editați-le liber. Lipiți câteva comentarii reale și apăsați [[eg.dm.test.go]] ca "
+                 "să vedeți cărora le răspund cuvintele-cheie."),
+                ("Apăsați [[eg.dm.save]]. La fiecare 15 minute automatizarea citește comentariile noi de la postările urmărite; un "
+                 "comentariu cu un cuvânt-cheie (litere mari sau mici, fără diacritice) primește următorul răspuns public pe "
+                 "rând și mesajul privat, comentariile dumneavoastră sunt sărite și fiecare comentariu primește un singur "
+                 "răspuns. [[eg.dm.run]] verifică imediat; [[eg.dm.pause]] oprește automatizarea fără a o șterge."),
+            ],
+            "notes": [
+                ("Automatizările au nevoie de permisiunile de mesagerie Meta pe conexiune (citirea comentariilor, răspunsul și "
+                 "trimiterea răspunsurilor private). Rândul contului din [[eg.tab.dm]] spune dacă este gata, dacă are nevoie "
+                 "de o reconectare pentru a le acorda sau dacă așteaptă ca platforma să le primească de la Meta. O automatizare care "
+                 "întâlnește o permisiune lipsă se oprește singur și numește permisiunea."),
+                ("Meta permite un singur răspuns privat per comentariu, în șapte zile, doar din pagina sau contul care deține "
+                 "postarea. Pe Facebook linkul se deschide dintr-un buton; răspunsurile private Instagram nu au butoane, așa că "
+                 "linkul este adăugat în text și se deschide din aplicație. Conversațiile în mai mulți pași nu fac parte de aici."),
+                ("Reperele provin din studiile de industrie publicate pentru 2026 numite pe fiecare card (Socialinsider, Rival "
+                 "IQ, Buffer, Hootsuite) și sunt împrospătate la fiecare versiune; ele descriu medii, nu plafonul publicului "
+                 "dumneavoastră."),
+            ],
+        },
         "ads": {
             "title": "Reclame plătite pe Meta",
             "intro": ("Campaniile plătite pot fi lansate astăzi pe {paid_networks}. Fiecare campanie este creată în "

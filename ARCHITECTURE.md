@@ -610,6 +610,30 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 - Results with `retry` are re-scheduled by `scheduler.process_due`, up to
   `MAX_ATTEMPTS`.
 - Owner app setup and reviews: `deploy/cloudflare/README.md`.
+- **Account insights and the scorecard** (`publish/insights.py`, `score/scorecard.py`,
+  `GET /publish/scorecard`, `PUT /publish/scorecard/manual`): `insights.read(conn, aid)`
+  never raises; per network it reads followers, the last 28 days of posts and
+  interactions per post with the connection's own token (Meta Page, Instagram, YouTube,
+  LinkedIn, Pinterest, Threads, X) and answers `available=False` with `reason`
+  (`permission` + `missing_permission`, `plan`, `no_insights`, `no_token`, `error`)
+  when it cannot. The route caches a reading an hour in the `insights` collection
+  (`refresh=true` reads again), merges typed figures (`scorecard_manual`, per brand and
+  connection; read figures win) and grades with `score_card`: engagement 55 / cadence
+  30 / spread 15 against the published 2026 benchmarks in `BENCH` (source named per
+  network), `based_on` says which parts counted, `lever` the next move.
+- **Comment-to-DM flows** (`publish/comment_dm.py`, `/publish/dm-flows*`, `dm_flows`
+  collection): a flow watches the comments of posts published through AdPilot on a
+  Facebook Page or Instagram account (one post or every post of the last 14 days), for
+  up to five folded keywords; a match gets one rotated public reply and one private
+  reply (`POST /{target}/messages`, `recipient.comment_id`; a button template on
+  Facebook, the link in the text on Instagram), each comment answered once (`seen`,
+  capped). `run_due` runs from the `/publish/run-due` tick every 15 minutes per flow.
+  `capabilities(conn)` derives can_read/can_reply/can_dm from the scopes recorded at
+  connect time (`meta.NEED`); `platform_ready` is `meta.dm_scopes()` (the
+  `META_DM_SCOPES=1` operator switch adds the messaging scopes to the Facebook login
+  once Meta has granted them to the app). A permission error pauses the flow as
+  `needs_permission` with the missing permission; a lost token as `needs_reconnect`.
+  The studio view is `static/ext/48-engage.js` (view `engage`).
 
 **Rules:**
 

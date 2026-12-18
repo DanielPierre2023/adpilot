@@ -149,6 +149,38 @@ class ConnectionPatch(BaseModel):
     primary: Optional[bool] = None
 
 
+class ScorecardManualIn(BaseModel):
+    """Figures typed by hand for a destination the network does not report (or reports
+    without a permission the connection lacks). Empty = clear the manual figures."""
+    brand: str = Field(..., min_length=1, max_length=64)
+    connection_id: str = Field(..., min_length=1, max_length=128)
+    followers: Optional[int] = Field(None, ge=0, le=2_000_000_000)
+    posts_28d: Optional[int] = Field(None, ge=0, le=100_000)
+    interactions_per_post: Optional[float] = Field(None, ge=0, le=1e9)
+    denominator_per_post: Optional[float] = Field(None, ge=0, le=1e12)
+
+
+class DmFlowIn(BaseModel):
+    """A comment-to-DM flow (``publish/comment_dm.py``). Empty copy fields take the
+    default copy in the brand's language."""
+    brand: str = Field(..., min_length=1, max_length=64)
+    connection_id: str = Field(..., min_length=1, max_length=128)
+    post_id: Optional[str] = Field(None, max_length=128)
+    name: Optional[str] = Field(None, max_length=120)              # the flow's title
+    offer_name: Optional[str] = Field(None, max_length=60)         # what the person receives ("the Mouflon guide")
+    keywords: Optional[list[str] | str] = Field(None)
+    offer: Optional[str] = Field(None, max_length=16)
+    url: Optional[str] = Field(None, max_length=2048)
+    code: Optional[str] = Field(None, max_length=60)
+    link_mode: Optional[str] = Field(None, max_length=8)
+    public_reply: Optional[bool] = None
+    replies: Optional[list[str]] = Field(None, max_length=12)
+    dm_message: Optional[str] = Field(None, max_length=4000)
+    dm_button: Optional[str] = Field(None, max_length=80)
+    enabled: Optional[bool] = None
+    samples: Optional[list[str]] = Field(None, max_length=50)      # preview: comments to test the keywords on
+
+
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
@@ -1288,6 +1320,271 @@ def publish_best_times(brand: Optional[str] = None, timezone: Optional[str] = No
             "destinations": out, "source": _bt.SOURCE, "checked": _bt.CHECKED}
 
 
+# --------------------------------------------------------------------------- #
+# The social media scorecard
+# --------------------------------------------------------------------------- #
+INSIGHTS_TTL_S = 3600
+_INSIGHTS = "insights"
+_MANUAL = "scorecard_manual"
+
+
+def _manual_rid(brand: str, cid: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.:-]", "_", f"{brand}:{cid}")[:160]
+
+
+def _insights_for(c: dict, aid: str, *, refresh: bool) -> dict:
+    """The connection's reading, cached an hour per connection (collection ``insights``)."""
+    from ..publish import insights as _ins
+    from ..store import get_store
+
+    s = get_store()
+    cid = str(c.get("id") or "")
+    if not refresh:
+        try:
+            hit = s.get_record(_INSIGHTS, cid, aid)
+        except Exception:
+            hit = None
+        seen = _sched._parse((hit or {}).get("fetched_at")) if hit else None
+        if hit and seen and time.time() - seen.timestamp() < INSIGHTS_TTL_S:
+            return {k: v for k, v in hit.items() if k not in ("id", "accountId", "updatedAt")}
+    reading = _ins.read(c, aid)
+    try:
+        s.put_record(_INSIGHTS, cid, {k: v for k, v in reading.items() if v is not None or k in ("followers",)}, aid)
+    except Exception as e:
+        _log.warning("insights cache write failed: %s", type(e).__name__)
+    return reading
+
+
+@router.get("/publish/scorecard")
+def publish_scorecard(brand: str, refresh: bool = False, _r=Depends(require_role("viewer")),
+                      user=Depends(current_user), aid=Depends(current_account_id)):
+    """The brand's social media scorecard (``score/scorecard.py``): per connected
+    destination the followers, posts per week and interactions per post read from the
+    network with the connection's own token (``publish/insights.py``, cached an hour;
+    ``refresh=true`` asks again), the engagement rate against the network's published
+    benchmark, tier, cadence points and grade; the card's score weighs engagement 55,
+    cadence 30, spread 15. Figures a network does not return can be typed in with
+    ``PUT /publish/scorecard/manual`` and are merged here (``source`` says which won)."""
+    from .. import clients as _clients
+    from ..score import scorecard as _sc
+    from ..store import get_store
+
+    if brand not in _brands(aid) or not _clients.brand_allowed(user, brand):
+        raise _bad(404, f"unknown brand '{brand}'", "unknown_brand")
+    s = get_store()
+    rows, readings = [], []
+    for c in _conn.for_brand(brand, aid):
+        d = _dest_view(c)
+        if d.get("availability") != "available":
+            continue
+        r = _insights_for(c, aid, refresh=refresh) if c.get("token") else {"platform": c.get("platform"),
+                                                                            "available": False, "reason": "no_token"}
+        try:
+            man = s.get_record(_MANUAL, _manual_rid(brand, str(c.get("id"))), aid) or {}
+        except Exception:
+            man = {}
+        man = {k: man.get(k) for k in ("followers", "posts_28d", "interactions_per_post", "denominator_per_post")
+               if man.get(k) is not None}
+        merged = {"platform": c.get("platform"), "connection_id": c.get("id"),
+                  "name": r.get("name") or c.get("name") or c.get("username") or c.get("target"),
+                  "network_label": d.get("network_label"),
+                  "followers": r.get("followers"), "posts_per_week": r.get("posts_per_week"),
+                  "posts_28d": r.get("posts_28d"), "interactions_per_post": r.get("interactions_per_post"),
+                  "denominator_per_post": r.get("denominator_per_post"), "interactions_28d": r.get("interactions_28d"),
+                  "denominator_28d": r.get("denominator_28d"), "fetched_at": r.get("fetched_at"),
+                  "reason": r.get("reason"), "missing_permission": r.get("missing_permission"),
+                  "available": bool(r.get("available")), "sample": r.get("sample") or 0,
+                  "source": "api" if r.get("available") else "none", "manual": man}
+        if man:
+            for k, v in man.items():
+                if merged.get(k) is None or k == "posts_28d" and merged.get("posts_per_week") is None:
+                    merged[k] = v
+            if "posts_28d" in man and merged.get("posts_per_week") is None:
+                merged["posts_per_week"] = round(man["posts_28d"] / 4.0, 2)
+            merged["source"] = "api+manual" if r.get("available") else "manual"
+        readings.append(merged)
+        rows.append(merged)
+    card = _sc.score_card(rows)
+    scored_ids = {n.get("connection_id") for n in card["networks"]}
+    card["unscored"] = []
+    for r in readings:
+        if r.get("connection_id") in scored_ids:
+            continue
+        b = _sc.bench_for(r.get("platform") or "")      # so the UI shows the benchmark and the right fields
+        row = {k: v for k, v in r.items() if k != "manual"} | {"manual": r.get("manual") or {}}
+        row["bench"] = b.public() if b else None
+        row["basis"] = b.basis if b else "followers"
+        row["cadence"] = list(b.cadence) if b else None
+        card["unscored"].append(row)
+    for n in card["networks"]:
+        src = next((r for r in readings if r.get("connection_id") == n.get("connection_id")), {})
+        n["manual"] = src.get("manual") or {}
+        n["available"] = src.get("available", False)
+        n["missing_permission"] = src.get("missing_permission")
+        n["sample"] = src.get("sample") or 0
+    card["brand"] = brand
+    card["benchmarks"] = _sc.public_benchmarks()
+    card["days"] = 28
+    return card
+
+
+@router.put("/publish/scorecard/manual")
+def publish_scorecard_manual(body: ScorecardManualIn, _p=Depends(require_perm("campaigns.manage")),
+                             user=Depends(current_user), aid=Depends(current_account_id)):
+    """Type the figures a network does not report (followers, posts in the last 28 days,
+    average interactions and average views or impressions per post). They fill the gaps
+    in the API reading; all four empty removes them."""
+    from .. import clients as _clients
+    from ..store import get_store
+
+    if body.brand not in _brands(aid) or not _clients.brand_allowed(user, body.brand):
+        raise _bad(404, f"unknown brand '{body.brand}'", "unknown_brand")
+    c = _conn.get_by_id(body.connection_id, aid)
+    if not c:
+        raise _bad(404, "unknown connection", "unknown_connection")
+    rid = _manual_rid(body.brand, body.connection_id)
+    vals = {k: getattr(body, k) for k in ("followers", "posts_28d", "interactions_per_post", "denominator_per_post")
+            if getattr(body, k) is not None}
+    s = get_store()
+    if not vals:
+        s.delete_record(_MANUAL, rid, aid)
+        return {"ok": True, "cleared": True, "connection_id": body.connection_id}
+    s.put_record(_MANUAL, rid, {**vals, "brand": body.brand, "connection_id": body.connection_id,
+                                "updated_by": (user or {}).get("id"), "updated_at": _conn._now_iso()}, aid)
+    return {"ok": True, "cleared": False, "connection_id": body.connection_id, "manual": vals}
+
+
+# --------------------------------------------------------------------------- #
+# Comment-to-DM flows
+# --------------------------------------------------------------------------- #
+def _dm_brand(brand: str, aid: str, user) -> dict:
+    from .. import clients as _clients
+
+    b = _brands(aid).get(brand)
+    if b is None or not _clients.brand_allowed(user, brand):
+        raise _bad(404, f"unknown brand '{brand}'", "unknown_brand")
+    return b
+
+
+def _dm_connection(cid: str, aid: str) -> dict:
+    c = _conn.get_by_id(cid, aid)
+    if not c:
+        raise _bad(404, "unknown connection", "unknown_connection")
+    if c.get("platform") not in ("meta", "instagram"):
+        raise _bad(400, "comment-to-DM flows run on Facebook Pages and Instagram accounts only", "dm_network")
+    return c
+
+
+def _dm_language(brand) -> str:
+    from ..publish import link_line as _ll
+
+    return _ll.language_of(brand)
+
+
+@router.get("/publish/dm-flows")
+def dm_flows_list(brand: str, _r=Depends(require_role("viewer")), user=Depends(current_user),
+                  aid=Depends(current_account_id)):
+    """The brand's comment-to-DM flows with their counts and status, and per Facebook or
+    Instagram connection what the granted permissions allow (``capabilities``: can_read,
+    can_reply, can_dm, missing, platform_ready, usable, reason)."""
+    from ..publish import comment_dm as _dm
+
+    _dm_brand(brand, aid, user)
+    caps = [_dm.capabilities(c) for c in _conn.for_brand(brand, aid) if c.get("platform") in ("meta", "instagram")]
+    return {"brand": brand, "flows": _dm.list_flows(aid, brand), "capabilities": caps,
+            "limits": _dm.LIMITS, "offers": list(_dm.OFFERS), "max_keywords": _dm.MAX_KEYWORDS,
+            "poll_minutes": _dm.POLL_INTERVAL_S // 60, "watch_days": _dm.WATCH_DAYS}
+
+
+@router.post("/publish/dm-flows/preview")
+def dm_flows_preview(body: DmFlowIn, _r=Depends(require_role("viewer")), user=Depends(current_user),
+                     aid=Depends(current_account_id)):
+    """Default copy for the settings in the brand's language, the checks on the
+    settings and copy as given, and which of ``samples`` the keywords would answer."""
+    from ..publish import comment_dm as _dm
+
+    b = _dm_brand(body.brand, aid, user)
+    c = _dm_connection(body.connection_id, aid)
+    lang = _dm_language(b)
+    flow = _dm.normalize(body.model_dump(exclude_none=True), c, lang)
+    base = {k: flow[k] for k in ("offer", "url", "code", "keywords", "link_mode")}
+    base["name"] = flow.get("offer_name") or ""
+    out = {"draft": _dm.draft(base, lang), "notes": _dm.check(flow), "flow": flow,
+           "capabilities": _dm.capabilities(c)}
+    if body.samples is not None:
+        out["matches"] = [{"text": s[:300], "keyword": _dm.matches(s, flow["keywords"])} for s in body.samples]
+    return out
+
+
+def _dm_save(body: DmFlowIn, aid: str, user, existing: Optional[dict] = None) -> dict:
+    from ..publish import comment_dm as _dm
+
+    b = _dm_brand(body.brand, aid, user)
+    c = _dm_connection(body.connection_id, aid)
+    given = body.model_dump(exclude_none=True)
+    merged = {**{k: existing.get(k) for k in _dm.FIELDS if existing and existing.get(k) is not None}, **given} if existing else given
+    flow = _dm.normalize(merged, c, _dm_language(b))
+    notes = _dm.check(flow)
+    errors = [n for n in notes if n.get("level") == "error"]
+    if errors:
+        raise _bad(422, "the flow has problems that must be fixed first", "dm_flow_invalid", notes=notes)
+    if flow.get("post_id"):
+        p = _sched.get_post(flow["post_id"], aid)
+        if not p or p.get("connection_id") != c.get("id"):
+            raise _bad(404, "unknown post for this account", "unknown_post")
+    rec = {**(existing or {}), **flow}
+    if existing and existing.get("status") in ("needs_permission", "needs_reconnect") and body.enabled:
+        rec["status"] = "active"
+    elif "enabled" in given:
+        rec["status"] = "active" if flow["enabled"] else "paused"
+    rec["updated_by"] = (user or {}).get("id") or (user or {}).get("email")
+    saved = _dm.save_flow(rec, aid)
+    return {"flow": _dm.public(saved), "notes": notes, "capabilities": _dm.capabilities(c)}
+
+
+@router.post("/publish/dm-flows")
+def dm_flows_create(body: DmFlowIn, _p=Depends(require_perm("campaigns.manage")), user=Depends(current_user),
+                    aid=Depends(current_account_id)):
+    """Create a flow. 422 ``dm_flow_invalid`` carries the notes to fix."""
+    return _dm_save(body, aid, user)
+
+
+@router.put("/publish/dm-flows/{fid}")
+def dm_flows_update(fid: str, body: DmFlowIn, _p=Depends(require_perm("campaigns.manage")),
+                    user=Depends(current_user), aid=Depends(current_account_id)):
+    from ..publish import comment_dm as _dm
+
+    cur = _dm.get_flow(fid, aid)
+    if not cur:
+        raise _bad(404, "unknown flow", "unknown_flow")
+    return _dm_save(body, aid, user, existing=cur)
+
+
+@router.delete("/publish/dm-flows/{fid}")
+def dm_flows_delete(fid: str, _p=Depends(require_perm("campaigns.manage")), aid=Depends(current_account_id)):
+    from ..publish import comment_dm as _dm
+
+    if not _dm.delete_flow(fid, aid):
+        raise _bad(404, "unknown flow", "unknown_flow")
+    return {"ok": True, "id": fid}
+
+
+@router.post("/publish/dm-flows/{fid}/run")
+def dm_flows_run(fid: str, _p=Depends(require_perm("campaigns.manage")), aid=Depends(current_account_id)):
+    """Check the flow now (the scheduler does it every few minutes on its own): reads the
+    new comments on the watched posts and answers the matching ones."""
+    from ..publish import comment_dm as _dm
+
+    cur = _dm.get_flow(fid, aid)
+    if not cur:
+        raise _bad(404, "unknown flow", "unknown_flow")
+    before = dict(cur.get("stats") or {})
+    out = _dm.run_flow(cur, aid, force=True)
+    st = out.get("stats") or {}
+    return {"flow": _dm.public(out),
+            "run": {k: int(st.get(k) or 0) - int(before.get(k) or 0) for k in ("comments", "matched", "replied", "messaged", "failed")}}
+
+
 @router.get("/publish/status")
 def publish_status(_r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     from .. import entitlements as _ent, media_urls
@@ -1464,6 +1761,12 @@ def publish_run_due(request: Request, _u=Depends(optional_user)):
         out["connections_checked"] = check_stale_connections()
     except Exception as e:
         _log.warning("connection health check failed: %s", type(e).__name__)
+    try:                    # comment-to-DM flows: new comments on watched posts
+        from ..publish import comment_dm as _dm
+
+        out["dm_flows"] = _dm.run_due(deadline=time.time() + 10.0)
+    except Exception as e:
+        _log.warning("comment-to-dm sweep failed: %s", type(e).__name__)
     try:                    # unconfirmed withdrawal statements whose link expired -> operator
         from .. import withdrawal
 

@@ -279,7 +279,28 @@ C = {
                  "when the platform's Meta app has been granted them, never required to publish): without it the post goes out and its result records first_comment.ok=false. "
                  "A post handed to Facebook's native scheduler gets no comment."),
                 ("The LINK POST (publish/link_card.py, format \"link\", Facebook only): one picture plus a link is published with POST /PAGE-ID/feed as a link page post, the picture as the card's picture with name (headline), description and a call_to_action button (type from the ad's label in EN/RO/EL/FR/DE or the objective: SIGN_UP, SHOP_NOW, SUBSCRIBE, DOWNLOAD, BOOK_TRAVEL, GET_QUOTE, WATCH_MORE, else LEARN_MORE); the caption carries no link line then. Facebook honours a custom picture/name/description only when the Page owns the link (domain verified for the Page's business in Business Manager); the connector reads GET /?id=LINK&fields=ownership_permissions, field can_customize_link_posts, before every link post (the pre-scrape the reference requires) and the plan (preview, cached an hour per Page and domain) returns link_card (domain, name, description, cta_type, verified, format). The plan always makes one picture plus a link a link post, with link_card.fallback 'photo' (a 'post' asked for) or 'card' (format 'link' asked for) and photo_caption (the photo post's caption with the link line); an unverified pre-check only adds the warning domain_unverified with Facebook's reason. The connector asks again at publish time (a 'no' makes it re-scrape the URL once, POST /?id=LINK&scrape=true, and ask again), ALWAYS sends the custom card first and lets Facebook decide: refused with fallback 'photo' it publishes POST /PAGE-ID/photos with photo_caption; refused with fallback 'card' it re-sends the link post without the custom fields (the card shows the site's own preview). A refused button is retried without it. The result's raw.link_card says what went out: format ('link' or 'post'), custom_picture, verified, button, reason, refused (Facebook's message) and note. Instagram has no link posts. GET /publish/connections/CID/link-ownership?brand=SLUG (owner; or link=URL) is the self-diagnosis: with the Page token it reads GET /me (the Page the token posts as), GET /PAGE-ID?fields=business, GET /BUSINESS-ID/owned_domains and the URL node's ownership_permissions (with one re-scrape on a no), and returns page, business, domains, owned, reason, errors, a diagnosis code (ok, unknown, page_mismatch, no_business, domain_not_in_business, page_not_connected, not_owned) and an English summary naming the missing step."),
-            ],
+            
+                ("ENGAGEMENT (score/scorecard.py, publish/insights.py, publish/comment_dm.py). GET "
+                 "/publish/scorecard?brand=SLUG reads, per usable destination and with the connection's own token, followers, "
+                 "posts of the last 28 days and interactions per post (Facebook Page: followers_count and the posts' "
+                 "reactions, comments and shares; Instagram: followers_count, like_count and comments_count; YouTube Data API "
+                 "statistics; LinkedIn networkSizes and organizationalEntityShareStatistics; Pinterest user_account analytics; "
+                 "Threads insights; X public_metrics), caches the reading an hour (refresh=true reads again) and grades each "
+                 "network against its published 2026 benchmark (engagement rate by followers, views or impressions; posts per "
+                 "week against the recommended range); the card weighs engagement 55, cadence 30, spread 15 and names the next "
+                 "lever. A network that cannot be read answers with reason permission, plan, no_insights, no_token or error "
+                 "and the missing permission; PUT /publish/scorecard/manual stores typed figures per brand and connection, "
+                 "merged under figures read from the network. Comment-to-DM flows (/publish/dm-flows, dm_flows collection; "
+                 "preview, /publish/dm-flows/ID/run, PUT, DELETE) watch the comments of posts published through AdPilot on a "
+                 "Facebook Page or Instagram account for up to five folded keywords, post one public reply (rotated) and one "
+                 "private reply per comment (POST /TARGET-ID/messages with recipient comment_id; a button template on "
+                 "Facebook, the link in the text on Instagram), polled by /publish/run-due every 15 minutes for 14 days per "
+                 "post, each comment answered once. Capabilities per connection come from the scopes recorded at connect time "
+                 "(pages_read_user_content, pages_manage_engagement, pages_messaging, instagram_manage_comments, "
+                 "instagram_manage_messages); a flow that meets a permission error pauses itself as needs_permission. The "
+                 "operator switch META_DM_SCOPES=1 adds the messaging scopes to the Facebook sign-in once Meta has granted "
+                 "them to the app."),
+],
             "gate_pending": "not approved yet",
             "gate_ok": "approved",
             "ai_yes": "yes",

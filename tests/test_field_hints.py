@@ -21,6 +21,7 @@ FORMS = {
     "45-planner.js": r"lbl\('([a-zA-Z0-9_.]+)'",
     "46-team.js": r"lbl\('([a-zA-Z0-9_.]+)'",
     "47-twin.js": r"lbl\('([a-zA-Z0-9_.]+)'",
+    "48-engage.js": r"lbl\('([a-zA-Z0-9_.]+)'",
     "40-intel.js": r"field\('([a-zA-Z0-9_.]+)'",
     "60-intelligence.js": r"fieldK\('([a-zA-Z0-9_.]+)'",
 }

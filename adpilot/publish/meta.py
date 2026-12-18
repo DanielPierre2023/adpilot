@@ -58,15 +58,41 @@ REQUIRED_SCOPES = PAGE_PUBLISH_SCOPES + IG_PUBLISH_SCOPES + ("business_managemen
 COMMENT_SCOPES = ("pages_manage_engagement", "instagram_manage_comments")
 
 
+# the comment-to-DM flows (publish/comment_dm.py): read the comments people leave on
+# a post (pages_read_user_content; Instagram's instagram_manage_comments covers reading
+# and replying) and answer each matching one privately (pages_messaging,
+# instagram_manage_messages). Same rule as the comment scopes: requested only once the
+# platform's Meta app holds them (META_DM_SCOPES=1).
+DM_SCOPES = ("pages_read_user_content", "pages_messaging", "instagram_manage_messages")
+
+
+def _flag(name: str) -> bool:
+    import os
+
+    return (os.environ.get(name) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def comment_scopes() -> tuple:
     """The comment permissions to put in the login request: only when the platform's
     Meta app has been granted them (META_COMMENT_SCOPES=1). Facebook's login dialog
     refuses the WHOLE sign-in with "Invalid Scopes" when an app asks for a permission
     it does not have, so they are never requested by default."""
-    import os
+    return COMMENT_SCOPES if _flag("META_COMMENT_SCOPES") else ()
 
-    on = (os.environ.get("META_COMMENT_SCOPES") or "").strip().lower() in ("1", "true", "yes", "on")
-    return COMMENT_SCOPES if on else ()
+
+def dm_scopes() -> tuple:
+    """The messaging permissions for comment-to-DM flows: only with META_DM_SCOPES=1
+    (they imply the comment scopes, which the flows need to reply in public)."""
+    return (COMMENT_SCOPES + DM_SCOPES) if _flag("META_DM_SCOPES") else ()
+
+
+def optional_scopes() -> tuple:
+    """Every optional permission the platform app may ask for, deduplicated, in order."""
+    out: list = []
+    for s in comment_scopes() + dm_scopes():
+        if s not in out:
+            out.append(s)
+    return tuple(out)
 SCHEDULE_MIN_S = 10 * 60
 SCHEDULE_MAX_S = 30 * 24 * 3600
 POLL_INTERVAL_S = 3.0
@@ -147,7 +173,7 @@ class MetaConnector(NetworkConnector):
         if not cfg.get("app_id"):
             raise ConnectorError("Meta App ID is not configured")
         q = {"client_id": cfg["app_id"], "redirect_uri": redirect_uri, "state": state,
-             "scope": ",".join(REQUIRED_SCOPES + comment_scopes()), "response_type": "code"}
+             "scope": ",".join(REQUIRED_SCOPES + optional_scopes()), "response_type": "code"}
         import os
 
         cfg_id = (os.environ.get("META_LOGIN_CONFIG_ID") or "").strip()

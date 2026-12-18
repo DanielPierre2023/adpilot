@@ -530,6 +530,47 @@ C = {
                  "purchased pack of 100 publishes carries over."),
             ],
         },
+        "engage": {
+            "title": "Engagement: the social media scorecard and comment-to-DM flows",
+            "intro": ("[[eg.nav]] has two tools for the accounts you connected. The [[eg.tab.score]] reads the followers, "
+                      "the posts of the last 28 days and the interactions per post of every connected account, with the "
+                      "permission the account already has, and grades them against each network's published 2026 "
+                      "benchmark. [[eg.tab.dm]] watches the comments on the posts you publish: a comment with your keyword "
+                      "gets a public reply and a private message with the link, the code or the booking page."),
+            "steps": [
+                ("Open [[eg.nav]], choose the brand and read the card: the grade (A to F), the score out of 100 and the "
+                 "three parts behind it. Engagement weighs 55, cadence 30 and spread 15; only what could be measured counts. "
+                 "The \"Next move\" box names the single change that adds the most points."),
+                ("Each account has its own card: followers and size tier, posts per week against the recommended range, "
+                 "the engagement rate against the network's average, strong and excellent marks, and the source line "
+                 "(read from the account or typed by hand). Press [[eg.sc.refresh]] to read the networks again; otherwise "
+                 "the figures are kept for an hour."),
+                ("Where a network cannot be read (a missing permission, a plan that returns no posts, or a network without "
+                 "account figures), the card says so and offers [[eg.sc.manual]]: type the followers, the posts of the last "
+                 "28 days, the average interactions per post and, for TikTok, Threads, LinkedIn and Pinterest, the average "
+                 "views or impressions. Figures read from the account always win over typed ones."),
+                ("Open [[eg.tab.dm]] and press [[eg.dm.new]]. Pick the Facebook Page or Instagram account, one published post "
+                 "or every post of the last two weeks, up to five keywords, what the person gets and its name, the link or the "
+                 "code. [[eg.dm.draft]] writes the public replies, the private message and the button in the brand's language; "
+                 "edit them freely. Paste a few real comments and press [[eg.dm.test.go]] to see which ones the keywords answer."),
+                ("Press [[eg.dm.save]]. Every 15 minutes the flow reads the new comments on the watched posts; a comment with a "
+                 "keyword (any case, accents ignored) gets the next public reply in turn and the private message, your own "
+                 "comments are skipped, and each comment is answered once. [[eg.dm.run]] checks right away; [[eg.dm.pause]] "
+                 "stops the flow without deleting it."),
+            ],
+            "notes": [
+                ("Flows need Meta's messaging permissions on the connection (reading comments, replying, and sending private "
+                 "replies). The account's line in [[eg.tab.dm]] says whether it is ready, needs a reconnect to grant them, or "
+                 "waits for the platform to receive them from Meta. A flow that hits a missing permission pauses itself and "
+                 "names the permission."),
+                ("Meta allows one private reply per comment, within seven days, only from the Page or account that owns the "
+                 "post. On Facebook the link opens from a button; Instagram private replies carry no buttons, so the link is "
+                 "added to the text and is tappable in the app. Multi-step conversations are not part of this."),
+                ("Benchmarks come from the published 2026 industry studies named on each card (Socialinsider, Rival IQ, "
+                 "Buffer, Hootsuite) and are refreshed with each release; they describe averages, not your audience's "
+                 "ceiling."),
+            ],
+        },
         "ads": {
             "title": "Paid ads on Meta",
             "intro": ("Paid campaigns can be launched on {paid_networks} today. Every campaign is created paused, "
