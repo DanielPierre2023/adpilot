@@ -24,6 +24,14 @@
       'pub.card.went.photo': 'Published as a photo post: Facebook refused your creative on the link card ({reason}). In Meta Business Manager verify the domain, press Connect assets on it and tick this Page, then publish again.', 'pub.card.went.nobtn': 'Facebook refused the button ({reason}).',
       'pub.card.how': 'How to verify the domain', 'pub.card.wide': 'The card shows the card-size version of your creative ({w}×{h}, 1.91:1), laid out for Facebook’s card: headline, button and logo stay in the picture, nothing is cut.', 'pub.card.crop': 'This picture is {w}×{h}; Facebook shows a link card picture at 1.91:1 (1200×628) and cuts the rest. Creatives generated in the studio get a card-size version on their own; for an uploaded picture use a 1200×628 version or publish it as a photo post.', 'pub.btn.LEARN_MORE': 'Learn more', 'pub.btn.SIGN_UP': 'Sign up', 'pub.btn.SHOP_NOW': 'Shop now', 'pub.btn.SUBSCRIBE': 'Subscribe', 'pub.btn.DOWNLOAD': 'Download', 'pub.btn.BOOK_TRAVEL': 'Book now', 'pub.btn.GET_QUOTE': 'Get quote', 'pub.btn.WATCH_MORE': 'Watch more',
       'pub.when': 'When', 'pub.now': 'Post now', 'pub.schedule': 'Schedule', 'pub.timezone': 'Time zone',
+      'pub.best': 'Best time', 'pub.bestOpenNow': 'the window is open now',
+      'pub.bestNote': '{net}: {days}, {from}–{to} on the audience’s clock ({tz}). Next window: {next}.',
+      'pub.bestNone': '{net}: no study covers it; the general posting window applies ({from}–{to}).',
+      'pub.bestWhy': 'From a 2026 engagement study of about a million posts. Your own results come first: once an account has four weeks of data, post when it shows the most engagement.',
+      'pub.count.fold': 'the feed shows {fold} characters before “… more”, so the hook goes first', 'pub.count.x': 'as X counts (links 23, emoji 2)',
+      'pub.count.tags': '# {n} / {best} recommended',
+      'pub.tagsMany.instagram': 'Instagram limits a post or Reel to {best} hashtags since December 2025 ({n} here): the extra ones may be dropped.',
+      'pub.tagsMany.x': 'X posts do best with {best} hashtags at most ({n} here).',
       'pub.allVariants': 'Publish all variants', 'pub.allVariantsNote': 'Each variant goes out with its own caption and image.',
       'pub.check': 'Check', 'pub.preview': 'Preview', 'pub.firstComment': 'First comment', 'pub.sending': 'Publishing…',
       'pub.pickDest': 'Choose at least one destination', 'pub.pickTime': 'Pick a date and time',
@@ -102,6 +110,14 @@
       'pub.card.went.photo': 'Publicată ca postare foto: Facebook a refuzat creația ta pe cardul de link ({reason}). În Meta Business Manager verifică domeniul, apasă Conectează activele pe el și bifează această pagină, apoi publică din nou.', 'pub.card.went.nobtn': 'Facebook a refuzat butonul ({reason}).',
       'pub.card.how': 'Cum verifici domeniul', 'pub.card.wide': 'Cardul arată versiunea la dimensiunea cardului a creației tale ({w}×{h}, 1.91:1), aranjată pentru cardul Facebook: titlul, butonul și logoul rămân în imagine, nimic nu e tăiat.', 'pub.card.crop': 'Această imagine are {w}×{h}; Facebook arată imaginea cardului de link la 1.91:1 (1200×628) și taie restul. Creațiile generate în studio primesc singure o versiune la dimensiunea cardului; pentru o imagine încărcată folosește o versiune 1200×628 sau public-o ca postare foto.', 'pub.btn.LEARN_MORE': 'Află mai multe', 'pub.btn.SIGN_UP': 'Înscrie-te', 'pub.btn.SHOP_NOW': 'Cumpără acum', 'pub.btn.SUBSCRIBE': 'Abonează-te', 'pub.btn.DOWNLOAD': 'Descarcă', 'pub.btn.BOOK_TRAVEL': 'Rezervă', 'pub.btn.GET_QUOTE': 'Cere ofertă', 'pub.btn.WATCH_MORE': 'Vezi mai mult',
       'pub.when': 'Când', 'pub.now': 'Publică acum', 'pub.schedule': 'Programează', 'pub.timezone': 'Fus orar',
+      'pub.best': 'Cel mai bun moment', 'pub.bestOpenNow': 'fereastra e deschisă acum',
+      'pub.bestNote': '{net}: {days}, {from}–{to} pe ceasul publicului ({tz}). Următoarea fereastră: {next}.',
+      'pub.bestNone': '{net}: niciun studiu nu o acoperă; se aplică fereastra generală de postare ({from}–{to}).',
+      'pub.bestWhy': 'Dintr-un studiu de engagement din 2026 pe aproape un milion de postări. Rezultatele tale contează mai mult: după patru săptămâni de date ale contului, postează când acesta arată cel mai mult engagement.',
+      'pub.count.fold': 'feedul arată {fold} caractere înainte de „… mai mult”, așa că hookul vine primul', 'pub.count.x': 'cum numără X (linkuri 23, emoji 2)',
+      'pub.count.tags': '# {n} / {best} recomandate',
+      'pub.tagsMany.instagram': 'Instagram limitează o postare sau un Reel la {best} hashtaguri din decembrie 2025 ({n} aici): cele în plus pot fi eliminate.',
+      'pub.tagsMany.x': 'Postările pe X merg cel mai bine cu cel mult {best} hashtaguri ({n} aici).',
       'pub.allVariants': 'Publică toate variantele', 'pub.allVariantsNote': 'Fiecare variantă pleacă cu textul și imaginea ei.',
       'pub.check': 'Verifică', 'pub.preview': 'Previzualizare', 'pub.firstComment': 'Primul comentariu', 'pub.sending': 'Se publică…',
       'pub.pickDest': 'Alege cel puțin o destinație', 'pub.pickTime': 'Alege data și ora',
@@ -180,6 +196,14 @@
       'pub.card.went.photo': 'Δημοσιεύτηκε ως ανάρτηση φωτογραφίας: το Facebook απέρριψε το δημιουργικό σας στην κάρτα συνδέσμου ({reason}). Στο Meta Business Manager επαληθεύστε τον τομέα, πατήστε Σύνδεση στοιχείων σε αυτόν και τσεκάρετε αυτή τη σελίδα, και δημοσιεύστε ξανά.', 'pub.card.went.nobtn': 'Το Facebook απέρριψε το κουμπί ({reason}).',
       'pub.card.how': 'Πώς επαληθεύετε τον ιστότοπο', 'pub.card.wide': 'Η κάρτα δείχνει την έκδοση του δημιουργικού σας στο μέγεθος της κάρτας ({w}×{h}, 1.91:1), στημένη για την κάρτα του Facebook: τίτλος, κουμπί και λογότυπο μένουν μέσα στην εικόνα, τίποτα δεν κόβεται.', 'pub.card.crop': 'Αυτή η εικόνα είναι {w}×{h}· το Facebook δείχνει την εικόνα της κάρτας συνδέσμου σε 1.91:1 (1200×628) και κόβει το υπόλοιπο. Τα δημιουργικά που παράγονται στο στούντιο αποκτούν μόνα τους μια έκδοση στο μέγεθος της κάρτας· για μια εικόνα που ανεβάσατε, χρησιμοποιήστε μια έκδοση 1200×628 ή δημοσιεύστε την ως ανάρτηση φωτογραφίας.', 'pub.btn.LEARN_MORE': 'Μάθετε περισσότερα', 'pub.btn.SIGN_UP': 'Εγγραφείτε', 'pub.btn.SHOP_NOW': 'Αγοράστε τώρα', 'pub.btn.SUBSCRIBE': 'Γίνετε συνδρομητής', 'pub.btn.DOWNLOAD': 'Λήψη', 'pub.btn.BOOK_TRAVEL': 'Κράτηση', 'pub.btn.GET_QUOTE': 'Ζητήστε προσφορά', 'pub.btn.WATCH_MORE': 'Δείτε περισσότερα',
       'pub.when': 'Πότε', 'pub.now': 'Δημοσίευση τώρα', 'pub.schedule': 'Προγραμματισμός', 'pub.timezone': 'Ζώνη ώρας',
+      'pub.best': 'Καλύτερη ώρα', 'pub.bestOpenNow': 'το παράθυρο είναι ανοιχτό τώρα',
+      'pub.bestNote': '{net}: {days}, {from}–{to} στην ώρα του κοινού ({tz}). Επόμενο παράθυρο: {next}.',
+      'pub.bestNone': '{net}: καμία μελέτη δεν το καλύπτει· ισχύει το γενικό παράθυρο δημοσίευσης ({from}–{to}).',
+      'pub.bestWhy': 'Από μελέτη αλληλεπίδρασης του 2026 σε περίπου ένα εκατομμύριο αναρτήσεις. Τα δικά σας αποτελέσματα προηγούνται: μόλις ένας λογαριασμός έχει τέσσερις εβδομάδες δεδομένων, δημοσιεύστε όταν δείχνει τη μεγαλύτερη αλληλεπίδραση.',
+      'pub.count.fold': 'η ροή δείχνει {fold} χαρακτήρες πριν το «… περισσότερα», άρα το άγκιστρο μπαίνει πρώτο', 'pub.count.x': 'όπως μετρά το X (σύνδεσμοι 23, emoji 2)',
+      'pub.count.tags': '# {n} / {best} προτεινόμενα',
+      'pub.tagsMany.instagram': 'Το Instagram περιορίζει μια ανάρτηση ή ένα Reel σε {best} hashtags από τον Δεκέμβριο του 2025 ({n} εδώ): τα επιπλέον μπορεί να αφαιρεθούν.',
+      'pub.tagsMany.x': 'Οι αναρτήσεις στο X αποδίδουν καλύτερα με το πολύ {best} hashtags ({n} εδώ).',
       'pub.allVariants': 'Δημοσίευση όλων των παραλλαγών', 'pub.allVariantsNote': 'Κάθε παραλλαγή φεύγει με το δικό της κείμενο και εικόνα.',
       'pub.check': 'Έλεγχος', 'pub.preview': 'Προεπισκόπηση', 'pub.firstComment': 'Πρώτο σχόλιο', 'pub.sending': 'Δημοσίευση…',
       'pub.pickDest': 'Επιλέξτε τουλάχιστον έναν προορισμό', 'pub.pickTime': 'Επιλέξτε ημερομηνία και ώρα',
@@ -258,6 +282,14 @@
       'pub.card.went.photo': 'Publié en publication photo : Facebook a refusé votre création sur la carte de lien ({reason}). Dans Meta Business Manager, vérifiez le domaine, appuyez sur Connecter les ressources et cochez cette Page, puis publiez à nouveau.', 'pub.card.went.nobtn': 'Facebook a refusé le bouton ({reason}).',
       'pub.card.how': 'Comment vérifier le domaine', 'pub.card.wide': 'La carte montre la version au format carte de votre création ({w}×{h}, 1.91:1), mise en page pour la carte Facebook : le titre, le bouton et le logo restent dans l’image, rien n’est coupé.', 'pub.card.crop': 'Cette image fait {w}×{h} ; Facebook affiche l’image d’une carte de lien en 1.91:1 (1200×628) et coupe le reste. Les créations générées dans le studio reçoivent d’elles-mêmes une version au format carte ; pour une image importée, utilisez une version 1200×628 ou publiez-la en publication photo.', 'pub.btn.LEARN_MORE': 'En savoir plus', 'pub.btn.SIGN_UP': 'S’inscrire', 'pub.btn.SHOP_NOW': 'Acheter', 'pub.btn.SUBSCRIBE': 'S’abonner', 'pub.btn.DOWNLOAD': 'Télécharger', 'pub.btn.BOOK_TRAVEL': 'Réserver', 'pub.btn.GET_QUOTE': 'Demander un devis', 'pub.btn.WATCH_MORE': 'Voir plus',
       'pub.when': 'Quand', 'pub.now': 'Publier maintenant', 'pub.schedule': 'Programmer', 'pub.timezone': 'Fuseau horaire',
+      'pub.best': 'Meilleur moment', 'pub.bestOpenNow': 'la fenêtre est ouverte maintenant',
+      'pub.bestNote': '{net} : {days}, {from}–{to} à l’heure de l’audience ({tz}). Prochaine fenêtre : {next}.',
+      'pub.bestNone': '{net} : aucune étude ne le couvre ; la fenêtre de publication générale s’applique ({from}–{to}).',
+      'pub.bestWhy': 'D’après une étude d’engagement 2026 portant sur près d’un million de publications. Vos propres résultats priment : dès qu’un compte a quatre semaines de données, publiez quand il montre le plus d’engagement.',
+      'pub.count.fold': 'le fil affiche {fold} caractères avant « … plus », l’accroche vient donc en premier', 'pub.count.x': 'tel que X compte (liens 23, emoji 2)',
+      'pub.count.tags': '# {n} / {best} recommandés',
+      'pub.tagsMany.instagram': 'Instagram limite une publication ou un Reel à {best} hashtags depuis décembre 2025 ({n} ici) : les hashtags en trop peuvent être supprimés.',
+      'pub.tagsMany.x': 'Les publications X fonctionnent mieux avec {best} hashtags au plus ({n} ici).',
       'pub.allVariants': 'Publier toutes les variantes', 'pub.allVariantsNote': 'Chaque variante part avec son propre texte et son image.',
       'pub.check': 'Vérifier', 'pub.preview': 'Aperçu', 'pub.firstComment': 'Premier commentaire', 'pub.sending': 'Publication…',
       'pub.pickDest': 'Choisissez au moins une destination', 'pub.pickTime': 'Choisissez une date et une heure',
@@ -336,6 +368,14 @@
       'pub.card.went.photo': 'Als Fotobeitrag veröffentlicht: Facebook hat Ihr Motiv auf der Link-Karte abgelehnt ({reason}). Verifizieren Sie im Meta Business Manager die Domain, drücken Sie dort auf Assets verbinden und haken Sie diese Seite an, dann erneut veröffentlichen.', 'pub.card.went.nobtn': 'Facebook hat den Button abgelehnt ({reason}).',
       'pub.card.how': 'So verifizieren Sie die Domain', 'pub.card.wide': 'Die Karte zeigt die Kartenversion Ihres Motivs ({w}×{h}, 1.91:1), gesetzt für die Facebook-Karte: Überschrift, Button und Logo bleiben im Bild, nichts wird abgeschnitten.', 'pub.card.crop': 'Dieses Bild hat {w}×{h}; Facebook zeigt das Bild einer Link-Karte in 1.91:1 (1200×628) und schneidet den Rest ab. Im Studio erzeugte Motive erhalten von selbst eine Kartenversion; für ein hochgeladenes Bild verwenden Sie eine Version mit 1200×628 oder veröffentlichen es als Fotobeitrag.', 'pub.btn.LEARN_MORE': 'Mehr erfahren', 'pub.btn.SIGN_UP': 'Registrieren', 'pub.btn.SHOP_NOW': 'Jetzt kaufen', 'pub.btn.SUBSCRIBE': 'Abonnieren', 'pub.btn.DOWNLOAD': 'Herunterladen', 'pub.btn.BOOK_TRAVEL': 'Jetzt buchen', 'pub.btn.GET_QUOTE': 'Angebot anfordern', 'pub.btn.WATCH_MORE': 'Mehr ansehen',
       'pub.when': 'Wann', 'pub.now': 'Jetzt posten', 'pub.schedule': 'Planen', 'pub.timezone': 'Zeitzone',
+      'pub.best': 'Beste Zeit', 'pub.bestOpenNow': 'das Fenster ist jetzt offen',
+      'pub.bestNote': '{net}: {days}, {from}–{to} nach der Uhr des Publikums ({tz}). Nächstes Fenster: {next}.',
+      'pub.bestNone': '{net}: keine Studie deckt es ab; es gilt das allgemeine Veröffentlichungsfenster ({from}–{to}).',
+      'pub.bestWhy': 'Aus einer Engagement-Studie von 2026 über rund eine Million Beiträge. Ihre eigenen Ergebnisse gehen vor: Sobald ein Konto vier Wochen Daten hat, veröffentlichen Sie dann, wenn es das meiste Engagement zeigt.',
+      'pub.count.fold': 'der Feed zeigt {fold} Zeichen vor „… mehr“, der Aufhänger kommt also zuerst', 'pub.count.x': 'wie X zählt (Links 23, Emoji 2)',
+      'pub.count.tags': '# {n} / {best} empfohlen',
+      'pub.tagsMany.instagram': 'Instagram begrenzt einen Beitrag oder ein Reel seit Dezember 2025 auf {best} Hashtags ({n} hier): die übrigen können entfallen.',
+      'pub.tagsMany.x': 'Beiträge auf X funktionieren am besten mit höchstens {best} Hashtags ({n} hier).',
       'pub.allVariants': 'Alle Varianten veröffentlichen', 'pub.allVariantsNote': 'Jede Variante geht mit ihrem eigenen Text und Bild raus.',
       'pub.check': 'Prüfen', 'pub.preview': 'Vorschau', 'pub.firstComment': 'Erster Kommentar', 'pub.sending': 'Wird veröffentlicht…',
       'pub.pickDest': 'Wählen Sie mindestens ein Ziel', 'pub.pickTime': 'Wählen Sie Datum und Uhrzeit',
@@ -489,6 +529,35 @@
       concept_id: cid };
   }
   function countHashtags(s) { return (String(s || '').match(/(^|\s)#[^\s#]+/g) || []).length; }
+  // The weighted length X charges: every link 23 (t.co), every emoji sequence 2, code
+  // points outside the Latin/Greek/Cyrillic/Hebrew/Arabic ranges 2, the rest 1
+  // (publish/specs.py x_length does the same on the server).
+  var X_URL = /https?:\/\/[^\s<>"]+|(?<![\w@.\/])(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|ai|app|dev|me|ly|gg|tv|uk|de|fr|es|it|nl|ro|gr|ca|au|us|info|biz|xyz|shop|blog|news|link|top)\b(?:\/[^\s<>"]*)?/gi;
+  var X_EMOJI = /(?:\p{Regional_Indicator}{2})|(?:[#*0-9]\uFE0F?\u20E3)|(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*)/gu;
+  function xLength(text) {
+    var total = 0;
+    var plain = String(text || '').normalize('NFC').replace(X_URL, function () { total += 23; return '\u0000'; });
+    var rest = plain.replace(X_EMOJI, function () { total += 2; return ''; });
+    Array.from(rest).forEach(function (ch) {
+      var cp = ch.codePointAt(0);
+      if (cp === 0) return;
+      total += (cp <= 0x10ff || (cp >= 0x2000 && cp <= 0x200d) || (cp >= 0x2010 && cp <= 0x201f) || (cp >= 0x2032 && cp <= 0x2037)) ? 1 : 2;
+    });
+    return total;
+  }
+  // what the network counts for a caption: X's weighted length, code points elsewhere
+  function captionLength(text, sp) { return sp && sp.weighted ? xLength(text) : Array.from(String(text || '')).length; }
+  // "Tue–Thu" / "Mon, Wed" from weekday indexes (Mon = 0), in the UI language
+  function dayNames(days, loc) {
+    var names = (days || []).map(function (d) {
+      try { return new Date(Date.UTC(2024, 0, 1 + d)).toLocaleDateString(loc, { weekday: 'short', timeZone: 'UTC' }); } catch (_) { return String(d); }
+    });
+    if (!names.length) return '';
+    if (names.length >= 7) return names[0] + '–' + names[6];
+    var run = days.every(function (d, i) { return i === 0 || d === days[i - 1] + 1; });
+    return run && names.length > 2 ? names[0] + '–' + names[names.length - 1] : names.join(', ');
+  }
+  function hh(n) { return (n < 10 ? '0' : '') + n + ':00'; }
   function randKey() {
     var a = new Uint8Array(8);
     if (W.crypto && W.crypto.getRandomValues) W.crypto.getRandomValues(a);
@@ -508,7 +577,8 @@
   }
 
   var util = { zonedToUtc: zonedToUtc, utcToZoned: utcToZoned, mediaPath: mediaPath,
-    fromVariant: fromVariant, countHashtags: countHashtags, netInfo: netInfo, keys: function () { return L; } };
+    fromVariant: fromVariant, countHashtags: countHashtags, xLength: xLength, dayNames: dayNames, netInfo: netInfo,
+    keys: function () { return L; } };
 
   if (typeof document === 'undefined' || !document.createElement) {
     W.AdPilotPublish = Object.freeze({ util: util });
@@ -576,6 +646,8 @@
     '.appub-ta{width:100%;min-height:96px;border:1px solid var(--field-b);border-radius:12px;padding:9px 11px;font:inherit;font-size:13.5px;resize:vertical;background-color:var(--field);color:var(--ink)}' +
     '.appub-count{font-family:var(--fm);font-size:10.5px;color:var(--muted);text-align:right;margin-top:3px}' +
     '.appub-count.bad{color:var(--bad)}' +
+    '.appub-count.warn{color:var(--clay)}' +
+    '.appub-best{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:8px}.appub-best div+div{margin-top:4px}.appub-best .why{font-size:11.5px;opacity:.85}' +
     '.appub-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
     '.appub-row select,.appub-row input[type=datetime-local]{border:1px solid var(--field-b);border-radius:12px;padding:8px 10px;font:inherit;font-size:13.5px;background-color:var(--field);color:var(--ink);max-width:100%;min-height:40px}' +
     '.appub-row select{padding-right:30px}' +
@@ -740,7 +812,8 @@
     var ui = overlay();
     var key = randKey();
     var st = { dests: [], picked: {}, captions: {}, edited: {}, fmt: 'post', mode: 'now', headline: ctx.headline || '', description: ctx.description || '',
-      tz: localTz(), local: '', all: !!(ctx.all && ctx.variants && ctx.variants.length > 1), specs: {}, plan: null, busy: false };
+      tz: localTz(), local: '', all: !!(ctx.all && ctx.variants && ctx.variants.length > 1), specs: {}, plan: null, busy: false,
+      best: false, bestInfo: null };
     var closeBtn = h('button', { cls: 'btn ghost sm', type: 'button', text: t('pub.close'), onclick: ui.close });
     ui.sheet.appendChild(h('div', { cls: 'appub-head' }, [h('h2', { text: t('pub.publish') + ' · ' + (brand.name || brand.slug) }), closeBtn]));
     var left = h('div'), right = h('div');
@@ -775,6 +848,42 @@
         idempotency_key: key + (i == null ? '' : '-' + i) };
     }
 
+    // one line per picked destination: its window, in the UI language, and the next opening
+    function bestNotes() {
+      var info = st.bestInfo || {}, tz = info.timezone || st.tz, loc = locale();
+      var box = h('div', { cls: 'appub-best' });
+      st.dests.forEach(function (d) {
+        if (!st.picked[d.id]) return;
+        var e = (info.destinations || []).filter(function (x) { return x.connection_id === d.id; })[0];
+        if (!e) return;
+        var net = e.network_label || d.network_label || d.platform;
+        if (e.window) {
+          var next = e.open ? t('pub.bestOpenNow') : '';
+          if (!next) { try { next = new Date(e.next).toLocaleString(loc, { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: tz }); } catch (_) { next = e.next || ''; } }
+          box.appendChild(h('div', { text: t('pub.bestNote').replace('{net}', net).replace('{days}', dayNames(e.window.days, loc))
+            .replace('{from}', hh(e.window.from)).replace('{to}', hh(e.window.to)).replace('{tz}', tz).replace('{next}', next) }));
+        } else {
+          var g = info.general || { from: 9, to: 21 };
+          box.appendChild(h('div', { text: t('pub.bestNone').replace('{net}', net).replace('{from}', hh(g.from)).replace('{to}', hh(g.to)) }));
+        }
+      });
+      box.appendChild(h('div', { cls: 'why', text: t('pub.bestWhy') }));
+      return box;
+    }
+    // "Best time": the earliest best slot among the picked destinations, in the brand's zone
+    function pickBest() {
+      var picked = Object.keys(st.picked).filter(function (k) { return st.picked[k]; });
+      return api('/publish/best-times?brand=' + encodeURIComponent(brand.slug) + '&timezone=' + encodeURIComponent(st.tz), { quiet: true }).then(function (r) {
+        st.bestInfo = r || null;
+        var rows = ((r && r.destinations) || []).filter(function (e) { return !picked.length || picked.indexOf(e.connection_id) >= 0; });
+        var slots = rows.map(function (e) { return Date.parse(e.slot); }).filter(function (x) { return !isNaN(x); }).sort(function (a, b) { return a - b; });
+        if (r && r.timezone) st.tz = r.timezone;
+        st.mode = 'schedule'; st.best = true;
+        st.local = utcToZoned(slots.length ? slots[0] : Math.ceil((Date.now() + 3600e3) / 900e3) * 900e3, st.tz);
+        renderLeft(); syncGo(); schedulePreview();
+        return r;
+      }, function (e) { AP.toast(e && e.message ? e : t('pub.failed'), true); return null; });
+    }
     function renderLeft() {
       clear(left);
       left.appendChild(h('div', { cls: 'appub-k', text: t('pub.destinations') }));
@@ -805,11 +914,18 @@
         ta.value = captionFor(n);
         var cnt = h('div', { cls: 'appub-count' });
         function upd() {
-          var len = Array.from(ta.value).length, max = sp.caption_max || 0;
-          var parts = [len + (max ? ' / ' + max : '')];
-          if (sp.hashtags_max) parts.push('# ' + countHashtags(ta.value) + ' / ' + sp.hashtags_max);
+          // what the network counts, the hashtags against the recommended (and hard) count, and the fold
+          var len = captionLength(ta.value, sp), max = sp.caption_max || 0, tags = countHashtags(ta.value);
+          var parts = [len + (max ? ' / ' + max : '') + (sp.weighted ? ' ' + t('pub.count.x') : '')];
+          var warn = false;
+          if (sp.hashtags_best) {
+            parts.push(t('pub.count.tags').replace('{n}', String(tags)).replace('{best}', String(sp.hashtags_best)));
+            if (tags > sp.hashtags_best) warn = true;
+          } else if (sp.hashtags_max) parts.push('# ' + tags + ' / ' + sp.hashtags_max);
+          if (sp.fold && len > sp.fold) { parts.push(t('pub.count.fold').replace('{fold}', String(sp.fold))); warn = true; }
           cnt.textContent = parts.join('  ·  ');
-          cnt.className = 'appub-count' + ((max && len > max) || (sp.hashtags_max && countHashtags(ta.value) > sp.hashtags_max) ? ' bad' : '');
+          var bad = (max && len > max) || (sp.hashtags_max && tags > sp.hashtags_max);
+          cnt.className = 'appub-count' + (bad ? ' bad' : warn ? ' warn' : '');
         }
         ta.addEventListener('input', function () { st.captions[n] = ta.value; st.edited[n] = true; upd(); renderRight(); schedulePreview(); });
         ta.disabled = st.all;
@@ -843,24 +959,28 @@
       // when
       left.appendChild(h('div', { cls: 'appub-k', text: t('pub.when') }));
       var bNow = h('button', { type: 'button', cls: st.mode === 'now' ? 'on' : '', text: t('pub.now') });
-      var bSch = h('button', { type: 'button', cls: st.mode === 'schedule' ? 'on' : '', text: t('pub.schedule') });
-      bNow.addEventListener('click', function () { st.mode = 'now'; renderLeft(); syncGo(); schedulePreview(); });
+      var bSch = h('button', { type: 'button', cls: st.mode === 'schedule' && !st.best ? 'on' : '', text: t('pub.schedule') });
+      // the network's best engagement window on the audience's clock (GET /publish/best-times)
+      var bBest = h('button', { type: 'button', cls: st.mode === 'schedule' && st.best ? 'on' : '', text: t('pub.best'), 'data-act': 'best' });
+      bNow.addEventListener('click', function () { st.mode = 'now'; st.best = false; renderLeft(); syncGo(); schedulePreview(); });
       bSch.addEventListener('click', function () {
-        st.mode = 'schedule';
+        st.mode = 'schedule'; st.best = false;
         if (!st.local) st.local = utcToZoned(Math.ceil((Date.now() + 3600e3) / 900e3) * 900e3, st.tz);
         renderLeft(); syncGo(); schedulePreview();
       });
-      left.appendChild(h('div', { cls: 'appub-row' }, [h('div', { cls: 'appub-seg' }, [bNow, bSch])]));
+      bBest.addEventListener('click', function () { pickBest(); });
+      left.appendChild(h('div', { cls: 'appub-row' }, [h('div', { cls: 'appub-seg' }, [bNow, bSch, bBest])]));
       if (st.mode === 'schedule') {
         var dt = h('input', { type: 'datetime-local', step: '60' });
         dt.value = st.local;
-        dt.addEventListener('change', function () { st.local = dt.value; schedulePreview(); });
+        dt.addEventListener('change', function () { st.local = dt.value; st.best = false; renderLeft(); schedulePreview(); });
         var tzs = h('select', { 'aria-label': t('pub.timezone') });
         var list = timezones();
         if (list.indexOf(st.tz) < 0) list = [st.tz].concat(list);
         list.forEach(function (z) { var o = h('option', { value: z, text: z }); if (z === st.tz) o.selected = true; tzs.appendChild(o); });
-        tzs.addEventListener('change', function () { st.tz = tzs.value; schedulePreview(); });
+        tzs.addEventListener('change', function () { st.tz = tzs.value; st.best = false; st.bestInfo = null; renderLeft(); schedulePreview(); });
         left.appendChild(h('div', { cls: 'appub-row', style: 'margin-top:8px' }, [dt, tzs]));
+        if (st.bestInfo) left.appendChild(bestNotes());
       }
       if (ctx.variants && ctx.variants.length > 1) {
         var all = h('input', { type: 'checkbox' });
@@ -933,7 +1053,8 @@
         if (!st.picked[d.id]) return;
         var cap = plannedCaption(d.id) || captionFor(d.platform);
         var pl = planFor(d.id), fmt = (pl && pl.format) || st.fmt;
-        var limit = d.platform === 'instagram' ? 125 : 480;
+        var spd = st.specs[d.platform] || {};
+        var limit = spd.fold || (d.platform === 'instagram' ? 125 : 480);   // where the feed hides the rest behind “more”
         var chars = Array.from(cap);
         var cp = h('div', { cls: 'cp' }, [chars.slice(0, limit).join('')]);
         if (chars.length > limit) cp.appendChild(h('span', { cls: 'more', text: '… ' }));
@@ -949,7 +1070,13 @@
         var fc = plannedComment(d.id);
         var fcEl = fc ? h('div', { cls: 'fc' }, [h('span', { cls: 'k', text: t('pub.firstComment') }), h('span', { text: fc })]) : null;
         var iss = h('div', { cls: 'appub-iss' });
-        issuesFor(d.id).forEach(function (i) { iss.appendChild(h('div', { cls: i.level, text: i.message })); });
+        issuesFor(d.id).forEach(function (i) {
+          var msg = i.message;
+          if (i.code === 'hashtags_many' && spd.hashtags_best && AP.t && AP.t('pub.tagsMany.' + d.platform) !== 'pub.tagsMany.' + d.platform) {
+            msg = t('pub.tagsMany.' + d.platform).replace('{best}', String(spd.hashtags_best)).replace('{n}', String(countHashtags(cap)));
+          }
+          iss.appendChild(h('div', { cls: i.level, text: msg }));
+        });
         var name = d.platform === 'instagram' ? (d.username || d.name) : (d.name || d.target);
         var parts = fmt === 'story' ? [md] : (d.platform === 'instagram' ? [md, cp] : [cp, md]);
         right.appendChild(h('div', { cls: 'appub-pv' }, [h('div', { cls: 'ph' }, [h('span', { cls: 'av' }),

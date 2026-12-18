@@ -471,10 +471,19 @@ C = {
                 "Press [[card.publish]] on an ad, or [[res.publishMore]] above the results.",
                 ("[[pub.destinations]]: tick the connected accounts. An account that needs reconnecting or "
                  "partner approval shows the reason instead of a tick box."),
-                ("Adjust the [[pub.caption]] per network (length and hashtags are checked) and pick the "
+                ("Adjust the [[pub.caption]] per network. The counter under it checks the length the way the network counts it "
+                 "(X charges a link 23 characters and an emoji 2), the hashtags against the recommended count (Instagram allows "
+                 "five per post or Reel since December 2025; the extra ones may be dropped) and says when the caption runs past the "
+                 "point where the feed hides the rest behind “… more” (Instagram 125, TikTok 100, LinkedIn 210, Facebook 477 "
+                 "characters), so the hook goes first; the preview on the right shows the cut. Then pick the "
                  "[[pub.format]]: [[pub.fmt.post]], [[pub.fmt.carousel]], [[pub.fmt.reel]] or "
                  "[[pub.fmt.story]], as the network allows. [[pub.fmt.link]] (Facebook, one picture) is the unit an agency publishes: the picture with the link card under it (your domain, [[pub.headline]], [[pub.description]]) and a button that follows the ad's call to action; it is chosen on its own as soon as the domain is verified."),
-                ("Choose [[pub.now]] or [[pub.schedule]] with a date, time and [[pub.timezone]]. "
+                ("Choose [[pub.now]], [[pub.schedule]] with a date, time and [[pub.timezone]], or [[pub.best]]: it puts the first slot "
+                 "inside the network's best engagement window on the audience's clock (Tuesday to Thursday 9–11 for Facebook Pages, "
+                 "11–18 for Instagram, 9–11 for LinkedIn, 16–20 for TikTok, Wednesday and Thursday 15–18 for YouTube, evenings for "
+                 "Pinterest) and lists each destination's window and next opening under the time. The windows come from a 2026 "
+                 "engagement study of about a million posts and are a starting point: once an account has four weeks of its own "
+                 "data, post when it shows the most engagement. "
                  "[[pub.allVariants]] sends every variant of the set."),
                 ("[[pub.check]] shows a preview per network, problems with the media and the planned times. "
                  "Then press [[pub.publish]]."),

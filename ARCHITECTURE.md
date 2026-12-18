@@ -531,6 +531,27 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   never saves the request's zone as the brand's. Destinations are staggered by 15 minutes so a batch does not land
   on every network in the same minute. Outside the window a post moves to the next
   window opening (DST-safe: times are computed in local wall-clock time).
+- Best posting windows (`publish/best_times.py`, taken over from the Northpost free
+  tools): per network, the weekdays and local hours a 2026 engagement study found
+  strongest (Facebook Pages Tue–Thu 9–11, Instagram Tue–Thu 11–18, LinkedIn Tue–Thu
+  9–11, TikTok Tue–Thu 16–20, YouTube Wed–Thu 15–18, X Tue–Wed 9–15, Pinterest and
+  Snapchat evenings, Threads as Instagram, Reddit weekday mornings), on the audience's
+  clock. `GET /publish/best-times?brand=&timezone=` returns, per usable destination,
+  the window, its next opening and the first slot inside it; the sheet's **Best time**
+  button uses the earliest slot among the picked destinations and lists each
+  destination's window under the time. `POST /publish/all` with `timing: "best"`
+  spaces the batch inside those windows (`slots.plan(..., windows=...)`; a destination
+  without a study window keeps the general one). The figures are priors: an account's
+  own four weeks of data override them (the same rule as `campaign_os/benchmarks.py`).
+- Caption fit (`publish/specs.py`): `fold` is where the feed hides the rest behind
+  "more" (Instagram 125, TikTok 100, LinkedIn 210, Facebook 477, YouTube 157,
+  Pinterest 50), `hashtags_best` the recommended count (Instagram enforces five per
+  post or Reel since December 2025: more is the warning `hashtags_many`; X two), and
+  X is counted the way X charges it (`x_length`: links 23, emoji 2, most non-Latin
+  scripts 2; the studio's `xLength` mirrors it). Captions pass through
+  `untrusted.strip_invisible` before validation and sending, so zero-width marks,
+  bidi controls, soft hyphens and the other invisible characters AI tools leave behind
+  never reach a network; emoji and script joiners are kept.
 
 **Other networks** (`publish/networks/`): `linkedin`, `tiktok`, `x`, `pinterest`,
 `youtube`, `threads`, `google_business`, `reddit` and `snapchat` subclass

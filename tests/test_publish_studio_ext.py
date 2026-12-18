@@ -65,6 +65,9 @@ process.stdout.write(JSON.stringify({{
          u.mediaPath('https://cdn.test/a.jpg','https://app.test')],
   variant:u.fromVariant({{ad_copy:{{headline:'H',primary_text:'P',extra:{{hashtags:['#a','#b'],link:'https://x.test',image:'/gallery/g1'}}}}}}),
   tags:u.countHashtags('#one two #three ##x a#b'),
+  x:[u.xLength('hello'), u.xLength('https://mouflon.top/a/very/long/path/that/goes/on'), u.xLength('see mouflon.top now'),
+     u.xLength('👨\u200d👩\u200d👧'), u.xLength('🇷🇴 ok'), u.xLength('日本'), u.xLength('Ωραία')],
+  days:[u.dayNames([1,2,3],'en'), u.dayNames([0,2],'en'), u.dayNames([0,1,2,3,4,5,6],'en'), u.dayNames([1,2,3],'ro')],
 }}));
 """)
     assert res["langs"] == ["de", "el", "en", "fr", "ro"]
@@ -85,6 +88,10 @@ process.stdout.write(JSON.stringify({{
                               "cta": None, "objective": None, "headline": "H", "description": "P",
                               "concept_id": None}
     assert res["tags"] == 2
+    # X's weighted count matches the server's (publish/specs.py x_length)
+    assert res["x"] == [5, 23, 4 + 23 + 4, 2, 2 + 3, 4, 5]
+    assert res["days"][0] == "Tue–Thu" and res["days"][1] == "Mon, Wed" and res["days"][2] == "Mon–Sun"
+    assert res["days"][3].lower().startswith("ma")                      # Romanian weekday names
 
 
 DRIVER = r"""

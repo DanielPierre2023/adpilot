@@ -9,7 +9,14 @@ A Facebook ``link`` post is one picture plus the website link: Facebook renders 
 link card (domain, headline, description) and a button under the picture
 (``publish/link_card.py``); photo posts never show a card.
 
-Sources (checked 2026-12-11): Instagram Graph API "IG User Media" reference
+``fold`` is where the feed hides the rest of a caption behind "more" (desktop figures:
+Instagram 125, TikTok 100, LinkedIn 210, Facebook 477), so the hook has to land before
+it; ``hashtags_best`` is the count the network itself recommends or now enforces in the
+app (Instagram: five per post or Reel since 18 December 2025, announced by @creators;
+the API still accepts 30, so more is a warning here, not an error). X counts a post the
+way ``x_length`` does: every link weighs 23, every emoji 2, most non-Latin scripts 2.
+
+Sources (checked 2026-12-11; fold and hashtag figures 2026-12-18): Instagram Graph API "IG User Media" reference
 (caption 2,200 chars / 30 hashtags / 20 mentions; feed image JPEG <= 8 MB, aspect
 4:5 to 1.91:1; Reels 3 s to 15 min, <= 300 MB; Story video 3 to 60 s, <= 100 MB;
 carousel <= 20 items, no Reels inside), Instagram content-publishing guide (JPEG
@@ -29,6 +36,8 @@ SPECS: dict = {
     "meta": {
         "label": "Facebook Page",
         "caption_max": 63206,
+        "fold": 477,
+        "hashtags_best": 3,
         "formats": ["post", "link", "carousel"],
         "carousel": {"min": 2, "max": 10, "types": ["image"]},
         "image_max_bytes": 10 * MB,
@@ -41,6 +50,8 @@ SPECS: dict = {
         "label": "Instagram",
         "caption_max": 2200,
         "hashtags_max": 30,
+        "hashtags_best": 5,
+        "fold": 125,
         "mentions_max": 20,
         "formats": ["post", "carousel", "reel", "story"],
         "carousel": {"min": 2, "max": 20, "types": ["image", "video"]},
@@ -52,10 +63,63 @@ SPECS: dict = {
         "daily_limit": 100,
     },
     # caption limits for networks other tracks connect, so the counters work everywhere
-    "linkedin": {"label": "LinkedIn", "caption_max": 3000, "formats": ["post"], "media_required": False},
-    "tiktok": {"label": "TikTok", "caption_max": 2200, "formats": ["post"], "media_required": True},
-    "x": {"label": "X", "caption_max": 280, "formats": ["post"], "media_required": False},
+    "linkedin": {"label": "LinkedIn", "caption_max": 3000, "fold": 210, "hashtags_best": 5, "formats": ["post"],
+                 "media_required": False},
+    "tiktok": {"label": "TikTok", "caption_max": 2200, "fold": 100, "hashtags_best": 5, "formats": ["post"],
+               "media_required": True},
+    "x": {"label": "X", "caption_max": 280, "hashtags_best": 2, "weighted": True, "formats": ["post"],
+          "media_required": False},
 }
+# fold / recommended hashtags for the networks whose connectors publish their own limits
+_FIT: dict = {
+    "linkedin": {"fold": 210, "hashtags_best": 5}, "tiktok": {"fold": 100, "hashtags_best": 5},
+    "x": {"hashtags_best": 2, "weighted": True}, "youtube": {"fold": 157, "hashtags_best": 3},
+    "pinterest": {"fold": 50}, "threads": {"hashtags_best": 1}, "snapchat": {}, "reddit": {}, "google_business": {},
+}
+
+X_URL_WEIGHT = 23
+_X_URL = re.compile(r"https?://[^\s<>\"]+|(?<![\w@./])(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|ai|"
+                    r"app|dev|me|ly|gg|tv|uk|de|fr|es|it|nl|ro|gr|ca|au|us|info|biz|xyz|shop|blog|news|link|top)\b"
+                    r"(?:/[^\s<>\"]*)?", re.IGNORECASE)
+# an emoji sequence: pictograph (+ skin tone / variation selector / keycap), joined with ZWJ, or a flag pair
+_X_EMOJI = re.compile(
+    "(?:[\U0001F1E6-\U0001F1FF]{2})|(?:[#*0-9]\uFE0F?\u20E3)|"
+    "(?:[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\u2190-\u21FF\u3030\u303D\u3297\u3299\u00A9\u00AE]"
+    "[\U0001F3FB-\U0001F3FF\uFE0F]*(?:\u200D[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF][\U0001F3FB-\U0001F3FF\uFE0F]*)*)")
+_X_LIGHT = ((0x0000, 0x10FF), (0x2000, 0x200D), (0x2010, 0x201F), (0x2032, 0x2037))
+
+
+def x_length(text: str) -> int:
+    """The weighted length X charges a post: links 23 whatever their length (t.co),
+    emoji sequences 2, code points outside the Latin/Greek/Cyrillic/Hebrew/Arabic
+    ranges (CJK, most symbols) 2, everything else 1."""
+    import unicodedata
+
+    t = unicodedata.normalize("NFC", text or "")
+    total = 0
+
+    def _url(m):
+        nonlocal total
+        total += X_URL_WEIGHT
+        return "\x00"
+
+    def _emoji(m):
+        nonlocal total
+        total += 2
+        return ""
+
+    rest = _X_EMOJI.sub(_emoji, _X_URL.sub(_url, t))
+    for ch in rest:
+        if ch == "\x00":
+            continue
+        cp = ord(ch)
+        total += 1 if any(a <= cp <= b for a, b in _X_LIGHT) else 2
+    return total
+
+
+def caption_length(network: str, caption: str) -> int:
+    """What the network counts: X's weighted length, code points elsewhere."""
+    return x_length(caption) if (network or "").lower() == "x" else len(caption or "")
 
 _HASHTAG = re.compile(r"(?<![\w&])#\w+", re.UNICODE)
 _MENTION = re.compile(r"(?<![\w])@[\w.]+", re.UNICODE)
@@ -74,7 +138,7 @@ def _connector_spec(net: str) -> Optional[dict]:
     except Exception:
         return None
     if isinstance(req, dict) and req.get("label") and req.get("formats"):
-        return req
+        return {**req, **_FIT.get(net, {})}
     return None
 
 
@@ -133,11 +197,22 @@ def validate(network: str, fmt: Optional[str], caption: str, media: list[MediaRe
         out.append(_err("format", f"{sp['label']} does not support {f} posts here"))
         return out
     cmax = sp.get("caption_max") or 0
-    if f != "story" and cmax and len(caption) > cmax:
-        out.append(_err("caption_length", f"{sp['label']} captions are limited to {cmax} characters "
-                                          f"({len(caption)} now)"))
-    if sp.get("hashtags_max") and len(_HASHTAG.findall(caption)) > sp["hashtags_max"]:
+    clen = caption_length(net, caption)
+    if f != "story" and cmax and clen > cmax:
+        if net == "x":
+            out.append(_err("caption_length", f"X counts links as {X_URL_WEIGHT} characters and emoji as 2: this post "
+                                              f"weighs {clen} of {cmax}"))
+        else:
+            out.append(_err("caption_length", f"{sp['label']} captions are limited to {cmax} characters "
+                                              f"({clen} now)"))
+    tags = len(_HASHTAG.findall(caption))
+    if sp.get("hashtags_max") and tags > sp["hashtags_max"]:
         out.append(_err("hashtags", f"{sp['label']} allows at most {sp['hashtags_max']} hashtags"))
+    elif net == "instagram" and sp.get("hashtags_best") and tags > sp["hashtags_best"]:
+        out.append(_warn("hashtags_many", f"Instagram limits a post or Reel to {sp['hashtags_best']} hashtags since "
+                                          f"December 2025 ({tags} here): the extra ones may be dropped"))
+    elif net == "x" and sp.get("hashtags_best") and tags > sp["hashtags_best"]:
+        out.append(_warn("hashtags_many", f"X posts do best with {sp['hashtags_best']} hashtags at most ({tags} here)"))
     if sp.get("mentions_max") and len(_MENTION.findall(caption)) > sp["mentions_max"]:
         out.append(_err("mentions", f"{sp['label']} allows at most {sp['mentions_max']} @mentions"))
     if net == "instagram" and f == "story" and caption.strip():

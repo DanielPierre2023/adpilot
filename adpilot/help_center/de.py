@@ -526,9 +526,18 @@ C = {
                 "Klicken Sie bei einer Anzeige auf [[card.publish]] oder über den Ergebnissen auf [[res.publishMore]].",
                 ("[[pub.destinations]]: Wählen Sie die verbundenen Konten aus. Ein Konto, das neu verbunden werden muss "
                  "oder auf die Freigabe des Partners wartet, zeigt statt eines Kontrollkästchens den Grund an."),
-                ("Passen Sie den [[pub.caption]] je Netzwerk an (Länge und Hashtags werden geprüft) und wählen Sie das "
+                ("Passen Sie den [[pub.caption]] je Netzwerk an. Der Zähler darunter prüft die Länge so, wie das Netzwerk zählt "
+                 "(X berechnet einen Link mit 23 Zeichen und ein Emoji mit 2), die Hashtags gegen die empfohlene Zahl (Instagram "
+                 "erlaubt seit Dezember 2025 fünf je Beitrag oder Reel; die übrigen können entfallen) und sagt, wenn der Text über "
+                 "die Stelle hinausgeht, an der der Feed den Rest hinter „… mehr“ verbirgt (Instagram 125, TikTok 100, LinkedIn 210, "
+                 "Facebook 477 Zeichen), damit der Aufhänger zuerst kommt; die Vorschau rechts zeigt den Schnitt. Wählen Sie dann das "
                  "[[pub.format]]: [[pub.fmt.post]], [[pub.fmt.carousel]], [[pub.fmt.reel]] oder [[pub.fmt.story]], wie das Netzwerk es erlaubt. [[pub.fmt.link]] (Facebook, ein Bild) ist die Einheit, die eine Agentur veröffentlicht: das Bild mit der Link-Karte darunter (Ihre Domain, [[pub.headline]], [[pub.description]]) und ein Button, der dem Handlungsaufruf der Anzeige folgt; sie wird von selbst gewählt, sobald die Domain verifiziert ist."),
-                ("Wählen Sie [[pub.now]] oder [[pub.schedule]] mit Datum, Uhrzeit und [[pub.timezone]]. "
+                ("Wählen Sie [[pub.now]], [[pub.schedule]] mit Datum, Uhrzeit und [[pub.timezone]] oder [[pub.best]]: Es legt den ersten "
+                 "Termin in das beste Engagement-Fenster des Netzwerks nach der Uhr des Publikums (Dienstag bis Donnerstag 9–11 für "
+                 "Facebook-Seiten, 11–18 für Instagram, 9–11 für LinkedIn, 16–20 für TikTok, Mittwoch und Donnerstag 15–18 für "
+                 "YouTube, abends für Pinterest) und zeigt unter der Uhrzeit das Fenster jedes Ziels und die nächste Öffnung. Die "
+                 "Fenster stammen aus einer Engagement-Studie von 2026 über rund eine Million Beiträge und sind ein Ausgangspunkt: "
+                 "Sobald ein Konto vier Wochen eigene Daten hat, veröffentlichen Sie dann, wenn es das meiste Engagement zeigt. "
                  "[[pub.allVariants]] sendet alle Varianten des Sets."),
                 ("[[pub.check]] zeigt eine Vorschau je Netzwerk, Probleme mit den Medien und die geplanten Zeiten. "
                  "Klicken Sie anschließend auf [[pub.publish]]."),

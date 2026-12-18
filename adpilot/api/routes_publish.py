@@ -51,6 +51,7 @@ from pydantic import BaseModel, Field, model_validator
 from ..publish import connections as _conn
 from ..publish import scheduler as _sched
 from ..publish import specs as _specs
+from .. import untrusted as _untrusted
 from ..shield import ai_label as _ai_label
 from ..publish.media import MediaError, MediaRef, authorize, inspect, parse
 from .deps import (current_account_id, current_user, new_router, optional_user, register_public_path,
@@ -131,6 +132,9 @@ class PublishAllIn(BaseModel):
     variants: list[VariantIn] = Field(min_length=1, max_length=60)
     destinations: list[str] = Field(default_factory=list, max_length=50)   # optional narrowing
     timezone: Optional[str] = Field(None, max_length=64)
+    # "spaced": the next free slots in the general window; "best": inside each network's
+    # best engagement window on the audience's clock (publish/best_times.py)
+    timing: Literal["spaced", "best"] = "spaced"
     idempotency_key: Optional[str] = Field(None, max_length=80)
 
 
@@ -394,7 +398,8 @@ def _first_comment(link: Optional[str], brand, net: str, media: list, *, cta: Op
 
 
 def _caption_for(req: PublishIn, c: dict) -> str:
-    return req.captions.get(c.get("id") or "") or req.captions.get(c.get("platform") or "") or req.caption
+    cap = req.captions.get(c.get("id") or "") or req.captions.get(c.get("platform") or "") or req.caption
+    return _untrusted.strip_invisible(cap)     # zero-width marks pasted from AI tools never reach a network
 
 
 def _gate_note(platform: str) -> Optional[str]:
@@ -699,15 +704,19 @@ def _busy_times(aid: str, conn_ids: set) -> dict:
     return out
 
 
-def _plan_times(pairs: list[dict], aid: str, tz: str) -> None:
-    """Give every (variant, destination) pair its smart default time (``pr["when"]``)."""
+def _plan_times(pairs: list[dict], aid: str, tz: str, timing: str = "spaced") -> None:
+    """Give every (variant, destination) pair its smart default time (``pr["when"]``):
+    the next free spaced slots, inside each network's best window when ``timing`` is
+    ``best`` (``publish/best_times.py``)."""
+    from ..publish import best_times as _bt
     from ..publish import slots as _slots
 
     counts: dict = {}
     for pr in pairs:
         counts[pr["cid"]] = counts.get(pr["cid"], 0) + 1
     order = list(counts)
-    times = _slots.plan([(cid, counts[cid]) for cid in order], _busy_times(aid, set(order)), tz)
+    windows = _bt.plan_windows({pr["cid"]: pr["net"] for pr in pairs}) if timing == "best" else None
+    times = _slots.plan([(cid, counts[cid]) for cid in order], _busy_times(aid, set(order)), tz, windows=windows)
     for pr in pairs:
         pr["when"] = times[pr["cid"]].pop(0)
 
@@ -785,7 +794,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
             pfmt, card = _link_card(fmt, c, link, bprof, net, media, caption=v.caption, headline=v.headline,
                                     description=v.description, cta=v.cta, objective=v.objective, aid=aid,
                                     concept_id=v.concept_id)
-            caption = _with_link(v.caption, link, bprof, net, media, pfmt)
+            caption = _with_link(_untrusted.strip_invisible(v.caption), link, bprof, net, media, pfmt)
             caption = _ai_label.apply(caption, bprof)            # opt-in visible label (Art. 50(4))
             issues = _specs.errors(_specs.validate(net, pfmt, caption, media, link=link or (card or {}).get("link")))
             if issues:
@@ -805,7 +814,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
     def _pid(pr):
         return _sched.post_id_for(aid, f"{req.idempotency_key}-{pr['i']}", pr["cid"])
     fresh = [pr for pr in pairs if not (req.idempotency_key and _sched.get_post(_pid(pr), aid))]
-    _plan_times(pairs, aid, tz)
+    _plan_times(pairs, aid, tz, req.timing)
     limited = 0
     cap_hit = False
     grants: dict = {}
@@ -895,7 +904,7 @@ def publish_all(req: PublishAllIn, _p=Depends(require_perm("campaigns.manage")),
             "held_for_approval": held is not None, "approval_id": (held or {}).get("approval_id"),
             "summary": {"count": len(posts), "networks": nets, "destinations": len(order), "timezone": tz,
                         "first": whens[0] if whens else None, "last": whens[-1] if whens else None,
-                        "spacing_minutes": _slots.SPACING_S // 60, "limited_by_quota": limited,
+                        "spacing_minutes": _slots.SPACING_S // 60, "timing": req.timing, "limited_by_quota": limited,
                         # what stopped the rest: the plan's allowance, or the overage spending cap
                         "limited_by": ("overage_cap" if cap_hit else "plan") if limited else None,
                         "skipped": skipped}}
@@ -1241,6 +1250,42 @@ def publish_specs(_r=Depends(require_role("viewer"))):
 
     return {"networks": _specs.public_specs(), "formats": list(_specs.FORMATS),
             "labels": base.network_labels()}
+
+
+@router.get("/publish/best-times")
+def publish_best_times(brand: Optional[str] = None, timezone: Optional[str] = None,
+                       _r=Depends(require_role("viewer")), user=Depends(current_user),
+                       aid=Depends(current_account_id)):
+    """When to post on each connected destination of a brand: the network's best
+    engagement window (days and local hours on the audience's clock, with its source)
+    and the first slot inside it (``publish/best_times.py``). The zone is the brand's
+    saved one, else the one given, else UTC, like Publish all. Destinations without a
+    study window fall back to the general posting window."""
+    from .. import clients as _clients
+    from ..publish import best_times as _bt
+    from ..publish import slots as _slots
+
+    if brand and (brand not in _brands(aid) or not _clients.brand_allowed(user, brand)):
+        raise _bad(404, f"unknown brand '{brand}'", "unknown_brand")
+    try:
+        req_tz = _sched.check_timezone(timezone)
+    except _sched.ScheduleError as e:
+        raise _bad(400, str(e), "bad_schedule")
+    tz = (_brand_timezone(brand, aid) if brand else None) or req_tz or "UTC"
+    out = []
+    for c in _conn.for_brand(brand, aid):
+        d = _dest_view(c)
+        if not d.get("usable"):
+            continue
+        net = c.get("platform") or ""
+        w = _bt.describe(net)
+        nxt = _bt.next_window(net, tz)
+        out.append({"connection_id": c.get("id"), "platform": net, "network_label": d.get("network_label"),
+                    "name": c.get("name") or c.get("username") or c.get("target"), "window": w,
+                    "next": nxt["start"].isoformat() if nxt else None, "open": bool(nxt and nxt["open"]),
+                    "slot": _bt.best_slot(net, tz).isoformat()})
+    return {"timezone": tz, "general": {"from": _slots.WINDOW_START, "to": _slots.WINDOW_END},
+            "destinations": out, "source": _bt.SOURCE, "checked": _bt.CHECKED}
 
 
 @router.get("/publish/status")

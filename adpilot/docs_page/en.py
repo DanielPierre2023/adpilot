@@ -259,6 +259,16 @@ C = {
                 ("Tenants connect their accounts with OAuth on each network's own site; they never create a developer "
                  "app. The platform operator registers one app per network and sets its credentials on the backend. "
                  "Access tokens are stored encrypted (AES-256-GCM). Only the workspace owner can connect networks."),
+                ("POST /publish/all takes timing \"spaced\" (default: the next free, spaced slots in the general 09:00-21:00 window) or "
+                 "\"best\": every post lands inside its network's best engagement window on the audience's clock "
+                 "(publish/best_times.py: days and local hours per network from a 2026 engagement study, e.g. Facebook Pages "
+                 "Tue-Thu 9-11, Instagram Tue-Thu 11-18, LinkedIn Tue-Thu 9-11), still spaced two hours apart per destination; "
+                 "the summary echoes timing. GET /publish/best-times?brand=SLUG&timezone=ZONE lists, per usable destination, "
+                 "the window (days with Monday = 0, from, to, why, source), the next opening and the first slot inside it. "
+                 "GET /publish/specs carries fold (where the feed hides the caption behind \"more\"), hashtags_best (the "
+                 "recommended count; Instagram enforces five per post since December 2025, so more is the warning "
+                 "hashtags_many) and weighted (X: links 23, emoji 2, as the validator counts them). Captions lose zero-width and "
+                 "other invisible characters before they are checked or sent."),
                 ("A photo or video post shows no link card, so the website link travels twice: in the caption behind "
                  "a short call to action in the brand's language (publish/link_line.py), and as the post's FIRST "
                  "COMMENT behind the ad's button label or an objective phrase (publish/first_comment.py: "

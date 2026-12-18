@@ -496,10 +496,19 @@ C = {
                 "Apăsați [[card.publish]] pe o reclamă sau [[res.publishMore]] deasupra rezultatelor.",
                 ("[[pub.destinations]]: bifați conturile conectate. Un cont care trebuie reconectat sau care așteaptă "
                  "aprobarea partenerului arată motivul în locul căsuței."),
-                ("Ajustați [[pub.caption]] pentru fiecare rețea (lungimea și hashtagurile sunt verificate) și alegeți "
+                ("Ajustați [[pub.caption]] pentru fiecare rețea. Contorul de sub text verifică lungimea așa cum o numără rețeaua "
+                 "(X socotește un link 23 de caractere și un emoji 2), hashtagurile față de numărul recomandat (Instagram permite "
+                 "cinci pe postare sau Reel din decembrie 2025; cele în plus pot fi eliminate) și vă spune când textul depășește punctul "
+                 "în care feedul ascunde restul în spatele lui „… mai mult” (Instagram 125, TikTok 100, LinkedIn 210, Facebook 477 "
+                 "de caractere), așa că hookul vine primul; previzualizarea din dreapta arată tăietura. Apoi alegeți "
                  "[[pub.format]]: [[pub.fmt.post]], [[pub.fmt.carousel]], [[pub.fmt.reel]] sau [[pub.fmt.story]], "
                  "după cum permite rețeaua. [[pub.fmt.link]] (Facebook, o singură imagine) este unitatea pe care o publică o agenție: imaginea cu cardul linkului sub ea (domeniul dumneavoastră, [[pub.headline]], [[pub.description]]) și un buton care urmează îndemnul reclamei; este aleasă de la sine imediat ce domeniul este verificat."),
-                ("Alegeți [[pub.now]] sau [[pub.schedule]] cu o dată, o oră și [[pub.timezone]]. "
+                ("Alegeți [[pub.now]], [[pub.schedule]] cu o dată, o oră și [[pub.timezone]], sau [[pub.best]]: acesta pune primul slot "
+                 "în fereastra de engagement cea mai bună a rețelei, pe ceasul publicului (marți–joi 9–11 pentru paginile Facebook, "
+                 "11–18 pentru Instagram, 9–11 pentru LinkedIn, 16–20 pentru TikTok, miercuri și joi 15–18 pentru YouTube, serile "
+                 "pentru Pinterest) și afișează sub oră fereastra fiecărei destinații și următoarea deschidere. Ferestrele provin "
+                 "dintr-un studiu de engagement din 2026 pe aproape un milion de postări și sunt un punct de plecare: după ce un cont "
+                 "are patru săptămâni de date proprii, postați când acesta arată cel mai mult engagement. "
                  "[[pub.allVariants]] trimite toate variantele setului."),
                 ("[[pub.check]] arată o previzualizare pentru fiecare rețea, problemele fișierelor media și orele "
                  "planificate. Apoi apăsați [[pub.publish]]."),

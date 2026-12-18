@@ -37,6 +37,56 @@ _ROLE_LIKE = re.compile(
     r"\b(?:system|assistant|developer)\s*:\s*|"
     r"</?\s*(?:system|assistant|developer|user|instructions?|prompt)\s*>")
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‏‪-‮⁦-⁩﻿]")
+_CTRL_KEEP_ZWJ = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​‌‎‏‪-‮⁦-⁩﻿]")
+
+# Invisible characters that hide in copy pasted from AI tools and rich editors (the
+# "watermark" set): zero-width spaces and joiners, bidi controls, word joiners, soft
+# hyphens, Hangul fillers, the byte order mark, the object replacement character and the
+# invisible maths operators. A zero-width joiner that binds two emoji (family, flags,
+# professions) or sits inside a joining script (Arabic, Indic) is text, not a mark, and
+# stays; unusual-width spaces become a normal space.
+_INVISIBLE = frozenset([0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0xFEFF,
+                        0x180E, 0x034F, 0x00AD, 0x115F, 0x1160, 0x3164, 0xFFA0, 0xFFFC, 0x061C,
+                        0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069])
+_ODD_SPACES = frozenset([0x00A0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008,
+                         0x2009, 0x200A, 0x202F, 0x205F, 0x3000])
+_EMOJI_RANGES = ((0x1F000, 0x1FAFF), (0x2600, 0x27BF), (0x2B00, 0x2BFF), (0x1F3FB, 0x1F3FF), (0xFE0F, 0xFE0F))
+_JOINING = ((0x0600, 0x06FF), (0x0750, 0x077F), (0x0900, 0x0DFF), (0x0F00, 0x0FFF), (0x1780, 0x17FF))
+
+
+def _in(cp: int, ranges) -> bool:
+    return any(a <= cp <= b for a, b in ranges)
+
+
+def strip_invisible(text: Optional[str]) -> str:
+    """``text`` without the invisible characters listed above (emoji and script joiners
+    kept), unusual spaces normalised, variation selectors of the supplementary plane and
+    tag characters dropped. Line breaks and ordinary spaces are untouched."""
+    if not text:
+        return ""
+    chars = list(str(text))
+    out: list[str] = []
+    for i, ch in enumerate(chars):
+        cp = ord(ch)
+        if cp == 0x200D:
+            prev = chars[i - 1] if i else ""
+            nxt = chars[i + 1] if i + 1 < len(chars) else ""
+            if prev and nxt and _in(ord(prev), _EMOJI_RANGES) and _in(ord(nxt), _EMOJI_RANGES):
+                out.append(ch)
+                continue
+        if cp in (0x200C, 0x200D) and i and _in(ord(chars[i - 1]), _JOINING):
+            out.append(ch)
+            continue
+        if cp in _INVISIBLE or 0xE0000 <= cp <= 0xE007F or 0xE0100 <= cp <= 0xE01EF:
+            continue
+        if cp in _ODD_SPACES:
+            out.append(" ")
+            continue
+        if cp in (0x2028, 0x2029):
+            out.append("\n")
+            continue
+        out.append(ch)
+    return "".join(out)
 
 
 def sanitize_untrusted(text: Optional[str], limit: int = 6000) -> str:
@@ -86,7 +136,7 @@ def clean_text(value, cap: int) -> str:
     if value is None:
         return ""
     t = html.unescape(_TAG.sub(" ", str(value)))
-    t = _CTRL.sub("", t)
+    t = strip_invisible(_CTRL_KEEP_ZWJ.sub("", t))   # the joiner is judged by strip_invisible (emoji keep it)
     t = re.sub(r"\s+", " ", t).strip()
     if len(t) <= cap:
         return t

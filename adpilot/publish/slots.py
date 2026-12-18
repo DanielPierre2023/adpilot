@@ -54,43 +54,58 @@ def first_slot(now: Optional[datetime] = None) -> datetime:
     return datetime.fromtimestamp(up, timezone.utc)
 
 
-def in_window(t: datetime, tz: Optional[str], offset_s: int = 0) -> datetime:
+def in_window(t: datetime, tz: Optional[str], offset_s: int = 0,
+              days: Optional[tuple] = None, hours: Optional[tuple] = None) -> datetime:
     """``t`` if it falls inside the local posting window, else the next window
-    opening (shifted by ``offset_s``: a destination's stagger)."""
+    opening (shifted by ``offset_s``: a destination's stagger).
+
+    The window is ``WINDOW_START``-``WINDOW_END`` on every day unless ``hours`` (local
+    ``(from, to)``) and ``days`` (weekdays, Monday = 0) narrow it to a network's best
+    window (``best_times.py``); a day outside ``days`` is skipped."""
     z = _zone(tz)
     local = t.astimezone(z)
     shift = timedelta(seconds=max(0, int(offset_s)))
-    start = datetime.combine(local.date(), dtime(WINDOW_START), tzinfo=z) + shift
-    end = datetime.combine(local.date(), dtime(WINDOW_END), tzinfo=z)
-    if local < start:
-        return start.astimezone(timezone.utc)
-    if local >= end:
-        nxt = datetime.combine(local.date() + timedelta(days=1), dtime(WINDOW_START), tzinfo=z) + shift
-        return nxt.astimezone(timezone.utc)
+    sh, eh = hours or (WINDOW_START, WINDOW_END)
+    allowed = set(days) if days else None
+    day = local.date()
+    for _ in range(9):                        # at most a week ahead: some weekday is allowed
+        if allowed is None or day.weekday() in allowed:
+            start = datetime.combine(day, dtime(sh), tzinfo=z) + shift
+            end = datetime.combine(day, dtime(eh), tzinfo=z)
+            if day != local.date() or local < start:
+                return start.astimezone(timezone.utc)
+            if local < end:
+                return t.astimezone(timezone.utc)
+        day = day + timedelta(days=1)
     return t.astimezone(timezone.utc)
 
 
 def next_free(after: datetime, busy: Iterable[datetime], tz: Optional[str],
-              spacing_s: int = SPACING_S, offset_s: int = 0) -> datetime:
+              spacing_s: int = SPACING_S, offset_s: int = 0, window: Optional[tuple] = None) -> datetime:
     """The earliest in-window time >= ``after`` that is at least ``spacing_s`` away
-    from every time in ``busy`` (a new day starts at the window opening + ``offset_s``)."""
+    from every time in ``busy`` (a new day starts at the window opening + ``offset_s``).
+    ``window`` = ``(days, from_hour, to_hour)`` narrows the window to a network's best one."""
     taken = sorted(b.astimezone(timezone.utc) for b in busy)
     gap = timedelta(seconds=spacing_s)
-    t = in_window(after, tz, offset_s)
+    days, hours = (window[0], (window[1], window[2])) if window else (None, None)
+    t = in_window(after, tz, offset_s, days, hours)
     for _ in range(10000):                    # bounded: each step moves strictly forward
         clash = next((b for b in taken if abs((b - t).total_seconds()) < spacing_s), None)
         if clash is None:
             return t
-        t = in_window(clash + gap, tz, offset_s)
+        t = in_window(clash + gap, tz, offset_s, days, hours)
     return t
 
 
 def plan(counts: list[tuple[str, int]], busy: dict, tz: Optional[str], *,
          now: Optional[datetime] = None, spacing_s: int = SPACING_S,
-         stagger_s: int = STAGGER_S) -> dict:
+         stagger_s: int = STAGGER_S, windows: Optional[dict] = None) -> dict:
     """Times for ``counts`` = ``[(destination_id, n_posts), ...]``.
 
-    ``busy`` maps a destination id to the times already taken on it. Returns
+    ``busy`` maps a destination id to the times already taken on it. ``windows`` maps a
+    destination id to its network's best window ``(days, from_hour, to_hour)``
+    (``best_times.plan_windows``): that destination's posts then land inside it, on
+    the audience's clock; destinations without one keep the general window. Returns
     ``{destination_id: [aware UTC datetime, ...]}`` (n per destination, ascending)."""
     base = first_slot(now)
     out: dict = {}
@@ -99,8 +114,9 @@ def plan(counts: list[tuple[str, int]], busy: dict, tz: Optional[str], *,
         off = (stagger_s * k) % max(1, spacing_s)      # stays inside one spacing interval
         t = base + timedelta(seconds=off)
         times = []
+        win = (windows or {}).get(dest)
         for _ in range(max(0, int(n))):
-            t = next_free(t, taken, tz, spacing_s, off)
+            t = next_free(t, taken, tz, spacing_s, off, win)
             times.append(t)
             taken.append(t)
             t = t + timedelta(seconds=spacing_s)

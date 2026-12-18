@@ -518,9 +518,20 @@ C = {
                 "Appuyez sur [[card.publish]] sur une annonce, ou sur [[res.publishMore]] au-dessus des résultats.",
                 ("[[pub.destinations]] : cochez les comptes connectés. Un compte à reconnecter ou en attente "
                  "d'approbation du partenaire affiche la raison au lieu d'une case à cocher."),
-                ("Ajustez le [[pub.caption]] pour chaque réseau (longueur et hashtags sont vérifiés) et choisissez le "
+                ("Ajustez le [[pub.caption]] pour chaque réseau. Le compteur en dessous vérifie la longueur telle que le réseau la "
+                 "compte (X facture un lien 23 caractères et un emoji 2), les hashtags par rapport au nombre recommandé (Instagram "
+                 "en autorise cinq par publication ou Reel depuis décembre 2025 ; ceux en trop peuvent être supprimés) et signale "
+                 "quand le texte dépasse le point où le fil cache la suite derrière « … plus » (Instagram 125, TikTok 100, LinkedIn "
+                 "210, Facebook 477 caractères), pour que l'accroche vienne en premier ; l'aperçu à droite montre la coupure. "
+                 "Choisissez ensuite le "
                  "[[pub.format]] : [[pub.fmt.post]], [[pub.fmt.carousel]], [[pub.fmt.reel]] ou [[pub.fmt.story]], selon le réseau. [[pub.fmt.link]] (Facebook, une image) est l'unité qu'une agence publie : l'image avec la carte du lien dessous (votre domaine, [[pub.headline]], [[pub.description]]) et un bouton qui suit l'appel à l'action de l'annonce ; elle est choisie d'elle-même dès que le domaine est vérifié."),
-                ("Choisissez [[pub.now]] ou [[pub.schedule]] avec une date, une heure et un [[pub.timezone]]. "
+                ("Choisissez [[pub.now]], [[pub.schedule]] avec une date, une heure et un [[pub.timezone]], ou [[pub.best]] : il place "
+                 "le premier créneau dans la meilleure fenêtre d'engagement du réseau, à l'heure de l'audience (du mardi au jeudi "
+                 "9–11 pour les Pages Facebook, 11–18 pour Instagram, 9–11 pour LinkedIn, 16–20 pour TikTok, mercredi et jeudi 15–18 "
+                 "pour YouTube, le soir pour Pinterest) et affiche sous l'heure la fenêtre de chaque destination et sa prochaine "
+                 "ouverture. Les fenêtres viennent d'une étude d'engagement 2026 portant sur près d'un million de publications et "
+                 "sont un point de départ : dès qu'un compte a quatre semaines de données, publiez quand il montre le plus "
+                 "d'engagement. "
                  "[[pub.allVariants]] envoie toutes les variantes de l'ensemble."),
                 ("[[pub.check]] affiche un aperçu par réseau, les problèmes de médias et les horaires prévus. Appuyez "
                  "ensuite sur [[pub.publish]]."),
