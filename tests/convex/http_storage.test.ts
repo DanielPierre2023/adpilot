@@ -24,6 +24,7 @@ describe("durable image storage (Convex file storage via http.ts)", () => {
 
     const got = await t.fetch(`/getImage?id=${encodeURIComponent(id)}`, { method: "GET", headers: H });
     expect(got.status).toBe(200);
+    expect(got.headers.get("Cache-Control")).toBe("private, no-store");
     expect(got.headers.get("Content-Type")).toBe("image/png");
     const back = new Uint8Array(await got.arrayBuffer());
     expect(Array.from(back)).toEqual(Array.from(PNG));   // byte-for-byte identical

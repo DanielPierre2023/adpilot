@@ -204,12 +204,10 @@ def test_cross_account(web, monkeypatch):
 
 
 def mock_places(monkeypatch, fn):
-    client = httpx.Client
-    monkeypatch.setattr(
-        places.httpx,
-        "Client",
-        lambda **kw: client(transport=httpx.MockTransport(fn), **kw),
-    )
+    # Do not replace the authentication and Convex clients in other modules.
+    isolated = SimpleNamespace(**vars(httpx))
+    isolated.Client = lambda **kw: httpx.Client(transport=httpx.MockTransport(fn), **kw)
+    monkeypatch.setattr(places, "httpx", isolated)
 
 
 def test_places(web, monkeypatch):

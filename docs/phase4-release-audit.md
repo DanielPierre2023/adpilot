@@ -67,3 +67,11 @@ python scripts/check_js.py
 Freeze governed writes first. Revoke active devices and consent, cancel worker leases, remove web-tool access and disable the workspace services. Drain expired data and reconcile uncertain dispatches before removing configuration. Keep existing encryption keys available. Never reverse an external action by retrying it.
 
 See [governance](tool-governance.md), [workspace](intelligence.md), [web tools](web-tools.md) and [private tools](private-tools.md) for staging settings and smoke commands.
+
+## Candidate verification after the original audit
+
+Use the tests and Phase 4 runtime checks workflows for the exact proposed commit. The latter runs on Phase 4 branch pushes with read-only repository permissions and no application secrets. It tests headed Chromium on Windows and macOS, the isolated browser container with the pinned Playwright profile, public documentation lookup, and CPU voice synthesis with a pinned model and synthetic Flite recording. The speech test checks waveform duration, format and signal. Listening for intelligibility and disclosure remains a separate staging check.
+
+Run python -m pytest -q -s tests/test_studio_concurrency.py for the local concurrency rehearsal. It reports response times for six reads across 1, 8 and 16 concurrent clients, then races 32 confirmations for one budgeted operation. Exactly one downstream invocation and one debit are required. The dispatch is simulated. Never extrapolate this timing to deployed infrastructure.
+
+The staging Worker now requires isolated settings as described in deploy/cloudflare/README.md. Use a disposable tenant and a separate Convex deployment. Never use live billing, ad accounts, customer media or production backups for this rehearsal. Verify the approved API and worker revisions, consent withdrawal, actual cleanup, quota behavior and rollback before enabling a pilot.

@@ -461,3 +461,18 @@ def test_private_maintenance_rotates_bounded_batches(lab, monkeypatch):
     saved = s.get_store().control_read(PLATFORM, "maintenance.private.offset")
     assert saved["offset"] == 1
     assert "device" not in saved and "grant" not in saved
+
+
+def test_private_voice_rejects_unsealed_media_even_with_protected_metadata(lab):
+    c, auth = paired(lab, "voice")
+    g = grant(lab, auth)
+    request = dict(task(auth), purpose="internal-review", grant=g)
+    job = lab.owner.post("/local-voice", json=request).json()["job"]
+    c.post("/private-device/poll").raise_for_status()
+    path = gallery._dir() / (lab.mid + ".mp3")
+    path.write_bytes(b"legacy reference")
+    assert gallery.load_audio(lab.mid) == b"legacy reference"
+    response = c.post("/private-device/approve", json={"job": job["id"]})
+    assert response.status_code == 409
+    assert "reference" not in response.json()
+    assert s.read(lab.aid, "voice")["job"]["status"] == "claimed"

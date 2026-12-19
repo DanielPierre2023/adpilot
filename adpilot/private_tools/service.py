@@ -368,7 +368,9 @@ def packet(aid, kind, s, phase, token):
         g = s["grant"]
         task.update(purpose=g["purpose"], twin=g["twin_id"], grant=g["id"])
         if phase == "approved":
-            ref = gallery.load_audio(identity(aid, g["twin_id"])[1])
+            ref = gallery.load_audio(
+                identity(aid, g["twin_id"])[1], require_protected=True
+            )
             if not ref or len(ref) > 4000000:
                 raise HTTPException(409, "reference unavailable")
             task["reference"] = wrap(token, j["id"], ref)

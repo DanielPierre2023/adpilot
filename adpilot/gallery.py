@@ -275,7 +275,7 @@ def save_audio(data: bytes, account_id: Optional[str] = None, *, protect: bool =
     return aid_, ""
 
 
-def load_audio(audio_id: str) -> Optional[bytes]:
+def load_audio(audio_id: str, *, require_protected: bool = False) -> Optional[bytes]:
     """Audio bytes for an id from :func:`save_audio` — durable store first, then local disk."""
     aid_ = clean_id(audio_id)
     if not aid_:
@@ -285,6 +285,8 @@ def load_audio(audio_id: str) -> Optional[bytes]:
         if d is None:
             p = _dir() / f"{aid_}.mp3"
             d = p.read_bytes() if p.is_file() else None
+        if require_protected and not (d and d.startswith(b"APVOICE1:")):
+            return None
         if d and d.startswith(b"APVOICE1:"):
             import base64
             from . import crypto
