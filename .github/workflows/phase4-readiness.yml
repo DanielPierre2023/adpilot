@@ -55,3 +55,20 @@ jobs:
           --security-opt=no-new-privileges --tmpfs=/tmp:rw,nosuid,nodev,size=1g,mode=1777
           --entrypoint python adpilot-voice:v1 -c
           "from chatterbox.tts_turbo import ChatterboxTurboTTS; from adpilot.private_tools.inference import run"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Provision reviewed Turbo weights on the disposable runner
+        env:
+          HF_HUB_DISABLE_XET: "1"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install httpx cryptography huggingface_hub
+          python deploy/private/provision.py 749d1c1a46eb10492095d68fbcf55691ccf137cd "$RUNNER_TEMP/model"
+          docker volume create adpilot-turbo
+          docker run --rm --network=none --user 0:0 --entrypoint /bin/sh \
+            -v "$RUNNER_TEMP/model:/source:ro" -v adpilot-turbo:/models adpilot-voice:v1 \
+            -c 'cp -R /source/. /models/ && chmod -R a+rX /models'
+      - name: Synthesize a Flite fixture using isolated CPU inference
+        run: python -m deploy.private.smoke

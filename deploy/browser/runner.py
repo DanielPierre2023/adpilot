@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 
 
-def execute(document, active):
+def execute(document, active, *, synthetic_diagnostics=False):
     name = "adpilot-" + secrets.token_hex(12)
     cmd = [
         "docker",
@@ -39,7 +39,10 @@ def execute(document, active):
     if not active():
         return None
     proc = subprocess.Popen(
-        cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=None if synthetic_diagnostics else subprocess.DEVNULL,
     )
     try:
         until = time.monotonic() + 35

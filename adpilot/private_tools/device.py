@@ -3,6 +3,7 @@
 import argparse
 import getpass
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -86,7 +87,7 @@ class Client:
             self.http.close()
 
 
-def synthesize(text, ref, active):
+def synthesize(text, ref, active, *, synthetic_diagnostics=False):
     """No network, host mounts or API keys in the one-job inference process."""
     name = "private-voice-" + secrets.token_hex(10)
     cmd = [
@@ -102,7 +103,7 @@ def synthesize(text, ref, active):
         "--read-only",
         "--pids-limit=180",
         "--memory=12g",
-        "--cpus=6",
+        f"--cpus={min(6, os.cpu_count() or 1)}",
         "--tmpfs=/tmp:rw,nosuid,nodev,size=1g,mode=1777",
         "--mount=type=volume,source=adpilot-turbo,target=/models,readonly,volume-nocopy",
         "-i",
@@ -111,7 +112,10 @@ def synthesize(text, ref, active):
     if not active():
         return None
     proc = subprocess.Popen(
-        cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=None if synthetic_diagnostics else subprocess.DEVNULL,
     )
     try:
         until = time.monotonic() + 480
