@@ -31,6 +31,11 @@ describe("containerEnv", () => {
     });
   });
 
+  test("forwards the web tools pilot configuration", () => {
+    const flags = { ADPILOT_WEB_TOOLS: "{}", ADPILOT_BROWSER_KEYS: "{}", ADPILOT_PLACES_KEY: "test", ADPILOT_SITE_TWO_PERSON: "1" };
+    expect(containerEnv(flags)).toMatchObject(flags);
+  });
+
   test("passes the workspace rollout and repository ACL to containers", () => {
     const flags = { ADPILOT_INTELLIGENCE: "tenant", ADPILOT_INTELLIGENCE_TOOLS: "design",
       ADPILOT_CODE_MAP_ACL: '{"DanielPierre2023/adpilot":["engineer"]}' };

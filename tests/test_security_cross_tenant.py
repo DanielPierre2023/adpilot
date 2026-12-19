@@ -568,6 +568,8 @@ def test_saved_copy_edits_keep_their_brand_and_apply_client_access(agency):
 # so each of these routes must check the brand itself.
 _H = "hidden-brand"
 BODY_BRAND_ROUTES = [
+    ("POST", "/site-rebuilds", {"brand": _H, "origin": "https://hidden.example", "rights_confirmed": True}),
+    ("POST", "/browser-runs", {"brand": _H, "origin": "https://hidden.example", "rights_confirmed": True, "request_id": "scope-test"}),
     ("POST", "/assistant/preview", {"brand": _H, "request_id": "scope-test", "steps": [{"intent": "find"}]}),
     ("POST", "/marketing-skills/{task}/draft", {"brand": _H, "request_id": "scope-test", "reviewer": "owner"}),
     ("POST", "/generate", {"brand": _H}),
@@ -644,6 +646,8 @@ def test_body_brand_routes_check_client_access_without_the_middleware(agency, mo
     monkeypatch.setattr(clients, "brand_allowed", spy)
     hidden_before = load_brands(account_id=aid)["hidden-brand"].model_dump()
     monkeypatch.setenv("ADPILOT_INTELLIGENCE", aid)
+    import json as _json
+    monkeypatch.setenv("ADPILOT_WEB_TOOLS", _json.dumps({aid: ["browser", "rebuild"]}))
     for method, path, body in BODY_BRAND_ROUTES:
         seen.clear()
         r = mem.request(method, _PATH_IDS.get(path, path), content=_chunked(body),

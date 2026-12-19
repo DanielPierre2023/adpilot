@@ -1,0 +1,18 @@
+.webtools{max-width:1060px;margin:auto;color:var(--ink);overflow-wrap:anywhere}
+.webtools details{background:var(--field);border:1px solid var(--line);border-radius:18px;padding:clamp(12px,2vw,24px);margin:18px 0}
+.webtools summary{font:650 1.15rem var(--fd,system-ui);min-height:44px;cursor:pointer;line-height:44px}
+.webtools label{display:grid;gap:6px;margin-block:12px;min-width:0;font-size:.95rem}
+.webtools .wt-check{display:flex;align-items:center;gap:10px;min-height:44px}
+.webtools :is(input:not([type=checkbox]),textarea,select,button,.wt-download){font:inherit;color:inherit;min-height:44px;border:1px solid var(--line,currentColor);border-radius:10px;padding:10px;background-color:var(--field);box-sizing:border-box;min-width:0;max-width:100%}
+.webtools textarea{width:100%;min-height:100px;resize:vertical}
+.webtools button,.webtools .wt-download{cursor:pointer;font-weight:650;margin:4px 8px 4px 0;display:inline-block}
+.webtools button:disabled{opacity:.55;cursor:default}
+.webtools :focus-visible{outline:3px solid var(--accent,currentColor);outline-offset:3px}
+.webtools a{color:inherit;text-decoration:underline}
+.webtools .wt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.webtools .wt-grid>*{min-width:0}
+.webtools iframe{width:100%;height:520px;box-sizing:border-box;border:1px solid var(--line);border-radius:12px}
+.webtools .wt-status{font-size:.94rem;margin-block:10px}
+.webtools .wt-maps{font:400 16px/1.5 Roboto,Arial,sans-serif;letter-spacing:normal;color:#1F1F1F;background:white;padding:12px;display:inline-block;white-space:nowrap}
+.webtools article{border-top:1px solid var(--line);padding:14px 0}
+.webtools article p{margin-block:6px}

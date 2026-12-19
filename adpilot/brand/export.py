@@ -111,14 +111,7 @@ def candidates(html, url):
             yield item, "invalid_product"
 
 
-def project(aid, brand, url, req):
-    origin, path = origin_for(aid, url)
-    if req.origin is not None and req.origin != origin:
-        raise HTTPException(409, "authorized origin changed")
-    paths = list(dict.fromkeys(req.paths or [path]))
-    if any(not valid_path(p) for p in paths):
-        raise HTTPException(422, "supply a plain site path")
-    deadline = time.monotonic() + 15
+def check_robots(origin, paths, deadline):
     rules = fetch(origin + "/robots.txt", deadline, True)
     robot = RobotFileParser()
     robot.parse(rules.splitlines())
@@ -131,6 +124,17 @@ def project(aid, brand, url, req):
         or any(not robot.can_fetch(BOT, origin + p) for p in paths)
     ):
         raise HTTPException(403, "robots policy requires stopping")
+
+
+def project(aid, brand, url, req):
+    origin, path = origin_for(aid, url)
+    if req.origin is not None and req.origin != origin:
+        raise HTTPException(409, "authorized origin changed")
+    paths = list(dict.fromkeys(req.paths or [path]))
+    if any(not valid_path(p) for p in paths):
+        raise HTTPException(422, "supply a plain site path")
+    deadline = time.monotonic() + 15
+    check_robots(origin, paths, deadline)
     records, rejections, seen = [], [], set()
     for path in paths:
         source = origin + path
