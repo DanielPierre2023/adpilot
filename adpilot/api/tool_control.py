@@ -288,7 +288,7 @@ def validate(p, tool, args, head):
     return values, units
 
 
-def preview(p, req):
+def preview(p, req, *, workspace=None):
     aid = p["account"]
     store = get_store()
     head = store.control_read(aid, "policy")
@@ -315,6 +315,8 @@ def preview(p, req):
         units=units,
         brand=args["brand"],
     )
+    if workspace is not None:
+        binding["workspace"] = workspace
     fingerprint = digest([aid, rid, binding, args])
     existing = store.control_read(aid, rid)
     now = time.time()
@@ -389,6 +391,26 @@ def confirm(aid, user, req, *, inspect_only=False):
             "brand",
         )
     }
+    if "workspace" in entry:
+        from .. import brand_memory
+        from ..intelligence import features
+
+        context = binding["workspace"] = entry["workspace"]
+        features.require(aid, "assistant")
+        if not guarded(aid):
+            raise HTTPException(403, "governed actions disabled")
+        if context.get("draft_id"):
+            features.require(aid, "skills")
+            draft = store.control_read(aid, context["draft_id"])
+            if (
+                not draft
+                or draft["reviewer"] != entry["reviewer"]
+                or draft["brand"] != entry["brand"]
+                or draft["output"] != req.arguments.get("caption")
+                or draft["evidence"]["memory_version"]
+                != brand_memory.get(entry["brand"], aid)["version"]
+            ):
+                raise HTTPException(409, "draft or brand rules changed")
     if (
         entry["version"] != tool.version
         or req.digest != entry["digest"]

@@ -47,6 +47,8 @@ jobs:
         with: { node-version: 20 }
       - run: npm install
         working-directory: deploy/cloudflare
+      - name: Build the read-only code index for the checked-out revision
+        run: python3 scripts/build_code_map.py
       # --env="" = the top-level (production) environment; staging is `--env staging`
       - run: npx wrangler deploy --env=""
         working-directory: deploy/cloudflare

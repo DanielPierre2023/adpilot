@@ -354,6 +354,33 @@
         colors.appendChild(f.ctaColor.wrap);
       }
       form.appendChild(colors);
+      if (concept.brand) {
+        var proof = el('div', 'ap-proofs');
+        form.appendChild(proof);
+        var tokenPath = '/brands/' + encodeURIComponent(concept.brand) + '/design-tokens';
+        AP.api('/intelligence/capabilities', { quiet: true }).then(function (caps) {
+          if (!caps.tools.includes('design') || caps.role === 'viewer') return;
+          var btn = el('button', 'xpl-btn ap-proof', AP.t('ws.design') + ' · ' + AP.t('ws.preview'));
+          btn.type = 'button';
+          proof.before(btn);
+          btn.onclick = async function () {
+            btn.disabled = true;
+            try {
+              var active = await AP.api(tokenPath);
+              var sample = { headline: f.headline.input.value, cta: f.cta ? f.cta.input.value : 'Learn more', tokens: active.tokens };
+              var data = await AP.api(tokenPath + '/preview', { method: 'POST', body: sample });
+              proof.textContent = 'v' + active.version + ' · Aa ' + data.contrast + ' · ' + (data.issues.join(', ') || '✓');
+              data.previews.forEach(function (item) {
+                var img = el('img');
+                img.alt = item.placement + ' · ' + sample.headline;
+                img.src = AP.safeUrl(item.url, 'img');
+                proof.appendChild(img);
+              });
+            } catch (e) { proof.textContent = e.message; }
+            finally { btn.disabled = false; }
+          };
+        }).catch(function () {});
+      }
       f.primary = field('xpl.primary', start.primary, { multi: true, max: 3000 });
       form.appendChild(f.primary.wrap);
       f.hashtags = field('xpl.hashtags', start.hashtags, { max: 600 });

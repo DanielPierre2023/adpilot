@@ -1,0 +1,13 @@
+.ap-work {max-width:980px;margin:auto;overflow-wrap:anywhere}
+.ap-work details {padding:16px;border:1px solid currentColor;border-radius:16px;margin-block:16px}
+.ap-work summary {font-weight:650;font-size:1.05rem;cursor:pointer;padding:8px}
+.ap-work .fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:14px;margin:16px 0}
+.ap-work label {display:grid;gap:6px;min-width:0;font-size:.92em}
+.ap-work :is(input,textarea,select,button) {color:inherit;background:transparent;font:inherit;border:1px solid currentColor;border-radius:9px;padding:9px;min-height:44px;width:100%;min-width:0;box-sizing:border-box}
+.ap-work option {background:Canvas;color:CanvasText}
+.ap-work button {cursor:pointer;font-weight:600;width:auto;margin:4px}
+.ap-work button:disabled {opacity:.55;cursor:default}
+.ap-work :focus-visible,.ap-proof:focus-visible {outline:3px solid #2986dc;outline-offset:3px}
+.ap-work pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.55}
+.ap-work a {color:inherit;text-decoration:underline}
+.ap-proofs img {width:47%;height:auto;vertical-align:top;margin:1%;border-radius:8px}

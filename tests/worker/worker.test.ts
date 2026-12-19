@@ -31,6 +31,12 @@ describe("containerEnv", () => {
     });
   });
 
+  test("passes the workspace rollout and repository ACL to containers", () => {
+    const flags = { ADPILOT_INTELLIGENCE: "tenant", ADPILOT_INTELLIGENCE_TOOLS: "design",
+      ADPILOT_CODE_MAP_ACL: '{"DanielPierre2023/adpilot":["engineer"]}' };
+    expect(containerEnv(flags)).toMatchObject(flags);
+  });
+
   test("an explicit ADPILOT_ENV is kept", () => {
     expect(containerEnv({ ADPILOT_ENV: "staging" }).ADPILOT_ENV).toBe("staging");
   });

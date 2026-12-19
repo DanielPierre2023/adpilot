@@ -568,6 +568,8 @@ def test_saved_copy_edits_keep_their_brand_and_apply_client_access(agency):
 # so each of these routes must check the brand itself.
 _H = "hidden-brand"
 BODY_BRAND_ROUTES = [
+    ("POST", "/assistant/preview", {"brand": _H, "request_id": "scope-test", "steps": [{"intent": "find"}]}),
+    ("POST", "/marketing-skills/{task}/draft", {"brand": _H, "request_id": "scope-test", "reviewer": "owner"}),
     ("POST", "/generate", {"brand": _H}),
     ("POST", "/autopilot/launch", {"brand": _H}),
     ("POST", "/autopilot/optimize", {"brand": _H}),
@@ -603,7 +605,8 @@ BODY_BRAND_ROUTES = [
                                    "offer": "link", "url": "https://p.example.com/guide"}),
     ("PUT", "/publish/dm-flows/{fid}", {"brand": _H, "connection_id": "conn-open-1", "enabled": False}),
 ]
-_PATH_IDS = {"/studio/copy/{key}": "/studio/copy/imgchunked01", "/creatives/{doc_id}": "/creatives/cdchunked1",
+_PATH_IDS = {"/marketing-skills/{task}/draft": "/marketing-skills/social-post/draft",
+             "/studio/copy/{key}": "/studio/copy/imgchunked01", "/creatives/{doc_id}": "/creatives/cdchunked1",
              "/videos/{doc_id}": "/videos/vdopen9", "/publish/dm-flows/{fid}": "/publish/dm-flows/dmopen9"}
 
 
@@ -640,6 +643,7 @@ def test_body_brand_routes_check_client_access_without_the_middleware(agency, mo
 
     monkeypatch.setattr(clients, "brand_allowed", spy)
     hidden_before = load_brands(account_id=aid)["hidden-brand"].model_dump()
+    monkeypatch.setenv("ADPILOT_INTELLIGENCE", aid)
     for method, path, body in BODY_BRAND_ROUTES:
         seen.clear()
         r = mem.request(method, _PATH_IDS.get(path, path), content=_chunked(body),

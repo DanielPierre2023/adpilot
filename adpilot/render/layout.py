@@ -79,6 +79,7 @@ class Concept:
     badge: str = ""                                   # offer / format fact: "FREE · 29 PAGES", "-30%", "NEW"
     highlight: str = ""                               # exact substring of the headline set in the accent colour
     composition: str = "photo_hero"                   # photo_hero | poster | typographic
+    margin_percent: int | None = None  # optional promoted brand spacing
 
 
 def composition_of(value: Optional[str], photo: bool) -> str:
@@ -273,7 +274,7 @@ def layout(c: Concept, p: Placement, doc_id: str):
     W, H = p.width, p.height
     u = math.sqrt(W * H) / 1080.0
     st, sr, sb, sl = p.safe
-    m = round(0.062 * min(W, H))
+    m = round((c.margin_percent / 100 if c.margin_percent else 0.062) * min(W, H))
     L, R = max(m, sl * W + m * 0.5), W - max(m, sr * W + m * 0.5)
     Tp, B = max(m, st * H + m * 0.35), H - max(m, sb * H + m * 0.35)
     rtl = fonts.text_direction(" ".join([c.headline, c.subhead, c.kicker])) == "rtl"
@@ -487,7 +488,7 @@ def _layout_poster(c: Concept, p: Placement, doc_id: str, comp: str):
     st, sr, sb, sl = p.safe
     s = min(W, H * 1.2) / 1080.0
     g = max(8.0, round(44 * s))
-    M = 2 * g
+    M = round(c.margin_percent * min(W, H) / 100) if c.margin_percent else 2 * g
     L, R = max(M, sl * W + g), W - max(M, sr * W + g)
     Tp, B = max(M, st * H + g), H - max(M, sb * H + g)
     lang = c.language or ""
