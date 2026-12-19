@@ -1,6 +1,7 @@
 """Source-bound search. Only fixed public pages are fetched. Query text stays local."""
 
 import re
+import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote
@@ -46,9 +47,17 @@ def search(provider, query):
         "content_type": "untrusted_reference",
     }
     try:
+        deadline = time.monotonic() + 6
         for url in [origin, *CANONICAL.get(provider, [])]:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return result
             response = netguard.safe_get(
-                url, follow_redirects=False, timeout=4, deadline=6, max_bytes=2500000
+                url,
+                follow_redirects=False,
+                timeout=min(4, remaining),
+                deadline=remaining,
+                max_bytes=2500000,
             )
             if response.status_code not in (301, 302, 307, 308):
                 break

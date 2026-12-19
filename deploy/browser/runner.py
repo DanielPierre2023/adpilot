@@ -76,7 +76,11 @@ def once(client):
         return False
 
     def active():
-        return client.post("check", json=lease, timeout=3).is_success
+        response = client.post("check", json=lease, timeout=3)
+        if response.status_code != 200:
+            return False
+        body = response.json()
+        return isinstance(body, dict) and body.get("active") is True
 
     try:
         checks = execute(data["html"], active)

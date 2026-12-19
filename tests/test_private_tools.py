@@ -416,3 +416,48 @@ def test_forbidden_audio_and_replay(lab):
         lab.owner.post("/desktop/jobs", json=req).json()["job"]["status"] == "completed"
     )
     assert c.post("/private-device/poll").json()["task"] is None
+
+
+def test_live_check_rechecks_distinct_job_owner(lab):
+    c, auth = paired(lab, "desktop")
+    job = lab.owner.post("/desktop/jobs", json=task(auth)).json()["job"]
+    c.post("/private-device/poll").raise_for_status()
+    ticket = {"job": job["id"]}
+    c.post("/private-device/approve", json=ticket).raise_for_status()
+    state = s.read(lab.aid, "desktop")
+    state["job"]["actor"] = "removed-user"
+    s.save(lab.aid, "desktop", state)
+    assert c.post("/private-device/check", json=ticket).status_code == 403
+
+
+def test_device_check_observes_concurrent_revoke(lab, monkeypatch):
+    c, auth = paired(lab, "desktop")
+    job = lab.owner.post("/desktop/jobs", json=task(auth)).json()["job"]
+    c.post("/private-device/poll").raise_for_status()
+    ticket = {"job": job["id"]}
+    c.post("/private-device/approve", json=ticket).raise_for_status()
+    original = s.still_current
+
+    def revoke_before_fence(session, current):
+        s.revoke(lab.aid, "desktop", session[2]["owner"], auth["device"])
+        return original(session, current)
+
+    monkeypatch.setattr(s, "still_current", revoke_before_fence)
+    assert c.post("/private-device/check", json=ticket).json() == {"active": False}
+    assert "device" not in s.read(lab.aid, "desktop")
+
+
+def test_private_maintenance_rotates_bounded_batches(lab, monkeypatch):
+    from adpilot import gdpr
+    from adpilot.store.records import PLATFORM
+
+    monkeypatch.setenv("ADPILOT_PRIVATE_TOOLS", json.dumps({"a": [], "b": [], "c": []}))
+    seen = []
+    monkeypatch.setattr(s, "sweep", lambda aid, kind: seen.append((aid, kind)))
+    for expected in ["a", "b", "c", "a"]:
+        seen.clear()
+        gdpr.run_retention(limit=1)
+        assert seen == [(expected, "voice"), (expected, "desktop")]
+    saved = s.get_store().control_read(PLATFORM, "maintenance.private.offset")
+    assert saved["offset"] == 1
+    assert "device" not in saved and "grant" not in saved

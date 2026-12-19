@@ -378,6 +378,16 @@ def packet(aid, kind, s, phase, token):
     return {"task": task, "signature": encode(key.sign(canonical(task)))}
 
 
+def still_current(session, job):
+    # Read-only compare-and-swap fence after the final permission lookup.
+    aid, kind, state, _ = session
+    return get_store().control_commit(
+        aid,
+        [dict(rid="private." + kind, expected=state["seq"])],
+        expires=job["expires"],
+    )
+
+
 def transition(session, req=None):
     aid, kind, s, token = session
     j = s.get("job", {})

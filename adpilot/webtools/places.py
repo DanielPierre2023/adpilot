@@ -2,6 +2,7 @@
 
 import os
 import re
+import time
 from urllib.parse import urlsplit
 import httpx
 from fastapi import HTTPException
@@ -97,6 +98,7 @@ def request(aid, req):
     }
     url = BASE + (":searchText" if search else "/" + req.place_id)
     body = {"json": {"textQuery": req.query, "pageSize": req.limit}} if search else {}
+    deadline = time.monotonic() + 12
     try:
         with httpx.Client(
             timeout=httpx.Timeout(6, connect=3), follow_redirects=False, trust_env=False
@@ -112,9 +114,14 @@ def request(aid, req):
                     raise HTTPException(502, "Places request failed")
                 data = bytearray()
                 for chunk in response.iter_bytes():
+                    if time.monotonic() >= deadline:
+                        raise HTTPException(504, "Places timed out")
                     data.extend(chunk)
                     if len(data) > 262144:
                         raise ValueError()
+        require(aid, "places")
+        if not available(aid):
+            raise HTTPException(403, "Places access changed")
         import json
 
         doc = json.loads(data)

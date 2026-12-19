@@ -33,8 +33,8 @@ def require(aid, tool):
         raise HTTPException(404, "web tool unavailable")
 
 
-def commit(aid, rows):
-    if not get_store().control_commit(aid, rows):
+def commit(aid, rows, *, expires=None):
+    if not get_store().control_commit(aid, rows, expires=expires):
         raise HTTPException(409, "record changed, reload before retrying")
 
 
@@ -92,4 +92,6 @@ def read_page(aid, brand, source):
     verify(aid, brand, source)
     deadline = time.monotonic() + 12
     export.check_robots(source.origin, [source.path], deadline)
-    return export.fetch(source.origin + source.path, deadline)
+    html = export.fetch(source.origin + source.path, deadline)
+    verify(aid, brand, source)
+    return html

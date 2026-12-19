@@ -60,3 +60,24 @@ test("control ledger checks all revisions before reserving any budget", async ()
   expect(await t.query(api.records.getRecord,{accountId:"other",...key})).toBeNull();
   await expect(apply([rows[0],rows[0]])).rejects.toThrow();
 });
+
+test("device read fence observes revocation, expiry and independent worker updates", async () => {
+  vi.stubEnv("ADPILOT_BACKEND_KEY", "k3y");
+  const t = convexTest(schema, modules);
+  const accountId = "agency";
+  const rid = "private.desktop";
+  const commit = (rows: {rid: string; expected: number; value?: object}[], expires?: number) =>
+    t.mutation(api.records.commitControl, {accountId, rows, ...K, ...(expires === undefined ? {} : {expires})});
+  const fence = [{rid, expected: 1}];
+  expect(await commit([{rid, expected: 0, value: {job: {status: "approved"}}}])).toBe(true);
+  expect(await commit(fence, 1)).toBe(false);
+  expect(await commit(fence)).toBe(true);
+  expect(await commit([{rid: "web.browser.v1", expected: 0, value: {items: []}}])).toBe(true);
+  expect(await commit(fence)).toBe(true);
+  expect(await commit([{rid, expected: 1, value: {audit: ["revoked"]}}])).toBe(true);
+  expect(await commit(fence)).toBe(false);
+  expect(await commit([{rid, expected: 1, value: {job: {status: "completed"}}}])).toBe(false);
+  const row = await t.query(api.records.getRecord, {accountId, rid, collection: "tool_control", ...K});
+  expect(row.seq).toBe(2);
+  expect(row.job).toBeUndefined();
+});

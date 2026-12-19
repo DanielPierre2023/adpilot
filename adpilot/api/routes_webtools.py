@@ -82,7 +82,7 @@ def claim(aid=Depends(browser.authenticate)):
 
 @router.post("/web-worker/check")
 def check(req: browser.Lease, aid=Depends(browser.authenticate)):
-    browser.leased(aid, req)
+    browser.check_lease(aid, req)
     return {"active": True}
 
 
@@ -110,7 +110,7 @@ def site(aid, rid, user):
 
 @router.get("/site-rebuilds/{rid}")
 def preview(rid: str, user=editor, aid=account, _a=active):
-    return rebuild.preview(site(aid, rid, user))
+    return rebuild.preview(site(aid, rid, user), aid)
 
 
 @router.put("/site-rebuilds/{rid}")
@@ -130,7 +130,7 @@ def approve(rid: str, req: rebuild.Approval, user=owner, aid=account, _a=active)
 
 @router.get("/site-rebuilds/{rid}/export")
 def export(rid: str, user=editor, aid=account, _a=active):
-    data = rebuild.preview(site(aid, rid, user))
+    data = rebuild.preview(site(aid, rid, user), aid)
     if not data["approved"]:
         raise HTTPException(409, "review the current revision")
     return Response(

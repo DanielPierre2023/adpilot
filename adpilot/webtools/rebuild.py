@@ -143,7 +143,27 @@ def render(data, theme):
 </main><footer><a href="#top">{top}</a></footer></body></html>"""
 
 
-def preview(rec):
+def current_reviewer(aid, rec):
+    from .. import accounts, clients, users
+
+    actor = rec["approval"].get("actor")
+    if not actor or not aid:
+        return False
+    if os.getenv("ADPILOT_SITE_TWO_PERSON") == "1" and actor in (
+        rec["author"],
+        rec["editor"],
+    ):
+        return False
+    reviewer = users.get_user_by_id(actor)
+    return bool(
+        reviewer
+        and reviewer.get("role") == "owner"
+        and accounts.current_account_id(reviewer) == aid
+        and clients.brand_allowed(reviewer, rec["brand"])
+    )
+
+
+def preview(rec, aid=None):
     from ..api.tool_control import digest
 
     html = render(rec["model"], rec["theme"])
@@ -155,7 +175,8 @@ def preview(rec):
         model=rec["model"],
         html=html,
         fingerprint=fp,
-        approved=rec.get("approval", {}).get("fingerprint") == fp,
+        approved=rec.get("approval", {}).get("fingerprint") == fp
+        and current_reviewer(aid, rec),
         expires=rec["expires"],
     )
 
@@ -241,5 +262,5 @@ def update(aid, rec, actor, req):
             editor=actor,
             model=req.model.model_dump() if isinstance(req, Edit) else rec["original"],
         )
-    commit(aid, [row(rec["id"], rec, data)])
-    return preview({**data, "id": rec["id"], "seq": rec["seq"] + 1})
+    commit(aid, [row(rec["id"], rec, data)], expires=rec["expires"])
+    return preview({**data, "id": rec["id"], "seq": rec["seq"] + 1}, aid)

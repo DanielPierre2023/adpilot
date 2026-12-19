@@ -399,3 +399,119 @@ def test_robots_block_both_paths(web, monkeypatch):
     job = web.owner.post("/browser-runs", json=RUN).json()
     assert web.worker.post("/web-worker/claim").json()["job"] is None
     assert web.owner.get("/browser-runs/" + job["id"]).json()["status"] == "failed"
+
+
+def test_revoke_origin_during_fetch(web, monkeypatch):
+    rid = web.owner.post("/browser-runs", json=RUN).json()["id"]
+    original = browser.read_page
+
+    def withdraw(*args):
+        page = original(*args)
+        monkeypatch.setenv("ADPILOT_EXPORT_ORIGINS", "{}")
+        return page
+
+    monkeypatch.setattr(browser, "read_page", withdraw)
+    result = web.worker.post("/web-worker/claim")
+    assert result.json() == {"job": None}
+    assert web.owner.get("/browser-runs/" + rid).json()["status"] == "failed"
+
+
+def test_revoke_origin_during_worker_run(web, monkeypatch):
+    web.owner.post("/browser-runs", json=RUN).raise_for_status()
+    lease = web.worker.post("/web-worker/claim").json()["job"]
+    monkeypatch.setenv("ADPILOT_EXPORT_ORIGINS", "{}")
+    assert web.worker.post("/web-worker/check", json=lease).status_code == 403
+    assert (
+        web.worker.post("/web-worker/finish", json=dict(lease, checks=None)).status_code
+        == 200
+    )
+
+
+def test_recheck_site_approval_on_export(web, monkeypatch):
+    rec = web.owner.post("/site-rebuilds", json=SOURCE).json()
+    path = "/site-rebuilds/" + rec["id"]
+    approved = web.owner.post(
+        path + "/approve",
+        json=dict(
+            version=rec["version"],
+            fingerprint=rec["fingerprint"],
+            rights_confirmed=True,
+        ),
+    )
+    assert approved.json()["approved"]
+    monkeypatch.setenv("ADPILOT_SITE_TWO_PERSON", "1")
+    assert web.owner.get(path + "/export").status_code == 409
+    assert not web.owner.get(path).json()["approved"]
+    monkeypatch.delenv("ADPILOT_SITE_TWO_PERSON")
+    from adpilot.webtools import rebuild
+    from adpilot import users
+
+    record = rebuild.load(web.aid, rec["id"])
+    assert rebuild.preview(record, web.aid)["approved"]
+    monkeypatch.setattr(users, "get_user_by_id", lambda uid: None)
+    assert not rebuild.preview(record, web.aid)["approved"]
+
+
+@pytest.mark.parametrize("body", [{"active": False}, {"active": 1}, {}, [], None])
+def test_browser_worker_needs_explicit_liveness(monkeypatch, body):
+    from deploy.browser import runner
+
+    def transport(request):
+        if request.url.path == "/claim":
+            return httpx.Response(200, json={"job": {"id": "job"}, "html": PAGE})
+        if request.url.path == "/check":
+            return httpx.Response(200, content=json.dumps(body))
+        assert request.url.path == "/finish"
+        assert json.loads(request.content)["checks"] is None
+        return httpx.Response(200, json={})
+
+    def unexpected_launch(*args, **kwargs):
+        pytest.fail("worker must not start a container without explicit authorization")
+
+    monkeypatch.setattr(runner.subprocess, "Popen", unexpected_launch)
+    with httpx.Client(
+        base_url="https://worker.invalid", transport=httpx.MockTransport(transport)
+    ) as worker:
+        assert runner.once(worker)
+
+
+def test_places_withdrawn_while_waiting(web, monkeypatch):
+    def provider(request):
+        monkeypatch.setenv("ADPILOT_WEB_TOOLS", "{}")
+        return httpx.Response(200, json={"places": []})
+
+    mock_places(monkeypatch, provider)
+    assert (
+        web.owner.post(
+            "/places/search", json={"query": "Art studios Cyprus"}
+        ).status_code
+        == 404
+    )
+
+
+def test_browser_completion_must_commit_before_expiry(web, monkeypatch):
+    web.owner.post("/browser-runs", json=RUN).raise_for_status()
+    lease = web.worker.post("/web-worker/claim").json()["job"]
+    from adpilot.webtools import common
+
+    store = get_store()
+    monkeypatch.setattr(common, "get_store", lambda: store)
+    commit = store.control_commit
+    deadlines = []
+
+    def too_late(aid, rows, expires=None):
+        deadlines.append(expires)
+        return commit(aid, rows, expires=1 if expires else None)
+
+    monkeypatch.setattr(store, "control_commit", too_late)
+    result = web.worker.post("/web-worker/finish", json=dict(lease, checks=None))
+    assert result.status_code == 409
+    assert deadlines and all(deadlines)
+
+
+def test_places_response_over_deadline_is_discarded(web, monkeypatch):
+    clock = iter([0, 13])
+    monkeypatch.setattr(places, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    mock_places(monkeypatch, lambda req: httpx.Response(200, json={"places": []}))
+    response = web.owner.post("/places/search", json={"query": "Art studios Cyprus"})
+    assert response.status_code == 504

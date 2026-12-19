@@ -30,7 +30,7 @@ from fastapi import Body, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 
 from ..brand.export import ExportRequest
-from .deps import current_account_id, new_router, require_role
+from .deps import current_account_id, new_router, require_role, require_active_account
 
 router = new_router(tags=["intel"])
 
@@ -346,7 +346,8 @@ def llm_usage(month: Optional[str] = None, _r=Depends(require_role("viewer")),
 
 @router.post("/brands/{slug}/intel/export")
 def intel_export(slug: str, req: ExportRequest, response: Response,
-                 user=Depends(require_role("editor")), aid=Depends(current_account_id)):
+                 user=Depends(require_role("editor")), aid=Depends(current_account_id),
+                 _active=Depends(require_active_account)):
     """Opt-in normalized projection. Never changes the stored profile or uses an LLM."""
     from ..brand.export import project
     from .tool_control import enabled
@@ -356,7 +357,12 @@ def intel_export(slug: str, req: ExportRequest, response: Response,
     brand = _brand(slug, aid, user)
     _limit("scrape", aid, "ADPILOT_RATE_SCRAPE_PER_MIN", 8)
     response.headers["Cache-Control"] = "private, no-store"
-    return project(aid, slug, brand.url, req)
+    result = project(aid, slug, brand.url, req)
+    if not enabled("INTEL_EXPORT", aid):
+        raise HTTPException(404, "export disabled")
+    if _brand(slug, aid, user).url != brand.url:
+        raise HTTPException(409, "brand changed during export")
+    return result
 
 
 @router.get("/brands/{slug}/intel/export")

@@ -585,15 +585,37 @@ def run_retention(limit: int = 500) -> dict:
     except Exception as e:
         _log.warning("retention: export purge failed: %s", type(e).__name__)
     from .private_tools.policy import pilots
-    targets = pilots()
-    if targets:
+    targets = sorted(pilots())
+    if targets and limit > 0:
         from .private_tools.service import sweep
-        for aid in sorted(targets)[:limit]:
+        # Rotate bounded batches across replicas. Store only an offset, never
+        # device identifiers, consent, media or tenant names in platform state.
+        cursor = "maintenance.private.offset"
+        start = 0
+        prior = None
+        if len(targets) > limit:
+            try:
+                prior = s.control_read(PLATFORM, cursor)
+                start = int(prior.get("offset", 0)) % len(targets)
+            except Exception as exc:
+                prior = None
+                _log.warning("retention: private cursor unavailable: %s", type(exc).__name__)
+        batch = (targets[start:] + targets[:start])[:limit]
+        for aid in batch:
             for kind in ("voice", "desktop"):
                 try:
                     sweep(aid, kind)
                 except Exception as exc:
                     _log.warning("retention: private device cleanup failed: %s", type(exc).__name__)
+        if prior is not None:
+            try:
+                # A concurrent sweep can advance the same cursor first.
+                s.control_commit(PLATFORM, [{
+                    "rid": cursor, "expected": prior.get("seq", 0),
+                    "value": {"offset": (start + len(batch)) % len(targets)},
+                }])
+            except Exception as exc:
+                _log.warning("retention: private cursor update failed: %s", type(exc).__name__)
     days = retention_days()
     if days:
         cutoff = time.time() - days * 86400

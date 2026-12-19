@@ -96,9 +96,10 @@ def authorize(req: svc.Ticket, session=device_session):
 @router.post("/private-device/check")
 def check(req: svc.Ticket, session=device_session):
     job = session[2].get("job", {})
-    return {
-        "active": job.get("id") == req.job and job["status"] in ("claimed", "approved")
-    }
+    if job.get("id") != req.job or job["status"] not in ("claimed", "approved"):
+        return {"active": False}
+    svc.check_owner(session[0], job["actor"])
+    return {"active": svc.still_current(session, job)}
 
 
 @router.post("/private-device/finish")

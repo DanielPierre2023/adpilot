@@ -72,10 +72,10 @@ def load(aid):
     return rec, items
 
 
-def save(aid, rec, items):
+def save(aid, rec, items, *, expires=None):
     from ..api.tool_control import row
 
-    commit(aid, [row(QUEUE, rec, {"items": items})])
+    commit(aid, [row(QUEUE, rec, {"items": items})], expires=expires)
 
 
 def public(item):
@@ -133,7 +133,7 @@ def cancel(aid, rid, actor):
         raise HTTPException(403, "only author or owner may cancel")
     if item["status"] in ("queued", "running"):
         item["status"] = "cancelled"
-        save(aid, rec, items)
+        save(aid, rec, items, expires=item["expires"])
     return public(item)
 
 
@@ -169,6 +169,13 @@ def leased(aid, req):
     return rec, items, item
 
 
+def check_lease(aid, req):
+    _, _, item = leased(aid, req)
+    eligible(aid, item)
+    # Re-read after the account and brand lookups to observe cancellation.
+    leased(aid, req)
+
+
 def claim(aid):
     from ..api.tool_control import digest
 
@@ -178,15 +185,15 @@ def claim(aid):
         return {"job": None}
     lease = Lease(id=item["id"], token=secrets.token_hex(32))
     item.update(status="running", lease=digest(lease.token), expires=time.time() + 75)
-    save(aid, rec, items)
+    save(aid, rec, items, expires=min(item["created"] + 300, item["expires"]))
     try:
         page = read_page(aid, eligible(aid, item), Run(**item["source"]))
         if len(page.encode()) > 1500000:
             raise ValueError()
+        check_lease(aid, lease)
     except Exception:
         finish(aid, Finish(**lease.model_dump(), checks=None))
         return {"job": None}
-    leased(aid, lease)
     return {"job": lease.model_dump(), "html": page}
 
 
@@ -208,5 +215,5 @@ def _finish(aid, req):
             raise HTTPException(422, "invalid viewports")
         item["checks"] = [m.model_dump() for m in req.checks]
     item["status"] = "completed" if req.checks else "failed"
-    save(aid, rec, items)
+    save(aid, rec, items, expires=item["expires"])
     return public(item)

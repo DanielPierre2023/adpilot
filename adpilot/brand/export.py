@@ -137,8 +137,10 @@ def project(aid, brand, url, req):
     check_robots(origin, paths, deadline)
     records, rejections, seen = [], [], set()
     for path in paths:
+        origin_for(aid, url)
         source = origin + path
         html = fetch(source, deadline)
+        origin_for(aid, url)
         for pos, (item, reason) in enumerate(candidates(html, source), 1):
             if len(records) + len(rejections) >= MAX_ROWS:
                 raise HTTPException(413, "too many products, narrow the selection")

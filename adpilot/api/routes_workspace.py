@@ -17,7 +17,11 @@ from .deps import (
 from .routes_intel import _brand, _limit
 from .routes_api import api_key, _call
 
-router = new_router(tags=["workspace"])
+def no_store(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+
+
+router = new_router(tags=["workspace"], dependencies=[Depends(no_store)])
 
 
 def guard(aid, name):

@@ -310,3 +310,22 @@ def test_applied_design_is_tenant_bound(studio):
     assert concept.margin_percent is None
     design.apply_active(concept, aid)
     assert concept.margin_percent == 9 and concept.head_family == "Poppins"
+
+
+def test_document_alias_shares_deadline(studio, monkeypatch):
+    from adpilot.intelligence import references
+    from types import SimpleNamespace
+
+    clock = iter([0, 0, 7])
+    calls = []
+
+    def redirect(url, **opts):
+        calls.append(url)
+        return netguard.SafeResponse(301, {}, b"", url)
+
+    monkeypatch.setattr(
+        references, "time", SimpleNamespace(monotonic=lambda: next(clock))
+    )
+    monkeypatch.setattr(netguard, "safe_get", redirect)
+    assert references.search("anthropic", "plugins")["status"] == "unverified"
+    assert len(calls) == 1

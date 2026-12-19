@@ -100,3 +100,22 @@ def test_export_rechecks_authorized_origin_and_tenant_flag(site, monkeypatch):
     assert a.get(URL).json() == {"enabled": False}
     assert a.post(URL, json=BODY).status_code == 404
     assert calls == []
+
+
+def test_origin_withdrawn_while_reading_first_product(site, monkeypatch):
+    from adpilot.brand import export
+
+    a, _, pages, calls = site
+    fetch = export.fetch
+
+    def withdraw(url, *args, **kwargs):
+        result = fetch(url, *args, **kwargs)
+        if url.endswith("/"):
+            monkeypatch.setenv("ADPILOT_EXPORT_ORIGINS", "{}")
+        return result
+
+    monkeypatch.setattr(export, "fetch", withdraw)
+    result = a.post(URL, json=dict(BODY, paths=["/", "/another"]))
+    assert result.status_code == 403
+    assert calls == ["/robots.txt", "/"]
+    assert "Salt Kiln" not in result.text
