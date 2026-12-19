@@ -410,6 +410,16 @@ class ConvexStore(Store):
     def _insufficient(e: "ConvexError") -> bool:
         return "insufficient balance" in str(e).lower()
 
+
+    def control_read(self, aid, rid):
+        return self.get_record("tool_control", rid, aid) or {}
+
+    def control_commit(self, aid, rows, expires=None):
+        args = {"accountId": _rec.norm_account(aid), "rows": rows}
+        if expires is not None:
+            args["expires"] = expires
+        return self._mutation("records:commitControl", args) is True
+
     def put_record(self, collection, rid, data, account_id):
         a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
         rec = _rec.stamp(data, r, a)

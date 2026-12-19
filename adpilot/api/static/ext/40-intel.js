@@ -5,6 +5,7 @@
   if (!AP || typeof document === 'undefined' || !AP.registerView || !AP.on) return;
 
   AP.i18n.add('en', {
+    'intel.export': 'Export product JSON', 'intel.rights': 'I have permission to read and export products from',
     'intel.brief': 'Campaign brief', 'intel.briefSub': 'What the site says about who it serves and why it wins — the planner, the copywriters and the art director write against this.', 'intel.briefNone': 'No brief yet: read the site again with AI text available, or write the positioning in Brand memory.', 'intel.positioning': 'Positioning', 'intel.audiences': 'Audiences', 'intel.pain': 'Pain', 'intel.desire': 'Wants', 'intel.messages': 'Key messages', 'intel.proof': 'Proof points', 'intel.objections': 'Objections answered', 'intel.hooks': 'Hooks the site supports', 'intel.keywords': 'Search & answer-engine terms', 'intel.ctas': 'Calls to action', 'intel.tone': 'Tone', 'intel.pillars': 'Content pillars', 'intel.competitors': 'Competitors named', 'intel.socials': 'Social profiles', 'intel.contact': 'Contact', 'intel.languages': 'Site languages',
     'intel.operatorOnly': 'Operator view: only the platform admin sees this panel. Customers never see engines, keys or costs.', 'intel.notes': 'Checks', 'intel.flag.scene': 'The scene is AI-generated', 'intel.flag.pixels': 'Your product keeps its original pixels', 'intel.flag.edges': 'Check the edges of the cut-out',
     'intel.view': 'Site intel', 'intel.noBrand': 'Select a brand in Studio first.',
@@ -38,6 +39,7 @@
     'intel.task.draft': 'Drafts', 'intel.task.photoreal': 'Photographic scenes', 'intel.task.typography': 'Text in the picture', 'intel.task.vector': 'Vector & flat art', 'intel.task.edit': 'Edits of your picture'
   });
   AP.i18n.add('ro', {
+    'intel.export': 'Exportă produsele JSON', 'intel.rights': 'Am permisiunea de a citi și exporta produse de pe',
     'intel.brief': 'Brief de campanie', 'intel.briefSub': 'Ce spune site-ul despre cui se adresează și de ce câștigă — planificatorul, copywriterii și directorul artistic scriu pe baza lui.', 'intel.briefNone': 'Încă fără brief: citește site-ul din nou cu textul AI disponibil sau scrie poziționarea în Memoria brandului.', 'intel.positioning': 'Poziționare', 'intel.audiences': 'Audiențe', 'intel.pain': 'Problema', 'intel.desire': 'Dorința', 'intel.messages': 'Mesaje-cheie', 'intel.proof': 'Dovezi', 'intel.objections': 'Obiecții cu răspuns', 'intel.hooks': 'Hook-uri susținute de site', 'intel.keywords': 'Termeni de căutare', 'intel.ctas': 'Îndemnuri la acțiune', 'intel.tone': 'Ton', 'intel.pillars': 'Piloni de conținut', 'intel.competitors': 'Concurenți menționați', 'intel.socials': 'Profiluri sociale', 'intel.contact': 'Contact', 'intel.languages': 'Limbile site-ului',
     'intel.operatorOnly': 'Vedere de operator: doar administratorul platformei vede acest panou. Clienții nu văd niciodată motoare, chei sau costuri.', 'intel.notes': 'Verificări', 'intel.flag.scene': 'Decorul este generat de AI', 'intel.flag.pixels': 'Produsul tău păstrează pixelii originali', 'intel.flag.edges': 'Verifică marginile decupajului',
     'intel.view': 'Date site', 'intel.noBrand': 'Alege mai întâi un brand în Studio.',
@@ -71,6 +73,7 @@
     'intel.task.draft': 'Schițe', 'intel.task.photoreal': 'Scene fotografice', 'intel.task.typography': 'Text în imagine', 'intel.task.vector': 'Grafică vectorială', 'intel.task.edit': 'Editări ale imaginii tale'
   });
   AP.i18n.add('el', {
+    'intel.export': 'Εξαγωγή προϊόντων JSON', 'intel.rights': 'Έχω άδεια ανάγνωσης και εξαγωγής προϊόντων από',
     'intel.brief': 'Σύνοψη καμπάνιας', 'intel.briefSub': 'Τι λέει ο ιστότοπος για το ποιους εξυπηρετεί και γιατί υπερέχει — ο σχεδιασμός, οι κειμενογράφοι και η καλλιτεχνική διεύθυνση γράφουν με βάση αυτό.', 'intel.briefNone': 'Δεν υπάρχει ακόμη σύνοψη: διαβάστε ξανά τον ιστότοπο με διαθέσιμο κείμενο AI ή γράψτε την τοποθέτηση στη Μνήμη μάρκας.', 'intel.positioning': 'Τοποθέτηση', 'intel.audiences': 'Κοινά', 'intel.pain': 'Πρόβλημα', 'intel.desire': 'Επιθυμία', 'intel.messages': 'Βασικά μηνύματα', 'intel.proof': 'Αποδείξεις', 'intel.objections': 'Αντιρρήσεις με απάντηση', 'intel.hooks': 'Αφετηρίες που στηρίζει ο ιστότοπος', 'intel.keywords': 'Όροι αναζήτησης', 'intel.ctas': 'Κλήσεις σε δράση', 'intel.tone': 'Τόνος', 'intel.pillars': 'Πυλώνες περιεχομένου', 'intel.competitors': 'Ανταγωνιστές που αναφέρονται', 'intel.socials': 'Κοινωνικά προφίλ', 'intel.contact': 'Επικοινωνία', 'intel.languages': 'Γλώσσες ιστότοπου',
     'intel.operatorOnly': 'Προβολή διαχειριστή: μόνο ο διαχειριστής της πλατφόρμας βλέπει αυτόν τον πίνακα. Οι πελάτες δεν βλέπουν ποτέ μηχανές, κλειδιά ή κόστη.', 'intel.notes': 'Έλεγχοι', 'intel.flag.scene': 'Το σκηνικό δημιουργήθηκε από AI', 'intel.flag.pixels': 'Το προϊόν σας διατηρεί τα αρχικά pixel', 'intel.flag.edges': 'Ελέγξτε τις άκρες της αποκοπής',
     'intel.view': 'Στοιχεία ιστότοπου', 'intel.noBrand': 'Επιλέξτε πρώτα μια μάρκα στο Studio.',
@@ -104,6 +107,7 @@
     'intel.task.draft': 'Πρόχειρα', 'intel.task.photoreal': 'Φωτογραφικές σκηνές', 'intel.task.typography': 'Κείμενο μέσα στην εικόνα', 'intel.task.vector': 'Διανυσματικά γραφικά', 'intel.task.edit': 'Επεξεργασία της εικόνας σας'
   });
   AP.i18n.add('fr', {
+    'intel.export': 'Exporter les produits JSON', 'intel.rights': 'Je suis autorisé à lire et exporter les produits de',
     'intel.brief': 'Brief de campagne', 'intel.briefSub': 'Ce que le site dit de ses clients et de ce qui le distingue — le planificateur, les rédacteurs et la direction artistique écrivent à partir de là.', 'intel.briefNone': 'Pas encore de brief : relisez le site avec le texte IA disponible ou écrivez le positionnement dans la Mémoire de marque.', 'intel.positioning': 'Positionnement', 'intel.audiences': 'Audiences', 'intel.pain': 'Problème', 'intel.desire': 'Attente', 'intel.messages': 'Messages clés', 'intel.proof': 'Preuves', 'intel.objections': 'Objections traitées', 'intel.hooks': 'Accroches appuyées par le site', 'intel.keywords': 'Termes de recherche', 'intel.ctas': 'Appels à l’action', 'intel.tone': 'Ton', 'intel.pillars': 'Piliers de contenu', 'intel.competitors': 'Concurrents cités', 'intel.socials': 'Profils sociaux', 'intel.contact': 'Contact', 'intel.languages': 'Langues du site',
     'intel.operatorOnly': 'Vue opérateur : seul l’administrateur de la plateforme voit ce panneau. Les clients ne voient jamais les moteurs, les clés ni les coûts.', 'intel.notes': 'Contrôles', 'intel.flag.scene': 'La scène est générée par l’IA', 'intel.flag.pixels': 'Votre produit garde ses pixels d’origine', 'intel.flag.edges': 'Vérifiez les bords du détourage',
     'intel.view': 'Infos du site', 'intel.noBrand': 'Choisissez d’abord une marque dans le Studio.',
@@ -137,6 +141,7 @@
     'intel.task.draft': 'Brouillons', 'intel.task.photoreal': 'Scènes photographiques', 'intel.task.typography': 'Texte dans l’image', 'intel.task.vector': 'Illustrations vectorielles', 'intel.task.edit': 'Retouches de votre image'
   });
   AP.i18n.add('de', {
+    'intel.export': 'Produkte als JSON exportieren', 'intel.rights': 'Ich darf Produkte lesen und exportieren von',
     'intel.brief': 'Kampagnen-Briefing', 'intel.briefSub': 'Was die Website über ihre Kunden und ihren Vorsprung sagt — Planer, Texter und Art-Direction schreiben auf dieser Grundlage.', 'intel.briefNone': 'Noch kein Briefing: Lesen Sie die Website erneut mit verfügbarem KI-Text oder schreiben Sie die Positionierung in das Markengedächtnis.', 'intel.positioning': 'Positionierung', 'intel.audiences': 'Zielgruppen', 'intel.pain': 'Problem', 'intel.desire': 'Wunsch', 'intel.messages': 'Kernbotschaften', 'intel.proof': 'Belege', 'intel.objections': 'Beantwortete Einwände', 'intel.hooks': 'Von der Website gestützte Aufhänger', 'intel.keywords': 'Suchbegriffe', 'intel.ctas': 'Handlungsaufforderungen', 'intel.tone': 'Tonalität', 'intel.pillars': 'Inhaltssäulen', 'intel.competitors': 'Genannte Wettbewerber', 'intel.socials': 'Social-Profile', 'intel.contact': 'Kontakt', 'intel.languages': 'Sprachen der Website',
     'intel.operatorOnly': 'Betreiberansicht: Nur der Plattform-Administrator sieht dieses Panel. Kunden sehen niemals Engines, Schlüssel oder Kosten.', 'intel.notes': 'Prüfungen', 'intel.flag.scene': 'Die Szene ist KI-generiert', 'intel.flag.pixels': 'Ihr Produkt behält seine Originalpixel', 'intel.flag.edges': 'Prüfen Sie die Ränder des Freistellers',
     'intel.view': 'Website-Daten', 'intel.noBrand': 'Wählen Sie zuerst eine Marke im Studio.',
@@ -454,6 +459,30 @@
     });
     var row = el('div', 'ix-row'); row.appendChild(read);
     card.appendChild(row);
+    var exportPath = '/brands/' + slug + '/intel/export';
+    AP.api(exportPath, { quiet: true }).then(function (cap) {
+      if (!cap || !cap.enabled) return;
+      var consent = el('input'); consent.type = 'checkbox';
+      var label = el('label', 'ix-check');
+      label.appendChild(consent);
+      label.appendChild(el('span', '', AP.t('intel.rights') + ' ' + cap.origin));
+      var download = btn('intel.export', 'ghost', async function () {
+        if (!consent.checked || download.disabled) return;
+        download.disabled = true;
+        try {
+          var result = await AP.api(exportPath, { method: 'POST', body: { rights_confirmed: true, origin: cap.origin } });
+          var link = el('a');
+          link.href = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type:'application/json'}));
+          link.download = 'products.json';
+          link.click();
+          setTimeout(function () { URL.revokeObjectURL(link.href); }, 2000);
+        } catch (_) { /* AP.api shows the error */ }
+        finally { consent.checked = false; download.disabled = true; }
+      });
+      download.disabled = true;
+      consent.addEventListener('change', function () { download.disabled = !consent.checked; });
+      row.appendChild(label); row.appendChild(download);
+    }).catch(function () {});
     card.appendChild(body);
     // per-brand option: the homepage is the action page
     var lab = el('label', 'ix-check');

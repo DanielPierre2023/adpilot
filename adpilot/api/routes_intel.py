@@ -26,9 +26,10 @@ import os
 import re
 from typing import Literal, Optional
 
-from fastapi import Body, Depends, HTTPException
+from fastapi import Body, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 
+from ..brand.export import ExportRequest
 from .deps import current_account_id, new_router, require_role
 
 router = new_router(tags=["intel"])
@@ -341,3 +342,34 @@ def llm_usage(month: Optional[str] = None, _r=Depends(require_role("viewer")),
         # tenants see their call and token counts, never what the text cost the house
         u = {k: v for k, v in u.items() if k not in ("usd", "usd_byo")}
     return u
+
+
+@router.post("/brands/{slug}/intel/export")
+def intel_export(slug: str, req: ExportRequest, response: Response,
+                 user=Depends(require_role("editor")), aid=Depends(current_account_id)):
+    """Opt-in normalized projection. Never changes the stored profile or uses an LLM."""
+    from ..brand.export import project
+    from .tool_control import enabled
+
+    if not enabled("INTEL_EXPORT", aid):
+        raise HTTPException(404, "export disabled")
+    brand = _brand(slug, aid, user)
+    _limit("scrape", aid, "ADPILOT_RATE_SCRAPE_PER_MIN", 8)
+    response.headers["Cache-Control"] = "private, no-store"
+    return project(aid, slug, brand.url, req)
+
+
+@router.get("/brands/{slug}/intel/export")
+def export_capability(slug: str, user=Depends(require_role("viewer")), aid=Depends(current_account_id)):
+    from ..auth import role_at_least
+    from ..brand.export import origin_for
+    from .tool_control import enabled
+
+    brand = _brand(slug, aid, user)
+    if enabled("INTEL_EXPORT", aid) and role_at_least(user.get("role"), "editor"):
+        try:
+            origin, _ = origin_for(aid, brand.url)
+            return {"enabled": True, "origin": origin}
+        except HTTPException:
+            pass
+    return {"enabled": False}

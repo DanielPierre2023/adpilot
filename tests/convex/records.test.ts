@@ -43,3 +43,20 @@ test("counters enforce the floor and draw down in order", async () => {
   expect(await t.query(api.records.getCounters, { ...key, ...K })).toEqual({ inc: 0, pur: 1 });
   expect(await t.query(api.records.getCounters, { ...key, accountId: "globex", ...K })).toEqual({});
 });
+
+test("control ledger checks all revisions before reserving any budget", async () => {
+  vi.stubEnv("ADPILOT_BACKEND_KEY", "k3y");
+  const t = convexTest(schema, modules);
+  const accountId = "agency";
+  const rows = [{rid:"daily", expected:0, value:{units:2}},
+                {rid:"action", expected:0, value:{status:"reserved"}}];
+  const apply = (changes: typeof rows) => t.mutation(api.records.commitControl, {accountId, rows:changes, ...K});
+  await expect(t.mutation(api.records.commitControl, {accountId, rows})).rejects.toThrow();
+  expect(await t.mutation(api.records.commitControl, {accountId, rows, expires:1, ...K})).toBe(false);
+  expect(await apply(rows)).toBe(true);
+  expect(await apply([{...rows[0],expected:1,value:{units:4}},rows[1]])).toBe(false);
+  const key = {collection:"tool_control",rid:"daily",...K};
+  expect((await t.query(api.records.getRecord,{accountId,...key})).units).toBe(2);
+  expect(await t.query(api.records.getRecord,{accountId:"other",...key})).toBeNull();
+  await expect(apply([rows[0],rows[0]])).rejects.toThrow();
+});

@@ -221,3 +221,33 @@ export const drawDown = mutation({
     return taken;
   },
 });
+
+// Optimistic transaction for the tool policy, action ledger and daily budget.
+// A row with no value is a read fence (e.g. the policy at confirmation time).
+export const commitControl = mutation({
+  args: { accountId: v.string(), auth: v.optional(v.string()), expires: v.optional(v.number()),
+    rows: v.array(v.object({ rid: v.string(), expected: v.number(), value: v.optional(v.any()) })) },
+  handler: async (ctx, { accountId, auth, expires, rows }) => {
+    assertBackend(auth);
+    const collection = "tool_control";
+    if (!rows.length || rows.length > 6 || new Set(rows.map(r => r.rid)).size !== rows.length)
+      throw new Error("invalid control transaction");
+    const now = Date.now() / 1000;
+    if (expires !== undefined && now >= expires) return false;
+    const pending = [];
+    for (const { rid, expected, value } of rows) {
+      checkNames(accountId, collection, rid);
+      const old = await findRecord(ctx, accountId, collection, rid);
+      if ((old ? old.data.seq : 0) !== expected) return false;
+      if (value !== undefined) {
+        const data = { ...value, seq: expected + 1, id: rid, accountId, updatedAt: now };
+        pending.push({ old, data, rid });
+      }
+    }
+    for (const { old, data, rid } of pending) {
+      if (old) await ctx.db.patch(old._id, { data, updatedAt: now });
+      else await ctx.db.insert("records", { accountId, collection, rid, data, updatedAt: now });
+    }
+    return true;
+  },
+});

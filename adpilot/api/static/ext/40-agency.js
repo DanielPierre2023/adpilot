@@ -10,6 +10,19 @@
   // ---- i18n (EN/RO/EL/FR/DE kept in sync) -----------------------------------------
   var S = {
     en: {
+      "ag.ctrl.title": "Tool governance",
+      "ag.ctrl.policy": "Versioned policy (JSON)",
+      "ag.ctrl.reviewer": "Reviewer ID",
+      "ag.ctrl.units": "Units used today",
+      "ag.ctrl.json": "Review confirmation JSON",
+      "ag.ctrl.inspect": "Validate and inspect",
+      "ag.ctrl.approve": "Approve and submit once",
+      "ag.ctrl.invalid": "Invalid JSON",
+      "ag.ctrl.frozen": "Writes frozen",
+      "ag.ctrl.catalog": "Tool catalog",
+      "ag.ctrl.sent": "Submitted",
+      "ag.ctrl.previous": "Previous version to restore",
+      "ag.ctrl.restore": "Restore as new version",
       'ag.clients': 'Clients', 'ag.ads': 'Ads & analytics', 'ag.newClient': 'New client', 'ag.name': 'Name',
       'ag.needsApproval': 'Posts need client approval', 'ag.add': 'Add', 'ag.save': 'Save', 'ag.remove': 'Remove',
       'ag.brands': 'Brands', 'ag.addBrand': 'Add brand…', 'ag.usageCsv': 'Usage CSV', 'ag.month': 'Month',
@@ -43,6 +56,19 @@
       'ag.mcpHelp': 'MCP endpoint (Streamable HTTP), header Authorization: Bearer <key>:'
     },
     ro: {
+      "ag.ctrl.title": "Controlul instrumentelor",
+      "ag.ctrl.policy": "Politică versionată (JSON)",
+      "ag.ctrl.reviewer": "ID evaluator",
+      "ag.ctrl.units": "Unități folosite azi",
+      "ag.ctrl.json": "Date de confirmare JSON",
+      "ag.ctrl.inspect": "Validează și verifică",
+      "ag.ctrl.approve": "Aprobă și trimite o dată",
+      "ag.ctrl.invalid": "JSON nevalid",
+      "ag.ctrl.frozen": "Scriere suspendată",
+      "ag.ctrl.catalog": "Catalog de instrumente",
+      "ag.ctrl.sent": "Trimis",
+      "ag.ctrl.previous": "Versiune de restaurat",
+      "ag.ctrl.restore": "Restaurează ca versiune nouă",
       'ag.clients': 'Clienți', 'ag.ads': 'Reclame și analiză', 'ag.newClient': 'Client nou', 'ag.name': 'Nume',
       'ag.needsApproval': 'Postările necesită aprobarea clientului', 'ag.add': 'Adaugă', 'ag.save': 'Salvează', 'ag.remove': 'Elimină',
       'ag.brands': 'Branduri', 'ag.addBrand': 'Adaugă brand…', 'ag.usageCsv': 'Consum CSV', 'ag.month': 'Luna',
@@ -76,6 +102,19 @@
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), antet Authorization: Bearer <cheie>:'
     },
     el: {
+      "ag.ctrl.title": "Έλεγχος εργαλείων",
+      "ag.ctrl.policy": "Πολιτική με έκδοση (JSON)",
+      "ag.ctrl.reviewer": "ID ελεγκτή",
+      "ag.ctrl.units": "Μονάδες σήμερα",
+      "ag.ctrl.json": "JSON επιβεβαίωσης",
+      "ag.ctrl.inspect": "Επικύρωση και έλεγχος",
+      "ag.ctrl.approve": "Έγκριση και μία υποβολή",
+      "ag.ctrl.invalid": "Μη έγκυρο JSON",
+      "ag.ctrl.frozen": "Αναστολή εγγραφών",
+      "ag.ctrl.catalog": "Κατάλογος εργαλείων",
+      "ag.ctrl.sent": "Υποβλήθηκε",
+      "ag.ctrl.previous": "Έκδοση για επαναφορά",
+      "ag.ctrl.restore": "Επαναφορά σε νέα έκδοση",
       'ag.clients': 'Πελάτες', 'ag.ads': 'Διαφημίσεις & αναλύσεις', 'ag.newClient': 'Νέος πελάτης', 'ag.name': 'Όνομα',
       'ag.needsApproval': 'Οι αναρτήσεις χρειάζονται έγκριση πελάτη', 'ag.add': 'Προσθήκη', 'ag.save': 'Αποθήκευση', 'ag.remove': 'Αφαίρεση',
       'ag.brands': 'Μάρκες', 'ag.addBrand': 'Προσθήκη μάρκας…', 'ag.usageCsv': 'Χρήση CSV', 'ag.month': 'Μήνας',
@@ -109,6 +148,19 @@
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), κεφαλίδα Authorization: Bearer <κλειδί>:'
     },
     fr: {
+      "ag.ctrl.title": "Contrôle des outils",
+      "ag.ctrl.policy": "Politique versionnée (JSON)",
+      "ag.ctrl.reviewer": "ID du réviseur",
+      "ag.ctrl.units": "Unités utilisées ce jour",
+      "ag.ctrl.json": "Confirmation JSON",
+      "ag.ctrl.inspect": "Valider et examiner",
+      "ag.ctrl.approve": "Approuver et envoyer une fois",
+      "ag.ctrl.invalid": "JSON invalide",
+      "ag.ctrl.frozen": "Écritures suspendues",
+      "ag.ctrl.catalog": "Catalogue des outils",
+      "ag.ctrl.sent": "Envoyé",
+      "ag.ctrl.previous": "Version à restaurer",
+      "ag.ctrl.restore": "Restaurer comme nouvelle version",
       'ag.clients': 'Clients', 'ag.ads': 'Publicités et analyses', 'ag.newClient': 'Nouveau client', 'ag.name': 'Nom',
       'ag.needsApproval': 'Les posts exigent la validation du client', 'ag.add': 'Ajouter', 'ag.save': 'Enregistrer', 'ag.remove': 'Retirer',
       'ag.brands': 'Marques', 'ag.addBrand': 'Ajouter une marque…', 'ag.usageCsv': 'Consommation CSV', 'ag.month': 'Mois',
@@ -142,6 +194,19 @@
       'ag.mcpHelp': 'Endpoint MCP (Streamable HTTP), en-tête Authorization: Bearer <clé> :'
     },
     de: {
+      "ag.ctrl.title": "Werkzeugsteuerung",
+      "ag.ctrl.policy": "Versionierte Richtlinie (JSON)",
+      "ag.ctrl.reviewer": "Prüfer-ID",
+      "ag.ctrl.units": "Einheiten heute",
+      "ag.ctrl.json": "Bestätigung als JSON",
+      "ag.ctrl.inspect": "Validieren und prüfen",
+      "ag.ctrl.approve": "Freigeben und einmal senden",
+      "ag.ctrl.invalid": "Ungültiges JSON",
+      "ag.ctrl.frozen": "Schreibzugriffe gesperrt",
+      "ag.ctrl.catalog": "Werkzeugkatalog",
+      "ag.ctrl.sent": "Gesendet",
+      "ag.ctrl.previous": "Vorherige Version",
+      "ag.ctrl.restore": "Als neue Version wiederherstellen",
       'ag.clients': 'Kunden', 'ag.ads': 'Anzeigen & Analysen', 'ag.newClient': 'Neuer Kunde', 'ag.name': 'Name',
       'ag.needsApproval': 'Beiträge brauchen Kundenfreigabe', 'ag.add': 'Hinzufügen', 'ag.save': 'Speichern', 'ag.remove': 'Entfernen',
       'ag.brands': 'Marken', 'ag.addBrand': 'Marke hinzufügen…', 'ag.usageCsv': 'Verbrauch CSV', 'ag.month': 'Monat',
@@ -759,9 +824,75 @@
   }
 
   AP.registerSettingsPanel({ id: 'ag-apikeys', title: 'ag.apiKeys', order: 62, render: renderApiKeys });
+  // The key stays with the automation client. Only the authenticated owner
+  // reviews the server-validated envelope. Never trust a pasted tool label.
+  async function renderControl(box) {
+    clear(box);
+    var state = h('p', { cls: 'sub', role: 'status' });
+    box.appendChild(state);
+    function fail(e) { state.textContent = e instanceof SyntaxError ? t('ag.ctrl.invalid') : e.message; }
+    try {
+      var data = await AP.api('/actions/policy');
+      var initial = { brands: [], roles: ['member'], tools: ['create_campaign_kit'],
+        data_classes: ['brand'], max_units: 2, daily_units: 10, separate_reviewer: true, ttl_seconds: 300 };
+      var editor = h('textarea', { cls: 'inp', rows: 10, spellcheck: 'false', value: JSON.stringify(data.policy || initial, null, 2) });
+      var previous = inp({ type: 'number', min: 1, max: data.version });
+      var envelope = h('textarea', { cls: 'inp', rows: 4, spellcheck: 'false', maxlength: 70000 });
+      var review = h('div', {});
+      var serial = 0;
+      envelope.addEventListener('input', function () { serial++; clear(review); });
+      function update(path, method, value) {
+        AP.api(path, { method: method, body: Object.assign({expected_version: data.version}, value) })
+          .then(function () { renderControl(box); }).catch(fail);
+      }
+      box.appendChild(h('div', { cls: 'ag-card' }, [
+        h('h3', { text: t('ag.ctrl.title') + ' · v' + data.version }),
+        h('p', { cls: 'ag-mono', text: t('ag.ctrl.reviewer') + ' ' + data.reviewer_id }),
+        h('p', { text: t('ag.ctrl.units') + ' ' + data.used_units }),
+        fld('ag.ctrl.policy', editor),
+        btn('ag.save', function () {
+          try { update('/actions/policy', 'PUT', {policy: JSON.parse(editor.value)}); } catch (e) { fail(e); }
+        }),
+        data.version > 1 ? h('div', { cls: 'ag-row' }, [fld('ag.ctrl.previous', previous),
+          btn('ag.ctrl.restore', function () { update('/actions/policy/restore', 'POST', {from_version: Number(previous.value)}); })]) : null,
+        data.frozen ? h('strong', { text: t('ag.ctrl.frozen') }) : fld('ag.ctrl.json', envelope),
+        data.frozen ? null : btn('ag.ctrl.inspect', async function () {
+          var attempt = ++serial;
+          clear(review);
+          try {
+            var body = JSON.parse(envelope.value);
+            var verified = await AP.api('/actions/inspect', { method: 'POST', body: body });
+            if (attempt !== serial) return;
+            var summary = h('pre', { text: JSON.stringify(verified, null, 2) });
+            summary.style.whiteSpace = 'pre-wrap';
+            summary.style.overflowWrap = 'anywhere';
+            review.appendChild(summary);
+            var submit = btn('ag.ctrl.approve', async function () {
+              if (attempt !== serial || submit.disabled) return;
+              submit.disabled = true;
+              try {
+                var response = await AP.api('/actions/confirm', { method: 'POST', body: body });
+                envelope.value = '';
+                clear(review);
+                state.textContent = t('ag.ctrl.sent') + ' · ' + response.action_id;
+                if (response.result && response.result.review_url) review.appendChild(h('div', { cls: 'ag-key', text: response.result.review_url }));
+              } catch (e) { fail(e); }
+            }, true);
+            review.appendChild(submit);
+          } catch (e) { fail(e); }
+        }), review
+      ]));
+    } catch (e) { fail(e); }
+  }
   function renderApiKeys(el) {
     clear(el);
     AP.api('/account/api-keys', { quiet: true }).then(function (d) {
+      if (d && d.catalog) el.appendChild(h('p', { cls: 'ag-mono', text: t('ag.ctrl.catalog') + ' · GET /api/v1/tool-catalog' }));
+      if (d && d.control) {
+        var controls = h('div', {});
+        el.appendChild(controls);
+        renderControl(controls);
+      }
       var scopes = (d && d.scopes) || [];
       var name = inp({ maxlength: 80, placeholder: t('ag.keyName') });
       // the raw scope stays the value sent to the API; the label is translated
