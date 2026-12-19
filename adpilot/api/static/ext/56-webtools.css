@@ -1,4 +1,4 @@
-.webtools{max-width:1060px;margin:auto;color:var(--ink);overflow-wrap:anywhere}
+.webtools{width:100%;margin:0;color:var(--ink);overflow-wrap:anywhere}
 .webtools details{background:var(--field);border:1px solid var(--line);border-radius:18px;padding:clamp(12px,2vw,24px);margin:18px 0}
 .webtools summary{font:650 1.15rem var(--fd,system-ui);min-height:44px;cursor:pointer;line-height:44px}
 .webtools label{display:grid;gap:6px;margin-block:12px;min-width:0;font-size:.95rem}

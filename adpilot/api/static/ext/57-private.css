@@ -1,4 +1,4 @@
-.ap-private{max-width:1000px;margin:auto;color:var(--ink);overflow-wrap:anywhere}
+.ap-private{width:100%;margin:0;color:var(--ink);overflow-wrap:anywhere}
 .ap-private article{border:1px solid var(--line);border-radius:18px;padding:clamp(12px,3vw,26px);background:var(--field);margin:18px 0}
 .ap-private .pv-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
 .ap-private label{display:grid;gap:6px;min-width:0;margin:12px 0}

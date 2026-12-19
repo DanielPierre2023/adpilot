@@ -1,6 +1,7 @@
 """UI tests use local documents with all network requests denied."""
 
 from pathlib import Path
+import os
 import time
 import pytest
 
@@ -12,9 +13,10 @@ ROOT = Path(__file__).resolve().parents[2] / "adpilot"
 def page():
     with pw.sync_playwright() as runtime:
         try:
-            browser = runtime.chromium.launch()
+            headed = os.getenv("ADPILOT_TEST_HEADED") == "1"
+            browser = runtime.chromium.launch(headless=not headed, chromium_sandbox=headed)
         except pw.Error as exc:
-            if "Executable doesn't exist" in str(exc):
+            if not headed and "Executable doesn't exist" in str(exc):
                 pytest.skip("install Chromium")
             raise
         page = browser.new_page(viewport={"width": 390, "height": 844})

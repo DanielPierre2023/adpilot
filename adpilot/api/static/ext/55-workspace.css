@@ -1,4 +1,4 @@
-.ap-work {max-width:980px;margin:auto;overflow-wrap:anywhere}
+.ap-work {width:100%;margin:0;overflow-wrap:anywhere}
 .ap-work details {padding:16px;border:1px solid currentColor;border-radius:16px;margin-block:16px}
 .ap-work summary {font-weight:650;font-size:1.05rem;cursor:pointer;padding:8px}
 .ap-work .fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:14px;margin:16px 0}

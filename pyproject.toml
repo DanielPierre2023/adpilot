@@ -27,7 +27,9 @@ adpilot = "adpilot.cli:app"
 include = ["adpilot*"]
 
 [tool.setuptools.package-data]
-"adpilot.api" = ["*.html", "static/*.*", "static/ext/*.js"]
+"adpilot.api" = ["*.html", "static/*.*", "static/ext/*.js", "static/ext/*.css", "static/fonts/*", "static/help/**/*", "static/landing/**/*", "static/review/*"]
+"adpilot.private_tools" = ["pad.html"]
+"adpilot.intelligence" = ["symbols.json"]
 "adpilot.generate" = ["templates/*.j2"]
 "adpilot" = ["assets/fonts/*.ttf", "assets/fonts/*.otf", "assets/fonts/licenses/*.txt", "assets/fonts/README.md"]
 

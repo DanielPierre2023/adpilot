@@ -417,3 +417,28 @@ describe("edge cache for versioned static assets", () => {
     }
   });
 });
+
+describe("staging container isolation", () => {
+  const pilot = {
+    ADPILOT_STAGE: "staging", ADPILOT_BACKEND_KEY: "test-backend",
+    ADPILOT_AUTH_SECRET: "test-session", ADPILOT_CRON_SECRET: "test-cron",
+    CONVEX_URL: "https://pilot-001.eu-west-1.convex.cloud/",
+  };
+  test("supplies both endpoints and retains production authentication", () => {
+    expect(containerEnv({...pilot, ADPILOT_ENV: "dev", ADPILOT_STORE: "json"})).toMatchObject({
+      ADPILOT_ENV: "production", ADPILOT_STORE: "convex",
+      CONVEX_URL: "https://pilot-001.eu-west-1.convex.cloud",
+      CONVEX_SITE_URL: "https://pilot-001.eu-west-1.convex.site",
+    });
+  });
+  test.each([
+    {CONVEX_URL: ""}, {ADPILOT_BACKEND_KEY: ""}, {ADPILOT_CRON_SECRET: " "},
+    {ADPILOT_AUTH_SECRET: ""}, {CONVEX_URL: "https://coordinated-otter-408.eu-west-1.convex.cloud"},
+    {CONVEX_SITE_URL: "https://another.convex.site"}, {CONVEX_URL: "http://pilot.convex.cloud"},
+  ])("rejects incomplete or mixed deployment settings %#", (override) => {
+    expect(() => containerEnv({...pilot,...override})).toThrow(/Staging requires/);
+  });
+  test("known staging origin is guarded independently of the marker", () => {
+    expect(() => containerEnv({ADPILOT_PUBLIC_ORIGIN:"https://adpilot-staging.daniel-dobos.workers.dev"})).toThrow();
+  });
+});

@@ -128,6 +128,24 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
     const v = env[k];
     if (typeof v === "string" && v.length > 0) out[k] = v;
   }
+  // Staging uses the shared production image. Never inherit its Convex
+  // endpoints. Derive the media endpoint from the same deployment.
+  if (env.ADPILOT_STAGE === "staging" ||
+      out.ADPILOT_PUBLIC_ORIGIN === "https://adpilot-staging.daniel-dobos.workers.dev") {
+    const cloud = (out.CONVEX_URL || "").trim().replace(/\/$/, "").toLowerCase();
+    const site = cloud.replace(/\.cloud$/, ".site");
+    if (!/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.convex\.cloud$/.test(cloud) ||
+        cloud.startsWith("https://coordinated-otter-408.") ||
+        (out.CONVEX_SITE_URL && out.CONVEX_SITE_URL.trim().replace(/\/$/, "").toLowerCase() !== site) ||
+        !out.ADPILOT_BACKEND_KEY?.trim() || !out.ADPILOT_AUTH_SECRET?.trim() ||
+        !out.ADPILOT_CRON_SECRET?.trim()) {
+      throw new Error("Staging requires isolated Convex, auth and scheduler configuration");
+    }
+    out.CONVEX_URL = cloud;
+    out.CONVEX_SITE_URL = site;
+    out.ADPILOT_STORE = "convex";
+    out.ADPILOT_ENV = "production"; // retain strict production authentication
+  }
   if (!out.ADPILOT_ENV) out.ADPILOT_ENV = "production";
   return out;
 }
