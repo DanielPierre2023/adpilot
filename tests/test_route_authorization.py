@@ -128,6 +128,8 @@ def test_the_public_surface_is_the_reviewed_list():
                   if any(p == e or (e.endswith("/") and p.startswith(e)) for p in paths)}
     # what the routers registered (exact paths and prefixes ending in "/")
     expected_registered = {
+        "/private-device/enroll",  # one-use secret, then device bearer authentication
+        "/private-device/poll", "/private-device/approve", "/private-device/finish", "/private-device/stop", "/private-device/check",
         "/web-worker/claim", "/web-worker/check", "/web-worker/finish",  # tenant worker credential only
         "/publish/run-due", "/m/", "/jobs/run", "/static/", "/app/extensions.js",
         "/app/studio.js", "/app/studio.css",   # the studio page's split-out CSS/JS (no account data)

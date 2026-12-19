@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AdPilot · Private pad</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;color:#122739;background:#f2f7f6;margin:24px auto;max-width:680px;padding:0 12px}
+h1{font-size:26px;margin:0}header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}
+textarea,pre{font:inherit;width:100%;padding:14px;border:1px solid #738e96;border-radius:12px;background:white;white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto}
+pre{min-height:64px}button{font:inherit;font-weight:600;background:white;color:inherit;padding:12px;border:1px solid currentColor;border-radius:10px;cursor:pointer}
+#stop{background:#a02132;color:white}#allow{background:#006854;color:white}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #174cce;outline-offset:3px}
+</style></head><body>
+<header><h1>AdPilot · Private pad</h1><button id="stop">Emergency stop</button></header>
+<p>Only this box can change. Switching windows cancels a pending insertion.</p>
+<label for="pad">Your private text</label><textarea id="pad" rows="5" spellcheck="false" autocomplete="off"></textarea>
+<h2>Proposed text</h2><pre id="preview"></pre>
+<nav><button id="allow" disabled>Append once</button><button id="deny" disabled>Decline</button><button id="undo" disabled>Undo insertion</button></nav>
+<p role="status" id="status">Waiting for a signed task</p>
+<script>
+const el=id=>document.getElementById(id),box=el('pad');
+let current=null,command=null,undo=null,stopped=false,armed=false;
+function clear(msg){
+ current=null;armed=false;el('preview').textContent='';el('status').textContent=msg;
+ el('allow').disabled=el('deny').disabled=true;
+}
+function decline(){if(current&&!stopped){command='decline';clear('Cancelled');}}
+window.addEventListener('blur',decline);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)decline();});
+el('stop').onclick=()=>{stopped=true;command='stop';clear('Stopped');};
+el('deny').onclick=decline;
+el('allow').onclick=e=>{
+ if(!e.isTrusted||stopped||!current||!document.hasFocus()||Date.now()>=current.expires*1000)return decline();
+ armed=true;command='accept';el('allow').disabled=true;el('status').textContent='Checking grant…';
+};
+el('undo').onclick=()=>{if(undo!==null)box.value=undo;undo=null;el('undo').disabled=true;};
+box.oninput=()=>{undo=null;el('undo').disabled=true;if(armed)decline();};
+window.pad={
+ take(){if(stopped)return 'stop';const c=command;command=null;return c;},
+ clear,
+ preview(job){
+   if(stopped)return;
+   current=job;armed=false;command=null;
+   if(!document.hasFocus()||document.hidden||Date.now()>=job.expires*1000)return decline();
+   el('preview').textContent=job.text;el('status').textContent='Review before inserting';
+   el('allow').disabled=el('deny').disabled=false;
+ },
+ apply(job){
+   if(stopped||!armed||!current||job.job!==current.job||job.text!==current.text||job.app!=='adpilot-private-pad'||!document.hasFocus()||document.hidden||Date.now()>=current.expires*1000){clear('Cancelled');return false;}
+   undo=box.value;box.value+=job.text;el('undo').disabled=false;clear('Inserted once');return true;
+ }
+};
+</script></body></html>

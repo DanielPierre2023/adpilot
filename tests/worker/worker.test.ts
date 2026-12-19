@@ -32,7 +32,7 @@ describe("containerEnv", () => {
   });
 
   test("forwards the web tools pilot configuration", () => {
-    const flags = { ADPILOT_WEB_TOOLS: "{}", ADPILOT_BROWSER_KEYS: "{}", ADPILOT_PLACES_KEY: "test", ADPILOT_SITE_TWO_PERSON: "1" };
+    const flags = { ADPILOT_PRIVATE_TOOLS: "{}", ADPILOT_WEB_TOOLS: "{}", ADPILOT_BROWSER_KEYS: "{}", ADPILOT_PLACES_KEY: "test", ADPILOT_SITE_TWO_PERSON: "1" };
     expect(containerEnv(flags)).toMatchObject(flags);
   });
 

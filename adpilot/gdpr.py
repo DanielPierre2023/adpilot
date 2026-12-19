@@ -584,6 +584,16 @@ def run_retention(limit: int = 500) -> dict:
         out["exports_purged"] = purge_exports(limit)
     except Exception as e:
         _log.warning("retention: export purge failed: %s", type(e).__name__)
+    from .private_tools.policy import pilots
+    targets = pilots()
+    if targets:
+        from .private_tools.service import sweep
+        for aid in sorted(targets)[:limit]:
+            for kind in ("voice", "desktop"):
+                try:
+                    sweep(aid, kind)
+                except Exception as exc:
+                    _log.warning("retention: private device cleanup failed: %s", type(exc).__name__)
     days = retention_days()
     if days:
         cutoff = time.time() - days * 86400

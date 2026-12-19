@@ -16,6 +16,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_help,
     routes_workspace,
     routes_webtools,
+    routes_private_tools,
     routes_intel,
     routes_intelligence,
     routes_jobs,
@@ -41,6 +42,7 @@ from . import (  # one module per line keeps track merges conflict-free
 ROUTERS: list = [
     routes_workspace.router,
     routes_webtools.router,
+    routes_private_tools.router,
     routes_media.router,          # GET /m/{kind}/{id} signed public media URLs
     routes_jobs.router,           # POST /jobs/run (cron), GET /jobs/{id}
     routes_creatives.router,      # /creatives/{id} documents, versions, render

@@ -184,8 +184,8 @@ def _el_timed(raw: bytes) -> tuple[Optional[bytes], Optional[list]]:
 
 
 def synth_timed(text: str, voice: str = "", language: str = "en", *, source: str = "house",
-                account: Optional[dict] = None) -> tuple[Optional[bytes], Optional[list]]:
-    """(MP3 bytes, word times) for ``text``. The words (``captions.Word``, seconds from
+                account: Optional[dict] = None, private_engine=None) -> tuple[Optional[bytes], Optional[list]]:
+    """Audio and word times for ``text`` (private worker WAV, hosted MP3). The words (``captions.Word``, seconds from
     the start of the audio) come from ElevenLabs' ``with-timestamps`` endpoint; OpenAI
     returns none, and the captions are then timed by word length. (None, None) when no
     provider is configured or all failed."""
@@ -194,6 +194,11 @@ def synth_timed(text: str, voice: str = "", language: str = "en", *, source: str
     text = re.sub(r"\s+", " ", text or "").strip()[:MAX_CHARS]
     if not text or not voice:
         return None, None
+    if source == "private":
+        # The enrolled worker supplies the engine. A failure must never enter the hosted ladder.
+        if private_engine is None or language != "en" or voice != "consented":
+            return None, None
+        return private_engine(text), None
     el = _key(source, account, ("elevenlabs",), ("ELEVENLABS_API_KEY",))
     if el:
         vid = (os.environ.get("ADPILOT_ELEVENLABS_VOICE") or "JBFqnCBsd6RMkjVDRZzb").strip()

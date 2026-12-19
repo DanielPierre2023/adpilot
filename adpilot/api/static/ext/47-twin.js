@@ -255,7 +255,14 @@
       'tw.l.en': 'Englisch', 'tw.l.ro': 'Rumänisch', 'tw.l.el': 'Griechisch', 'tw.l.fr': 'Französisch', 'tw.l.de': 'Deutsch'
     }
   };
-  Object.keys(STR).forEach(function (l) { AP.i18n.add(l, STR[l]); });
+  var renewal = {
+    en: 'Private voice needs a fresh recording. Uploading one restarts the consent check and replaces the reference after verification.',
+    ro: 'Vocea privată necesită o înregistrare nouă. Încărcarea reia verificarea acordului și înlocuiește referința după validare.',
+    de: 'Für die private Stimme ist eine neue Aufnahme nötig. Sie startet die Einwilligungsprüfung erneut und ersetzt nach der Prüfung die Referenz.',
+    fr: 'Un nouvel enregistrement est nécessaire pour la voix privée. Il relance le contrôle du consentement et remplace la référence après validation.',
+    el: 'Η ιδιωτική φωνή απαιτεί νέα εγγραφή. Η μεταφόρτωση επανεκκινεί τον έλεγχο συναίνεσης και αντικαθιστά το δείγμα μετά την επαλήθευση.'
+  };
+  Object.keys(STR).forEach(function (l) { STR[l]['tw.consent.renew'] = renewal[l]; AP.i18n.add(l, STR[l]); });
 
   function T(k, vars) {
     var s = AP.t(k);
@@ -480,7 +487,8 @@
     if (t.status === 'ready') {
       card.appendChild(h('div', { cls: 'tw-ok', text: T('tw.consent.ok', { d: dateOf(c.verified_at) }) + ' ' + T('tw.consent.clip', { s: c.clip_seconds || 0 }) }));
       card.appendChild(h('div', { cls: 'tw-note', text: T('tw.consent.notChecked') }));
-      return card;
+      if (!c.private_renewal) return card;
+      card.appendChild(h('p', { cls: 'tw-note', text: T('tw.consent.renew') }));
     }
     card.appendChild(h('div', { cls: 'tw-sub', text: T('tw.consent.sub', { min: cs.min_seconds || 10, max: cs.max_seconds || 120 }) }));
     card.appendChild(h('div', { cls: 'tw-lbl', text: T('tw.consent.code') }));
