@@ -43,8 +43,8 @@ jobs:
       - name: Run isolated layout recipe with Playwright's sandbox profile
         run: |
           export ADPILOT_BROWSER_SECCOMP="$RUNNER_TEMP/playwright-seccomp.json"
-          curl -fsSL --retry 2 https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/utils/docker/seccomp_profile.json -o "$ADPILOT_BROWSER_SECCOMP"
-          echo "cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849  $ADPILOT_BROWSER_SECCOMP" | sha256sum --check
+          curl -fsSL --retry 2 https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/utils/docker/seccomp_profile.json -o "$RUNNER_TEMP/upstream.json"
+          python deploy/browser/profile.py "$RUNNER_TEMP/upstream.json" "$ADPILOT_BROWSER_SECCOMP"
           python deploy/browser/smoke.py
   voice-image:
     runs-on: ubuntu-latest

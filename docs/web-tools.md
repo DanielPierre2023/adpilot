@@ -30,7 +30,11 @@ python3 -m venv .venv-browser
 . .venv-browser/bin/activate
 python -m pip install --require-hashes -r requirements.lock
 docker build -f deploy/browser/Dockerfile -t adpilot-browser:v1 .
-# Set ADPILOT_BROWSER_SECCOMP to the absolute path of the approved profile if required.
+# Review this profile for the dedicated host. Preparation verifies the upstream hash.
+PROFILE_DIR="$(mktemp -d)"
+curl -fsSL https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/utils/docker/seccomp_profile.json -o "$PROFILE_DIR/upstream.json"
+export ADPILOT_BROWSER_SECCOMP="$PROFILE_DIR/adpilot.json"
+python deploy/browser/profile.py "$PROFILE_DIR/upstream.json" "$ADPILOT_BROWSER_SECCOMP"
 python deploy/browser/smoke.py
 ```
 
