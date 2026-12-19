@@ -426,7 +426,7 @@ describe("staging container isolation", () => {
   };
   test("supplies both endpoints and retains production authentication", () => {
     expect(containerEnv({...pilot, ADPILOT_ENV: "dev", ADPILOT_STORE: "json"})).toMatchObject({
-      ADPILOT_ENV: "production", ADPILOT_STORE: "convex",
+      ADPILOT_ENV: "production", ADPILOT_STAGE: "staging", ADPILOT_STORE: "convex",
       CONVEX_URL: "https://pilot-001.eu-west-1.convex.cloud",
       CONVEX_SITE_URL: "https://pilot-001.eu-west-1.convex.site",
     });

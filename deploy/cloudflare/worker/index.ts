@@ -24,7 +24,7 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "ADPILOT_ENCRYPTION_KEY", "ADPILOT_ENCRYPTION_KEY_PREVIOUS", "ADPILOT_OPEN_SIGNUP", "ADPILOT_LIVE_CONFIRM",
   "ADPILOT_REQUIRE_EMAIL_VERIFICATION",
   // deployment / runtime configuration
-  "ADPILOT_ENV", "ADPILOT_PUBLIC_ORIGIN", "ADPILOT_ALLOWED_ORIGINS", "ADPILOT_STORE",
+  "ADPILOT_ENV", "ADPILOT_STAGE", "ADPILOT_PUBLIC_ORIGIN", "ADPILOT_ALLOWED_ORIGINS", "ADPILOT_STORE",
   "CONVEX_URL", "CONVEX_SITE_URL", "CONVEX_AUTH_TOKEN",
   "ADPILOT_LLM_CHAIN", "ADPILOT_LLM_PROVIDER", "ADPILOT_IMAGE_PROVIDER", "ADPILOT_VIDEO_PROVIDER",
   "ADPILOT_ANTHROPIC_MODEL", "ADPILOT_ANTHROPIC_FAST_MODEL", "ADPILOT_OPENAI_MODEL",
@@ -130,7 +130,7 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
   }
   // Staging uses the shared production image. Never inherit its Convex
   // endpoints. Derive the media endpoint from the same deployment.
-  if (env.ADPILOT_STAGE === "staging" ||
+  if (out.ADPILOT_STAGE === "staging" ||
       out.ADPILOT_PUBLIC_ORIGIN === "https://adpilot-staging.daniel-dobos.workers.dev") {
     const cloud = (out.CONVEX_URL || "").trim().replace(/\/$/, "").toLowerCase();
     const site = cloud.replace(/\.cloud$/, ".site");
