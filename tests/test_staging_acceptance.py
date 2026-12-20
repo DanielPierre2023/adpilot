@@ -36,6 +36,24 @@ def test_synthetic_rehearsal(env, monkeypatch):
         ),
     )
     qa.exercise(a, b, TestClient(app), [aid, bid])
+    with pytest.raises(RuntimeError):
+        qa.rollout({}, [aid, bid], "https://other.example")
+    qa.rollout(values, [aid, bid], qa.APPROVED_SITE)
+    monkeypatch.setenv("ADPILOT_EXPORT_ORIGINS", values["ADPILOT_EXPORT_ORIGINS"])
+
+    def fetch(url, **kw):
+        assert url.startswith(qa.APPROVED_SITE + "/")
+        if url.endswith("/robots.txt"):
+            return netguard.SafeResponse(200, {}, b"User-agent: *\nAllow: /", url)
+        return netguard.SafeResponse(
+            200,
+            {},
+            b'<script type="application/ld+json">{"@type":"Service","name":"QA"}</script>',
+            url,
+        )
+
+    monkeypatch.setattr(netguard, "safe_get", fetch)
+    qa.export_check(a, b, qa.APPROVED_SITE)
 
 
 def test_qa_scope():

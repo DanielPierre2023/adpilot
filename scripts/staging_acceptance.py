@@ -64,7 +64,13 @@ def fixtures():
     return ids
 
 
-def rollout(values, ids):
+APPROVED_SITE = "https://add-individual-solutions.com"
+
+
+def rollout(values, ids, site=""):
+    check(site in ("", APPROVED_SITE), "unapproved QA origin")
+    if site:
+        values["ADPILOT_EXPORT_ORIGINS"] = json.dumps({ids[0]: [site]})
     check(
         len(ids) == 2
         and len(set(ids)) == 2
@@ -155,7 +161,7 @@ def device(a, agent, kind, aid, rid):
     call(agent, "/private-device/poll", method="POST", headers=headers, expected=403)
 
 
-def exercise(a, b, agent, ids, places=False):
+def exercise(a, b, agent, ids, places=False, site=""):
     rid = "qa-" + secrets.token_hex(8)
     failures = []
 
@@ -336,6 +342,12 @@ def exercise(a, b, agent, ids, places=False):
         ),
     )
 
+    if site:
+        test(
+            "10 authorized read-only export and isolation",
+            lambda: export_check(a, b, site),
+        )
+
     def lookup():
         result = call(
             a,
@@ -357,7 +369,47 @@ def exercise(a, b, agent, ids, places=False):
     check(not failures, "staging acceptance failed")
 
 
-def run(values, ids, seed):
+def export_check(a, b, site):
+    check(site == APPROVED_SITE, "site scope")
+    slug = "qa-export-site"
+    for client in (a, b):
+        if not any(item["slug"] == slug for item in call(client, "/brands")):
+            call(
+                client,
+                "/brands",
+                dict(slug=slug, name="QA Export", url=site, languages=["en"]),
+            )
+    path = f"/brands/{slug}/intel/export"
+    body = dict(rights_confirmed=True, origin=site, paths=["/"])
+    call(b, path, body, expected=403)
+    result = call(a, path, body)
+    rows = result["records"]
+    counts = result["counts"]
+    check(result["sources"] == [site + "/"] and result["brand"] == slug, "source")
+    check(
+        counts["accepted"] == len(rows)
+        and counts["rejected"] == len(result["rejections"])
+        and counts["inputs"] == len(rows) + len(result["rejections"]),
+        "counts",
+    )
+    check(
+        len({row["id"] for row in rows}) == len(rows)
+        and all(
+            row["fields"]["name"]
+            and row["provenance"]["name"]["source_url"] == site + "/"
+            for row in rows
+        ),
+        "record provenance",
+    )
+    print("Authorized homepage export records", len(rows), flush=True)
+    if not rows:
+        print(
+            "No structured catalog on homepage. Live populated export remains unverified.",
+            flush=True,
+        )
+
+
+def run(values, ids, seed, site=""):
     with (
         session(values["STAGING_PASSWORD"]) as a,
         session(values["STAGING_PASSWORD"]) as b,
@@ -365,7 +417,7 @@ def run(values, ids, seed):
     ):
         for slot, c in zip(("a", "b"), (a, b)):
             call(c, "/auth/login", identity(seed, slot))
-        exercise(a, b, agent, ids, bool(values.get("ADPILOT_PLACES_KEY")))
+        exercise(a, b, agent, ids, bool(values.get("ADPILOT_PLACES_KEY")), site)
 
 
 if __name__ == "__main__":

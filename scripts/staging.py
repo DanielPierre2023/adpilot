@@ -344,7 +344,8 @@ def main():
                 "synthetic fixture provisioning and administrator bootstrap",
             )
             ids = json.loads(result.stdout)
-            qa.rollout(values, ids)
+            site = e.get("STAGING_EXPORT_ORIGIN", "")
+            qa.rollout(values, ids, site)
             if e.get("STAGING_PLACES_KEY"):
                 values["ADPILOT_PLACES_KEY"] = e["STAGING_PLACES_KEY"]
             print(
@@ -377,7 +378,7 @@ def main():
                 f"Private staging ready at {origin} for {sha}. Live acceptance still required."
             )
             if rehearsal:
-                qa.run(values, ids, seed)
+                qa.run(values, ids, seed, site)
                 print(
                     "Scoped rehearsal passed. External integration and human acceptance gates remain."
                 )
