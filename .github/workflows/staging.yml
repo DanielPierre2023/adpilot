@@ -19,7 +19,7 @@ jobs:
         env:
           SELECTED: ${{ vars.STAGING_SHA }}
         run: |
-          if [[ "$SELECTED" == "$GITHUB_SHA" ]]; then
+          if [[ "$SELECTED" == "$GITHUB_SHA" || "$SELECTED" == "qa-$GITHUB_SHA" ]]; then
             echo "selected=true" >> "$GITHUB_OUTPUT"
           else
             echo "Setup only. No deployment. Configure staging per docs/staging.md, set STAGING_SHA to $GITHUB_SHA and re-run all jobs." >> "$GITHUB_STEP_SUMMARY"
@@ -41,8 +41,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Prepare deployment tools without credentials
         run: |
+          python3 -m pip install --require-hashes -r requirements.lock
           python3 scripts/build_code_map.py
           npm install --ignore-scripts --no-audit --no-fund --save-exact convex@1.52.0
           npm install --prefix deploy/cloudflare --ignore-scripts --no-audit --no-fund
@@ -64,4 +68,4 @@ jobs:
           STAGING_ADMIN_ID: ${{ vars.STAGING_ADMIN_ID }}
           STAGING_EXPORT_ORIGIN: ${{ vars.STAGING_EXPORT_ORIGIN }}
           STAGING_BROWSER_TOKEN: ${{ secrets.STAGING_BROWSER_TOKEN }}
-        run: python3 scripts/staging.py
+        run: python3 -m scripts.staging

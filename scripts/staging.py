@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -274,7 +275,11 @@ def ensure_backend_key(cli, convex, backend, expected):
 
 
 def main():
-    e = os.environ
+    e = dict(os.environ)
+    rehearsal = e.get("STAGING_SHA") == "qa-" + e.get("GITHUB_SHA", "")
+    if rehearsal:
+        e["STAGING_SHA"] = e["STAGING_SHA"][3:]
+        require(not e.get("STAGING_TENANTS"), "QA mode requires disposable tenants")
     values = config(e)
     account = e["STAGING_ACCOUNT_ID"]
     token = e.get("SHARED_WORKERS_TOKEN") or e["STAGING_CF_TOKEN"]
@@ -290,6 +295,16 @@ def main():
     if e.get("SHARED_WORKERS_TOKEN"):
         require(subdomain == "daniel-dobos", "shared Workers account identity")
     origin = prepare(ROOT, subdomain, sha)
+    if rehearsal:
+        from scripts import staging_acceptance as qa
+
+        require(
+            origin == qa.ORIGIN and values["CONVEX_URL"] == qa.DEV,
+            "QA deployment identity",
+        )
+        seed = hmac.digest(
+            bytes.fromhex(e["STAGING_SEED"]), b"adpilot/qa/v1", hashlib.sha256
+        ).hex()
     base = {k: e[k] for k in ("PATH", "HOME", "CI", "LANG") if k in e}
     convex = dict(base, CONVEX_DEPLOY_KEY=e["STAGING_CONVEX_DEPLOY_KEY"])
     cli = ROOT / "node_modules/.bin/convex"
@@ -307,6 +322,35 @@ def main():
         # Never overwrite a different existing backend key.
         ensure_backend_key(cli, convex, backend, values["ADPILOT_BACKEND_KEY"])
         subprocess.run([cli, "deploy", "-y"], env=convex, cwd=ROOT, check=True)
+        if rehearsal:
+            fixture_env = dict(
+                base,
+                QA_SEED=seed,
+                CONVEX_URL=qa.DEV,
+                ADPILOT_STORE="convex",
+                ADPILOT_BACKEND_KEY=values["ADPILOT_BACKEND_KEY"],
+                ADPILOT_ENCRYPTION_KEY=values["ADPILOT_ENCRYPTION_KEY"],
+                ADPILOT_SETUP_TOKEN=values["ADPILOT_SETUP_TOKEN"],
+            )
+            result = subprocess.run(
+                [sys.executable, "-m", "scripts.staging_acceptance"],
+                cwd=ROOT,
+                env=fixture_env,
+                capture_output=True,
+                timeout=180,
+            )
+            require(
+                result.returncode == 0,
+                "synthetic fixture provisioning and administrator bootstrap",
+            )
+            ids = json.loads(result.stdout)
+            qa.rollout(values, ids)
+            if e.get("STAGING_PLACES_KEY"):
+                values["ADPILOT_PLACES_KEY"] = e["STAGING_PLACES_KEY"]
+            print(
+                "Confirmed active staging administrator and two separate synthetic owners.",
+                flush=True,
+            )
         secrets = Path(folder) / "worker.json"
         secrets.write_text(json.dumps(values))
         cloud = dict(
@@ -332,6 +376,11 @@ def main():
             print(
                 f"Private staging ready at {origin} for {sha}. Live acceptance still required."
             )
+            if rehearsal:
+                qa.run(values, ids, seed)
+                print(
+                    "Scoped rehearsal passed. External integration and human acceptance gates remain."
+                )
             return
         time.sleep(15)
     raise SystemExit(

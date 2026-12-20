@@ -1,0 +1,372 @@
+"""Opt-in acceptance of two disposable workspaces on the AdPilot dev deployment."""
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+from concurrent.futures import ThreadPoolExecutor
+
+import httpx
+
+ORIGIN = "https://adpilot-staging.daniel-dobos.workers.dev"
+DEV = "https://rapid-skunk-151.eu-west-1.convex.cloud"
+
+
+def check(ok, label):
+    if not ok:
+        raise RuntimeError(label)
+
+
+def identity(seed, slot):
+    password = hmac.digest(
+        bytes.fromhex(seed), f"staging/fixture/{slot}/v1".encode(), hashlib.sha256
+    ).hex()
+    return dict(email=f"adpilot-qa-{slot}@example.invalid", password=password)
+
+
+def fixtures():
+    """Only callable in the restricted child process. Never change an existing user."""
+    check(
+        os.environ["CONVEX_URL"] == DEV and os.environ["ADPILOT_STORE"] == "convex",
+        "development store",
+    )
+    from adpilot import accounts, auth, users
+    from adpilot.store import get_store
+
+    store = get_store()
+    check(store.url == DEV and store.health()["ready"], "fixture store")
+    check(
+        users.bootstrap_state() == "active"
+        and any(u.get("platformAdmin") for u in users.list_users()),
+        "staging administrator",
+    )
+    ids = []
+    for slot in ("a", "b"):
+        creds = identity(os.environ["QA_SEED"], slot)
+        name = "AdPilot QA " + slot
+        if not users.get_user(creds["email"]):
+            auth.signup(**creds, name=name)
+        user = auth.login(**creds)
+        aid = user["accountId"]
+        check(
+            user["role"] == "owner"
+            and not user.get("platformAdmin")
+            and user["name"] == name
+            and re.fullmatch("[a-f0-9]{16}", aid)
+            and aid not in ids,
+            "synthetic owner",
+        )
+        if accounts.get_or_create(aid)["plan"] != "agency":
+            accounts.set_plan(aid, "agency")
+        ids.append(aid)
+    return ids
+
+
+def rollout(values, ids):
+    check(
+        len(ids) == 2
+        and len(set(ids)) == 2
+        and all(re.fullmatch("[a-f0-9]{16}", i) for i in ids),
+        "two synthetic tenants",
+    )
+    for flag in ("TOOL_CONTROL", "TOOL_CATALOG", "INTEL_EXPORT", "INTELLIGENCE"):
+        values["ADPILOT_" + flag] = ",".join(ids)
+    values["ADPILOT_WEB_TOOLS"] = json.dumps(
+        {i: ["browser", "rebuild", "places"] for i in ids}
+    )
+    values["ADPILOT_PRIVATE_TOOLS"] = json.dumps({i: ["desktop", "voice"] for i in ids})
+
+
+def call(client, path, body=None, *, method=None, expected=200, headers=None):
+    verb = method or ("POST" if body is not None else "GET")
+    r = client.request(verb, path, json=body, headers=headers)
+    if r.status_code != expected:
+        # Never log headers, bodies, credentials, device IDs or API keys.
+        raise RuntimeError(
+            f"{verb} /{path.split('/')[1].split('?')[0]} expected {expected} got {r.status_code}"
+        )
+    return r.json() if expected < 300 else None
+
+
+def session(password):
+    return httpx.Client(
+        base_url=ORIGIN,
+        headers={
+            "Origin": ORIGIN,
+            "X-Staging-Access": password,
+            "User-Agent": "AdPilot-Staging-Readiness/1.0",
+        },
+        follow_redirects=False,
+        timeout=45,
+    )
+
+
+def device(a, agent, kind, aid, rid):
+    from adpilot.private_tools import protocol
+
+    ticket = call(a, "/devices/pair", dict(kind=kind, name="QA loopback"))
+    ticket.pop("expires")
+    auth = call(agent, "/private-device/enroll", ticket)
+    did = auth["device"]
+    headers = {
+        "Authorization": "Bearer " + auth["token"],
+        "X-Device-Account": aid,
+        "X-Device-Kind": kind,
+    }
+    try:
+        call(agent, "/private-device/enroll", ticket, expected=403)
+        if kind == "desktop":
+            call(
+                a,
+                "/desktop/jobs",
+                dict(device=did, request_id=rid, text="QA sample"),
+                expected=202,
+            )
+            packet = protocol.verify(
+                auth,
+                call(agent, "/private-device/poll", method="POST", headers=headers),
+                "claimed",
+            )
+            check(packet["text"] == "QA sample", "signed desktop task")
+            job = {"job": packet["job"]}
+            call(agent, "/private-device/approve", job, headers=headers)
+            call(
+                agent,
+                "/private-device/finish",
+                dict(job, status="completed"),
+                headers=headers,
+            )
+        else:
+            call(
+                a,
+                "/local-voice/" + did + "/consent",
+                dict(
+                    twin_id="tw" + "b" * 20,
+                    purpose="internal-review",
+                    minutes=10,
+                    speaker_authorized=False,
+                ),
+                expected=422,
+            )
+    finally:
+        call(a, "/devices/" + kind + "/" + did, method="DELETE")
+    call(agent, "/private-device/poll", method="POST", headers=headers, expected=403)
+
+
+def exercise(a, b, agent, ids, places=False):
+    rid = "qa-" + secrets.token_hex(8)
+    failures = []
+
+    def test(name, fn):
+        try:
+            fn()
+            print("PASS", name, flush=True)
+        except Exception as exc:
+            detail = (
+                str(exc)
+                if type(exc) is RuntimeError
+                and str(exc).startswith(("GET /", "POST /", "PUT /", "DELETE /"))
+                else type(exc).__name__
+            )
+            print("FAIL", name, detail, flush=True)
+            failures.append(name)
+
+    uid = call(a, "/auth/me")["id"]
+    for c, aid in zip((a, b), ids):
+        me = call(c, "/auth/me")
+        check(
+            me["accountId"] == aid
+            and not me["platformAdmin"]
+            and me["role"] == "owner",
+            "owner scope",
+        )
+        call(c, "/diag", expected=403)
+    print("PASS independent sessions and administrator denial", flush=True)
+    brand = "qa-studio"
+    base = "/brands/" + brand
+    for c in (a, b):
+        if not any(item["slug"] == brand for item in call(c, "/brands")):
+            call(
+                c,
+                "/brands",
+                dict(
+                    slug=brand,
+                    name="QA Studio",
+                    url="https://qa.example.com",
+                    languages=["en"],
+                ),
+            )
+
+    def isolation():
+        def read(index):
+            return call((a, b)[index % 2], "/auth/me")["accountId"]
+
+        with ThreadPoolExecutor(4) as pool:
+            check(list(pool.map(read, range(8))) == ids * 4, "mixed sessions")
+
+    test("concurrent tenant session isolation", isolation)
+
+    def design():
+        path = base + "/design-tokens"
+        other = call(b, path)
+        version = call(a, path)["version"]
+        data = dict(
+            expected_version=version,
+            headline="QA design",
+            tokens={"background": "#112233"},
+        )
+        check(call(a, path, data, method="PUT")["version"] == version + 1, "version")
+        call(a, path, data, method="PUT", expected=409)
+        check(call(b, path) == other, "foreign change")
+
+    test("05 design promotion, conflict and second tenant", design)
+    test(
+        "06 engineering access denied to tenant owner",
+        lambda: call(a, "/internal/code-map?q=intel_export", expected=403),
+    )
+
+    def docs():
+        d = call(a, "/docs/search", dict(query="parser", provider="python"))
+        check(d["status"] == "source_matched" and d["results"], "live documentation")
+
+    test("03 official Python documentation", docs)
+
+    def marketing():
+        check(
+            len(call(a, "/marketing-skills?brand=" + brand)["skills"]) == 32,
+            "32 skills",
+        )
+        draft = call(
+            a,
+            "/marketing-skills/social-post/draft",
+            dict(brand=brand, reviewer=uid, request_id=rid),
+        )
+        path = "/marketing-skills/drafts/" + draft["id"]
+        check(call(a, path)["output"] == draft["output"] and draft["output"], "draft")
+        call(b, path, expected=404)
+
+    test("07 skill library and cross-tenant draft isolation", marketing)
+
+    def plan():
+        data = call(
+            a,
+            "/assistant/preview",
+            dict(
+                brand=brand, reviewer=uid, request_id=rid, steps=[dict(intent="find")]
+            ),
+        )
+        check(
+            data["executed_actions"] == 0
+            and any(x["slug"] == brand for x in data["steps"][0]["result"]),
+            "preview only",
+        )
+
+    test("11 assistant read without dispatch", plan)
+
+    def policy():
+        path = "/actions/policy"
+        old = call(a, path)
+        spec = dict(
+            brands=[brand],
+            roles=["owner"],
+            tools=["create_campaign_kit"],
+            data_classes=["brand"],
+            daily_units=4,
+            max_units=3,
+            separate_reviewer=False,
+        )
+
+        def update(v):
+            return call(a, path, dict(expected_version=v, policy=spec), method="PUT")
+
+        update(old["version"])
+        key = call(a, "/account/api-keys", dict(name=rid, scopes=["read", "generate"]))
+        headers = {"Authorization": "Bearer " + key["key"]}
+        catalog = "/api/v1/tool-catalog"
+        try:
+            tools = call(agent, catalog, headers=headers)["tools"]
+            check(
+                any(
+                    x["id"] == "create_campaign_kit" and x["requires_preview"]
+                    for x in tools
+                ),
+                "catalog",
+            )
+            preview = call(
+                agent,
+                "/actions/preview",
+                dict(
+                    tool="create_campaign_kit",
+                    version=1,
+                    reviewer=uid,
+                    idempotency_key=rid,
+                    arguments=dict(brand=brand, n_variants=2),
+                ),
+                headers=headers,
+            )
+            call(a, "/actions/inspect", preview["confirmation"])
+            update(old["version"] + 1)
+            call(a, "/actions/inspect", preview["confirmation"], expected=409)
+            check(call(a, path)["used_units"] == old["used_units"], "unexpected charge")
+        finally:
+            call(a, "/account/api-keys/" + key["id"], method="DELETE")
+        call(agent, catalog, headers=headers, expected=401)
+
+    test("01 04 13 registry, policy invalidation, zero spend and revocation", policy)
+    source = dict(
+        brand=brand,
+        origin="https://qa.example.com",
+        path="/catalog",
+        rights_confirmed=False,
+    )
+    test(
+        "02 browser rights guard",
+        lambda: call(a, "/browser-runs", dict(source, request_id=rid), expected=422),
+    )
+    test(
+        "09 rebuild rights guard",
+        lambda: call(a, "/site-rebuilds", source, expected=422),
+    )
+    test(
+        "10 extraction rights guard",
+        lambda: call(
+            a, base + "/intel/export", dict(rights_confirmed=False), expected=422
+        ),
+    )
+
+    def lookup():
+        result = call(
+            a,
+            "/places/search",
+            dict(query="Museums in Nicosia"),
+            expected=200 if places else 503,
+        )
+        if places:
+            check(result["results"], "Places results")
+
+    test("12 Places search" if places else "12 missing Places key denial", lookup)
+    for kind in ("voice", "desktop"):
+        test(
+            "08 voice pairing, consent denial and revoke"
+            if kind == "voice"
+            else "14 signed desktop delivery and revoke",
+            lambda: device(a, agent, kind, ids[0], rid),
+        )
+    check(not failures, "staging acceptance failed")
+
+
+def run(values, ids, seed):
+    with (
+        session(values["STAGING_PASSWORD"]) as a,
+        session(values["STAGING_PASSWORD"]) as b,
+        session(values["STAGING_PASSWORD"]) as agent,
+    ):
+        for slot, c in zip(("a", "b"), (a, b)):
+            call(c, "/auth/login", identity(seed, slot))
+        exercise(a, b, agent, ids, bool(values.get("ADPILOT_PLACES_KEY")))
+
+
+if __name__ == "__main__":
+    print(json.dumps(fixtures()))
