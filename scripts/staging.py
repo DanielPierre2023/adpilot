@@ -323,6 +323,38 @@ def main():
         ensure_backend_key(cli, convex, backend, values["ADPILOT_BACKEND_KEY"])
         subprocess.run([cli, "deploy", "-y"], env=convex, cwd=ROOT, check=True)
         if rehearsal:
+            site = e.get("STAGING_EXPORT_ORIGIN", "")
+            require(site in ("", qa.APPROVED_SITE), "authorized origin")
+            places_failed = site_failed = False
+            for kind, enabled in (
+                ("places", e.get("STAGING_PLACES_KEY")),
+                ("site", site),
+            ):
+                if not enabled:
+                    continue
+                with tempfile.TemporaryDirectory() as work:
+                    probe = dict(base, ADPILOT_STORE="json", ADPILOT_DATA_DIR=work)
+                    if kind == "places":
+                        probe["ADPILOT_PLACES_KEY"] = enabled
+                    outcome = subprocess.run(
+                        [sys.executable, "-m", "scripts.staging_acceptance", kind],
+                        env=probe,
+                        cwd=ROOT,
+                        capture_output=True,
+                        timeout=60,
+                        text=True,
+                    )
+                    if outcome.returncode:
+                        print("FAIL runner integration", kind, flush=True)
+                    else:
+                        print("PASS runner integration", kind, flush=True)
+                        match = re.search(r"catalog records ([0-9]+)", outcome.stdout)
+                        if match:
+                            print("Homepage catalog records", int(match[1]), flush=True)
+                    if kind == "places":
+                        places_failed = bool(outcome.returncode)
+                    else:
+                        site_failed = bool(outcome.returncode)
             fixture_env = dict(
                 base,
                 QA_SEED=seed,
@@ -339,12 +371,27 @@ def main():
                 capture_output=True,
                 timeout=180,
             )
+            if result.returncode:
+                stages = re.findall(
+                    rb"^stage:(store|unhealthy|admin|uninitialized|signup|login|plan)$",
+                    result.stderr,
+                    re.M,
+                )
+                stage = stages[-1].decode() if stages else "startup"
+                print(
+                    "Fixture failure at", stage, "exit", result.returncode, flush=True
+                )
+                lines = re.findall(
+                    rb'File "[^"]*/(staging_acceptance|auth|accounts|users|convex_store)\.py", line ([0-9]+)',
+                    result.stderr,
+                )
+                for module, line in lines[-4:]:
+                    print(module.decode(), int(line), flush=True)
             require(
                 result.returncode == 0,
                 "synthetic fixture provisioning and administrator bootstrap",
             )
             ids = json.loads(result.stdout)
-            site = e.get("STAGING_EXPORT_ORIGIN", "")
             qa.rollout(values, ids, site)
             if e.get("STAGING_PLACES_KEY"):
                 values["ADPILOT_PLACES_KEY"] = e["STAGING_PLACES_KEY"]
@@ -379,6 +426,7 @@ def main():
             )
             if rehearsal:
                 qa.run(values, ids, seed, site)
+                require(not places_failed and not site_failed, "runner integrations")
                 print(
                     "Scoped rehearsal passed. External integration and human acceptance gates remain."
                 )

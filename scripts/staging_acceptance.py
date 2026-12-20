@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
@@ -35,19 +36,29 @@ def fixtures():
     from adpilot import accounts, auth, users
     from adpilot.store import get_store
 
+    print("stage:store", file=sys.stderr)
     store = get_store()
-    check(store.url == DEV and store.health()["ready"], "fixture store")
+    check(store.url == DEV, "deployment")
+    health = store.health()
+    if not health["ready"]:
+        print("stage:unhealthy", file=sys.stderr)
+        raise RuntimeError("store health")
+    print("stage:admin", file=sys.stderr)
+    if users.bootstrap_state() != "active":
+        print("stage:uninitialized", file=sys.stderr)
+        raise RuntimeError("administrator needed")
     check(
-        users.bootstrap_state() == "active"
-        and any(u.get("platformAdmin") for u in users.list_users()),
+        any(u.get("platformAdmin") for u in users.list_users()),
         "staging administrator",
     )
     ids = []
     for slot in ("a", "b"):
         creds = identity(os.environ["QA_SEED"], slot)
         name = "AdPilot QA " + slot
+        print("stage:signup", file=sys.stderr)
         if not users.get_user(creds["email"]):
             auth.signup(**creds, name=name)
+        print("stage:login", file=sys.stderr)
         user = auth.login(**creds)
         aid = user["accountId"]
         check(
@@ -58,6 +69,7 @@ def fixtures():
             and aid not in ids,
             "synthetic owner",
         )
+        print("stage:plan", file=sys.stderr)
         if accounts.get_or_create(aid)["plan"] != "agency":
             accounts.set_plan(aid, "agency")
         ids.append(aid)
@@ -420,5 +432,37 @@ def run(values, ids, seed, site=""):
         exercise(a, b, agent, ids, bool(values.get("ADPILOT_PLACES_KEY")), site)
 
 
+def provider_probe(kind):
+    # Isolated runner integration checks. No access to deployment or customer data.
+    aid = "c" * 16
+    check(os.environ["ADPILOT_STORE"] == "json", "temporary store only")
+    if kind == "places":
+        from adpilot import accounts
+        from adpilot.webtools import places
+
+        accounts.set_plan(aid, "agency")
+        os.environ["ADPILOT_WEB_TOOLS"] = json.dumps({aid: ["places"]})
+        result = places.request(aid, places.Search(query="Museums in Nicosia", limit=1))
+        rows = result["results"]
+        check(len(rows) == 1 and rows[0]["name"] and rows[0]["place_id"], "search")
+        detail = places.request(aid, places.Lookup(place_id=rows[0]["place_id"]))
+        check(detail["results"][0]["name"], "detail")
+        print("PASS runner Places search and details")
+    elif kind == "site":
+        from adpilot.brand import export
+
+        os.environ["ADPILOT_EXPORT_ORIGINS"] = json.dumps({aid: [APPROVED_SITE]})
+        result = export.project(
+            aid, "qa", APPROVED_SITE, export.ExportRequest(rights_confirmed=True)
+        )
+        check(result["sources"] == [APPROVED_SITE + "/"], "site source")
+        print("PASS runner homepage read, catalog records", len(result["records"]))
+    else:
+        raise ValueError("unknown probe")
+
+
 if __name__ == "__main__":
-    print(json.dumps(fixtures()))
+    if len(sys.argv) == 1:
+        print(json.dumps(fixtures()))
+    else:
+        provider_probe(sys.argv[1])
