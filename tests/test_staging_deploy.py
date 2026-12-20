@@ -1,11 +1,13 @@
-from pathlib import Path
 import base64
 import json
 import shutil
+from pathlib import Path
+
 import pytest
 import yaml
-from scripts import staging as s
+
 from adpilot.staging_access import staging_headers
+from scripts import staging as s
 
 SHA = "1" * 40
 ORIGIN = "https://adpilot-staging.test.workers.dev"
@@ -100,6 +102,7 @@ def test_deploy(tmp_path, monkeypatch):
         if cmd[1] == "env":
             assert "CONVEX_DEPLOY_KEY" in env and "CLOUDFLARE_API_TOKEN" not in env
             assert Path(cmd[-1]).read_text().startswith("ADPILOT_BACKEND_KEY=")
+            return s.subprocess.CompletedProcess(cmd, 0)
         if "--env" in cmd:
             assert cmd[2:5] == ["--env", "staging", "--secrets-file"]
             assert "CONVEX_DEPLOY_KEY" not in env
@@ -176,3 +179,45 @@ def test_shared_target(tmp_path):
     assert cfg["name"] == "adpilot-staging"
     assert "vars" not in cfg and "containers" not in cfg
     assert "STRIPE" not in path.read_text()
+
+
+@pytest.mark.parametrize("statuses", [[403], [401, 502], [401, 401, 503, 200]])
+def test_readiness_diagnostics(monkeypatch, capsys, statuses):
+    calls = []
+
+    def probe(url, headers):
+        calls.append(headers)
+        return statuses[len(calls) - 1], {"detail": "sensitive response"}
+
+    monkeypatch.setattr(s, "get", probe)
+    values = s.config(ENV)
+    assert not s.verify(ORIGIN, values, SHA)
+    assert len(calls) == len(statuses)
+    assert all("X-Cron-Secret" not in h for h in calls[:3])
+    output = capsys.readouterr().out
+    assert str(max(statuses)) in output
+    assert "sensitive response" not in output
+    assert values["STAGING_PASSWORD"] not in output
+    assert values["ADPILOT_CRON_SECRET"] not in output
+
+
+@pytest.mark.parametrize("existing", [b"identical\n", b"different", b""])
+def test_repeat_backend_import(monkeypatch, existing, capsys):
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd[2])
+        assert "--force" not in cmd
+        assert kwargs["stderr"] == s.subprocess.DEVNULL
+        if cmd[2] == "set":
+            return s.subprocess.CompletedProcess(cmd, 1)
+        return s.subprocess.CompletedProcess(cmd, 0, stdout=existing)
+
+    monkeypatch.setattr(s.subprocess, "run", run)
+    if existing == b"identical\n":
+        s.ensure_backend_key("cli", {}, "backend.env", "identical")
+    else:
+        with pytest.raises(SystemExit, match="existing backend key"):
+            s.ensure_backend_key("cli", {}, "backend.env", "identical")
+    assert calls == ["set", "get"]
+    assert not capsys.readouterr().out

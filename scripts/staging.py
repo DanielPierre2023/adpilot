@@ -5,13 +5,13 @@ import hashlib
 import hmac
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import tempfile
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CF = ROOT / "deploy/cloudflare"
@@ -128,28 +128,39 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def get(url, headers):
-    request = urllib.request.Request(url, headers=headers)
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "AdPilot-Staging-Readiness/1.0", **headers}
+    )
     try:
         with urllib.request.build_opener(NoRedirect).open(
             request, timeout=15
         ) as result:
-            return result.status, json.loads(result.read(65536))
+            payload = json.loads(result.read(65536))
+            return result.status, payload if isinstance(payload, dict) else {}
     except urllib.error.HTTPError as error:
         return error.code, {}
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        print(f"Probe transport or JSON failure: {type(exc).__name__}", flush=True)
         return 0, {}
 
 
 def verify(origin, values, sha):
     edge = {"X-Staging-Access": values["STAGING_PASSWORD"]}
     cron = {**edge, "X-Cron-Secret": values["ADPILOT_CRON_SECRET"]}
-    if (
-        get(origin + "/readyz", {})[0] != 401
-        or get(origin + "/ops/readyz", edge)[0] != 401
-    ):
-        return False
+    # Do not send privileged headers until both lower-privilege checks pass.
+    for path, headers in (("/readyz", {}), ("/ops/readyz", edge)):
+        code, _ = get(origin + path, headers)
+        if code != 401:
+            print(f"Denial check {path}: expected 401, got {code}", flush=True)
+            return False
     public, data = get(origin + "/readyz", edge)
     status, ops = get(origin + "/ops/readyz", cron)
+    print(
+        f"Readiness HTTP {public}/{status}, "
+        f"Convex ready={data.get('ready') is True and ops.get('ready') is True}, "
+        f"revision matched={ops.get('staging_revision') == sha}",
+        flush=True,
+    )
     return (
         public == status == 200
         and data.get("ready") is True
@@ -218,6 +229,31 @@ def prepare(root, subdomain, sha):
     return origin
 
 
+def ensure_backend_key(cli, convex, backend, expected):
+    """Retry a no-overwrite import only by verifying the existing dev key."""
+    result = subprocess.run(
+        [cli, "env", "set", "--from-file", backend],
+        env=convex,
+        cwd=ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if result.returncode:
+        # Non-interactive imports can decline to replace even an identical key.
+        existing = subprocess.run(
+            [cli, "env", "get", "ADPILOT_BACKEND_KEY"],
+            env=convex,
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        require(
+            existing.returncode == 0
+            and hmac.compare_digest(existing.stdout.rstrip(b"\r\n"), expected.encode()),
+            "Convex environment permissions or existing backend key",
+        )
+
+
 def main():
     e = os.environ
     values = config(e)
@@ -250,14 +286,7 @@ def main():
             "ADPILOT_BACKEND_KEY=" + values["ADPILOT_BACKEND_KEY"] + "\n"
         )
         # Never overwrite a different existing backend key.
-        subprocess.run(
-            [cli, "env", "set", "--from-file", backend],
-            env=convex,
-            cwd=ROOT,
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        ensure_backend_key(cli, convex, backend, values["ADPILOT_BACKEND_KEY"])
         subprocess.run([cli, "deploy", "-y"], env=convex, cwd=ROOT, check=True)
         secrets = Path(folder) / "worker.json"
         secrets.write_text(json.dumps(values))
