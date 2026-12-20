@@ -161,7 +161,7 @@ def verify(origin, values, sha):
         f"revision matched={ops.get('staging_revision') == sha}",
         flush=True,
     )
-    return (
+    healthy = (
         public == status == 200
         and data.get("ready") is True
         and data.get("backend") == "convex"
@@ -177,6 +177,25 @@ def verify(origin, values, sha):
                 "public_origin_configured",
             )
         )
+    )
+
+    if not healthy:
+        return False
+    # Exercise the application session boundary separately from the edge gate.
+    config_status, state = get(origin + "/auth/config", edge)
+    session, _ = get(origin + "/auth/me", edge)
+    admin, _ = get(origin + "/diag", edge)
+    setup = state.get("needs_setup")
+    print(
+        f"Auth config/session/admin HTTP {config_status}/{session}/{admin}, "
+        f"bootstrap required={setup is True}",
+        flush=True,
+    )
+    return (
+        config_status == 200
+        and isinstance(setup, bool)
+        and isinstance(state.get("open_signup"), bool)
+        and session == admin == 401
     )
 
 

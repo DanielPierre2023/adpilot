@@ -114,6 +114,10 @@ def test_deploy(tmp_path, monkeypatch):
         if url.startswith("https://api.cloudflare.com/"):
             return 200, {"success": True, "result": {"subdomain": "test"}}
         assert url.startswith(ORIGIN + "/")
+        if url.endswith("/auth/config"):
+            return 200, {"needs_setup": True, "open_signup": True}
+        if url.endswith(("/auth/me", "/diag")):
+            return 401, {}
         if not headers or "/ops/" in url and "X-Cron-Secret" not in headers:
             return 401, {}
         return 200, dict(
@@ -130,6 +134,11 @@ def test_deploy(tmp_path, monkeypatch):
     s.main()
     assert calls == ["env", "deploy", "deploy"]
     assert not s.verify(ORIGIN, s.config(ENV), "0" * 40)
+    for path in ("/auth/me", "/diag", "/auth/config"):
+        monkeypatch.setattr(
+            s, "get", lambda u, h: (200, {}) if u.endswith(path) else get(u, h)
+        )
+        assert not s.verify(ORIGIN, s.config(ENV), SHA)
     assert "coordinated-otter-408" not in (tmp_path / "Dockerfile").read_text()
     assert ORIGIN in (cf / "wrangler.jsonc").read_text()
 
