@@ -377,3 +377,20 @@ def test_retention_reaches_old_media_behind_newer_media_of_other_tenants(app, mo
     assert gallery.load_image(old) is None
     assert s.get_record("media", old, aid_a) is None
     assert len(s.list_records("media", aid_b, limit=3)) == 3      # the new ones stay
+
+
+def test_staging_proofs_require_operator_and_do_not_return_keys(app, monkeypatch):
+    from adpilot.staging_access import staging_config_proofs
+
+    c = TestClient(app)
+    settings = {"ADPILOT_CRON_SECRET": "operator-only", "ADPILOT_PLACES_KEY": "dummy-key"}
+    for k, v in settings.items():
+        monkeypatch.setenv(k, v)
+    headers = {"x-cron-secret": settings["ADPILOT_CRON_SECRET"]}
+    monkeypatch.setenv("ADPILOT_STAGE", "production")
+    assert "staging_config" not in c.get("/ops/readyz", headers=headers).json()
+    monkeypatch.setenv("ADPILOT_STAGE", "staging")
+    assert c.get("/ops/readyz").status_code == 401
+    result = c.get("/ops/readyz", headers=headers)
+    assert result.json()["staging_config"]["PLACES_KEY"] == staging_config_proofs(settings)["PLACES_KEY"]
+    assert all(value not in result.text for value in settings.values())

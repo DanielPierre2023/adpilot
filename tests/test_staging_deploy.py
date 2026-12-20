@@ -128,11 +128,16 @@ def test_deploy(tmp_path, monkeypatch):
             encryption_key_configured=True,
             public_origin_configured=True,
             staging_revision=SHA,
+            staging_config=s.staging_config_proofs(s.config(ENV)),
         )
 
     monkeypatch.setattr(s, "get", get)
     s.main()
     assert calls == ["env", "deploy", "deploy"]
+    values = s.config(ENV)
+    for field in s.staging_config_proofs(values):
+        assert not s.verify(ORIGIN, {**values, "ADPILOT_" + field: "unexpected"}, SHA)
+    assert not s.staging_config_proofs({})
     assert not s.verify(ORIGIN, s.config(ENV), "0" * 40)
     for path in ("/auth/me", "/diag", "/auth/config"):
         monkeypatch.setattr(

@@ -105,14 +105,14 @@ APPROVED_SITE = "https://add-individual-solutions.com"
 
 def rollout(values, ids, site=""):
     check(site in ("", APPROVED_SITE), "unapproved QA origin")
-    if site:
-        values["ADPILOT_EXPORT_ORIGINS"] = json.dumps({ids[0]: [site]})
     check(
         len(ids) == 2
         and len(set(ids)) == 2
         and all(re.fullmatch("[a-f0-9]{16}", i) for i in ids),
         "two synthetic tenants",
     )
+    if site:
+        values["ADPILOT_EXPORT_ORIGINS"] = json.dumps({ids[0]: [site]})
     for flag in ("TOOL_CONTROL", "TOOL_CATALOG", "INTEL_EXPORT", "INTELLIGENCE"):
         values["ADPILOT_" + flag] = ",".join(ids)
     values["ADPILOT_WEB_TOOLS"] = json.dumps(
@@ -125,7 +125,9 @@ def call(client, path, body=None, *, method=None, expected=200, headers=None):
     verb = method or ("POST" if body is not None else "GET")
     r = client.request(verb, path, json=body, headers=headers)
     if r.status_code != expected:
-        # Never log headers, bodies, credentials, device IDs or API keys.
+        # No raw response data. Distinguish application denials from proxy errors.
+        layer = "application" if r.headers.get("X-AdPilot-Code") else "unclassified"
+        print("Unexpected HTTP response", r.status_code, layer, flush=True)
         raise RuntimeError(
             f"{verb} /{path.split('/')[1].split('?')[0]} expected {expected} got {r.status_code}"
         )

@@ -14,6 +14,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from adpilot.staging_access import staging_config_proofs
+
 ROOT = Path(__file__).resolve().parents[1]
 CF = ROOT / "deploy/cloudflare"
 BRANCH = "refs/heads/feature/phase4-private-tools"
@@ -162,8 +164,19 @@ def verify(origin, values, sha):
         f"revision matched={ops.get('staging_revision') == sha}",
         flush=True,
     )
+    expected = staging_config_proofs(values)
+    actual = ops.get("staging_config")
+    mismatch = [
+        name
+        for name, proof in expected.items()
+        if not isinstance(actual, dict) or actual.get(name) != proof
+    ]
+    if mismatch and ops.get("staging_revision") == sha:
+        print("Staging configuration mismatch", ", ".join(mismatch), flush=True)
     healthy = (
-        public == status == 200
+        bool(expected)
+        and not mismatch
+        and public == status == 200
         and data.get("ready") is True
         and data.get("backend") == "convex"
         and ops.get("backend") == "convex"
@@ -225,6 +238,9 @@ def prepare(root, subdomain, sha):
         ),
         "staging-only Worker, container and origin",
     )
+    # Restart a warm staging instance when deploying a new candidate. The
+    # actual revision is always read from the image, never the Worker binding.
+    target["vars"]["ADPILOT_STAGE_ROLLOUT"] = sha
     target["workers_dev"] = True
     target["preview_urls"] = False
     path.write_text(

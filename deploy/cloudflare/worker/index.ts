@@ -144,6 +144,10 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
     out.CONVEX_URL = cloud;
     out.CONVEX_SITE_URL = site;
     out.ADPILOT_STORE = "convex";
+    // Include the rollout in the environment fingerprint, not in image attestation.
+    if (typeof env.ADPILOT_STAGE_ROLLOUT === "string" && /^[a-f0-9]{40}$/.test(env.ADPILOT_STAGE_ROLLOUT)) {
+      out.ADPILOT_STAGE_ROLLOUT = env.ADPILOT_STAGE_ROLLOUT;
+    }
     out.ADPILOT_ENV = "production"; // retain strict production authentication
   }
   if (!out.ADPILOT_ENV) out.ADPILOT_ENV = "production";

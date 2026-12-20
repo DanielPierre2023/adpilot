@@ -471,3 +471,12 @@ describe("private staging edge", () => {
     }
   });
 });
+
+test("staging rollout changes the restart fingerprint without claiming the image revision", async () => {
+  const base = { ADPILOT_STAGE: "staging", CONVEX_URL: "https://demo.convex.cloud",
+    ADPILOT_BACKEND_KEY: "k", ADPILOT_AUTH_SECRET: "a", ADPILOT_CRON_SECRET: "c" };
+  const vars = containerEnv({...base, ADPILOT_STAGE_ROLLOUT: "a".repeat(40), ADPILOT_STAGING_REVISION: "bad"});
+  expect(vars.ADPILOT_STAGING_REVISION).toBeUndefined();
+  expect(await envFingerprint(vars)).not.toEqual(await envFingerprint(containerEnv(base)));
+  expect(containerEnv({ADPILOT_STAGE_ROLLOUT: "b".repeat(40)}).ADPILOT_STAGE_ROLLOUT).toBeUndefined();
+});
