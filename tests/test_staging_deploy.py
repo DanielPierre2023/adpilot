@@ -137,3 +137,42 @@ def test_device_guard(monkeypatch):
     assert staging_headers(ORIGIN) == {"X-Staging-Access": "a" * 64}
     with pytest.raises(ValueError):
         staging_headers("https://other.example")
+
+
+def test_shared_account_identity(monkeypatch):
+    with pytest.raises(SystemExit):
+        s.config(ENV | {"SHARED_WORKERS_TOKEN": "both"})
+    monkeypatch.setattr(
+        s.os,
+        "environ",
+        ENV | {"STAGING_CF_TOKEN": "", "SHARED_WORKERS_TOKEN": "shared"},
+    )
+    monkeypatch.setattr(
+        s,
+        "get",
+        lambda *args: (200, {"success": True, "result": {"subdomain": "other"}}),
+    )
+    with pytest.raises(SystemExit, match="identity"):
+        s.main()
+
+
+def test_shared_target(tmp_path):
+    cf = tmp_path / "deploy/cloudflare"
+    cf.mkdir(parents=True)
+    path = cf / "wrangler.jsonc"
+    shutil.copy(s.CF / "wrangler.jsonc", path)
+    shutil.copy(s.ROOT / "Dockerfile", tmp_path)
+    raw = path.read_text()
+    for bad in (
+        raw.replace('"adpilot-staging"', '"adpilot"'),
+        raw.replace("adpilot-api-staging", "adpilot-api"),
+    ):
+        path.write_text(bad)
+        with pytest.raises(SystemExit, match="staging-only"):
+            s.prepare(tmp_path, "daniel-dobos", SHA)
+    path.write_text(raw)
+    s.prepare(tmp_path, "daniel-dobos", SHA)
+    cfg = json.loads(path.read_text())
+    assert cfg["name"] == "adpilot-staging"
+    assert "vars" not in cfg and "containers" not in cfg
+    assert "STRIPE" not in path.read_text()

@@ -42,7 +42,7 @@ def config(env):
     )
     require(
         re.fullmatch("[a-f0-9]{32}", env.get("STAGING_ACCOUNT_ID", ""))
-        and env.get("STAGING_CF_TOKEN"),
+        and bool(env.get("STAGING_CF_TOKEN")) != bool(env.get("SHARED_WORKERS_TOKEN")),
         "Cloudflare staging credentials",
     )
     url = env.get("STAGING_CONVEX_URL", "")
@@ -179,7 +179,33 @@ def prepare(root, subdomain, sha):
         raw.count(old) == 2 and '"ADPILOT_STAGE": "staging"' in raw,
         "Wrangler staging configuration",
     )
-    path.write_text(raw.replace(old, origin))
+    # Generate a runner-only config with no production routes, vars or bindings.
+    # This file uses line comments, including trailing comments after JSON values.
+    cfg = json.loads(re.sub(r"(?m)\s+//[^\n]*", "", raw.replace(old, origin)))
+    target = cfg["env"]["staging"]
+    require(
+        target["name"] == "adpilot-staging"
+        and [c["name"] for c in target["containers"]] == ["adpilot-api-staging"]
+        and target["vars"]["ADPILOT_PUBLIC_ORIGIN"] == origin
+        and target["vars"]["ADPILOT_ALLOWED_ORIGINS"] == origin
+        and target["vars"]["ADPILOT_STAGE"] == "staging"
+        and not {"routes", "route", "services", "dispatch_namespaces"}.intersection(
+            target
+        ),
+        "staging-only Worker, container and origin",
+    )
+    target["workers_dev"] = True
+    target["preview_urls"] = False
+    path.write_text(
+        json.dumps(
+            {
+                "name": "adpilot-staging",
+                "main": "worker/index.ts",
+                "compatibility_date": cfg["compatibility_date"],
+                "env": {"staging": target},
+            }
+        )
+    )
     docker = root / "Dockerfile"
     lines = [
         line
@@ -196,15 +222,19 @@ def main():
     e = os.environ
     values = config(e)
     account = e["STAGING_ACCOUNT_ID"]
+    token = e.get("SHARED_WORKERS_TOKEN") or e["STAGING_CF_TOKEN"]
     status, response = get(
         f"https://api.cloudflare.com/client/v4/accounts/{account}/workers/subdomain",
-        {"Authorization": "Bearer " + e["STAGING_CF_TOKEN"]},
+        {"Authorization": "Bearer " + token},
     )
     require(
         status == 200 and response.get("success"), "Cloudflare Workers subdomain access"
     )
     sha = e["GITHUB_SHA"]
-    origin = prepare(ROOT, response["result"]["subdomain"], sha)
+    subdomain = response["result"]["subdomain"]
+    if e.get("SHARED_WORKERS_TOKEN"):
+        require(subdomain == "daniel-dobos", "shared Workers account identity")
+    origin = prepare(ROOT, subdomain, sha)
     base = {k: e[k] for k in ("PATH", "HOME", "CI", "LANG") if k in e}
     convex = dict(base, CONVEX_DEPLOY_KEY=e["STAGING_CONVEX_DEPLOY_KEY"])
     cli = ROOT / "node_modules/.bin/convex"
@@ -233,7 +263,7 @@ def main():
         secrets.write_text(json.dumps(values))
         cloud = dict(
             base,
-            CLOUDFLARE_API_TOKEN=e["STAGING_CF_TOKEN"],
+            CLOUDFLARE_API_TOKEN=token,
             CLOUDFLARE_ACCOUNT_ID=account,
         )
         subprocess.run(

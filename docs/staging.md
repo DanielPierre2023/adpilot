@@ -6,7 +6,11 @@ The [staging workflow](../.github/workflows/staging.yml) runs only on pushes to 
 
 Open [Settings → Environments](https://github.com/DanielPierre2023/adpilot/settings/environments) and select staging. If absent, create it. Under Deployment branches and tags select Selected branches and tags, add a **branch** rule for feature/phase4-private-tools only, and restrict writes to the branch to trusted maintainers. Add a required reviewer where supported. Use only environment secrets and variables below. Remove any repository or organization fallback with the same names. Do not copy production keys or customer records.
 
-## 2. Create disposable infrastructure
+## 2. Select infrastructure
+
+For the existing Workers Paid account, set STAGING_ACCOUNT_ID to the same account ID as the repository CLOUDFLARE_ACCOUNT_ID. The workflow then uses the existing repository CLOUDFLARE_API_TOKEN and ignores STAGING_CF_TOKEN. This shares account-level access and billing with production. The workflow verifies the daniel-dobos subdomain and generates a temporary staging-only configuration targeting adpilot-staging and adpilot-api-staging. No custom domain or DNS change is required. Skip to item 3 for the independent Convex project.
+
+For a separate Cloudflare account use steps 1 and 2 as well.
 
 1. In [Cloudflare](https://dash.cloudflare.com/) use a staging-only account with Workers Paid, Containers available and a workers.dev subdomain enabled. A new paid subscription and usage may incur charges. Use an unused adpilot-staging Worker name. Copy the 32-character account ID to the GitHub environment **variable** STAGING_ACCOUNT_ID. The workflow discovers this account's subdomain and uses only its adpilot-staging Worker. A separate account avoids giving the CI token rights to production.
 2. In [API tokens](https://dash.cloudflare.com/profile/api-tokens) create a custom token scoped to that single account with Workers Scripts Edit and Workers Containers Edit (write), and access to read its Workers subdomain. Set an expiry. Save the token as the GitHub environment **secret** STAGING_CF_TOKEN. No production zone routes or DNS rights are needed.

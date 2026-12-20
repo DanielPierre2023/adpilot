@@ -52,7 +52,9 @@ jobs:
           STAGING_SHA: ${{ vars.STAGING_SHA }}
           STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
           STAGING_CONVEX_URL: ${{ vars.STAGING_CONVEX_URL }}
-          STAGING_CF_TOKEN: ${{ secrets.STAGING_CF_TOKEN }}
+          # Explicitly selected shared account. Never fall back to another token on failure.
+          STAGING_CF_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != secrets.CLOUDFLARE_ACCOUNT_ID && secrets.STAGING_CF_TOKEN || '' }}
+          SHARED_WORKERS_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != '' && vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN || '' }}
           STAGING_CONVEX_DEPLOY_KEY: ${{ secrets.STAGING_CONVEX_DEPLOY_KEY }}
           STAGING_SEED: ${{ secrets.STAGING_SEED }}
           STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
