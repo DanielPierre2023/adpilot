@@ -173,6 +173,12 @@ def test_scheduled_popover_survives_the_dashboards_staged_redraw(browser, base_u
     page.keyboard.press("Escape")
     page.wait_for_timeout(100)
     assert page.evaluate("!document.querySelector('.db-sched') && document.activeElement.dataset.act === 'dashSched'")
+    # A late response after Escape must keep keyboard focus on the closed disclosure.
+    assert page.evaluate("""() => {
+        dashRenderAll();
+        const b = document.querySelector('[data-act="dashSched"]');
+        return !!b && b === document.activeElement && b.getAttribute('aria-expanded') === 'false';
+    }""")
     # a redraw with nothing open opens nothing
     assert page.evaluate("(dashRenderAll(), !document.querySelector('.db-pop'))")
     ctx.close()
