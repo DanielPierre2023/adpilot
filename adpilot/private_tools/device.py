@@ -25,7 +25,9 @@ class Client:
             or u.path not in ("", "/")
         ):
             raise ValueError("use the HTTPS origin of the API")
+        from ..staging_access import staging_headers
         self.http = httpx.Client(
+            headers=staging_headers(api.rstrip("/")),
             base_url=api.rstrip("/") + "/private-device/",
             timeout=8,
             follow_redirects=False,

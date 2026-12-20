@@ -408,6 +408,26 @@ export async function withEdgeCache(request: Request, origin: () => Promise<Resp
 
 export default {
   async fetch(request: Request, env: Env, ctx?: WaitUntil): Promise<Response> {
+    if (env.ADPILOT_STAGE === "staging" || env.ADPILOT_PUBLIC_ORIGIN === "https://adpilot-staging.daniel-dobos.workers.dev") {
+      const deny = (status: number) => new Response(null, {status, headers: {
+        "Cache-Control": "no-store", "WWW-Authenticate": 'Basic realm="AdPilot staging"'
+      }});
+      const password = env.STAGING_PASSWORD;
+      if (typeof password !== "string" || !/^[a-f0-9]{64}$/.test(password) ||
+          new URL(request.url).origin !== env.ADPILOT_PUBLIC_ORIGIN) return deny(403);
+      const auth = request.headers.get("Authorization") || "";
+      const basic = auth.startsWith("Basic ");
+      const supplied = basic ? auth.slice(6) : request.headers.get("X-Staging-Access");
+      const expected = basic ? btoa("staging:" + password) : password;
+      if (!supplied || supplied.length !== expected.length) return deny(401);
+      let mismatch = 0;
+      for (let i = 0; i < expected.length; i++) mismatch |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
+      if (mismatch) return deny(401);
+      const headers = new Headers(request.headers);
+      if (basic) headers.delete("Authorization");
+      headers.delete("X-Staging-Access");
+      request = new Request(request, {headers});
+    }
     const limited = await edgeLimit(request, env);
     if (limited) return limited;
     if (env.ADPILOT_RENDER_CONTAINER && isRenderRequest(request)) {

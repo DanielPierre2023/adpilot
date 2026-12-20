@@ -1,0 +1,265 @@
+"""GitHub staging deploy. Only disposable dev deployments and a private Worker."""
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+CF = ROOT / "deploy/cloudflare"
+BRANCH = "refs/heads/feature/phase4-private-tools"
+
+
+def require(condition, label):
+    if not condition:
+        raise SystemExit("Staging stopped. Check " + label)
+
+
+def config(env):
+    sha = env.get("GITHUB_SHA", "")
+    require(
+        env.get("GITHUB_REPOSITORY") == "DanielPierre2023/adpilot"
+        and env.get("GITHUB_REF") == BRANCH
+        and env.get("GITHUB_EVENT_NAME") == "push"
+        and re.fullmatch("[a-f0-9]{40}", sha)
+        and sha == env.get("STAGING_SHA"),
+        "branch and STAGING_SHA",
+    )
+    for field in ("STAGING_PASSWORD", "STAGING_SEED", "STAGING_SETUP_TOKEN"):
+        require(re.fullmatch("[a-f0-9]{64}", env.get(field, "")), field)
+    require(
+        len({env["STAGING_PASSWORD"], env["STAGING_SEED"], env["STAGING_SETUP_TOKEN"]})
+        == 3,
+        "independent random secrets",
+    )
+    require(
+        re.fullmatch("[a-f0-9]{32}", env.get("STAGING_ACCOUNT_ID", ""))
+        and env.get("STAGING_CF_TOKEN"),
+        "Cloudflare staging credentials",
+    )
+    url = env.get("STAGING_CONVEX_URL", "")
+    match = re.fullmatch(r"https://([a-z0-9-]+)(?:\.[a-z0-9-]+)?\.convex\.cloud", url)
+    require(
+        match
+        and match[1] != "coordinated-otter-408"
+        and re.fullmatch(
+            "dev:" + re.escape(match[1]) + r"\|[^\s|]+",
+            env.get("STAGING_CONVEX_DEPLOY_KEY", ""),
+        ),
+        "matching Convex development key and URL",
+    )
+    seed = bytes.fromhex(env["STAGING_SEED"])
+
+    def derive(label):
+        return hmac.digest(
+            seed, ("adpilot/staging/v1/" + label).encode(), hashlib.sha256
+        )
+
+    values = {
+        "CONVEX_URL": url,
+        "STAGING_PASSWORD": env["STAGING_PASSWORD"],
+        "ADPILOT_SETUP_TOKEN": env["STAGING_SETUP_TOKEN"],
+        "ADPILOT_ENCRYPTION_KEY": base64.b64encode(derive("encryption")).decode(),
+    }
+    for key in ("BACKEND_KEY", "CRON_SECRET", "AUTH_SECRET"):
+        values["ADPILOT_" + key] = derive(key).hex()
+    ids = env.get("STAGING_TENANTS", "")
+    require(
+        not ids
+        or re.fullmatch("[a-f0-9]{16},[a-f0-9]{16}", ids)
+        and len(set(ids.split(","))) == 2,
+        "STAGING_TENANTS (two distinct synthetic account IDs)",
+    )
+    tenants = ids.split(",") if ids else []
+    for key in ("TOOL_CONTROL", "TOOL_CATALOG", "INTEL_EXPORT", "INTELLIGENCE"):
+        values["ADPILOT_" + key] = ids or "disabled"
+    values["ADPILOT_WEB_TOOLS"] = json.dumps(
+        {a: ["browser", "rebuild", "places"] for a in tenants}
+    )
+    values["ADPILOT_PRIVATE_TOOLS"] = json.dumps(
+        {a: ["desktop", "voice"] for a in tenants}
+    )
+    values["ADPILOT_PLACES_KEY"] = env.get("STAGING_PLACES_KEY") or ""
+    values["ADPILOT_INTELLIGENCE_TOOLS"] = "docs,design,skills,assistant"
+    values["ADPILOT_CODE_MAP_ACL"] = "{}"
+    values["ADPILOT_BROWSER_KEYS"] = "{}"
+    values["ADPILOT_EXPORT_ORIGINS"] = "{}"
+    if ids:
+        admin = env.get("STAGING_ADMIN_ID", "")
+        source = env.get("STAGING_EXPORT_ORIGIN", "")
+        token = env.get("STAGING_BROWSER_TOKEN", "")
+        require(re.fullmatch("[a-f0-9]{16}", admin), "STAGING_ADMIN_ID")
+        require(
+            re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+", source),
+            "STAGING_EXPORT_ORIGIN",
+        )
+        require(
+            re.fullmatch("[a-f0-9]{64}", token)
+            and token
+            not in (
+                env["STAGING_PASSWORD"],
+                env["STAGING_SETUP_TOKEN"],
+                env["STAGING_SEED"],
+            ),
+            "STAGING_BROWSER_TOKEN",
+        )
+        values["ADPILOT_CODE_MAP_ACL"] = json.dumps(
+            {"DanielPierre2023/adpilot": [admin]}
+        )
+        values["ADPILOT_BROWSER_KEYS"] = json.dumps({tenants[0]: token})
+        values["ADPILOT_EXPORT_ORIGINS"] = json.dumps({tenants[0]: [source]})
+        require(values["ADPILOT_PLACES_KEY"], "restricted STAGING_PLACES_KEY")
+    else:
+        values.pop("ADPILOT_PLACES_KEY")
+    return values
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def get(url, headers):
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.build_opener(NoRedirect).open(
+            request, timeout=15
+        ) as result:
+            return result.status, json.loads(result.read(65536))
+    except urllib.error.HTTPError as error:
+        return error.code, {}
+    except (OSError, ValueError):
+        return 0, {}
+
+
+def verify(origin, values, sha):
+    edge = {"X-Staging-Access": values["STAGING_PASSWORD"]}
+    cron = {**edge, "X-Cron-Secret": values["ADPILOT_CRON_SECRET"]}
+    if (
+        get(origin + "/readyz", {})[0] != 401
+        or get(origin + "/ops/readyz", edge)[0] != 401
+    ):
+        return False
+    public, data = get(origin + "/readyz", edge)
+    status, ops = get(origin + "/ops/readyz", cron)
+    return (
+        public == status == 200
+        and data.get("ready") is True
+        and data.get("backend") == "convex"
+        and ops.get("backend") == "convex"
+        and ops.get("staging_revision") == sha
+        and all(
+            ops.get(k) is True
+            for k in (
+                "ready",
+                "backend_key_configured",
+                "auth_secret_configured",
+                "encryption_key_configured",
+                "public_origin_configured",
+            )
+        )
+    )
+
+
+def prepare(root, subdomain, sha):
+    require(re.fullmatch("[a-z0-9-]{1,63}", subdomain), "workers.dev subdomain")
+    origin = f"https://adpilot-staging.{subdomain}.workers.dev"
+    path = root / "deploy/cloudflare/wrangler.jsonc"
+    raw = path.read_text()
+    old = "https://adpilot-staging.daniel-dobos.workers.dev"
+    require(
+        raw.count(old) == 2 and '"ADPILOT_STAGE": "staging"' in raw,
+        "Wrangler staging configuration",
+    )
+    path.write_text(raw.replace(old, origin))
+    docker = root / "Dockerfile"
+    lines = [
+        line
+        for line in docker.read_text().splitlines()
+        if not line.startswith(
+            ("ENV CONVEX_URL=", "ENV CONVEX_SITE_URL=", "ENV ADPILOT_ALLOWED_ORIGINS=")
+        )
+    ]
+    docker.write_text("\n".join(lines) + f"\nENV ADPILOT_STAGING_REVISION={sha}\n")
+    return origin
+
+
+def main():
+    e = os.environ
+    values = config(e)
+    account = e["STAGING_ACCOUNT_ID"]
+    status, response = get(
+        f"https://api.cloudflare.com/client/v4/accounts/{account}/workers/subdomain",
+        {"Authorization": "Bearer " + e["STAGING_CF_TOKEN"]},
+    )
+    require(
+        status == 200 and response.get("success"), "Cloudflare Workers subdomain access"
+    )
+    sha = e["GITHUB_SHA"]
+    origin = prepare(ROOT, response["result"]["subdomain"], sha)
+    base = {k: e[k] for k in ("PATH", "HOME", "CI", "LANG") if k in e}
+    convex = dict(base, CONVEX_DEPLOY_KEY=e["STAGING_CONVEX_DEPLOY_KEY"])
+    cli = ROOT / "node_modules/.bin/convex"
+    for value in values.values():
+        print(
+            "::add-mask::"
+            + value.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"),
+            flush=True,
+        )
+    with tempfile.TemporaryDirectory() as folder:
+        backend = Path(folder) / "backend.env"
+        backend.write_text(
+            "ADPILOT_BACKEND_KEY=" + values["ADPILOT_BACKEND_KEY"] + "\n"
+        )
+        # Never overwrite a different existing backend key.
+        subprocess.run(
+            [cli, "env", "set", "--from-file", backend],
+            env=convex,
+            cwd=ROOT,
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        subprocess.run([cli, "deploy", "-y"], env=convex, cwd=ROOT, check=True)
+        secrets = Path(folder) / "worker.json"
+        secrets.write_text(json.dumps(values))
+        cloud = dict(
+            base,
+            CLOUDFLARE_API_TOKEN=e["STAGING_CF_TOKEN"],
+            CLOUDFLARE_ACCOUNT_ID=account,
+        )
+        subprocess.run(
+            [
+                CF / "node_modules/.bin/wrangler",
+                "deploy",
+                "--env",
+                "staging",
+                "--secrets-file",
+                secrets,
+            ],
+            cwd=CF,
+            env=cloud,
+            check=True,
+        )
+    for _ in range(24):
+        if verify(origin, values, sha):
+            print(
+                f"Private staging ready at {origin} for {sha}. Live acceptance still required."
+            )
+            return
+        time.sleep(15)
+    raise SystemExit(
+        "Access, readiness or revision checks failed. Keep the merge blocked."
+    )
+
+
+if __name__ == "__main__":
+    main()

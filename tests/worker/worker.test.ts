@@ -442,3 +442,32 @@ describe("staging container isolation", () => {
     expect(() => containerEnv({ADPILOT_PUBLIC_ORIGIN:"https://adpilot-staging.daniel-dobos.workers.dev"})).toThrow();
   });
 });
+
+describe("private staging edge", () => {
+  const origin = "https://adpilot-staging.test.workers.dev";
+  const password = "a".repeat(64);
+  const env = {ADPILOT_STAGE: "staging", ADPILOT_PUBLIC_ORIGIN: origin,
+    STAGING_PASSWORD: password, ADPILOT_CONTAINER: {}};
+  test("denies missing or incorrect access before reaching the app", async () => {
+    vi.mocked(getContainer).mockClear();
+    expect((await worker.fetch(new Request(origin), env)).status).toBe(401);
+    expect((await worker.fetch(new Request(origin, {headers: {"X-Staging-Access": "b".repeat(64)}}), env)).status).toBe(401);
+    expect((await worker.fetch(new Request(origin), {...env, STAGING_PASSWORD: ""})).status).toBe(403);
+    expect((await worker.fetch(new Request("https://other.example"), env)).status).toBe(403);
+    expect(getContainer).not.toHaveBeenCalled();
+    expect(CONTAINER_ENV_KEYS).not.toContain("STAGING_PASSWORD");
+  });
+  test("strips staging credentials and preserves API bearer", async () => {
+    const fetch = vi.fn(async (_req: Request) => new Response("ok"));
+    vi.mocked(getContainer).mockReturnValue({fetch} as any);
+    for (const basic of [true, false]) {
+      const headers = new Headers();
+      headers.set("Authorization", basic ? "Basic " + btoa("staging:" + password) : "Bearer test");
+      if (!basic) headers.set("X-Staging-Access", password);
+      expect((await worker.fetch(new Request(origin + "/app", {headers}), env)).status).toBe(200);
+      const forwarded = fetch.mock.calls.at(-1)![0].headers;
+      expect(forwarded.get("Authorization")).toBe(basic ? null : "Bearer test");
+      expect(forwarded.has("X-Staging-Access")).toBe(false);
+    }
+  });
+});

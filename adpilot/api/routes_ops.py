@@ -413,6 +413,7 @@ def readyz_detail(request: Request, _u=Depends(optional_user)):
     env = os.environ
     return {"ready": bool(h.get("ready")), "status": h.get("status"), "backend": h.get("backend"),
             "version": __version__,
+            **({"staging_revision": env.get("ADPILOT_STAGING_REVISION")} if env.get("ADPILOT_STAGE") == "staging" else {}),
             "backend_key_configured": bool((env.get("ADPILOT_BACKEND_KEY") or "").strip()),
             "auth_secret_configured": auth.sessions_available(),
             "encryption_key_configured": bool((env.get("ADPILOT_ENCRYPTION_KEY") or "").strip()),

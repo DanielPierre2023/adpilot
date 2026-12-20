@@ -111,6 +111,9 @@ def main():
         "X-Web-Account": os.environ["ADPILOT_WORKER_ACCOUNT"],
         "X-Web-Token": os.environ["ADPILOT_WORKER_TOKEN"],
     }
+    if os.environ.get("ADPILOT_STAGING_ACCESS"):
+        from adpilot.staging_access import staging_headers
+        headers.update(staging_headers(base))
     with httpx.Client(
         base_url=base + "/web-worker/",
         headers=headers,

@@ -1,0 +1,139 @@
+from pathlib import Path
+import base64
+import json
+import shutil
+import pytest
+import yaml
+from scripts import staging as s
+from adpilot.staging_access import staging_headers
+
+SHA = "1" * 40
+ORIGIN = "https://adpilot-staging.test.workers.dev"
+ENV = dict(
+    GITHUB_REPOSITORY="DanielPierre2023/adpilot",
+    GITHUB_REF=s.BRANCH,
+    GITHUB_EVENT_NAME="push",
+    GITHUB_SHA=SHA,
+    STAGING_SHA=SHA,
+    STAGING_PASSWORD="b" * 64,
+    STAGING_SEED="a" * 64,
+    STAGING_SETUP_TOKEN="c" * 64,
+    STAGING_ACCOUNT_ID="e" * 32,
+    STAGING_CF_TOKEN="test",
+    STAGING_CONVEX_URL="https://test-123.eu-west-1.convex.cloud",
+    STAGING_CONVEX_DEPLOY_KEY="dev:test-123|fake",
+)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"STAGING_CONVEX_DEPLOY_KEY": "prod:test-123|fake"},
+        {"GITHUB_REF": "refs/heads/main"},
+        {
+            "STAGING_CONVEX_URL": "https://coordinated-otter-408.convex.cloud",
+            "STAGING_CONVEX_DEPLOY_KEY": "dev:coordinated-otter-408|fake",
+        },
+        {"STAGING_CONVEX_URL": "https://test-123.convex.cloud.invalid"},
+        {"STAGING_SHA": ""},
+        {"GITHUB_EVENT_NAME": "pull_request"},
+        {"STAGING_SEED": "b" * 64},
+        {"STAGING_CONVEX_DEPLOY_KEY": "dev:wrong|fake"},
+        {"STAGING_TENANTS": "*"},
+        {"STAGING_TENANTS": "0" * 16 + "," + "0" * 16},
+        {"STAGING_ACCOUNT_ID": ""},
+    ],
+)
+def test_fail_closed(change):
+    with pytest.raises(SystemExit):
+        s.config(ENV | change)
+
+
+def test_rollout():
+    values = s.config(ENV)
+    assert values == s.config(ENV)
+    assert len(base64.b64decode(values["ADPILOT_ENCRYPTION_KEY"])) == 32
+    assert (
+        len(
+            {
+                values["ADPILOT_" + k]
+                for k in ("AUTH_SECRET", "BACKEND_KEY", "CRON_SECRET")
+            }
+        )
+        == 3
+    )
+    assert values["ADPILOT_WEB_TOOLS"] == "{}"
+    a, b = "0" * 16, "1" * 16
+    active = s.config(
+        ENV
+        | dict(
+            STAGING_TENANTS=a + "," + b,
+            STAGING_EXPORT_ORIGIN="https://example.org",
+            STAGING_BROWSER_TOKEN="d" * 64,
+            STAGING_ADMIN_ID="9" * 16,
+            STAGING_PLACES_KEY="test",
+        )
+    )
+    assert set(json.loads(active["ADPILOT_WEB_TOOLS"])) == {a, b}
+    assert set(json.loads(active["ADPILOT_BROWSER_KEYS"])) == {a}
+    assert set(json.loads(active["ADPILOT_EXPORT_ORIGINS"])) == {a}
+
+
+def test_deploy(tmp_path, monkeypatch):
+    workflow = yaml.safe_load((s.ROOT / ".github/workflows/staging.yml").read_text())
+    assert workflow[True] == {
+        "push": {"branches": [s.BRANCH.removeprefix("refs/heads/")]}
+    }
+    assert all(j["environment"] == "staging" for j in workflow["jobs"].values())
+    cf = tmp_path / "deploy/cloudflare"
+    cf.mkdir(parents=True)
+    shutil.copy(s.CF / "wrangler.jsonc", cf)
+    shutil.copy(s.ROOT / "Dockerfile", tmp_path)
+    monkeypatch.setattr(s, "ROOT", tmp_path)
+    monkeypatch.setattr(s, "CF", cf)
+    monkeypatch.setattr(s.os, "environ", ENV)
+    calls = []
+
+    def run(cmd, env, **kwargs):
+        calls.append(cmd[1])
+        assert "STAGING_SEED" not in env
+        if cmd[1] == "env":
+            assert "CONVEX_DEPLOY_KEY" in env and "CLOUDFLARE_API_TOKEN" not in env
+            assert Path(cmd[-1]).read_text().startswith("ADPILOT_BACKEND_KEY=")
+        if "--env" in cmd:
+            assert cmd[2:5] == ["--env", "staging", "--secrets-file"]
+            assert "CONVEX_DEPLOY_KEY" not in env
+            assert json.loads(Path(cmd[-1]).read_text()) == s.config(ENV)
+
+    monkeypatch.setattr(s.subprocess, "run", run)
+
+    def get(url, headers):
+        if url.startswith("https://api.cloudflare.com/"):
+            return 200, {"success": True, "result": {"subdomain": "test"}}
+        assert url.startswith(ORIGIN + "/")
+        if not headers or "/ops/" in url and "X-Cron-Secret" not in headers:
+            return 401, {}
+        return 200, dict(
+            ready=True,
+            backend="convex",
+            backend_key_configured=True,
+            auth_secret_configured=True,
+            encryption_key_configured=True,
+            public_origin_configured=True,
+            staging_revision=SHA,
+        )
+
+    monkeypatch.setattr(s, "get", get)
+    s.main()
+    assert calls == ["env", "deploy", "deploy"]
+    assert not s.verify(ORIGIN, s.config(ENV), "0" * 40)
+    assert "coordinated-otter-408" not in (tmp_path / "Dockerfile").read_text()
+    assert ORIGIN in (cf / "wrangler.jsonc").read_text()
+
+
+def test_device_guard(monkeypatch):
+    monkeypatch.setenv("ADPILOT_STAGING_ACCESS", "a" * 64)
+    monkeypatch.setenv("ADPILOT_STAGING_ORIGIN", ORIGIN)
+    assert staging_headers(ORIGIN) == {"X-Staging-Access": "a" * 64}
+    with pytest.raises(ValueError):
+        staging_headers("https://other.example")
