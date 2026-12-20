@@ -373,7 +373,7 @@ def main():
             )
             if result.returncode:
                 stages = re.findall(
-                    rb"^stage:(store|unhealthy|admin|uninitialized|signup|login|plan)$",
+                    rb"^stage:(store|unhealthy|admin|sealed|created|signup|login|plan)$",
                     result.stderr,
                     re.M,
                 )
@@ -391,6 +391,11 @@ def main():
                 result.returncode == 0,
                 "synthetic fixture provisioning and administrator bootstrap",
             )
+            if b"stage:created" in result.stderr.splitlines():
+                print(
+                    "Fresh development store initialized with synthetic staging operator.",
+                    flush=True,
+                )
             ids = json.loads(result.stdout)
             qa.rollout(values, ids, site)
             if e.get("STAGING_PLACES_KEY"):

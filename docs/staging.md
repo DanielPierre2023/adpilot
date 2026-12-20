@@ -61,6 +61,14 @@ If deployment stops after Convex, keep traffic gated and inspect both services. 
 
 ## Synthetic staging rehearsal
 
-After the first administrator has completed setup, keep STAGING_TENANTS empty and explicitly select the exact candidate by setting STAGING_SHA to qa- followed by the full commit hash. Run the staging workflow for that commit and disable the selection afterwards. This mode is restricted to the configured AdPilot staging Worker and development store. It creates or reuses two synthetic owners with test plan entitlements in that store. The runner uses separate derived passwords, never the administrator session. It retains the synthetic workspaces for repeat testing. No billing provider is contacted.
+Keep STAGING_TENANTS empty and explicitly select the exact candidate by setting STAGING_SHA to qa- followed by the full commit hash. Run the staging workflow for that commit and disable the selection afterwards. This mode is restricted to the configured AdPilot staging Worker and development store. It creates or reuses two synthetic owners with test plan entitlements in that store. The runner uses separate derived passwords, never the administrator session. It retains the synthetic workspaces for repeat testing. No billing provider is contacted.
 
-The rehearsal checks the deployed API, tenant isolation, conditional writes and revocation. Test devices and API keys are revoked after use. A configured STAGING_PLACES_KEY permits a single Places search. Otherwise only the unavailable-key behavior is tested. Rights and consent rejection checks do not establish authorized export, approved media generation or interactive desktop acceptance. No release approval follows automatically. A regular deployment with empty STAGING_TENANTS returns the tool flags to disabled.
+The rehearsal checks the deployed API, tenant isolation, conditional writes and revocation. Test devices and API keys are revoked after use. A configured STAGING_PLACES_KEY permits a runner search and details request plus one deployed search. Set STAGING_EXPORT_ORIGIN to https://add-individual-solutions.com only with site authorization. QA checks the homepage with the runner and again through the deployed service. A zero-record result does not verify a populated export. Otherwise only the unavailable-key behavior is tested. Rights and consent rejection checks do not establish authorized export, approved media generation or interactive desktop acceptance. No release approval follows automatically. A regular deployment with empty STAGING_TENANTS returns the tool flags to disabled.
+
+### Operator access for fresh QA stores
+
+QA mode uses the existing setup token only on the pinned development deployment when bootstrap is open and there are no users. It never resets an existing administrator or recovers a sealed database. If the run reports a freshly initialized operator, the staging login is adpilot-qa-admin@example.invalid. To recover its initial password, use the following on a trusted local terminal with the original staging setup token from your password manager. Never run this in CI. Change the password in staging after login.
+
+```sh
+python -c "import getpass,hmac; print(hmac.digest(bytes.fromhex(getpass.getpass('Setup token ')), b'adpilot/staging/admin/v1', 'sha256').hex())"
+```

@@ -27,6 +27,36 @@ def identity(seed, slot):
     return dict(email=f"adpilot-qa-{slot}@example.invalid", password=password)
 
 
+def ensure_admin(users, auth):
+    state = users.bootstrap_state()
+    if state == "open":
+        token = os.environ.get("ADPILOT_SETUP_TOKEN", "")
+        check(
+            re.fullmatch("[a-f0-9]{64}", token) and not users.list_users(),
+            "fresh staging only",
+        )
+        password = hmac.digest(
+            bytes.fromhex(token), b"adpilot/staging/admin/v1", hashlib.sha256
+        ).hex()
+        admin = auth.signup(
+            email="adpilot-qa-admin@example.invalid",
+            password=password,
+            name="AdPilot staging operator",
+            setup_token=token,
+        )
+        check(
+            admin.get("platformAdmin") and not admin.get("accountId"),
+            "operator creation",
+        )
+        print("stage:created", file=sys.stderr)
+    elif state != "active":
+        print("stage:sealed", file=sys.stderr)
+        raise RuntimeError("operator recovery required")
+    check(
+        any(u.get("platformAdmin") for u in users.list_users()), "staging administrator"
+    )
+
+
 def fixtures():
     """Only callable in the restricted child process. Never change an existing user."""
     check(
@@ -44,13 +74,7 @@ def fixtures():
         print("stage:unhealthy", file=sys.stderr)
         raise RuntimeError("store health")
     print("stage:admin", file=sys.stderr)
-    if users.bootstrap_state() != "active":
-        print("stage:uninitialized", file=sys.stderr)
-        raise RuntimeError("administrator needed")
-    check(
-        any(u.get("platformAdmin") for u in users.list_users()),
-        "staging administrator",
-    )
+    ensure_admin(users, auth)
     ids = []
     for slot in ("a", "b"):
         creds = identity(os.environ["QA_SEED"], slot)

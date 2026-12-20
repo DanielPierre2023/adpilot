@@ -63,3 +63,29 @@ def test_qa_scope():
     assert (
         qa.identity("1" * 64, "a")["password"] != qa.identity("1" * 64, "b")["password"]
     )
+
+
+def test_bootstrap_empty_only(monkeypatch, capsys):
+    from unittest.mock import Mock
+
+    users, auth = Mock(), Mock()
+    monkeypatch.setenv("ADPILOT_SETUP_TOKEN", "a" * 64)
+    users.bootstrap_state.return_value = "sealed"
+    with pytest.raises(RuntimeError):
+        qa.ensure_admin(users, auth)
+    users.bootstrap_state.return_value = "active"
+    users.list_users.return_value = [{"platformAdmin": True}]
+    qa.ensure_admin(users, auth)
+    users.bootstrap_state.return_value = "open"
+    with pytest.raises(RuntimeError):
+        qa.ensure_admin(users, auth)
+    auth.signup.assert_not_called()
+    users.list_users.side_effect = [[], [{"platformAdmin": True}]]
+    auth.signup.return_value = {"platformAdmin": True}
+    qa.ensure_admin(users, auth)
+    auth.signup.assert_called_once()
+    params = auth.signup.call_args.kwargs
+    assert params["password"] != params["setup_token"] == "a" * 64
+    captured = capsys.readouterr()
+    for secret in (params["password"], params["setup_token"]):
+        assert secret not in captured.out + captured.err
