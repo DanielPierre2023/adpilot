@@ -514,3 +514,38 @@ describe("internal owner workspace", () => {
     }
   });
 });
+
+describe("owner Browser Run",()=>{
+ const origin="https://adpilot.daniel-dobos.workers.dev";
+ const env={ADPILOT_PUBLIC_ORIGIN:origin,ADPILOT_OWNER_TOOLS:"1",ADPILOT_CRON_SECRET:"internal-test",
+   LAYOUT_BROWSER:{script:vi.fn()},ADPILOT_CONTAINER:{}};
+ test("requires owner, production, binding and scheduler auth",()=>{
+   expect(containerEnv(env).ADPILOT_CF_LAYOUT_PILOT).toBe("1");
+   for(const prop of ["ADPILOT_OWNER_TOOLS","ADPILOT_CRON_SECRET","LAYOUT_BROWSER","ADPILOT_PUBLIC_ORIGIN"])
+     expect(containerEnv({...env,[prop]:null,ADPILOT_CF_LAYOUT_PILOT:"1"}).ADPILOT_CF_LAYOUT_PILOT).toBeUndefined();
+   expect(containerEnv({...env,ADPILOT_CF_LAYOUT_PILOT:"0"}).ADPILOT_CF_LAYOUT_PILOT).toBeUndefined();
+ });
+ test.each(["ok","error","repeat","invalid","denied"])("private claim and completion %s",async mode=>{
+   const id="br"+"a".repeat(32), lease={id,token:"b".repeat(64)};
+   const metrics=[{width:390},{width:1440}];
+   const script=vi.fn(async()=>{if(mode==="error")throw Error("timeout");
+     return Response.json({success:true,result:mode==="invalid"?[]:metrics})});
+   const fetch=vi.fn(async(r:Request)=>{
+     const path=new URL(r.url).pathname;
+     if(path==="/browser-runs")return Response.json({id,status:"queued",dispatch_layout:mode!=="repeat"},{status:202});
+     expect(r.headers.get("X-Cron-Secret")).toBe("internal-test");
+     expect(r.headers.get("Cookie")).toBe("admin=test");
+     if(path.endsWith("internal-claim"))return mode==="denied"?new Response("",{status:403}):Response.json({lease,code:"private script"});
+     expect(path).toBe("/browser-runs/"+id+"/internal-finish");
+     expect(await r.json()).toEqual({...lease,checks:mode==="ok"?metrics:null});
+     return Response.json({status:"done"});
+   });
+   vi.mocked(getContainer).mockReturnValue({fetch} as any);
+   const res=await worker.fetch(new Request(origin+"/api/adpilot/browser-runs",{method:"POST",headers:{Cookie:"admin=test"},body:"{}"}),{...env,LAYOUT_BROWSER:{script}});
+   expect(res.status).toBe(202);
+   expect(await res.text()).not.toMatch(/private script|internal-test|token/);
+   expect(fetch).toHaveBeenCalledTimes(mode==="repeat"?1:mode==="denied"?2:3);
+   expect(script).toHaveBeenCalledTimes(["repeat","denied"].includes(mode)?0:1);
+   if(mode==="ok")expect(script).toHaveBeenCalledWith("private script",{library:"playwright",timeout:15000,keepAlive:10000});
+ });
+});

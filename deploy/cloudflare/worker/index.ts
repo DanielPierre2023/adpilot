@@ -113,7 +113,7 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "ADPILOT_TOOL_CATALOG", "ADPILOT_TOOL_CONTROL", "ADPILOT_TOOL_FREEZE",
   "ADPILOT_INTEL_EXPORT", "ADPILOT_EXPORT_ORIGINS",
   "ADPILOT_INTELLIGENCE", "ADPILOT_INTELLIGENCE_TOOLS", "ADPILOT_CODE_MAP_ACL",
-  "ADPILOT_CF_LAYOUT_PILOT", "ADPILOT_CF_LAYOUT_ACCOUNT", "ADPILOT_CF_LAYOUT_TOKEN",
+  "ADPILOT_CF_LAYOUT_PILOT",
   "ADPILOT_WEB_TOOLS", "ADPILOT_BROWSER_KEYS", "ADPILOT_PLACES_KEY", "ADPILOT_SITE_TWO_PERSON",
   "ADPILOT_PRIVATE_TOOLS",
   "ADPILOT_CF_ACCOUNT_ID", "ADPILOT_CF_BROWSER_TOKEN",
@@ -129,6 +129,7 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
     const v = env[k];
     if (typeof v === "string" && v.length > 0) out[k] = v;
   }
+  delete out.ADPILOT_CF_LAYOUT_PILOT; // derived only for the bound owner deployment
   // Staging uses the shared production image. Never inherit its Convex
   // endpoints. Derive the media endpoint from the same deployment.
   if (out.ADPILOT_STAGE === "staging" ||
@@ -173,6 +174,8 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
         }
       } catch { /* Invalid settings remain disabled in the API. */ }
     };
+    if (env.ADPILOT_CF_LAYOUT_PILOT !== "0" && out.ADPILOT_CRON_SECRET?.trim() &&
+        typeof (env.LAYOUT_BROWSER as any)?.script === "function") out.ADPILOT_CF_LAYOUT_PILOT = "1";
     addDefault("ADPILOT_WEB_TOOLS", ["places", "browser", "rebuild"]);
     addDefault("ADPILOT_PRIVATE_TOOLS", ["voice", "desktop"]);
     if (env.ADPILOT_OWNER_EXPORT_ORIGIN === "https://add-individual-solutions.com") {
@@ -438,6 +441,43 @@ export async function withEdgeCache(request: Request, origin: () => Promise<Resp
   return res;
 }
 
+// Only the API can authorize a run. Keep leases and document contents off the client.
+async function layout(request: Request, env: Env, container: {fetch(r: Request): Promise<Response>}) {
+  const headers = new Headers(request.headers);
+  const target = new URL(request.url);
+  const created = await container.fetch(request);
+  if (created.status !== 202) return created;
+  const job = await created.clone().json() as any;
+  if (job?.dispatch_layout !== true || job.status !== "queued" || !/^br[a-f0-9]{32}$/.test(job.id)) return created;
+  const secret = env.ADPILOT_CRON_SECRET;
+  const browser = env.LAYOUT_BROWSER as any;
+  if (typeof secret !== "string" || !secret || typeof browser?.script !== "function") return created;
+  headers.delete("Content-Length");
+  headers.delete("Content-Encoding");
+  headers.set("Content-Type","application/json");
+  headers.set("X-Cron-Secret", secret);
+  const post = (op:string, data:unknown) => container.fetch(new Request(
+    target.origin + "/browser-runs/" + job.id + "/internal-" + op,
+    {method:"POST", headers, body:JSON.stringify(data), redirect:"manual"}));
+  const claim = await post("claim", {});
+  if (!claim.ok) return created;
+  const {lease,code} = await claim.json() as any;
+  if (lease?.id !== job.id || typeof code !== "string") return created;
+  let checks = null;
+  try {
+    const reply = await browser.script(code,{library:"playwright",timeout:15000,keepAlive:10000});
+    if (reply.ok) {
+      const result = await reply.json() as any;
+      if (result?.success === true && Array.isArray(result.result) &&
+          result.result.length===2 && result.result[0]?.width===390 && result.result[1]?.width===1440)
+        checks = result.result;
+    }
+  } catch { /* No chargeable retry. Finalize as failed. */ }
+  const done = await post("finish",{...lease,checks});
+  if (done.status===422 && checks) await post("finish",{...lease,checks:null});
+  return created;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx?: WaitUntil): Promise<Response> {
     if (env.ADPILOT_STAGE === "staging" || env.ADPILOT_PUBLIC_ORIGIN === "https://adpilot-staging.daniel-dobos.workers.dev") {
@@ -467,6 +507,8 @@ export default {
     }
     const name = apiInstanceName(env);
     const container = name ? getContainer(env.ADPILOT_CONTAINER as any, name) : getContainer(env.ADPILOT_CONTAINER as any);
+    if (request.method==="POST" && ["/browser-runs","/api/adpilot/browser-runs"].includes(new URL(request.url).pathname)
+        && env.LAYOUT_BROWSER) return layout(toContainerRequest(request),env,container);
     return withEdgeCache(request, () => container.fetch(toContainerRequest(request)), ctx);
   },
 

@@ -80,6 +80,27 @@ def cancel(rid: str, user=editor, aid=account):
     return browser.cancel(aid, rid, user)
 
 
+@router.post("/browser-runs/{rid}/internal-claim")
+def layout_claim(rid: str, request: Request, user=owner, aid=account, _a=active):
+    from .routes_ops import _cron_ok
+
+    _cron_ok(request)
+    return cloud_browser.claim(aid, user, rid)
+
+
+@router.post("/browser-runs/{rid}/internal-finish")
+def layout_finish(
+    rid: str, req: browser.Finish, request: Request, user=owner, aid=account, _a=active
+):
+    from .routes_ops import _cron_ok
+
+    _cron_ok(request)
+    if req.id != rid:
+        raise HTTPException(409, "wrong run")
+    cloud_browser.authorize(aid, user, run(aid, rid, user))
+    return browser.finish(aid, req)
+
+
 _mark(browser.authenticate)
 for op in ("claim", "check", "finish"):
     register_public_path("/web-worker/" + op)

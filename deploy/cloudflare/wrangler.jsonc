@@ -8,6 +8,7 @@
   "compatibility_date": "2025-09-01",
   // Worker + container logs and traces in the dashboard (Workers > adpilot > Observability)
   "observability": { "enabled": true },
+  "browser": { "binding": "LAYOUT_BROWSER" },
   "containers": [
     {
       "class_name": "AdPilotContainer",

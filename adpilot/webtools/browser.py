@@ -123,9 +123,9 @@ def start(aid, brand, actor, req, *, pilot_user=None):
     )
     items.append(job)
     if pilot_user is not None:
-        from .cloud_browser import execute
+        from .cloud_browser import enqueue
 
-        return execute(aid, pilot_user, job, rec, items)
+        return enqueue(aid, pilot_user, job, rec, items)
     save(aid, rec, items)
     return public(job)
 
@@ -184,7 +184,9 @@ def claim(aid):
     from ..api.tool_control import digest
 
     rec, items = load(aid)
-    item = next((x for x in items if x["status"] == "queued"), None)
+    item = next(
+        (x for x in items if x["status"] == "queued" and not x.get("pilot")), None
+    )
     if not item:
         return {"job": None}
     lease = Lease(id=item["id"], token=secrets.token_hex(32))
