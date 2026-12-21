@@ -128,9 +128,12 @@ def call(client, path, body=None, *, method=None, expected=200, headers=None):
         # No raw response data. Distinguish application denials from proxy errors.
         layer = "application" if r.headers.get("X-AdPilot-Code") else "unclassified"
         print("Unexpected HTTP response", r.status_code, layer, flush=True)
-        raise RuntimeError(
-            f"{verb} /{path.split('/')[1].split('?')[0]} expected {expected} got {r.status_code}"
+        label = (
+            path
+            if path in {"/actions/preview", "/actions/inspect", "/actions/policy"}
+            else "/" + path.split("/")[1].split("?")[0]
         )
+        raise RuntimeError(f"{verb} {label} expected {expected} got {r.status_code}")
     return r.json() if expected < 300 else None
 
 

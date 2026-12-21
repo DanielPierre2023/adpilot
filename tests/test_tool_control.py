@@ -369,3 +369,38 @@ def test_corrupt_local_ledger_never_reinitialized(tenant):
     path.write_text("{", encoding="utf-8")
     with pytest.raises(ValueError):
         store.control_read(aid, "policy")
+
+
+def test_inspect_after_numeric_store_roundtrip(tenant, monkeypatch):
+    from adpilot.store.jsonstore import JSONStore
+
+    owner = tenant[0]
+    policy(owner)
+    read = JSONStore.control_read
+
+    def read_numbers(store, aid, rid):
+        record = read(store, aid, rid).copy()
+        for k in ("version", "units", "policy_version", "seq"):
+            if type(record.get(k)) is int:
+                record[k] = float(record[k])
+        return record
+
+    monkeypatch.setattr(JSONStore, "control_read", read_numbers)
+    body = preview(tenant).json()["confirmation"]
+    response = owner.post("/actions/inspect", json=body)
+    assert response.status_code == 200, response.text
+    changed = {**body, "arguments": {**body["arguments"], "n_variants": 3}}
+    assert owner.post("/actions/inspect", json=changed).status_code == 409
+    assert owner.get("/actions/policy").json()["used_units"] == 0
+
+
+@pytest.mark.parametrize(
+    "value", [True, False, None, "1", 1.5, 0, -1, 2**53, float("inf"), float("nan")]
+)
+def test_approval_metadata_rejects_invalid_values(value):
+    from fastapi import HTTPException
+    from adpilot.api.tool_control import _approval_number
+
+    with pytest.raises(HTTPException) as exc:
+        _approval_number(value)
+    assert exc.value.status_code == 409

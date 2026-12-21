@@ -288,6 +288,14 @@ def validate(p, tool, args, head):
     return values, units
 
 
+def _approval_number(value):
+    """Convex JSON may return integral metadata as floats. Never coerce arguments."""
+    if type(value) is int or (type(value) is float and value.is_integer()):
+        if 1 <= value <= 2**53 - 1:
+            return int(value)
+    raise HTTPException(409, "invalid approval metadata")
+
+
 def preview(p, req, *, workspace=None):
     aid = p["account"]
     store = get_store()
@@ -311,7 +319,7 @@ def preview(p, req, *, workspace=None):
         reviewer=req.reviewer,
         actor=p["user"]["id"],
         key=p["key_id"],
-        policy_version=head["seq"],
+        policy_version=_approval_number(head["seq"]),
         units=units,
         brand=args["brand"],
     )
@@ -391,6 +399,8 @@ def confirm(aid, user, req, *, inspect_only=False):
             "brand",
         )
     }
+    for field in ("version", "units", "policy_version"):
+        binding[field] = _approval_number(binding[field])
     if "workspace" in entry:
         from .. import brand_memory
         from ..intelligence import features
