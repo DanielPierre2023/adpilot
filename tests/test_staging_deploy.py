@@ -128,6 +128,7 @@ def test_deploy(tmp_path, monkeypatch):
             encryption_key_configured=True,
             public_origin_configured=True,
             staging_revision=SHA,
+            staging_index_matches=True,
             staging_config=s.staging_config_proofs(s.config(ENV)),
         )
 
@@ -182,6 +183,7 @@ def test_shared_target(tmp_path):
     raw = path.read_text()
     for bad in (
         raw.replace('"adpilot-staging"', '"adpilot"'),
+        raw.replace('["17 3 * * *"]', '["*/5 * * * *", "17 3 * * *"]'),
         raw.replace("adpilot-api-staging", "adpilot-api"),
     ):
         path.write_text(bad)
@@ -191,6 +193,8 @@ def test_shared_target(tmp_path):
     s.prepare(tmp_path, "daniel-dobos", SHA)
     cfg = json.loads(path.read_text())
     assert cfg["name"] == "adpilot-staging"
+    assert cfg["env"]["staging"]["triggers"]["crons"] == ["17 3 * * *"]
+    assert '"crons": ["* * * * *", "17 3 * * *"]' in raw
     assert "vars" not in cfg and "containers" not in cfg
     assert "STRIPE" not in path.read_text()
 
@@ -235,3 +239,28 @@ def test_repeat_backend_import(monkeypatch, existing, capsys):
             s.ensure_backend_key("cli", {}, "backend.env", "identical")
     assert calls == ["set", "get"]
     assert not capsys.readouterr().out
+
+
+def test_packaged_index(tmp_path, monkeypatch):
+    from adpilot.intelligence import code_map
+    from adpilot.staging_access import staging_index_matches
+    from scripts.build_code_map import index
+
+    artifact = tmp_path / "symbols.json"
+    monkeypatch.setattr(code_map, "ARTIFACT", artifact)
+    assert not staging_index_matches(SHA)
+    data = index(s.ROOT, SHA, "test")
+    try:
+        for value, expected in (
+            (data, True),
+            ({**data, "commit": "2" * 40}, False),
+            ({**data, "repository": "another/repo"}, False),
+            ({**data, "symbols": {}}, False),
+            (None, False),
+        ):
+            artifact.write_text(json.dumps(value))
+            code_map._load.cache_clear()
+            assert staging_index_matches(SHA) is expected
+            assert not staging_index_matches(None)
+    finally:
+        code_map._load.cache_clear()

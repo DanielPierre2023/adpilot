@@ -19,6 +19,25 @@ def staging_headers(origin):
     return {"X-Staging-Access": password}
 
 
+def staging_index_matches(revision):
+    """Check the packaged index without exposing symbols or granting user access."""
+    from .intelligence import code_map
+
+    if not isinstance(revision, str) or not re.fullmatch("[a-f0-9]{40}", revision):
+        return False
+    try:
+        index = code_map._load(code_map.ARTIFACT.stat().st_mtime_ns)
+        symbol = "adpilot.api.routes_intel.intel_export"
+        return (
+            index["repository"] == code_map.REPO
+            and index["commit"] == revision
+            and index["symbols"][symbol]["symbol"] == symbol
+            and index["symbols"][symbol]["path"] == "adpilot/api/routes_intel.py"
+        )
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+
+
 def staging_config_proofs(env):
     """Authenticated readiness only. Never return bindings or hash low-entropy values directly."""
     import hashlib

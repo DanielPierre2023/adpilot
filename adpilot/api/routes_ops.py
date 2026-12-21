@@ -403,7 +403,7 @@ def maintenance_run(request: Request, _u=Depends(optional_user)):
 def readyz_detail(request: Request, _u=Depends(optional_user)):
     """Readiness with configuration flags, for the post-deploy check (cron secret)."""
     from .. import __version__, auth, email as _email
-    from ..staging_access import staging_config_proofs
+    from ..staging_access import staging_config_proofs, staging_index_matches
     from ..store import get_store
 
     _cron_ok(request)
@@ -415,6 +415,7 @@ def readyz_detail(request: Request, _u=Depends(optional_user)):
     return {"ready": bool(h.get("ready")), "status": h.get("status"), "backend": h.get("backend"),
             "version": __version__,
             **({"staging_revision": env.get("ADPILOT_STAGING_REVISION"),
+                "staging_index_matches": staging_index_matches(env.get("ADPILOT_STAGING_REVISION")),
                 "staging_config": staging_config_proofs(env)} if env.get("ADPILOT_STAGE") == "staging" else {}),
             "backend_key_configured": bool((env.get("ADPILOT_BACKEND_KEY") or "").strip()),
             "auth_secret_configured": auth.sessions_available(),

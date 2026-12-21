@@ -161,7 +161,8 @@ def verify(origin, values, sha):
     print(
         f"Readiness HTTP {public}/{status}, "
         f"Convex ready={data.get('ready') is True and ops.get('ready') is True}, "
-        f"revision matched={ops.get('staging_revision') == sha}",
+        f"revision matched={ops.get('staging_revision') == sha}, "
+        f"index matched={ops.get('staging_index_matches') is True}",
         flush=True,
     )
     expected = staging_config_proofs(values)
@@ -181,6 +182,7 @@ def verify(origin, values, sha):
         and data.get("backend") == "convex"
         and ops.get("backend") == "convex"
         and ops.get("staging_revision") == sha
+        and ops.get("staging_index_matches") is True
         and all(
             ops.get(k) is True
             for k in (
@@ -233,6 +235,7 @@ def prepare(root, subdomain, sha):
         and target["vars"]["ADPILOT_PUBLIC_ORIGIN"] == origin
         and target["vars"]["ADPILOT_ALLOWED_ORIGINS"] == origin
         and target["vars"]["ADPILOT_STAGE"] == "staging"
+        and target.get("triggers") == {"crons": ["17 3 * * *"]}
         and not {"routes", "route", "services", "dispatch_namespaces"}.intersection(
             target
         ),

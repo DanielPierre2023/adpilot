@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
@@ -249,10 +250,20 @@ def exercise(a, b, agent, ids, places=False, site="", worker_key=""):
 
     def isolation():
         def read(index):
-            return call((a, b)[index % 2], "/auth/me")["accountId"]
+            start = time.monotonic()
+            aid = call((a, b)[index % 2], "/auth/me")["accountId"]
+            return aid, (time.monotonic() - start) * 1000
 
-        with ThreadPoolExecutor(4) as pool:
-            check(list(pool.map(read, range(8))) == ids * 4, "mixed sessions")
+        for workers in (1, 4, 8):
+            with ThreadPoolExecutor(workers) as pool:
+                results = list(pool.map(read, range(8)))
+            check([aid for aid, _ in results] == ids * 4, "mixed sessions")
+            ms = sorted(t for _, t in results)
+            print(
+                f"Session reads concurrency={workers} successful=8 "
+                f"median_ms={(ms[3]+ms[4])/2:.0f} max_ms={ms[-1]:.0f}",
+                flush=True,
+            )
 
     test("concurrent tenant session isolation", isolation)
 

@@ -86,7 +86,7 @@
         "ADPILOT_PUBLIC_ORIGIN": "https://adpilot-staging.daniel-dobos.workers.dev",
         "ADPILOT_ALLOWED_ORIGINS": "https://adpilot-staging.daniel-dobos.workers.dev"
       },
-      "triggers": { "crons": ["*/5 * * * *", "17 3 * * *"] }
+      "triggers": { "crons": ["17 3 * * *"] }
     }
   }
 }

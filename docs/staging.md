@@ -2,6 +2,8 @@
 
 The [staging workflow](../.github/workflows/staging.yml) runs only on pushes to feature/phase4-private-tools in this repository. An empty selection registers the staging environment and skips deployment. A green prepare job alone proves no live checks. No workflow here merges, publishes ads or configures production.
 
+Staging runs only nightly maintenance at 03:17 UTC. Scheduled publishing and queue polling stay off in staging. Production schedules are independent. Readiness checks the packaged code index against the deployed revision. The two synthetic sessions report median and maximum times for eight reads each at concurrency levels 1, 4 and 8. This sample measures session access only.
+
 ## 1. Lock down GitHub
 
 Open [Settings → Environments](https://github.com/DanielPierre2023/adpilot/settings/environments) and select staging. If absent, create it. Under Deployment branches and tags select Selected branches and tags, add a **branch** rule for feature/phase4-private-tools only, and restrict writes to the branch to trusted maintainers. Add a required reviewer where supported. Use only environment secrets and variables below. Remove any repository or organization fallback with the same names. Do not copy production keys or customer records.
