@@ -238,7 +238,7 @@
       'tw.looks.add': 'Look hinzufügen', 'tw.looks.adding': 'Wird eingekleidet…', 'tw.looks.portrait': 'Porträt', 'tw.looks.remove': 'Entfernen', 'tw.looks.failed': 'Dieser Look konnte nicht erstellt werden.',
       'tw.voice.h': 'Stimme', 'tw.voice.sub': 'Die Stimme stammt aus Ihrer Einwilligungsaufnahme.', 'tw.voice.economy': 'Sofortstimme',
       'tw.voice.economy.d': 'Bei jedem Rendern aus der Aufnahme geklont. {n} Credits einmalig; Sprache {s} Credit je 1.000 Zeichen.', 'tw.voice.premium': 'HD-Stimmklon',
-      'tw.voice.preview': 'Eine KI-Hörprobe · übermittelt deine Stimme an {provider} · 0,005 USD', 'tw.voice.premium.d': 'Ein einmaliger HD-Klon, danach Sprache in Studioqualität. {n} Credits einmalig; Sprache {s} Credits je 1.000 Zeichen.', 'tw.voice.use': 'Diese Stimme verwenden',
+      'tw.voice.preview': 'Eine KI-Hörprobe · übermittelt Ihre Stimme an {provider} · 0,005 USD', 'tw.voice.premium.d': 'Ein einmaliger HD-Klon, danach Sprache in Studioqualität. {n} Credits einmalig; Sprache {s} Credits je 1.000 Zeichen.', 'tw.voice.use': 'Diese Stimme verwenden',
       'tw.voice.cloning': 'Stimme wird gelernt…', 'tw.voice.ready': 'Aktiv', 'tw.voice.failed': 'Die Stimme konnte nicht erstellt werden.', 'tw.voice.notInPlan': 'Die HD-Stimme braucht einen Tarif mit der Premium-Presenter-Stufe.', 'tw.voice.forget': 'Stimme vergessen',
       'tw.scripts.h': 'Skripte', 'tw.scripts.sub': 'Szenen, die der Zwilling spricht, gerendert als ein Clip je Format. Nur geänderte Szenen werden neu gerendert.', 'tw.scripts.new': 'Neues Skript', 'tw.scripts.empty': 'Noch keine Skripte.',
       'tw.script.title': 'Titel', 'tw.script.title.ph': 'z. B. Die Alltagstasche', 'tw.script.lang': 'Sprache', 'tw.script.rung': 'Aufnahmestufe',
