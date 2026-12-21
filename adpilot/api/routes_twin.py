@@ -135,7 +135,7 @@ def twins_list(_r=Depends(require_role("viewer")), aid=Depends(current_account_i
 
     p = ent.plan(ent.plan_of(aid))
     rows = tw._records(aid)
-    return {"twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
+    return {"owner_preview": "WaveSpeed" if _preview_owner(aid, _r) else None, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
             "available": tw.available(), "premium_voice": tw.premium_voice_available(),
             "premium_in_plan": bool(p["features"]["premium_presenter"]), "credits": _credits(),
             "consent": {"template": tw.CONSENT_SENTENCE, "min_seconds": tw.CONSENT_MIN_S,
@@ -363,3 +363,70 @@ def twins_voice_delete(tid: str, _r=Depends(require_role("editor")), aid=Depends
     return {"deleted": True, "id": tid}
 
 
+
+
+def _preview_owner(aid, user):
+    from ..auth import is_platform_admin
+    return aid == "default" and is_platform_admin(user) and user.get("role") == "owner"
+
+
+@router.post("/twins/{tid}/economy-preview")
+def economy_preview(tid: str, user=Depends(require_role("owner")), acct=Depends(require_active_account)):
+    """One explicit, fixed-text audio test for the operator. Never schedule an avatar."""
+    import base64
+    import time
+    from ..store import get_store
+    from ..video import pipeline as pl
+    from ..video.fetch import fetch_media
+    from .tool_control import row
+
+    aid = acct["id"]
+    if not _preview_owner(aid, user):
+        raise HTTPException(404, "unavailable")
+    rate_limit("twin", aid)
+    rec = _twin(aid, tid)
+    consent = rec.get("consent") or {}
+    voice = rec.get("voice") or {}
+    if (rec.get("status") != "ready" or not consent.get("verifiedAt") or not consent.get("audioId")
+            or (consent.get("checks") or {}).get("code_heard") is not True
+            or voice.get("status") != "ready" or voice.get("rung") != "economy"):
+        raise HTTPException(409, "Verify consent and activate Economy first.")
+    lang = rec.get("language") or "en"
+    text = {
+        "en": "Welcome to AdPilot. This is a short AI-generated voice test.",
+        "de": "Willkommen bei AdPilot. Dies ist ein kurzer KI-generierter Stimmtest.",
+        "ro": "Bun venit la AdPilot. Acesta este un test vocal generat cu inteligență artificială.",
+        "fr": "Bienvenue sur AdPilot. Ceci est un essai de voix générée par intelligence artificielle.",
+        "el": "Καλώς ήρθατε στο AdPilot. Αυτή είναι μια δοκιμή φωνής με τεχνητή νοημοσύνη.",
+    }.get(lang)
+    key = tw._key()
+    if not text or not key or tw.speech_model(rec).id != "heygen/voice/turbo":
+        raise _unavailable()
+    usd = tw.speech_cost_usd(rec, len(text))
+    if not (0 < usd <= 0.005) or not pl._house_budget_ok(aid, usd):
+        raise HTTPException(429, "Preview budget unavailable.")
+    store = get_store()
+    rid = "twin.economy.preview.v1"
+    old = store.control_read(aid, rid)
+    if old.get("seq", 0) or not store.control_commit(aid, [row(rid, old, {"used": 1})]):
+        raise HTTPException(409, "The one-time preview was already requested.")
+    try:
+        submitted = tw.submit_speech(rec, text, lang, key)
+        pl._record_spend(aid, usd)
+        for _ in range(15):
+            result = tw._provider().poll(submitted, key)
+            if result.state == "done":
+                audio = fetch_media(result.url, timeout=10, max_bytes=2_000_000, deadline=12)
+                if not audio or not 0 < tw._seconds_of(audio, ".mp3") <= 30:
+                    break
+                current = _twin(aid, tid)
+                if current.get("status") != "ready" or current.get("voice") != voice or current.get("consent") != consent:
+                    break
+                return JSONResponse({"mp3": base64.b64encode(audio).decode("ascii")},
+                                    headers={"Cache-Control": "private, no-store"})
+            if result.state != "pending":
+                break
+            time.sleep(1)
+    except Exception:
+        pass
+    raise HTTPException(502, "Preview unavailable. No automatic retry.")

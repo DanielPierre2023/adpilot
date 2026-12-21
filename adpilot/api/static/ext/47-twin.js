@@ -42,7 +42,7 @@
       'tw.looks.add': 'Add a look', 'tw.looks.adding': 'Dressing…', 'tw.looks.portrait': 'Portrait', 'tw.looks.remove': 'Remove', 'tw.looks.failed': 'This look could not be made.',
       'tw.voice.h': 'Voice', 'tw.voice.sub': 'The voice comes from your consent recording.', 'tw.voice.economy': 'Instant voice',
       'tw.voice.economy.d': 'Cloned from the recording at every render. {n} credits once; speech {s} credit per 1,000 characters.', 'tw.voice.premium': 'HD voice clone',
-      'tw.voice.premium.d': 'A one-time HD clone, then studio-grade speech. {n} credits once; speech {s} credits per 1,000 characters.', 'tw.voice.use': 'Use this voice',
+      'tw.voice.preview': 'One AI audio preview · sends your voice to {provider} · $0.005', 'tw.voice.premium.d': 'A one-time HD clone, then studio-grade speech. {n} credits once; speech {s} credits per 1,000 characters.', 'tw.voice.use': 'Use this voice',
       'tw.voice.cloning': 'Learning the voice…', 'tw.voice.ready': 'Active', 'tw.voice.failed': 'The voice could not be made.', 'tw.voice.notInPlan': 'The HD voice needs a plan with the premium presenter tier.', 'tw.voice.forget': 'Forget the voice',
       'tw.scripts.h': 'Scripts', 'tw.scripts.sub': 'Scenes the twin says, rendered as a clip per cut. Only edited scenes re-render.', 'tw.scripts.new': 'New script', 'tw.scripts.empty': 'No scripts yet.',
       'tw.script.title': 'Title', 'tw.script.title.ph': 'e.g. Everyday bag', 'tw.script.lang': 'Language', 'tw.script.rung': 'Footage tier',
@@ -91,7 +91,7 @@
       'tw.looks.add': 'Adaugă un look', 'tw.looks.adding': 'Se îmbracă…', 'tw.looks.portrait': 'Portret', 'tw.looks.remove': 'Elimină', 'tw.looks.failed': 'Acest look nu a putut fi creat.',
       'tw.voice.h': 'Voce', 'tw.voice.sub': 'Vocea vine din înregistrarea de consimțământ.', 'tw.voice.economy': 'Voce instant',
       'tw.voice.economy.d': 'Clonată din înregistrare la fiecare randare. {n} credite o singură dată; vorbire {s} credit la 1.000 de caractere.', 'tw.voice.premium': 'Clonă de voce HD',
-      'tw.voice.premium.d': 'O clonă HD făcută o singură dată, apoi vorbire de studio. {n} de credite o singură dată; vorbire {s} credite la 1.000 de caractere.', 'tw.voice.use': 'Folosește această voce',
+      'tw.voice.preview': 'O mostră vocală IA · trimite vocea la {provider} · 0,005 USD', 'tw.voice.premium.d': 'O clonă HD făcută o singură dată, apoi vorbire de studio. {n} de credite o singură dată; vorbire {s} credite la 1.000 de caractere.', 'tw.voice.use': 'Folosește această voce',
       'tw.voice.cloning': 'Se învață vocea…', 'tw.voice.ready': 'Activă', 'tw.voice.failed': 'Vocea nu a putut fi creată.', 'tw.voice.notInPlan': 'Vocea HD are nevoie de un plan cu nivelul premium pentru prezentatori.', 'tw.voice.forget': 'Uită vocea',
       'tw.scripts.h': 'Scenarii', 'tw.scripts.sub': 'Scene pe care geamănul le spune, randate ca un clip pentru fiecare format. Doar scenele editate se randează din nou.', 'tw.scripts.new': 'Scenariu nou', 'tw.scripts.empty': 'Niciun scenariu încă.',
       'tw.script.title': 'Titlu', 'tw.script.title.ph': 'de ex. Geanta de zi cu zi', 'tw.script.lang': 'Limbă', 'tw.script.rung': 'Nivelul filmării',
@@ -140,7 +140,7 @@
       'tw.looks.add': 'Προσθήκη εμφάνισης', 'tw.looks.adding': 'Προετοιμασία…', 'tw.looks.portrait': 'Πορτρέτο', 'tw.looks.remove': 'Αφαίρεση', 'tw.looks.failed': 'Αυτή η εμφάνιση δεν μπόρεσε να δημιουργηθεί.',
       'tw.voice.h': 'Φωνή', 'tw.voice.sub': 'Η φωνή προέρχεται από την ηχογράφηση συγκατάθεσης.', 'tw.voice.economy': 'Άμεση φωνή',
       'tw.voice.economy.d': 'Κλωνοποιείται από την ηχογράφηση σε κάθε απόδοση. {n} μονάδες εφάπαξ· ομιλία {s} μονάδα ανά 1.000 χαρακτήρες.', 'tw.voice.premium': 'Κλώνος φωνής HD',
-      'tw.voice.premium.d': 'Ένας εφάπαξ κλώνος HD και έπειτα ομιλία ποιότητας στούντιο. {n} μονάδες εφάπαξ· ομιλία {s} μονάδες ανά 1.000 χαρακτήρες.', 'tw.voice.use': 'Χρήση αυτής της φωνής',
+      'tw.voice.preview': 'Ένα δείγμα φωνής AI · αποστολή της φωνής στο {provider} · 0,005 USD', 'tw.voice.premium.d': 'Ένας εφάπαξ κλώνος HD και έπειτα ομιλία ποιότητας στούντιο. {n} μονάδες εφάπαξ· ομιλία {s} μονάδες ανά 1.000 χαρακτήρες.', 'tw.voice.use': 'Χρήση αυτής της φωνής',
       'tw.voice.cloning': 'Εκμάθηση της φωνής…', 'tw.voice.ready': 'Ενεργή', 'tw.voice.failed': 'Η φωνή δεν μπόρεσε να δημιουργηθεί.', 'tw.voice.notInPlan': 'Η φωνή HD απαιτεί πρόγραμμα με το premium επίπεδο παρουσιαστών.', 'tw.voice.forget': 'Διαγραφή της φωνής',
       'tw.scripts.h': 'Σενάρια', 'tw.scripts.sub': 'Σκηνές που λέει το είδωλο, αποδίδονται ως ένα κλιπ ανά μορφή. Μόνο οι σκηνές που αλλάξατε αποδίδονται ξανά.', 'tw.scripts.new': 'Νέο σενάριο', 'tw.scripts.empty': 'Δεν υπάρχουν σενάρια ακόμη.',
       'tw.script.title': 'Τίτλος', 'tw.script.title.ph': 'π.χ. Η καθημερινή τσάντα', 'tw.script.lang': 'Γλώσσα', 'tw.script.rung': 'Επίπεδο πλάνων',
@@ -189,7 +189,7 @@
       'tw.looks.add': 'Ajouter un look', 'tw.looks.adding': 'Habillage…', 'tw.looks.portrait': 'Portrait', 'tw.looks.remove': 'Retirer', 'tw.looks.failed': 'Ce look n’a pas pu être créé.',
       'tw.voice.h': 'Voix', 'tw.voice.sub': 'La voix provient de votre enregistrement de consentement.', 'tw.voice.economy': 'Voix instantanée',
       'tw.voice.economy.d': 'Clonée à partir de l’enregistrement à chaque rendu. {n} crédits une fois ; parole {s} crédit par 1 000 caractères.', 'tw.voice.premium': 'Clone de voix HD',
-      'tw.voice.premium.d': 'Un clone HD unique, puis une parole de qualité studio. {n} crédits une fois ; parole {s} crédits par 1 000 caractères.', 'tw.voice.use': 'Utiliser cette voix',
+      'tw.voice.preview': 'Un extrait audio IA · envoie votre voix à {provider} · 0,005 USD', 'tw.voice.premium.d': 'Un clone HD unique, puis une parole de qualité studio. {n} crédits une fois ; parole {s} crédits par 1 000 caractères.', 'tw.voice.use': 'Utiliser cette voix',
       'tw.voice.cloning': 'Apprentissage de la voix…', 'tw.voice.ready': 'Active', 'tw.voice.failed': 'La voix n’a pas pu être créée.', 'tw.voice.notInPlan': 'La voix HD nécessite une offre avec le niveau présentateur premium.', 'tw.voice.forget': 'Oublier la voix',
       'tw.scripts.h': 'Scripts', 'tw.scripts.sub': 'Des scènes que le jumeau dit, rendues en un clip par format. Seules les scènes modifiées sont rendues à nouveau.', 'tw.scripts.new': 'Nouveau script', 'tw.scripts.empty': 'Aucun script pour l’instant.',
       'tw.script.title': 'Titre', 'tw.script.title.ph': 'p. ex. Le sac de tous les jours', 'tw.script.lang': 'Langue', 'tw.script.rung': 'Niveau des images',
@@ -238,7 +238,7 @@
       'tw.looks.add': 'Look hinzufügen', 'tw.looks.adding': 'Wird eingekleidet…', 'tw.looks.portrait': 'Porträt', 'tw.looks.remove': 'Entfernen', 'tw.looks.failed': 'Dieser Look konnte nicht erstellt werden.',
       'tw.voice.h': 'Stimme', 'tw.voice.sub': 'Die Stimme stammt aus Ihrer Einwilligungsaufnahme.', 'tw.voice.economy': 'Sofortstimme',
       'tw.voice.economy.d': 'Bei jedem Rendern aus der Aufnahme geklont. {n} Credits einmalig; Sprache {s} Credit je 1.000 Zeichen.', 'tw.voice.premium': 'HD-Stimmklon',
-      'tw.voice.premium.d': 'Ein einmaliger HD-Klon, danach Sprache in Studioqualität. {n} Credits einmalig; Sprache {s} Credits je 1.000 Zeichen.', 'tw.voice.use': 'Diese Stimme verwenden',
+      'tw.voice.preview': 'Eine KI-Hörprobe · übermittelt deine Stimme an {provider} · 0,005 USD', 'tw.voice.premium.d': 'Ein einmaliger HD-Klon, danach Sprache in Studioqualität. {n} Credits einmalig; Sprache {s} Credits je 1.000 Zeichen.', 'tw.voice.use': 'Diese Stimme verwenden',
       'tw.voice.cloning': 'Stimme wird gelernt…', 'tw.voice.ready': 'Aktiv', 'tw.voice.failed': 'Die Stimme konnte nicht erstellt werden.', 'tw.voice.notInPlan': 'Die HD-Stimme braucht einen Tarif mit der Premium-Presenter-Stufe.', 'tw.voice.forget': 'Stimme vergessen',
       'tw.scripts.h': 'Skripte', 'tw.scripts.sub': 'Szenen, die der Zwilling spricht, gerendert als ein Clip je Format. Nur geänderte Szenen werden neu gerendert.', 'tw.scripts.new': 'Neues Skript', 'tw.scripts.empty': 'Noch keine Skripte.',
       'tw.script.title': 'Titel', 'tw.script.title.ph': 'z. B. Die Alltagstasche', 'tw.script.lang': 'Sprache', 'tw.script.rung': 'Aufnahmestufe',
@@ -572,6 +572,19 @@
       opts.appendChild(box);
     });
     card.appendChild(opts);
+    if (cat.owner_preview && v.status === 'ready' && v.rung === 'economy') {
+      var preview = h('button', { type: 'button', cls: 'btn ghost sm', text: T('tw.voice.preview', {provider:cat.owner_preview}), onclick: async function () {
+        preview.disabled = true;
+        try {
+          var response = await AP.api('/twins/' + enc(t.id) + '/economy-preview', { method: 'POST', body: {} });
+          var audio = document.createElement('audio');
+          audio.controls = true;
+          audio.src = 'data:audio/mpeg;base64,' + response.mp3;
+          card.appendChild(audio);
+        } catch (e) { /* API displays the error. Never auto-retry a generation. */ }
+      } });
+      card.appendChild(preview);
+    }
     if (v.status === 'cloning') { var timer = setInterval(function () { if (!document.body.contains(card)) { clearInterval(timer); return; } refreshTwin(); }, 5000); S.timers.push(timer); }
     if (v.status === 'failed') card.appendChild(h('div', { cls: 'tw-bad', text: v.error || T('tw.voice.failed') }));
     if (v.status === 'ready') card.appendChild(h('div', { cls: 'tw-row' }, [h('button', { cls: 'btn ghost sm', type: 'button', text: T('tw.voice.forget'), onclick: async function () {
