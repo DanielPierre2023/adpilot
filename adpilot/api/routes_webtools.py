@@ -1,7 +1,7 @@
 """Authenticated site QA, reviewed rebuilds and transient Places research."""
 
 from fastapi import Depends, HTTPException, Response, Request
-from ..webtools import browser, common, places, rebuild
+from ..webtools import browser, common, places, rebuild, cloud_browser
 from .deps import (
     current_account_id,
     new_router,
@@ -40,7 +40,9 @@ def config(brand: str | None = None, user=editor, aid=account, _a=active):
         for name in ("browser", "rebuild"):
             if common.enabled(aid, name):
                 result[name] = (
-                    bool(browser.worker_key(aid)) if name == "browser" else True
+                    bool(browser.worker_key(aid) or cloud_browser.config(aid, user))
+                    if name == "browser"
+                    else True
                 )
                 try:
                     result["origin"] = common.approved(aid, b)
@@ -54,7 +56,10 @@ def enqueue(req: browser.Run, user=editor, aid=account, _a=active):
     common.require(aid, "browser")
     brand = _brand(req.brand, aid, user)
     _limit("browser", aid, "ADPILOT_BROWSER_PER_MIN", 8)
-    return browser.start(aid, brand, user["id"], req)
+    pilot = bool(cloud_browser.config(aid, user))
+    return browser.start(
+        aid, brand, user["id"], req, pilot_user=user if pilot else None
+    )
 
 
 def run(aid, rid, user):

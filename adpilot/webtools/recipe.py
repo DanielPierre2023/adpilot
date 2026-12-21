@@ -4,10 +4,7 @@ import json
 import sys
 
 
-def inspect(html, launch=None):
-    from playwright.sync_api import sync_playwright
-    from ..netguard import chromium_args, guard_browser_context
-
+def static_document(html):
     # The worker receives a static document, never a URL, cookie, credential or script.
     from bs4 import BeautifulSoup
 
@@ -17,7 +14,14 @@ def inspect(html, launch=None):
     ):
         tag.decompose()
     policy = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">"""
-    content = "<!doctype html>" + policy + str(doc)
+    return "<!doctype html>" + policy + str(doc)
+
+
+def inspect(html, launch=None):
+    from playwright.sync_api import sync_playwright
+    from ..netguard import chromium_args, guard_browser_context
+
+    content = static_document(html)
     checks = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(

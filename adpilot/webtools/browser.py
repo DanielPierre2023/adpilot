@@ -91,11 +91,11 @@ def find(items, rid):
     raise HTTPException(404, "unknown run")
 
 
-def start(aid, brand, actor, req):
+def start(aid, brand, actor, req, *, pilot_user=None):
     from ..api.tool_control import digest
 
     verify(aid, brand, req)
-    if not worker_key(aid):
+    if not worker_key(aid) and pilot_user is None:
         raise HTTPException(503, "worker unconfigured")
     rec, items = load(aid)
     rid = "br" + digest([aid, actor, req.request_id])[:32]
@@ -122,6 +122,10 @@ def start(aid, brand, actor, req):
         recipe=req.recipe,
     )
     items.append(job)
+    if pilot_user is not None:
+        from .cloud_browser import execute
+
+        return execute(aid, pilot_user, job, rec, items)
     save(aid, rec, items)
     return public(job)
 

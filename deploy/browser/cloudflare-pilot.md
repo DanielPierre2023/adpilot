@@ -1,0 +1,13 @@
+# Owner pilot for Cloudflare Browser Run
+
+Disabled by default. This alternative runs the existing static layout check on demand in the API process. No scheduler, polling service, separate container, or customer entitlement is added. An existing local browser worker key always takes priority.
+
+## Activation after cost review
+
+1. Check account-wide Browser Run hours, concurrency, container usage and the current [rates](https://developers.cloudflare.com/browser-run/pricing/). The pilot limits attempts, not the Cloudflare bill. Container runtime and other applications can incur fees.
+2. Use only a verified public site approved for processing by Cloudflare. The existing origin, path, robots and rights checks apply. The HTML is serialized into a [Playwright script](https://developers.cloudflare.com/browser-run/script/) after removing scripts, frames, hidden form fields and external links in the document head. Page text, inline attributes, images' URLs and other metadata can still be present. Never use private or personalized pages. JavaScript and networking are disabled in the page context. This checks static markup and inline styling. Dynamic application rendering and interactive browsing are outside this pilot.
+3. For an isolated test deployment set ADPILOT_CF_LAYOUT_ACCOUNT to the 32-character Cloudflare account ID and ADPILOT_CF_LAYOUT_TOKEN to a dedicated account-scoped Browser Run API token in secret storage. Never reuse the deployment credential. Enable the browser tool and approved origin for the default workspace only. Leave its ADPILOT_BROWSER_KEYS entry absent. Set ADPILOT_CF_LAYOUT_PILOT to 1 only when ready to test. Changing a container secret requires a rollout.
+4. Sign in as the default workspace owner. In Web tools run one approved layout check and confirm both 390 and 1440 widths, then review Cloudflare usage. The synchronous request can take several seconds. Retain the same request ID on a retry. The pilot allows ten attempts per UTC month and at most one start every 90 seconds per deployment store. Failures count. The script timeout is 15 seconds and the idle timeout is 10 seconds. Acquisition and network time are separate. Documents over 180,000 escaped characters fail closed.
+5. Disable the flag and remove the token, roll out the change, then revoke the token. Existing customers remain on their previous settings.
+
+Run the offline regression tests with `python -m pytest -q tests/test_cf_layout.py tests/test_webtools.py tests/test_worker_env_allowlist.py`. The provider transport is simulated. A successful Cloudflare Playground screenshot alone does not certify the deployed API path.
