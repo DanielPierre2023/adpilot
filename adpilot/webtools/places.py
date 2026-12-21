@@ -33,9 +33,16 @@ class Lookup(Strict):
     place_id: str = Field(pattern=ID)
 
 
+def _quota(aid):
+    plan = entitlements.plan_of(aid)
+    if aid == "default" and plan == "owner":
+        return PLANS["enterprise"]
+    return PLANS.get(plan, 0)
+
+
 def available(aid):
     return (
-        PLANS.get(entitlements.plan_of(aid), 0)
+        _quota(aid)
         if os.getenv("ADPILOT_PLACES_KEY", "").strip()
         else 0
     )
@@ -85,7 +92,7 @@ def project(item):
 
 def request(aid, req):
     require(aid, "places")
-    if entitlements.plan_of(aid) not in PLANS:
+    if not _quota(aid):
         raise HTTPException(403, "plan lacks Places research")
     key = os.getenv("ADPILOT_PLACES_KEY", "").strip()
     if not key:

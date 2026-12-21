@@ -513,3 +513,18 @@ def test_places_response_over_deadline_is_discarded(web, monkeypatch):
     mock_places(monkeypatch, lambda req: httpx.Response(200, json={"places": []}))
     response = web.owner.post("/places/search", json={"query": "Art studios Cyprus"})
     assert response.status_code == 504
+
+
+def test_internal_owner_places_does_not_upgrade_customer_owners(web, monkeypatch):
+    customer = web.owner.get("/auth/me").json()["accountId"]
+    monkeypatch.setenv("ADPILOT_WEB_TOOLS", json.dumps({"default": ["places"]}))
+    mock_places(monkeypatch, lambda req: httpx.Response(200, json={"places": []}))
+    assert places.available("default") == 400
+    assert places.request("default", places.Search(query="Museums"))["results"] == []
+    assert web.owner.get("/web-tools").json()["places"] == 0
+    assert web.owner.post("/places/search", json={"query":"Museums"}).status_code == 404
+    monkeypatch.setenv("ADPILOT_WEB_TOOLS", json.dumps({customer: ["places"]}))
+    for plan in ("free", "creator", "owner"):
+        monkeypatch.setattr(places.entitlements, "plan_of", lambda aid, p=plan: p)
+        assert places.available(customer) == 0
+        assert web.owner.post("/places/search", json={"query":"Museums"}).status_code == 403

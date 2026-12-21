@@ -151,6 +151,33 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
     out.ADPILOT_ENV = "production"; // retain strict production authentication
   }
   if (!out.ADPILOT_ENV) out.ADPILOT_ENV = "production";
+  // The internal platform account has no subscription tenant ID. AdPilot
+  // resolves it to "default". Never grant access based on a customer's role.
+  if (env.ADPILOT_OWNER_TOOLS === "1" && out.ADPILOT_ENV === "production" &&
+      !out.ADPILOT_STAGE && !env.ADPILOT_STAGE_ROLLOUT &&
+      out.ADPILOT_PUBLIC_ORIGIN === "https://adpilot.daniel-dobos.workers.dev") {
+    for (const k of ["ADPILOT_INTELLIGENCE", "ADPILOT_INTEL_EXPORT",
+                     "ADPILOT_TOOL_CATALOG", "ADPILOT_TOOL_CONTROL"]) {
+      const current = (out[k] || "").split(",").map(v => v.trim()).filter(Boolean);
+      out[k] = Array.from(new Set([...current, "default"])).join(",");
+    }
+    const addDefault = (name: string, values: string[]) => {
+      // Preserve explicit restrictions, including an empty array, and fail
+      // closed for invalid maps instead of discarding existing customer rules.
+      try {
+        const map = JSON.parse(out[name] || "{}");
+        if (map && typeof map === "object" && !Array.isArray(map) &&
+            !Object.prototype.hasOwnProperty.call(map, "default")) {
+          out[name] = JSON.stringify({ ...map, default: values });
+        }
+      } catch { /* Invalid settings remain disabled in the API. */ }
+    };
+    addDefault("ADPILOT_WEB_TOOLS", ["places", "browser", "rebuild"]);
+    addDefault("ADPILOT_PRIVATE_TOOLS", ["voice", "desktop"]);
+    if (env.ADPILOT_OWNER_EXPORT_ORIGIN === "https://add-individual-solutions.com") {
+      addDefault("ADPILOT_EXPORT_ORIGINS", [env.ADPILOT_OWNER_EXPORT_ORIGIN]);
+    }
+  }
   return out;
 }
 

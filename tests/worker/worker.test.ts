@@ -480,3 +480,37 @@ test("staging rollout changes the restart fingerprint without claiming the image
   expect(await envFingerprint(vars)).not.toEqual(await envFingerprint(containerEnv(base)));
   expect(containerEnv({ADPILOT_STAGE_ROLLOUT: "b".repeat(40)}).ADPILOT_STAGE_ROLLOUT).toBeUndefined();
 });
+
+describe("internal owner workspace", () => {
+  const base = {
+    ADPILOT_PUBLIC_ORIGIN: "https://adpilot.daniel-dobos.workers.dev",
+    ADPILOT_OWNER_TOOLS: "1",
+    ADPILOT_OWNER_EXPORT_ORIGIN: "https://add-individual-solutions.com",
+  };
+  test("preserves customer selections and only adds the internal account", () => {
+    const vars = containerEnv({...base, ADPILOT_INTELLIGENCE:"pilot",
+      ADPILOT_WEB_TOOLS:'{"pilot":["rebuild"]}', ADPILOT_PRIVATE_TOOLS:'{"pilot":[]}'});
+    expect(vars.ADPILOT_INTELLIGENCE).toBe("pilot,default");
+    for (const k of ["ADPILOT_TOOL_CONTROL","ADPILOT_TOOL_CATALOG","ADPILOT_INTEL_EXPORT"]) {
+      expect(vars[k]).toBe("default");
+    }
+    expect(JSON.parse(vars.ADPILOT_WEB_TOOLS)).toEqual({pilot:["rebuild"],default:["places","browser","rebuild"]});
+    expect(JSON.parse(vars.ADPILOT_PRIVATE_TOOLS)).toEqual({pilot:[],default:["voice","desktop"]});
+    expect(JSON.parse(vars.ADPILOT_EXPORT_ORIGINS)).toEqual({default:[base.ADPILOT_OWNER_EXPORT_ORIGIN]});
+    for (const k of ["ADPILOT_CODE_MAP_ACL","ADPILOT_PLACES_KEY","ADPILOT_BROWSER_KEYS","ADPILOT_OWNER_TOOLS"]) {
+      expect(vars[k]).toBeUndefined();
+    }
+  });
+  test("requires explicit production opt-in and exact origin", () => {
+    for (const override of [{ADPILOT_OWNER_TOOLS:""}, {ADPILOT_STAGE:"test"},
+      {ADPILOT_PUBLIC_ORIGIN:"https://other.example"}, {ADPILOT_ENV:"dev"}]) {
+      expect(containerEnv({...base,...override}).ADPILOT_INTELLIGENCE).toBeUndefined();
+    }
+    expect(containerEnv({...base,ADPILOT_OWNER_EXPORT_ORIGIN:"https://other.example"}).ADPILOT_EXPORT_ORIGINS).toBeUndefined();
+  });
+  test("respects disabled and malformed entries", () => {
+    for (const value of ['{"default":[]}', 'null', '[]', 'invalid']) {
+      expect(containerEnv({...base, ADPILOT_PRIVATE_TOOLS:value}).ADPILOT_PRIVATE_TOOLS).toBe(value);
+    }
+  });
+});
