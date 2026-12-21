@@ -30,6 +30,13 @@ def web(env, monkeypatch):
     monkeypatch.setenv("ADPILOT_EXPORT_ORIGINS", json.dumps({aid: [ORIGIN]}))
     monkeypatch.setenv("ADPILOT_BROWSER_KEYS", json.dumps({aid: "m" * 36}))
     monkeypatch.setenv("ADPILOT_PLACES_KEY", "test-places-only")
+    assert (
+        owner.post(
+            "/places/key",
+            json={"key": "AIza" + "t" * 35, "revision": 0, "accept_billing": True},
+        ).status_code
+        == 200
+    )
     calls = []
 
     def fetch(url, deadline, robots=False):
@@ -215,7 +222,7 @@ def test_places(web, monkeypatch):
 
     def mock(req):
         calls.append(req)
-        assert req.headers["x-goog-api-key"] == "test-places-only"
+        assert req.headers["x-goog-api-key"] == "AIza" + "t" * 35
         assert req.url.host == "places.googleapis.com"
         item = {
             "id": "unique123",
@@ -381,7 +388,10 @@ def test_cancel_before_claim_and_timeout(web, monkeypatch):
 
 
 def test_missing_provider_configuration(web, monkeypatch):
-    monkeypatch.delenv("ADPILOT_PLACES_KEY")
+    assert (
+        web.owner.post("/places/key", json={"revision": 1, "remove": True}).status_code
+        == 200
+    )
     mock_places(monkeypatch, lambda _: pytest.fail("provider reached"))
     assert web.owner.post("/places/search", json={"query": "coffee"}).status_code == 503
     assert web.owner.get("/web-tools").json()["places"] == 0
@@ -519,12 +529,98 @@ def test_internal_owner_places_does_not_upgrade_customer_owners(web, monkeypatch
     customer = web.owner.get("/auth/me").json()["accountId"]
     monkeypatch.setenv("ADPILOT_WEB_TOOLS", json.dumps({"default": ["places"]}))
     mock_places(monkeypatch, lambda req: httpx.Response(200, json={"places": []}))
+    assert places.available("default") == 0
+    places.configure(
+        "default", {"key": "AIza" + "a" * 35, "revision": 0, "accept_billing": True}
+    )
     assert places.available("default") == 400
     assert places.request("default", places.Search(query="Museums"))["results"] == []
     assert web.owner.get("/web-tools").json()["places"] == 0
-    assert web.owner.post("/places/search", json={"query":"Museums"}).status_code == 404
+    assert (
+        web.owner.post("/places/search", json={"query": "Museums"}).status_code == 404
+    )
     monkeypatch.setenv("ADPILOT_WEB_TOOLS", json.dumps({customer: ["places"]}))
     for plan in ("free", "creator", "owner"):
         monkeypatch.setattr(places.entitlements, "plan_of", lambda aid, p=plan: p)
         assert places.available(customer) == 0
-        assert web.owner.post("/places/search", json={"query":"Museums"}).status_code == 403
+        assert (
+            web.owner.post("/places/search", json={"query": "Museums"}).status_code
+            == 403
+        )
+
+
+def test_workspace_key_lifecycle(web, monkeypatch):
+    customer = web.owner
+    path = "/places/key"
+    key = "AIza" + "r" * 35
+    data = {"key": key, "revision": 1, "accept_billing": True}
+    for bad in [
+        dict(data, key=key + "!"),
+        dict(data, accept_billing=1),
+        dict(data, extra=key),
+    ]:
+        res = customer.post(path, json=bad)
+        assert res.status_code == 400 and key not in res.text
+    assert customer.post(path, content=key).status_code == 415
+    res = customer.post(path, json=data)
+    assert res.json() == {"revision": 2, "configured": True}
+    assert customer.post(path, json=data).status_code == 409
+    cap = customer.get("/web-tools")
+    assert key not in cap.text and cap.json()["places_key"]["revision"] == 2
+    assert "no-store" in cap.headers["cache-control"]
+    record = places._record(web.aid)
+    assert key not in str(record)
+    assert places._credential(web.aid) == key
+    with monkeypatch.context() as m:
+        m.setattr(places, "_record", lambda aid: record)
+        with pytest.raises(places.HTTPException) as exc:
+            places._credential("another-account")
+        assert exc.value.status_code == 503
+    monkeypatch.setenv("ADPILOT_WEB_TOOLS", "{}")
+    assert customer.post(path, json=dict(data, revision=2)).status_code == 404
+    assert customer.post(path, json={"remove": True, "revision": 2}).status_code == 200
+    assert not places._credential(web.aid)
+    assert "sealed" not in places._record(web.aid)
+
+
+def test_offline_sample_and_no_shared_key(web, monkeypatch):
+    monkeypatch.setenv(
+        "ADPILOT_WEB_TOOLS", json.dumps({web.aid: ["places"], "default": ["places"]})
+    )
+    mock_places(monkeypatch, lambda req: pytest.fail("Google called"))
+    body = {"query": "Museums in Nicosia"}
+    assert web.owner.post("/places/sample", json=body).status_code == 404
+    assert web.admin.post("/places/search", json=body).status_code == 503
+    sample = web.admin.post("/places/sample", json=body).json()
+    item = sample["results"][0]
+    assert (
+        web.admin.post("/places/sample", json={"place_id": item["place_id"]}).json()
+        == sample
+    )
+    assert "fictional" in sample["attribution"]
+
+
+def test_revoke_discards_pending_results(web, monkeypatch):
+    def revoke(req):
+        places.configure(web.aid, {"revision": 1, "remove": True})
+        return httpx.Response(200, json={"places": []})
+
+    mock_places(monkeypatch, revoke)
+    assert web.owner.post("/places/search", json={"query": "museum"}).status_code == 403
+
+
+def test_editor_cannot_manage_credentials(web):
+    from adpilot.api.deps import current_user
+
+    member = dict(web.owner.get("/auth/me").json(), role="editor", admin=False)
+    web.app.dependency_overrides[current_user] = lambda: member
+    try:
+        assert (
+            web.owner.post(
+                "/places/key", json={"revision": 1, "remove": True}
+            ).status_code
+            == 403
+        )
+        assert "places_key" not in web.owner.get("/web-tools").json()
+    finally:
+        web.app.dependency_overrides.pop(current_user)

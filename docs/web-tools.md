@@ -15,7 +15,7 @@ Open **Studio → Web tools** as an editor or owner. Select a brand for browser 
 | ADPILOT_EXPORT_ORIGINS | `{"acct1":["https://shop.example"]}` matching the registered brand origin |
 | ADPILOT_BROWSER_KEYS | Object keyed by account ID. Give each account its own random, printable token of at least 32 characters. Generate one with `python -c 'import secrets; print(secrets.token_urlsafe(48))'` in a private terminal |
 | ADPILOT_SITE_TWO_PERSON | Set to `1` to prevent approval by the original author or last editor. Default owner review allows self-review |
-| ADPILOT_PLACES_KEY | Dedicated server key for Places API (New) only, restricted to the service's egress addresses |
+| ADPILOT_PLACES_KEY | Isolated staging only. Production ignores this setting for all accounts. |
 
 An editor can check readiness with GET /web-tools?brand=shop. An explicit tenant origin is required even if product export allows wildcards. Browser and rebuild requests require the rights checkbox, a single plain path, current brand access and robots permission. The API uses the product export reader with its DNS pinning, response limits and no automatic redirects.
 
@@ -72,11 +72,15 @@ Each edit or reset invalidates approval. A 409 indicates stale state or missing 
 
 ## Places research
 
-Enable Places API (New), billing, quotas and key restrictions in the pilot project. Review the [provider policies](https://developers.google.com/maps/documentation/places/web-service/policies), regional terms, attribution, privacy notice and applicable user terms before activating the key. Test a known place in staging and confirm usage in provider monitoring.
+Production uses a separate customer credential per opted-in workspace. No customer is enrolled by a plan upgrade alone. Add only the intended tenant ID to the places rollout. In Web tools, the workspace owner opens the Google Places key panel and supplies a dedicated standard API key restricted to Places API (New). Enable billing on the customer's Google Cloud project, apply quotas and restrict key use to service egress IPs where stable addresses exist. Google bills the project that owns the key. A daily AdPilot request allowance does not guarantee free usage. The administrator can test search and lookup without a provider key using the built-in fictional museum sample. The sample never makes a Google request. Connecting a key switches that workspace to live mode.
 
-POST /places/search with `{"query":"coffee in Nicosia","limit":5}`. POST /places/lookup with `{"place_id":"ID_FROM_SEARCH"}`. The Places field mask selects ID, display name, formatted address, Maps URI and provider attribution. The UI presents source attribution and a separately labeled ID. It clears results on close or Clear. Queries and returned details are transient, with no campaign export or saved lead list. The store records a daily count only. Keep request bodies out of observability sinks.
+The owner must acknowledge billing before connecting or rotating the key. Editors may run live requests with that key. Disconnect stops new calls and discards results from any requests still in flight, which Google may already have charged. Disconnect remains available following downgrade or removal from rollout. Revoke the old credential in Google Cloud as well. The server stores authenticated ciphertext bound to the workspace using the existing encryption keyring. Preserve keyring backups during rotation. No key is returned by the API. Exclude request bodies and provider headers from logs. A revision conflict requires refreshing the panel. Setup uses POST /places/key with revision, key and accept_billing set to true. Removal uses revision and remove set to true. Use POST /places/sample only in the internal workspace for offline fixtures.
 
-The proposed UTC daily allowances are Business 25, Agency 100, Agency Pro 200 and Enterprise 400. Other plans are denied. Failed provider calls consume a reservation. The account rate limit is 20 per minute. A 429 indicates a local or provider limit, 503 a missing configuration, 504 a timeout and 502 an upstream failure. Avoid blind retries.
+ Review the [provider policies](https://developers.google.com/maps/documentation/places/web-service/policies), regional terms, attribution, privacy notice and applicable user terms before activating the key. Test a known place in staging and confirm usage in provider monitoring.
+
+POST /places/search with `{"query":"coffee in Nicosia","limit":5}`. POST /places/lookup with `{"place_id":"ID_FROM_SEARCH"}`. The Places field mask selects ID, display name, formatted address, Maps URI and provider attribution. The UI presents source attribution and a separately labeled ID. It clears results on close or Clear. Queries and returned details are transient, with no campaign export or saved lead list. The store records the daily count and the encrypted workspace key. Keep request bodies out of observability sinks.
+
+The UTC daily allowances are Business 25, Agency 100, Agency Pro 200 and Enterprise 400. The platform house workspace has 400 when connected. Other plans are denied. Failed provider calls consume a reservation. The account rate limit is 20 per minute. A 429 indicates a local or provider limit, 503 a missing configuration, 504 a timeout and 502 an upstream failure. Avoid blind retries.
 
 ## Regression and rollback
 

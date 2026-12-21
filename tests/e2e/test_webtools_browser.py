@@ -136,3 +136,38 @@ def test_studio_controls(page):
     assert not page.get_by_text("Data source", exact=True).count()
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert not errors
+
+
+def test_places_byok_and_sample(page):
+    page.set_content('<section id="app"></section>')
+    page.add_style_tag(path=str(EXT / "56-webtools.css"))
+    page.evaluate("""()=>{
+      let connected=false,revision=0;
+      const labels={};
+      window.AdPilot={registerView:v=>window.view=v,safeUrl:u=>u,on:()=>{},
+        i18n:{add:(l,d)=>{if(l==='en')Object.assign(labels,d)}},t:k=>labels[k],
+        api:async(path,{body}={})=>{
+          if(path==='/web-tools')return {places_key:{configured:connected,revision,eligible:true},places_sample:true,places:connected?25:0};
+          if(path==='/places/sample')return {attribution:'Offline test',results:[]};
+          if(path!=='/places/key'||body.revision!==revision||(!body.remove&&!body.accept_billing))throw Error(path);
+          connected=!body.remove;revision++;
+        }};
+    }""")
+    page.add_script_tag(path=str(EXT / "56-webtools.js"))
+    page.evaluate("()=>view.render(document.querySelector('section'))")
+    page.get_by_text("Places research", exact=True).click()
+    page.get_by_role("button", name="Search", exact=True).click()
+    page.get_by_text("Offline test").wait_for()
+    key = page.locator("summary").first
+    key.click()
+    field = page.locator("input[type=password]")
+    field.fill("AIza" + "x" * 35)
+    save = page.get_by_role("button", name="Connect key", exact=True)
+    assert save.is_disabled()
+    page.get_by_role("checkbox").check()
+    save.click()
+    key.click()
+    assert field.input_value() == ""
+    page.get_by_role("button", name="Disconnect key").click()
+    page.get_by_text("Places research", exact=True).click()
+    page.get_by_text("Offline sample", exact=False).wait_for()

@@ -1,4 +1,4 @@
-"""Transient Places results. Only per-account request counts reach storage."""
+"""Transient Places results. Store only encrypted tenant credentials and usage counters."""
 
 import os
 import re
@@ -7,9 +7,10 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import HTTPException
 from pydantic import Field, field_validator
-from .. import entitlements
+from .. import crypto, entitlements
+from ..store import get_store
 from ..intelligence.features import Strict
-from .common import require, reserve
+from .common import require, reserve, commit, enabled
 
 BASE = "https://places.googleapis.com/v1/places"
 FIELDS = ("id", "displayName", "formattedAddress", "googleMapsUri", "attributions")
@@ -40,12 +41,107 @@ def _quota(aid):
     return PLANS.get(plan, 0)
 
 
-def available(aid):
+RECORD = "websecret.places"
+
+
+def _staging():
     return (
-        _quota(aid)
-        if os.getenv("ADPILOT_PLACES_KEY", "").strip()
-        else 0
+        os.getenv("ADPILOT_STAGE") == "staging"
+        and os.getenv("ADPILOT_PUBLIC_ORIGIN")
+        == "https://adpilot-staging.daniel-dobos.workers.dev"
     )
+
+
+def _record(aid):
+    return get_store().control_read(aid, RECORD)
+
+
+def _aad(aid):
+    return f"places:byok:v1:{aid}"
+
+
+def configure(aid, data):
+    from ..api.tool_control import row
+
+    if _staging():
+        raise HTTPException(403, "Managed staging account")
+    if type(data) is not dict or type(data.get("revision")) is not int:
+        raise HTTPException(400, "Invalid Places settings")
+    remove = set(data) == {"revision", "remove"} and data["remove"] is True
+    if not remove:
+        require(aid, "places")
+        if not _quota(aid):
+            raise HTTPException(403, "plan lacks Places research")
+        if (
+            set(data) != {"revision", "key", "accept_billing"}
+            or data["accept_billing"] is not True
+            or not isinstance(data["key"], str)
+            or not re.fullmatch(r"AIza[A-Za-z0-9_-]{35}", data["key"])
+        ):
+            raise HTTPException(400, "Check the Google API key and billing consent")
+    prior = _record(aid)
+    if prior.get("seq", 0) != data["revision"]:
+        raise HTTPException(409, "Settings changed. Reload before retrying.")
+    value = {} if remove else {"sealed": crypto.seal(data["key"], aad=_aad(aid))}
+    commit(aid, [row(RECORD, prior, value)])
+    return {"configured": not remove, "revision": data["revision"] + 1}
+
+
+def settings(aid):
+    if _staging():
+        return None
+    record = _record(aid)
+    eligible = enabled(aid, "places") and bool(_quota(aid))
+    if eligible or record.get("sealed"):
+        return {
+            "configured": bool(record.get("sealed")),
+            "eligible": eligible,
+            "revision": record.get("seq", 0),
+        }
+    return None
+
+
+def _credential(aid):
+    if _staging():
+        return os.getenv("ADPILOT_PLACES_KEY", "").strip()
+    token = _record(aid).get("sealed")
+    if token:
+        try:
+            return crypto.open(token, aad=_aad(aid))
+        except crypto.CryptoError:
+            raise HTTPException(503, "Reconnect the workspace Places key") from None
+    return ""
+
+
+def available(aid):
+    limit = _quota(aid)
+    if not limit:
+        return 0
+    configured = (
+        bool(_credential(aid)) if _staging() else bool(_record(aid).get("sealed"))
+    )
+    return limit if configured else 0
+
+
+def sample(aid, req):
+    require(aid, "places")
+    if aid != "default" or entitlements.plan_of(aid) != "owner":
+        raise HTTPException(404, "Sample unavailable")
+    item = {
+        "place_id": "sample-museum",
+        "name": "Example Art Museum",
+        "address": "Sample Street, Nicosia (fictional)",
+        "url": None,
+        "attributions": [],
+    }
+    if isinstance(req, Lookup):
+        match = req.place_id == item["place_id"]
+    else:
+        match = any(word in req.query.lower() for word in ("museum", "art", "nicosia"))
+    return {
+        "attribution": "Offline sample · fictional data",
+        "results": [item] if match else [],
+    }
 
 
 def https(value, maps=False):
@@ -94,10 +190,10 @@ def request(aid, req):
     require(aid, "places")
     if not _quota(aid):
         raise HTTPException(403, "plan lacks Places research")
-    key = os.getenv("ADPILOT_PLACES_KEY", "").strip()
+    key = _credential(aid)
     if not key:
         raise HTTPException(503, "Places unavailable")
-    reserve(aid, "places", available(aid))
+    reserve(aid, "places", _quota(aid))
     search = isinstance(req, Search)
     headers = {
         "X-Goog-Api-Key": key,
@@ -113,6 +209,11 @@ def request(aid, req):
             with client.stream(
                 "POST" if search else "GET", url, headers=headers, **body
             ) as response:
+                if response.status_code in (400, 401, 403):
+                    raise HTTPException(
+                        502,
+                        "Check the workspace key, Places API restrictions and Google billing",
+                    )
                 if response.status_code == 429:
                     raise HTTPException(429, "Places quota reached")
                 if response.status_code == 404:
@@ -127,7 +228,7 @@ def request(aid, req):
                     if len(data) > 262144:
                         raise ValueError()
         require(aid, "places")
-        if not available(aid):
+        if not _quota(aid) or key != _credential(aid):
             raise HTTPException(403, "Places access changed")
         import json
 

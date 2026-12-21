@@ -1,6 +1,6 @@
 """Authenticated site QA, reviewed rebuilds and transient Places research."""
 
-from fastapi import Depends, HTTPException, Response
+from fastapi import Depends, HTTPException, Response, Request
 from ..webtools import browser, common, places, rebuild
 from .deps import (
     current_account_id,
@@ -30,6 +30,11 @@ def config(brand: str | None = None, user=editor, aid=account, _a=active):
         "owner": user.get("role") == "owner",
         "places": places.available(aid) if common.enabled(aid, "places") else 0,
     }
+    if result["owner"]:
+        settings = places.settings(aid)
+        if settings:
+            result["places_key"] = settings
+            result["places_sample"] = aid == "default" and settings["eligible"]
     if brand:
         b = _brand(brand, aid, user)
         for name in ("browser", "rebuild"):
@@ -154,3 +159,28 @@ def search(req: places.Search, user=editor, aid=account, _a=active):
 def lookup(req: places.Lookup, user=editor, aid=account, _a=active):
     _limit("places", aid, "ADPILOT_PLACES_PER_MIN", 20)
     return places.request(aid, req)
+
+
+@router.post("/places/key")
+async def set_places_key(request: Request, user=owner, aid=account, _a=active):
+    # Avoid validation errors returning any part of the credential.
+    _limit("places-key", aid, "ADPILOT_PLACES_PER_MIN", 20)
+    if (
+        request.headers.get("content-type", "").split(";")[0].strip()
+        != "application/json"
+    ):
+        raise HTTPException(415, "JSON required")
+    if len(await request.body()) > 1024:
+        raise HTTPException(413, "Settings too large")
+    try:
+        data = await request.json()
+    except (ValueError, RecursionError):
+        raise HTTPException(400, "Invalid Places settings") from None
+    from starlette.concurrency import run_in_threadpool
+
+    return await run_in_threadpool(places.configure, aid, data)
+
+
+@router.post("/places/sample")
+def sample(req: places.Search | places.Lookup, user=owner, aid=account, _a=active):
+    return places.sample(aid, req)

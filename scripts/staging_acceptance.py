@@ -587,6 +587,7 @@ def provider_probe(kind):
 
         accounts.set_plan(aid, "agency")
         os.environ["ADPILOT_WEB_TOOLS"] = json.dumps({aid: ["places"]})
+        places.configure(aid, {"key": os.environ.pop("ADPILOT_PLACES_KEY"), "revision": 0, "accept_billing": True})
         result = places.request(aid, places.Search(query="Museums in Nicosia", limit=1))
         rows = result["results"]
         check(len(rows) == 1 and rows[0]["name"] and rows[0]["place_id"], "search")

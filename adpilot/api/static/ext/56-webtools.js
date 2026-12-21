@@ -112,16 +112,46 @@
       await show(await AP.api(endpoint+'/'+id.value));
     });
   }
-  function research(box){
+  const messages={
+    en:['Workspace Google Places key','I authorize Google to bill my Google Cloud project for searches and details by workspace editors.','Connect key','Replace key','Disconnect key','Offline sample · no Google requests','Live · billed to the connected Google project','Use a separate API key restricted to Places API (New). Set quotas in Google Cloud before connecting.'],
+    de:['Google Places-Schlüssel des Arbeitsbereichs','Ich erlaube Google, Suchanfragen und Detailabrufe der Bearbeiter meinem Google Cloud-Projekt zu berechnen.','Schlüssel verbinden','Schlüssel ersetzen','Schlüssel trennen','Offline-Beispiel · keine Google-Anfragen','Live · Abrechnung über das verbundene Google-Projekt','Separaten Schlüssel auf Places API (New) beschränken und Kontingente in Google Cloud festlegen.'],
+    ro:['Cheia Google Places a spațiului de lucru','Autorizez Google să factureze proiectului meu Google Cloud căutările și detaliile solicitate de editori.','Conectează cheia','Înlocuiește cheia','Deconectează cheia','Exemplu offline · fără cereri Google','Live · facturare prin proiectul Google conectat','Folosiți o cheie separată limitată la Places API (New) și setați cote în Google Cloud.'],
+    fr:['Clé Google Places de cet espace','J’autorise Google à facturer à mon projet Google Cloud les recherches et les détails demandés par les éditeurs.','Connecter la clé','Remplacer la clé','Déconnecter la clé','Exemple hors ligne · aucune requête Google','En direct · facturé au projet Google connecté','Limitez une clé distincte à Places API (New) et définissez des quotas dans Google Cloud.'],
+    el:['Κλειδί Google Places του χώρου εργασίας','Επιτρέπω στη Google να χρεώνει το έργο μου Google Cloud για αναζητήσεις και στοιχεία που ζητούν οι συντάκτες.','Σύνδεση κλειδιού','Αλλαγή κλειδιού','Αποσύνδεση κλειδιού','Δείγμα εκτός σύνδεσης · χωρίς αιτήματα Google','Ζωντανά · χρέωση στο συνδεδεμένο έργο Google','Περιορίστε ξεχωριστό κλειδί στο Places API (New) και ορίστε όρια στο Google Cloud.']
+  };
+  Object.entries(messages).forEach(([lang,values])=>AP.i18n.add(lang,Object.fromEntries(values.map((v,i)=>['wt.byok'+i,v]))));
+  function keySettings(box,c){
+    const {root,area,button}=panel(box,'byok0');
+    const revision=c.revision;
+    if(c.eligible){
+      node(area,'p',t('byok7'));
+      const input=field(area,t('byok0'));input.type='password';input.autocomplete='new-password';input.maxLength=39;
+      const ok=field(area,t('byok1'),'','checkbox');
+      const save=button(area,c.configured?'byok3':'byok2',async()=>{
+        const key=input.value.trim();reset();
+        await api('/places/key',{key,revision,accept_billing:true});await render(host);
+      });
+      function update(){save.disabled=!ok.checked||!/^AIza[A-Za-z0-9_-]{35}$/.test(input.value.trim());}
+      function reset(){input.value='';ok.checked=false;update();}
+      input.oninput=ok.onchange=update;update();
+      root.ontoggle=()=>{if(!root.open)reset();};
+    }
+    if(c.configured)button(area,'byok4',async()=>{
+      await api('/places/key',{remove:true,revision});await render(host);
+    });
+  }
+  function research(box,sample=false){
     const {root,area,button}=panel(box,'places');
+    node(area,'p',t(sample?'byok5':'byok6'));
     const q=field(area,t('query')),actions=node(area,'div'),results=node(area,'div');
+    if(sample)q.value='Museums in Nicosia';
     let sequence=0;
     function clear(){sequence++;q.value='';results.replaceChildren();}
     root.ontoggle=()=>{if(!root.open)clear();};
     async function request(id){
       const current=++sequence;
       results.replaceChildren();
-      const data=await (id?api('/places/lookup',{place_id:id}):api('/places/search',{query:q.value}));
+      const data=sample?await api('/places/sample',id?{place_id:id}:{query:q.value}):await (id?api('/places/lookup',{place_id:id}):api('/places/search',{query:q.value}));
       if(current!==sequence||!root.open)return;
       node(results,'div',data.attribution,'wt-maps').translate=false;
       node(results,'small',t('findings')+' · '+data.results.length);
@@ -142,8 +172,10 @@
       if(!slug)node(box,'p',t('verify'));
       if(cap.browser)sites(box,cap,slug,true);
       if(cap.rebuild)sites(box,cap,slug,false);
+      if(cap.places_key)keySettings(box,cap.places_key);
       if(cap.places)research(box);
-      if(slug&&!cap.browser&&!cap.rebuild&&!cap.places)node(box,'p',t('disabled'));
+      else if(cap.places_sample)research(box,true);
+      if(slug&&!cap.browser&&!cap.rebuild&&!cap.places&&!cap.places_key)node(box,'p',t('disabled'));
     }catch(e){node(box,'p',e.message);}
   }
   AP.registerView({id:'web-tools',label:'wt.title',icon:'globe',order:56,render});

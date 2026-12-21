@@ -33,7 +33,8 @@ def test_house_rollout_is_not_a_customer_role(env, monkeypatch):
         assert settings["catalog"] is settings["control"] is internal
         assert client.get("/brands/house/intel/export").json()["enabled"] is internal
         tools = client.get("/web-tools?brand=house").json()
-        assert tools["places"] == (400 if internal else 0)
+        assert tools["places"] == 0
+        assert bool(tools.get("places_sample")) is internal
         assert bool(tools.get("rebuild")) is internal
         assert not tools.get("browser")
         devices = client.get("/devices").json()
