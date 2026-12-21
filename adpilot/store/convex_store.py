@@ -46,6 +46,22 @@ class ConvexError(RuntimeError):
         self.kind = kind
 
 
+def _control_numbers(value):
+    """Restore safe whole numbers in Convex control documents before strict validation.
+
+    Convex stores JS numbers as doubles. Its HTTP JSON can encode a version
+    or a nested design margin as 1.0, unlike the local JSON backend.
+    Keep booleans, strings, fractions and unsafe magnitudes unchanged.
+    """
+    if type(value) is float and value.is_integer() and abs(value) < 2**53:
+        return int(value)
+    if isinstance(value, dict):
+        return {key: _control_numbers(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_control_numbers(item) for item in value]
+    return value
+
+
 class ConvexStore(Store):
     def __init__(self, url: Optional[str] = None, auth_token: Optional[str] = None):
         self.url = (url or get_settings().convex_url or os.environ.get("CONVEX_URL", "")).rstrip("/")
@@ -412,7 +428,7 @@ class ConvexStore(Store):
 
 
     def control_read(self, aid, rid):
-        return self.get_record("tool_control", rid, aid) or {}
+        return _control_numbers(self.get_record("tool_control", rid, aid) or {})
 
     def control_commit(self, aid, rows, expires=None):
         args = {"accountId": _rec.norm_account(aid), "rows": rows}

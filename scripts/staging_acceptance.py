@@ -112,6 +112,7 @@ def rollout(values, ids, site=""):
         "two synthetic tenants",
     )
     if site:
+        values["ADPILOT_BROWSER_KEYS"] = json.dumps({ids[0]: secrets.token_hex(32)})
         values["ADPILOT_EXPORT_ORIGINS"] = json.dumps({ids[0]: [site]})
     for flag in ("TOOL_CONTROL", "TOOL_CATALOG", "INTEL_EXPORT", "INTELLIGENCE"):
         values["ADPILOT_" + flag] = ",".join(ids)
@@ -202,7 +203,7 @@ def device(a, agent, kind, aid, rid):
     call(agent, "/private-device/poll", method="POST", headers=headers, expected=403)
 
 
-def exercise(a, b, agent, ids, places=False, site=""):
+def exercise(a, b, agent, ids, places=False, site="", worker_key=""):
     rid = "qa-" + secrets.token_hex(8)
     failures = []
 
@@ -354,14 +355,33 @@ def exercise(a, b, agent, ids, places=False, site=""):
                 headers=headers,
             )
             call(a, "/actions/inspect", preview["confirmation"])
+            spec["daily_units"] = 5
             update(old["version"] + 1)
+            call(a, "/actions/inspect", preview["confirmation"], expected=409)
+            check(call(a, path)["policy"]["daily_units"] == 5, "policy edit")
+            call(
+                a,
+                path + "/restore",
+                dict(
+                    expected_version=old["version"] + 2, from_version=old["version"] + 1
+                ),
+            )
+            restored = call(a, path)
+            check(
+                restored["version"] == old["version"] + 3
+                and restored["policy"]["daily_units"] == 4,
+                "policy rollback",
+            )
             call(a, "/actions/inspect", preview["confirmation"], expected=409)
             check(call(a, path)["used_units"] == old["used_units"], "unexpected charge")
         finally:
             call(a, "/account/api-keys/" + key["id"], method="DELETE")
         call(agent, catalog, headers=headers, expected=401)
 
-    test("01 04 13 registry, policy invalidation, zero spend and revocation", policy)
+    test(
+        "01 04 13 registry, policy invalidation and restore, zero spend and revocation",
+        policy,
+    )
     source = dict(
         brand=brand,
         origin="https://qa.example.com",
@@ -389,6 +409,13 @@ def exercise(a, b, agent, ids, places=False, site=""):
             lambda: export_check(a, b, site),
         )
 
+        test("09 read-only rebuild source check", lambda: rebuild_check(a, b, site))
+        if worker_key:
+            test(
+                "02 live browser queue, two viewports and isolation",
+                lambda: browser_check(a, b, agent, ids[0], worker_key, site, rid),
+            )
+
     def lookup():
         result = call(
             a,
@@ -408,6 +435,76 @@ def exercise(a, b, agent, ids, places=False, site=""):
             lambda: device(a, agent, kind, ids[0], rid),
         )
     check(not failures, "staging acceptance failed")
+
+
+def source_for(site):
+    check(site == APPROVED_SITE, "site scope")
+    return dict(brand="qa-export-site", origin=site, path="/", rights_confirmed=True)
+
+
+def rebuild_check(a, b, site):
+    response = a.post("/site-rebuilds", json=source_for(site))
+    if (
+        response.status_code == 422
+        and response.json().get("detail") == "no usable public paragraphs found"
+    ):
+        print(
+            "UNVERIFIED rebuild download. Homepage has no static paragraphs.",
+            flush=True,
+        )
+        return False
+    check(response.status_code == 201, "rebuild creation")
+    proof = response.json()
+    path = "/site-rebuilds/" + proof["id"]
+    call(a, path + "/export", expected=409)
+    call(b, path, expected=404)
+    call(
+        a,
+        path + "/approve",
+        dict(
+            version=proof["version"],
+            fingerprint=proof["fingerprint"],
+            rights_confirmed=True,
+        ),
+    )
+    download = a.get(path + "/export")
+    check(
+        download.status_code == 200
+        and download.text == proof["html"]
+        and "<script" not in download.text.lower(),
+        "reviewed download",
+    )
+    print("PASS reviewed rebuild download", flush=True)
+    return True
+
+
+def browser_check(a, b, agent, aid, key, site, rid):
+    from deploy.browser.runner import execute
+
+    headers = {"X-Web-Account": aid, "X-Web-Token": key}
+    job = call(a, "/browser-runs", dict(source_for(site), request_id=rid), expected=202)
+    path = "/browser-runs/" + job["id"]
+    call(b, path, expected=404)
+    packet = call(agent, "/web-worker/claim", method="POST", headers=headers)
+    lease = packet["job"]
+    check(lease and lease["id"] == job["id"], "lease")
+
+    def active():
+        return (
+            call(agent, "/web-worker/check", lease, headers=headers)["active"] is True
+        )
+
+    checks = None
+    try:
+        checks = execute(packet["html"], active)
+    finally:
+        call(agent, "/web-worker/finish", dict(lease, checks=checks), headers=headers)
+    check(
+        checks
+        and [c["width"] for c in checks] == [390, 1440]
+        and call(a, path)["checks"] == checks,
+        "browser results",
+    )
 
 
 def export_check(a, b, site):
@@ -458,7 +555,15 @@ def run(values, ids, seed, site=""):
     ):
         for slot, c in zip(("a", "b"), (a, b)):
             call(c, "/auth/login", identity(seed, slot))
-        exercise(a, b, agent, ids, bool(values.get("ADPILOT_PLACES_KEY")), site)
+        exercise(
+            a,
+            b,
+            agent,
+            ids,
+            bool(values.get("ADPILOT_PLACES_KEY")),
+            site,
+            json.loads(values["ADPILOT_BROWSER_KEYS"])[ids[0]] if site else "",
+        )
 
 
 def provider_probe(kind):

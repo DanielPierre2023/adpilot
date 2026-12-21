@@ -414,6 +414,12 @@ def main():
                 )
             ids = json.loads(result.stdout)
             qa.rollout(values, ids, site)
+            if site:
+                print(
+                    "::add-mask::" + json.loads(values["ADPILOT_BROWSER_KEYS"])[ids[0]],
+                    flush=True,
+                )
+                print("::add-mask::" + values["ADPILOT_BROWSER_KEYS"], flush=True)
             if e.get("STAGING_PLACES_KEY"):
                 values["ADPILOT_PLACES_KEY"] = e["STAGING_PLACES_KEY"]
             print(
@@ -446,7 +452,41 @@ def main():
                 f"Private staging ready at {origin} for {sha}. Live acceptance still required."
             )
             if rehearsal:
-                qa.run(values, ids, seed, site)
+                with tempfile.TemporaryDirectory() as work:
+                    if site:
+                        upstream = Path(work) / "upstream.json"
+                        profile = Path(work) / "seccomp.json"
+                        for command in [
+                            [
+                                "curl",
+                                "-fsSL",
+                                "--retry",
+                                "2",
+                                "https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/utils/docker/seccomp_profile.json",
+                                "-o",
+                                upstream,
+                            ],
+                            [
+                                sys.executable,
+                                "deploy/browser/profile.py",
+                                upstream,
+                                profile,
+                            ],
+                            [
+                                "docker",
+                                "build",
+                                "-f",
+                                "deploy/browser/Dockerfile",
+                                "-t",
+                                "adpilot-browser:v1",
+                                ".",
+                            ],
+                        ]:
+                            subprocess.run(
+                                command, cwd=ROOT, env=base, check=True, timeout=420
+                            )
+                        os.environ["ADPILOT_BROWSER_SECCOMP"] = str(profile)
+                    qa.run(values, ids, seed, site)
                 require(not places_failed and not site_failed, "runner integrations")
                 print(
                     "Scoped rehearsal passed. External integration and human acceptance gates remain."

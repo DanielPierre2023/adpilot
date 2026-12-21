@@ -54,6 +54,36 @@ def test_synthetic_rehearsal(env, monkeypatch):
 
     monkeypatch.setattr(netguard, "safe_get", fetch)
     qa.export_check(a, b, qa.APPROVED_SITE)
+    assert not qa.rebuild_check(a, b, qa.APPROVED_SITE)
+    import json
+    from deploy.browser import runner
+
+    monkeypatch.setenv("ADPILOT_BROWSER_KEYS", values["ADPILOT_BROWSER_KEYS"])
+
+    def execute(document, active):
+        assert document and active()
+        return [
+            dict(
+                width=w,
+                title=True,
+                main=True,
+                missing_alt=0,
+                headings=1,
+                overflow=False,
+            )
+            for w in [390, 1440]
+        ]
+
+    monkeypatch.setattr(runner, "execute", execute)
+    qa.browser_check(
+        a,
+        b,
+        TestClient(app),
+        aid,
+        json.loads(values["ADPILOT_BROWSER_KEYS"])[aid],
+        qa.APPROVED_SITE,
+        "test-request-12",
+    )
 
 
 def test_qa_scope():
