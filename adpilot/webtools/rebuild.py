@@ -98,6 +98,16 @@ def extract(page, brand):
             intro = _text(raw, 600)
     if not intro and blocks:
         intro = blocks.pop(0)["text"]
+    # Some single-page sites expose only public metadata before JavaScript runs.
+    # Never execute scripts or substitute arbitrary text from the page.
+    if not intro and soup.head:
+        for selector in ('meta[name="description" i]', 'meta[property="og:description" i]'):
+            meta = soup.head.select_one(selector)
+            raw = (meta.get("content") or "").strip() if meta else ""
+            if raw and not PRIVATE.search(raw):
+                intro = _text(raw, 600)
+                if intro:
+                    break
     if not intro:
         raise HTTPException(422, "no usable public paragraphs found")
     lang = str(soup.html.get("lang", "") if soup.html else "").split("-")[0].lower()

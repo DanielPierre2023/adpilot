@@ -624,3 +624,18 @@ def test_editor_cannot_manage_credentials(web):
         assert "places_key" not in web.owner.get("/web-tools").json()
     finally:
         web.app.dependency_overrides.pop(current_user)
+
+
+def test_public_metadata_fallback(web, monkeypatch):
+    def generate(head, body=""):
+        page = f"<html><head>{head}</head><body>{body}<script>secret()</script></body></html>"
+        monkeypatch.setattr(export, "fetch", lambda url, deadline, robots=False: "" if robots else page)
+        return web.owner.post("/site-rebuilds", json=SOURCE)
+
+    meta = '<meta name="description" content="Public studio overview">'
+    assert generate(meta).json()["model"]["intro"] == "Public studio overview"
+    assert generate(meta, "<p>Public paragraph</p>").json()["model"]["intro"] == "Public paragraph"
+    unsafe = '<meta name="description" content="contact@example.com">'
+    assert generate(unsafe).status_code == 422
+    assert generate(unsafe + '<meta property="og:description" content="Studio events">').json()["model"]["intro"] == "Studio events"
+    assert generate('<meta name="description" content="&lt;img onerror=alert()&gt;">').status_code == 422
