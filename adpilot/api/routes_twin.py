@@ -135,7 +135,11 @@ def twins_list(_r=Depends(require_role("viewer")), aid=Depends(current_account_i
 
     p = ent.plan(ent.plan_of(aid))
     rows = tw._records(aid)
-    return {"owner_preview": "WaveSpeed" if _preview_owner(aid, _r) else None, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
+    preview = None
+    if _preview_owner(aid, _r):
+        from ..store import get_store
+        preview = "replay" if get_store().control_read(aid, "twin.economy.preview.v1").get("used") else "WaveSpeed"
+    return {"owner_preview": preview, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
             "available": tw.available(), "premium_voice": tw.premium_voice_available(),
             "premium_in_plan": bool(p["features"]["premium_presenter"]), "credits": _credits(),
             "consent": {"template": tw.CONSENT_SENTENCE, "min_seconds": tw.CONSENT_MIN_S,
@@ -430,3 +434,40 @@ def economy_preview(tid: str, user=Depends(require_role("owner")), acct=Depends(
     except Exception:
         pass
     raise HTTPException(502, "Preview unavailable. No automatic retry.")
+
+
+@router.get("/twins/{tid}/scene-audio")
+def operator_scene_audio(tid: str, user=Depends(require_role("owner")), acct=Depends(require_active_account)):
+    """Play an existing current scene for the verified operator, with no provider call."""
+    from fastapi.responses import Response
+    from .. import gallery
+    from ..video import pipeline as pl
+    aid = acct["id"]
+    if not _preview_owner(aid, user):
+        raise HTTPException(404, "unavailable")
+    rate_limit("twin", aid)
+    rec = _twin(aid, tid)
+    consent = rec.get("consent") or {}
+    voice = rec.get("voice") or {}
+    if (rec.get("status") != "ready" or not consent.get("verifiedAt") or not consent.get("audioId")
+            or (consent.get("checks") or {}).get("code_heard") is not True
+            or voice.get("status") != "ready" or voice.get("rung") != "economy"):
+        raise HTTPException(409, "Verify consent and activate Economy first.")
+    for script in ts._records(aid, twin_id=tid, limit=20):
+        if script.get("twinId") != tid or script.get("createdAt", 0) < consent["verifiedAt"]:
+            continue
+        for scene in script.get("scenes") or []:
+            audio_id = (scene.get("render") or {}).get("audioId")
+            if (not audio_id or audio_id == consent["audioId"] or not pl._owned(audio_id, aid)
+                    or not ts._current(script, scene, rec, aid)):
+                continue
+            audio = gallery.load_audio(audio_id)
+            if not audio:
+                continue
+            current = _twin(aid, tid)
+            if current.get("status") != "ready" or current.get("voice") != voice or current.get("consent") != consent:
+                raise HTTPException(409, "Consent changed")
+            mime = "audio/wav" if audio.startswith(b"RIFF") else "audio/mpeg"
+            return Response(audio, media_type=mime, headers={"Cache-Control": "private, no-store",
+                                                            "X-Content-Type-Options": "nosniff"})
+    raise HTTPException(404, "No current scene audio")

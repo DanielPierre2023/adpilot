@@ -58,3 +58,44 @@ def test_operator_audio_only(env, monkeypatch, case):
         assert res.status_code == 502
     assert admin.post(path).status_code == 409
     assert len(calls) == 1
+
+
+def test_play_existing_speech_only(env, monkeypatch):
+    from adpilot import gallery
+
+    _, admin, customer, _ = env
+    tid = "tw" + "1" * 20
+    path = "/twins/" + tid + "/scene-audio"
+    assert customer.get(path).status_code == 404
+    rec = dict(
+        status="ready",
+        language="en",
+        voice=dict(status="ready", rung="economy"),
+        consent=dict(audioId="ref", verifiedAt=1, checks=dict(code_heard=True)),
+    )
+    monkeypatch.setattr(rt.tw, "get", lambda *a: rec)
+    render = {"audioId": "scene"}
+    script = {"twinId": tid, "createdAt": 2, "scenes": [{"render": render}]}
+    monkeypatch.setattr(rt.ts, "_records", lambda *a, **k: [script])
+    monkeypatch.setattr(rt.ts, "_current", lambda *a: True)
+    monkeypatch.setattr(
+        pipeline,
+        "_owned",
+        lambda mid, aid: mid in ("scene", "ref") and aid == "default",
+    )
+    monkeypatch.setattr(gallery, "load_audio", lambda mid: b"RIFFwave")
+    res = admin.get(path)
+    assert (
+        res.status_code == 200
+        and res.content == b"RIFFwave"
+        and res.headers["content-type"] == "audio/wav"
+    )
+    assert "no-store" in res.headers["cache-control"]
+    for mid in ("ref", "other", None):
+        render["audioId"] = mid
+        assert admin.get(path).status_code == 404
+    render["audioId"] = "scene"
+    script["createdAt"] = 0
+    assert admin.get(path).status_code == 404
+    rec["status"] = "deleted"
+    assert admin.get(path).status_code == 409
