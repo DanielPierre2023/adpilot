@@ -176,6 +176,7 @@ def _put(rec: dict, tid: str, aid: str) -> dict:
 
 def public(rec: dict) -> dict:
     """What a tenant sees: no provider names, no voice ids, no transcript."""
+    from ..private_tools.policy import enabled
     c = rec.get("consent") or {}
     v = rec.get("voice") or {}
     looks = [{"image_id": lk.get("imageId"), "url": lk.get("url"), "prompt": lk.get("prompt"),
@@ -184,7 +185,9 @@ def public(rec: dict) -> dict:
             "status": rec.get("status"),
             "portrait": {"image_id": rec.get("portraitId"), "url": rec.get("portraitUrl")},
             "consent": {"sentence": c.get("sentence"), "code": c.get("code"), "clip_video_id": c.get("clipVideoId"),
-                        "clip_seconds": c.get("clipSeconds"), "verified_at": c.get("verifiedAt"),
+                        "clip_seconds": c.get("clipSeconds"), "verified_at": c.get("verifiedAt"), "encrypted": bool(c.get("protected")),
+                        "private_renewal": bool(not c.get("protected") and rec.get("language") == "en"
+                                                and enabled(rec.get("accountId"), "voice")),
                         "checks": c.get("checks"), "error": c.get("error")},
             "voice": {"status": v.get("status") or "none", "rung": v.get("rung"), "error": v.get("error")},
             "looks": looks, "looks_max": LOOKS_MAX, "error": rec.get("error"), "job_id": rec.get("jobId"),
@@ -254,6 +257,8 @@ def submit_consent(account_id: Optional[str], tid: str, *, video_id: str) -> dic
     if not vid or not pl._owned(vid, aid):
         raise ValueError("unknown clip")
     c = rec.get("consent") or {}
+    from ..private_tools.service import invalidate_twin
+    invalidate_twin(aid, tid)
     c.update(clipVideoId=vid, clipSeconds=None, verifiedAt=None, checks=None, error=None)
     rec["consent"] = c
     rec["status"] = "checking"
@@ -304,6 +309,8 @@ def delete(aid: str, tid: str) -> bool:
     if not rec:
         return False
     c = rec.get("consent") or {}
+    from ..private_tools.service import invalidate_twin
+    invalidate_twin(aid, tid)
     media = [c.get("audioId")] + [lk.get("imageId") for lk in rec.get("looks") or []]
     _forget_media(media)
     rec.update(status="deleted", looks=[], voice={"status": "none"},
@@ -403,12 +410,14 @@ def run_verify(ctx: jobs.JobContext) -> dict:
     if not heard:
         c["checks"] = checks
         fail("The code was not heard clearly — read the whole sentence, with the code digit by digit.")
-    saved = gallery.save_audio(audio, aid)
+    from ..private_tools.policy import enabled
+    protected = enabled(aid, "voice")
+    saved = gallery.save_audio(audio, aid, protect=True) if protected else gallery.save_audio(audio, aid)
     if not saved:
         raise RuntimeError("could not store the reference recording")
     ctx.progress(90, "saving the consent")
     old_audio = c.get("audioId")
-    c.update(audioId=saved[0], clipSeconds=round(seconds, 1), verifiedAt=time.time(), checks=checks, error=None)
+    c.update(audioId=saved[0], protected=protected, clipSeconds=round(seconds, 1), verifiedAt=time.time(), checks=checks, error=None)
     rec.update(consent=c, status="ready", error=None)
     _put(rec, tid, aid)
     if old_audio and old_audio != saved[0]:
@@ -651,6 +660,8 @@ def delete_voice(aid: str, tid: str) -> bool:
     rec = get(aid, tid)
     if not rec:
         return False
+    from ..private_tools.service import invalidate_twin
+    invalidate_twin(aid, tid)
     rec["voice"] = {"status": "none"}
     _put(rec, tid, aid)
     return True

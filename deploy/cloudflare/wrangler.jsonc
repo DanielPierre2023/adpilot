@@ -82,10 +82,11 @@
       // the staging Worker's workers.dev URL (Worker name "adpilot-staging")
       "vars": {
         "ADPILOT_API_INSTANCES": "1",
+        "ADPILOT_STAGE": "staging",
         "ADPILOT_PUBLIC_ORIGIN": "https://adpilot-staging.daniel-dobos.workers.dev",
         "ADPILOT_ALLOWED_ORIGINS": "https://adpilot-staging.daniel-dobos.workers.dev"
       },
-      "triggers": { "crons": ["*/5 * * * *", "17 3 * * *"] }
+      "triggers": { "crons": ["17 3 * * *"] }
     }
   }
 }

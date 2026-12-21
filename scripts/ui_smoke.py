@@ -103,28 +103,37 @@ def _full_shot(page, path: str, view: str | None, w: int, h: int, cap: int = 900
 
 
 _RAIL_JS = """() => { const b = document.getElementById('railTog'); if (!b || !b.offsetParent) return {missing: true};
+  const moving = [...document.querySelectorAll('.side')].some(el =>
+    el.getAnimations().some(a => a.transitionProperty === 'width' && a.playState === 'running'));
   const links = [...document.querySelectorAll('.nav a[data-view]')].filter(a => getComputedStyle(a).display !== 'none');
-  return {aria: b.getAttribute('aria-expanded'), rail: document.documentElement.getAttribute('data-rail'),
+  return {moving, aria: b.getAttribute('aria-expanded'), rail: document.documentElement.getAttribute('data-rail'),
           hidden: links.filter(a => { const s = a.querySelector('span'); const r = s.getBoundingClientRect();
                                       return r.width < 8 || s.scrollWidth > s.clientWidth + 1; }).map(a => a.dataset.view)}; }"""
 
 
 def _rail_check(page) -> list[str]:
     """Desktop: the rail toggle expands the panel (every label readable) and collapses it again."""
-    out: list[str] = []
-    st = page.evaluate(_RAIL_JS)
-    if st.get("missing"):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    if page.evaluate(_RAIL_JS).get("missing"):
         return ["rail toggle missing"]
-    page.click("#railTog")
-    page.wait_for_timeout(450)
-    st = page.evaluate(_RAIL_JS)
-    if st["aria"] != "true" or st["rail"] != "open" or st["hidden"]:
-        out.append(f"rail did not expand to readable labels: {st}")
-    page.click("#railTog")
-    page.wait_for_timeout(450)
-    st = page.evaluate(_RAIL_JS)
-    if st["aria"] != "false" or st["rail"] is not None:
-        out.append(f"rail did not collapse: {st}")
+    out: list[str] = []
+    for expanded, message in ((True, "expand to readable labels"), (False, "collapse")):
+        page.click("#railTog")
+        # CSS transitions and font layout can span several slow frames on CI.
+        # Evaluate the same label geometry as before, after the width settles.
+        try:
+            page.wait_for_function(
+                """open => {
+                    const state = (""" + _RAIL_JS + """)();
+                    return !state.missing && !state.moving &&
+                        state.aria === String(open) && state.rail === (open ? 'open' : null) &&
+                        (!open || state.hidden.length === 0);
+                }""",
+                arg=expanded, timeout=3000,
+            )
+        except PlaywrightTimeout:
+            out.append(f"rail did not {message}: {page.evaluate(_RAIL_JS)}")
     return out
 
 

@@ -1,0 +1,14 @@
+.ap-private{width:100%;margin:0;color:var(--ink);overflow-wrap:anywhere}
+.ap-private article{border:1px solid var(--line);border-radius:18px;padding:clamp(12px,3vw,26px);background:var(--field);margin:18px 0}
+.ap-private .pv-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.ap-private label{display:grid;gap:6px;min-width:0;margin:12px 0}
+.ap-private .pv-yes{display:flex;align-items:center;min-height:44px}
+.ap-private :is(input:not([type=checkbox]),textarea,select,button){border:1px solid var(--line,currentColor);border-radius:10px;font:inherit;color:inherit;background-color:var(--field);padding:10px;box-sizing:border-box;min-width:0;max-width:100%;min-height:44px}
+.ap-private textarea{width:100%;resize:vertical;min-height:82px}
+.ap-private button{margin:4px 8px 4px 0;cursor:pointer;font-weight:650}
+.ap-private button:disabled{opacity:.55;cursor:default}
+.ap-private :focus-visible{outline:3px solid var(--accent,currentColor);outline-offset:3px}
+.ap-private .pv-danger{color:var(--bad);border-color:currentColor}
+.ap-private :is(details,pre){margin:12px 0;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ap-private audio{display:block;width:100%;max-width:500px;margin:12px 0}
+.ap-private summary{cursor:pointer;font-weight:600;min-height:44px}

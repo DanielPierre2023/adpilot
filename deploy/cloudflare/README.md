@@ -299,9 +299,14 @@ rate-limit namespace and crons). Give it its own Convex deployment and secrets:
 
 ```bash
 npx wrangler secret put ADPILOT_BACKEND_KEY --env staging   # the STAGING Convex key
+npx wrangler secret put ADPILOT_AUTH_SECRET --env staging  # independent random session secret
+npx wrangler secret put ADPILOT_CRON_SECRET --env staging  # independent scheduler secret
+npx wrangler secret put ADPILOT_ENCRYPTION_KEY --env staging  # staging encryption key
 npx wrangler secret put CONVEX_URL --env staging            # https://<staging>.convex.cloud
 npx wrangler deploy --env staging
 ```
+
+The staging Worker rejects missing backend, session or scheduler secrets and the production Convex hostname baked into the image. Keep the staging marker in wrangler.jsonc. The Worker derives the HTTP media endpoint from the staging deployment URL. If CONVEX_SITE_URL is present, it must match. Production authentication checks stay on. Generate the code map for the same commit using the trusted CI process before testing engineering access. Confirm /readyz and authenticated /ops/readyz before admitting test accounts.
 
 Custom domain: once the zone is on Cloudflare, add
 `"routes": [{ "pattern": "app.example.com", "custom_domain": true }]` (top level for

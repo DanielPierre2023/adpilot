@@ -24,7 +24,7 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "ADPILOT_ENCRYPTION_KEY", "ADPILOT_ENCRYPTION_KEY_PREVIOUS", "ADPILOT_OPEN_SIGNUP", "ADPILOT_LIVE_CONFIRM",
   "ADPILOT_REQUIRE_EMAIL_VERIFICATION",
   // deployment / runtime configuration
-  "ADPILOT_ENV", "ADPILOT_PUBLIC_ORIGIN", "ADPILOT_ALLOWED_ORIGINS", "ADPILOT_STORE",
+  "ADPILOT_ENV", "ADPILOT_STAGE", "ADPILOT_PUBLIC_ORIGIN", "ADPILOT_ALLOWED_ORIGINS", "ADPILOT_STORE",
   "CONVEX_URL", "CONVEX_SITE_URL", "CONVEX_AUTH_TOKEN",
   "ADPILOT_LLM_CHAIN", "ADPILOT_LLM_PROVIDER", "ADPILOT_IMAGE_PROVIDER", "ADPILOT_VIDEO_PROVIDER",
   "ADPILOT_ANTHROPIC_MODEL", "ADPILOT_ANTHROPIC_FAST_MODEL", "ADPILOT_OPENAI_MODEL",
@@ -110,6 +110,11 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "ADPILOT_LLM_PREFER_OPENAI", "ADPILOT_LLM_PRICES", "ADPILOT_ACCOUNT_SPEND_CAP_USD",
   "ADPILOT_USD_PER_CREDIT_CEILING", "ADPILOT_MAX_DAILY_BUDGET", "ADPILOT_MAX_TOTAL_BUDGET",
   "ADPILOT_SERVE_LEGACY_MEDIA", "ADPILOT_MONTHLY_CAP", "ADPILOT_RATE_SCRAPE_PER_MIN",
+  "ADPILOT_TOOL_CATALOG", "ADPILOT_TOOL_CONTROL", "ADPILOT_TOOL_FREEZE",
+  "ADPILOT_INTEL_EXPORT", "ADPILOT_EXPORT_ORIGINS",
+  "ADPILOT_INTELLIGENCE", "ADPILOT_INTELLIGENCE_TOOLS", "ADPILOT_CODE_MAP_ACL",
+  "ADPILOT_WEB_TOOLS", "ADPILOT_BROWSER_KEYS", "ADPILOT_PLACES_KEY", "ADPILOT_SITE_TWO_PERSON",
+  "ADPILOT_PRIVATE_TOOLS",
   "ADPILOT_CF_ACCOUNT_ID", "ADPILOT_CF_BROWSER_TOKEN",
 ];
 
@@ -122,6 +127,28 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
   for (const k of CONTAINER_ENV_KEYS) {
     const v = env[k];
     if (typeof v === "string" && v.length > 0) out[k] = v;
+  }
+  // Staging uses the shared production image. Never inherit its Convex
+  // endpoints. Derive the media endpoint from the same deployment.
+  if (out.ADPILOT_STAGE === "staging" ||
+      out.ADPILOT_PUBLIC_ORIGIN === "https://adpilot-staging.daniel-dobos.workers.dev") {
+    const cloud = (out.CONVEX_URL || "").trim().replace(/\/$/, "").toLowerCase();
+    const site = cloud.replace(/\.cloud$/, ".site");
+    if (!/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.convex\.cloud$/.test(cloud) ||
+        cloud.startsWith("https://coordinated-otter-408.") ||
+        (out.CONVEX_SITE_URL && out.CONVEX_SITE_URL.trim().replace(/\/$/, "").toLowerCase() !== site) ||
+        !out.ADPILOT_BACKEND_KEY?.trim() || !out.ADPILOT_AUTH_SECRET?.trim() ||
+        !out.ADPILOT_CRON_SECRET?.trim()) {
+      throw new Error("Staging requires isolated Convex, auth and scheduler configuration");
+    }
+    out.CONVEX_URL = cloud;
+    out.CONVEX_SITE_URL = site;
+    out.ADPILOT_STORE = "convex";
+    // Include the rollout in the environment fingerprint, not in image attestation.
+    if (typeof env.ADPILOT_STAGE_ROLLOUT === "string" && /^[a-f0-9]{40}$/.test(env.ADPILOT_STAGE_ROLLOUT)) {
+      out.ADPILOT_STAGE_ROLLOUT = env.ADPILOT_STAGE_ROLLOUT;
+    }
+    out.ADPILOT_ENV = "production"; // retain strict production authentication
   }
   if (!out.ADPILOT_ENV) out.ADPILOT_ENV = "production";
   return out;
@@ -385,6 +412,26 @@ export async function withEdgeCache(request: Request, origin: () => Promise<Resp
 
 export default {
   async fetch(request: Request, env: Env, ctx?: WaitUntil): Promise<Response> {
+    if (env.ADPILOT_STAGE === "staging" || env.ADPILOT_PUBLIC_ORIGIN === "https://adpilot-staging.daniel-dobos.workers.dev") {
+      const deny = (status: number) => new Response(null, {status, headers: {
+        "Cache-Control": "no-store", "WWW-Authenticate": 'Basic realm="AdPilot staging"'
+      }});
+      const password = env.STAGING_PASSWORD;
+      if (typeof password !== "string" || !/^[a-f0-9]{64}$/.test(password) ||
+          new URL(request.url).origin !== env.ADPILOT_PUBLIC_ORIGIN) return deny(403);
+      const auth = request.headers.get("Authorization") || "";
+      const basic = auth.startsWith("Basic ");
+      const supplied = basic ? auth.slice(6) : request.headers.get("X-Staging-Access");
+      const expected = basic ? btoa("staging:" + password) : password;
+      if (!supplied || supplied.length !== expected.length) return deny(401);
+      let mismatch = 0;
+      for (let i = 0; i < expected.length; i++) mismatch |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
+      if (mismatch) return deny(401);
+      const headers = new Headers(request.headers);
+      if (basic) headers.delete("Authorization");
+      headers.delete("X-Staging-Access");
+      request = new Request(request, {headers});
+    }
     const limited = await edgeLimit(request, env);
     if (limited) return limited;
     if (env.ADPILOT_RENDER_CONTAINER && isRenderRequest(request)) {

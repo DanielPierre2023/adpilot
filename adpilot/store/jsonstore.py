@@ -237,6 +237,37 @@ class JSONStore(Store):
         except Exception:
             return None
 
+
+    def _control_state(self, aid):
+        path = self._child(self._rec_dir("records", _rec.norm_account(aid), "tool_control"), "ledger.json")
+        # Never interpret a damaged ledger as an unused budget.
+        state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if not isinstance(state, dict):
+            raise ValueError("invalid tool ledger")
+        return path, state
+
+    def control_read(self, aid, rid):
+        return self._control_state(aid)[1].get(_rec.check_rid(rid), {})
+
+    def control_commit(self, aid, rows, expires=None):
+        import time
+
+        if not 1 <= len(rows) <= 6 or len({r["rid"] for r in rows}) != len(rows):
+            raise ValueError("invalid control transaction")
+        with self._locked():
+            path, state = self._control_state(aid)
+            if expires is not None and time.time() >= expires:
+                return False
+            for row in rows:
+                rid = _rec.check_rid(row["rid"])
+                if state.get(rid, {}).get("seq", 0) != row["expected"]:
+                    return False
+                if "value" in row:
+                    state[rid] = _rec.stamp({**row["value"], "seq": row["expected"] + 1},
+                                            rid, _rec.norm_account(aid))
+            self._write_json_atomic(path, state)
+            return True
+
     def put_record(self, collection, rid, data, account_id):
         a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
         rec = _rec.stamp(data, r, a)

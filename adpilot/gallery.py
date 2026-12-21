@@ -248,12 +248,20 @@ def save_video(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[
     return vid, f"/video/file/{vid}"
 
 
-def save_audio(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[str, str]]:
+def save_audio(data: bytes, account_id: Optional[str] = None, *, protect: bool = False) -> Optional[Tuple[str, str]]:
     """Persist audio bytes (MP3) durably for the account; returns ``(id, "")`` (audio has
     no public url: it is read back server-side only, e.g. a twin's reference voice).
     Never raises."""
     if not data:
         return None
+    if protect:
+        import base64
+        from . import crypto
+        try:
+            sealed = crypto.seal(base64.b64encode(data).decode(), "twin-audio:" + _account(account_id))
+        except crypto.CryptoConfigError:
+            return None
+        data = b"APVOICE1:" + sealed.encode()
     sid = _save_durable(data)
     if sid:
         record_owner(sid, "audio", account_id, len(data))
@@ -267,17 +275,26 @@ def save_audio(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[
     return aid_, ""
 
 
-def load_audio(audio_id: str) -> Optional[bytes]:
+def load_audio(audio_id: str, *, require_protected: bool = False) -> Optional[bytes]:
     """Audio bytes for an id from :func:`save_audio` — durable store first, then local disk."""
     aid_ = clean_id(audio_id)
     if not aid_:
         return None
     d = load_durable(aid_)
-    if d is not None:
-        return d
     try:
-        p = _dir() / f"{aid_}.mp3"
-        return p.read_bytes() if p.is_file() else None
+        if d is None:
+            p = _dir() / f"{aid_}.mp3"
+            d = p.read_bytes() if p.is_file() else None
+        if require_protected and not (d and d.startswith(b"APVOICE1:")):
+            return None
+        if d and d.startswith(b"APVOICE1:"):
+            import base64
+            from . import crypto
+            owner = owner_of(aid_)
+            if not owner:
+                return None
+            return base64.b64decode(crypto.open(d[9:].decode(), "twin-audio:"+owner), validate=True)
+        return d
     except Exception:
         return None
 
@@ -375,7 +392,7 @@ def delete_local(media_id: str) -> bool:
         return False
     d = _dir()
     removed = False
-    for ext in (".png", ".mp4"):
+    for ext in (".png", ".mp4", ".mp3"):
         p = d / f"{mid}{ext}"
         try:
             if p.resolve().parent == d.resolve() and p.is_file():

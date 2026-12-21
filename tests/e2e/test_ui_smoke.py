@@ -90,3 +90,34 @@ def test_live_check_passes_against_a_local_server(base_url, monkeypatch):
     monkeypatch.setenv("ADPILOT_CHECK_EMAIL", "check@example.com")
     monkeypatch.setenv("ADPILOT_CHECK_PASSWORD", "check-pass-123")
     assert mod.check(base_url) == []
+
+
+def test_rail_waits_for_layout_and_reports_clipped_labels():
+    """A slow transition must not fail the smoke check or hide permanent clipping."""
+    from scripts.ui_smoke import _rail_check
+
+    with pw.sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.set_content("""
+                <style>
+                  .side {width: 1px; transition: width 900ms linear}
+                  [data-rail=open] .side {width: 180px}
+                  .nav span {display: block; white-space: nowrap; overflow: hidden}
+                </style>
+                <button id="railTog" aria-expanded="false" onclick="
+                  const root = document.documentElement;
+                  if (root.dataset.rail) delete root.dataset.rail;
+                  else root.dataset.rail = 'open';
+                  this.setAttribute('aria-expanded', String(!!root.dataset.rail))">Menu</button>
+                <div class="side"><nav class="nav"><a data-view="workspace">
+                  <span style="font:16px monospace">Marketing tools</span>
+                </a></nav></div>
+            """)
+            assert _rail_check(page) == []
+            page.add_style_tag(content=".nav span {max-width: 3px}")
+            findings = _rail_check(page)
+            assert len(findings) == 1 and "workspace" in findings[0]
+        finally:
+            browser.close()

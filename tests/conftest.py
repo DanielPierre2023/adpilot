@@ -36,3 +36,20 @@ def _isolate_caches():
     _reset_caches()
     yield
     _reset_caches()
+
+
+@pytest.fixture(autouse=True)
+def _offline_graph_transport(monkeypatch):
+    """A publishing preview can check ownership even when process_post is mocked.
+
+    Never open a live Graph connection in tests. Tests exercising a specific
+    provider response install their own FakeGraph transport after this default.
+    """
+    import httpx
+
+    from adpilot.publish import graph
+
+    def offline(request):
+        return httpx.Response(503, json={"error": {"message": "offline test provider"}})
+
+    monkeypatch.setattr(graph, "_transport", httpx.MockTransport(offline))

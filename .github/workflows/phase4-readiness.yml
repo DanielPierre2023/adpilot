@@ -1,0 +1,105 @@
+name: Phase 4 runtime checks
+on:
+  push:
+    branches: [feature/phase4-private-tools]
+permissions:
+  contents: read
+concurrency:
+  group: phase4-runtime
+  cancel-in-progress: true
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install pytest httpx cryptography playwright==1.66.1
+      - run: python -m playwright install chromium
+      - name: Exercise foreground consent and withdrawal with sandboxed Chromium
+        env:
+          ADPILOT_TEST_HEADED: "1"
+        run: python -m pytest --noconftest -q tests/e2e/test_private_tools_ui.py
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install httpx
+      - run: docker build -f deploy/browser/Dockerfile -t adpilot-browser:v1 .
+      - name: Run isolated layout recipe with Playwright's sandbox profile
+        run: |
+          export ADPILOT_BROWSER_SECCOMP="$RUNNER_TEMP/playwright-seccomp.json"
+          curl -fsSL --retry 2 https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/utils/docker/seccomp_profile.json -o "$RUNNER_TEMP/upstream.json"
+          python deploy/browser/profile.py "$RUNNER_TEMP/upstream.json" "$ADPILOT_BROWSER_SECCOMP"
+          python deploy/browser/smoke.py
+  voice-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -f deploy/private/Dockerfile -t adpilot-voice:v1 .
+      - name: Import the real engine offline without customer media
+        run: >-
+          docker run --rm --network=none --read-only --cap-drop=ALL
+          --security-opt=no-new-privileges --tmpfs=/tmp:rw,nosuid,nodev,size=1g,mode=1777
+          --entrypoint python adpilot-voice:v1 -c
+          "from chatterbox.tts_turbo import ChatterboxTurboTTS; from adpilot.private_tools.inference import run"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Provision reviewed Turbo weights on the disposable runner
+        env:
+          HF_HUB_DISABLE_XET: "1"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install httpx cryptography huggingface_hub
+          python deploy/private/provision.py 749d1c1a46eb10492095d68fbcf55691ccf137cd "$RUNNER_TEMP/model"
+          docker volume create adpilot-turbo
+          docker run --rm --network=none --user 0:0 --entrypoint /bin/sh \
+            -v "$RUNNER_TEMP/model:/source:ro" -v adpilot-turbo:/models adpilot-voice:v1 \
+            -c 'cp -R /source/. /models/ && chmod -R a+rX /models'
+      - name: Synthesize a Flite fixture using isolated CPU inference
+        run: python -m deploy.private.smoke
+  references:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --require-hashes -r requirements.lock
+      - name: Check public documentation with fixed local search terms
+        run: |
+          python - <<'PY'
+          from adpilot.intelligence.references import search, SOURCES
+          terms = {"python":"html parser", "playwright":"playwright test", "google":"places search", "anthropic":"plugin plugins", "openai":"skills skill"}
+          assert set(terms) == set(SOURCES)
+          missing = []
+          for provider, query in terms.items():
+              result = search(provider, query)
+              print(provider, result["status"], len(result["results"]), result["freshness"])
+              if not result["results"] or not all(item["section_url"].startswith(result["source"] + "#") for item in result["results"]):
+                  missing.append(provider)
+          if missing:
+              raise SystemExit("No anchored documentation for " + ", ".join(missing))
+          PY
