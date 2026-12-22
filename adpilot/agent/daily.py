@@ -285,10 +285,14 @@ def dismiss(aid: str, brand: str, *, now: Optional[float] = None) -> Optional[di
     return _put(aid, rec)
 
 
-def public(rec: dict) -> dict:
-    """The tenant-facing shape: no store bookkeeping, plus what the card may still do."""
+def public(rec: dict, plan: Optional[str] = None) -> dict:
+    """The tenant-facing shape: no store bookkeeping, plus what the card may still do.
+    ``noted`` follows the plan as it is now, not as it was when the card was built, so an
+    account that upgrades during the day sees the refresh button at once."""
     keep = ("brand", "date", "built_at", "steps", "note", "noted", "done", "dismissed")
     out: dict[str, Any] = {k: rec.get(k) for k in keep}
+    if plan:
+        out["noted"] = bool(ent.feature(plan, "agent_daily"))
     out["refresh_left"] = max(0, DAILY_REFRESHES_PER_DAY - int(rec.get("refreshes") or 0))
     return out
 

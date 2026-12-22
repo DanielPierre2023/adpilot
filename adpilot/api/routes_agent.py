@@ -212,7 +212,7 @@ def agent_daily(brand: str = Query(..., min_length=1, max_length=80), user=Depen
 
         with account_router(acct) as llm:
             rec = daily.today(aid, b, plan=plan, router=llm)
-    return daily.public(rec)
+    return daily.public(rec, plan)
 
 
 @router.post("/agent/daily")
@@ -230,7 +230,7 @@ def agent_daily_op(body: DailyIn, user=Depends(require_role("editor")), aid=Depe
                 rec = daily.today(aid, b, plan=plan, router=llm, refresh=True)
         except daily.DailyLimit as e:
             raise HTTPException(429, str(e), headers={"X-AdPilot-Code": daily.LIMIT_CODE}) from None
-        return daily.public(rec)
+        return daily.public(rec, plan)
     rec = daily.get(aid, b.slug)
     if rec is None:
         rec = daily.today(aid, b, plan=plan, router=None)
@@ -243,4 +243,4 @@ def agent_daily_op(body: DailyIn, user=Depends(require_role("editor")), aid=Depe
             rec = daily.mark(aid, b.slug, body.step, body.op == "done")
         except ValueError as e:
             raise HTTPException(422, str(e)) from None
-    return daily.public(rec or daily.get(aid, b.slug) or {})
+    return daily.public(rec or daily.get(aid, b.slug) or {}, plan)

@@ -1163,6 +1163,12 @@ C = {
                  "und das Ergebnis öffnet sich in seiner Ansicht. Veröffentlicht wird nie aus einer Karte: der Plan wird nur in der "
                  "Vorschau gezeigt, und der Kalender mit Ihrem Prüfer führt ihn aus. In Free erscheinen die Vorschläge mit der "
                  "Planmeldung."),
+                ("Das Dashboard trägt die Tageskarte des Agenten, [[ag2.day]]: bis zu drei Schritte für die gewählte Marke, "
+                 "jeden Morgen gelesen aus dem Einstiegsleitfaden, dem Wettbewerber-Radar, dem Kalender, dem Scorecard und "
+                 "Ihren Credits, in jedem Plan kostenlos. Jeder Schritt öffnet die Ansicht, die ihn erledigt, "
+                 "[[ag2.day.ask]] öffnet das Panel mit der vorformulierten Frage, und [[ag2.day.done]] hakt ihn für alle im "
+                 "Konto ab. In den Plänen {agent_daily_plans} fügt der Rat eine Notiz hinzu, warum diese Schritte heute, "
+                 "und [[ag2.day.refresh]] baut die Karte bis zu dreimal am Tag neu."),
                 ("Zählung: eine Standard-Antwort kostet einen Credit je {agent_per_credit} Austausche, und der Zähler "
                  "unter dem Nachrichtenfeld zeigt, wo Sie im aktuellen Block stehen. Jeden Monat bringt Ihr Plan "
                  "Agent-Credits vom Haus mit ({agent_ladder}); sie werden vor Ihren eigenen Credits verbraucht und nicht "

@@ -289,6 +289,13 @@ C = {
                  "through the team run, plan_preview through the governed planner with issue=false (at most three "
                  "steps; executed_actions is always 0, publishing stays with the Calendar and the reviewer). Editors "
                  "only; a brand the account cannot see is 404; the Free plan gets the view's own 402 code."),
+                ("Daily card (phase 4): GET /agent/daily with the brand returns today's card, built on the first read "
+                 "and cached per brand per day in the store: up to three steps from cached data only (first-run guide, "
+                 "radar age, next seven days of the calendar, scorecard, credit balance; never a network call), with the "
+                 "view and the panel skill each step maps to. On plans with agent_daily (Business and up) a note from the "
+                 "council is written once on the fast model within fixed caps, a house cost; a failed note keeps the "
+                 "steps. POST /agent/daily with brand and op (refresh, done, undo, dismiss, plus step for the ticks) is "
+                 "for editors; refresh is limited to three a day per brand and answers 429 agent_daily_limit beyond it."),
                 ("The operator can pause the Agent for every workspace by removing agent from the intelligence tools "
                  "list; the routes then answer 404 with the code agent_disabled and the panel says the Agent is paused. "
                  "Requests are rate-limited per account."),

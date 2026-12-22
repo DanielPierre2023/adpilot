@@ -180,6 +180,7 @@ def test_public_shape_has_no_bookkeeping_and_tenants_are_apart(acct, _fresh):  #
     rec = daily.today(acct, _brand(), plan="business")
     pub = daily.public(rec)
     assert set(pub) == {"brand", "date", "built_at", "steps", "note", "noted", "done", "dismissed", "refresh_left"}
+    assert daily.public(rec, "creator")["noted"] is False and daily.public(rec, "agency")["noted"] is True
     assert daily.get(other, "northwind") is None
     assert set(daily.STEPS) >= {s["code"] for s in rec["steps"]}
     for code, (view, skill) in daily.STEPS.items():

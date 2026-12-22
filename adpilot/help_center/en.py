@@ -1048,6 +1048,12 @@ C = {
                  "nothing extra for the Agent); [[ag2.act.run]] asks you to confirm a cost before anything starts, and the "
                  "result opens in its own view. Publishing never runs from a card: the plan is only previewed and the "
                  "Calendar with your reviewer executes it. On Free the proposals are shown with the plan message."),
+                ("The Dashboard carries the Agent's daily card, [[ag2.day]]: up to three steps for the selected brand, "
+                 "read each morning from the first-run guide, the competitor radar, the calendar, the scorecard and your "
+                 "credits, free on every plan. Each step opens the view that does it, [[ag2.day.ask]] opens the panel with "
+                 "the question written, and [[ag2.day.done]] ticks it off for everyone on the account. On the "
+                 "{agent_daily_plans} plans the council adds a note on why these steps today, and [[ag2.day.refresh]] "
+                 "rewrites the card up to three times a day."),
                 ("Metering: a Standard answer costs one credit per {agent_per_credit} exchanges, and the counter under "
                  "the message box shows where you are in the current block. Every month your plan brings Agent credits "
                  "from the house ({agent_ladder}); they are used before your own credits and do not carry over."),

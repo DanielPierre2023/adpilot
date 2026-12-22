@@ -6,8 +6,8 @@ Radar, tied to the first-run guide").
 
 ## What it is
 
-A card on the Dashboard, under the brand card, headed "Today the Agent would…". It
-lists at most three steps for the selected brand, each with an "Open" button (the view
+A full-width band on the Dashboard, under the brand and campaigns cards, headed "Today the Agent would…". It
+lists at most three steps side by side (stacked on a phone) for the selected brand, each with an "Open" button (the view
 that does it) and an "Ask" button (opens the panel with the question prefilled and the
 matching skill chosen), a tick to mark it done, and a date line. On Business and up the
 card also carries a two-sentence note from the council: why these steps today, in the
