@@ -102,7 +102,7 @@ git -c core.hooksPath=/dev/null commit -m "entitlements: agent exchanges metered
 
 **Files:**
 - Modify: `adpilot/api/studio.html`
-- Test: `tests/test_studio_shell_agent.py` (static checks), `tests/e2e/test_studio_boot.py`
+- Test: `tests/test_studio_shell_agent.py` (static checks), `tests/e2e/test_side_panel.py`
 
 **Interfaces:**
 - Produces: `_EXT.EVENTS` gains `'view:changed'` (detail `{view: string}`) emitted at the end of `switchView`, and `'selection:changed'` (detail `{kind: 'creative'|'slot'|'post'|'flow'|null, id: string|null}`) emitted by the editor open/close and by `AdPilot.emit` from extensions.
@@ -110,7 +110,7 @@ git -c core.hooksPath=/dev/null commit -m "entitlements: agent exchanges metered
 - Produces: DOM `#sidePanel` (`aside.spanel`, `aria-label` from the panel label) inside `.main` after the view sections; `#topPanel` button in `.top-r` before `#topBell`; keyboard shortcut `Alt+A`; Escape closes the panel only when no dialog, hint or rail overlay is open; state in `localStorage "adpilot.panel"` (`"open"` or absent) and `"adpilot.panelW"` (px, 320–560).
 - CSS: ≥ 1280 px fixed column `width: var(--panel-w, 380px)` and `.main.has-panel .content{margin-right:var(--panel-w)}`; 901–1279 px `position:fixed; right:0` with `.panelscrim`; ≤ 900 px bottom sheet `height:100dvh`.
 
-- [ ] **Step 1: Write the failing static tests**
+- [x] **Step 1: Write the failing static tests**
 
 ```python
 def test_shell_declares_the_two_new_events():
@@ -120,16 +120,16 @@ def test_register_side_panel_is_part_of_the_frozen_api(): assert "registerSidePa
 def test_panel_strings_exist_in_five_languages(): keys = ("top.panel","top.panel.h","panel.close","panel.resize.h"); ...
 ```
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `python -m pytest tests/test_studio_shell_agent.py -q`
 Expected: FAIL on the first assertion
 
-- [ ] **Step 3: Implement the events, the API, the markup, the CSS and the shortcut in `studio.html`**
+- [x] **Step 3: Implement the events, the API, the markup, the CSS and the shortcut in `studio.html`**
 
 Emit `selection:changed` from the editor's open (`{kind:'creative', id: doc.id}`) and close (`{kind:null,id:null}`); the panel toggle sets `document.body.classList.toggle('has-panel')` and `--panel-w`; the drag handle is a `button.spanel-grip` with `aria-label` from `panel.resize.h`.
 
-- [ ] **Step 4: Write the e2e test**
+- [x] **Step 4: Write the e2e test**
 
 ```python
 def test_panel_opens_on_every_view_and_remembers_state(page, base_url): # register a dummy panel via page.evaluate, open with Alt+A, switch views, reload, still open
@@ -137,12 +137,12 @@ def test_panel_and_dialogs_stack_in_order(page, base_url): # at 1100 px: open pa
 def test_panel_is_a_bottom_sheet_on_the_phone(page, base_url): # 390 px: panel bounding box height == viewport, composer slot at the bottom
 ```
 
-- [ ] **Step 5: Run the static and e2e tests**
+- [x] **Step 5: Run the static and e2e tests**
 
 Run: `python -m pytest tests/test_studio_shell_agent.py tests/e2e/test_studio_boot.py -q -p no:cacheprovider`
 Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add adpilot/api/studio.html tests/test_studio_shell_agent.py tests/e2e/test_studio_boot.py

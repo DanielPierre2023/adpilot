@@ -220,6 +220,29 @@
   .top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:16px var(--fx) 12px;flex:none;position:relative;z-index:40;min-height:var(--top-h)}
   .top-l,.top-r{display:flex;align-items:center;gap:10px;min-width:0}
   .top-r{justify-content:flex-end}
+  #topPanel.on{background:var(--accent-soft);color:var(--accent2);border-color:transparent}
+  /* ===== side panel slot (AdPilot.registerSidePanel; shell script "side panel") ===== */
+  .panelscrim{display:none}
+  .spanel{display:none;flex-direction:column;position:fixed;top:0;right:0;bottom:0;z-index:45;width:min(var(--panel-w,380px),100vw);background:var(--pop);border-left:1px solid var(--line);color:var(--ink);box-shadow:var(--shadow-card)}
+  .spanel[hidden]{display:none}
+  body.has-panel .spanel:not([hidden]){display:flex}
+  .spanel-head{display:flex;align-items:center;gap:6px;flex:none;padding:12px 10px 10px 16px;border-bottom:1px solid var(--line)}
+  .spanel-head h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .spanel-head .sp{flex:1}
+  .spanel-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+  .spanel-grip{display:none;position:absolute;left:-5px;top:0;bottom:0;width:10px;padding:0;border:0;background:none;cursor:col-resize}
+  .spanel-grip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  @media (min-width:1280px){
+    :root{--panel-w:380px}
+    .spanel{z-index:35;box-shadow:none}
+    .spanel-grip{display:block}
+    body.has-panel .top,body.has-panel .content{padding-right:calc(var(--panel-w,380px) + 16px)}
+    .top,.content{transition:padding-right var(--speed) var(--ease)}
+  }
+  @media (min-width:901px) and (max-width:1279px){
+    .spanel{width:min(380px,calc(100vw - 80px));box-shadow:var(--shadow-float),var(--shadow-card)}
+    body.has-panel .panelscrim:not([hidden]){display:block;position:fixed;inset:0;z-index:44;background:var(--scrim);animation:railfade .2s var(--ease) both}
+  }
   .crumb{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
   .crumb b{font-weight:600}
   .top .sp{flex:1}
@@ -1010,6 +1033,8 @@
     .ed-head .sp{display:none}
     .ed-status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
     .ed-foot-m{display:flex;gap:6px;padding:8px 10px;background:var(--work);border-top:1px solid var(--line);overflow-x:auto}
+    .spanel{top:0;left:0;right:0;bottom:0;width:auto;height:100dvh;border-left:0;border-radius:0;box-shadow:none}
+    .spanel-head{padding:10px 8px 8px 14px}
   }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
@@ -1090,6 +1115,7 @@
       <div class="top-r">
         <div class="crumb" id="crumb" aria-live="polite"></div>
         <button type="button" class="credits float" id="topCredits" data-act="goCredits" hidden><span class="ring" id="topCreditsRing" aria-hidden="true"></span><span id="topCreditsN"></span><span class="t" data-i18n="acct.credits">credits</span></button>
+        <button type="button" class="rbtn float" id="topPanel" data-act="togglePanel" aria-expanded="false" aria-controls="sidePanel" data-i18n-aria="top.panel" aria-label="Agent" data-i18n-title="top.panel" title="Agent" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V16H6.5A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 10h.01M12 10h.01M15.5 10h.01"/></svg></button>
         <button type="button" class="rbtn float" id="topBell" data-act="openBell" aria-label="Approvals and notices"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span class="badge" id="topBellN" aria-hidden="true" hidden></span></button>
         <button type="button" class="iconbtn topmore" data-act="openMore" data-i18n-aria="top.more" aria-label="More"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
         <button type="button" class="mebtn" id="meBtn" data-act="acctMenu" aria-haspopup="dialog" aria-expanded="false" aria-controls="acctMenu" aria-label="Account"><span id="meAv">?</span><i aria-hidden="true"></i></button>
@@ -1288,6 +1314,12 @@
       </div>
     </section>
     </main>
+    <div class="panelscrim" id="panelScrim" hidden></div>
+    <aside class="spanel" id="sidePanel" aria-label="Agent" hidden>
+      <button type="button" class="spanel-grip" id="panelGrip" data-i18n-aria="panel.resize.h" aria-label="Drag to change the panel width" data-i18n-title="panel.resize.h" title="Drag to change the panel width"></button>
+      <div class="spanel-head"><h2 class="mono" id="sidePanelTitle">Agent</h2><span class="sp"></span><span id="sidePanelHint"></span><button type="button" class="iconbtn" data-act="closePanel" data-i18n-aria="common.close" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="spanel-body" id="sidePanelBody"></div>
+    </aside>
   </div>
 
   <!-- ADD BRAND -->
@@ -1496,7 +1528,7 @@ en:{
 'brand.loading':'Loading…','brand.switch':'Switch brand','brand.none':'No brands yet','brand.noneYet':'No brand yet',
 'brand.count.one':'{n} brand · switch','brand.count.other':'{n} brands · switch','brand.langs.one':'{n} language','brand.langs.other':'{n} languages',
 'lang.label':'Language','bug.link':'Report a problem','auth.signOut':'Sign out',
-'top.addBrand':'+ Add brand','top.more':'More','top.newCampaign':'New campaign','top.generate':'Generate',
+'top.addBrand':'+ Add brand','top.more':'More','top.panel':'Agent','top.panel.h':'Opens the Agent beside the view you are in: ask about the brand, the campaign or the creative you have selected. Alt+A opens and closes it.','panel.resize.h':'Drag to change the panel width (arrow keys when it has the focus)','top.newCampaign':'New campaign','top.generate':'Generate',
 'dash.hi.morning':'Good morning','dash.hi.afternoon':'Good afternoon','dash.hi.evening':'Good evening','dash.hiName':'{greet}, {name}',
 'dash.sumWeek.one':'{n} post goes out this week.','dash.sumWeek.other':'{n} posts go out this week.','dash.sumApproval.one':'{n} creative is waiting for a client’s approval.','dash.sumApproval.other':'{n} creatives are waiting for a client’s approval.',
 'dash.curBrand':'Current brand','dash.brandMenu':'Brand options','dash.switchBrand':'Switch brand','dash.qa':'Quick actions',
@@ -1772,7 +1804,7 @@ ro:{
 'brand.count.one':'{n} brand · schimbă','brand.count.few':'{n} branduri · schimbă','brand.count.other':'{n} de branduri · schimbă',
 'brand.langs.one':'{n} limbă','brand.langs.few':'{n} limbi','brand.langs.other':'{n} de limbi',
 'lang.label':'Limbă','bug.link':'Raportează o problemă','auth.signOut':'Deconectare',
-'top.addBrand':'+ Adaugă brand','top.more':'Mai mult','top.newCampaign':'Campanie nouă','top.generate':'Generează',
+'top.addBrand':'+ Adaugă brand','top.more':'Mai mult','top.panel':'Agent','top.panel.h':'Deschide Agentul lângă ecranul în care ești: întreabă despre brand, campanie sau creativul selectat. Alt+A îl deschide și îl închide.','panel.resize.h':'Trage pentru a schimba lățimea panoului (cu săgețile când are focalizarea)','top.newCampaign':'Campanie nouă','top.generate':'Generează',
 'dash.hi.morning':'Bună dimineața','dash.hi.afternoon':'Bună ziua','dash.hi.evening':'Bună seara','dash.hiName':'{greet}, {name}',
 'dash.sumWeek.one':'{n} postare se publică săptămâna aceasta.','dash.sumWeek.few':'{n} postări se publică săptămâna aceasta.','dash.sumWeek.other':'{n} de postări se publică săptămâna aceasta.','dash.sumApproval.one':'{n} reclamă așteaptă aprobarea clientului.',
 'dash.sumApproval.few':'{n} reclame așteaptă aprobarea clientului.','dash.sumApproval.other':'{n} de reclame așteaptă aprobarea clientului.','dash.curBrand':'Brandul curent','dash.brandMenu':'Opțiuni brand',
@@ -2050,7 +2082,7 @@ el:{
 'brand.loading':'Φόρτωση…','brand.switch':'Αλλαγή μάρκας','brand.none':'Καμία μάρκα ακόμη','brand.noneYet':'Καμία μάρκα ακόμη',
 'brand.count.one':'{n} μάρκα · αλλαγή','brand.count.other':'{n} μάρκες · αλλαγή','brand.langs.one':'{n} γλώσσα','brand.langs.other':'{n} γλώσσες',
 'lang.label':'Γλώσσα','bug.link':'Αναφορά προβλήματος','auth.signOut':'Αποσύνδεση',
-'top.addBrand':'+ Προσθήκη μάρκας','top.more':'Περισσότερα','top.newCampaign':'Νέα καμπάνια','top.generate':'Δημιουργία',
+'top.addBrand':'+ Προσθήκη μάρκας','top.more':'Περισσότερα','top.panel':'Πράκτορας','top.panel.h':'Ανοίγει τον Πράκτορα δίπλα στην προβολή στην οποία βρίσκεστε: ρωτήστε για τη μάρκα, την καμπάνια ή το δημιουργικό που έχετε επιλέξει. Το Alt+A τον ανοίγει και τον κλείνει.','panel.resize.h':'Σύρετε για να αλλάξετε το πλάτος του πίνακα (βέλη όταν έχει την εστίαση)','top.newCampaign':'Νέα καμπάνια','top.generate':'Δημιουργία',
 'dash.hi.morning':'Καλημέρα','dash.hi.afternoon':'Καλό απόγευμα','dash.hi.evening':'Καλησπέρα','dash.hiName':'{greet}, {name}',
 'dash.sumWeek.one':'{n} ανάρτηση δημοσιεύεται αυτή την εβδομάδα.','dash.sumWeek.other':'{n} αναρτήσεις δημοσιεύονται αυτή την εβδομάδα.','dash.sumApproval.one':'{n} διαφήμιση περιμένει την έγκριση του πελάτη.','dash.sumApproval.other':'{n} διαφημίσεις περιμένουν την έγκριση του πελάτη.',
 'dash.curBrand':'Τρέχουσα μάρκα','dash.brandMenu':'Επιλογές μάρκας','dash.switchBrand':'Αλλαγή μάρκας','dash.qa':'Γρήγορες ενέργειες',
@@ -2325,7 +2357,7 @@ fr:{
 'brand.loading':'Chargement…','brand.switch':'Changer de marque','brand.none':'Aucune marque pour l’instant','brand.noneYet':'Aucune marque pour l’instant',
 'brand.count.one':'{n} marque · changer','brand.count.other':'{n} marques · changer','brand.langs.one':'{n} langue','brand.langs.other':'{n} langues',
 'lang.label':'Langue','bug.link':'Signaler un problème','auth.signOut':'Se déconnecter',
-'top.addBrand':'+ Ajouter une marque','top.more':'Plus','top.newCampaign':'Nouvelle campagne','top.generate':'Générer',
+'top.addBrand':'+ Ajouter une marque','top.more':'Plus','top.panel':'Agent','top.panel.h':'L’Agent s’ouvre à côté de la vue où vous êtes : interrogez-le sur la marque, la campagne ou la création sélectionnée. Alt+A l’ouvre et le ferme.','panel.resize.h':'Faites glisser pour changer la largeur du panneau (flèches quand il a le focus)','top.newCampaign':'Nouvelle campagne','top.generate':'Générer',
 'dash.hi.morning':'Bonjour','dash.hi.afternoon':'Bon après-midi','dash.hi.evening':'Bonsoir','dash.hiName':'{greet}, {name}',
 'dash.sumWeek.one':'{n} publication part cette semaine.','dash.sumWeek.other':'{n} publications partent cette semaine.','dash.sumApproval.one':'{n} annonce attend la validation d’un client.','dash.sumApproval.other':'{n} annonces attendent la validation d’un client.',
 'dash.curBrand':'Marque actuelle','dash.brandMenu':'Options de la marque','dash.switchBrand':'Changer de marque','dash.qa':'Actions rapides',
@@ -2600,7 +2632,7 @@ de:{
 'brand.loading':'Wird geladen…','brand.switch':'Marke wechseln','brand.none':'Noch keine Marken','brand.noneYet':'Noch keine Marken',
 'brand.count.one':'{n} Marke · wechseln','brand.count.other':'{n} Marken · wechseln','brand.langs.one':'{n} Sprache','brand.langs.other':'{n} Sprachen',
 'lang.label':'Sprache','bug.link':'Problem melden','auth.signOut':'Abmelden',
-'top.addBrand':'+ Marke hinzufügen','top.more':'Mehr','top.newCampaign':'Neue Kampagne','top.generate':'Erstellen',
+'top.addBrand':'+ Marke hinzufügen','top.more':'Mehr','top.panel':'Agent','top.panel.h':'Öffnet den Agenten neben der Ansicht, in der Sie sind: Fragen Sie zur Marke, zur Kampagne oder zum ausgewählten Motiv. Alt+A öffnet und schließt ihn.','panel.resize.h':'Ziehen Sie, um die Breite des Bereichs zu ändern (Pfeiltasten, wenn er den Fokus hat)','top.newCampaign':'Neue Kampagne','top.generate':'Erstellen',
 'dash.hi.morning':'Guten Morgen','dash.hi.afternoon':'Guten Tag','dash.hi.evening':'Guten Abend','dash.hiName':'{greet}, {name}',
 'dash.sumWeek.one':'Diese Woche geht {n} Beitrag raus.','dash.sumWeek.other':'Diese Woche gehen {n} Beiträge raus.','dash.sumApproval.one':'{n} Anzeige wartet auf die Freigabe eines Kunden.','dash.sumApproval.other':'{n} Anzeigen warten auf die Freigabe eines Kunden.',
 'dash.curBrand':'Aktuelle Marke','dash.brandMenu':'Markenoptionen','dash.switchBrand':'Marke wechseln','dash.qa':'Schnellaktionen',
@@ -3211,7 +3243,7 @@ function mountExamples(root){ (root||document).querySelectorAll('[data-ex]').for
 // ARCHITECTURE.md > Extension contracts > Studio. Extensions must build DOM with
 // textContent / AdPilot.esc() — never raw innerHTML with data — and add listeners with
 // addEventListener (no inline handlers, no eval).
-const _EXT={views:{},actions:{},panels:{},handlers:{},EVENTS:['brand:changed','adset:generated','creative:updated','locale:changed','theme:changed','calendar:goto']};
+const _EXT={views:{},actions:{},panels:{},handlers:{},EVENTS:['brand:changed','adset:generated','creative:updated','locale:changed','theme:changed','calendar:goto','view:changed','selection:changed']};
 const _EXT_ID=/^[a-z][a-z0-9-]{0,31}$/;
 const _EXT_ICONS={
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -3309,7 +3341,7 @@ window.AdPilot=Object.freeze({
     (_EXT.handlers[ev]=_EXT.handlers[ev]||[]).push(fn);
     return ()=>{ _EXT.handlers[ev]=(_EXT.handlers[ev]||[]).filter(f=>f!==fn); };
   },
-  emit:function(ev,detail){ if(_EXT.EVENTS.indexOf(ev)>=0) _extEmit(ev,detail); },
+  emit:function(ev,detail){ if(ev==='selection:changed'){ _extSelect(detail&&detail.kind||null,detail&&detail.id||null); return; } if(_EXT.EVENTS.indexOf(ev)>=0) _extEmit(ev,detail); },
   registerView:function(v){
     if(!v||!_extOk(v.id,'view')||typeof v.render!=='function'||_EXT.views[v.id]) return false;
     _EXT.views[v.id]={id:v.id,label:v.label||v.id,icon:v.icon,order:v.order||0,render:v.render};
@@ -3337,6 +3369,23 @@ window.AdPilot=Object.freeze({
     const vs=$('view-settings'); if(vs&&!vs.classList.contains('hide')) _extRenderSettings();
     return true;
   },
+  // the one global side panel (right of every view; docked from 1280px, an overlay below,
+  // a full sheet on phones): registerSidePanel({id,label,icon,order,render(host,{close,context})});
+  // render runs once, when the panel first opens. Only one panel can register.
+  registerSidePanel:function(p){
+    if(!p||!_extOk(p.id,'side panel')||typeof p.render!=='function') return false;
+    if(_PANEL.reg&&_PANEL.reg.id!==p.id) return false;
+    _PANEL.reg={id:p.id,label:p.label||p.id,icon:p.icon,order:p.order||0,render:p.render}; _PANEL.rendered=false;
+    const title=$('sidePanelTitle'); if(title){ title.textContent=t(p.label||p.id); title.setAttribute('data-i18n',p.label||p.id); }
+    const aside=$('sidePanel'); if(aside){ aside.setAttribute('aria-label',t(p.label||p.id)); aside.setAttribute('data-i18n-aria',p.label||p.id); }
+    const b=$('topPanel'); if(b) b.hidden=false;
+    if(currentUser&&panelWide()&&panelSaved()) setPanel(true,false);
+    return true;
+  },
+  sidePanel:Object.freeze({
+    open:()=>setPanel(true,panelWide()), close:()=>setPanel(false,panelWide()), toggle:()=>togglePanel(),
+    isOpen:()=>panelOpen(), context:()=>panelCtx()
+  }),
   // save a creative document (PUT /creatives/{id}) and announce it
   saveCreative:async function(doc,expectedVersion){
     const q=expectedVersion==null?'':('?expected_version='+encodeURIComponent(expectedVersion));
@@ -3392,6 +3441,7 @@ function switchView(v){
   CORE_VIEWS.concat(Object.keys(_EXT.views).map(id=>'ext-'+id)).forEach(name=>{const el=$('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
   try{ if(location.hash!=='#'+v) history.replaceState(null,'','#'+v); }catch(_){}
   setCrumb(v);
+  _extEmit('view:changed',{view:v});
   const xv=v.indexOf('ext-')===0?_EXT.views[v.slice(4)]:null;
   if(xv){ _extCall(xv.render, $('view-'+v)); return; }
   if(v==='dashboard') loadDashboard();
@@ -3470,6 +3520,81 @@ function closeRailOverlay(refocus){
     else if(railOpen()&&railSaved()) setRail(false,false);
   });
   syncRail();
+})();
+// ---- side panel: one global panel at the right of every view (AdPilot.registerSidePanel) ----
+// From 1280px a docked column (width --panel-w, dragged with the grip, saved as "adpilot.panelW")
+// that pushes the top bar and the content; 901-1279px an overlay with a scrim; <= 900px a full
+// sheet. Open/closed is saved as localStorage "adpilot.panel" when the window is wide; an
+// overlay opens for the moment only (Esc, an outside click or the close button). Alt+A toggles.
+const PANEL_KEY='adpilot.panel', PANEL_W_KEY='adpilot.panelW', PANEL_MIN=320, PANEL_MAX=560, PANEL_DEF=380;
+const _PANEL={reg:null,rendered:false,sel:{kind:null,id:null},w:PANEL_DEF};
+function panelWide(){ return railMq('(min-width:1280px)'); }
+function panelOpen(){ return document.body.classList.contains('has-panel'); }
+function panelOverlay(){ return panelOpen()&&!panelWide(); }
+function panelSaved(){ let v=null; try{ v=localStorage.getItem(PANEL_KEY); }catch(_){} return v==='open'; }
+function panelCtx(){ return {view:activeView(),brand:current?current.slug:null,selection:{kind:_PANEL.sel.kind,id:_PANEL.sel.id}}; }
+function _extSelect(kind,id){
+  kind=kind?String(kind):null; id=(id!=null&&kind)?String(id):null;
+  if(_PANEL.sel.kind===kind&&_PANEL.sel.id===id) return;
+  _PANEL.sel={kind,id}; _extEmit('selection:changed',{kind,id});
+}
+function setPanel(open,save){
+  if(!_PANEL.reg||!currentUser) open=false;
+  const was=panelOpen();
+  document.body.classList.toggle('has-panel',open);
+  const aside=$('sidePanel'), scrim=$('panelScrim'), b=$('topPanel');
+  if(aside) aside.hidden=!open;
+  if(scrim) scrim.hidden=!open;
+  if(b){ b.setAttribute('aria-expanded',open?'true':'false'); b.classList.toggle('on',open); }
+  if(save){ try{ localStorage.setItem(PANEL_KEY,open?'open':'closed'); }catch(_){} }
+  if(open&&!_PANEL.rendered){ _PANEL.rendered=true; _extCall(_PANEL.reg.render,$('sidePanelBody'),{close:()=>setPanel(false,panelWide()),context:panelCtx}); }
+  if(open&&!was){ setTimeout(()=>{ const f=aside&&[...aside.querySelectorAll(FOCUSABLE)].find(x=>x.offsetParent!==null&&!x.classList.contains('spanel-grip')&&!x.closest('.spanel-head')); if(f) f.focus(); },40); }
+  if(!open&&was&&b&&aside&&aside.contains(document.activeElement)) b.focus();
+}
+function togglePanel(){ setPanel(!panelOpen(),panelWide()); }
+ACT.togglePanel=()=>togglePanel();
+ACT.closePanel=()=>setPanel(false,panelWide());
+function setPanelW(px,save){
+  px=Math.max(PANEL_MIN,Math.min(PANEL_MAX,Math.round(px)||PANEL_DEF)); _PANEL.w=px;
+  document.documentElement.style.setProperty('--panel-w',px+'px');
+  if(save){ try{ localStorage.setItem(PANEL_W_KEY,String(px)); }catch(_){} }
+}
+(function(){
+  let w=null; try{ w=parseInt(localStorage.getItem(PANEL_W_KEY)||'',10); }catch(_){}
+  if(w) setPanelW(w,false);
+  // Esc closes the panel when nothing sits above it (dialogs, menus, a hint, the rail overlay)
+  document.addEventListener('keydown',ev=>{
+    if(ev.key==='Escape'&&panelOpen()&&!topDialog()&&!HINT_OPEN&&!railOverlay()){
+      const am=$('acctMenu'), bm=$('brandMenu');
+      if((am&&!am.hidden)||(bm&&bm.classList.contains('open'))) return;
+      ev.stopPropagation(); setPanel(false,panelWide()); return;
+    }
+    if(ev.altKey&&!ev.ctrlKey&&!ev.metaKey&&ev.code==='KeyA'&&currentUser&&_PANEL.reg){ ev.preventDefault(); togglePanel(); }
+  },true);
+  document.addEventListener('pointerdown',ev=>{
+    if(!panelOverlay()) return;
+    const tgt=ev.target; if(tgt.closest&&(tgt.closest('.spanel')||tgt.closest('#topPanel')||tgt.closest('.modal,.ed,.hq-pop,.acct,.menu'))) return;
+    setPanel(false,false);
+  },true);
+  // the grip: drag to resize the docked column (pointer events; keyboard arrows 20px a step)
+  document.addEventListener('pointerdown',ev=>{
+    const g=ev.target&&ev.target.closest&&ev.target.closest('#panelGrip'); if(!g||!panelWide()) return;
+    ev.preventDefault(); const x0=ev.clientX, w0=_PANEL.w;
+    const move=e=>setPanelW(w0+(x0-e.clientX),false), up=()=>{ document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up); setPanelW(_PANEL.w,true); };
+    document.addEventListener('pointermove',move); document.addEventListener('pointerup',up);
+  });
+  document.addEventListener('keydown',ev=>{
+    if(!(ev.target&&ev.target.id==='panelGrip')) return;
+    if(ev.key==='ArrowLeft'){ ev.preventDefault(); setPanelW(_PANEL.w+20,true); }
+    else if(ev.key==='ArrowRight'){ ev.preventDefault(); setPanelW(_PANEL.w-20,true); }
+  });
+  // the saved choice follows the window, as the rail's does: a docked panel never turns
+  // into an overlay on a narrower window and comes back once there is room again
+  window.addEventListener('resize',()=>{
+    if(!_PANEL.reg) return;
+    if(panelWide()){ if(panelSaved()&&!panelOpen()) setPanel(true,false); }
+    else if(panelOpen()&&panelSaved()) setPanel(false,false);
+  });
 })();
 // Primary views live in the top tab bar (in this order) when registered; every other view
 // (core or extension, current and future) is an icon in the floating rail, grouped by its
@@ -5157,6 +5282,7 @@ async function openEditor(i){
   ED.places.forEach(p=>{ p.loaded=false; p.dirty=false; p.ver=null; p.undo=[]; p.redo=[]; });
   $('edTitle').textContent=t('ed.title')+' · '+platLabel(v.platform);
   openDialog('editor','#edStage'); document.body.classList.add('ed-open');
+  _extSelect('creative',(ED.places[0]&&ED.places[0].docId)||null);
   edRenderPlaces();
   await edLoadPlace(0);
   edRenderAll();
@@ -5810,6 +5936,7 @@ async function edClose(){
   edCommitInline();
   if(ED.places.some(p=>p.dirty)){ const ok=await confirmDlg(t('ed.unsaved'),t('ed.discard')); if(!ok) return; }
   ED.open=false; ED.closing=true; ED.crop=false; closeDialog('editor'); ED.closing=false; document.body.classList.remove('ed-open');
+  _extSelect(null,null);
   // the card that opened the editor may have been re-rendered by a save: focus its new Edit button
   setTimeout(()=>{ const a=document.activeElement; if(a&&a!==document.body) return;
     const b=document.querySelector(`#results .card [data-act="edit"][data-i="${ED.vi}"]`); if(b) b.focus(); },40);
