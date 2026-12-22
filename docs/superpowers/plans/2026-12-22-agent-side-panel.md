@@ -259,11 +259,11 @@ def test_context_carries_only_ids_and_fields_never_html(): # a creative whose co
 - Consumes: Task 6 routes; `AP.sidePanel.context()`; events `view:changed`, `brand:changed`, `selection:changed`, `locale:changed`.
 - Produces: message list with one renderer per card type (`text`, `list`, `draft` with a Copy button, `error` with an "Open <view>" button that calls `switchView` through `location.hash`); composer with `/` skill menu (from `/agent/usage.skills`) and `@` mention menu (brand products from `/memory/{brand}`, the selection); tier toggle shown only when `tiers` has `maxim`; counter line `ag2.block` "exchange {n} of {size} on this credit" and `ag2.house` "{n} Agent credits from the house left"; chat list per brand with delete (confirm); suggestions as chips when a chat is empty; every string ×5, every control hinted.
 
-- [ ] **Step 1: Write the e2e test** (`test_send_a_message_and_see_a_card`, `test_block_counter_advances_and_resets_after_five`, `test_maxim_toggle_hidden_on_creator`, `test_phone_width_composer_stays_above_keyboard_area`) against the local server with `ADPILOT_LLM_PROVIDER=echo` and a fixture that monkeypatches `agent.engine.answer` to return a `ListCard`.
-- [ ] **Step 2: Run** — Expected: FAIL (composer disabled)
-- [ ] **Step 3: Implement**
-- [ ] **Step 4: Run** `python -m pytest tests/e2e/test_agent_panel.py tests/e2e/test_ui_smoke.py tests/test_field_hints.py tests/test_i18n_register.py tests/test_no_provider_names_in_ui.py -q -p no:cacheprovider && node --check adpilot/api/static/ext/49-agent.js && python scripts/check_js.py` — Expected: PASS
-- [ ] **Step 5: Commit** `git add adpilot/api/static/ext/49-agent.* tests/e2e/test_agent_panel.py && git -c core.hooksPath=/dev/null commit -m "agent panel: conversation, typed cards, skill and mention menus, credit counter"`
+- [x] **Step 1: Write the e2e test** (`test_send_a_message_and_see_a_card`, `test_block_counter_advances_and_resets_after_five`, `test_maxim_toggle_hidden_on_creator`, `test_phone_width_composer_stays_above_keyboard_area`) against the local server with `ADPILOT_LLM_PROVIDER=echo` and a fixture that monkeypatches `agent.engine.answer` to return a `ListCard`.
+- [x] **Step 2: Run** — Expected: FAIL (composer disabled)
+- [x] **Step 3: Implement**
+- [x] **Step 4: Run** `python -m pytest tests/e2e/test_agent_panel.py tests/e2e/test_ui_smoke.py tests/test_field_hints.py tests/test_i18n_register.py tests/test_no_provider_names_in_ui.py -q -p no:cacheprovider && node --check adpilot/api/static/ext/49-agent.js && python scripts/check_js.py` — Expected: PASS
+- [x] **Step 5: Commit** `git add adpilot/api/static/ext/49-agent.* tests/e2e/test_agent_panel.py && git -c core.hooksPath=/dev/null commit -m "agent panel: conversation, typed cards, skill and mention menus, credit counter"`
 
 ### Task 8: Billing row, pricing page and help/docs ×5
 

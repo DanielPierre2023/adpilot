@@ -3563,9 +3563,11 @@ function setPanelW(px,save){
 (function(){
   let w=null; try{ w=parseInt(localStorage.getItem(PANEL_W_KEY)||'',10); }catch(_){}
   if(w) setPanelW(w,false);
-  // Esc closes the panel when nothing sits above it (dialogs, menus, a hint, the rail overlay)
+  // Esc closes the panel when nothing sits above it (dialogs, menus, a hint, the rail overlay,
+  // or a popup the panel opened inside itself and marked data-popup: that one takes the Esc)
+  const panelPopup=()=>!!document.querySelector('#sidePanelBody [data-popup]');
   document.addEventListener('keydown',ev=>{
-    if(ev.key==='Escape'&&panelOpen()&&!topDialog()&&!HINT_OPEN&&!railOverlay()){
+    if(ev.key==='Escape'&&panelOpen()&&!topDialog()&&!HINT_OPEN&&!railOverlay()&&!panelPopup()){
       const am=$('acctMenu'), bm=$('brandMenu');
       if((am&&!am.hidden)||(bm&&bm.classList.contains('open'))) return;
       ev.stopPropagation(); setPanel(false,panelWide()); return;

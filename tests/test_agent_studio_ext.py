@@ -57,6 +57,6 @@ def test_agent_panel_follows_the_machine_design_system():
     assert "var(--fm)" in css and "var(--fb)" in css                         # Space Mono labels, Hanken body
     assert not re.search(r"(?<![-\w])color:var\(--accent\)", css)             # accent is a fill, accent text is --accent2
     assert "@media (max-width:900px)" in css                                  # phone width
-    assert ".ag2-composer{" in css and "position:sticky;bottom:0" in css       # the composer stays at the bottom
+    assert ".ag2-composer{flex:none" in css and ".ag2-thread{flex:1 1 0" in css and "overflow-y:auto" in css   # the thread scrolls, the composer stays at the bottom
     src = SRC.read_text(encoding="utf-8")
     assert "AP.examples(" in src and "hint(key + '.h'" in src                  # every field gets a hint

@@ -672,7 +672,8 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
   Open/closed is saved as `adpilot.panel` only when the window is wide, as the rail does.
   The toggle sits in the top bar (`#topPanel`, hidden until a panel registers); Alt+A
   toggles; Esc closes the panel only when no dialog, menu, hint or rail overlay is open
-  (z-index 35 docked / 45 overlay, under the modals at 50 and the editor at 80).
+  and the panel has no popup of its own (an element marked `data-popup` inside
+  `#sidePanelBody`, such as the Agent's `/` skill menu, takes that Esc) (z-index 35 docked / 45 overlay, under the modals at 50 and the editor at 80).
 - Shell events (besides `brand:changed`, `adset:generated`, `creative:updated`,
   `locale:changed`, `theme:changed`, `calendar:goto`): `view:changed` `{view}` at the
   end of `switchView`, and `selection:changed` `{kind, id}` from the editor (open:

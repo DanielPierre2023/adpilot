@@ -1,0 +1,221 @@
+"""Browser check of the Agent panel's conversation (49-agent.js over the /agent routes):
+a message becomes a card, the credit counter follows the Standard block of five, the
+Maxim toggle shows only with the plan, and the composer stays reachable on a phone.
+The model call is replaced in-process (the server runs in this process), so the
+metering, the chats and the routes are real. Skipped without Playwright/Chromium."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from tests.e2e.test_studio_boot import READY, _ctx, _seed, base_url  # noqa: F401  (fixture)
+
+pw = pytest.importorskip("playwright.sync_api")
+PANEL = "#sidePanelBody .ag2-chips"
+EMAIL2, PW2 = "panel@example.com", "panel-pass-12345"
+
+
+@pytest.fixture
+def fake_model(monkeypatch):
+    """The engine's model call answers with cards; the routing call picks 'copy'."""
+    from adpilot.agent import cards, engine
+
+    calls = []
+
+    def ask(router, system, user, model, *, max_tokens, fast=False, schema=None):
+        calls.append({"fast": fast, "user": user, "model": model.__name__})
+        if model.__name__ == "IntentPick":
+            return model(skill="copy")
+        if model.__name__ == "Answer":
+            n = sum(1 for c in calls if c["model"] == "Answer")
+            user = user.split("USER:")[-1]          # the newest turn decides, not the history
+            if "draft please" in user:
+                return cards.Answer(cards=[cards.DraftCard(title="Headline", body="Coffee that wakes the street",
+                                                          copy_key="headline")])
+            if "break please" in user:
+                return None
+            return cards.Answer(cards=[cards.ListCard(title=f"Angles {n}", items=["Proof", "Price", "Place"]),
+                                       cards.TextCard(text="Test the proof angle first.")])
+        return None
+
+    monkeypatch.setattr(engine, "ask", ask)
+    monkeypatch.setattr("adpilot.llm_tasks.account_router", _fake_router_ctx)
+    return calls
+
+
+class _R:
+    name = "fake"
+    configs = []
+
+    def chat_json(self, *a, **k):
+        raise AssertionError("the engine's ask() is patched")
+
+
+def _fake_router_ctx(account):
+    from contextlib import contextmanager
+
+    @contextmanager
+    def cm():
+        yield _R()
+    return cm()
+
+
+def _second_account(ctx_admin, base, plan):
+    """A second, non-admin account on ``plan`` with its own brand; returns its browser context."""
+    h = {"Content-Type": "application/json", "Origin": base}
+    ctx = ctx_admin.browser.new_context(viewport={"width": 1366, "height": 900})
+    ctx.add_init_script("window.__cspv=[];document.addEventListener('securitypolicyviolation',"
+                        "e=>window.__cspv.push(e.violatedDirective+' '+e.blockedURI));")
+    r = ctx.request.post(base + "/auth/signup", data=json.dumps({"email": EMAIL2, "password": PW2, "name": "Rae",
+                                                                 "consent": True}), headers=h)
+    assert r.status == 200, r.text()
+    aid = r.json()["accountId"]
+    r = ctx_admin.request.post(base + f"/admin/api/accounts/{aid}/plan", data=json.dumps({"plan": plan}), headers=h)
+    assert r.status == 200, r.text()
+    r = ctx.request.post(base + "/brands", data=json.dumps({"name": "Northwind Coffee", "slug": "northwind",
+                                                            "url": "https://northwind.example"}), headers=h)
+    assert r.status == 200, r.text()
+    return ctx
+
+
+def _open(ctx, base, width, height=900):
+    page = ctx.new_page()
+    page.set_viewport_size({"width": width, "height": height})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(base + "/app")
+    page.wait_for_function(READY, timeout=20000)
+    page.keyboard.press("Alt+KeyA")
+    page.wait_for_selector(PANEL, state="visible")
+    page.wait_for_selector("#ag2Ask:not([disabled])", timeout=10000)
+    return page, errors
+
+
+def _send(page, text):
+    page.fill("#ag2Ask", text)
+    page.keyboard.press("Enter")
+
+
+def test_send_a_message_and_see_a_card(base_url, fake_model):
+    with pw.sync_playwright() as p:
+        browser, admin = _ctx(p, base_url)
+        _seed(admin, base_url)
+        ctx = _second_account(admin, base_url, "creator")
+        page, errors = _open(ctx, base_url, 1366)
+        # suggestions show while the conversation is empty, and fill the composer
+        page.wait_for_selector(".ag2-sug")
+        assert page.locator(".ag2-sug").count() >= 1
+        page.click(".ag2-sug >> nth=0")
+        assert page.input_value("#ag2Ask") != ""
+        _send(page, "Give me three angles for the spring launch")
+        page.wait_for_selector(".ag2-card.list")
+        assert page.locator(".ag2-msg.user p").inner_text().strip() == "Give me three angles for the spring launch"
+        assert page.locator(".ag2-card.list li").count() == 3
+        assert "Test the proof angle first." in page.locator(".ag2-card.text").inner_text()
+        assert page.locator(".ag2-sug").count() == 0
+        # a draft card copies its body
+        _send(page, "draft please")
+        page.wait_for_selector(".ag2-card.draft")
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        page.click(".ag2-card.draft .ag2-copy")
+        assert page.evaluate("() => navigator.clipboard.readText()") == "Coffee that wakes the street"
+        # the chat is listed for the brand and can be started afresh and deleted
+        page.wait_for_function("() => document.querySelectorAll('#ag2Chats option').length >= 2")
+        titles = page.evaluate("() => [...document.querySelectorAll('#ag2Chats option')].map(o => o.textContent)")
+        assert any("Give me three angles" in t for t in titles)
+        page.click("#ag2New")
+        assert page.locator(".ag2-card").count() == 0 and page.locator(".ag2-sug").count() >= 1
+        page.select_option("#ag2Chats", index=1)
+        page.wait_for_selector(".ag2-card.list")
+        page.click("#ag2Del")
+        page.click("#cfYes")
+        page.wait_for_function("() => document.querySelectorAll('.ag2-card').length === 0")
+        assert page.evaluate("() => document.querySelectorAll('#ag2Chats option').length") == 1
+        # a model failure shows the error card and charges nothing
+        _send(page, "break please")
+        page.wait_for_selector(".ag2-card.error")
+        assert "could not answer" in page.locator(".ag2-card.error").inner_text()
+        # the / menu: Esc closes the menu, not the panel; picking a skill pins it as a chip
+        page.fill("#ag2Ask", "")
+        page.keyboard.type("/")
+        page.wait_for_selector(".ag2-menu")
+        page.keyboard.press("Escape")
+        assert page.locator(".ag2-menu").count() == 0 and page.evaluate("() => AdPilot.sidePanel.isOpen()") is True
+        page.keyboard.type("/")
+        page.wait_for_selector(".ag2-menu")
+        page.click(".ag2-menu-item >> text=Market research")
+        assert page.locator(".ag2-skillrow .ag2-chip > span").inner_text() == "Market research"
+        assert page.input_value("#ag2Ask") == ""
+        page.keyboard.press("Escape")
+        assert page.evaluate("() => AdPilot.sidePanel.isOpen()") is False
+        page.keyboard.press("Alt+KeyA")
+        page.wait_for_selector("#ag2Ask:not([disabled])")
+        assert page.evaluate("() => window.__cspv") == [] and not errors, errors
+        assert page.evaluate("() => document.body.innerText.toLowerCase().includes('anthropic')") is False
+        browser.close()
+
+
+def test_block_counter_advances_and_resets_after_five(base_url, fake_model):
+    with pw.sync_playwright() as p:
+        browser, admin = _ctx(p, base_url)
+        _seed(admin, base_url)
+        ctx = _second_account(admin, base_url, "creator")
+        page, errors = _open(ctx, base_url, 1366)
+        meter = page.locator("#ag2Meter")
+        assert "3" in meter.inner_text()                              # three house credits on Creator
+        for n in range(1, 7):
+            _send(page, f"message {n}")
+            page.wait_for_function(f"() => document.querySelectorAll('.ag2-card.list').length === {n}")
+            want = ((n - 1) % 5) + 1
+            page.wait_for_function(f"() => document.getElementById('ag2Meter').dataset.inBlock === '{want}'")
+        # the sixth exchange opened the second credit: 2 house credits left
+        assert meter.get_attribute("data-house") == "1"
+        assert meter.get_attribute("data-block-size") == "5"
+        assert not errors, errors
+        browser.close()
+
+
+def test_maxim_toggle_hidden_on_creator(base_url, fake_model):
+    with pw.sync_playwright() as p:
+        browser, admin = _ctx(p, base_url)
+        _seed(admin, base_url)
+        ctx = _second_account(admin, base_url, "creator")
+        page, errors = _open(ctx, base_url, 1366)
+        assert page.locator("#ag2Tier").count() == 0
+        h = {"Content-Type": "application/json", "Origin": base_url}
+        aid = ctx.request.get(base_url + "/auth/me").json()["accountId"]
+        assert admin.request.post(base_url + f"/admin/api/accounts/{aid}/plan", data=json.dumps({"plan": "business"}),
+                                  headers=h).status == 200
+        page.reload()
+        page.wait_for_function(READY, timeout=20000)
+        page.wait_for_selector("#ag2Tier", timeout=10000)
+        page.click("#ag2Tier [data-tier='maxim']")
+        _send(page, "a maxim question")
+        page.wait_for_selector(".ag2-card.list")
+        assert page.locator(".ag2-msg.agent").last.get_attribute("data-tier") == "maxim"
+        assert not errors, errors
+        browser.close()
+
+
+def test_phone_width_composer_stays_above_keyboard_area(base_url, fake_model):
+    with pw.sync_playwright() as p:
+        browser, admin = _ctx(p, base_url)
+        _seed(admin, base_url)
+        ctx = _second_account(admin, base_url, "creator")
+        page, errors = _open(ctx, base_url, 390, 844)
+        for n in range(1, 4):
+            _send(page, f"message {n}")
+            page.wait_for_function(f"() => document.querySelectorAll('.ag2-card.list').length === {n}")
+        box = page.evaluate("() => document.querySelector('.ag2-composer').getBoundingClientRect().toJSON()")
+        assert box["bottom"] <= 844 and box["top"] > 400 and box["width"] <= 390
+        # the thread scrolls, the composer does not move
+        page.focus("#ag2Ask")
+        box2 = page.evaluate("() => document.querySelector('.ag2-composer').getBoundingClientRect().toJSON()")
+        assert abs(box2["top"] - box["top"]) < 2
+        # the thread is scrolled to its newest turn, which sits above the composer
+        page.wait_for_function("() => { const t=document.getElementById('ag2Thread'); return t.scrollTop + t.clientHeight >= t.scrollHeight - 2; }")
+        last = page.evaluate("() => { const l=[...document.querySelectorAll('.ag2-msg')].pop(); return l.getBoundingClientRect().bottom; }")
+        assert last <= box["top"] + 1
+        assert not errors, errors
+        browser.close()
