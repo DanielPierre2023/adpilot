@@ -185,3 +185,27 @@ def test_public_shape_has_no_bookkeeping_and_tenants_are_apart(acct, _fresh):  #
     assert set(daily.STEPS) >= {s["code"] for s in rec["steps"]}
     for code, (view, skill) in daily.STEPS.items():
         assert view and (skill is None or skill in ("copy", "competitors", "market", "analysis"))
+
+
+def test_a_read_drops_a_step_whose_cause_is_gone(acct):  # noqa: F811
+    """Connecting a network after the card was built clears the connect step on the next
+    read, not at the next refresh or tomorrow; done ticks for the other steps stay; on a
+    plan with the note the note is rewritten, on one without it is simply gone."""
+    from adpilot.agent import daily
+
+    aid = acct
+    b = _full_brand()
+    r = FakeRouter([{"note": "Connect first, then the campaign."}] * 3)
+    rec = daily.today(aid, b, plan="business", router=r)
+    assert [s["code"] for s in rec["steps"]] == ["campaign", "connect", "radar_scan"] and len(r.calls) == 1
+    daily.mark(aid, b.slug, "campaign", True)
+    _connect(aid)
+    rec = daily.today(aid, b, plan="business", router=r)
+    assert [s["code"] for s in rec["steps"]] == ["campaign", "radar_scan", "schedule_empty"]
+    assert rec["done"] == ["campaign"] and rec["note"] and len(r.calls) == 2      # note rewritten once
+    assert daily.today(aid, b, plan="business", router=r) == rec and len(r.calls) == 2   # unchanged: no call
+    assert daily.public(rec, "business")["refresh_left"] == 3                       # a read is not a refresh
+    # without the plan's note the stale note is dropped rather than kept
+    _scan(aid)
+    rec = daily.today(aid, b, plan="creator", router=r)
+    assert "radar_scan" not in [s["code"] for s in rec["steps"]] and rec["note"] == "" and len(r.calls) == 2

@@ -1316,7 +1316,13 @@ with typed cards. Design: `docs/superpowers/specs/2026-12-22-agent-panel-design.
   and up), asks the council for a two-sentence note on the fast model within
   `costs.DAILY_CAPS` (a house cost bounded in `tests/test_margins.py`). Done ticks, the
   dismissal and the refresh count (three a day, 429 `agent_daily_limit`) live in that
-  record. Tests: `tests/test_agent_daily.py`.
+  record. A read re-reads the free signals, so a step whose cause is gone leaves at
+  once. Tests: `tests/test_agent_daily.py`.
+- **Wire schema** (`agent/wire.py`): the providers' structured output accepts a subset
+  of JSON Schema (no `oneOf`/`discriminator`, no string or numeric constraints, objects
+  closed with `additionalProperties: false`). `engine.ask` sends `wire_schema()` of the
+  pydantic schema (free dicts as key/value pairs) and validates the reply, after
+  `unpair()`, against the original model. Tests: `tests/test_agent_wire.py`.
 - **Panel** (`49-agent.js` + `.css`): context chips (removable), conversation select
   with new/delete, the thread of cards (draft → Copy; error → "Open <view>" through
   `location.hash`), suggestions while a chat is empty, `/` skill menu and `@` mention

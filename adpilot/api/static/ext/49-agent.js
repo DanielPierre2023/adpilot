@@ -355,8 +355,13 @@
 
   function viewLabel(view) {
     if (!view) return '';
-    var a = document.querySelector('.nav a[data-view="' + String(view).replace(/[^a-z0-9-]/g, '') + '"] span');
-    return (a && a.textContent) || T('nav.' + view);
+    var v = String(view).replace(/[^a-z0-9-]/g, '');
+    // extension views sit in the rail as ext-<id>; a core view under its own name
+    var a = document.querySelector('.nav a[data-view="' + v + '"] span') || document.querySelector('.nav a[data-view="ext-' + v + '"] span');
+    if (a && a.textContent) return a.textContent;
+    var k = T('nav.' + v); if (k !== 'nav.' + v) return k;
+    k = T(v + '.nav'); if (k !== v + '.nav') return k;
+    return v;
   }
   function brandLabel(slug) {
     if (!slug) return T('ag2.ctx.noBrand');

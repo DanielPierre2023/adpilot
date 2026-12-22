@@ -311,7 +311,8 @@ C = {
                  "mereu 0, publicarea rămâne în Calendar, cu revizorul). Doar editori; un brand pe care contul nu îl vede "
                  "primește 404; planul Free primește codul 402 al ecranului."),
                 ("Cardul zilnic (faza 4): GET /agent/daily cu brandul întoarce cardul de azi, construit la prima citire și "
-                 "păstrat pe brand și pe zi în magazie: cel mult trei pași doar din date deja stocate (ghidul de început, "
+                 "păstrat pe brand și pe zi în magazie; fiecare citire recitește semnalele gratuite, deci un pas a "
+                 "cărui cauză a dispărut pleacă imediat (nota este apoi rescrisă unde planul o are): cel mult trei pași doar din date deja stocate (ghidul de început, "
                  "vechimea radarului, următoarele șapte zile din calendar, scorecard, soldul de credite; niciodată un apel în "
                  "rețea), fiecare cu ecranul și abilitatea din panou la care duce. În planurile cu agent_daily (Business și "
                  "mai sus) consiliul scrie o notă o singură dată, pe modelul rapid, în limite fixe, ca un cost al casei; o notă "

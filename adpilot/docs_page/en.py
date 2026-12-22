@@ -290,7 +290,8 @@ C = {
                  "steps; executed_actions is always 0, publishing stays with the Calendar and the reviewer). Editors "
                  "only; a brand the account cannot see is 404; the Free plan gets the view's own 402 code."),
                 ("Daily card (phase 4): GET /agent/daily with the brand returns today's card, built on the first read "
-                 "and cached per brand per day in the store: up to three steps from cached data only (first-run guide, "
+                 "and kept per brand per day in the store; every read re-reads the free signals, so a step whose "
+                 "cause is gone leaves at once (the note is then rewritten where the plan has it): up to three steps from cached data only (first-run guide, "
                  "radar age, next seven days of the calendar, scorecard, credit balance; never a network call), with the "
                  "view and the panel skill each step maps to. On plans with agent_daily (Business and up) a note from the "
                  "council is written once on the fast model within fixed caps, a house cost; a failed note keeps the "

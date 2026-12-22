@@ -338,6 +338,17 @@ def test_dashboard_daily_card_lists_the_first_run_steps(base_url, fake_model):
         page.wait_for_selector("#dashAgent .ag2-day-note:not(.muted)", timeout=15000)
         assert "first campaign" in page.locator("#dashAgent .ag2-day-note").inner_text()
         assert page.locator("#dashAgent .ag2-day-up").count() == 0
+        # a connection made after the card was built clears the step on the next load; the step
+        # that takes its place opens an extension view, named as in the rail
+        from adpilot.publish import connections
+        connections.save_connection({"platform": "instagram", "target": "@northwind", "connected": True,
+                                     "brands": ["northwind"]}, aid, cid="conn-e2e")
+        page.reload()
+        page.wait_for_function(READY, timeout=20000)
+        page.wait_for_selector("#dashAgent .ag2-day-step[data-code='radar_scan']", timeout=15000)
+        assert page.locator("#dashAgent .ag2-day-step[data-code='connect']").count() == 0
+        assert page.locator("#dashAgent .ag2-day-step[data-code='campaign'].done").count() == 1
+        assert page.locator("#dashAgent .ag2-day-step[data-code='radar_scan'] .ag2-day-open").text_content() == "Open Competitor radar"
         # Hide for today keeps a one-line stub with Show
         page.click("#dashAgent .ag2-day-dismiss")
         page.wait_for_function("() => document.querySelectorAll('#dashAgent .ag2-day-step').length === 0")

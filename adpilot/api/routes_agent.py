@@ -205,13 +205,14 @@ def agent_daily(brand: str = Query(..., min_length=1, max_length=80), user=Depen
     _on()
     b = brand_or_404(brand, aid, user)
     plan = ent.plan_of(aid)
-    rec = daily.get(aid, b.slug)
-    if rec is None:
+    if daily.get(aid, b.slug) is None:
         rate_limit("agent", aid)
-        from ..llm_tasks import account_router
+    from ..llm_tasks import account_router
 
-        with account_router(acct) as llm:
-            rec = daily.today(aid, b, plan=plan, router=llm)
+    # a read re-reads the free signals; the router is only used when the card is first
+    # built or its step set changed and the plan has the note
+    with account_router(acct) as llm:
+        rec = daily.today(aid, b, plan=plan, router=llm)
     return daily.public(rec, plan)
 
 

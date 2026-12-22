@@ -241,7 +241,7 @@ def today(aid: str, brand_obj, *, plan: str, router=None, refresh: bool = False,
     day = today_key(now)
     rec = get(aid, slug, day)
     if rec and not refresh:
-        return rec
+        return _recheck(aid, brand_obj, rec, plan=plan, router=router, now=now)
     refreshes = int((rec or {}).get("refreshes") or 0)
     if refresh:
         if refreshes >= DAILY_REFRESHES_PER_DAY:
@@ -261,6 +261,31 @@ def today(aid: str, brand_obj, *, plan: str, router=None, refresh: bool = False,
     out = {"brand": slug, "date": day, "built_at": now, "steps": steps, "note": note, "noted": noted,
            "refreshes": refreshes, "done": done, "dismissed": False}
     return _put(aid, out)
+
+
+def _recheck(aid: str, brand_obj, rec: dict, *, plan: str, router, now: float) -> dict:
+    """A read of today's card re-reads the signals, which are free: a step whose cause
+    is gone (the account connected a network, a scan ran, a post was scheduled) leaves
+    the card at once instead of at the next refresh or tomorrow. When the step set
+    changed, the note is rewritten where the plan has it (the router permitting), or
+    dropped rather than left describing steps that are no longer there."""
+    steps = signals(aid, brand_obj, plan=plan, now=now)
+    old = [s["code"] for s in rec.get("steps") or []]
+    if [s["code"] for s in steps] == old:
+        return rec
+    noted = bool(ent.feature(plan, "agent_daily"))
+    note = ""
+    if noted and steps and router is not None:
+        try:
+            note = write_note(router, aid, brand_obj, steps)
+        except Exception as e:
+            _log.warning("daily note failed: %s", type(e).__name__)
+            note = ""
+    codes = {s["code"] for s in steps}
+    rec = dict(rec)
+    rec.update({"steps": steps, "note": note, "noted": noted, "built_at": now,
+                "done": [c for c in (rec.get("done") or []) if c in codes]})
+    return _put(aid, rec)
 
 
 def mark(aid: str, brand: str, code: str, done: bool, *, now: Optional[float] = None) -> Optional[dict]:

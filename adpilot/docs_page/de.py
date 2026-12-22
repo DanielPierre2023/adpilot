@@ -316,7 +316,8 @@ C = {
                  "executed_actions ist immer 0, das Veröffentlichen bleibt beim Kalender und dem Prüfer). Nur Editoren; eine "
                  "Marke, die das Konto nicht sieht, ergibt 404; der Free-Plan erhält den 402-Code der Ansicht."),
                 ("Tageskarte (Phase 4): GET /agent/daily mit der Marke liefert die heutige Karte, beim ersten Lesen gebaut "
-                 "und je Marke und Tag gespeichert: bis zu drei Schritte nur aus bereits gespeicherten Daten "
+                 "und je Marke und Tag gespeichert; jedes Lesen liest die kostenlosen Signale neu, sodass ein Schritt, "
+                 "dessen Ursache weg ist, sofort verschwindet (die Notiz wird dann neu geschrieben, wo der Plan sie hat): bis zu drei Schritte nur aus bereits gespeicherten Daten "
                  "(Einstiegsleitfaden, Alter des Radars, nächste sieben Kalendertage, Scorecard, Credit-Stand; nie ein "
                  "Netzwerkaufruf), jeder mit der Ansicht und der Panel-Fähigkeit, zu der er führt. In Plänen mit agent_daily "
                  "(ab Business) schreibt der Rat einmal eine Notiz, auf dem schnellen Modell in festen Grenzen, als Kosten des "

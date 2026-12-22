@@ -311,7 +311,8 @@ C = {
                  "relecteur). Éditeurs seulement ; une marque invisible pour le compte donne 404 ; le forfait Free reçoit le "
                  "code 402 de la vue."),
                 ("Carte quotidienne (phase 4) : GET /agent/daily avec la marque renvoie la carte du jour, construite à la "
-                 "première lecture et gardée par marque et par jour : jusqu’à trois étapes issues des seules données déjà "
+                 "première lecture et gardée par marque et par jour ; chaque lecture relit les signaux gratuits, donc une "
+                 "étape dont la cause a disparu part aussitôt (la note est alors réécrite là où le forfait l’a) : jusqu’à trois étapes issues des seules données déjà "
                  "stockées (guide de démarrage, âge du radar, sept prochains jours du calendrier, scorecard, solde de "
                  "crédits ; jamais d’appel réseau), chacune avec la vue et la compétence du panneau vers lesquelles elle "
                  "mène. Dans les forfaits avec agent_daily (Business et au-dessus), le conseil écrit une note une fois, sur "

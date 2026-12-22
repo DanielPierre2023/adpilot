@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .. import entitlements as ent
 from .. import specialists
 from ..llm_tasks import DATA_RULE, clean
-from . import actions, cards, history, skills
+from . import actions, cards, history, skills, wire
 from .cards import Answer, Card, ErrorCard
 from .context import Context, build as build_context
 from .costs import caps, estimate_tokens
@@ -78,7 +78,8 @@ def ask(router, system: str, user: str, model: Type[T], *, max_tokens: int, fast
         return None
     sys_prompt = system.rstrip() + "\n\n" + DATA_RULE
     try:
-        kw = _kw_for(router.chat_json, fast=fast, schema=schema)
+        # the providers accept a subset of JSON Schema: send that, validate the original
+        kw = _kw_for(router.chat_json, fast=fast, schema=wire.wire_schema(schema) if schema else None)
         data = router.chat_json(sys_prompt, user, max_tokens, **kw)
     except Exception as e:
         _log.info("agent call failed: %s", str(e)[:200])
@@ -88,6 +89,8 @@ def ask(router, system: str, user: str, model: Type[T], *, max_tokens: int, fast
             data = json.loads(data)
         except Exception:
             return None
+    if schema:
+        data = wire.unpair(data, schema)
     try:
         return model.model_validate(data)
     except ValidationError as e:
