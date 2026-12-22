@@ -89,22 +89,27 @@ def _radar(aid: str, brand: str) -> str:
     return out
 
 
-def _scorecard(aid: str, brand: str) -> str:
+def scorecard_rows(aid: str, brand: str) -> list[dict]:
     """The latest cached readings per connected account (never a network call here)."""
+    from ..publish import connections
+    from ..store import get_store
+    s = get_store()
+    rows = []
+    for c in connections.for_brand(brand, aid)[:8]:
+        hit = s.get_record("insights", str(c.get("id") or ""), aid)
+        if not hit or not hit.get("followers"):
+            continue
+        rows.append({"platform": c.get("platform"), "followers": hit.get("followers"),
+                     "interactions_per_post": hit.get("interactions_per_post"),
+                     "denominator_per_post": hit.get("denominator_per_post"),
+                     "posts_per_week": hit.get("posts_per_week")})
+    return rows
+
+
+def _scorecard(aid: str, brand: str) -> str:
     try:
-        from ..publish import connections
         from ..score import scorecard
-        from ..store import get_store
-        s = get_store()
-        rows = []
-        for c in connections.for_brand(brand, aid)[:8]:
-            hit = s.get_record("insights", str(c.get("id") or ""), aid)
-            if not hit or not hit.get("followers"):
-                continue
-            rows.append({"platform": c.get("platform"), "followers": hit.get("followers"),
-                         "interactions_per_post": hit.get("interactions_per_post"),
-                         "denominator_per_post": hit.get("denominator_per_post"),
-                         "posts_per_week": hit.get("posts_per_week")})
+        rows = scorecard_rows(aid, brand)
         if not rows:
             return ""
         card = scorecard.score_card(rows)

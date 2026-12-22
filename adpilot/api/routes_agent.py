@@ -14,6 +14,10 @@
   plan_preview) through the existing route functions: same role, plan, brand and media
   checks, same credits; ``plan_preview`` only describes the governed plan, nothing is
   published from here.
+* ``GET /agent/daily?brand=`` (viewer) — the Dashboard's card for today, built on the first
+  read from cached data; ``POST /agent/daily {brand, op: refresh|done|undo|dismiss, step?}``
+  (editor). The council's note needs ``agent_daily`` (Business and up); the refresh limit
+  answers 429 ``agent_daily_limit``.
 
 Operator switch: the service is on while ``agent`` is in ADPILOT_INTELLIGENCE_TOOLS
 (the default list has it); removing it answers 404 ``agent_disabled`` everywhere.
@@ -29,7 +33,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import entitlements as ent
-from ..agent import actions, engine, history, skills
+from ..agent import actions, daily, engine, history, skills
 from ..agent.context import Context
 from ..intelligence import features
 from ._intel_common import brand_or_404, rate_limit
@@ -38,7 +42,7 @@ from .deps import current_account_id, new_router, require_active_account, requir
 router = new_router(tags=["agent"])
 # the codes these routes answer with (the engine and the meter raise the last three)
 ERROR_CODES = ({"code": "agent_disabled"}, {"code": "agent_no_answer"}, {"code": "agent_tier_not_in_plan"},
-               {"code": "agent_skill_not_in_plan"}, {"code": "agent_needs_selection"})
+               {"code": "agent_skill_not_in_plan"}, {"code": "agent_needs_selection"}, {"code": "agent_daily_limit"})
 _VIEW = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 _CHAT = history.CHAT_ID
 
@@ -184,3 +188,59 @@ def agent_action(body: ActionIn, request: Request, user=Depends(require_role("ed
     rate_limit("agent", aid)
     out = actions.run(body.action, parsed, brand=b.slug, user=user, aid=aid, request=request)
     return JSONResponse(out, status_code=202 if out.get("status") == "started" else 200)
+
+
+class DailyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    brand: str = Field(min_length=1, max_length=80)
+    op: Literal["refresh", "done", "undo", "dismiss"]
+    step: Optional[str] = Field(default=None, max_length=40)
+
+
+@router.get("/agent/daily")
+def agent_daily(brand: str = Query(..., min_length=1, max_length=80), user=Depends(require_role("viewer")),
+                aid=Depends(current_account_id), acct=Depends(require_active_account)):
+    """Today's card for the brand: steps from cached data, and on plans with the daily
+    note (Business and up) the council's two sentences, written once a day."""
+    _on()
+    b = brand_or_404(brand, aid, user)
+    plan = ent.plan_of(aid)
+    rec = daily.get(aid, b.slug)
+    if rec is None:
+        rate_limit("agent", aid)
+        from ..llm_tasks import account_router
+
+        with account_router(acct) as llm:
+            rec = daily.today(aid, b, plan=plan, router=llm)
+    return daily.public(rec)
+
+
+@router.post("/agent/daily")
+def agent_daily_op(body: DailyIn, user=Depends(require_role("editor")), aid=Depends(current_account_id),
+                   acct=Depends(require_active_account)):
+    _on()
+    b = brand_or_404(body.brand, aid, user)
+    plan = ent.plan_of(aid)
+    if body.op == "refresh":
+        rate_limit("agent", aid)
+        from ..llm_tasks import account_router
+
+        try:
+            with account_router(acct) as llm:
+                rec = daily.today(aid, b, plan=plan, router=llm, refresh=True)
+        except daily.DailyLimit as e:
+            raise HTTPException(429, str(e), headers={"X-AdPilot-Code": daily.LIMIT_CODE}) from None
+        return daily.public(rec)
+    rec = daily.get(aid, b.slug)
+    if rec is None:
+        rec = daily.today(aid, b, plan=plan, router=None)
+    if body.op == "dismiss":
+        rec = daily.dismiss(aid, b.slug)
+    else:
+        if not body.step:
+            raise HTTPException(422, "step is required")
+        try:
+            rec = daily.mark(aid, b.slug, body.step, body.op == "done")
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+    return daily.public(rec or daily.get(aid, b.slug) or {})

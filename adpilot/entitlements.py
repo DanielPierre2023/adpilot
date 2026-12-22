@@ -147,34 +147,35 @@ VIDEO_BLOCK_SECONDS = 15
 # is the number of watermarked cartoon stills the Free plan may make in total. "twins" is
 # per ACCOUNT: how many digital twins (own face + voice, Twin Studio) the account may keep.
 # "agent_credits": Agent credits from the house per billing period (used before the plan's
-# credits, not carried over; -1 = unlimited); "agent_maxim": the Agent's Maxim tier.
+# credits, not carried over; -1 = unlimited); "agent_maxim": the Agent's Maxim tier;
+# "agent_daily": the council's note on the Dashboard's daily card (a house cost).
 AGENT_CREDITS: dict[str, int] = {"free": 3, "creator": 3, "business": 9, "agency": 27, "agency_pro": 81,
                                  "enterprise": 81, "owner": -1}
 PLAN_FEATURES: dict[str, dict] = {
     "free": {"cartoon": True, "cartoon_trial": 2, "mascots": 0, "remix": False, "clone": False,
              "restyle": False, "presenters": 0, "premium_presenter": False, "twins": 0,
-            "agent_credits": AGENT_CREDITS["free"], "agent_maxim": False},
+            "agent_credits": AGENT_CREDITS["free"], "agent_maxim": False, "agent_daily": False},
     "creator": {"cartoon": True, "cartoon_trial": 0, "mascots": 1, "remix": True, "clone": False,
                 "restyle": False, "presenters": 1, "premium_presenter": False, "twins": 1,
-               "agent_credits": AGENT_CREDITS["creator"], "agent_maxim": False},
+               "agent_credits": AGENT_CREDITS["creator"], "agent_maxim": False, "agent_daily": False},
     "business": {"cartoon": True, "cartoon_trial": 0, "mascots": 3, "remix": True, "clone": True,
                  "restyle": True, "presenters": 3, "premium_presenter": True, "twins": 3,
-                "agent_credits": AGENT_CREDITS["business"], "agent_maxim": True},
+                "agent_credits": AGENT_CREDITS["business"], "agent_maxim": True, "agent_daily": True},
     "agency": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
                "restyle": True, "presenters": 10, "premium_presenter": True, "twins": 10,
-              "agent_credits": AGENT_CREDITS["agency"], "agent_maxim": True},
+              "agent_credits": AGENT_CREDITS["agency"], "agent_maxim": True, "agent_daily": True},
     "agency_pro": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
                    "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1,
-                  "agent_credits": AGENT_CREDITS["agency_pro"], "agent_maxim": True},
+                  "agent_credits": AGENT_CREDITS["agency_pro"], "agent_maxim": True, "agent_daily": True},
     "enterprise": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
                    "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1,
-                  "agent_credits": AGENT_CREDITS["enterprise"], "agent_maxim": True},
+                  "agent_credits": AGENT_CREDITS["enterprise"], "agent_maxim": True, "agent_daily": True},
     "owner": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
               "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1,
-             "agent_credits": AGENT_CREDITS["owner"], "agent_maxim": True},
+             "agent_credits": AGENT_CREDITS["owner"], "agent_maxim": True, "agent_daily": True},
 }
 FEATURE_KEYS = ("cartoon", "cartoon_trial", "mascots", "remix", "clone", "restyle", "presenters",
-                "premium_presenter", "twins", "agent_credits", "agent_maxim")
+                "premium_presenter", "twins", "agent_credits", "agent_maxim", "agent_daily")
 for _k, _p in PLANS.items():
     _p["features"] = dict(PLAN_FEATURES[_k])
 
@@ -282,7 +283,8 @@ def feature(plan_name: Optional[str], key: str):
 _FEATURE_LABEL = {"cartoon": "Cartoon style", "remix": "Ad remix", "clone": "Video ad clone",
                   "restyle": "Own-ad restyle", "premium_presenter": "The premium presenter tier",
                   "mascots": "Brand mascots", "presenters": "Generated presenters", "twins": "Twin Studio",
-                  "agent_maxim": "The Agent's Maxim tier"}
+                  "agent_maxim": "The Agent's Maxim tier",
+                  "agent_daily": "The Agent's daily note"}
 
 
 def require_feature(account_id: Optional[str], key: str) -> dict:

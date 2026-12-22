@@ -23,6 +23,9 @@ MAXIM_CAPS: dict[str, int] = {"prefix": 2000, "dynamic": 3000, "out": 900}
 # the intent-routing call on the fast model: a short instruction over the dynamic context
 ROUTING: dict[str, int] = {"prompt": 400, "out": 40}
 CAPS: dict[str, dict[str, int]] = {"standard": STANDARD_CAPS, "maxim": MAXIM_CAPS}
+# the Dashboard's daily note (phase 4): one short call on the fast model per brand per day
+DAILY_CAPS: dict[str, int] = {"prompt": 1200, "out": 160}
+DAILY_REFRESHES_PER_DAY = 3
 CHARS_PER_TOKEN = 4
 
 
@@ -80,3 +83,15 @@ def exchange_usd(tier: str, model: str, *, cached: bool = False) -> float:
 def worst_exchange_usd(tier: str) -> tuple[str, float]:
     """(model, USD): the dearest exchange the tier can produce."""
     return max(((m, exchange_usd(tier, m)) for m in models_for(tier)), key=lambda x: x[1])
+
+
+def daily_usd() -> float:
+    """House cost in USD of one daily-card note at its caps, on the fast model."""
+    usd, _ = _costs.llm_cost(settings().anthropic_fast_model, tokens_in=DAILY_CAPS["prompt"], tokens_out=DAILY_CAPS["out"])
+    return round(usd, 6)
+
+
+def daily_month_usd(plan_brands: int) -> float:
+    """The worst month of daily notes for an account with ``plan_brands`` brands: the first
+    build plus every refresh, every day, for every brand."""
+    return round(daily_usd() * (1 + DAILY_REFRESHES_PER_DAY) * 31 * max(1, plan_brands), 6)

@@ -197,3 +197,41 @@ def test_reads_are_for_viewers_and_writes_for_editors():
     assert roles[("get", "/agent/chats")] == "viewer" and roles[("get", "/agent/chats/{cid}")] == "viewer"
     assert roles[("get", "/agent/suggestions")] == "viewer" and roles[("get", "/agent/usage")] == "viewer"
     assert roles[("post", "/agent/messages")] == "editor" and roles[("delete", "/agent/chats/{cid}")] == "editor"
+
+
+def test_daily_card_is_built_once_and_the_note_follows_the_plan(env):
+    owner, fake = env["owner"], env["fake"]
+    r = owner.get("/agent/daily", params={"brand": "acme"})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert [s["code"] for s in j["steps"]] == ["kit", "campaign", "connect"]
+    assert j["note"] == "" and j["noted"] is False and j["refresh_left"] == 3 and j["dismissed"] is False
+    assert fake.calls == []                                                 # Free: the steps, no model call
+    assert set(j) == {"brand", "date", "built_at", "steps", "note", "noted", "done", "dismissed", "refresh_left"}
+    assert "accountId" not in r.text and "fake" not in r.text
+    # done / undo / dismiss persist in the day's record
+    r = owner.post("/agent/daily", json={"brand": "acme", "op": "done", "step": "campaign"})
+    assert r.status_code == 200 and r.json()["done"] == ["campaign"]
+    assert owner.get("/agent/daily", params={"brand": "acme"}).json()["done"] == ["campaign"]
+    assert owner.post("/agent/daily", json={"brand": "acme", "op": "undo", "step": "campaign"}).json()["done"] == []
+    assert owner.post("/agent/daily", json={"brand": "acme", "op": "done", "step": "nope"}).status_code == 422
+    assert owner.post("/agent/daily", json={"brand": "acme", "op": "done"}).status_code == 422
+    assert owner.post("/agent/daily", json={"brand": "acme", "op": "dismiss"}).json()["dismissed"] is True
+    # Business: the refresh writes the note on the fast model, three times a day at most
+    _plan(env, "business")
+    fake.replies = [{"note": "Conectați contul și porniți prima campanie. Restul vine după."}] * 3
+    r = owner.post("/agent/daily", json={"brand": "acme", "op": "refresh"})
+    assert r.status_code == 200, r.text
+    assert r.json()["note"].startswith("Conecta") and r.json()["noted"] is True and r.json()["refresh_left"] == 2
+    assert len(fake.calls) == 1 and fake.calls[0]["fast"] is True
+    assert "STEPS" in fake.calls[0]["user"] and "Acme" in fake.calls[0]["user"]
+    owner.post("/agent/daily", json={"brand": "acme", "op": "refresh"})
+    owner.post("/agent/daily", json={"brand": "acme", "op": "refresh"})
+    r = owner.post("/agent/daily", json={"brand": "acme", "op": "refresh"})
+    assert r.status_code == 429 and r.headers["X-AdPilot-Code"] == "agent_daily_limit"
+    assert owner.get("/agent/daily", params={"brand": "acme"}).json()["refresh_left"] == 0
+    # another tenant's brand is unknown here; the usage meter never moved (the note is a house cost)
+    assert owner.get("/agent/daily", params={"brand": "globex"}).status_code == 404
+    assert owner.post("/agent/daily", json={"brand": "globex", "op": "dismiss"}).status_code == 404
+    assert owner.get("/agent/usage").json()["agent"]["exchanges"] == 0
+    assert owner.post("/agent/daily", json={"brand": "acme", "op": "burn"}).status_code == 422
