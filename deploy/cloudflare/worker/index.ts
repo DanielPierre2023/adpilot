@@ -143,6 +143,8 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
         !out.ADPILOT_CRON_SECRET?.trim()) {
       throw new Error("Staging requires isolated Convex, auth and scheduler configuration");
     }
+    // A previous rehearsal can leave a Places binding on the shared staging Worker.
+    if (env.STAGING_DISABLE_PLACES === "1") delete out.ADPILOT_PLACES_KEY;
     out.CONVEX_URL = cloud;
     out.CONVEX_SITE_URL = site;
     out.ADPILOT_STORE = "convex";

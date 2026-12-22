@@ -84,7 +84,7 @@ def test_rollout():
 def test_deploy(tmp_path, monkeypatch):
     workflow = yaml.safe_load((s.ROOT / ".github/workflows/staging.yml").read_text())
     assert workflow[True] == {
-        "push": {"branches": [s.BRANCH.removeprefix("refs/heads/")]}
+        "push": {"branches": [s.BRANCH.removeprefix("refs/heads/"), s.TWIN_BRANCH.removeprefix("refs/heads/")]}
     }
     assert all(j["environment"] == "staging" for j in workflow["jobs"].values())
     cf = tmp_path / "deploy/cloudflare"
@@ -264,3 +264,36 @@ def test_packaged_index(tmp_path, monkeypatch):
             assert not staging_index_matches(None)
     finally:
         code_map._load.cache_clear()
+
+
+def test_twin_branch_requires_disposable_rehearsal():
+    env = ENV | {"GITHUB_REF": s.TWIN_BRANCH}
+    with pytest.raises(SystemExit):
+        s.config(env)
+    with pytest.raises(SystemExit):
+        s.config(env | {"STAGING_TENANTS": "0"*16}, rehearsal=True)
+    assert s.config(env, rehearsal=True) == s.config(ENV)
+
+
+@pytest.mark.parametrize("twin", [True, False])
+def test_twin_staging_excludes_retained_places_binding(tmp_path, twin):
+    cf = tmp_path / "deploy/cloudflare"
+    cf.mkdir(parents=True)
+    path = cf / "wrangler.jsonc"
+    shutil.copy(s.CF / "wrangler.jsonc", path)
+    shutil.copy(s.ROOT / "Dockerfile", tmp_path)
+    s.prepare(tmp_path, "daniel-dobos", SHA, twin=twin)
+    variables = json.loads(path.read_text())["env"]["staging"]["vars"]
+    assert variables.get("STAGING_DISABLE_PLACES") == ("1" if twin else None)
+
+
+def test_twin_selection_expires_after_one_attempt():
+    workflow = yaml.safe_load((s.ROOT / ".github/workflows/staging.yml").read_text())
+    jobs = workflow["jobs"]
+    check = next(step for step in jobs["prepare"]["steps"] if step.get("id") == "check")
+    selector = check["env"]["SELECTED"]
+    assert "vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)]" in selector
+    assert "|| 'unselected'" in selector
+    gates = [step["env"]["STAGING_SHA"] for step in jobs["deploy"]["steps"]
+             if "STAGING_SHA" in step.get("env", {})]
+    assert gates == [selector]

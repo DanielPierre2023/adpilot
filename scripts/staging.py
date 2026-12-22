@@ -19,6 +19,7 @@ from adpilot.staging_access import staging_config_proofs
 ROOT = Path(__file__).resolve().parents[1]
 CF = ROOT / "deploy/cloudflare"
 BRANCH = "refs/heads/feature/phase4-private-tools"
+TWIN_BRANCH = "refs/heads/feature/twin-avatars-release"
 
 
 def require(condition, label):
@@ -26,11 +27,11 @@ def require(condition, label):
         raise SystemExit("Staging stopped. Check " + label)
 
 
-def config(env):
+def config(env, *, rehearsal=False):
     sha = env.get("GITHUB_SHA", "")
     require(
         env.get("GITHUB_REPOSITORY") == "DanielPierre2023/adpilot"
-        and env.get("GITHUB_REF") == BRANCH
+        and (env.get("GITHUB_REF") == BRANCH or (env.get("GITHUB_REF") == TWIN_BRANCH and rehearsal and not env.get("STAGING_TENANTS")))
         and env.get("GITHUB_EVENT_NAME") == "push"
         and re.fullmatch("[a-f0-9]{40}", sha)
         and sha == env.get("STAGING_SHA"),
@@ -215,7 +216,7 @@ def verify(origin, values, sha):
     )
 
 
-def prepare(root, subdomain, sha):
+def prepare(root, subdomain, sha, *, twin=False):
     require(re.fullmatch("[a-z0-9-]{1,63}", subdomain), "workers.dev subdomain")
     origin = f"https://adpilot-staging.{subdomain}.workers.dev"
     path = root / "deploy/cloudflare/wrangler.jsonc"
@@ -244,6 +245,8 @@ def prepare(root, subdomain, sha):
     # Restart a warm staging instance when deploying a new candidate. The
     # actual revision is always read from the image, never the Worker binding.
     target["vars"]["ADPILOT_STAGE_ROLLOUT"] = sha
+    if twin:
+        target["vars"]["STAGING_DISABLE_PLACES"] = "1"
     target["workers_dev"] = True
     target["preview_urls"] = False
     path.write_text(
@@ -299,7 +302,7 @@ def main():
     if rehearsal:
         e["STAGING_SHA"] = e["STAGING_SHA"][3:]
         require(not e.get("STAGING_TENANTS"), "QA mode requires disposable tenants")
-    values = config(e)
+    values = config(e, rehearsal=rehearsal)
     account = e["STAGING_ACCOUNT_ID"]
     token = e.get("SHARED_WORKERS_TOKEN") or e["STAGING_CF_TOKEN"]
     status, response = get(
@@ -313,7 +316,7 @@ def main():
     subdomain = response["result"]["subdomain"]
     if e.get("SHARED_WORKERS_TOKEN"):
         require(subdomain == "daniel-dobos", "shared Workers account identity")
-    origin = prepare(ROOT, subdomain, sha)
+    origin = prepare(ROOT, subdomain, sha, twin=e["GITHUB_REF"] == TWIN_BRANCH)
     if rehearsal:
         from scripts import staging_acceptance as qa
 
@@ -490,6 +493,12 @@ def main():
                             )
                         os.environ["ADPILOT_BROWSER_SECCOMP"] = str(profile)
                     qa.run(values, ids, seed, site)
+                    if e.get("GITHUB_REF") == TWIN_BRANCH:
+                        subprocess.run(
+                            [sys.executable, "-m", "scripts.staging_avatars"],
+                            cwd=ROOT, timeout=300, check=True,
+                            env=dict(fixture_env, QA_OWNER=ids[0], QA_PASSWORD=values["STAGING_PASSWORD"]),
+                        )
                 require(not places_failed and not site_failed, "runner integrations")
                 print(
                     "Scoped rehearsal passed. External integration and human acceptance gates remain."
