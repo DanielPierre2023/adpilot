@@ -355,12 +355,12 @@
   var S = { root: null, cat: null, twins: [], twin: null, scripts: [], script: null, mode: 'list', timers: [] };
 
   var generation = 0;
-  function locationKey() { return 'twin.selection.' + S.cat.studio_scope; }
+  var STUDIO_SELECTION = 'adpilot.twin.selection';
   function remember(t, s) {
     if (!S.cat || !S.cat.studio_scope) return;
     try {
-      if (t) sessionStorage.setItem(locationKey(), JSON.stringify([t.id, s && s.id]));
-      else sessionStorage.removeItem(locationKey());
+      if (t) sessionStorage.setItem(STUDIO_SELECTION + ':' + S.cat.studio_scope, JSON.stringify([t.id, s && s.id]));
+      else sessionStorage.removeItem(STUDIO_SELECTION + ':' + S.cat.studio_scope);
     } catch (e) { /* storage disabled */ }
   }
   function readFailed() {
@@ -858,7 +858,7 @@
     el.appendChild(h('p', {role:'status',text:T('tw.loading')}));
     try {
       await load();
-      try { if (S.cat.studio_scope) ids = JSON.parse(sessionStorage.getItem(locationKey())) || []; } catch (e) { /* optional */ }
+      try { if (S.cat.studio_scope) ids = JSON.parse(sessionStorage.getItem(STUDIO_SELECTION + ':' + S.cat.studio_scope)) || []; } catch (e) { /* optional */ }
       S.twin = S.twins.find(function (t) { return t.id === ids[0]; });
       if (!S.twin) { drawList(); return; }
       await loadScripts();

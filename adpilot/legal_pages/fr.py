@@ -59,6 +59,7 @@ C = {
         "s_dash_stars": "Les campagnes que vous avez marquées d'une étoile sur le tableau de bord. Une liste par utilisateur connecté, nommée d'après l'identifiant interne du compte (jamais votre e-mail).",
         "s_dash_pins": "Les activités que vous avez épinglées sur le tableau de bord. Une liste par utilisateur connecté, nommée d'après l'identifiant interne du compte (jamais votre e-mail).",
         "s_rlang": "La langue d'une page de relecture partagée.",
+        "s_twin_selection": "Identifiants du jumeau et du script sélectionnés pour reprendre après actualisation de cet onglet.",
         "s_rname": "Le nom que vous saisissez sur une page de relecture partagée.",
         "s_rtoken": "La clé d'accès d'un lien de relecture, tant que la page est ouverte.",
         "d_days": "{n} jours", "d_minutes": "{n} minutes",

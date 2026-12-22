@@ -57,6 +57,7 @@ C = {
         "s_dash_stars": "Kampagnen, die Sie im Dashboard mit einem Stern markiert haben. Eine Liste je angemeldetem Nutzer, benannt nach der internen Konto-ID (nie nach Ihrer E-Mail-Adresse).",
         "s_dash_pins": "Aktivitäten, die Sie im Dashboard angeheftet haben. Eine Liste je angemeldetem Nutzer, benannt nach der internen Konto-ID (nie nach Ihrer E-Mail-Adresse).",
         "s_rlang": "Die Sprache einer geteilten Freigabeseite.",
+        "s_twin_selection": "Die Kennungen des gewählten Zwillings und Skripts, damit Sie nach dem Neuladen dieses Tabs fortfahren können.",
         "s_rname": "Der Name, den Sie auf einer geteilten Freigabeseite eingeben.",
         "s_rtoken": "Der Zugangsschlüssel eines Freigabelinks, solange die Seite geöffnet ist.",
         "d_days": "{n} Tage", "d_minutes": "{n} Minuten", "d_until_clear": "Bis Sie die Browserdaten löschen",
