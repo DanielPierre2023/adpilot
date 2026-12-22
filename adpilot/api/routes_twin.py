@@ -337,6 +337,16 @@ def twins_look_delete(tid: str, image_id: str, _r=Depends(require_role("editor")
     return {"deleted": True, "id": mid}
 
 
+@router.post("/twins/{tid}/hd-check")
+def hd_check(tid: str, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
+    aid = acct["id"]
+    rate_limit("twin", aid)
+    try:
+        return tw.check_hd(aid, _twin(aid, tid))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
 @router.post("/twins/{tid}/voice")
 def twins_voice(tid: str, req: VoiceBody, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
     from .. import entitlements as ent

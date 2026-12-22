@@ -534,3 +534,123 @@ def test_twin_remote_storage_outage_never_reports_local_success(monkeypatch):
     monkeypatch.setattr("adpilot.store.get_store", lambda: SimpleNamespace(save_image=lambda data: None))
     assert gallery.save_video(b"video", durable=True) is None
     assert gallery.save_audio(b"audio", durable=True) is None
+
+
+def test_ro_voice_and_saved_look_reach_provider(tenv, monkeypatch):
+    from adpilot import gallery
+    from adpilot.twin import scripts as ts
+    c = tenv["cust"]
+    t, portrait = _ready_twin(tenv)
+    path = "/twins/" + t["id"]
+    c.post(path + "/voice", json={"rung":"economy"})
+    c.post(path + "/looks", json={"prompt":"navy blazer in a newsroom studio"})
+    _drain(tenv)
+    look = c.get(path).json()["looks"][0]["image_id"]
+    assert look and look != portrait
+    text = "Micro, MICRO și Micro. Microfonul funcționează."
+    assert ts.spoken_text({"language":"en"}, {"text":text}) == text
+    assert ts.spoken_text({"language":"ro"}, {"text":"micro.ro și /micro"}) == "micro.ro și /micro"
+    s = _script(c, t, language="ro", scenes=[{"text":text,"look_id":look}], aspects=["9:16"])
+    route = "/twins/scripts/" + s["id"]
+    ids = []
+    orig = gallery.load_image
+    monkeypatch.setattr(gallery, "load_image", lambda mid: ids.append(mid) or orig(mid))
+    monkeypatch.setattr(ts, "_assemble_all", lambda *args: {})
+    assert c.post(route + "/render").status_code == 202
+    _drain(tenv)
+    saved = c.get(route).json()
+    assert saved["status"] == "ready" and saved["scenes"][0]["text"] == text
+    assert look in ids and portrait not in ids
+    speech = [s for s in tenv["ws"].calls if s["url"].endswith("/voice/turbo")][-1]["body"]
+    assert speech["language"] == "ro" and speech["text"] == "mi-cro, mi-cro și mi-cro. Microfonul funcționează."
+    assert c.delete(path + "/looks/" + look).status_code == 200
+    before = len(tenv["ws"].calls)
+    assert c.post(route + "/render").status_code == 409
+    assert len(tenv["ws"].calls) == before
+
+
+def test_hd_check_free_and_submission_timeout_never_repeats(tenv, monkeypatch):
+    c, tw = tenv["cust"], tenv["tw"]
+    t, _ = _ready_twin(tenv)
+    path = "/twins/" + t["id"]
+    c.post(path + "/voice", json={"rung":"economy"})
+    before = tenv["e"].available(tenv["aid"])
+    assert tenv["other"].post(path + "/hd-check").status_code == 404
+    assert not c.post(path + "/hd-check").json()["eligible"]
+    monkeypatch.setattr(tw, "_audible_seconds", lambda data: 10.1)
+    assert c.post(path + "/hd-check").json() == {"audible_seconds":10.1, "eligible":True, "minimum_seconds":10}
+    assert tenv["e"].available(tenv["aid"]) == before
+    calls = []
+
+    def lost(*a, **kw):
+        calls.append(1)
+        raise TimeoutError()
+
+    monkeypatch.setattr(tw._provider(), "submit_voice_clone", lost)
+    assert c.post(path + "/voice", json={"rung":"premium"}).status_code == 202
+    _drain(tenv)
+    assert calls == [1]
+    assert c.get(path).json()["voice"]["rung"] == "economy"
+    assert tenv["e"].available(tenv["aid"]) == before
+
+
+def test_audio_boundaries_and_repeated_captions(tmp_path):
+    import wave
+    from adpilot.twin.timing import narration
+    from adpilot.video.captions import segments, Word
+    f = tmp_path / "sample.wav"
+    with wave.open(str(f), "wb") as w:
+        w.setparams((1,2,8000,0,"NONE",""))
+        w.writeframes(bytes(8000)+b"\x00\x20"*2400+bytes(16000)+b"\x00\x20"*7200+bytes(3200))
+    duration, words = narration(str(f), "Micro acum")
+    assert duration == pytest.approx(2.9)
+    assert [(w.start,w.end) for w in words] == [(.5,.8),(1.8,2.7)]
+    caps = [{"text":"Micro acum", "start":i,"end":i+3} for i in [0,3]]
+    timed = {("Micro acum",i): [Word(w.text,w.start+i,w.end+i) for w in words] for i in [0,3]}
+    out, n = segments(caps,"highlight",timed=timed)
+    assert n == 2 and [g.start for g in out] == [.5,1.8,3.5,4.8]
+    assert out[0].end == .8 and out[2].end == 3.8
+
+
+def test_clone_identifier_is_not_a_video(monkeypatch):
+    from adpilot.providers import video_router as vr
+    p = vr.WaveSpeedProvider()
+    sub = vr.Submitted("wavespeed","minimax/voice-clone","prediction000012",0,{"expected_voice_id":"ap123456"})
+    data = {"status":"completed","outputs":["ap123456"]}
+    monkeypatch.setattr(vr, "_http", lambda *a, **k:(200, {"code":200,"data":data}))
+    assert p.poll(sub,"key").state == "done"
+    data["outputs"] = ["other"]
+    assert p.poll(sub,"key").state == "failed"
+    sub.model = "other"
+    data["outputs"] = ["ap123456"]
+    assert p.poll(sub,"key").state == "failed"
+
+
+def test_decoded_export_caption_and_audio_onsets(tmp_path):
+    """Measure actual MP4 frames and sound independently of the timeline data."""
+    import wave
+    from adpilot.twin.timing import narration
+    from adpilot.video.assemble import BrandKit, SceneInput, SpotInput, assemble, ffmpeg_exe
+    f, out = tmp_path / "tone.wav", tmp_path / "render.mp4"
+    with wave.open(str(f), "wb") as w:
+        w.setparams((1,2,8000,0,"NONE",""))
+        tone = b"\x00\x20\x00\xe0" * 4 + b"\x00\x00"*8
+        w.writeframes(bytes(8000)+tone*250+bytes(9600)+tone*250+bytes(3200))
+    duration, words = narration(str(f), "Micro acum")
+    spot = SpotInput([SceneInput(duration=duration, color="#000000", voiceover_path=str(f),
+                                 voice_delay=0, words=words)], BrandKit(name="", watermark=False),
+                     quality="draft", language="ro", captions=[dict(start=0,end=duration,text="Micro acum")],
+                     caption_style={"style":"oneword"})
+    assemble(spot, str(tmp_path), str(out))
+
+    def extract(*args):
+        return subprocess.check_output([ffmpeg_exe(), "-loglevel", "error", "-i", str(out), *args, "pipe:1"],
+                                       timeout=60)
+    video = extract("-an","-vf","scale=160:256,format=gray","-f","rawvideo")
+    audio = memoryview(extract("-vn","-ac","1","-ar","8000","-f","s16le")).cast("h")
+    pixels = 160*256
+    for start in [0.5, 1.6]:
+        sound = next(i/8000 for i in range(int((start-.2)*8000),len(audio)) if abs(audio[i]) > 800)
+        caption = next(i/30 for i in range(int((start-.2)*30),len(video)//pixels)
+                       if max(video[i*pixels:(i+1)*pixels]) > 80)
+        assert abs(sound-start) < .04 and abs(caption-sound) <= .08

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import os
 import re
 import secrets as _rand
@@ -175,12 +176,22 @@ def scene_seconds(text: str) -> float:
     return float(max(MIN_SCENE_S, round(words / WORDS_PER_S)))
 
 
+def spoken_text(rec: dict, sc: dict) -> str:
+    """Speech-only pronunciation. Preserve the script, captions and unrelated words."""
+    text = sc.get("text") or ""
+    if (rec.get("language") or "").lower()[:2] == "ro":
+        return re.sub(r"(?<![\w@./])micro(?!\w|[.][a-z])", "mi-cro", text, flags=re.I)
+    return text
+
+
 def scene_hash(rec: dict, sc: dict, twin: Optional[dict]) -> str:
     from . import speech_rung
 
     voice = speech_rung(twin) if twin else "economy"
     key = "|".join([sc.get("text") or "", sc.get("lookId") or "", sc.get("broll") or "", rec.get("rung") or "",
                     voice, rec.get("language") or "", (rec.get("aspects") or ["9:16"])[0]])
+    if spoken_text(rec, sc) != sc.get("text"):
+        key += "|spoken:" + spoken_text(rec, sc)
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
 
 
@@ -301,6 +312,10 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
     rung = rec.get("rung") if rec.get("rung") in RUNGS else "economy"
     if rung != "economy":
         ent.require_feature(aid, "premium_presenter")
+    from . import face_image_id
+    for sc in rec["scenes"]:
+        if sc.get("lookId") and not face_image_id(twin, sc["lookId"]):
+            raise ValueError("This look is unavailable. Select a saved look before rendering.")
     est = estimate(rec, twin, aid=aid)
     if assembly_only:
         if rec.get("status") != "failed" or not all(e["reused"] for e in est["scenes"]):
@@ -516,7 +531,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     save()
                     continue
                 sc["render"] = {"hash": None}
-                sub = submit_speech(twin, sc["text"], rec.get("language") or "en", key)
+                sub = submit_speech(twin, spoken_text(rec, sc), rec.get("language") or "en", key)
                 usd = speech_cost_usd(twin, len(sc["text"]))
                 pl._record_spend(aid, usd)
                 rd["usd"] = float(rd.get("usd") or 0) + usd
@@ -657,7 +672,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
 def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict:
     from .. import entitlements as ent
     from .. import gallery
-    from ..video.assemble import BrandKit, SceneInput, SpotInput, assemble
+    from ..video.assemble import FPS, BrandKit, SceneInput, SpotInput, assemble
+    from .timing import narration
     from . import provenance_record
 
     scenes = rec.get("scenes") or []
@@ -687,7 +703,9 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                     bp = os.path.join(workdir, f"b{i}.mp4")
                     with open(bp, "wb") as f:
                         f.write(broll)
-            files[i] = (cp, ap, bp, float(r.get("seconds") or scene_seconds(sc["text"])))
+            length, words = narration(ap, sc["text"])
+            # Round up to a frame so the last consonant is never cut off.
+            files[i] = (cp, ap, bp, max(.5, math.ceil(length * FPS) / FPS), words)
         for ai, aspect in enumerate(aspects):
             base = 82 + int(15 * ai / len(aspects))
             ctx.progress(base, f"cutting {aspect}")
@@ -695,20 +713,20 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
             inputs, caps = [], []
             t = 0.0
             for i, sc in enumerate(scenes):
-                cp, ap, bp, secs = files[i]
+                cp, ap, bp, secs, words = files[i]
                 fitted, bfit = cp, bp
                 if bfit and secs >= BROLL_S + 2:
-                    a1 = round((secs - BROLL_S) / 2, 2)
-                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, voiceover_path=ap))
+                    a1 = round((secs - BROLL_S) * FPS / 2) / FPS
+                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, voiceover_path=ap, voice_delay=0, words=words))
                     inputs.append(SceneInput(duration=float(BROLL_S), kind="clip", path=bfit))
-                    inputs.append(SceneInput(duration=round(secs - a1 - BROLL_S, 2), kind="clip", path=fitted,
+                    inputs.append(SceneInput(duration=secs - a1 - BROLL_S, kind="clip", path=fitted,
                                              trim_start=a1 + BROLL_S))
                 else:
-                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, voiceover_path=ap))
+                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, voiceover_path=ap, voice_delay=0, words=words))
                 if style != "off":
                     caps.append({"start": round(t, 2), "end": round(t + secs, 2), "text": sc["text"]})
                 t += secs
-            spot = SpotInput(scenes=inputs, kit=kit, aspect=aspect, quality="standard", captions=caps,
+            spot = SpotInput(scenes=inputs, kit=kit, language=rec.get("language") or "en", aspect=aspect, quality="standard", captions=caps,
                              caption_style={"style": style, "enabled": style != "off"})
             out_path = os.path.join(workdir, f"out-{aspect.replace(':', 'x')}.mp4")
             info = assemble(spot, workdir, out_path, on_step=lambda: ctx.progress(base + int(8 / len(aspects)), "cutting the clips"))

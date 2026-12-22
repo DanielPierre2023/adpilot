@@ -662,6 +662,22 @@ def _audible_seconds(audio: bytes) -> float:
         return 0
 
 
+def check_hd(aid: str, rec: dict) -> dict:
+    """Check only the verified tenant recording. No provider, export, or reservation."""
+    from .. import gallery
+    c = rec.get("consent") or {}
+    mid = c.get("audioId")
+    if (rec.get("status") != "ready" or not c.get("verifiedAt")
+            or (c.get("checks") or {}).get("code_heard") is not True
+            or not mid or not pl._owned(mid, aid)):
+        raise ValueError("Verify the recording first.")
+    audio = gallery.load_audio(mid)
+    if not audio:
+        raise ValueError("The voice recording cannot be loaded right now. Try again later.")
+    audible = _audible_seconds(audio)
+    return {"audible_seconds": audible, "minimum_seconds": 10, "eligible": audible >= 10}
+
+
 def set_voice(account_id: Optional[str], tid: str, *, rung: str) -> dict:
     """Economy: the voice is ready at once (the reference recording is cloned at every speech
     request). Premium: the one-time clone runs as a job. Raises KeyError / ValueError /
@@ -685,11 +701,7 @@ def set_voice(account_id: Optional[str], tid: str, *, rung: str) -> dict:
         ent.require_feature(aid, "premium_presenter")
         if not premium_voice_available():
             raise ValueError("the premium voice is not available right now")
-        from .. import gallery
-        audio = gallery.load_audio(rec["consent"]["audioId"])
-        if not audio:
-            raise ValueError("The voice recording cannot be loaded right now. Try again later.")
-        if _audible_seconds(audio) < 10:
+        if not check_hd(aid, rec)["eligible"]:
             raise ValueError("HD needs at least 10 audible seconds. Record 20–30 seconds of clear speech including the consent sentence. No credits used.")
         if not pl._house_budget_ok(aid, clone_cost_usd("premium")):
             raise ent.QuotaExceeded("The monthly spend cap is reached — try again next period.")
@@ -772,13 +784,18 @@ def run_voice(ctx: jobs.JobContext) -> dict:
             if not pl._house_budget_ok(aid, usd):
                 fail("The house spend ceiling is reached.")
             ctx.progress(15, "learning the voice")
+            # Never repeat a billable clone after an ambiguous submit timeout.
+            if v.get("submitting"):
+                fail("HD submission could not be confirmed. Check its status before trying again.")
             voice_id = "ap1" + _rand.token_hex(10)
+            v.update(submitting=True, voiceId=voice_id)
+            _put(rec, tid, aid)
             sub = p.submit_voice_clone(catalog.pick("clone", "complex").id, audio, key, custom_voice_id=voice_id,
                                        language=rec.get("language") or "en")
-            pl._record_spend(aid, usd)
-            v.update(sub=sub.to_dict(), voiceId=voice_id, spendUsd=usd)
+            v.update(sub=sub.to_dict(), submitting=False, spendUsd=usd)
             rec["voice"] = v
             _put(rec, tid, aid)
+            pl._record_spend(aid, usd)
             raise jobs.Reschedule(pl.POLL_S, "waiting for the voice")
         sub = vr.Submitted.from_dict(v["sub"])
         try:
@@ -792,7 +809,7 @@ def run_voice(ctx: jobs.JobContext) -> dict:
             ctx.progress(min(85, 30 + 5 * (ctx.attempt + 1)), "learning the voice")
             raise jobs.Reschedule(pl.POLL_S, "waiting for the voice")
         if out.state != "done":
-            fail("The voice could not be made from this recording — record the consent clip again.", out.error)
+            fail("HD cloning failed. Check the recording before retrying. Your previous voice is unchanged.", out.error)
         v.pop("fallback", None)
         v.update(status="ready", sub=None, error=None, readyAt=time.time(), usedAt=time.time())
         rec["voice"] = v

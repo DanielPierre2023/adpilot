@@ -119,3 +119,50 @@ def test_reload_recovers_saved_script_and_retries_reads_only():
         assert page.get_by_text("Sample", exact=True).is_visible()
         assert "Private script" not in page.locator("main").inner_text()
         browser.close()
+
+
+def test_saved_look_preflight_and_romanian_hint():
+    source = (Path(__file__).resolve().parents[2] / "adpilot/api/static/ext/47-twin.js").read_text()
+    with pw.sync_playwright() as runtime:
+        try:
+            browser = runtime.chromium.launch()
+        except pw.Error as exc:
+            if "Executable doesn't exist" in str(exc):
+                pytest.skip("install Chromium")
+            raise
+        page = browser.new_page()
+        page.set_default_timeout(5000)
+        page.route("**/*", lambda r: r.fulfill(body="<main></main>", content_type="text/html"))
+        page.goto("https://studio.invalid")
+        page.evaluate("""()=>{
+          const d={};window.calls=[];
+          const t={id:'t1',name:'Sample',status:'ready',language:'ro',portrait:{url:'/original'},
+            looks:[{status:'ready',url:'/blazer',image_id:'look1',prompt:'Navy blazer'}],
+            consent:{},voice:{status:'ready',rung:'economy'}};
+          window.AdPilot={i18n:{add(l,o){if(l==='en')Object.assign(d,o)}}, t:k=>d[k]||k,toast:()=>{},
+            safeUrl:u=>u,registerView:v=>window.panel=v, api:async (path,opts)=>{
+              if(opts.method==='POST')calls.push([path,opts.body]);
+              if(path==='/twins')return {premium_in_plan:true,premium_voice:true,twins:[t]};
+              if(path==='/twins/t1/hd-check')return {eligible:true,audible_seconds:12};
+              if(path==='/twins/scripts')return {...opts.body,id:'s1'};
+              return {scripts:[]};
+            }};
+        }""")
+        page.evaluate("()=>{" + source + "\n}")
+        page.evaluate("()=>panel.render(document.querySelector('main'))")
+        page.get_by_text("Sample", exact=True).click()
+        page.get_by_text("Check HD recording · 0 credits").click()
+        page.get_by_text("12 audible seconds.", exact=False).wait_for()
+        page.get_by_text("New script",exact=True).click()
+        assert page.locator("select:has(option[value=look1])").input_value() == "look1"
+        assert page.locator("img[alt='Navy blazer']").get_attribute("src") == "/blazer"
+        page.locator("textarea").fill("Micro în România.")
+        page.get_by_text("Spoken in Romanian",exact=False).wait_for()
+        page.get_by_text("Add a scene",exact=True).click()
+        page.locator("textarea").last.fill("Micro")
+        page.get_by_text("Save",exact=True).click()
+        requests = page.evaluate("()=>calls")
+        assert [x[0] for x in requests] == ["/twins/t1/hd-check","/twins/scripts"]
+        assert [s["look_id"] for s in requests[-1][1]["scenes"]] == ["look1","look1"]
+        assert requests[-1][1]["scenes"][0]["text"] == "Micro în România."
+        browser.close()

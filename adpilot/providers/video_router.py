@@ -738,7 +738,9 @@ class WaveSpeedProvider(VideoProvider):
         lang = (language or "en")[:2].lower()
         if lang in self.SPEECH_LANG:
             payload["language_boost"] = self.SPEECH_LANG[lang]
-        return self._submit_json(model, payload, key)
+        sub = self._submit_json(model, payload, key)
+        sub.data["expected_voice_id"] = custom_voice_id
+        return sub
 
     # -- portraits (presenter casting): a text brief -> a photoreal portrait of a person who
     # does not exist. 2k output ($0.07 list) so the face holds up as the avatar model's
@@ -996,6 +998,15 @@ class WaveSpeedProvider(VideoProvider):
         if state == "completed":
             outs = d.get("outputs") or []
             url = str(outs[0]) if isinstance(outs, list) and outs else ""
+            expected = sub.data.get("expected_voice_id")
+            if expected and sub.model == "minimax/voice-clone":
+                returned = d.get("voice_id") or d.get("custom_voice_id")
+                if isinstance(outs, list) and outs and isinstance(outs[0], dict):
+                    returned = outs[0].get("voice_id") or outs[0].get("custom_voice_id") or returned
+                if returned and returned != expected:
+                    return PollResult("failed", error="voice identifier mismatch")
+                if returned == expected or url == expected:
+                    return PollResult("done")
             if not url.startswith("https://"):
                 return PollResult("failed", error="wavespeed: no video in the result")
             return PollResult("done", url=url)

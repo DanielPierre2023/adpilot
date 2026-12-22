@@ -458,6 +458,7 @@ class SceneInput:
     color: str = "#0f172a"
     transition: str = "cut"
     voiceover_path: Optional[str] = None
+    voice_delay: float = 0.15
     words: Optional[list] = None      # captions.Word list: the voice-over's word times, from its start
 
 
@@ -646,8 +647,10 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         timed: dict = {}
         for i, sc in enumerate(spot.scenes):
             if sc.words:
-                ws = [_caps.Word(w.text, w.start + starts[i] + 0.15, w.end + starts[i] + 0.15) for w in sc.words]
-                timed[_caps.norm_text(" ".join(w.text for w in ws))] = ws
+                ws = [_caps.Word(w.text, w.start + starts[i] + sc.voice_delay, w.end + starts[i] + sc.voice_delay) for w in sc.words]
+                line = _caps.norm_text(" ".join(w.text for w in ws))
+                timed[line] = ws
+                timed[(line, round(starts[i], 2))] = ws
         body_end = total - (float(spot.end_card.get("duration") or 0) if spot.end_card else 0.0)
         segs, frames, rep = _caps.plan(caps, style, W, H, aspect=spot.aspect, body_end=body_end, timed=timed,
                                        headline=bool(title_bands), watermark=spot.kit.watermark,
@@ -672,7 +675,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     for i, sc in enumerate(spot.scenes):
         if sc.voiceover_path:
             args += ["-i", sc.voiceover_path]
-            vo_inputs.append((n_in, starts[i] + 0.15))
+            vo_inputs.append((n_in, starts[i] + sc.voice_delay))
             n_in += 1
     if not vo_inputs and spot.voiceover_path:
         args += ["-i", spot.voiceover_path]
