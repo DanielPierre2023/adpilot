@@ -50,7 +50,7 @@
 - Produces: `usage(account_id)["agent"] = {"exchanges": int, "credits": int, "house_allowance": int|None, "house_remaining": int|None, "in_block": int, "block_size": int, "tier_max": bool}`.
 - Counters on `BAL/BAL_RID`: `agentHouseRemaining`, `agentExchanges`, `agentCredits`, `agentBlockUsed` (exchanges used in the open Standard block, 0..4).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def test_house_allowance_follows_the_triple_ladder():
@@ -70,28 +70,28 @@ def test_period_reset_restores_the_house_allowance_and_clears_the_block(acct_bus
 def test_usage_reports_the_agent_block(acct_business): ...
 ```
 
-- [ ] **Step 2: Run them to verify they fail**
+- [x] **Step 2: Run them to verify they fail**
 
 Run: `python -m pytest tests/test_entitlements_agent.py -q`
 Expected: FAIL with `ImportError: cannot import name 'take_exchange'`
 
-- [ ] **Step 3: Implement the counters, `take_exchange`, `refund_exchange`, the `usage()["agent"]` block, and the grant in `start_period` / `change_plan` (prorate like `includedRemaining`)**
+- [x] **Step 3: Implement the counters, `take_exchange`, `refund_exchange`, the `usage()["agent"]` block, and the grant in `start_period` / `change_plan` (prorate like `includedRemaining`)**
 
 Block step and charge must be one `draw_down`/`add_counter` sequence guarded the way `reserve()` guards `includedRemaining`; the paid-credit path goes through `reserve(aid, "chat", 1, quality=tier, byo=byo)` + `commit(...)` so the existing ledger and overage apply.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `python -m pytest tests/test_entitlements_agent.py tests/test_entitlements*.py -q`
 Expected: PASS
 
-- [ ] **Step 5: Add the chat rows to the margin test and the doc**
+- [x] **Step 5: Add the chat rows to the margin test and the doc**
 
 In `tests/test_margins.py::worst_costs_usd` add `("chat","standard")` and `("chat","maxim")` computed from `adpilot.agent.costs.worst_exchange_usd(tier)` (Task 4 defines it; stub it here as a module with the two constants `STANDARD_CAPS = dict(prefix=2750, dynamic=3000, out=500)` and `MAXIM_CAPS = dict(prefix=2750, dynamic=3000, out=700)` priced from `providers.costs.llm_price`), weight = `CREDIT_WEIGHTS["chat"][tier] / EXCHANGES_PER_CREDIT[tier]`. Add a `## 1b. Agent exchanges` table to `PRICING_MARGINS.md` with the same columns as section 1.
 
 Run: `python -m pytest tests/test_margins.py -q`
 Expected: PASS (Standard ≈ 2.2× at list prices, Maxim ≈ 5×)
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add adpilot/entitlements.py adpilot/agent/__init__.py adpilot/agent/costs.py PRICING_MARGINS.md tests/test_entitlements_agent.py tests/test_margins.py

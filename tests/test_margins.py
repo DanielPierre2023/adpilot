@@ -80,6 +80,13 @@ def worst_costs_usd() -> dict[tuple[str, str], tuple[str, float]]:
         out[("clone", rung)] = (catalog.pick("clone", cx).id, catalog.usd("clone", cx, 1))
     out[("image", "look")] = ("image-edit", ws.image_edit_cost_usd("2k", 2))
     out[("video", "broll")] = ("wavespeed-draft", ws.cost_usd(twin_scripts.BROLL_S, "draft"))
+    # the Agent: a credit buys EXCHANGES_PER_CREDIT exchanges of the tier, so the cost a
+    # credit must cover is that many worst-case exchanges (every cap filled, prefix written)
+    from adpilot.agent import costs as agent_costs
+    from adpilot.entitlements import EXCHANGES_PER_CREDIT
+    for tier, n in EXCHANGES_PER_CREDIT.items():
+        who, usd = agent_costs.worst_exchange_usd(tier)
+        out[("chat", tier)] = (f"{n} x {who}", usd * n)
     return out
 
 
@@ -119,6 +126,23 @@ def test_the_worst_case_is_the_dearest_provider_in_the_chain_not_the_first():
     worst = worst_costs_usd()[("video", "standard")][1]
     assert worst >= first and worst == max(vr.get_provider(n).cost_usd(BLOCK_S, "standard")
                                            for n in vr.DEFAULT_CHAIN["standard"])
+
+
+def test_agent_exchange_caps_keep_every_tier_under_the_rule_even_uncached():
+    """Standard: 5 exchanges per credit on the main model; Maxim: one exchange on the
+    dearer Maxim model. Both at full caps with the prefix written, not read."""
+    from adpilot.agent import costs as ac
+    from adpilot import entitlements as e
+
+    fx = _fx()
+    for tier, n in e.EXCHANGES_PER_CREDIT.items():
+        who, usd = ac.worst_exchange_usd(tier)
+        assert usd >= ac.exchange_usd(tier, who, cached=True)
+        assert e.CREDIT_WEIGHTS["chat"][tier] * CHEAPEST_EUR_PER_CREDIT >= RULE * usd * n * fx, (tier, who, usd)
+    assert ac.models_for("standard") == [ac.settings().anthropic_model]        # Standard never climbs
+    assert ac.caps("maxim")["out"] > ac.caps("standard")["out"]
+    with pytest.raises(ValueError):
+        ac.caps("turbo")
 
 
 def test_top_up_packs_sell_credits_above_the_cheapest_plan_rate():

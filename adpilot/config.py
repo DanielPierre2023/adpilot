@@ -55,6 +55,8 @@ class Settings:
     # section reading) on Claude Haiku 5.5. Both verified against Anthropic's model list.
     anthropic_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_MODEL", "claude-sonnet-5-5"))
     anthropic_fast_model: str = field(default_factory=lambda: _env("ADPILOT_ANTHROPIC_FAST_MODEL", "claude-haiku-5-5"))
+    # The Agent's Maxim tier (adpilot/agent): a stronger model with larger caps, one credit per exchange.
+    agent_maxim_model: str = field(default_factory=lambda: _env("ADPILOT_AGENT_MAXIM_MODEL", "claude-opus-5-6"))
     # Gemini: the stable 3.8 Flash text model and Nano Banana 2 (3.1 Flash Image).
     gemini_model: str = field(default_factory=lambda: _env("ADPILOT_GEMINI_MODEL", "gemini-3.8-flash"))
     openrouter_model: str = field(default_factory=lambda: _env("ADPILOT_OPENROUTER_MODEL", "openai/gpt-6-luna"))

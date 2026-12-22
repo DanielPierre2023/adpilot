@@ -24,6 +24,7 @@ _LLM_PRICES: dict[str, tuple[float, float]] = {
     "claude-fable-5-2": (8.0, 40.0),
     "claude-fable-5-1": (10.0, 50.0),
     "claude-fable-5": (10.0, 50.0),
+    "claude-opus-5-6": (4.0, 20.0),
     "claude-opus-5-5": (4.0, 20.0),
     "claude-opus-5": (5.0, 25.0),
     "claude-opus-4-8": (5.0, 25.0),
@@ -38,7 +39,7 @@ _DEFAULT_PRICE = (3.0, 15.0)
 # cache-read USD per 1M tokens where the published table lists one; other
 # models use _CACHE_READ_MULT x the input price
 _CACHE_READ_PRICES: dict[str, float] = {
-    "claude-fable-5-2": 0.20, "claude-opus-5-5": 0.20, "claude-sonnet-5-5": 0.10,
+    "claude-fable-5-2": 0.20, "claude-opus-5-6": 0.40, "claude-opus-5-5": 0.20, "claude-sonnet-5-5": 0.10,
 }
 _CACHE_READ_MULT = 0.1
 _CACHE_WRITE_MULT = 1.25

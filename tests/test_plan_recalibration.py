@@ -64,7 +64,10 @@ def test_plan_feature_matrix_is_the_approved_one():
     for k, v in f.items():
         assert set(v) == set(e.FEATURE_KEYS), k
     assert f["free"] == {"cartoon": True, "cartoon_trial": 2, "mascots": 0, "remix": False, "clone": False,
-                         "restyle": False, "presenters": 0, "premium_presenter": False, "twins": 0}
+                         "restyle": False, "presenters": 0, "premium_presenter": False, "twins": 0,
+                         "agent_credits": 3, "agent_maxim": False}
+    assert [f[k]["agent_credits"] for k in ("creator", "business", "agency", "agency_pro")] == [3, 9, 27, 81]
+    assert not f["creator"]["agent_maxim"] and f["business"]["agent_maxim"]
     assert f["creator"]["mascots"] == 1 and f["creator"]["presenters"] == 1 and f["creator"]["remix"]
     assert f["creator"]["twins"] == 1 and f["business"]["twins"] == 3 and f["agency"]["twins"] == 10
     assert f["agency_pro"]["twins"] == -1 and f["enterprise"]["twins"] == -1 and f["owner"]["twins"] == -1
@@ -73,7 +76,8 @@ def test_plan_feature_matrix_is_the_approved_one():
     assert f["business"]["clone"] and f["business"]["restyle"] and f["business"]["premium_presenter"]
     assert f["agency"]["mascots"] == -1 and f["agency"]["presenters"] == 10
     assert f["agency_pro"]["mascots"] == -1 and f["agency_pro"]["presenters"] == -1
-    assert f["enterprise"] == f["agency_pro"] and f["owner"] == f["agency_pro"]
+    assert f["enterprise"] == f["agency_pro"]
+    assert f["owner"] == {**f["agency_pro"], "agent_credits": -1}            # the house workspace: unlimited Agent
     assert e.feature("starter", "presenters") == 1                 # aliases resolve
     with pytest.raises(ValueError):
         e.feature("creator", "nonsense")

@@ -132,7 +132,11 @@ CREDIT_WEIGHTS: dict[str, dict[str, int]] = {
     "avatar": {"economy": 4, "standard": 11, "premium": 25},
     "speech": {"economy": 1, "premium": 2},
     "clone": {"economy": 3, "premium": 30},
+    # The Agent (adpilot/agent): one credit buys EXCHANGES_PER_CREDIT exchanges of the
+    # tier (Standard: a block of 5, taken at the block's first exchange; Maxim: each one).
+    "chat": {"standard": 1, "maxim": 1},
 }
+EXCHANGES_PER_CREDIT: dict[str, int] = {"standard": 5, "maxim": 1}
 CREDIT_WEIGHTS["image"]["look"] = 3
 CREDIT_WEIGHTS["video"]["broll"] = 10
 BLOCK_KINDS = ("video", "avatar")       # charged per started VIDEO_BLOCK_SECONDS block
@@ -142,24 +146,35 @@ VIDEO_BLOCK_SECONDS = 15
 # "mascots" / "presenters" are how many cast characters a brand may keep. "cartoon_trial"
 # is the number of watermarked cartoon stills the Free plan may make in total. "twins" is
 # per ACCOUNT: how many digital twins (own face + voice, Twin Studio) the account may keep.
+# "agent_credits": Agent credits from the house per billing period (used before the plan's
+# credits, not carried over; -1 = unlimited); "agent_maxim": the Agent's Maxim tier.
+AGENT_CREDITS: dict[str, int] = {"free": 3, "creator": 3, "business": 9, "agency": 27, "agency_pro": 81,
+                                 "enterprise": 81, "owner": -1}
 PLAN_FEATURES: dict[str, dict] = {
     "free": {"cartoon": True, "cartoon_trial": 2, "mascots": 0, "remix": False, "clone": False,
-             "restyle": False, "presenters": 0, "premium_presenter": False, "twins": 0},
+             "restyle": False, "presenters": 0, "premium_presenter": False, "twins": 0,
+            "agent_credits": AGENT_CREDITS["free"], "agent_maxim": False},
     "creator": {"cartoon": True, "cartoon_trial": 0, "mascots": 1, "remix": True, "clone": False,
-                "restyle": False, "presenters": 1, "premium_presenter": False, "twins": 1},
+                "restyle": False, "presenters": 1, "premium_presenter": False, "twins": 1,
+               "agent_credits": AGENT_CREDITS["creator"], "agent_maxim": False},
     "business": {"cartoon": True, "cartoon_trial": 0, "mascots": 3, "remix": True, "clone": True,
-                 "restyle": True, "presenters": 3, "premium_presenter": True, "twins": 3},
+                 "restyle": True, "presenters": 3, "premium_presenter": True, "twins": 3,
+                "agent_credits": AGENT_CREDITS["business"], "agent_maxim": True},
     "agency": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
-               "restyle": True, "presenters": 10, "premium_presenter": True, "twins": 10},
+               "restyle": True, "presenters": 10, "premium_presenter": True, "twins": 10,
+              "agent_credits": AGENT_CREDITS["agency"], "agent_maxim": True},
     "agency_pro": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
-                   "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1},
+                   "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1,
+                  "agent_credits": AGENT_CREDITS["agency_pro"], "agent_maxim": True},
     "enterprise": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
-                   "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1},
+                   "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1,
+                  "agent_credits": AGENT_CREDITS["enterprise"], "agent_maxim": True},
     "owner": {"cartoon": True, "cartoon_trial": 0, "mascots": -1, "remix": True, "clone": True,
-              "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1},
+              "restyle": True, "presenters": -1, "premium_presenter": True, "twins": -1,
+             "agent_credits": AGENT_CREDITS["owner"], "agent_maxim": True},
 }
 FEATURE_KEYS = ("cartoon", "cartoon_trial", "mascots", "remix", "clone", "restyle", "presenters",
-                "premium_presenter", "twins")
+                "premium_presenter", "twins", "agent_credits", "agent_maxim")
 for _k, _p in PLANS.items():
     _p["features"] = dict(PLAN_FEATURES[_k])
 
@@ -266,7 +281,8 @@ def feature(plan_name: Optional[str], key: str):
 # what to call a feature in an entitlement error (tenant-facing, no provider names)
 _FEATURE_LABEL = {"cartoon": "Cartoon style", "remix": "Ad remix", "clone": "Video ad clone",
                   "restyle": "Own-ad restyle", "premium_presenter": "The premium presenter tier",
-                  "mascots": "Brand mascots", "presenters": "Generated presenters", "twins": "Twin Studio"}
+                  "mascots": "Brand mascots", "presenters": "Generated presenters", "twins": "Twin Studio",
+                  "agent_maxim": "The Agent's Maxim tier"}
 
 
 def require_feature(account_id: Optional[str], key: str) -> dict:
@@ -402,7 +418,8 @@ def _ensure(aid: str, *, roll: bool = True) -> dict:
                          ("publishesIncludedRemaining", max(0, p["publishes"])),
                          ("publishesPurchasedRemaining", 0), ("publishesUsed", 0),
                          ("byoRemaining", max(0, p["byo_gen_cap"])), ("byoUsed", 0),
-                         ("extraBrands", 0), ("extraSeats", 0), ("houseSpendUsd", 0)):
+                         ("extraBrands", 0), ("extraSeats", 0), ("houseSpendUsd", 0),
+                         (AG_HOUSE, max(0, _agent_allowance(p))), *((f, 0) for f in AG_FIELDS)):
             s.set_counter(BAL, BAL_RID, fld, val, aid, only_if_absent=True)
         per = s.put_record(BAL, PERIOD_RID, {
             "plan": canonical_plan(sub.get("plan")),
@@ -608,6 +625,7 @@ def snapshot(account_id: Optional[str]) -> dict:
                    "video": bool(p["video"]), "watermark": bool(p["watermark"]),
                    "paid_networks": list(p["paid_networks"]), "features": dict(p["features"])},
         "houseSpendUsd": round(float(c.get("houseSpendUsd", 0) or 0), 4),
+        "agent": _agent_block(p, c),
     }
 
 
@@ -832,6 +850,147 @@ def release(res: Optional[Reservation], *, note: str = "work failed") -> None:
         _log.error("reservation %s release record failed: %s", res.id, e)
     _ledger(res.account_id, "refund", "byo" if res.byo else "credits", res.credits,
             reservation=res.id, note=note)
+
+
+# --------------------------------------------------------------------------- #
+# The Agent: exchanges metered in credits (adpilot/agent)
+# --------------------------------------------------------------------------- #
+# Counters (balance, reset every period): agentHouseRemaining = house Agent credits left
+# (PLAN_FEATURES agent_credits), agentExchanges = exchanges this period (all tiers),
+# agentStdExchanges = Standard exchanges this period (the block position is derived from
+# it: credit n buys exchanges 5n-4 .. 5n), agentCredits = credits the Agent took this
+# period (house + plan). BYO exchanges (the account's own model key) cost nothing.
+AG_HOUSE = "agentHouseRemaining"
+AG_FIELDS = ("agentExchanges", "agentStdExchanges", "agentCredits")
+AGENT_TIERS = tuple(EXCHANGES_PER_CREDIT)
+
+
+def _agent_allowance(p: dict) -> int:
+    return int(p["features"].get("agent_credits", 0))
+
+
+def _agent_block(p: dict, c: dict) -> dict:
+    """The snapshot's "agent" block from the plan and the counters."""
+    allowance = _agent_allowance(p)
+    std = int(c.get("agentStdExchanges", 0) or 0)
+    size = EXCHANGES_PER_CREDIT["standard"]
+    return {"exchanges": int(c.get("agentExchanges", 0) or 0), "credits": int(c.get("agentCredits", 0) or 0),
+            "house_allowance": None if allowance < 0 else allowance,
+            "house_remaining": None if allowance < 0 else max(0, int(c.get(AG_HOUSE, 0) or 0)),
+            "in_block": std % size if std % size else (size if std else 0), "block_size": size,
+            "tier_max": bool(p["features"].get("agent_maxim"))}
+
+
+def take_exchange(account_id: Optional[str], tier: str, *, byo: bool = False) -> dict:
+    """Count one Agent exchange of ``tier`` ("standard" | "maxim") and charge it when it
+    opens a new credit: Standard blocks of EXCHANGES_PER_CREDIT exchanges pay at their
+    first exchange, Maxim pays every exchange. House Agent credits go first, then the
+    plan's credits through :func:`reserve`. Returns what was taken (give it to
+    :func:`refund_exchange` if the model call fails): ``charged``, ``source`` (house |
+    included | purchased | byo | None), ``in_block`` (1..size, 0 for BYO), ``block_size``,
+    ``house_remaining`` (None = unlimited), ``counted``, ``tier``, ``fields``.
+    Raises NotEntitled (Maxim outside the plan), QuotaExceeded (nothing left at the start
+    of a block; the exchange is not counted) or StoreUnavailable."""
+    if tier not in EXCHANGES_PER_CREDIT:
+        raise ValueError(f"unknown agent tier {tier!r}")
+    aid = _norm(account_id)
+    p = plan(plan_of(aid))
+    if tier == "maxim" and not p["features"].get("agent_maxim"):
+        raise NotEntitled("The Agent's Maxim tier is not part of your plan. Use the Standard tier, or upgrade "
+                          "to Business to open it.", code="agent_tier_not_in_plan")
+    _ensure(aid)
+    size = EXCHANGES_PER_CREDIT[tier]
+    allowance = _agent_allowance(p)
+    out = {"charged": False, "source": None, "in_block": 0, "block_size": size,
+           "house_remaining": None, "counted": True, "tier": tier, "fields": {}}
+    s = _store()
+    try:
+        s.add_counter(BAL, BAL_RID, "agentExchanges", 1, aid)
+        if byo:
+            out["source"] = "byo"
+            out["house_remaining"] = None if allowance < 0 else max(0, int(_counters(aid).get(AG_HOUSE, 0) or 0))
+            return out
+        if tier == "standard":
+            n = int(s.add_counter(BAL, BAL_RID, "agentStdExchanges", 1, aid))
+            out["in_block"] = (n - 1) % size + 1
+        else:
+            out["in_block"] = 1
+    except Exception as e:
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    if allowance < 0:                                   # the house workspace: nothing to charge
+        return out
+    if out["in_block"] != 1:                            # inside a paid block
+        out["house_remaining"] = max(0, int(_counters(aid).get(AG_HOUSE, 0) or 0))
+        return out
+    # the first exchange of a credit: house Agent credits first, then the plan's credits
+    from .store.records import InsufficientBalance
+
+    try:
+        s.draw_down(BAL, BAL_RID, [AG_HOUSE], 1, aid)
+        out["source"] = "house"
+    except InsufficientBalance:
+        try:
+            res = reserve(aid, "chat", 1, quality=tier, meta={"agent": tier})
+        except EntitlementError as e:
+            _agent_uncount(aid, tier)
+            if isinstance(e, QuotaExceeded):
+                raise QuotaExceeded("No Agent credits left for this period: top up or upgrade your plan to keep "
+                                    "the conversation going.", code=e.code) from None
+            raise
+        commit(res, ref="agent")
+        out["fields"] = dict(res.taken)
+        out["source"] = "purchased" if res.taken.get("purchasedRemaining") else "included"
+    except EntitlementError:
+        raise
+    except Exception as e:
+        _agent_uncount(aid, tier)
+        raise StoreUnavailable("the billing store is unavailable — try again shortly") from e
+    out["charged"] = True
+    try:
+        s.add_counter(BAL, BAL_RID, "agentCredits", 1, aid)
+    except Exception as e:
+        _log.error("agent credit counter failed for %s: %s", aid, e)
+    out["house_remaining"] = max(0, int(_counters(aid).get(AG_HOUSE, 0) or 0))
+    _ledger(aid, "agent", "house" if out["source"] == "house" else "credits", -1,
+            note=f"agent {tier}: exchanges {size} per credit" if size > 1 else f"agent {tier}")
+    return out
+
+
+def _agent_uncount(aid: str, tier: str) -> None:
+    s = _store()
+    for fld in ("agentExchanges",) + (("agentStdExchanges",) if tier == "standard" else ()):
+        try:
+            s.add_counter(BAL, BAL_RID, fld, -1, aid, floor=0)
+        except Exception as e:
+            _log.error("agent counter rollback failed for %s %s: %s", aid, fld, e)
+
+
+def refund_exchange(account_id: Optional[str], taken: Optional[dict]) -> None:
+    """The model gave no answer: the exchange is not counted and whatever
+    :func:`take_exchange` charged goes back (house credit, or the plan's credits).
+    Idempotent per ``taken`` (never raises)."""
+    if not taken or not taken.get("counted"):
+        return
+    aid = _norm(account_id)
+    taken["counted"] = False
+    _agent_uncount(aid, taken.get("tier", "standard"))
+    if not taken.get("charged"):
+        return
+    s = _store()
+    try:
+        s.add_counter(BAL, BAL_RID, "agentCredits", -1, aid, floor=0)
+        if taken.get("source") == "house":
+            s.add_counter(BAL, BAL_RID, AG_HOUSE, 1, aid)
+        else:
+            for fld, amt in (taken.get("fields") or {}).items():
+                if amt:
+                    s.add_counter(BAL, BAL_RID, fld, amt, aid)
+            s.add_counter(BAL, BAL_RID, "used", -1, aid, floor=0)
+    except Exception as e:
+        _log.error("agent refund failed for %s: %s", aid, e)
+    taken["charged"] = False
+    _ledger(aid, "refund", "house" if taken.get("source") == "house" else "credits", 1,
+            note="agent exchange without an answer")
 
 
 def record_house_spend(account_id: Optional[str], usd: float) -> None:
@@ -1449,6 +1608,9 @@ def start_period(account_id: Optional[str], plan_name: str, period_end, *, perio
     s.set_counter(BAL, BAL_RID, "houseSpendUsd", 0, aid)
     for fld in OV_FIELDS:                       # the overage cap is per period
         s.set_counter(BAL, BAL_RID, fld, 0, aid)
+    s.set_counter(BAL, BAL_RID, AG_HOUSE, max(0, _agent_allowance(p)), aid)     # house Agent credits: per period
+    for fld in AG_FIELDS:
+        s.set_counter(BAL, BAL_RID, fld, 0, aid)
     rec = {"plan": pkey, "periodStart": _now_iso(start), "periodEnd": _now_iso(end)}
     # posts scheduled into this period were held under the previous period's end
     # (``publish_window``): keep that key when the renewal starts within a day of it
@@ -1486,6 +1648,7 @@ def change_plan(account_id: Optional[str], plan_name: str, *, actor: str = "admi
         s.set_counter(BAL, BAL_RID, "publishesIncludedRemaining",
                       min(PLANS[pkey]["publishes"], int(c.get("publishesIncludedRemaining", 0))), aid)
         s.set_counter(BAL, BAL_RID, "byoRemaining", 0, aid)
+        s.set_counter(BAL, BAL_RID, AG_HOUSE, min(max(0, _agent_allowance(PLANS[pkey])), int(c.get(AG_HOUSE, 0))), aid)
         per = s.put_record(BAL, PERIOD_RID, {"plan": pkey, "periodStart": _now_iso(), "periodEnd": None}, aid)
         _ledger(aid, "plan_change", "credits", 0, actor=actor, note=f"moved to {pkey}")
         rekey_holds(aid)

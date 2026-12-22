@@ -109,6 +109,27 @@ rule still holds with text included (1.03 / 0.40 = 2.6x). A video run (59 credit
 6.73 EUR) carries ≈ 0.06 EUR of text. Text is material only on the Free plan
 (section 4) and for brand onboarding without any generation (0.07 EUR per brand).
 
+## 2b. The Agent: exchanges metered in credits
+
+The studio's Agent (adpilot/agent) is the one LLM feature that is metered. One exchange
+= one message and its card. Standard: 1 credit per block of 5 exchanges, taken at the
+block's first exchange, on the main model. Maxim (Business and up): 1 credit per
+exchange on `ADPILOT_AGENT_MAXIM_MODEL` (a dearer model, larger caps). Every plan brings
+house Agent credits per period, used before the plan's credits and not carried over:
+Free 3, Creator 3, Business 9, Agency 27, Agency Pro 81 (`PLAN_FEATURES.agent_credits`);
+fully consumed they cost the house at most 0.17 / 0.17 / 0.50 / 1.50 / 4.49 EUR a month.
+An exchange on the tenant's own model key costs 0 credits.
+
+The worst case below fills every cap (`adpilot/agent/costs.py`: static prefix / dynamic
+context / reply, in tokens) at list price with the cached prefix WRITTEN (1.25x) rather
+than read, plus the intent-routing call on the fast model. The engine enforces the caps
+(message truncated, history summarised, reply stopped), so no exchange can cost more.
+
+| action | credits | caps prefix / dynamic / out | model | USD cached | USD worst | worst EUR per credit | revenue EUR @0.114 | price / worst cost | >= 2x |
+|---|---|---|---|---|---|---|---|---|---|
+| chat/standard (5 exchanges per credit) | 1 | 1500 / 2000 / 400 | claude-sonnet-5-5 | 0.0084 | 0.0120 | 0.055 | 0.114 | 2.06x | yes |
+| chat/maxim (1 exchange per credit) | 1 | 2000 / 3000 / 900 | claude-opus-5-6 | 0.0312 | 0.0404 | 0.037 | 0.114 | 3.07x | yes |
+
 ## 3. Per-plan exposure if a user burns the full allowance
 
 Worst EUR per credit over every metered action = video/standard on the seedance
@@ -177,8 +198,12 @@ enforced; Stripe Tax applies the right rate at invoice time either way.
 
 - `tests/test_margins.py`: every CREDIT_WEIGHTS key (except copy) must satisfy
   weight x 0.114 EUR >= 2 x worst-case EUR cost from the real tables; presenter chains
-  must fit the video weights they bill as; free-plan and trial exposure bounds; the
-  top-up packs' price per credit; and this document must name every weight.
+  must fit the video weights they bill as; the Agent's tiers at full caps (times the
+  exchanges a credit buys, prefix written) fit the chat weight and Standard never runs
+  on a dearer model than the main one; free-plan and trial exposure bounds; the top-up
+  packs' price per credit; and this document must name every weight.
+- `tests/test_entitlements_agent.py`: the house ladder, the block arithmetic under
+  concurrency, refunds of unanswered exchanges, the period reset and the Free cap.
 - `tests/test_entitlements_trial.py`, `tests/test_stripe_billing.py` (trial over the
   webhooks, VAT webhooks), `tests/test_billing_overage.py` (no overage on a trial),
   `tests/test_billing_studio_ext.py` (the studio line in five languages).
