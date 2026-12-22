@@ -23,7 +23,7 @@ jobs:
           STORAGE: ${{ vars.STAGING_CONVEX_URL != '' && secrets.STAGING_CONVEX_DEPLOY_KEY != '' }}
           ACCESS: ${{ secrets.STAGING_SEED != '' && secrets.STAGING_PASSWORD != '' && secrets.STAGING_SETUP_TOKEN != '' }}
           DISPOSABLE: ${{ vars.STAGING_TENANTS == '' }}
-          LIVE_TEST: ${{ secrets.STAGING_WAVESPEED_API_KEY != '' }}
+          LIVE_TEST: ${{ secrets.STAGING_WAVESPEED_API_KEY != '' && secrets.STAGING_TWIN_QA_VIDEO_URL != '' }}
         run: |
           for requirement in CLOUD STORAGE ACCESS DISPOSABLE LIVE_TEST; do
             if [[ "${!requirement}" != true ]]; then
@@ -32,7 +32,7 @@ jobs:
           done
       - id: check
         env:
-          SELECTED: ${{ vars.STAGING_SHA }}
+          SELECTED: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars.TWIN_STAGING_SHA || 'unselected') || vars.STAGING_SHA }}
         run: |
           if [[ "$GITHUB_REF_NAME" == "feature/enterprise-twin-studio-v2" && "$SELECTED" != "qa-$GITHUB_SHA" ]]; then
             echo "Twin staging requires an exact qa- selection and disposable tenants." >> "$GITHUB_STEP_SUMMARY"
@@ -73,7 +73,7 @@ jobs:
           deploy/cloudflare/node_modules/.bin/wrangler deploy --help | grep -- --secrets-file
       - name: Deploy isolated backend and check access and revision
         env:
-          STAGING_SHA: ${{ vars.STAGING_SHA }}
+          STAGING_SHA: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars.TWIN_STAGING_SHA || 'unselected') || vars.STAGING_SHA }}
           STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
           STAGING_CONVEX_URL: ${{ vars.STAGING_CONVEX_URL }}
           # Explicitly selected shared account. Never fall back to another token on failure.
@@ -83,10 +83,10 @@ jobs:
           STAGING_SEED: ${{ secrets.STAGING_SEED }}
           STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
           STAGING_SETUP_TOKEN: ${{ secrets.STAGING_SETUP_TOKEN }}
-          STAGING_PLACES_KEY: ${{ secrets.STAGING_PLACES_KEY }}
+          STAGING_PLACES_KEY: ${{ github.ref_name != 'feature/enterprise-twin-studio-v2' && secrets.STAGING_PLACES_KEY || '' }}
           STAGING_TENANTS: ${{ vars.STAGING_TENANTS }}
           STAGING_ADMIN_ID: ${{ vars.STAGING_ADMIN_ID }}
-          STAGING_EXPORT_ORIGIN: ${{ vars.STAGING_EXPORT_ORIGIN }}
+          STAGING_EXPORT_ORIGIN: ${{ github.ref_name != 'feature/enterprise-twin-studio-v2' && vars.STAGING_EXPORT_ORIGIN || '' }}
           STAGING_BROWSER_TOKEN: ${{ secrets.STAGING_BROWSER_TOKEN }}
         run: python3 -m scripts.staging
       - name: Prepare isolated visual screening
@@ -99,7 +99,7 @@ jobs:
         if: github.ref_name == 'feature/enterprise-twin-studio-v2' && vars.TWIN_LIVE_APPROVAL == format('{0}:{1}:{2}', github.sha, github.run_id, github.run_attempt)
         env:
           APPROVED_TEST: ${{ vars.TWIN_LIVE_APPROVAL }}
-          STAGING_SHA: ${{ vars.STAGING_SHA }}
+          STAGING_SHA: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars.TWIN_STAGING_SHA || 'unselected') || vars.STAGING_SHA }}
           STAGING_WAVESPEED_API_KEY: ${{ secrets.STAGING_WAVESPEED_API_KEY }}
           QA_VIDEO: ${{ secrets.STAGING_TWIN_QA_VIDEO_URL }}
         run: '"$RUNNER_TEMP/vision/bin/python" -m scripts.twin_live_check'
