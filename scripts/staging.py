@@ -91,7 +91,7 @@ def config(env):
         {a: ["desktop", "voice"] for a in tenants}
     )
     values["ADPILOT_PLACES_KEY"] = env.get("STAGING_PLACES_KEY") or ""
-    values["ADPILOT_INTELLIGENCE_TOOLS"] = "docs,design,skills,assistant"
+    values["ADPILOT_INTELLIGENCE_TOOLS"] = "docs,design,skills,assistant,agent"
     values["ADPILOT_CODE_MAP_ACL"] = "{}"
     values["ADPILOT_BROWSER_KEYS"] = "{}"
     values["ADPILOT_EXPORT_ORIGINS"] = "{}"

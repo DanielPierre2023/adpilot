@@ -606,6 +606,8 @@ BODY_BRAND_ROUTES = [
     ("POST", "/publish/dm-flows", {"brand": _H, "connection_id": "conn-open-1", "keywords": ["guide"],
                                    "offer": "link", "url": "https://p.example.com/guide"}),
     ("PUT", "/publish/dm-flows/{fid}", {"brand": _H, "connection_id": "conn-open-1", "enabled": False}),
+    ("POST", "/agent/messages", {"brand": _H, "message": "what should we post?",
+                                 "context": {"view": "dashboard", "brand": _H}}),
 ]
 _PATH_IDS = {"/marketing-skills/{task}/draft": "/marketing-skills/social-post/draft",
              "/studio/copy/{key}": "/studio/copy/imgchunked01", "/creatives/{doc_id}": "/creatives/cdchunked1",

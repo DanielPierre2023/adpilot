@@ -43,7 +43,7 @@ def test_errors_return_a_top_level_code_and_keep_the_english_detail(client):
 
 def _codes_raised() -> set:
     codes = set()
-    for f in ("routes_publish.py", "routes_billing.py"):
+    for f in ("routes_publish.py", "routes_billing.py", "routes_agent.py"):
         src = (ROOT / "adpilot" / "api" / f).read_text(encoding="utf-8")
         codes |= set(re.findall(r'_bad\(\s*\d+,(?:[^()]|\([^()]*\))*?,\s*"([a-z_]+)"', src, re.S))
         codes |= set(re.findall(r'"X-AdPilot-Code":\s*"([a-z_]+)"', src))
@@ -74,6 +74,7 @@ def test_every_user_facing_code_has_a_translation_in_all_five_languages():
     codes = _codes_raised()
     assert {"overage_cap_reached", "overage_cap_required", "overage_cap_invalid", "overage_plan_ineligible",
             "overage_unavailable", "overage_needs_subscription", "overage_bad_request"} <= codes
+    assert {"agent_disabled", "agent_no_answer", "agent_tier_not_in_plan", "agent_skill_not_in_plan"} <= codes
     assert {"quota_exceeded", "unknown_brand", "invalid_post",
             "payments_not_configured", "no_destination_connected", "nothing_to_publish", "unknown_group"} <= codes
     i18n = _i18n()

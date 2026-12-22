@@ -243,11 +243,11 @@ def test_context_carries_only_ids_and_fields_never_html(): # a creative whose co
 - `GET /agent/chats?brand=` (viewer) → `{"chats":[...]}` without turns; `GET /agent/chats/{cid}` (viewer); `DELETE /agent/chats/{cid}` (editor); `GET /agent/suggestions?brand=&view=` (viewer, deterministic from `SUGGESTIONS`, filtered by plan); `GET /agent/usage` (viewer) → `usage()["agent"]` plus `tiers: ["standard"] | ["standard","maxim"]` and `skills: [ids for plan]`.
 - Brand ownership through the same `_brand(slug, aid, user)` helper the other routers use; unknown brand → 404 `unknown_brand`.
 
-- [ ] **Step 1: Write the failing route tests** (`test_message_returns_a_card_and_the_agent_usage`, `test_maxim_on_creator_is_refused_with_a_code`, `test_chats_are_listed_per_brand_and_deleted`, `test_suggestions_are_free_and_need_no_model`, `test_failed_model_reply_does_not_count`) and extend the cross-tenant sweep tables.
-- [ ] **Step 2: Run** `python -m pytest tests/test_routes_agent.py tests/test_security_cross_tenant.py tests/test_error_codes.py -q` — Expected: FAIL
-- [ ] **Step 3: Implement the router, register it, add the error codes in five languages**
-- [ ] **Step 4: Run again** plus `tests/test_no_provider_names_in_ui.py` (route sweep) — Expected: PASS
-- [ ] **Step 5: Commit** `git add adpilot/api/routes_agent.py adpilot/api/routers.py adpilot/api/studio.html adpilot/intelligence/features.py tests/test_routes_agent.py tests/test_security_cross_tenant.py tests/test_error_codes.py && git -c core.hooksPath=/dev/null commit -m "agent routes: messages, chats, suggestions and usage, tenant-scoped"`
+- [x] **Step 1: Write the failing route tests** (`test_message_returns_a_card_and_the_agent_usage`, `test_maxim_on_creator_is_refused_with_a_code`, `test_chats_are_listed_per_brand_and_deleted`, `test_suggestions_are_free_and_need_no_model`, `test_failed_model_reply_does_not_count`) and extend the cross-tenant sweep tables.
+- [x] **Step 2: Run** `python -m pytest tests/test_routes_agent.py tests/test_security_cross_tenant.py tests/test_error_codes.py -q` — Expected: FAIL
+- [x] **Step 3: Implement the router, register it, add the error codes in five languages**
+- [x] **Step 4: Run again** plus `tests/test_no_provider_names_in_ui.py` (route sweep) — Expected: PASS
+- [x] **Step 5: Commit** `git add adpilot/api/routes_agent.py adpilot/api/routers.py adpilot/api/studio.html adpilot/intelligence/features.py tests/test_routes_agent.py tests/test_security_cross_tenant.py tests/test_error_codes.py && git -c core.hooksPath=/dev/null commit -m "agent routes: messages, chats, suggestions and usage, tenant-scoped"`
 
 ### Task 7: Panel UI — conversation, cards, composer, metering display
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from . import (  # one module per line keeps track merges conflict-free
     routes_agency,
+    routes_agent,
     routes_billing,
     routes_connect,
     routes_creatives,
@@ -62,6 +63,7 @@ ROUTERS: list = [
     routes_intelligence.router,   # /score/*, /memory/*, /shield/*, /radar/*, /expand/* (intelligence)
     routes_planner.router,        # /plans: campaign planner (dated creative slots for the Calendar)
     routes_team.router,           # /team: Campaign OS — the marketing team that plans unasked
+    routes_agent.router,          # /agent: the side-panel Agent (messages, chats, suggestions, usage)
     routes_presenters.router,     # /presenters: cast synthetic presenters per brand (job), list, patch, delete
     routes_twin.router,           # /twins: Twin Studio — own face + voice with consent, looks, scripts (jobs)
     routes_remix.router,          # /remix/static|clone|restyle (jobs), /remix/runs, /media/upload-video
