@@ -300,6 +300,16 @@ C = {
                  "préfixe stable, 2 000 de contexte et d’historique et 400 de réponse ; Maxim 2 000, 3 000 et 900. Le "
                  "niveau Standard tourne sur le modèle de texte courant de la maison, jamais sur un plus cher ; le modèle "
                  "Maxim est fixé par l’opérateur."),
+                ("Actions (phase 3) : une compétence de phase 3 (variateur, recréation, brief) peut répondre par des cartes "
+                 "d’action avec les champs type, title, action, args et estimate_credits. Le serveur recalcule l’estimation avec les "
+                 "mêmes poids de crédits que les vues, remplit l’image source depuis la création sélectionnée et écarte les "
+                 "propositions que la compétence ne peut pas faire. POST /agent/actions avec brand, action, args et un chat_id facultatif en "
+                 "exécute une : remix_static par la route remix (fonction du forfait, propriété des médias, bouclier de "
+                 "Conformité, réservation de crédits comme dans la vue Remix ; 202 avec la tâche), score_variant par le "
+                 "noteur, team_intent par le lancement d’équipe, plan_preview par le planificateur gouverné avec issue=false "
+                 "(trois étapes au plus ; executed_actions vaut toujours 0, la publication reste au Calendrier et au "
+                 "relecteur). Éditeurs seulement ; une marque invisible pour le compte donne 404 ; le forfait Free reçoit le "
+                 "code 402 de la vue."),
                 ("L’opérateur peut mettre l’Agent en pause pour tous les espaces de travail en retirant agent de la "
                  "liste des outils d’intelligence ; les routes répondent alors 404 avec le code agent_disabled et le "
                  "panneau indique que l’Agent est en pause. Les requêtes sont limitées en débit par compte."),

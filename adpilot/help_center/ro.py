@@ -1108,6 +1108,13 @@ C = {
                 ("Primul mesaj începe o conversație. [[ag2.chats]] listează conversațiile brandului; [[ag2.chats.new]] "
                  "începe alta, iar [[ag2.chats.del]] șterge una. Rândurile mai vechi sunt rezumate, astfel încât o "
                  "conversație lungă își păstrează esența."),
+                ("Unele abilități propun și acțiuni, nu doar cuvinte: [[ag2.skill.variator]] și [[ag2.skill.recreate]] oferă o "
+                 "imagine nouă din fotografia creativului selectat, [[ag2.skill.brief]] un plan pe 30 de zile de la echipa de "
+                 "planificare sau o previzualizare a unui plan guvernat. Un card de acțiune arată mai întâi estimarea în credite "
+                 "(prețul normal al ecranului, nimic în plus pentru Agent); [[ag2.act.run]] vă cere să confirmați un cost înainte "
+                 "să înceapă ceva, iar rezultatul se deschide în ecranul lui. Publicarea nu rulează niciodată dintr-un card: planul "
+                 "este doar previzualizat, iar Calendarul cu revizorul dumneavoastră îl execută. În planul Free propunerile apar "
+                 "cu mesajul planului."),
                 ("Contorizare: un răspuns Standard costă un credit la fiecare {agent_per_credit} schimburi, iar contorul "
                  "de sub caseta de mesaj arată unde vă aflați în blocul curent. În fiecare lună planul dumneavoastră aduce "
                  "credite de Agent din partea casei ({agent_ladder}); ele se folosesc înaintea creditelor proprii și nu se "

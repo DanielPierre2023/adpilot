@@ -1156,6 +1156,13 @@ C = {
                 ("Die erste Nachricht beginnt ein Gespräch. [[ag2.chats]] listet die Gespräche der Marke; "
                  "[[ag2.chats.new]] beginnt ein weiteres und [[ag2.chats.del]] entfernt eines. Ältere Austausche werden "
                  "zusammengefasst, damit ein langes Gespräch das Wesentliche behält."),
+                ("Manche Fähigkeiten schlagen auch Aktionen vor, nicht nur Worte: [[ag2.skill.variator]] und [[ag2.skill.recreate]] "
+                 "bieten ein neues Bild aus dem Foto des ausgewählten Motivs, [[ag2.skill.brief]] einen 30-Tage-Plan vom Planungsteam "
+                 "oder eine Vorschau eines geregelten Plans. Eine Aktionskarte zeigt zuerst die Schätzung in Credits (der normale "
+                 "Preis der Ansicht, nichts extra für den Agenten); [[ag2.act.run]] lässt Sie Kosten bestätigen, bevor etwas startet, "
+                 "und das Ergebnis öffnet sich in seiner Ansicht. Veröffentlicht wird nie aus einer Karte: der Plan wird nur in der "
+                 "Vorschau gezeigt, und der Kalender mit Ihrem Prüfer führt ihn aus. In Free erscheinen die Vorschläge mit der "
+                 "Planmeldung."),
                 ("Zählung: eine Standard-Antwort kostet einen Credit je {agent_per_credit} Austausche, und der Zähler "
                  "unter dem Nachrichtenfeld zeigt, wo Sie im aktuellen Block stehen. Jeden Monat bringt Ihr Plan "
                  "Agent-Credits vom Haus mit ({agent_ladder}); sie werden vor Ihren eigenen Credits verbraucht und nicht "

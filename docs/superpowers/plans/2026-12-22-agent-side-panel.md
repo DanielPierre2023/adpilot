@@ -277,13 +277,13 @@ def test_context_carries_only_ids_and_fields_never_html(): # a creative whose co
 
 ### Task 9: Phase 2 ship
 
-- [ ] **Step 1: Full suite and lints**
+- [x] **Step 1: Full suite and lints**
 
 Run: `python -m pytest -q -p no:cacheprovider 2>&1 | tail -3 && ruff check --select F,E9 --ignore F401,F841 adpilot tests scripts && python scripts/sync_help_labels.py --check && for f in adpilot/api/static/ext/*.js; do node --check "$f"; done`
 Expected: all passed (update the test count in `CLAUDE.md`), ruff clean, labels in sync
 
-- [ ] **Step 2: Push the branch** `git push -u origin claude/focused-gates-vht7ke`
-- [ ] **Step 3: Merge to main with the owner-approved command, alone, then watch `tests` and `deploy` workflows and verify live**: `curl -s $O/health`, `curl -s $O/app/extensions.js | grep -c "ag2.nav"`, `python scripts/live_check.py $O`, open the panel in Chromium against the live origin on three views.
+- [x] **Step 2: Push the branch** `git push -u origin claude/focused-gates-vht7ke`
+- [x] **Step 3: Merge to main with the owner-approved command, alone, then watch `tests` and `deploy` workflows and verify live**: `curl -s $O/health`, `curl -s $O/app/extensions.js | grep -c "ag2.nav"`, `python scripts/live_check.py $O`, open the panel in Chromium against the live origin on three views.
 
 ## Phase 3 — actions from cards
 
@@ -302,7 +302,7 @@ Expected: all passed (update the test count in `CLAUDE.md`), ruff clean, labels 
 
 ### Task 11: Phase 3 ship
 
-- [ ] Repeat Task 9 steps 1–3; update the help article's phase-3 paragraph ×5 and the docs section; verify live that an action card shows the estimate and that a Free account sees the upgrade message, not an error.
+- [x] Repeat Task 9 steps 1–3; update the help article's phase-3 paragraph ×5 and the docs section; verify live that an action card shows the estimate and that a Free account sees the upgrade message, not an error.
 
 ---
 

@@ -301,6 +301,15 @@ C = {
                  "stabil, 2.000 de context și istoric și 400 de răspuns; Maxim 2.000, 3.000 și 900. Nivelul Standard "
                  "rulează pe modelul de text de zi cu zi al casei, niciodată pe unul mai scump; modelul Maxim este stabilit "
                  "de operator."),
+                ("Acțiuni (faza 3): o abilitate de fază 3 (variator, recreare, brief) poate răspunde cu carduri de acțiune "
+                 "cu câmpurile type, title, action, args și estimate_credits. Serverul recalculează estimarea din aceleași "
+                 "greutăți de credite ca ecranele, completează imaginea-sursă din creativul selectat și elimină propunerile "
+                 "pe care abilitatea nu le poate face. POST /agent/actions cu brand, action, args și un chat_id opțional rulează una: "
+                 "remix_static prin ruta de remix (funcția planului, proprietatea media, scutul de Conformitate, rezervarea "
+                 "creditelor ca în ecranul Remix; 202 cu jobul), score_variant prin evaluator, team_intent prin rularea "
+                 "echipei, plan_preview prin planificatorul guvernat cu issue=false (cel mult trei pași; executed_actions este "
+                 "mereu 0, publicarea rămâne în Calendar, cu revizorul). Doar editori; un brand pe care contul nu îl vede "
+                 "primește 404; planul Free primește codul 402 al ecranului."),
                 ("Operatorul poate opri Agentul pentru toate spațiile de lucru scoțând agent din lista uneltelor de "
                  "inteligență; rutele răspund atunci 404 cu codul agent_disabled, iar panoul spune că Agentul este oprit. "
                  "Cererile sunt limitate ca ritm per cont."),

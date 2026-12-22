@@ -1299,6 +1299,15 @@ with typed cards. Design: `docs/superpowers/specs/2026-12-22-agent-panel-design.
   text keys: counted, not charged. Surfaces: compare table row (`cmp_agent`,
   `cmp_maxim`), Stripe product description, Billing usage meter and plan-card line,
   help article `agent`, docs section `agent`, all in five languages.
+- **Actions** (`agent/actions.py`, `POST /agent/actions`, phase 3): phase-3 skills may add
+  `ActionCard{title, action, args, estimate_credits}` (`remix_static`, `score_variant`,
+  `team_intent`, `plan_preview`); `prepare()` keeps only the skill's actions, fills the
+  source picture from the selected creative, recomputes the estimate from
+  `credits_for` and turns an unsourced proposal into `agent_needs_selection`. `run()`
+  calls the existing route functions with the same dependencies (`require_perm`,
+  `require_active_account`, `brand_or_404`, media ownership, Compliance shield, credit
+  reservation); `plan_preview` goes through `routes_workspace.plan(issue=False)`, so
+  nothing is published from the panel. Tests: `tests/test_agent_actions.py`.
 - **Panel** (`49-agent.js` + `.css`): context chips (removable), conversation select
   with new/delete, the thread of cards (draft → Copy; error → "Open <view>" through
   `location.hash`), suggestions while a chat is empty, `/` skill menu and `@` mention

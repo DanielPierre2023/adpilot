@@ -1145,6 +1145,13 @@ C = {
                 ("Le premier message démarre une conversation. [[ag2.chats]] liste les conversations de la marque ; "
                  "[[ag2.chats.new]] en démarre une autre et [[ag2.chats.del]] en supprime une. Les échanges plus anciens "
                  "sont résumés pour qu’une longue conversation garde l’essentiel."),
+                ("Certaines compétences proposent aussi des actions, pas seulement des mots : [[ag2.skill.variator]] et "
+                 "[[ag2.skill.recreate]] offrent une nouvelle image à partir de la photo de la création sélectionnée, "
+                 "[[ag2.skill.brief]] un plan sur 30 jours de l’équipe de planification ou un aperçu d’un plan gouverné. Une carte "
+                 "d’action affiche d’abord l’estimation en crédits (le prix normal de la vue, rien de plus pour l’Agent) ; "
+                 "[[ag2.act.run]] vous demande de confirmer un coût avant tout démarrage, et le résultat s’ouvre dans sa propre vue. "
+                 "La publication ne part jamais d’une carte : le plan est seulement prévisualisé et le Calendrier avec votre "
+                 "relecteur l’exécute. En Free, les propositions s’affichent avec le message du forfait."),
                 ("Décompte : une réponse Standard coûte un crédit pour {agent_per_credit} échanges, et le compteur sous "
                  "la zone de message indique où vous en êtes dans le bloc en cours. Chaque mois, votre forfait apporte "
                  "des crédits Agent offerts par la maison ({agent_ladder}) ; ils sont utilisés avant vos propres crédits "

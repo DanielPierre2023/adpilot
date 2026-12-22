@@ -280,6 +280,15 @@ C = {
                  "caps: Standard 1,500 tokens of stable prefix, 2,000 of context and history and 400 of answer; Maxim "
                  "2,000, 3,000 and 900. The Standard tier runs on the house's everyday text model, never a dearer one; "
                  "the Maxim model is set by the operator."),
+                ("Actions (phase 3): a phase-3 skill (variator, recreate, brief) may answer with action cards "
+                 "with the fields type, title, action, args and estimate_credits. The server recomputes the estimate from the "
+                 "same credit weights the views use, fills the source picture from the selected creative and drops "
+                 "proposals the skill may not make. POST /agent/actions with brand, action, args and an optional chat_id runs one: "
+                 "remix_static through the remix route (plan feature, media ownership, Compliance shield, credit "
+                 "reservation as in the Remix view; 202 with the job), score_variant through the scorer, team_intent "
+                 "through the team run, plan_preview through the governed planner with issue=false (at most three "
+                 "steps; executed_actions is always 0, publishing stays with the Calendar and the reviewer). Editors "
+                 "only; a brand the account cannot see is 404; the Free plan gets the view's own 402 code."),
                 ("The operator can pause the Agent for every workspace by removing agent from the intelligence tools "
                  "list; the routes then answer 404 with the code agent_disabled and the panel says the Agent is paused. "
                  "Requests are rate-limited per account."),

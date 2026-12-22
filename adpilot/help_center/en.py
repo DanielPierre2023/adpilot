@@ -1042,6 +1042,12 @@ C = {
                 ("The first message starts a conversation. [[ag2.chats]] lists the brand's conversations; "
                  "[[ag2.chats.new]] starts another and [[ag2.chats.del]] removes one. Older turns are summarised so a "
                  "long conversation keeps its gist."),
+                ("Some skills propose actions as well as words: [[ag2.skill.variator]] and [[ag2.skill.recreate]] offer a new "
+                 "still from the selected creative's picture, [[ag2.skill.brief]] a 30-day plan from the planning team or a "
+                 "preview of a governed plan. An action card shows the estimate in credits first (the view's normal price, "
+                 "nothing extra for the Agent); [[ag2.act.run]] asks you to confirm a cost before anything starts, and the "
+                 "result opens in its own view. Publishing never runs from a card: the plan is only previewed and the "
+                 "Calendar with your reviewer executes it. On Free the proposals are shown with the plan message."),
                 ("Metering: a Standard answer costs one credit per {agent_per_credit} exchanges, and the counter under "
                  "the message box shows where you are in the current block. Every month your plan brings Agent credits "
                  "from the house ({agent_ladder}); they are used before your own credits and do not carry over."),

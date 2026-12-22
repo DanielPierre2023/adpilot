@@ -306,6 +306,15 @@ C = {
                  "Standard 1.500 Tokens stabiler Präfix, 2.000 Kontext und Verlauf und 400 Antwort; Maxim 2.000, 3.000 "
                  "und 900. Die Stufe Standard läuft auf dem alltäglichen Textmodell des Hauses, nie auf einem teureren; "
                  "das Maxim-Modell legt der Betreiber fest."),
+                ("Aktionen (Phase 3): eine Phase-3-Fähigkeit (Variator, Nachbau, Briefing) darf mit Aktionskarten "
+                 "mit den Feldern type, title, action, args und estimate_credits antworten. Der Server berechnet die Schätzung aus "
+                 "denselben Credit-Gewichten wie die Ansichten neu, ergänzt das Quellbild aus dem ausgewählten Motiv und "
+                 "verwirft Vorschläge, die die Fähigkeit nicht machen darf. POST /agent/actions mit brand, action, args und optionaler chat_id "
+                 "führt einen aus: remix_static über die Remix-Route (Planfunktion, Medieneigentum, Compliance-Schild, "
+                 "Credit-Reservierung wie in der Remix-Ansicht; 202 mit dem Job), score_variant über den Bewerter, team_intent "
+                 "über den Team-Lauf, plan_preview über den geregelten Planer mit issue=false (höchstens drei Schritte; "
+                 "executed_actions ist immer 0, das Veröffentlichen bleibt beim Kalender und dem Prüfer). Nur Editoren; eine "
+                 "Marke, die das Konto nicht sieht, ergibt 404; der Free-Plan erhält den 402-Code der Ansicht."),
                 ("Der Betreiber kann den Agenten für alle Arbeitsbereiche pausieren, indem er agent aus der Liste der "
                  "Intelligence-Werkzeuge entfernt; die Routen antworten dann 404 mit dem Code agent_disabled, und das "
                  "Panel sagt, dass der Agent pausiert ist. Anfragen sind je Konto ratenbegrenzt."),
