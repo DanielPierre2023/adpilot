@@ -53,6 +53,7 @@ C = {
         "s_dash_stars": "Campaigns you starred on the dashboard. One list per signed-in user, named with the account's internal ID (never your email).",
         "s_dash_pins": "Activity entries you pinned on the dashboard. One list per signed-in user, named with the account's internal ID (never your email).",
         "s_rlang": "The language of a shared review page.",
+        "s_twin_selection": "The selected twin and script IDs, so you can resume after reloading this tab.",
         "s_rname": "The name you enter on a shared review page.",
         "s_rtoken": "The access key of a review link while the review page is open.",
         "d_days": "{n} days", "d_minutes": "{n} minutes", "d_until_clear": "Until you clear your browser data",

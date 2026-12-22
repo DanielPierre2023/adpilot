@@ -135,7 +135,13 @@ def twins_list(_r=Depends(require_role("viewer")), aid=Depends(current_account_i
 
     p = ent.plan(ent.plan_of(aid))
     rows = tw._records(aid)
-    return {"twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
+    preview = None
+    if _preview_owner(aid, _r):
+        from ..store import get_store
+        preview = "replay" if get_store().control_read(aid, "twin.economy.preview.v1").get("used") else "WaveSpeed"
+    import hashlib
+    scope = hashlib.sha256(f"{aid}:{_r.get('id')}".encode()).hexdigest()[:24]
+    return {"studio_scope": scope, "owner_preview": preview, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
             "available": tw.available(), "premium_voice": tw.premium_voice_available(),
             "premium_in_plan": bool(p["features"]["premium_presenter"]), "credits": _credits(),
             "consent": {"template": tw.CONSENT_SENTENCE, "min_seconds": tw.CONSENT_MIN_S,
@@ -195,7 +201,7 @@ def scripts_list(twin_id: Optional[str] = None, _r=Depends(require_role("viewer"
         if t is None:
             t = tw.get(aid, r.get("twinId") or "") or {}
             twins[r.get("twinId")] = t
-        out.append(ts.public(r, t or None))
+        out.append(ts.public(r, t or None, aid=aid))
     return {"scripts": out}
 
 
@@ -214,7 +220,7 @@ def scripts_create(req: ScriptCreate, _r=Depends(require_role("editor")), acct=D
 @router.get("/twins/scripts/{sid}")
 def scripts_get(sid: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     rec = _script(aid, sid)
-    return ts.public(rec, tw.get(aid, rec.get("twinId") or ""))
+    return ts.public(rec, tw.get(aid, rec.get("twinId") or ""), aid=aid)
 
 
 @router.patch("/twins/scripts/{sid}")
@@ -226,7 +232,7 @@ def scripts_patch(sid: str, req: ScriptPatch, _r=Depends(require_role("editor"))
         raise HTTPException(404, "unknown script")
     except ValueError as e:
         raise HTTPException(409 if "rendering" in str(e) else 422, str(e))
-    return ts.public(rec, tw.get(aid, rec.get("twinId") or ""))
+    return ts.public(rec, tw.get(aid, rec.get("twinId") or ""), aid=aid)
 
 
 @router.delete("/twins/scripts/{sid}")
@@ -240,7 +246,7 @@ def scripts_delete(sid: str, _r=Depends(require_role("editor")), aid=Depends(cur
 
 
 @router.post("/twins/scripts/{sid}/render", status_code=202)
-def scripts_render(sid: str, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
+def scripts_render(sid: str, assembly_only: bool = False, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
     from .. import entitlements as ent
 
     aid = acct["id"]
@@ -250,7 +256,7 @@ def scripts_render(sid: str, _r=Depends(require_role("editor")), acct=Depends(re
     if not tw.available():
         raise _unavailable()
     try:
-        out = ts.start_render(aid, rec, twin)
+        out = ts.start_render(aid, rec, twin, assembly_only=assembly_only)
     except ent.EntitlementError as e:
         raise ent.http_error(e) from None
     except ValueError as e:
@@ -331,6 +337,39 @@ def twins_look_delete(tid: str, image_id: str, _r=Depends(require_role("editor")
     return {"deleted": True, "id": mid}
 
 
+@router.post("/twins/{tid}/hd-check")
+def hd_check(tid: str, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
+    aid = acct["id"]
+    rate_limit("twin", aid)
+    try:
+        return tw.check_hd(aid, _twin(aid, tid))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+class RecoveryBody(BaseModel):
+    task: str = Field("", pattern=r"^(?:[a-f0-9]{32})?$")
+    expected: str = Field("", pattern=r"^(?:ap1[a-f0-9]{20})?$")
+
+
+@router.post("/twins/{tid}/recover-hd")
+def recover_hd(tid: str, req: RecoveryBody, user=Depends(require_role("owner")), acct=Depends(require_active_account)):
+    from .. import entitlements as ent
+    from ..twin.recovery import recover
+
+    aid = acct["id"]
+    if not _preview_owner(aid, user):
+        raise HTTPException(403, "Platform owner required.")
+    rate_limit("twin", aid)
+    _twin(aid, tid)
+    try:
+        return recover(aid, tid, req.task, req.expected)
+    except ent.EntitlementError as exc:
+        raise ent.http_error(exc) from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
 @router.post("/twins/{tid}/voice")
 def twins_voice(tid: str, req: VoiceBody, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
     from .. import entitlements as ent
@@ -363,3 +402,107 @@ def twins_voice_delete(tid: str, _r=Depends(require_role("editor")), aid=Depends
     return {"deleted": True, "id": tid}
 
 
+
+
+def _preview_owner(aid, user):
+    from ..auth import is_platform_admin
+    return aid == "default" and is_platform_admin(user) and user.get("role") == "owner"
+
+
+@router.post("/twins/{tid}/economy-preview")
+def economy_preview(tid: str, user=Depends(require_role("owner")), acct=Depends(require_active_account)):
+    """One explicit, fixed-text audio test for the operator. Never schedule an avatar."""
+    import base64
+    import time
+    from ..store import get_store
+    from ..video import pipeline as pl
+    from ..video.fetch import fetch_media
+    from .tool_control import row
+
+    aid = acct["id"]
+    if not _preview_owner(aid, user):
+        raise HTTPException(404, "unavailable")
+    rate_limit("twin", aid)
+    rec = _twin(aid, tid)
+    consent = rec.get("consent") or {}
+    voice = rec.get("voice") or {}
+    if (rec.get("status") != "ready" or not consent.get("verifiedAt") or not consent.get("audioId")
+            or (consent.get("checks") or {}).get("code_heard") is not True
+            or voice.get("status") != "ready" or voice.get("rung") != "economy"):
+        raise HTTPException(409, "Verify consent and activate Economy first.")
+    lang = rec.get("language") or "en"
+    text = {
+        "en": "Welcome to AdPilot. This is a short AI-generated voice test.",
+        "de": "Willkommen bei AdPilot. Dies ist ein kurzer KI-generierter Stimmtest.",
+        "ro": "Bun venit la AdPilot. Acesta este un test vocal generat cu inteligență artificială.",
+        "fr": "Bienvenue sur AdPilot. Ceci est un essai de voix générée par intelligence artificielle.",
+        "el": "Καλώς ήρθατε στο AdPilot. Αυτή είναι μια δοκιμή φωνής με τεχνητή νοημοσύνη.",
+    }.get(lang)
+    key = tw._key()
+    if not text or not key or tw.speech_model(rec).id != "heygen/voice/turbo":
+        raise _unavailable()
+    usd = tw.speech_cost_usd(rec, len(text))
+    if not (0 < usd <= 0.005) or not pl._house_budget_ok(aid, usd):
+        raise HTTPException(429, "Preview budget unavailable.")
+    store = get_store()
+    rid = "twin.economy.preview.v1"
+    old = store.control_read(aid, rid)
+    if old.get("seq", 0) or not store.control_commit(aid, [row(rid, old, {"used": 1})]):
+        raise HTTPException(409, "The one-time preview was already requested.")
+    try:
+        submitted = tw.submit_speech(rec, text, lang, key)
+        pl._record_spend(aid, usd)
+        for _ in range(15):
+            result = tw._provider().poll(submitted, key)
+            if result.state == "done":
+                audio = fetch_media(result.url, timeout=10, max_bytes=2_000_000, deadline=12)
+                if not audio or not 0 < tw._seconds_of(audio, ".mp3") <= 30:
+                    break
+                current = _twin(aid, tid)
+                if current.get("status") != "ready" or current.get("voice") != voice or current.get("consent") != consent:
+                    break
+                return JSONResponse({"mp3": base64.b64encode(audio).decode("ascii")},
+                                    headers={"Cache-Control": "private, no-store"})
+            if result.state != "pending":
+                break
+            time.sleep(1)
+    except Exception:
+        pass
+    raise HTTPException(502, "Preview unavailable. No automatic retry.")
+
+
+@router.get("/twins/{tid}/scene-audio")
+def operator_scene_audio(tid: str, user=Depends(require_role("owner")), acct=Depends(require_active_account)):
+    """Play an existing current scene for the verified operator, with no provider call."""
+    from fastapi.responses import Response
+    from .. import gallery
+    from ..video import pipeline as pl
+    aid = acct["id"]
+    if not _preview_owner(aid, user):
+        raise HTTPException(404, "unavailable")
+    rate_limit("twin", aid)
+    rec = _twin(aid, tid)
+    consent = rec.get("consent") or {}
+    voice = rec.get("voice") or {}
+    if (rec.get("status") != "ready" or not consent.get("verifiedAt") or not consent.get("audioId")
+            or (consent.get("checks") or {}).get("code_heard") is not True
+            or voice.get("status") != "ready" or voice.get("rung") != "economy"):
+        raise HTTPException(409, "Verify consent and activate Economy first.")
+    for script in ts._records(aid, twin_id=tid, limit=20):
+        if script.get("twinId") != tid or script.get("createdAt", 0) < consent["verifiedAt"]:
+            continue
+        for scene in script.get("scenes") or []:
+            audio_id = (scene.get("render") or {}).get("audioId")
+            if (not audio_id or audio_id == consent["audioId"] or not pl._owned(audio_id, aid)
+                    or not ts._current(script, scene, rec, aid)):
+                continue
+            audio = gallery.load_audio(audio_id)
+            if not audio:
+                continue
+            current = _twin(aid, tid)
+            if current.get("status") != "ready" or current.get("voice") != voice or current.get("consent") != consent:
+                raise HTTPException(409, "Consent changed")
+            mime = "audio/wav" if audio.startswith(b"RIFF") else "audio/mpeg"
+            return Response(audio, media_type=mime, headers={"Cache-Control": "private, no-store",
+                                                            "X-Content-Type-Options": "nosniff"})
+    raise HTTPException(404, "No current scene audio")

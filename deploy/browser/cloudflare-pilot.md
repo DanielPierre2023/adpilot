@@ -1,0 +1,13 @@
+# Owner pilot for Cloudflare Browser Run
+
+Enabled only for the opted-in production owner. The Cloudflare Worker runs the existing static layout check on demand using its LAYOUT_BROWSER binding. No scheduler, polling service, separate container, or customer entitlement is added. An existing local browser worker key always takes priority.
+
+## Activation after cost review
+
+1. Check account-wide Browser Run hours, concurrency, container usage and the current [rates](https://developers.cloudflare.com/browser-run/pricing/). The pilot limits attempts, not the Cloudflare bill. Container runtime and other applications can incur fees.
+2. Use only a verified public site approved for processing by Cloudflare. The existing origin, path, robots and rights checks apply. The HTML is serialized into a [Playwright script](https://developers.cloudflare.com/browser-run/script/) after removing scripts, frames, hidden form fields and external links in the document head. Page text, inline attributes, images' URLs and other metadata can still be present. Never use private or personalized pages. JavaScript and networking are disabled in the page context. This checks static markup and inline styling. Dynamic application rendering and interactive browsing are outside this pilot.
+3. The production binding requires the exact owner deployment origin, ADPILOT_OWNER_TOOLS set to 1, an approved origin and the existing scheduler secret. No new Cloudflare credential is needed. The Worker authenticates internal claim and completion requests with the original user session and server secret. The script runs without either credential. An existing local worker key takes precedence. The staging environment has no binding.
+4. Sign in as the default workspace owner. In Web tools run one approved layout check and confirm both 390 and 1440 widths, then review Cloudflare usage. The synchronous request can take several seconds. Retain the same request ID on a retry. The pilot allows ten attempts per UTC month and at most one start every 90 seconds per deployment store. Failures count. The script timeout is 15 seconds and the idle timeout is 10 seconds. Acquisition and network time are separate. Documents over 180,000 escaped characters fail closed.
+5. Set ADPILOT_CF_LAYOUT_PILOT to 0 on the Worker and roll out to disable. Existing customers remain on their previous settings.
+
+Run the offline regression tests with `python -m pytest -q tests/test_cf_layout.py tests/test_webtools.py tests/test_worker_env_allowlist.py`. The provider transport is simulated. A successful Cloudflare Playground screenshot alone does not certify the deployed API path.

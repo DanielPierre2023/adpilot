@@ -15,6 +15,9 @@ jobs:
       - run: ruff check --select F,E9 --ignore F401,F841 adpilot tests scripts
       - name: requirements.lock matches requirements.txt
         run: python scripts/check_lock.py
+      - name: Validate the approved Python symbol index
+        if: github.repository == 'DanielPierre2023/adpilot'
+        run: python scripts/build_code_map.py
 
   test:
     runs-on: ubuntu-latest

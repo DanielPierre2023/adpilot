@@ -78,7 +78,10 @@ def _call(fn, *a, **kw):
 # -- key management (studio session) ----------------------------------------- #
 @router.get("/account/api-keys")
 def keys_list(user=Depends(require_perm("keys.manage")), aid=Depends(current_account_id)):
-    return {"enabled": apikeys.enabled(aid), "scopes": list(apikeys.SCOPES), "keys": apikeys.list_keys(aid)}
+    from .tool_control import guarded, enabled
+
+    return {"enabled": apikeys.enabled(aid), "scopes": list(apikeys.SCOPES), "keys": apikeys.list_keys(aid),
+            "control": guarded(aid) and user.get("role") == "owner", "catalog": enabled("TOOL_CATALOG", aid)}
 
 
 @router.post("/account/api-keys")

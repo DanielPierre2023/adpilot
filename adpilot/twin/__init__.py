@@ -176,6 +176,7 @@ def _put(rec: dict, tid: str, aid: str) -> dict:
 
 def public(rec: dict) -> dict:
     """What a tenant sees: no provider names, no voice ids, no transcript."""
+    from ..private_tools.policy import enabled
     c = rec.get("consent") or {}
     v = rec.get("voice") or {}
     looks = [{"image_id": lk.get("imageId"), "url": lk.get("url"), "prompt": lk.get("prompt"),
@@ -184,7 +185,9 @@ def public(rec: dict) -> dict:
             "status": rec.get("status"),
             "portrait": {"image_id": rec.get("portraitId"), "url": rec.get("portraitUrl")},
             "consent": {"sentence": c.get("sentence"), "code": c.get("code"), "clip_video_id": c.get("clipVideoId"),
-                        "clip_seconds": c.get("clipSeconds"), "verified_at": c.get("verifiedAt"),
+                        "clip_seconds": c.get("clipSeconds"), "verified_at": c.get("verifiedAt"), "encrypted": bool(c.get("protected")),
+                        "private_renewal": bool(not c.get("protected") and rec.get("language") == "en"
+                                                and enabled(rec.get("accountId"), "voice")),
                         "checks": c.get("checks"), "error": c.get("error")},
             "voice": {"status": v.get("status") or "none", "rung": v.get("rung"), "error": v.get("error")},
             "looks": looks, "looks_max": LOOKS_MAX, "error": rec.get("error"), "job_id": rec.get("jobId"),
@@ -254,14 +257,30 @@ def submit_consent(account_id: Optional[str], tid: str, *, video_id: str) -> dic
     if not vid or not pl._owned(vid, aid):
         raise ValueError("unknown clip")
     c = rec.get("consent") or {}
+    from ..private_tools.service import invalidate_twin
+    if rec.get("status") == "ready":
+        if (rec.get("voice") or {}).get("status") == "cloning":
+            raise ValueError("the voice is being checked")
+        rec["previousConsent"] = dict(c)
+    invalidate_twin(aid, tid)
     c.update(clipVideoId=vid, clipSeconds=None, verifiedAt=None, checks=None, error=None)
     rec["consent"] = c
     rec["status"] = "checking"
     rec["error"] = None
+    key = f"twin-verify:{tid}:{vid}"
+    rec["jobId"] = jobs.idempotent_job_id(JOB_VERIFY, aid, key)
     _put(rec, tid, aid)
-    job = jobs.enqueue(JOB_VERIFY, {"twin_id": tid}, aid, max_attempts=3, idempotency_key=f"twin-verify:{tid}:{vid}")
-    rec["jobId"] = job["id"]
-    return {**_put(rec, tid, aid), "job_id": job["id"]}
+    try:
+        job = jobs.enqueue(JOB_VERIFY, {"twin_id": tid, "clip": vid}, aid, max_attempts=3,
+                           idempotency_key=key)
+    except Exception:
+        if rec.get("previousConsent"):
+            rec.update(status="ready", consent=rec.pop("previousConsent"))
+        else:
+            rec.update(status="consent_pending")
+        _put(rec, tid, aid)
+        raise
+    return {**rec, "job_id": job["id"]}
 
 
 def update(aid: str, tid: str, *, name: Optional[str] = None) -> dict:
@@ -304,6 +323,9 @@ def delete(aid: str, tid: str) -> bool:
     if not rec:
         return False
     c = rec.get("consent") or {}
+    from ..private_tools.service import invalidate_twin
+    invalidate_twin(aid, tid)
+    rec.pop("previousConsent", None)
     media = [c.get("audioId")] + [lk.get("imageId") for lk in rec.get("looks") or []]
     _forget_media(media)
     rec.update(status="deleted", looks=[], voice={"status": "none"},
@@ -371,7 +393,14 @@ def run_verify(ctx: jobs.JobContext) -> dict:
     c = rec.get("consent") or {}
     vid = str(c.get("clipVideoId") or "")
 
+    if ctx.payload.get("clip", vid) != vid:
+        raise jobs.PermanentError("superseded verification")
+
     def fail(error: str, *, code: str = "consent_failed") -> dict:
+        if rec.get("previousConsent"):
+            rec.update(consent={**rec.pop("previousConsent"), "error": error}, status="ready", error=None)
+            _put(rec, tid, aid)
+            raise jobs.PermanentError(error)
         c["error"] = error
         rec.update(consent=c, status="consent_failed", error=error)
         _put(rec, tid, aid)
@@ -390,12 +419,21 @@ def run_verify(ctx: jobs.JobContext) -> dict:
     if not audio:
         fail("No sound was found in the clip — record it again with the microphone on.")
     if not stt.available():
+        if rec.get("previousConsent"):
+            fail("Verification is unavailable. The previous recording was kept.")
         rec.update(status="consent_pending", error=None)
         _put(rec, tid, aid)
         raise jobs.PermanentError("The consent check is not available right now — try again later.")
     ctx.progress(45, "checking the spoken code")
-    transcript = stt.transcribe(audio, rec.get("language") or "en", account_id=aid)
+    try:
+        transcript = stt.transcribe(audio, rec.get("language") or "en", account_id=aid)
+    except Exception:
+        if ctx.attempt >= 3:
+            fail("Verification failed. Try again later.")
+        raise
     if transcript is None:
+        if ctx.attempt >= 3:
+            fail("Verification failed. Try again later.")
         raise RuntimeError("transcription failed")           # retried by the job runner
     heard = code_heard(transcript, str(c.get("code") or ""))
     checks = {"clip_seconds": round(seconds, 1), "code_heard": heard, "face_match": "not_checked",
@@ -403,12 +441,17 @@ def run_verify(ctx: jobs.JobContext) -> dict:
     if not heard:
         c["checks"] = checks
         fail("The code was not heard clearly — read the whole sentence, with the code digit by digit.")
-    saved = gallery.save_audio(audio, aid)
+    from ..private_tools.policy import enabled
+    protected = enabled(aid, "voice")
+    saved = gallery.save_audio(audio, aid, protect=protected, durable=True)
     if not saved:
+        if ctx.attempt >= 3:
+            fail("The new recording could not be saved.")
         raise RuntimeError("could not store the reference recording")
     ctx.progress(90, "saving the consent")
+    rec.pop("previousConsent", None)
     old_audio = c.get("audioId")
-    c.update(audioId=saved[0], clipSeconds=round(seconds, 1), verifiedAt=time.time(), checks=checks, error=None)
+    c.update(audioId=saved[0], protected=protected, clipSeconds=round(seconds, 1), verifiedAt=time.time(), checks=checks, error=None)
     rec.update(consent=c, status="ready", error=None)
     _put(rec, tid, aid)
     if old_audio and old_audio != saved[0]:
@@ -602,6 +645,39 @@ def speech_model(rec: dict):
     return catalog.pick("speech", "complex" if speech_rung(rec) == "premium" else "simple")
 
 
+def _audible_seconds(audio: bytes) -> float:
+    """Conservative local signal check. Silence is not training data, noise can still pass."""
+    from ..video.assemble import ffmpeg_exe
+
+    try:
+        proc = subprocess.run([ffmpeg_exe(), "-v", "error", "-i", "pipe:0", "-vn",
+                               "-t", "120", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1"],
+                              input=audio, capture_output=True, timeout=15)
+        if proc.returncode:
+            return 0
+        samples = memoryview(proc.stdout).cast("h")
+        return sum(max(abs(n) for n in samples[i:i+800]) >= 330
+                   for i in range(0, len(samples)-799, 800)) / 10
+    except (OSError, subprocess.TimeoutExpired, TypeError):
+        return 0
+
+
+def check_hd(aid: str, rec: dict) -> dict:
+    """Check only the verified tenant recording. No provider, export, or reservation."""
+    from .. import gallery
+    c = rec.get("consent") or {}
+    mid = c.get("audioId")
+    if (rec.get("status") != "ready" or not c.get("verifiedAt")
+            or (c.get("checks") or {}).get("code_heard") is not True
+            or not mid or not pl._owned(mid, aid)):
+        raise ValueError("Verify the recording first.")
+    audio = gallery.load_audio(mid)
+    if not audio:
+        raise ValueError("The voice recording cannot be loaded right now. Try again later.")
+    audible = _audible_seconds(audio)
+    return {"audible_seconds": audible, "minimum_seconds": 10, "eligible": audible >= 10}
+
+
 def set_voice(account_id: Optional[str], tid: str, *, rung: str) -> dict:
     """Economy: the voice is ready at once (the reference recording is cloned at every speech
     request). Premium: the one-time clone runs as a job. Raises KeyError / ValueError /
@@ -622,9 +698,13 @@ def set_voice(account_id: Optional[str], tid: str, *, rung: str) -> dict:
     if v.get("status") == "ready" and v.get("rung") == rung:
         return {"status": "ready", "rung": rung, "credits_reserved": 0}
     if rung == "premium":
+        if v.get("reviewPrediction"):
+            raise ValueError("Your HD result needs review. No new clone was ordered.")
         ent.require_feature(aid, "premium_presenter")
         if not premium_voice_available():
             raise ValueError("the premium voice is not available right now")
+        if not check_hd(aid, rec)["eligible"]:
+            raise ValueError("HD needs at least 10 audible seconds. Record 20–30 seconds of clear speech including the consent sentence. No credits used.")
         if not pl._house_budget_ok(aid, clone_cost_usd("premium")):
             raise ent.QuotaExceeded("The monthly spend cap is reached — try again next period.")
     res = ent.reserve(aid, "clone", 1, quality=rung, byo=False, meta={"route": "twins/voice", "twin": tid})
@@ -635,15 +715,19 @@ def set_voice(account_id: Optional[str], tid: str, *, rung: str) -> dict:
         return {"status": "ready", "rung": "economy", "credits_reserved": res.credits}
     rec["voice"] = {"status": "cloning", "rung": "premium", "reservationId": res.id, "sub": None,
                     "voiceId": None, "createdAt": time.time(), "error": None}
+    if v.get("status") == "ready" and v.get("rung") == "economy":
+        rec["voice"]["fallback"] = v
+    key = f"twin-voice:{tid}:{res.id}"
+    rec["voice"]["jobId"] = jobs.idempotent_job_id(JOB_VOICE, aid, key)
     try:
         _put(rec, tid, aid)
-        job = jobs.enqueue(JOB_VOICE, {"twin_id": tid}, aid, max_attempts=3,
-                           idempotency_key=f"twin-voice:{tid}:{res.id}")
+        job = jobs.enqueue(JOB_VOICE, {"twin_id": tid, "reservation": res.id}, aid, max_attempts=3,
+                           idempotency_key=key)
     except Exception:
         ent.release(res, note="twin voice could not be queued")
+        rec["voice"] = v
+        _put(rec, tid, aid)
         raise
-    rec["voice"]["jobId"] = job["id"]
-    _put(rec, tid, aid)
     return {"status": "cloning", "rung": "premium", "credits_reserved": res.credits, "job_id": job["id"]}
 
 
@@ -651,6 +735,8 @@ def delete_voice(aid: str, tid: str) -> bool:
     rec = get(aid, tid)
     if not rec:
         return False
+    from ..private_tools.service import invalidate_twin
+    invalidate_twin(aid, tid)
     rec["voice"] = {"status": "none"}
     _put(rec, tid, aid)
     return True
@@ -673,13 +759,21 @@ def run_voice(ctx: jobs.JobContext) -> dict:
         return {"status": "ready"}
     if v.get("status") != "cloning":
         raise jobs.PermanentError("the voice is not being made")
+    if ctx.payload.get("reservation", v.get("reservationId")) != v.get("reservationId"):
+        raise jobs.PermanentError("superseded voice request")
     res = ent.get_reservation(aid, v.get("reservationId") or "")
 
     def fail(msg: str, raw: str = ""):
         if raw:
             _log.info("twin voice %s failed upstream: %s", tid, str(raw)[:160])
+        review = v.get("sub") if raw and not str(raw).startswith("wavespeed:") else None
+        if review:
+            msg = "The HD result needs review. Keep your recording and contact support before retrying."
         v.update(status="failed", error=msg[:200], sub=None)
-        rec["voice"] = v
+        fallback = v.pop("fallback", None)
+        rec["voice"] = {**fallback, "error": msg[:200]} if fallback else v
+        if review:
+            rec["voice"]["reviewPrediction"] = review
         _put(rec, tid, aid)
         ent.release(res, note="twin voice failed")
         raise jobs.PermanentError(msg)
@@ -697,13 +791,18 @@ def run_voice(ctx: jobs.JobContext) -> dict:
             if not pl._house_budget_ok(aid, usd):
                 fail("The house spend ceiling is reached.")
             ctx.progress(15, "learning the voice")
-            voice_id = "ap" + _rand.token_hex(10)
+            # Never repeat a billable clone after an ambiguous submit timeout.
+            if v.get("submitting"):
+                fail("HD submission could not be confirmed. Check its status before trying again.")
+            voice_id = "ap1" + _rand.token_hex(10)
+            v.update(submitting=True, voiceId=voice_id)
+            _put(rec, tid, aid)
             sub = p.submit_voice_clone(catalog.pick("clone", "complex").id, audio, key, custom_voice_id=voice_id,
                                        language=rec.get("language") or "en")
-            pl._record_spend(aid, usd)
-            v.update(sub=sub.to_dict(), voiceId=voice_id, spendUsd=usd)
+            v.update(sub=sub.to_dict(), submitting=False, spendUsd=usd)
             rec["voice"] = v
             _put(rec, tid, aid)
+            pl._record_spend(aid, usd)
             raise jobs.Reschedule(pl.POLL_S, "waiting for the voice")
         sub = vr.Submitted.from_dict(v["sub"])
         try:
@@ -717,7 +816,8 @@ def run_voice(ctx: jobs.JobContext) -> dict:
             ctx.progress(min(85, 30 + 5 * (ctx.attempt + 1)), "learning the voice")
             raise jobs.Reschedule(pl.POLL_S, "waiting for the voice")
         if out.state != "done":
-            fail("The voice could not be made from this recording — record the consent clip again.", out.error)
+            fail("HD cloning failed. Check the recording before retrying. Your previous voice is unchanged.", out.error)
+        v.pop("fallback", None)
         v.update(status="ready", sub=None, error=None, readyAt=time.time(), usedAt=time.time())
         rec["voice"] = v
         _put(rec, tid, aid)

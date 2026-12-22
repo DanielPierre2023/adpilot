@@ -738,7 +738,9 @@ class WaveSpeedProvider(VideoProvider):
         lang = (language or "en")[:2].lower()
         if lang in self.SPEECH_LANG:
             payload["language_boost"] = self.SPEECH_LANG[lang]
-        return self._submit_json(model, payload, key)
+        sub = self._submit_json(model, payload, key)
+        sub.data["expected_voice_id"] = custom_voice_id
+        return sub
 
     # -- portraits (presenter casting): a text brief -> a photoreal portrait of a person who
     # does not exist. 2k output ($0.07 list) so the face holds up as the avatar model's
@@ -996,6 +998,35 @@ class WaveSpeedProvider(VideoProvider):
         if state == "completed":
             outs = d.get("outputs") or []
             url = str(outs[0]) if isinstance(outs, list) and outs else ""
+            expected = sub.data.get("expected_voice_id")
+            if expected and sub.model == "minimax/voice-clone":
+                # A clone without preview text may have no media. The saved
+                # custom ID belongs to this prediction, never take one from output.
+                if (d.get("id") and d["id"] != sub.ref) or (d.get("model") and d["model"] != sub.model):
+                    return PollResult("failed", error="voice prediction mismatch")
+                if d.get("error"):
+                    return PollResult("failed", error="voice prediction reported an error")
+                values = outs if isinstance(outs, list) else [outs]
+                confirmed = d.get("id") == sub.ref
+                for item in [d, *values]:
+                    if isinstance(item, str) and item.lstrip().startswith("{"):
+                        try:
+                            item = json.loads(item)
+                        except ValueError:
+                            return PollResult("failed", error="invalid voice output")
+                    if isinstance(item, dict):
+                        for id_key in ("voice_id", "custom_voice_id", "voiceId", "customVoiceId"):
+                            if item.get(id_key) == expected:
+                                confirmed = True
+                            if item.get(id_key) and item[id_key] != expected:
+                                return PollResult("failed", error="voice identifier mismatch")
+                    elif item == expected or str(item).startswith("https://"):
+                        confirmed = True
+                    elif item:
+                        return PollResult("failed", error="unrecognized voice output")
+                if not confirmed:
+                    return PollResult("failed", error="unconfirmed voice prediction")
+                return PollResult("done")
             if not url.startswith("https://"):
                 return PollResult("failed", error="wavespeed: no video in the result")
             return PollResult("done", url=url)

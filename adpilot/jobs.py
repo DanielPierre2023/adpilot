@@ -185,6 +185,11 @@ def public(rec: Optional[dict]) -> Optional[dict]:
     return out
 
 
+def idempotent_job_id(kind: str, account_id: str, key: str) -> str:
+    """Let a producer persist its job reference before a fast runner can claim it."""
+    return "j" + hashlib.sha256(f"{_acct(account_id)}|{kind}|{key}".encode()).hexdigest()[:31]
+
+
 def enqueue(kind: str, payload: Optional[dict], account_id: Optional[str], *,
             idempotency_key: Optional[str] = None, max_attempts: int = DEFAULT_MAX_ATTEMPTS,
             delay_s: float = 0.0) -> dict:
@@ -201,7 +206,7 @@ def enqueue(kind: str, payload: Optional[dict], account_id: Optional[str], *,
     aid = _acct(account_id)
     s = _store()
     if idempotency_key:
-        jid = "j" + hashlib.sha256(f"{aid}|{k}|{idempotency_key}".encode()).hexdigest()[:31]
+        jid = idempotent_job_id(k, aid, idempotency_key)
         prev = s.get_record(COLLECTION, jid, aid)
         if prev:
             return prev

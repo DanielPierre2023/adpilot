@@ -155,7 +155,7 @@ def phrases(words: list[Word], max_words: int, max_chars: int) -> list[list[Word
     cur: list[Word] = []
     n = 0
     for w in words:
-        if cur and (len(cur) >= max_words or n + 1 + len(w.text) > max_chars):
+        if cur and (w.start - cur[-1].end >= 0.30 or len(cur) >= max_words or n + 1 + len(w.text) > max_chars):
             out.append(cur)
             cur, n = [], 0
         cur.append(w)
@@ -188,7 +188,7 @@ def segments(captions: list[dict], style_name: str, *, timed: Optional[dict] = N
             e = min(e, float(body_end))
         if e <= s:
             continue
-        real = (timed or {}).get(text)
+        real = (timed or {}).get((text, round(s, 2))) or (timed or {}).get(text)
         words = time_caption({"text": text, "start": s, "end": e}, real)
         if real and words and words[0].start >= s - 0.5:
             used += 1

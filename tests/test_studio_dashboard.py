@@ -52,7 +52,7 @@ def _prelude() -> str:
 var location={origin:'https://app.test'}, window={}, _EXT={views:{},handlers:{}};
 var currentUser=null, current=null, brands=[], _acct=null;
 var _store={}; var localStorage={getItem:k=>(k in _store?_store[k]:null),setItem:(k,v)=>{_store[k]=String(v);}};
-var _els={};
+var _els={}, document={activeElement:null};
 function _el(id){ if(!_els[id]){ const cl=new Set(); _els[id]={id,innerHTML:'',textContent:'',hidden:false,attrs:{},
   setAttribute(k,v){this.attrs[k]=String(v);}, getAttribute(k){return this.attrs[k];},
   classList:{add:c=>cl.add(c),remove:c=>cl.delete(c),contains:c=>cl.has(c),toggle:(c,f)=>{(f===undefined?!cl.has(c):f)?cl.add(c):cl.delete(c);}}}; }

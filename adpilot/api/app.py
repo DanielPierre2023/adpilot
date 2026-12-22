@@ -1492,6 +1492,8 @@ def generate_core(req: GenerateRequest, *, user: Optional[dict]):
                         b, c, concept_id=cid, language=lang, link=link, background_id=bg_id,
                         logo_id=_logo["id"], prompt=prompt if bg_id else "",
                         provider=img_meta.get("provider", "") if bg_id else "")
+                    from ..intelligence.design import apply_active
+                    apply_active(concept_obj, acct["id"])
                     rendered = _rp.render_placements(concept_obj, cplist, acct["id"])
                     primary = rendered[0]
                     c.extra["image"] = _rp.data_uri(primary["png"])

@@ -117,6 +117,8 @@ def create_campaign_kit(p: dict, brand: str, objective: str = "traffic", n_varia
     from .schemas import GenerateRequest
 
     need(p, "generate")
+    from .tool_control import require_approval
+    require_approval(p, "create_campaign_kit")
     _brand(p, brand)
     _active(p)
     body = {"brand": brand, "objective": objective, "n_variants": n_variants,
@@ -128,7 +130,7 @@ def create_campaign_kit(p: dict, brand: str, objective: str = "traffic", n_varia
     except Exception as e:
         raise ApiError(f"invalid request: {str(e)[:300]}") from None
     job = jobs.enqueue(JOB_KIT, {"request": req.model_dump(mode="json"), "userId": p["user"]["id"],
-                                 "keyId": p["key_id"]}, p["account"])
+                                 "keyId": p["key_id"], "policyVersion": p.get("_revision")}, p["account"])
     return public_job(job)
 
 
@@ -179,6 +181,8 @@ def request_approval(p: dict, brand: str, items: list, title: str = "", note: st
     from .. import approvals as ap
 
     need(p, "approvals")
+    from .tool_control import require_approval
+    require_approval(p, "request_approval")
     _brand(p, brand)
     actor = {**ap.actor_user(p["user"]), "via": f"api:{p['key_id']}"}
     try:
@@ -200,6 +204,8 @@ def schedule_post(p: dict, brand: str, caption: str, platform: str = "meta", lin
     from . import routes_publish as _pub
 
     need(p, "publish")
+    from .tool_control import require_approval
+    require_approval(p, "schedule_post")
     _brand(p, brand)
     _active(p)
     try:
@@ -243,6 +249,22 @@ def _register_job() -> None:
             raise jobs.PermanentError(reason)
         p = {"account": ctx.account_id, "user": {k: v for k, v in user.items() if k != "password"},
              "scopes": ["generate"], "key_id": kid}
+        from . import tool_control as ctl
+        from ..store import get_store
+
+        revision = ctx.payload.get("policyVersion")
+        if revision is not None or ctl.guarded(ctx.account_id):
+            head = get_store().control_read(ctx.account_id, "policy")
+            if not revision or revision != head.get("seq"):
+                raise jobs.PermanentError("approval missing or policy changed")
+            request = ctx.payload["request"]
+            units = request["n_variants"] * len(request["platforms"])
+            if ctl.allowed(p, head["policy"], ctl.TOOLS["create_campaign_kit"], request["brand"], units):
+                raise jobs.PermanentError("policy no longer permits generation")
+        try:
+            _brand(p, ctx.payload["request"]["brand"])
+        except ApiError as exc:
+            raise jobs.PermanentError(exc.detail) from None
         ctx.progress(10, "generating")
         req = GenerateRequest(**ctx.payload["request"])
         try:

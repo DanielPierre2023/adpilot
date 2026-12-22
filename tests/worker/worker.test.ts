@@ -31,6 +31,17 @@ describe("containerEnv", () => {
     });
   });
 
+  test("forwards the web tools pilot configuration", () => {
+    const flags = { ADPILOT_PRIVATE_TOOLS: "{}", ADPILOT_WEB_TOOLS: "{}", ADPILOT_BROWSER_KEYS: "{}", ADPILOT_PLACES_KEY: "test", ADPILOT_SITE_TWO_PERSON: "1" };
+    expect(containerEnv(flags)).toMatchObject(flags);
+  });
+
+  test("passes the workspace rollout and repository ACL to containers", () => {
+    const flags = { ADPILOT_INTELLIGENCE: "tenant", ADPILOT_INTELLIGENCE_TOOLS: "design",
+      ADPILOT_CODE_MAP_ACL: '{"DanielPierre2023/adpilot":["engineer"]}' };
+    expect(containerEnv(flags)).toMatchObject(flags);
+  });
+
   test("an explicit ADPILOT_ENV is kept", () => {
     expect(containerEnv({ ADPILOT_ENV: "staging" }).ADPILOT_ENV).toBe("staging");
   });
@@ -405,4 +416,136 @@ describe("edge cache for versioned static assets", () => {
       delete (globalThis as any).caches;
     }
   });
+});
+
+describe("staging container isolation", () => {
+  const pilot = {
+    ADPILOT_STAGE: "staging", ADPILOT_BACKEND_KEY: "test-backend",
+    ADPILOT_AUTH_SECRET: "test-session", ADPILOT_CRON_SECRET: "test-cron",
+    CONVEX_URL: "https://pilot-001.eu-west-1.convex.cloud/",
+  };
+  test("supplies both endpoints and retains production authentication", () => {
+    expect(containerEnv({...pilot, ADPILOT_ENV: "dev", ADPILOT_STORE: "json"})).toMatchObject({
+      ADPILOT_ENV: "production", ADPILOT_STAGE: "staging", ADPILOT_STORE: "convex",
+      CONVEX_URL: "https://pilot-001.eu-west-1.convex.cloud",
+      CONVEX_SITE_URL: "https://pilot-001.eu-west-1.convex.site",
+    });
+  });
+  test.each([
+    {CONVEX_URL: ""}, {ADPILOT_BACKEND_KEY: ""}, {ADPILOT_CRON_SECRET: " "},
+    {ADPILOT_AUTH_SECRET: ""}, {CONVEX_URL: "https://coordinated-otter-408.eu-west-1.convex.cloud"},
+    {CONVEX_SITE_URL: "https://another.convex.site"}, {CONVEX_URL: "http://pilot.convex.cloud"},
+  ])("rejects incomplete or mixed deployment settings %#", (override) => {
+    expect(() => containerEnv({...pilot,...override})).toThrow(/Staging requires/);
+  });
+  test("known staging origin is guarded independently of the marker", () => {
+    expect(() => containerEnv({ADPILOT_PUBLIC_ORIGIN:"https://adpilot-staging.daniel-dobos.workers.dev"})).toThrow();
+  });
+});
+
+describe("private staging edge", () => {
+  const origin = "https://adpilot-staging.test.workers.dev";
+  const password = "a".repeat(64);
+  const env = {ADPILOT_STAGE: "staging", ADPILOT_PUBLIC_ORIGIN: origin,
+    STAGING_PASSWORD: password, ADPILOT_CONTAINER: {}};
+  test("denies missing or incorrect access before reaching the app", async () => {
+    vi.mocked(getContainer).mockClear();
+    expect((await worker.fetch(new Request(origin), env)).status).toBe(401);
+    expect((await worker.fetch(new Request(origin, {headers: {"X-Staging-Access": "b".repeat(64)}}), env)).status).toBe(401);
+    expect((await worker.fetch(new Request(origin), {...env, STAGING_PASSWORD: ""})).status).toBe(403);
+    expect((await worker.fetch(new Request("https://other.example"), env)).status).toBe(403);
+    expect(getContainer).not.toHaveBeenCalled();
+    expect(CONTAINER_ENV_KEYS).not.toContain("STAGING_PASSWORD");
+  });
+  test("strips staging credentials and preserves API bearer", async () => {
+    const fetch = vi.fn(async (_req: Request) => new Response("ok"));
+    vi.mocked(getContainer).mockReturnValue({fetch} as any);
+    for (const basic of [true, false]) {
+      const headers = new Headers();
+      headers.set("Authorization", basic ? "Basic " + btoa("staging:" + password) : "Bearer test");
+      if (!basic) headers.set("X-Staging-Access", password);
+      expect((await worker.fetch(new Request(origin + "/app", {headers}), env)).status).toBe(200);
+      const forwarded = fetch.mock.calls.at(-1)![0].headers;
+      expect(forwarded.get("Authorization")).toBe(basic ? null : "Bearer test");
+      expect(forwarded.has("X-Staging-Access")).toBe(false);
+    }
+  });
+});
+
+test("staging rollout changes the restart fingerprint without claiming the image revision", async () => {
+  const base = { ADPILOT_STAGE: "staging", CONVEX_URL: "https://demo.convex.cloud",
+    ADPILOT_BACKEND_KEY: "k", ADPILOT_AUTH_SECRET: "a", ADPILOT_CRON_SECRET: "c" };
+  const vars = containerEnv({...base, ADPILOT_STAGE_ROLLOUT: "a".repeat(40), ADPILOT_STAGING_REVISION: "bad"});
+  expect(vars.ADPILOT_STAGING_REVISION).toBeUndefined();
+  expect(await envFingerprint(vars)).not.toEqual(await envFingerprint(containerEnv(base)));
+  expect(containerEnv({ADPILOT_STAGE_ROLLOUT: "b".repeat(40)}).ADPILOT_STAGE_ROLLOUT).toBeUndefined();
+});
+
+describe("internal owner workspace", () => {
+  const base = {
+    ADPILOT_PUBLIC_ORIGIN: "https://adpilot.daniel-dobos.workers.dev",
+    ADPILOT_OWNER_TOOLS: "1",
+    ADPILOT_OWNER_EXPORT_ORIGIN: "https://add-individual-solutions.com",
+  };
+  test("preserves customer selections and only adds the internal account", () => {
+    const vars = containerEnv({...base, ADPILOT_INTELLIGENCE:"pilot",
+      ADPILOT_WEB_TOOLS:'{"pilot":["rebuild"]}', ADPILOT_PRIVATE_TOOLS:'{"pilot":[]}'});
+    expect(vars.ADPILOT_INTELLIGENCE).toBe("pilot,default");
+    for (const k of ["ADPILOT_TOOL_CONTROL","ADPILOT_TOOL_CATALOG","ADPILOT_INTEL_EXPORT"]) {
+      expect(vars[k]).toBe("default");
+    }
+    expect(JSON.parse(vars.ADPILOT_WEB_TOOLS)).toEqual({pilot:["rebuild"],default:["places","browser","rebuild"]});
+    expect(JSON.parse(vars.ADPILOT_PRIVATE_TOOLS)).toEqual({pilot:[],default:["voice","desktop"]});
+    expect(JSON.parse(vars.ADPILOT_EXPORT_ORIGINS)).toEqual({default:[base.ADPILOT_OWNER_EXPORT_ORIGIN]});
+    for (const k of ["ADPILOT_CODE_MAP_ACL","ADPILOT_PLACES_KEY","ADPILOT_BROWSER_KEYS","ADPILOT_OWNER_TOOLS"]) {
+      expect(vars[k]).toBeUndefined();
+    }
+  });
+  test("requires explicit production opt-in and exact origin", () => {
+    for (const override of [{ADPILOT_OWNER_TOOLS:""}, {ADPILOT_STAGE:"test"},
+      {ADPILOT_PUBLIC_ORIGIN:"https://other.example"}, {ADPILOT_ENV:"dev"}]) {
+      expect(containerEnv({...base,...override}).ADPILOT_INTELLIGENCE).toBeUndefined();
+    }
+    expect(containerEnv({...base,ADPILOT_OWNER_EXPORT_ORIGIN:"https://other.example"}).ADPILOT_EXPORT_ORIGINS).toBeUndefined();
+  });
+  test("respects disabled and malformed entries", () => {
+    for (const value of ['{"default":[]}', 'null', '[]', 'invalid']) {
+      expect(containerEnv({...base, ADPILOT_PRIVATE_TOOLS:value}).ADPILOT_PRIVATE_TOOLS).toBe(value);
+    }
+  });
+});
+
+describe("owner Browser Run",()=>{
+ const origin="https://adpilot.daniel-dobos.workers.dev";
+ const env={ADPILOT_PUBLIC_ORIGIN:origin,ADPILOT_OWNER_TOOLS:"1",ADPILOT_CRON_SECRET:"internal-test",
+   LAYOUT_BROWSER:{script:vi.fn()},ADPILOT_CONTAINER:{}};
+ test("requires owner, production, binding and scheduler auth",()=>{
+   expect(containerEnv(env).ADPILOT_CF_LAYOUT_PILOT).toBe("1");
+   for(const prop of ["ADPILOT_OWNER_TOOLS","ADPILOT_CRON_SECRET","LAYOUT_BROWSER","ADPILOT_PUBLIC_ORIGIN"])
+     expect(containerEnv({...env,[prop]:null,ADPILOT_CF_LAYOUT_PILOT:"1"}).ADPILOT_CF_LAYOUT_PILOT).toBeUndefined();
+   expect(containerEnv({...env,ADPILOT_CF_LAYOUT_PILOT:"0"}).ADPILOT_CF_LAYOUT_PILOT).toBeUndefined();
+ });
+ test.each(["ok","error","repeat","invalid","denied"])("private claim and completion %s",async mode=>{
+   const id="br"+"a".repeat(32), lease={id,token:"b".repeat(64)};
+   const metrics=[{width:390},{width:1440}];
+   const script=vi.fn(async()=>{if(mode==="error")throw Error("timeout");
+     return Response.json({success:true,result:mode==="invalid"?[]:metrics})});
+   const fetch=vi.fn(async(r:Request)=>{
+     const path=new URL(r.url).pathname;
+     if(path==="/browser-runs")return Response.json({id,status:"queued",dispatch_layout:mode!=="repeat"},{status:202});
+     expect(r.headers.get("X-Cron-Secret")).toBe("internal-test");
+     expect(r.headers.get("Cookie")).toBe("admin=test");
+     if(path.endsWith("internal-claim"))return mode==="denied"?new Response("",{status:403}):Response.json({lease,code:"private script"});
+     expect(path).toBe("/browser-runs/"+id+"/internal-finish");
+     expect(await r.json()).toEqual({...lease,checks:mode==="ok"?metrics:null});
+     return Response.json({status:"done"});
+   });
+   vi.mocked(getContainer).mockReturnValue({fetch} as any);
+   const res=await worker.fetch(new Request(origin+"/api/adpilot/browser-runs",{method:"POST",headers:{Cookie:"admin=test"},body:"{}"}),{...env,LAYOUT_BROWSER:{script}});
+   expect(res.status).toBe(202);
+   expect(await res.text()).not.toMatch(/private script|internal-test|token/);
+   expect(fetch).toHaveBeenCalledTimes(mode==="repeat"?1:mode==="denied"?2:3);
+   expect(script).toHaveBeenCalledTimes(["repeat","denied"].includes(mode)?0:1);
+   if(mode==="ok")expect(script).toHaveBeenCalledWith("private script",{library:"playwright",timeout:15000,keepAlive:10000});
+ });
 });

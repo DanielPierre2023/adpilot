@@ -61,7 +61,8 @@ http.route({
       status: 200,
       headers: {
         "Content-Type": "image/png",
-        "Cache-Control": "public, max-age=31536000, immutable",
+        // Shared storage also carries tenant video and private voice references.
+        "Cache-Control": "private, no-store",
       },
     });
   }),

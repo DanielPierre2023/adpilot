@@ -4849,10 +4849,13 @@ function dashRenderAct(){
 // moment (the scheduled list, a menu) must not be wiped with its anchor: close it, draw,
 // and open it again on the button that replaced the anchor, keeping the focus there.
 function dashRenderAll(){
+  // A late response can replace the disclosure even after Escape closes the panel.
+  const scheduledFocused=!_dashPop && document.activeElement?.dataset.act==='dashSched';
   const p=_dashPop, act=p?p.btn.dataset.act:'', idx=p?p.btn.dataset.i:undefined;
   const had=!!p&&(document.activeElement===p.btn||p.el.contains(document.activeElement));
   if(p) dashClosePop(false);
   dashRenderHead(); dashRenderBrand(); dashRenderCamp(); dashRenderPlan(); dashRenderCal(); dashRenderAct();
+  if(scheduledFocused) document.querySelector('[data-act="dashSched"]')?.focus({preventScroll:true});
   if(!act||typeof ACT[act]!=='function') return;
   const nb=document.querySelector('[data-act="'+act+'"]'+(idx!==undefined?'[data-i="'+idx+'"]':''));
   if(!nb) return;

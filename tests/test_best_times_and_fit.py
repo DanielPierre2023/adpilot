@@ -211,3 +211,16 @@ def test_publish_preview_strips_invisible_marks_from_captions(env):
     assert r.status_code == 200, r.text
     d = r.json()["destinations"][0]
     assert "\u200b" not in d["caption"] and "\u00ad" not in d["caption"] and d["caption"].startswith("Clean me now")
+
+
+def test_quarter_hour_rounding_never_recommends_closing_time():
+    from adpilot.publish import best_times as bt
+
+    zone = "Europe/Athens"
+    z = ZoneInfo(zone)
+    now = datetime(2026, 12, 22, 10, 37, tzinfo=z)
+    window = bt.next_window("meta", zone, now)
+    assert not window["open"]
+    assert bt.best_slot("meta", zone, now) == window["start"] == datetime(2026, 12, 23, 9, tzinfo=z)
+    earlier = now.replace(minute=30)
+    assert bt.best_slot("meta", zone, earlier) == earlier.replace(minute=45)

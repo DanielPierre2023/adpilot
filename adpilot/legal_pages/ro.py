@@ -59,6 +59,7 @@ C = {
         "s_dash_stars": "Campaniile marcate cu stea pe panou. O listă pentru fiecare utilizator autentificat, denumită după ID-ul intern al contului (niciodată după e-mail).",
         "s_dash_pins": "Activitățile fixate pe panou. O listă pentru fiecare utilizator autentificat, denumită după ID-ul intern al contului (niciodată după e-mail).",
         "s_rlang": "Limba unei pagini de revizuire partajate.",
+        "s_twin_selection": "Identificatorii geamănului și ai scenariului selectat, pentru a continua după reîncărcarea filei.",
         "s_rname": "Numele pe care îl introduceți pe o pagină de revizuire partajată.",
         "s_rtoken": "Cheia de acces a unui link de revizuire, cât timp pagina este deschisă.",
         "d_days": "{n} zile", "d_minutes": "{n} minute", "d_until_clear": "Până când ștergeți datele browserului",

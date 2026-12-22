@@ -80,6 +80,9 @@ def next_window(network: str, tz: Optional[str], now: Optional[datetime] = None,
     z = _slots._zone(tz)
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     local = now.astimezone(z)
+    # The unrounded lead can fit while the actual quarter-hour slot lands at closing.
+    earliest = (_slots.first_slot(now) if lead_s == _slots.LEAD_S
+                else now + timedelta(seconds=lead_s))
     sh, eh = w["hours"]
     for ahead in range(0, 8):
         day = local.date() + timedelta(days=ahead)
@@ -87,7 +90,7 @@ def next_window(network: str, tz: Optional[str], now: Optional[datetime] = None,
             continue
         start = datetime.combine(day, dtime(sh), tzinfo=z)
         end = datetime.combine(day, dtime(eh), tzinfo=z)
-        if ahead == 0 and local + timedelta(seconds=lead_s) >= end:
+        if ahead == 0 and earliest >= end:
             continue                       # today's window is over (or about to be)
         return {"start": start.astimezone(timezone.utc), "end": end.astimezone(timezone.utc),
                 "open": ahead == 0 and local >= start}

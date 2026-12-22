@@ -63,7 +63,7 @@ PROCESSORS: tuple[tuple[str, str, str, str, str], ...] = (
 # per signed-in user); tests/test_legal_pages.py only accepts that form for a listed key.
 LOCAL_KEYS = ("ap_cookie_ack", "adpilot_locale", "adpilot.theme", "adpilot.rail", "adpilot_brand", "adpilot_ob_done",
               "adpilot.dash.stars", "adpilot.dash.pins", "adpilot.review.lang")
-SESSION_KEYS = ("adpilot.review.name", "adpilot.review.token")
+SESSION_KEYS = ("adpilot.twin.selection", "adpilot.review.name", "adpilot.review.token")
 
 
 def storage() -> list[tuple[str, str, str, str, str]]:
@@ -83,6 +83,7 @@ def storage() -> list[tuple[str, str, str, str, str]]:
         ("adpilot.dash.stars", "t_local", "s_dash_stars", "d_until_clear", "cat_functional"),
         ("adpilot.dash.pins", "t_local", "s_dash_pins", "d_until_clear", "cat_functional"),
         ("adpilot.review.lang", "t_local", "s_rlang", "d_until_clear", "cat_functional"),
+        ("adpilot.twin.selection", "t_session", "s_twin_selection", "d_tab", "cat_functional"),
         ("adpilot.review.name", "t_session", "s_rname", "d_tab", "cat_functional"),
         ("adpilot.review.token", "t_session", "s_rtoken", "d_tab", "cat_necessary"),
     ]

@@ -24,7 +24,7 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "ADPILOT_ENCRYPTION_KEY", "ADPILOT_ENCRYPTION_KEY_PREVIOUS", "ADPILOT_OPEN_SIGNUP", "ADPILOT_LIVE_CONFIRM",
   "ADPILOT_REQUIRE_EMAIL_VERIFICATION",
   // deployment / runtime configuration
-  "ADPILOT_ENV", "ADPILOT_PUBLIC_ORIGIN", "ADPILOT_ALLOWED_ORIGINS", "ADPILOT_STORE",
+  "ADPILOT_ENV", "ADPILOT_STAGE", "ADPILOT_PUBLIC_ORIGIN", "ADPILOT_ALLOWED_ORIGINS", "ADPILOT_STORE",
   "CONVEX_URL", "CONVEX_SITE_URL", "CONVEX_AUTH_TOKEN",
   "ADPILOT_LLM_CHAIN", "ADPILOT_LLM_PROVIDER", "ADPILOT_IMAGE_PROVIDER", "ADPILOT_VIDEO_PROVIDER",
   "ADPILOT_ANTHROPIC_MODEL", "ADPILOT_ANTHROPIC_FAST_MODEL", "ADPILOT_OPENAI_MODEL",
@@ -110,6 +110,12 @@ export const CONTAINER_ENV_KEYS: readonly string[] = [
   "ADPILOT_LLM_PREFER_OPENAI", "ADPILOT_LLM_PRICES", "ADPILOT_ACCOUNT_SPEND_CAP_USD",
   "ADPILOT_USD_PER_CREDIT_CEILING", "ADPILOT_MAX_DAILY_BUDGET", "ADPILOT_MAX_TOTAL_BUDGET",
   "ADPILOT_SERVE_LEGACY_MEDIA", "ADPILOT_MONTHLY_CAP", "ADPILOT_RATE_SCRAPE_PER_MIN",
+  "ADPILOT_TOOL_CATALOG", "ADPILOT_TOOL_CONTROL", "ADPILOT_TOOL_FREEZE",
+  "ADPILOT_INTEL_EXPORT", "ADPILOT_EXPORT_ORIGINS",
+  "ADPILOT_INTELLIGENCE", "ADPILOT_INTELLIGENCE_TOOLS", "ADPILOT_CODE_MAP_ACL",
+  "ADPILOT_CF_LAYOUT_PILOT",
+  "ADPILOT_WEB_TOOLS", "ADPILOT_BROWSER_KEYS", "ADPILOT_PLACES_KEY", "ADPILOT_SITE_TWO_PERSON",
+  "ADPILOT_PRIVATE_TOOLS",
   "ADPILOT_CF_ACCOUNT_ID", "ADPILOT_CF_BROWSER_TOKEN",
 ];
 
@@ -123,7 +129,59 @@ export function containerEnv(env: Record<string, unknown>): Record<string, strin
     const v = env[k];
     if (typeof v === "string" && v.length > 0) out[k] = v;
   }
+  delete out.ADPILOT_CF_LAYOUT_PILOT; // derived only for the bound owner deployment
+  // Staging uses the shared production image. Never inherit its Convex
+  // endpoints. Derive the media endpoint from the same deployment.
+  if (out.ADPILOT_STAGE === "staging" ||
+      out.ADPILOT_PUBLIC_ORIGIN === "https://adpilot-staging.daniel-dobos.workers.dev") {
+    const cloud = (out.CONVEX_URL || "").trim().replace(/\/$/, "").toLowerCase();
+    const site = cloud.replace(/\.cloud$/, ".site");
+    if (!/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.convex\.cloud$/.test(cloud) ||
+        cloud.startsWith("https://coordinated-otter-408.") ||
+        (out.CONVEX_SITE_URL && out.CONVEX_SITE_URL.trim().replace(/\/$/, "").toLowerCase() !== site) ||
+        !out.ADPILOT_BACKEND_KEY?.trim() || !out.ADPILOT_AUTH_SECRET?.trim() ||
+        !out.ADPILOT_CRON_SECRET?.trim()) {
+      throw new Error("Staging requires isolated Convex, auth and scheduler configuration");
+    }
+    out.CONVEX_URL = cloud;
+    out.CONVEX_SITE_URL = site;
+    out.ADPILOT_STORE = "convex";
+    // Include the rollout in the environment fingerprint, not in image attestation.
+    if (typeof env.ADPILOT_STAGE_ROLLOUT === "string" && /^[a-f0-9]{40}$/.test(env.ADPILOT_STAGE_ROLLOUT)) {
+      out.ADPILOT_STAGE_ROLLOUT = env.ADPILOT_STAGE_ROLLOUT;
+    }
+    out.ADPILOT_ENV = "production"; // retain strict production authentication
+  }
   if (!out.ADPILOT_ENV) out.ADPILOT_ENV = "production";
+  // The internal platform account has no subscription tenant ID. AdPilot
+  // resolves it to "default". Never grant access based on a customer's role.
+  if (env.ADPILOT_OWNER_TOOLS === "1" && out.ADPILOT_ENV === "production" &&
+      !out.ADPILOT_STAGE && !env.ADPILOT_STAGE_ROLLOUT &&
+      out.ADPILOT_PUBLIC_ORIGIN === "https://adpilot.daniel-dobos.workers.dev") {
+    for (const k of ["ADPILOT_INTELLIGENCE", "ADPILOT_INTEL_EXPORT",
+                     "ADPILOT_TOOL_CATALOG", "ADPILOT_TOOL_CONTROL"]) {
+      const current = (out[k] || "").split(",").map(v => v.trim()).filter(Boolean);
+      out[k] = Array.from(new Set([...current, "default"])).join(",");
+    }
+    const addDefault = (name: string, values: string[]) => {
+      // Preserve explicit restrictions, including an empty array, and fail
+      // closed for invalid maps instead of discarding existing customer rules.
+      try {
+        const map = JSON.parse(out[name] || "{}");
+        if (map && typeof map === "object" && !Array.isArray(map) &&
+            !Object.prototype.hasOwnProperty.call(map, "default")) {
+          out[name] = JSON.stringify({ ...map, default: values });
+        }
+      } catch { /* Invalid settings remain disabled in the API. */ }
+    };
+    if (env.ADPILOT_CF_LAYOUT_PILOT !== "0" && out.ADPILOT_CRON_SECRET?.trim() &&
+        typeof (env.LAYOUT_BROWSER as any)?.script === "function") out.ADPILOT_CF_LAYOUT_PILOT = "1";
+    addDefault("ADPILOT_WEB_TOOLS", ["places", "browser", "rebuild"]);
+    addDefault("ADPILOT_PRIVATE_TOOLS", ["voice", "desktop"]);
+    if (env.ADPILOT_OWNER_EXPORT_ORIGIN === "https://add-individual-solutions.com") {
+      addDefault("ADPILOT_EXPORT_ORIGINS", [env.ADPILOT_OWNER_EXPORT_ORIGIN]);
+    }
+  }
   return out;
 }
 
@@ -383,8 +441,65 @@ export async function withEdgeCache(request: Request, origin: () => Promise<Resp
   return res;
 }
 
+// Only the API can authorize a run. Keep leases and document contents off the client.
+async function layout(request: Request, env: Env, container: {fetch(r: Request): Promise<Response>}) {
+  const headers = new Headers(request.headers);
+  const target = new URL(request.url);
+  const created = await container.fetch(request);
+  if (created.status !== 202) return created;
+  const job = await created.clone().json() as any;
+  if (job?.dispatch_layout !== true || job.status !== "queued" || !/^br[a-f0-9]{32}$/.test(job.id)) return created;
+  const secret = env.ADPILOT_CRON_SECRET;
+  const browser = env.LAYOUT_BROWSER as any;
+  if (typeof secret !== "string" || !secret || typeof browser?.script !== "function") return created;
+  headers.delete("Content-Length");
+  headers.delete("Content-Encoding");
+  headers.set("Content-Type","application/json");
+  headers.set("X-Cron-Secret", secret);
+  const post = (op:string, data:unknown) => container.fetch(new Request(
+    target.origin + "/browser-runs/" + job.id + "/internal-" + op,
+    {method:"POST", headers, body:JSON.stringify(data), redirect:"manual"}));
+  const claim = await post("claim", {});
+  if (!claim.ok) return created;
+  const {lease,code} = await claim.json() as any;
+  if (lease?.id !== job.id || typeof code !== "string") return created;
+  let checks = null;
+  try {
+    const reply = await browser.script(code,{library:"playwright",timeout:15000,keepAlive:10000});
+    if (reply.ok) {
+      const result = await reply.json() as any;
+      if (result?.success === true && Array.isArray(result.result) &&
+          result.result.length===2 && result.result[0]?.width===390 && result.result[1]?.width===1440)
+        checks = result.result;
+    }
+  } catch { /* No chargeable retry. Finalize as failed. */ }
+  const done = await post("finish",{...lease,checks});
+  if (done.status===422 && checks) await post("finish",{...lease,checks:null});
+  return created;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx?: WaitUntil): Promise<Response> {
+    if (env.ADPILOT_STAGE === "staging" || env.ADPILOT_PUBLIC_ORIGIN === "https://adpilot-staging.daniel-dobos.workers.dev") {
+      const deny = (status: number) => new Response(null, {status, headers: {
+        "Cache-Control": "no-store", "WWW-Authenticate": 'Basic realm="AdPilot staging"'
+      }});
+      const password = env.STAGING_PASSWORD;
+      if (typeof password !== "string" || !/^[a-f0-9]{64}$/.test(password) ||
+          new URL(request.url).origin !== env.ADPILOT_PUBLIC_ORIGIN) return deny(403);
+      const auth = request.headers.get("Authorization") || "";
+      const basic = auth.startsWith("Basic ");
+      const supplied = basic ? auth.slice(6) : request.headers.get("X-Staging-Access");
+      const expected = basic ? btoa("staging:" + password) : password;
+      if (!supplied || supplied.length !== expected.length) return deny(401);
+      let mismatch = 0;
+      for (let i = 0; i < expected.length; i++) mismatch |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
+      if (mismatch) return deny(401);
+      const headers = new Headers(request.headers);
+      if (basic) headers.delete("Authorization");
+      headers.delete("X-Staging-Access");
+      request = new Request(request, {headers});
+    }
     const limited = await edgeLimit(request, env);
     if (limited) return limited;
     if (env.ADPILOT_RENDER_CONTAINER && isRenderRequest(request)) {
@@ -392,6 +507,8 @@ export default {
     }
     const name = apiInstanceName(env);
     const container = name ? getContainer(env.ADPILOT_CONTAINER as any, name) : getContainer(env.ADPILOT_CONTAINER as any);
+    if (request.method==="POST" && ["/browser-runs","/api/adpilot/browser-runs"].includes(new URL(request.url).pathname)
+        && env.LAYOUT_BROWSER) return layout(toContainerRequest(request),env,container);
     return withEdgeCache(request, () => container.fetch(toContainerRequest(request)), ctx);
   },
 
