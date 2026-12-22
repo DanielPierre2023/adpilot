@@ -214,7 +214,7 @@ git -c core.hooksPath=/dev/null commit -m "agent panel: empty side panel with co
 - Produces (`history.py`): collection `agent_chats`, record `{id, brand, title, turns: list[{role, text, card, at}], summary: str, updated}`; `start(aid, brand, first_message) -> dict`, `get(aid, chat_id) -> dict|None`, `list_for(aid, brand, limit=50) -> list[dict]`, `append(aid, chat_id, user_text, card) -> dict`, `delete(aid, chat_id) -> bool`, `window(chat, cap_tokens=1500) -> str` (last turns verbatim within the cap, older ones as `chat["summary"]`), `summarise(router, chat) -> str` (fast model, ≤ 300 tokens, runs when turns > 10).
 - Produces (`engine.py`): `class Reply(Strict): card: Card; skill: str; chat_id: str; usage: dict`; `answer(*, aid: str, user: dict, brand_obj, chat_id: str|None, message: str, ctx: Context, tier: str, skill_id: str|None) -> Reply`. Order: `take_exchange` → route intent (fast model `IntentPick(skill: str)` unless `skill_id` given) → `system = council(*skill.roles, language=brand language, task=skill.instruction) + "\n\n" + CARD_RULES` (cached prefix, stable per brand+skill) → `user = context + "\n\n" + history window + "\n\nUSER: " + message[:4000]` → `ask_json(..., Card, max_tokens=caps.out, schema=CARD_SCHEMA)`; `None` → `refund_exchange` and `ErrorCard(code="agent_no_answer")`; `estimate_tokens(text) -> int` = `len(text) // 4`.
 
-- [ ] **Step 1: Write the failing tests** with a fake router (`chat_json` recording calls, returning a dict):
+- [x] **Step 1: Write the failing tests** with a fake router (`chat_json` recording calls, returning a dict):
 
 ```python
 def test_dynamic_context_never_exceeds_the_cap(fake_router, long_chat): # 200 turns + 20k-char message → estimate_tokens(user) <= 3000
@@ -226,10 +226,10 @@ def test_history_window_prefers_recent_turns_and_the_summary(): ...
 def test_context_carries_only_ids_and_fields_never_html(): # a creative whose copy contains "<script>" is rendered as text fields only
 ```
 
-- [ ] **Step 2: Run** `python -m pytest tests/test_agent_engine.py -q` — Expected: FAIL
-- [ ] **Step 3: Implement the three modules**
-- [ ] **Step 4: Run again** — Expected: PASS
-- [ ] **Step 5: Commit** `git add adpilot/agent tests/test_agent_engine.py && git -c core.hooksPath=/dev/null commit -m "agent: context builder, conversation store and the one-call card engine"`
+- [x] **Step 2: Run** `python -m pytest tests/test_agent_engine.py -q` — Expected: FAIL
+- [x] **Step 3: Implement the three modules**
+- [x] **Step 4: Run again** — Expected: PASS
+- [x] **Step 5: Commit** `git add adpilot/agent tests/test_agent_engine.py && git -c core.hooksPath=/dev/null commit -m "agent: context builder, conversation store and the one-call card engine"`
 
 ### Task 6: Routes
 
