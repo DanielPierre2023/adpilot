@@ -14,6 +14,7 @@ from tests.e2e.test_studio_boot import READY, _ctx, _seed, base_url  # noqa: F40
 pw = pytest.importorskip("playwright.sync_api")
 PANEL = "#sidePanelBody .ag2-chips"
 EMAIL2, PW2 = "panel@example.com", "panel-pass-12345"
+PICTURE: dict = {"id": "x" * 20}           # the second account's gallery picture, set by the action test
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ def fake_model(monkeypatch):
     def ask(router, system, user, model, *, max_tokens, fast=False, schema=None):
         calls.append({"fast": fast, "user": user, "model": model.__name__})
         if model.__name__ == "IntentPick":
-            return model(skill="copy")
+            return model(skill="variator" if "variant" in user.lower() else "copy")
         if model.__name__ == "Answer":
             n = sum(1 for c in calls if c["model"] == "Answer")
             user = user.split("USER:")[-1]          # the newest turn decides, not the history
@@ -35,6 +36,11 @@ def fake_model(monkeypatch):
                                                           copy_key="headline")])
             if "break please" in user:
                 return None
+            if "variant" in user.lower():
+                return cards.Answer(cards=[cards.TextCard(text="One variant keeps the kit and moves the cup."),
+                                           cards.ActionCard(title="Street at dawn", action="remix_static",
+                                                            args={"image_id": PICTURE["id"], "prompt": "the cup on a wet street at dawn"},
+                                                            estimate_credits=77)])
             return cards.Answer(cards=[cards.ListCard(title=f"Angles {n}", items=["Proof", "Price", "Place"]),
                                        cards.TextCard(text="Test the proof angle first.")])
         return None
@@ -218,4 +224,60 @@ def test_phone_width_composer_stays_above_keyboard_area(base_url, fake_model):
         last = page.evaluate("() => { const l=[...document.querySelectorAll('.ag2-msg')].pop(); return l.getBoundingClientRect().bottom; }")
         assert last <= box["top"] + 1
         assert not errors, errors
+        browser.close()
+
+
+def test_action_card_shows_the_estimate_before_running(base_url, fake_model, monkeypatch):
+    """A variator proposal shows the server's estimate (3 credits, not the model's 77), asks
+    before spending, runs through the remix route and shows the result; on Free the same
+    button gives the plan's upgrade message, not a failure."""
+    import io
+
+    from PIL import Image
+
+    from adpilot import gallery
+    from adpilot.video import remix
+
+    monkeypatch.setattr(remix, "available", lambda mode: True)
+    started = []
+
+    def fake_start(**kw):
+        from adpilot import entitlements as ent
+
+        ent.require_feature(kw["account_id"], "remix")       # the real start's first gate: the plan feature
+        started.append(kw)
+        return {"job_id": "j" + "1" * 23, "id": "x" + "b" * 20, "status": "queued"}
+    monkeypatch.setattr(remix, "start", fake_start)
+    with pw.sync_playwright() as p:
+        browser, admin = _ctx(p, base_url)
+        _seed(admin, base_url)
+        ctx = _second_account(admin, base_url, "creator")
+        aid = ctx.request.get(base_url + "/auth/me").json()["accountId"]
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 64), (20, 120, 200)).save(buf, format="PNG")
+        PICTURE["id"], _ = gallery.save(buf.getvalue(), account_id=aid)
+        page, errors = _open(ctx, base_url, 1366)
+        _send(page, "Give me a variant of this ad")
+        page.wait_for_selector(".ag2-card.action")
+        est = page.locator(".ag2-card.action .ag2-est")
+        assert est.get_attribute("data-credits") == "3" and "3" in est.inner_text() and "77" not in page.locator(".ag2-card.action").inner_text()
+        assert "the cup on a wet street" in page.locator(".ag2-card.action .ag2-act-arg").inner_text()
+        page.click(".ag2-card.action .ag2-run")
+        page.wait_for_selector("#cfYes")
+        assert "3" in page.locator("#cfMsg").inner_text()
+        assert not started
+        page.click("#cfYes")
+        page.wait_for_selector(".ag2-card.result")
+        assert started and started[0]["source_id"] == PICTURE["id"] and started[0]["mode"] == "static"
+        assert "Started" in page.locator(".ag2-card.result").inner_text()
+        # Free: the same proposal answers with the plan message, nothing starts
+        h = {"Content-Type": "application/json", "Origin": base_url}
+        assert admin.request.post(base_url + f"/admin/api/accounts/{aid}/plan", data=json.dumps({"plan": "free"}), headers=h).status == 200
+        page.click(".ag2-card.action .ag2-run")
+        page.wait_for_selector("#cfYes")
+        page.click("#cfYes")
+        page.wait_for_selector(".toast")
+        assert "Upgrade" in page.locator(".toast").last.inner_text()
+        assert len(started) == 1
+        assert page.evaluate("() => window.__cspv") == [] and not errors, errors
         browser.close()

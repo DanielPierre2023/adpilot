@@ -111,6 +111,8 @@ def card_text(card: Optional[dict]) -> str:
         return str(card.get("title") or "") + ": " + " | ".join(str(i) for i in (card.get("items") or []))
     if t == "draft":
         return str(card.get("title") or "") + " — " + str(card.get("body") or "")
+    if t == "action":
+        return "(proposed " + str(card.get("action") or "") + ": " + str(card.get("title") or "") + ")"
     if t == "error":
         return "(no answer: " + str(card.get("code") or "") + ")"
     return ""

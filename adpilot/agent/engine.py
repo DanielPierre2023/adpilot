@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .. import entitlements as ent
 from .. import specialists
 from ..llm_tasks import DATA_RULE, clean
-from . import cards, history, skills
+from . import actions, cards, history, skills
 from .cards import Answer, Card, ErrorCard
 from .context import Context, build as build_context
 from .costs import caps, estimate_tokens
@@ -97,7 +97,9 @@ def ask(router, system: str, user: str, model: Type[T], *, max_tokens: int, fast
 
 def system_prompt(skill: skills.Skill, language: str) -> str:
     """The cacheable prefix: stable for one brand language and skill."""
-    return specialists.council(*skill.roles, language=language or None, task=skill.instruction) + "\n\n" + CARD_RULES
+    extra = actions.rules(skill)
+    return (specialists.council(*skill.roles, language=language or None, task=skill.instruction) + "\n\n" + CARD_RULES
+            + ("\n\n" + extra if extra else ""))
 
 
 def _allowed(plan: str) -> list[skills.Skill]:
@@ -179,18 +181,25 @@ def answer(*, aid: str, user: dict, brand_obj, chat_id: Optional[str], message: 
     except Exception as e:                       # never leaves an exchange charged without an answer
         _log.warning("agent exchange failed: %s", type(e).__name__)
         got = None
-    if got is None:
+    kept: list = []
+    if got is not None:
+        try:
+            kept = actions.prepare(list(got.cards), skill, ctx, aid)   # phase-3 proposals: allowed, sourced, estimated
+        except Exception as e:
+            _log.warning("agent action cards dropped: %s", type(e).__name__)
+            kept = [c for c in got.cards if not isinstance(c, cards.ActionCard)]
+    if not kept:
         ent.refund_exchange(aid, taken)
         history.append(aid, cid, message, None)
         return _error("agent_no_answer", cid, usage, skill.id if skill else "")
-    first = got.cards[0]
-    chat = history.append(aid, cid, message, first.model_dump(mode="json") if len(got.cards) == 1 else
-                          {"type": "list", "title": _title(got.cards), "items": [_short(cd) for cd in got.cards][:12]})
+    first = kept[0]
+    chat = history.append(aid, cid, message, first.model_dump(mode="json") if len(kept) == 1 else
+                          {"type": "list", "title": _title(kept), "items": [_short(cd) for cd in kept][:12]})
     if history.needs_summary(chat):
         summary = history.summarise(router, chat)
         if summary:
             history.set_summary(aid, cid, summary)
-    return Reply(card=first, cards=list(got.cards), skill=skill.id, chat_id=cid, usage=usage)
+    return Reply(card=first, cards=kept, skill=skill.id, chat_id=cid, usage=usage)
 
 
 def _short(card: Any) -> str:

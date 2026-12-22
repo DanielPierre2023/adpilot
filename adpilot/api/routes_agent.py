@@ -10,6 +10,10 @@
   conversations, tenant-scoped.
 * ``GET /agent/suggestions?brand=&view=`` — deterministic, free, filtered by plan.
 * ``GET /agent/usage`` — the agent meter, the tiers and the skills of the plan.
+* ``POST /agent/actions`` — run a card's proposal (remix_static, score_variant, team_intent,
+  plan_preview) through the existing route functions: same role, plan, brand and media
+  checks, same credits; ``plan_preview`` only describes the governed plan, nothing is
+  published from here.
 
 Operator switch: the service is on while ``agent`` is in ADPILOT_INTELLIGENCE_TOOLS
 (the default list has it); removing it answers 404 ``agent_disabled`` everywhere.
@@ -20,11 +24,12 @@ from __future__ import annotations
 import re
 from typing import Literal, Optional
 
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import entitlements as ent
-from ..agent import engine, history, skills
+from ..agent import actions, engine, history, skills
 from ..agent.context import Context
 from ..intelligence import features
 from ._intel_common import brand_or_404, rate_limit
@@ -33,7 +38,7 @@ from .deps import current_account_id, new_router, require_active_account, requir
 router = new_router(tags=["agent"])
 # the codes these routes answer with (the engine and the meter raise the last three)
 ERROR_CODES = ({"code": "agent_disabled"}, {"code": "agent_no_answer"}, {"code": "agent_tier_not_in_plan"},
-               {"code": "agent_skill_not_in_plan"})
+               {"code": "agent_skill_not_in_plan"}, {"code": "agent_needs_selection"})
 _VIEW = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 _CHAT = history.CHAT_ID
 
@@ -47,6 +52,15 @@ class MessageIn(BaseModel):
     skill: Optional[str] = Field(default=None, pattern=r"^[a-z]{2,24}$")
     chat_id: Optional[str] = Field(default=None, pattern=r"^chat[a-f0-9]{24}$")
     context: Context
+
+
+class ActionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+
+    brand: str = Field(min_length=1, max_length=80)
+    action: Literal["remix_static", "score_variant", "team_intent", "plan_preview"]
+    args: dict = Field(default_factory=dict)
+    chat_id: Optional[str] = Field(default=None, pattern=r"^chat[a-f0-9]{24}$")
 
 
 def _bad(status: int, detail: str, code: str) -> HTTPException:
@@ -150,3 +164,23 @@ def agent_usage(_r=Depends(require_role("viewer")), aid=Depends(current_account_
     return {"plan": plan, "agent": ent.snapshot(aid)["agent"], "tiers": tiers,
             "skills": [s.id for s in skills.for_plan(plan)],
             "exchanges_per_credit": dict(ent.EXCHANGES_PER_CREDIT)}
+
+
+@router.post("/agent/actions")
+def agent_action(body: ActionIn, request: Request, user=Depends(require_role("editor")),
+                 aid=Depends(current_account_id)):
+    """Run a proposal. Editors only (the underlying route may ask for more); the brand is
+    checked here first, then again by the route the action reuses."""
+    _on()
+    b = brand_or_404(body.brand, aid, user)
+    if body.chat_id:
+        chat = _chat_or_404(aid, body.chat_id, user)
+        if chat.get("brand") != b.slug:
+            raise HTTPException(404, "unknown chat")
+    try:
+        parsed = actions.parse_args(body.action, body.args)
+    except ValueError as e:
+        raise HTTPException(422, str(e)[:300]) from None
+    rate_limit("agent", aid)
+    out = actions.run(body.action, parsed, brand=b.slug, user=user, aid=aid, request=request)
+    return JSONResponse(out, status_code=202 if out.get("status") == "started" else 200)

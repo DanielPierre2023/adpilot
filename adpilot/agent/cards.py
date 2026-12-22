@@ -31,13 +31,24 @@ class DraftCard(_Strict):
     copy_key: Literal["headline", "primary", "cta", "script", "caption"]
 
 
+class ActionCard(_Strict):
+    """A proposal the person can run from the card: the action id, its arguments and the
+    credits it will cost. The estimate is always recomputed by the server (agent.actions);
+    whatever the model wrote is replaced before the card reaches the screen."""
+    type: Literal["action"] = "action"
+    title: str = Field(min_length=1, max_length=200)
+    action: Literal["remix_static", "score_variant", "team_intent", "plan_preview"]
+    args: dict = Field(default_factory=dict)
+    estimate_credits: int = Field(default=0, ge=0, le=100000)
+
+
 class ErrorCard(_Strict):
     type: Literal["error"] = "error"
     code: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")
     fix_view: Optional[str] = Field(default=None, max_length=40, pattern=r"^[a-z0-9-]+$")
 
 
-Card = Annotated[Union[TextCard, ListCard, DraftCard, ErrorCard], Field(discriminator="type")]
+Card = Annotated[Union[TextCard, ListCard, DraftCard, ActionCard, ErrorCard], Field(discriminator="type")]
 
 
 class Answer(_Strict):

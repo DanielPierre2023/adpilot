@@ -42,6 +42,11 @@
       'ag2.sug.analysis': 'Why did the engagement rate move?',
       'ag2.card.copy': 'Copy', 'ag2.card.copy.h': 'Copies the text; paste it into the creative’s field.', 'ag2.card.open': 'Open {view}',
       'ag2.card.error': 'The Agent could not answer this time. Nothing was charged.', 'ag2.view.settings': 'Settings',
+      'ag2.act.run': 'Run', 'ag2.act.run.h': 'Runs this proposal through the same view and the same credits as doing it by hand; the estimate is shown first and a cost is confirmed before anything starts.',
+      'ag2.act.est': 'Estimate: {n} credits', 'ag2.act.est.one': 'Estimate: 1 credit', 'ag2.act.free': 'No credits', 'ag2.act.est.h': 'What the action will take from your credits: the view’s normal price, nothing extra for the Agent.',
+      'ag2.act.confirm': 'Run “{title}” for {n} credits?', 'ag2.act.started': 'Started. Follow it in {view}.', 'ag2.act.done': 'Done. See the result in {view}.',
+      'ag2.act.preview': 'Preview ready: {n} steps, nothing executed. Review and run it in {view}.', 'ag2.act.result': 'Result',
+      'ag2.act.remix_static': 'New still (remix)', 'ag2.act.score_variant': 'Score the copy', 'ag2.act.team_intent': 'Plan 30 days', 'ag2.act.plan_preview': 'Preview the plan',
       'ag2.err.brand': 'Add a brand first.', 'ag2.you': 'You', 'ag2.agent': 'Agent'
     },
     ro: {
@@ -77,6 +82,11 @@
       'ag2.sug.analysis': 'De ce s-a mișcat rata de engagement?',
       'ag2.card.copy': 'Copiază', 'ag2.card.copy.h': 'Copiază textul; lipește-l în câmpul creativului.', 'ag2.card.open': 'Deschide {view}',
       'ag2.card.error': 'Agentul nu a putut răspunde de data asta. Nu s-a taxat nimic.', 'ag2.view.settings': 'Setări',
+      'ag2.act.run': 'Rulează', 'ag2.act.run.h': 'Rulează propunerea prin același ecran și cu aceleași credite ca făcută de mână; estimarea apare înainte, iar un cost se confirmă înainte să înceapă ceva.',
+      'ag2.act.est': 'Estimare: {n} credite', 'ag2.act.est.one': 'Estimare: 1 credit', 'ag2.act.free': 'Fără credite', 'ag2.act.est.h': 'Ce va lua acțiunea din creditele tale: prețul normal al ecranului, nimic în plus pentru Agent.',
+      'ag2.act.confirm': 'Rulezi „{title}” pentru {n} credite?', 'ag2.act.started': 'A pornit. Urmărește-o în {view}.', 'ag2.act.done': 'Gata. Vezi rezultatul în {view}.',
+      'ag2.act.preview': 'Previzualizare gata: {n} pași, nimic executat. Revizuiește și rulează în {view}.', 'ag2.act.result': 'Rezultat',
+      'ag2.act.remix_static': 'Imagine nouă (remix)', 'ag2.act.score_variant': 'Evaluează textul', 'ag2.act.team_intent': 'Plan pe 30 de zile', 'ag2.act.plan_preview': 'Previzualizează planul',
       'ag2.err.brand': 'Adaugă mai întâi un brand.', 'ag2.you': 'Tu', 'ag2.agent': 'Agent'
     },
     el: {
@@ -112,6 +122,11 @@
       'ag2.sug.analysis': 'Γιατί μετακινήθηκε το ποσοστό αλληλεπίδρασης;',
       'ag2.card.copy': 'Αντιγραφή', 'ag2.card.copy.h': 'Αντιγράφει το κείμενο· επικολλήστε το στο πεδίο του δημιουργικού.', 'ag2.card.open': 'Άνοιγμα: {view}',
       'ag2.card.error': 'Ο Πράκτορας δεν μπόρεσε να απαντήσει αυτή τη φορά. Δεν χρεώθηκε τίποτα.', 'ag2.view.settings': 'Ρυθμίσεις',
+      'ag2.act.run': 'Εκτέλεση', 'ag2.act.run.h': 'Εκτελεί την πρόταση μέσα από την ίδια προβολή και με τις ίδιες μονάδες όπως αν το κάνατε μόνοι σας· η εκτίμηση εμφανίζεται πρώτα και ένα κόστος επιβεβαιώνεται πριν ξεκινήσει κάτι.',
+      'ag2.act.est': 'Εκτίμηση: {n} μονάδες', 'ag2.act.est.one': 'Εκτίμηση: 1 μονάδα', 'ag2.act.free': 'Χωρίς μονάδες', 'ag2.act.est.h': 'Τι θα πάρει η ενέργεια από τις μονάδες σας: η κανονική τιμή της προβολής, τίποτα επιπλέον για τον Πράκτορα.',
+      'ag2.act.confirm': 'Εκτέλεση του «{title}» για {n} μονάδες;', 'ag2.act.started': 'Ξεκίνησε. Παρακολουθήστε το στο {view}.', 'ag2.act.done': 'Έγινε. Δείτε το αποτέλεσμα στο {view}.',
+      'ag2.act.preview': 'Η προεπισκόπηση είναι έτοιμη: {n} βήματα, τίποτα δεν εκτελέστηκε. Ελέγξτε και εκτελέστε το στο {view}.', 'ag2.act.result': 'Αποτέλεσμα',
+      'ag2.act.remix_static': 'Νέα εικόνα (remix)', 'ag2.act.score_variant': 'Βαθμολόγηση κειμένου', 'ag2.act.team_intent': 'Πλάνο 30 ημερών', 'ag2.act.plan_preview': 'Προεπισκόπηση πλάνου',
       'ag2.err.brand': 'Προσθέστε πρώτα μια μάρκα.', 'ag2.you': 'Εσείς', 'ag2.agent': 'Πράκτορας'
     },
     fr: {
@@ -147,6 +162,11 @@
       'ag2.sug.analysis': 'Pourquoi le taux d’engagement a-t-il bougé ?',
       'ag2.card.copy': 'Copier', 'ag2.card.copy.h': 'Copie le texte ; collez-le dans le champ de la création.', 'ag2.card.open': 'Ouvrir {view}',
       'ag2.card.error': 'L’Agent n’a pas pu répondre cette fois. Rien n’a été facturé.', 'ag2.view.settings': 'Paramètres',
+      'ag2.act.run': 'Lancer', 'ag2.act.run.h': 'Lance la proposition par la même vue et avec les mêmes crédits que si vous le faisiez à la main ; l’estimation s’affiche d’abord et un coût est confirmé avant tout démarrage.',
+      'ag2.act.est': 'Estimation : {n} crédits', 'ag2.act.est.one': 'Estimation : 1 crédit', 'ag2.act.free': 'Sans crédits', 'ag2.act.est.h': 'Ce que l’action prendra sur vos crédits : le prix normal de la vue, rien de plus pour l’Agent.',
+      'ag2.act.confirm': 'Lancer « {title} » pour {n} crédits ?', 'ag2.act.started': 'Lancé. Suivez-le dans {view}.', 'ag2.act.done': 'Terminé. Voyez le résultat dans {view}.',
+      'ag2.act.preview': 'Aperçu prêt : {n} étapes, rien d’exécuté. Vérifiez et lancez-le dans {view}.', 'ag2.act.result': 'Résultat',
+      'ag2.act.remix_static': 'Nouvelle image (remix)', 'ag2.act.score_variant': 'Noter le texte', 'ag2.act.team_intent': 'Plan sur 30 jours', 'ag2.act.plan_preview': 'Aperçu du plan',
       'ag2.err.brand': 'Ajoutez d’abord une marque.', 'ag2.you': 'Vous', 'ag2.agent': 'Agent'
     },
     de: {
@@ -182,6 +202,11 @@
       'ag2.sug.analysis': 'Warum hat sich die Interaktionsrate bewegt?',
       'ag2.card.copy': 'Kopieren', 'ag2.card.copy.h': 'Kopiert den Text; fügen Sie ihn im Feld des Motivs ein.', 'ag2.card.open': '{view} öffnen',
       'ag2.card.error': 'Der Agent konnte diesmal nicht antworten. Es wurde nichts berechnet.', 'ag2.view.settings': 'Einstellungen',
+      'ag2.act.run': 'Ausführen', 'ag2.act.run.h': 'Führt den Vorschlag über dieselbe Ansicht und mit denselben Credits aus wie von Hand; die Schätzung steht vorher da, und Kosten werden bestätigt, bevor etwas startet.',
+      'ag2.act.est': 'Schätzung: {n} Credits', 'ag2.act.est.one': 'Schätzung: 1 Credit', 'ag2.act.free': 'Keine Credits', 'ag2.act.est.h': 'Was die Aktion von Ihren Credits nimmt: der normale Preis der Ansicht, nichts extra für den Agenten.',
+      'ag2.act.confirm': '„{title}“ für {n} Credits ausführen?', 'ag2.act.started': 'Gestartet. Verfolgen Sie es in {view}.', 'ag2.act.done': 'Fertig. Das Ergebnis sehen Sie in {view}.',
+      'ag2.act.preview': 'Vorschau fertig: {n} Schritte, nichts ausgeführt. Prüfen und ausführen in {view}.', 'ag2.act.result': 'Ergebnis',
+      'ag2.act.remix_static': 'Neues Bild (Remix)', 'ag2.act.score_variant': 'Text bewerten', 'ag2.act.team_intent': '30-Tage-Plan', 'ag2.act.plan_preview': 'Plan-Vorschau',
       'ag2.err.brand': 'Fügen Sie zuerst eine Marke hinzu.', 'ag2.you': 'Sie', 'ag2.agent': 'Agent'
     }
   };
@@ -401,6 +426,24 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(card.body || '').then(function () { AP.toast(T('common.copied')); }, function () { AP.toast(T('err.clipboard'), true); });
       } });
       el.appendChild(h('div', { cls: 'ag2-row' }, [copy, hint('ag2.card.copy.h', T('ag2.card.copy'))]));
+    } else if (type === 'action') {
+      var act = String(card.action || ''), est = Number(card.estimate_credits || 0) || 0;
+      var actName = T('ag2.act.' + act) !== 'ag2.act.' + act ? T('ag2.act.' + act) : act;
+      el.appendChild(h('div', { cls: 'ag2-draft-head' }, [h('h4', { text: card.title || '' }), h('span', { cls: 'mono', text: actName })]));
+      var arg = card.args && (card.args.prompt || card.args.headline || card.args.objective);
+      if (arg) el.appendChild(h('p', { cls: 'ag2-act-arg', text: String(arg) }));
+      var estEl = h('span', { cls: 'ag2-est mono', 'data-credits': String(est), text: est ? (est === 1 ? T('ag2.act.est.one') : T('ag2.act.est', { n: est })) : T('ag2.act.free') });
+      var run = h('button', { type: 'button', cls: 'btn sm ag2-run', text: T('ag2.act.run') });
+      run.onclick = function () { runAction(card, run); };
+      el.appendChild(h('div', { cls: 'ag2-row' }, [estEl, hint('ag2.act.est.h', T('ag2.act.est', { n: est })), run, hint('ag2.act.run.h', T('ag2.act.run'))]));
+    } else if (type === 'result') {
+      var ov = card.open_view && /^[a-z][a-z0-9-]{0,39}$/.test(card.open_view) ? card.open_view : null;
+      var vname = ov ? (viewLabel(ov) || ov) : '';
+      var key = card.status === 'preview' ? 'ag2.act.preview' : (card.status === 'done' ? 'ag2.act.done' : 'ag2.act.started');
+      el.appendChild(h('h4', { text: T('ag2.act.result') }));
+      el.appendChild(h('p', { text: T(key, { view: vname, n: Number(card.steps || 0) }) }));
+      if (ov) el.appendChild(h('button', { type: 'button', cls: 'btn sm ghost', text: T('ag2.card.open', { view: vname }),
+        onclick: function () { location.hash = hashFor(ov); if (S.api && !panelWide()) S.api.close(); } }));
     } else if (type === 'error') {
       var code = String(card.code || 'agent_no_answer');
       var msg = card.message || (code === 'agent_no_answer' ? T('ag2.card.error') : (T('err.code.' + code) !== 'err.code.' + code ? T('err.code.' + code) : T('ag2.card.error')));
@@ -415,6 +458,28 @@
     return el;
   }
   function panelWide() { try { return window.innerWidth >= 1280; } catch (_) { return true; } }
+  function hashFor(view) {
+    var core = false;
+    try { core = typeof CORE_VIEWS !== 'undefined' && CORE_VIEWS.indexOf(view) >= 0; } catch (_) { core = false; }
+    return '#' + (core ? view : 'ext-' + view);
+  }
+  function runAction(card, btn) {
+    if (S.busy || !S.ctx.brand) return;
+    var est = Number(card.estimate_credits || 0) || 0;
+    var go = est > 0 ? AP.confirm(T('ag2.act.confirm', { title: card.title || '', n: est }), T('ag2.act.run'), false) : Promise.resolve(true);
+    go.then(function (ok) {
+      if (!ok) return;
+      btn.disabled = true;
+      return AP.api('/agent/actions', { method: 'POST', body: { brand: S.ctx.brand, action: card.action, args: card.args || {}, chat_id: S.chat ? S.chat.id : null } })
+        .then(function (res) {
+          res = res || {};
+          var steps = (res.result && res.result.steps && res.result.steps.length) || 0;
+          S.turns.push({ role: 'agent', tier: 'standard', cards: [{ type: 'result', status: res.status || 'started', open_view: res.open_view || '', steps: steps }] });
+          drawThread();
+        })
+        .catch(function (e) { btn.disabled = false; AP.toast(AP.errMsg(e), true); });
+    });
+  }
   function drawThread() {
     var box = S.els.thread; if (!box) return;
     clear(box);

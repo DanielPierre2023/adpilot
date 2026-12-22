@@ -294,11 +294,11 @@ Expected: all passed (update the test count in `CLAUDE.md`), ruff clean, labels 
 - Modify: `adpilot/api/static/ext/49-agent.js` (action card renderer: estimate line, "Run" with `AP.confirm` when `estimate_credits > 0`, result card appended)
 - Test: `tests/test_agent_actions.py`, `tests/e2e/test_agent_panel.py` (`test_action_card_shows_the_estimate_before_running`)
 
-- [ ] **Step 1: Write the failing tests** (`test_variator_card_estimates_three_credits_per_remix`, `test_running_an_action_reuses_the_route_and_its_entitlement_checks`, `test_plan_preview_never_executes_publish`, `test_action_on_a_foreign_brand_is_404`)
-- [ ] **Step 2: Run** — Expected: FAIL
-- [ ] **Step 3: Implement; wire `variator → remix.static`, `recreate → remix.clone/restyle (Compliance gate kept)`, `brief → team intent + slot brief`, `publish → plan_preview only` (execution stays in the Calendar view with the reviewer)**
-- [ ] **Step 4: Run** the new tests plus `tests/test_security_cross_tenant.py` (add `POST /agent/actions` to `BODY_BRAND_ROUTES`) — Expected: PASS
-- [ ] **Step 5: Commit** `git -c core.hooksPath=/dev/null commit -am "agent: action cards with estimates, run through the existing routes and the governed planner"`
+- [x] **Step 1: Write the failing tests** (`test_variator_card_estimates_three_credits_per_remix`, `test_running_an_action_reuses_the_route_and_its_entitlement_checks`, `test_plan_preview_never_executes_publish`, `test_action_on_a_foreign_brand_is_404`)
+- [x] **Step 2: Run** — Expected: FAIL
+- [x] **Step 3: Implement (recreate proposes `remix_static` from the selected picture; clone/restyle stay in the Remix view, where the rights confirmation is a person's own checkbox); wire `variator → remix.static`, `recreate → remix.clone/restyle (Compliance gate kept)`, `brief → team intent + slot brief`, `publish → plan_preview only` (execution stays in the Calendar view with the reviewer)**
+- [x] **Step 4: Run** the new tests plus `tests/test_security_cross_tenant.py` (add `POST /agent/actions` to `BODY_BRAND_ROUTES`) — Expected: PASS
+- [x] **Step 5: Commit** `git -c core.hooksPath=/dev/null commit -am "agent: action cards with estimates, run through the existing routes and the governed planner"`
 
 ### Task 11: Phase 3 ship
 
