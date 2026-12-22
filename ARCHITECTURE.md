@@ -657,6 +657,29 @@ brand), a `primary` flag, and a health `status` (`connected`, `expiring`,
 - An extension that injects a stylesheet sets `link.href = AP.cssHref('/static/x.css')`
   (falling back to the bare path when `cssHref` is missing), so it gets the versioned URL.
 
+**The side panel and the shell events** (`studio.html`, "side panel"):
+
+- `AdPilot.registerSidePanel({id, label, icon, order, render(host, {close, context})})`
+  registers the one global panel at the right of every view (the Agent,
+  `static/ext/49-agent.js`). `render` runs once, when the panel first opens; a second
+  registration with another id is refused. `AdPilot.sidePanel` offers `open()`,
+  `close()`, `toggle()`, `isOpen()` and `context()` →
+  `{view, brand, selection: {kind, id}}`.
+- Three layouts: from 1280px a docked column (`--panel-w`, 320–560px, dragged with the
+  grip or the arrow keys, saved as localStorage `adpilot.panelW`) that pushes the top bar
+  and the content; 901–1279px an overlay with a scrim (closes on Esc, an outside click,
+  the close button; never remembered); ≤ 900px a full-height sheet over the tab bar.
+  Open/closed is saved as `adpilot.panel` only when the window is wide, as the rail does.
+  The toggle sits in the top bar (`#topPanel`, hidden until a panel registers); Alt+A
+  toggles; Esc closes the panel only when no dialog, menu, hint or rail overlay is open
+  (z-index 35 docked / 45 overlay, under the modals at 50 and the editor at 80).
+- Shell events (besides `brand:changed`, `adset:generated`, `creative:updated`,
+  `locale:changed`, `theme:changed`, `calendar:goto`): `view:changed` `{view}` at the
+  end of `switchView`, and `selection:changed` `{kind, id}` from the editor (open:
+  `creative` + the creative document id; close: nulls) and from any extension through
+  `AdPilot.emit('selection:changed', …)`, which also updates `sidePanel.context()`.
+  Only ids travel: a panel never sends DOM text to the backend.
+
 **Asset versioning and caching** (`adpilot/assets.py`, `routes_static.py`):
 
 - Every CSS/JS file a page loads is referenced as `<path>?v=<hash>`, the first 16 hex

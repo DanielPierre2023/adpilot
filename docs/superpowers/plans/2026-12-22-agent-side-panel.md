@@ -160,23 +160,23 @@ git -c core.hooksPath=/dev/null commit -m "studio shell: view and selection even
 **Interfaces:**
 - Produces: panel id `agent`, label key `ag2.nav` ("Agent"), string prefix `ag2.` in five languages; renders header, context chips (view, brand, selection from `api.context()`), an empty state `ag2.empty`, and a disabled composer with `ag2.soon`.
 
-- [ ] **Step 1: Add `49-agent.js` to the `FORMS` table in `tests/test_field_hints.py` and run it to see it fail for the missing file**
+- [x] **Step 1: Add `49-agent.js` to the `FORMS` table in `tests/test_field_hints.py` and run it to see it fail for the missing file**
 
 Run: `python -m pytest tests/test_field_hints.py -q` — Expected: FAIL `49-agent.js not found`
 
-- [ ] **Step 2: Write the extension and stylesheet (Machine system: `--side` header, Space Mono labels, 44 px grid), five-language table, hints for every control**
+- [x] **Step 2: Write the extension and stylesheet (Machine system: `--side` header, Space Mono labels, 44 px grid), five-language table, hints for every control**
 
-- [ ] **Step 3: Extend `scripts/ui_smoke.py` to open the panel (Alt+A) on each view and screenshot `*-panel-*.png`; run the browser suite**
+- [x] **Step 3: Extend `scripts/ui_smoke.py` to open the panel (Alt+A) on each view and screenshot `*-panel-*.png`; run the browser suite**
 
 Run: `python -m pytest tests/e2e/test_ui_smoke.py -q -p no:cacheprovider`
 Expected: PASS, no console errors, no clipped labels at 390 px
 
-- [ ] **Step 4: Static checks**
+- [x] **Step 4: Static checks**
 
 Run: `node --check adpilot/api/static/ext/49-agent.js && python scripts/check_js.py && python -m pytest tests/test_field_hints.py tests/test_i18n_register.py tests/test_no_provider_names_in_ui.py -q`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add adpilot/api/static/ext/49-agent.js adpilot/api/static/ext/49-agent.css scripts/ui_smoke.py ARCHITECTURE.md tests/test_field_hints.py

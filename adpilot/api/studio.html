@@ -3441,6 +3441,7 @@ function switchView(v){
   CORE_VIEWS.concat(Object.keys(_EXT.views).map(id=>'ext-'+id)).forEach(name=>{const el=$('view-'+name);if(el)el.classList.toggle('hide',name!==v);});
   try{ if(location.hash!=='#'+v) history.replaceState(null,'','#'+v); }catch(_){}
   setCrumb(v);
+  if(_PANEL.reg&&!panelOpen()&&panelWide()&&panelSaved()) setPanel(true,false);   // the remembered panel, once signed in
   _extEmit('view:changed',{view:v});
   const xv=v.indexOf('ext-')===0?_EXT.views[v.slice(4)]:null;
   if(xv){ _extCall(xv.render, $('view-'+v)); return; }

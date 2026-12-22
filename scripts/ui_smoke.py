@@ -137,6 +137,51 @@ def _rail_check(page) -> list[str]:
     return out
 
 
+_PANEL_JS = """() => {
+  const a = document.getElementById('sidePanel'), b = document.getElementById('topPanel');
+  if (!a || !b || b.hidden) return {missing: true};
+  const r = a.getBoundingClientRect(), body = document.getElementById('sidePanelBody');
+  const text = (body && body.innerText || '').trim();
+  const clipped = [...a.querySelectorAll('button,label,b,span,p')]
+    .filter(e => e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis')
+    .slice(0, 4).map(e => (e.className || e.tagName) + ':' + e.textContent.trim().slice(0, 30));
+  return {missing: false, open: document.body.classList.contains('has-panel'), hidden: a.hidden,
+          width: Math.round(r.width), height: Math.round(r.height), right: Math.round(r.right), text: text.slice(0, 80),
+          chips: a.querySelectorAll('.ag2-chip').length, clipped}; }"""
+
+
+def _panel_check(page, width: int, shots: Path | None, label: str) -> list[str]:
+    """The Agent side panel (AdPilot.registerSidePanel): opens with Alt+A, shows its
+    context chips and text, fits the viewport with no clipped label, and stays open
+    on the desktop (the views are checked with the panel pushing them)."""
+    out: list[str] = []
+    state = page.evaluate(_PANEL_JS)
+    if state.get("missing"):
+        return ["side panel or its toggle missing"]
+    page.keyboard.press("Alt+KeyA")
+    page.wait_for_timeout(500)
+    state = page.evaluate(_PANEL_JS)
+    if not state["open"] or state["hidden"]:
+        return [f"side panel did not open: {state}"]
+    if not state["text"]:
+        out.append("side panel rendered nothing")
+    if state["chips"] < 3:
+        out.append(f"side panel shows {state['chips']} context chips, expected 3")
+    if state["right"] > width + 1 or state["width"] < 300:
+        out.append(f"side panel geometry off: {state}")
+    if state["clipped"]:
+        out.append(f"side panel clips text: {state['clipped']}")
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(shots / f"{label}-panel.png"))
+    if width < 500:                              # the phone sheet covers the view: close it again
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        if page.evaluate("() => document.body.classList.contains('has-panel')"):
+            out.append("side panel did not close on Escape")
+    return out
+
+
 def run(base: str, shots: Path | None, headless: bool = True, themes=THEMES) -> list[str]:
     from playwright.sync_api import sync_playwright
 
@@ -183,6 +228,8 @@ def run(base: str, shots: Path | None, headless: bool = True, themes=THEMES) -> 
             views = _views(page)
             if len(views) < 8:
                 findings.append(f"{label}: only {len(views)} views registered: {views}")
+            if size == "desk":
+                findings.extend(f"{label}: {f}" for f in _panel_check(page, w, shots, label))
             for v in views:
                 page.evaluate("v => switchView(v)", v)
                 page.wait_for_timeout(600)           # extension renders are async (api calls)
@@ -195,6 +242,9 @@ def run(base: str, shots: Path | None, headless: bool = True, themes=THEMES) -> 
                 if shots:
                     shots.mkdir(parents=True, exist_ok=True)
                     _full_shot(page, str(shots / f"{label}-{re.sub(r'[^a-z0-9-]', '', v)}.png"), v, w, h)
+            if size == "phone":
+                page.evaluate("v => switchView(v)", "dashboard")
+                findings.extend(f"{label}: {f}" for f in _panel_check(page, w, shots, label))
             # the admin console: the owner of a fresh install is the platform admin
             page.goto(base + "/admin")
             page.wait_for_timeout(1200)
