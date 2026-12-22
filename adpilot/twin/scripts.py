@@ -33,6 +33,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from .. import jobs
+from . import romanian
 from ..video import pipeline as pl
 
 _log = logging.getLogger("adpilot.twin.scripts")
@@ -180,6 +181,7 @@ def spoken_text(rec: dict, sc: dict) -> str:
     """Speech-only pronunciation. Preserve the script, captions and unrelated words."""
     text = sc.get("text") or ""
     if (rec.get("language") or "").lower()[:2] == "ro":
+        text = romanian.normalize_speech(text)
         return re.sub(r"(?<![\w@./])micro(?!\w|[.][a-z])", "mi-cro", text, flags=re.I)
     return text
 
@@ -671,6 +673,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
         if rec.get("status") == "failed":
             raise
         fail("Could not assemble the saved footage. Check the scene media and try again.")
+    except romanian.Rejected as e:
+        fail(str(e))
     except vr.ProviderRejected as e:
         fail("The engine refused this request — edit the scene and render again.", str(e))
     except Exception as e:
@@ -699,6 +703,8 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
     workdir = tempfile.mkdtemp(prefix="twin-")
     try:
         files = {}
+        checks = []
+        is_ro = (rec.get("language") or "").lower()[:2] == "ro"
         for i, sc in enumerate(scenes):
             r = sc.get("render") or {}
             clip = gallery.load_video(r.get("videoId") or "")
@@ -720,7 +726,13 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                         f.write(broll)
             length, words = narration(ap, sc["text"])
             # Round up to a frame so the last consonant is never cut off.
-            files[i] = (cp, ap, bp, max(.5, math.ceil(length * FPS) / FPS), words)
+            seconds = max(.5, math.ceil(length * FPS) / FPS)
+            trim = 0.
+            if is_ro:
+                speech = romanian.levels(ap)
+                trim = romanian.scene_trim(cp, speech, length)
+                checks.append((speech, seconds))
+            files[i] = (cp, ap, bp, seconds, words, trim)
         for ai, aspect in enumerate(aspects):
             base = 82 + int(15 * ai / len(aspects))
             ctx.progress(base, f"cutting {aspect}")
@@ -728,16 +740,16 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
             inputs, caps = [], []
             t = 0.0
             for i, sc in enumerate(scenes):
-                cp, ap, bp, secs, words = files[i]
+                cp, ap, bp, secs, words, trim = files[i]
                 fitted, bfit = cp, bp
                 if bfit and secs >= BROLL_S + 2:
                     a1 = round((secs - BROLL_S) * FPS / 2) / FPS
-                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, voiceover_path=ap, voice_delay=0, words=words))
+                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
                     inputs.append(SceneInput(duration=float(BROLL_S), kind="clip", path=bfit))
                     inputs.append(SceneInput(duration=secs - a1 - BROLL_S, kind="clip", path=fitted,
-                                             trim_start=a1 + BROLL_S))
+                                             trim_start=trim + a1 + BROLL_S))
                 else:
-                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, voiceover_path=ap, voice_delay=0, words=words))
+                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
                 if style != "off":
                     caps.append({"start": round(t, 2), "end": round(t + secs, 2), "text": sc["text"]})
                 t += secs
@@ -745,6 +757,8 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                              caption_style={"style": style, "enabled": style != "off"})
             out_path = os.path.join(workdir, f"out-{aspect.replace(':', 'x')}.mp4")
             info = assemble(spot, workdir, out_path, on_step=lambda: ctx.progress(base + int(8 / len(aspects)), "cutting the clips"))
+            if checks:
+                romanian.verify_export(out_path, checks)
             with open(out_path, "rb") as f:
                 data = f.read()
             saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid, durable=True)
