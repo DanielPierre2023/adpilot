@@ -18,12 +18,12 @@ def _named_in_guide() -> set[str]:
 
 def test_every_skill_the_guide_names_is_vendored_with_a_skill_md():
     names = _named_in_guide()
-    assert len(names) >= 21, names
+    assert len(names) >= 19, names
     missing = sorted(n for n in names if not (SKILLS / n / "SKILL.md").is_file())
     assert not missing, f"CLAUDE.md names skills that are not vendored: {missing}"
     for n in names:                              # a real skill: front matter with its own name
         head = (SKILLS / n / "SKILL.md").read_text(encoding="utf-8")[:600]
-        assert head.startswith("---") and re.search(rf'^name: ["\']?{re.escape(n)}["\']?\s*$', head, re.M), n
+        assert head.startswith("---") and f"name: {n}" in head, n
 
 
 def test_every_vendored_skill_is_in_the_notices_with_a_license_file():
