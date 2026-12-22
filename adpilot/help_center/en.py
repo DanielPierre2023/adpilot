@@ -1024,6 +1024,37 @@ C = {
                  "brand's rules before any credit moves."),
             ],
         },
+        "agent": {
+            "title": "The Agent: ask the specialist council from any view",
+            "intro": ("[[ag2.nav]] is the side panel at the right of every view (the button in the top bar, or Alt+A). "
+                      "It answers questions about the brand, the campaign or the creative you selected with the same "
+                      "council of specialists that writes your ads, and replies with cards: a text, a list, a draft you "
+                      "can copy, or a note that tells you where to look."),
+            "steps": [
+                ("Open [[ag2.nav]]. The [[ag2.ctx]] chips show what the Agent sees: the view you are in, the brand and "
+                 "the selected object (a creative in the editor, a plan slot, a post). Remove a chip to leave that part "
+                 "out; the Agent never reads anything you have not opened."),
+                ("Write in [[ag2.ask]] in any language and press [[ag2.send]] (Enter). Type / to choose a skill: "
+                 "[[ag2.skill.market]], [[ag2.skill.competitors]], [[ag2.skill.audience]] and [[ag2.skill.copy]] on "
+                 "every plan, [[ag2.skill.analysis]] and [[ag2.skill.virality]] from Creator; without one the Agent "
+                 "picks the skill from your message. Type @ to point at a product from the brand memory or at the "
+                 "selection."),
+                ("The first message starts a conversation. [[ag2.chats]] lists the brand's conversations; "
+                 "[[ag2.chats.new]] starts another and [[ag2.chats.del]] removes one. Older turns are summarised so a "
+                 "long conversation keeps its gist."),
+                ("Metering: a Standard answer costs one credit per {agent_per_credit} exchanges, and the counter under "
+                 "the message box shows where you are in the current block. Every month your plan brings Agent credits "
+                 "from the house ({agent_ladder}); they are used before your own credits and do not carry over."),
+                ("[[ag2.tier.maxim]] (the [[ag2.tier]] switch, on the {agent_maxim_plans} plans) uses a stronger model "
+                 "with longer answers and costs one credit per exchange. Keep it for the decisions that matter."),
+            ],
+            "notes": [
+                ("An answer that fails is never charged: the Agent says so and the counter does not move. Answers are "
+                 "suggestions in the brand's language; nothing is published or changed without you."),
+                ("Workspaces that use their own AI keys on a paid plan: exchanges are counted but cost no credits. "
+                 "[[bill.nav]] shows the house credits used this period next to the other meters."),
+            ],
+        },
         "settings": {
             "title": "Settings, panel by panel",
             "intro": ("[[nav.settings]] holds everything that is about the workspace rather than one campaign. Panels "

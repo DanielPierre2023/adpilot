@@ -1126,6 +1126,41 @@ C = {
                  "avant qu'aucun crédit ne bouge."),
             ],
         },
+        "agent": {
+            "title": "L’Agent : interrogez le conseil de spécialistes depuis n’importe quelle vue",
+            "intro": ("[[ag2.nav]] est le panneau latéral à droite de chaque vue (le bouton de la barre du haut, ou "
+                      "Alt+A). Il répond aux questions sur la marque, la campagne ou la création sélectionnée avec le "
+                      "même conseil de spécialistes qui écrit vos publicités, et répond par des cartes : un texte, une "
+                      "liste, un brouillon à copier ou une note qui vous dit où regarder."),
+            "steps": [
+                ("Ouvrez [[ag2.nav]]. Les puces [[ag2.ctx]] montrent ce que voit l’Agent : la vue où vous êtes, la "
+                 "marque et l’objet sélectionné (une création dans l’éditeur, un créneau du plan, une publication). "
+                 "Retirez une puce pour laisser cette partie de côté ; l’Agent ne lit jamais ce que vous n’avez pas "
+                 "ouvert."),
+                ("Écrivez dans [[ag2.ask]] dans la langue de votre choix et appuyez sur [[ag2.send]] (Entrée). Tapez / "
+                 "pour choisir une compétence : [[ag2.skill.market]], [[ag2.skill.competitors]], [[ag2.skill.audience]] "
+                 "et [[ag2.skill.copy]] dans tous les forfaits, [[ag2.skill.analysis]] et [[ag2.skill.virality]] à partir "
+                 "de Creator ; sans compétence, l’Agent la choisit d’après votre message. Tapez @ pour désigner un produit "
+                 "de la mémoire de marque ou la sélection."),
+                ("Le premier message démarre une conversation. [[ag2.chats]] liste les conversations de la marque ; "
+                 "[[ag2.chats.new]] en démarre une autre et [[ag2.chats.del]] en supprime une. Les échanges plus anciens "
+                 "sont résumés pour qu’une longue conversation garde l’essentiel."),
+                ("Décompte : une réponse Standard coûte un crédit pour {agent_per_credit} échanges, et le compteur sous "
+                 "la zone de message indique où vous en êtes dans le bloc en cours. Chaque mois, votre forfait apporte "
+                 "des crédits Agent offerts par la maison ({agent_ladder}) ; ils sont utilisés avant vos propres crédits "
+                 "et ne se reportent pas."),
+                ("[[ag2.tier.maxim]] (le sélecteur [[ag2.tier]], dans les forfaits {agent_maxim_plans}) utilise un "
+                 "modèle plus puissant avec des réponses plus longues et coûte un crédit par échange. Réservez-le aux "
+                 "décisions qui comptent."),
+            ],
+            "notes": [
+                ("Une réponse qui échoue n’est jamais facturée : l’Agent le dit et le compteur ne bouge pas. Les réponses "
+                 "sont des suggestions dans la langue de la marque ; rien n’est publié ni modifié sans vous."),
+                ("Espaces de travail utilisant leurs propres clés IA dans un forfait payant : les échanges sont comptés "
+                 "mais ne coûtent aucun crédit. [[bill.nav]] affiche les crédits offerts utilisés cette période à côté "
+                 "des autres compteurs."),
+            ],
+        },
         "settings": {
             "title": "Les paramètres, panneau par panneau",
             "intro": ("[[nav.settings]] contient tout ce qui concerne l'espace de travail plutôt qu'une campagne. Les "

@@ -1137,6 +1137,42 @@ C = {
                  "bewegt wird."),
             ],
         },
+        "agent": {
+            "title": "Der Agent: den Expertenrat aus jeder Ansicht fragen",
+            "intro": ("[[ag2.nav]] ist das Seitenpanel rechts in jeder Ansicht (die Schaltfläche in der oberen Leiste "
+                      "oder Alt+A). Er beantwortet Fragen zur Marke, zur Kampagne oder zum ausgewählten Motiv mit "
+                      "demselben Expertenrat, der Ihre Anzeigen schreibt, und antwortet mit Karten: ein Text, eine "
+                      "Liste, ein Entwurf zum Kopieren oder ein Hinweis, wo Sie nachsehen sollten."),
+            "steps": [
+                ("Öffnen Sie [[ag2.nav]]. Die Chips [[ag2.ctx]] zeigen, was der Agent sieht: die Ansicht, in der Sie "
+                 "sind, die Marke und das ausgewählte Objekt (ein Motiv im Editor, ein Planplatz, ein Beitrag). "
+                 "Entfernen Sie einen Chip, um diesen Teil wegzulassen; der Agent liest nie etwas, das Sie nicht "
+                 "geöffnet haben."),
+                ("Schreiben Sie in [[ag2.ask]] in jeder Sprache und drücken Sie [[ag2.send]] (Enter). Tippen Sie /, um "
+                 "eine Fähigkeit zu wählen: [[ag2.skill.market]], [[ag2.skill.competitors]], [[ag2.skill.audience]] und "
+                 "[[ag2.skill.copy]] in jedem Plan, [[ag2.skill.analysis]] und [[ag2.skill.virality]] ab Creator; ohne "
+                 "Fähigkeit wählt der Agent sie aus Ihrer Nachricht. Tippen Sie @, um auf ein Produkt aus dem "
+                 "Markengedächtnis oder auf die Auswahl zu zeigen."),
+                ("Die erste Nachricht beginnt ein Gespräch. [[ag2.chats]] listet die Gespräche der Marke; "
+                 "[[ag2.chats.new]] beginnt ein weiteres und [[ag2.chats.del]] entfernt eines. Ältere Austausche werden "
+                 "zusammengefasst, damit ein langes Gespräch das Wesentliche behält."),
+                ("Zählung: eine Standard-Antwort kostet einen Credit je {agent_per_credit} Austausche, und der Zähler "
+                 "unter dem Nachrichtenfeld zeigt, wo Sie im aktuellen Block stehen. Jeden Monat bringt Ihr Plan "
+                 "Agent-Credits vom Haus mit ({agent_ladder}); sie werden vor Ihren eigenen Credits verbraucht und nicht "
+                 "übertragen."),
+                ("[[ag2.tier.maxim]] (der Schalter [[ag2.tier]], in den Plänen {agent_maxim_plans}) nutzt ein stärkeres "
+                 "Modell mit längeren Antworten und kostet einen Credit je Austausch. Heben Sie es für die Entscheidungen "
+                 "auf, die zählen."),
+            ],
+            "notes": [
+                ("Eine Antwort, die fehlschlägt, wird nie berechnet: der Agent sagt es, und der Zähler bewegt sich nicht. "
+                 "Antworten sind Vorschläge in der Sprache der Marke; nichts wird ohne Sie veröffentlicht oder "
+                 "geändert."),
+                ("Arbeitsbereiche, die in einem bezahlten Plan eigene KI-Schlüssel nutzen: Austausche werden gezählt, "
+                 "kosten aber keine Credits. [[bill.nav]] zeigt die in dieser Periode verbrauchten Haus-Credits neben "
+                 "den anderen Zählern."),
+            ],
+        },
         "settings": {
             "title": "Die Einstellungen, Bereich für Bereich",
             "intro": ("[[nav.settings]] enthält alles, was den Workspace betrifft und nicht eine einzelne Kampagne. "

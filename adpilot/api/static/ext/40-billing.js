@@ -39,6 +39,8 @@
       'bill.feat.remix': 'Static ad remix', 'bill.feat.clone': 'Video ad clone', 'bill.feat.restyle': 'Own-ad restyle', 'bill.feat.premiumPresenter': 'Premium presenter tier',
       'bill.feat.mascotsN.one': '{n} mascot per brand', 'bill.feat.mascotsN.few': '{n} mascots per brand', 'bill.feat.mascotsN.other': '{n} mascots per brand', 'bill.feat.mascotsAll': 'Mascots: no fixed limit (fair use)',
       'bill.feat.presentersN.one': '{n} presenter per brand', 'bill.feat.presentersN.few': '{n} presenters per brand', 'bill.feat.presentersN.other': '{n} presenters per brand', 'bill.feat.presentersAll': 'Presenters: no fixed limit (fair use)',
+      'bill.agent': 'Agent credits from the house', 'bill.agentX.one': '{n} exchange this period', 'bill.agentX.few': '{n} exchanges this period', 'bill.agentX.other': '{n} exchanges this period',
+      'bill.feat.agentN.one': '{n} Agent credit a month from the house', 'bill.feat.agentN.few': '{n} Agent credits a month from the house', 'bill.feat.agentN.other': '{n} Agent credits a month from the house', 'bill.feat.agentAll': 'Agent: no fixed limit (fair use)', 'bill.feat.maxim': 'Maxim tier',
       'bill.choose': 'Choose', 'bill.isCurrent': 'Current plan', 'bill.trial.one': 'Start {n}-day trial', 'bill.trial.few': 'Start {n}-day trial', 'bill.trial.other': 'Start {n}-day trial',
       'bill.switch': 'Switch plan', 'bill.contact': 'Contact us', 'bill.enterprise': 'Custom price and limits, set by contract.', 'bill.customPrice': 'Custom price',
       'bill.addons': 'Credits & add-ons', 'bill.pack.one': '{n} credit', 'bill.pack.few': '{n} credits', 'bill.pack.other': '{n} credits', 'bill.pub100': '+100 publishes',
@@ -89,6 +91,8 @@
       'bill.feat.remix': 'Remix de reclamă statică', 'bill.feat.clone': 'Clonă de reclamă video', 'bill.feat.restyle': 'Restilizarea reclamei proprii', 'bill.feat.premiumPresenter': 'Nivel premium pentru prezentatori',
       'bill.feat.mascotsN.one': '{n} mascotă pe brand', 'bill.feat.mascotsN.few': '{n} mascote pe brand', 'bill.feat.mascotsN.other': '{n} de mascote pe brand', 'bill.feat.mascotsAll': 'Mascote: fără limită fixă (utilizare rezonabilă)',
       'bill.feat.presentersN.one': '{n} prezentator pe brand', 'bill.feat.presentersN.few': '{n} prezentatori pe brand', 'bill.feat.presentersN.other': '{n} de prezentatori pe brand', 'bill.feat.presentersAll': 'Prezentatori: fără limită fixă (utilizare rezonabilă)',
+      'bill.agent': 'Credite de Agent din partea casei', 'bill.agentX.one': '{n} schimb în această perioadă', 'bill.agentX.few': '{n} schimburi în această perioadă', 'bill.agentX.other': '{n} de schimburi în această perioadă',
+      'bill.feat.agentN.one': '{n} credit de Agent pe lună din partea casei', 'bill.feat.agentN.few': '{n} credite de Agent pe lună din partea casei', 'bill.feat.agentN.other': '{n} de credite de Agent pe lună din partea casei', 'bill.feat.agentAll': 'Agent: fără limită fixă (utilizare rezonabilă)', 'bill.feat.maxim': 'Nivelul Maxim',
       'bill.choose': 'Alege', 'bill.isCurrent': 'Planul curent', 'bill.trial.one': 'Începe proba de {n} zi', 'bill.trial.few': 'Începe proba de {n} zile', 'bill.trial.other': 'Începe proba de {n} de zile',
       'bill.switch': 'Schimbă planul', 'bill.contact': 'Contactează-ne', 'bill.enterprise': 'Preț și limite personalizate, stabilite prin contract.', 'bill.customPrice': 'Preț personalizat',
       'bill.addons': 'Credite și suplimente', 'bill.pack.one': '{n} credit', 'bill.pack.few': '{n} credite', 'bill.pack.other': '{n} de credite', 'bill.pub100': '+100 publicări',
@@ -139,6 +143,8 @@
       'bill.feat.remix': 'Remix στατικής διαφήμισης', 'bill.feat.clone': 'Κλώνος διαφήμισης βίντεο', 'bill.feat.restyle': 'Ανανέωση ύφους δικής σας διαφήμισης', 'bill.feat.premiumPresenter': 'Premium επίπεδο παρουσιαστών',
       'bill.feat.mascotsN.one': '{n} μασκότ ανά μάρκα', 'bill.feat.mascotsN.few': '{n} μασκότ ανά μάρκα', 'bill.feat.mascotsN.other': '{n} μασκότ ανά μάρκα', 'bill.feat.mascotsAll': 'Μασκότ: χωρίς σταθερό όριο (εύλογη χρήση)',
       'bill.feat.presentersN.one': '{n} παρουσιαστής ανά μάρκα', 'bill.feat.presentersN.few': '{n} παρουσιαστές ανά μάρκα', 'bill.feat.presentersN.other': '{n} παρουσιαστές ανά μάρκα', 'bill.feat.presentersAll': 'Παρουσιαστές: χωρίς σταθερό όριο (εύλογη χρήση)',
+      'bill.agent': 'Μονάδες Πράκτορα από το σπίτι', 'bill.agentX.one': '{n} ανταλλαγή αυτή την περίοδο', 'bill.agentX.few': '{n} ανταλλαγές αυτή την περίοδο', 'bill.agentX.other': '{n} ανταλλαγές αυτή την περίοδο',
+      'bill.feat.agentN.one': '{n} μονάδα Πράκτορα τον μήνα από το σπίτι', 'bill.feat.agentN.few': '{n} μονάδες Πράκτορα τον μήνα από το σπίτι', 'bill.feat.agentN.other': '{n} μονάδες Πράκτορα τον μήνα από το σπίτι', 'bill.feat.agentAll': 'Πράκτορας: χωρίς σταθερό όριο (εύλογη χρήση)', 'bill.feat.maxim': 'Επίπεδο Maxim',
       'bill.choose': 'Επιλογή', 'bill.isCurrent': 'Τρέχον πρόγραμμα', 'bill.trial.one': 'Δοκιμή {n} ημέρας', 'bill.trial.few': 'Δοκιμή {n} ημερών', 'bill.trial.other': 'Δοκιμή {n} ημερών',
       'bill.switch': 'Αλλαγή προγράμματος', 'bill.contact': 'Επικοινωνία', 'bill.enterprise': 'Τιμή και όρια κατά παραγγελία, βάσει σύμβασης.', 'bill.customPrice': 'Τιμή κατόπιν συμφωνίας',
       'bill.addons': 'Μονάδες και πρόσθετα', 'bill.pack.one': '{n} μονάδα', 'bill.pack.few': '{n} μονάδες', 'bill.pack.other': '{n} μονάδες', 'bill.pub100': '+100 δημοσιεύσεις',
@@ -189,6 +195,8 @@
       'bill.feat.remix': 'Remix d\'annonce statique', 'bill.feat.clone': 'Clone d\'annonce vidéo', 'bill.feat.restyle': 'Relooking de votre propre annonce', 'bill.feat.premiumPresenter': 'Niveau présentateur premium',
       'bill.feat.mascotsN.one': '{n} mascotte par marque', 'bill.feat.mascotsN.few': '{n} mascottes par marque', 'bill.feat.mascotsN.other': '{n} mascottes par marque', 'bill.feat.mascotsAll': 'Mascottes : sans limite fixe (usage raisonnable)',
       'bill.feat.presentersN.one': '{n} présentateur par marque', 'bill.feat.presentersN.few': '{n} présentateurs par marque', 'bill.feat.presentersN.other': '{n} présentateurs par marque', 'bill.feat.presentersAll': 'Présentateurs : sans limite fixe (usage raisonnable)',
+      'bill.agent': 'Crédits Agent offerts par la maison', 'bill.agentX.one': '{n} échange cette période', 'bill.agentX.few': '{n} échanges cette période', 'bill.agentX.other': '{n} échanges cette période',
+      'bill.feat.agentN.one': '{n} crédit Agent par mois offert', 'bill.feat.agentN.few': '{n} crédits Agent par mois offerts', 'bill.feat.agentN.other': '{n} crédits Agent par mois offerts', 'bill.feat.agentAll': 'Agent : sans limite fixe (usage raisonnable)', 'bill.feat.maxim': 'Niveau Maxim',
       'bill.choose': 'Choisir', 'bill.isCurrent': 'Offre actuelle', 'bill.trial.one': 'Essai de {n} jour', 'bill.trial.few': 'Essai de {n} jours', 'bill.trial.other': 'Essai de {n} jours',
       'bill.switch': 'Changer d\'offre', 'bill.contact': 'Nous contacter', 'bill.enterprise': 'Prix et limites sur mesure, fixés par contrat.', 'bill.customPrice': 'Prix sur mesure',
       'bill.addons': 'Crédits et options', 'bill.pack.one': '{n} crédit', 'bill.pack.few': '{n} crédits', 'bill.pack.other': '{n} crédits', 'bill.pub100': '+100 publications',
@@ -239,6 +247,8 @@
       'bill.feat.remix': 'Remix statischer Anzeigen', 'bill.feat.clone': 'Klon einer Videoanzeige', 'bill.feat.restyle': 'Neuer Look für eigene Anzeigen', 'bill.feat.premiumPresenter': 'Premium-Presenter-Stufe',
       'bill.feat.mascotsN.one': '{n} Maskottchen pro Marke', 'bill.feat.mascotsN.few': '{n} Maskottchen pro Marke', 'bill.feat.mascotsN.other': '{n} Maskottchen pro Marke', 'bill.feat.mascotsAll': 'Maskottchen: ohne feste Grenze (Fair Use)',
       'bill.feat.presentersN.one': '{n} Presenter pro Marke', 'bill.feat.presentersN.few': '{n} Presenter pro Marke', 'bill.feat.presentersN.other': '{n} Presenter pro Marke', 'bill.feat.presentersAll': 'Presenter: ohne feste Grenze (Fair Use)',
+      'bill.agent': 'Agent-Credits vom Haus', 'bill.agentX.one': '{n} Austausch in dieser Periode', 'bill.agentX.few': '{n} Austausche in dieser Periode', 'bill.agentX.other': '{n} Austausche in dieser Periode',
+      'bill.feat.agentN.one': '{n} Agent-Credit pro Monat vom Haus', 'bill.feat.agentN.few': '{n} Agent-Credits pro Monat vom Haus', 'bill.feat.agentN.other': '{n} Agent-Credits pro Monat vom Haus', 'bill.feat.agentAll': 'Agent: ohne feste Grenze (Fair Use)', 'bill.feat.maxim': 'Maxim-Stufe',
       'bill.choose': 'Auswählen', 'bill.isCurrent': 'Aktueller Tarif', 'bill.trial.one': '{n} Tag testen', 'bill.trial.few': '{n} Tage testen', 'bill.trial.other': '{n} Tage testen',
       'bill.switch': 'Tarif wechseln', 'bill.contact': 'Kontakt', 'bill.enterprise': 'Individueller Preis und individuelle Limits, vertraglich vereinbart.', 'bill.customPrice': 'Individueller Preis',
       'bill.addons': 'Credits und Zusatzoptionen', 'bill.pack.one': '{n} Credit', 'bill.pack.few': '{n} Credits', 'bill.pack.other': '{n} Credits', 'bill.pub100': '+100 Veröffentlichungen',
@@ -562,6 +572,13 @@
     }
     var byo = mt.byo || {};
     if (byo.allowed) g.appendChild(meter(t('bill.byo'), byo.used, byo.cap));
+    // the Agent's house credits: used before the plan's credits, not carried over
+    var ag = mt.agent || {};
+    if (ag.house_allowance != null) {
+      var agX = tn('bill.agentX', Number(ag.exchanges) || 0);
+      if (ag.house_allowance < 0) g.appendChild(meter(t('bill.agent'), Number(ag.credits) || 0, null, agX));
+      else g.appendChild(meter(t('bill.agent'), Math.max(0, ag.house_allowance - (Number(ag.house_remaining) || 0)), ag.house_allowance, agX));
+    }
     var br = mt.brands || {}, se = mt.seats || {};
     g.appendChild(meter(t('bill.brands'), br.used, br.limit));
     g.appendChild(meter(t('bill.seats'), se.used, se.limit));
@@ -752,6 +769,8 @@
     else if (f.mascots > 0) out.push(tn('bill.feat.mascotsN', f.mascots));
     if (f.presenters < 0) out.push(t('bill.feat.presentersAll') + (f.premium_presenter ? ' · ' + t('bill.feat.premiumPresenter') : ''));
     else if (f.presenters > 0) out.push(tn('bill.feat.presentersN', f.presenters) + (f.premium_presenter ? ' · ' + t('bill.feat.premiumPresenter') : ''));
+    if (f.agent_credits < 0) out.push(t('bill.feat.agentAll') + (f.agent_maxim ? ' · ' + t('bill.feat.maxim') : ''));
+    else if (f.agent_credits > 0) out.push(tn('bill.feat.agentN', f.agent_credits) + (f.agent_maxim ? ' · ' + t('bill.feat.maxim') : ''));
     return out;
   }
 

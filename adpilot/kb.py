@@ -113,6 +113,10 @@ def facts(lang: str = "en") -> dict:
         return pricing_html.money(int(round(float(v) * 100)), lang) if v is not None else ""
 
     doms = [f"{names[k]} {fi(n)}" for k, n in whitelabel.HOST_LIMITS.items() if k in names]
+    from . import entitlements as ent
+    agent = [f"{names[k]} {fi(ent.feature(k, 'agent_credits'))}" for k in order
+             if k in names and not plans[k].get("custom") and ent.feature(k, "agent_credits") > 0]
+    maxim = [names[k] for k in order if k in names and ent.feature(k, "agent_maxim")]
     gated = [r["name"] for r in network_rows() if r["approval_env"]]
     fx.update({
         "free_brands": fi(free.get("brands", 0)), "free_seats": fi(free.get("seats", 0)),
@@ -132,6 +136,8 @@ def facts(lang: str = "en") -> dict:
         "stagger": slots.STAGGER_S // 60,
         "link_default_days": DEFAULT_TTL_H // 24,
         "domains": ", ".join(doms),
+        "agent_ladder": ", ".join(agent), "agent_per_credit": fi(ent.EXCHANGES_PER_CREDIT["standard"]),
+        "agent_maxim_plans": join(maxim, lang),
         "api_rate": _api_rate(), "max_keys": apikeys.MAX_KEYS, "scopes": ", ".join(apikeys.SCOPES),
         "auto_plans": join([names[k] for k in order if k in safety.AUTO_PLANS], lang),
         "paid_networks": join(paid_networks(), lang),

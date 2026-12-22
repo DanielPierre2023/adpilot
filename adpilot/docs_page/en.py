@@ -253,6 +253,38 @@ C = {
                  "[[intel.view]] reads real products, prices, offers and reviews from the brand's site."),
             ],
         },
+        "agent": {
+            "title": "The Agent (side panel)",
+            "p": [
+                ("The Agent is the studio's global side panel (adpilot/agent/, adpilot/api/routes_agent.py). POST "
+                 "/agent/messages takes the brand, the message (up to 4,000 characters), the tier (standard or maxim), an "
+                 "optional skill and conversation id, and the panel's context: the view, the selected object's kind and "
+                 "id and up to five mentions, as ids only. The backend reads the data itself (the selected creative "
+                 "document, the brand memory, the last radar scan, the cached scorecard), strips any markup and fits it "
+                 "into a token cap; the browser never sends page text. GET /agent/chats?brand=, GET and DELETE "
+                 "/agent/chats/ID, GET /agent/suggestions?brand=&view= and GET /agent/usage complete the API; every call "
+                 "checks the brand the way the other brand routes do (an unknown or foreign brand is 404)."),
+                ("One exchange is one model call with a closed catalogue of skills (market research, competitor "
+                 "analysis, audience, ad copy, Instagram and TikTok analysis, virality analysis; the image variator, "
+                 "ad recreation and the creative brief follow), each a council of the specialists from the creative "
+                 "pipeline. Without a skill a small routing call picks one from the message. The answer must be typed "
+                 "cards (text, list, draft with a copy key, error); prose or an invalid card is refused, refunded and "
+                 "answered with the error card agent_no_answer. Conversations are stored per brand and account "
+                 "(agent_chats), keep the last 40 turns and are summarised after ten; summaries, not transcripts, feed "
+                 "the next prompt."),
+                ("Metering (entitlements.take_exchange): Standard costs one credit per {agent_per_credit} exchanges and "
+                 "Maxim one credit per exchange; the first exchange of a block takes the credit, the rest of the block "
+                 "is free. Each plan brings Agent credits from the house per period ({agent_ladder}), used before the "
+                 "plan's own credits and never carried over; Maxim needs a plan that includes it ({agent_maxim_plans}). "
+                 "Workspaces on a plan with own keys that hold a text-model key are counted but not charged. Prompt "
+                 "caps: Standard 1,500 tokens of stable prefix, 2,000 of context and history and 400 of answer; Maxim "
+                 "2,000, 3,000 and 900. The Standard tier runs on the house's everyday text model, never a dearer one; "
+                 "the Maxim model is set by the operator."),
+                ("The operator can pause the Agent for every workspace by removing agent from the intelligence tools "
+                 "list; the routes then answer 404 with the code agent_disabled and the panel says the Agent is paused. "
+                 "Requests are rate-limited per account."),
+            ],
+        },
         "publishing": {
             "title": "Publishing",
             "p": [

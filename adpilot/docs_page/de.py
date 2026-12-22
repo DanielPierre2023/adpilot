@@ -276,6 +276,41 @@ C = {
                  "[[intel.view]] liest echte Produkte, Preise, Angebote und Bewertungen von der Website der Marke."),
             ],
         },
+        "agent": {
+            "title": "Der Agent (Seitenpanel)",
+            "p": [
+                ("Der Agent ist das globale Seitenpanel des Studios (adpilot/agent/, adpilot/api/routes_agent.py). POST "
+                 "/agent/messages nimmt die Marke, die Nachricht (bis 4.000 Zeichen), die Stufe (standard oder maxim), "
+                 "optional eine Fähigkeit und eine Gesprächs-ID sowie den Kontext des Panels entgegen: die Ansicht, Art "
+                 "und ID des ausgewählten Objekts und bis zu fünf Erwähnungen, nur als IDs. Das Backend liest die Daten "
+                 "selbst (das Dokument des ausgewählten Motivs, das Markengedächtnis, den letzten Radar-Scan, das "
+                 "zwischengespeicherte Scorecard), entfernt jedes Markup und passt sie in eine Token-Obergrenze ein; der "
+                 "Browser sendet nie Seitentext. GET /agent/chats?brand=, GET und DELETE /agent/chats/ID, GET "
+                 "/agent/suggestions?brand=&view= und GET /agent/usage vervollständigen die API; jeder Aufruf prüft die "
+                 "Marke wie die anderen Markenrouten (eine unbekannte oder fremde Marke ergibt 404)."),
+                ("Ein Austausch ist ein einziger Modellaufruf mit einem geschlossenen Katalog von Fähigkeiten "
+                 "(Marktforschung, Wettbewerbsanalyse, Zielgruppe, Anzeigentext, Instagram- und TikTok-Analyse, "
+                 "Viralitätsanalyse; Bildvariator, Anzeigen-Nachbau und Kreativ-Briefing folgen), jede ein Rat der "
+                 "Fachleute aus der Kreativ-Pipeline. Ohne Fähigkeit wählt ein kleiner Routing-Aufruf eine aus der "
+                 "Nachricht. Die Antwort muss aus typisierten Karten bestehen (Text, Liste, Entwurf mit Kopierschlüssel, "
+                 "Fehler); Prosa oder eine ungültige Karte wird abgelehnt, erstattet und mit der Fehlerkarte "
+                 "agent_no_answer beantwortet. Gespräche werden je Marke und Konto gespeichert (agent_chats), behalten "
+                 "die letzten 40 Austausche und werden nach zehn zusammengefasst; Zusammenfassungen, nicht Transkripte, "
+                 "speisen den nächsten Prompt."),
+                ("Zählung (entitlements.take_exchange): Standard kostet einen Credit je {agent_per_credit} Austausche, "
+                 "Maxim einen Credit je Austausch; der erste Austausch eines Blocks nimmt den Credit, der Rest des Blocks "
+                 "ist frei. Jeder Plan bringt je Periode Agent-Credits vom Haus mit ({agent_ladder}), die vor den eigenen "
+                 "Credits des Plans verbraucht und nie übertragen werden; Maxim braucht einen Plan, der es enthält "
+                 "({agent_maxim_plans}). Arbeitsbereiche in einem Plan mit eigenen Schlüsseln, die einen "
+                 "Textmodell-Schlüssel hinterlegt haben, werden gezählt, aber nicht berechnet. Prompt-Obergrenzen: "
+                 "Standard 1.500 Tokens stabiler Präfix, 2.000 Kontext und Verlauf und 400 Antwort; Maxim 2.000, 3.000 "
+                 "und 900. Die Stufe Standard läuft auf dem alltäglichen Textmodell des Hauses, nie auf einem teureren; "
+                 "das Maxim-Modell legt der Betreiber fest."),
+                ("Der Betreiber kann den Agenten für alle Arbeitsbereiche pausieren, indem er agent aus der Liste der "
+                 "Intelligence-Werkzeuge entfernt; die Routen antworten dann 404 mit dem Code agent_disabled, und das "
+                 "Panel sagt, dass der Agent pausiert ist. Anfragen sind je Konto ratenbegrenzt."),
+            ],
+        },
         "publishing": {
             "title": "Veröffentlichen",
             "p": [

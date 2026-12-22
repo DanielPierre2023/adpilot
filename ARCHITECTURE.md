@@ -1259,6 +1259,54 @@ with tools `list_brands`, `create_campaign_kit`, `get_job`, `list_creatives`,
 4. The job runner (`/jobs/run` with `ADPILOT_CRON_SECRET`) must be scheduled for
    insights syncs and API campaign kits to run.
 
+### 14. The Agent — `adpilot/agent/`, `api/routes_agent.py`, `static/ext/49-agent.js`
+
+The studio's global side panel (§9 "The side panel and the shell events"): a conversation
+with the specialist council about the brand, the view and the selected object, answered
+with typed cards. Design: `docs/superpowers/specs/2026-12-22-agent-panel-design.md`.
+
+- **Routes** (`routes_agent.py`, tenant-scoped through `brand_or_404`, deny-by-default
+  router): `POST /agent/messages` (editor) with `MessageIn` {brand, message ≤ 4000,
+  tier standard|maxim, skill?, chat_id? `^chat[a-f0-9]{24}$`, context}; `GET
+  /agent/chats?brand=`, `GET|DELETE /agent/chats/{cid}` (viewer | editor); `GET
+  /agent/suggestions?brand=&view=` (deterministic, free, filtered by plan); `GET
+  /agent/usage` (the meter, the tiers and the skills of the plan). Error codes
+  `agent_disabled` (404, "agent" missing from `ADPILOT_INTELLIGENCE_TOOLS`, whose
+  default now lists it; `features.tool_on`), `agent_no_answer`, `agent_tier_not_in_plan`,
+  `agent_skill_not_in_plan` (402), all in the studio's five string tables. Rate limit
+  `ADPILOT_RATE_AGENT_PER_MIN` (20).
+- **Context** (`agent/context.py`): the browser sends ids only (`Context`: view, brand,
+  selection kind + id, ≤ 5 mentions); the backend reads the selected creative document
+  (only when its brand matches), the brand memory block, the last radar scan and the
+  cached scorecard, strips markup, fences each block and fits them into a token cap.
+- **Engine** (`agent/engine.py`): skill catalogue `agent/skills.py` (closed; roles from
+  `specialists.ROLES`, `min_plan`, `phase`, per-view `SUGGESTIONS`); one routing call
+  (fast model, `IntentPick`) when no skill is given, then one answer call with the
+  council system prompt + `CARD_RULES` and a JSON schema of `Answer` (1–6 cards of
+  `agent/cards.py`: text, list, draft{copy_key}, error{code, fix_view}). Prose or an
+  invalid card → refund + `ErrorCard(agent_no_answer)`; a router failure the same, never
+  charged. Caps `agent/costs.py`: Standard 1500/2000/400 tokens (prefix/dynamic/out),
+  Maxim 2000/3000/900; `model_for(tier, router)` keeps Standard on the router's first
+  configured model and Maxim on `ADPILOT_AGENT_MAXIM_MODEL`.
+- **History** (`agent/history.py`, collection `agent_chats`): per brand and account,
+  last 40 turns, summarised after 10 with a fast call (≤ 300 tokens); `window()` builds
+  the prompt from the summary plus the newest turns that fit.
+- **Metering** (`entitlements.take_exchange / refund_exchange`, snapshot `agent`
+  block, summary meter `meters.agent`): Standard 5 exchanges per credit (the first of a
+  block charges), Maxim 1 per exchange; house allowance per plan
+  `PLAN_FEATURES[plan]["agent_credits"]` (3 / 3 / 9 / 27 / 81, owner unlimited) used
+  before the plan's credits and never carried over; `agent_maxim` from Business. BYO
+  text keys: counted, not charged. Surfaces: compare table row (`cmp_agent`,
+  `cmp_maxim`), Stripe product description, Billing usage meter and plan-card line,
+  help article `agent`, docs section `agent`, all in five languages.
+- **Panel** (`49-agent.js` + `.css`): context chips (removable), conversation select
+  with new/delete, the thread of cards (draft → Copy; error → "Open <view>" through
+  `location.hash`), suggestions while a chat is empty, `/` skill menu and `@` mention
+  menu (products from the brand memory, the selection; marked `data-popup` so the
+  shell leaves Esc to them), Standard/Maxim chips when the plan has Maxim, the block
+  counter and the house credits left. Every string and hint ×5; the DOM is built with
+  `textContent` only. Browser tests: `tests/e2e/test_agent_panel.py`.
+
 ## Operational notes
 
 **Environment:**

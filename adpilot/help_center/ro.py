@@ -1090,6 +1090,41 @@ C = {
                  "prompt de remix sau de mascotă care încalcă regulile brandului înainte ca vreun credit să se mute."),
             ],
         },
+        "agent": {
+            "title": "Agentul: întrebați consiliul de specialiști din orice ecran",
+            "intro": ("[[ag2.nav]] este panoul lateral din dreapta fiecărui ecran (butonul din bara de sus sau Alt+A). "
+                      "Răspunde la întrebări despre brand, campanie sau creativul selectat cu același consiliu de "
+                      "specialiști care vă scrie reclamele și răspunde cu carduri: un text, o listă, o ciornă pe care o "
+                      "puteți copia sau o notă care vă spune unde să vă uitați."),
+            "steps": [
+                ("Deschideți [[ag2.nav]]. Cipurile [[ag2.ctx]] arată ce vede Agentul: ecranul în care sunteți, brandul și "
+                 "obiectul selectat (un creativ în editor, un slot din plan, o postare). Scoateți un cip ca să lăsați "
+                 "partea aceea deoparte; Agentul nu citește niciodată ceva ce nu ați deschis."),
+                ("Scrieți în [[ag2.ask]] în orice limbă și apăsați [[ag2.send]] (Enter). Tastați / pentru a alege o "
+                 "abilitate: [[ag2.skill.market]], [[ag2.skill.competitors]], [[ag2.skill.audience]] și "
+                 "[[ag2.skill.copy]] în orice plan, [[ag2.skill.analysis]] și [[ag2.skill.virality]] de la Creator; fără "
+                 "una, Agentul alege abilitatea din mesajul dumneavoastră. Tastați @ pentru a indica un produs din memoria "
+                 "brandului sau selecția."),
+                ("Primul mesaj începe o conversație. [[ag2.chats]] listează conversațiile brandului; [[ag2.chats.new]] "
+                 "începe alta, iar [[ag2.chats.del]] șterge una. Rândurile mai vechi sunt rezumate, astfel încât o "
+                 "conversație lungă își păstrează esența."),
+                ("Contorizare: un răspuns Standard costă un credit la fiecare {agent_per_credit} schimburi, iar contorul "
+                 "de sub caseta de mesaj arată unde vă aflați în blocul curent. În fiecare lună planul dumneavoastră aduce "
+                 "credite de Agent din partea casei ({agent_ladder}); ele se folosesc înaintea creditelor proprii și nu se "
+                 "reportează."),
+                ("[[ag2.tier.maxim]] (comutatorul [[ag2.tier]], în planurile {agent_maxim_plans}) folosește un model mai "
+                 "puternic, cu răspunsuri mai lungi, și costă un credit pe schimb. Păstrați-l pentru deciziile care "
+                 "contează."),
+            ],
+            "notes": [
+                ("Un răspuns care eșuează nu se taxează niciodată: Agentul spune acest lucru, iar contorul nu se mișcă. "
+                 "Răspunsurile sunt sugestii în limba brandului; nimic nu se publică sau nu se schimbă fără "
+                 "dumneavoastră."),
+                ("Spațiile de lucru care folosesc propriile chei AI într-un plan plătit: schimburile se numără, dar nu "
+                 "costă credite. [[bill.nav]] arată creditele casei folosite în această perioadă lângă celelalte "
+                 "contoare."),
+            ],
+        },
         "settings": {
             "title": "Setările, panou cu panou",
             "intro": ("[[nav.settings]] conține tot ce ține de spațiul de lucru, nu de o singură campanie. Panourile pe "

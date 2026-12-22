@@ -272,6 +272,40 @@ C = {
                  "recenziile reale."),
             ],
         },
+        "agent": {
+            "title": "Agentul (panoul lateral)",
+            "p": [
+                ("Agentul este panoul lateral global al studioului (adpilot/agent/, adpilot/api/routes_agent.py). POST "
+                 "/agent/messages primește brandul, mesajul (până la 4.000 de caractere), nivelul (standard sau maxim), "
+                 "opțional o abilitate și un id de conversație, și contextul panoului: ecranul, tipul și id-ul obiectului "
+                 "selectat și până la cinci mențiuni, doar ca id-uri. Backend-ul citește singur datele (documentul "
+                 "creativului selectat, memoria brandului, ultima scanare radar, scorecard-ul din cache), elimină orice "
+                 "marcaj și le încadrează într-un plafon de tokeni; browserul nu trimite niciodată text din pagină. GET "
+                 "/agent/chats?brand=, GET și DELETE /agent/chats/ID, GET /agent/suggestions?brand=&view= și GET "
+                 "/agent/usage completează API-ul; fiecare apel verifică brandul la fel ca celelalte rute de brand (un "
+                 "brand necunoscut sau străin primește 404)."),
+                ("Un schimb este un singur apel de model cu un catalog închis de abilități (cercetare de piață, analiza "
+                 "concurenței, audiență, text de reclamă, analiză Instagram și TikTok, analiză de viralitate; urmează "
+                 "variatorul de imagini, recrearea reclamelor și brieful creativ), fiecare un consiliu al specialiștilor "
+                 "din pipeline-ul creativ. Fără abilitate, un apel mic de rutare alege una din mesaj. Răspunsul trebuie să "
+                 "fie carduri tipizate (text, listă, ciornă cu cheie de copiere, eroare); proza sau un card invalid este "
+                 "refuzat, rambursat și primește cardul de eroare agent_no_answer. Conversațiile se păstrează per brand și "
+                 "cont (agent_chats), rețin ultimele 40 de rânduri și sunt rezumate după zece; rezumatele, nu "
+                 "transcrierile, alimentează promptul următor."),
+                ("Contorizare (entitlements.take_exchange): Standard costă un credit la {agent_per_credit} schimburi, "
+                 "iar Maxim un credit pe schimb; primul schimb al unui bloc ia creditul, restul blocului este gratuit. "
+                 "Fiecare plan aduce credite de Agent din partea casei pe perioadă ({agent_ladder}), folosite înaintea "
+                 "creditelor proprii ale planului și niciodată reportate; Maxim are nevoie de un plan care îl include "
+                 "({agent_maxim_plans}). Spațiile de lucru dintr-un plan cu chei proprii care dețin o cheie pentru un "
+                 "model de text sunt numărate, dar nu taxate. Plafoane de prompt: Standard 1.500 de tokeni de prefix "
+                 "stabil, 2.000 de context și istoric și 400 de răspuns; Maxim 2.000, 3.000 și 900. Nivelul Standard "
+                 "rulează pe modelul de text de zi cu zi al casei, niciodată pe unul mai scump; modelul Maxim este stabilit "
+                 "de operator."),
+                ("Operatorul poate opri Agentul pentru toate spațiile de lucru scoțând agent din lista uneltelor de "
+                 "inteligență; rutele răspund atunci 404 cu codul agent_disabled, iar panoul spune că Agentul este oprit. "
+                 "Cererile sunt limitate ca ritm per cont."),
+            ],
+        },
         "publishing": {
             "title": "Publicare",
             "p": [

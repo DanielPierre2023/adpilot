@@ -269,6 +269,42 @@ C = {
                  "avis."),
             ],
         },
+        "agent": {
+            "title": "L’Agent (panneau latéral)",
+            "p": [
+                ("L’Agent est le panneau latéral global du studio (adpilot/agent/, adpilot/api/routes_agent.py). POST "
+                 "/agent/messages reçoit la marque, le message (jusqu’à 4 000 caractères), le niveau (standard ou "
+                 "maxim), éventuellement une compétence et un id de conversation, et le contexte du panneau : la vue, le "
+                 "type et l’id de l’objet sélectionné et jusqu’à cinq mentions, sous forme d’ids seulement. Le backend "
+                 "lit lui-même les données (le document de la création sélectionnée, la mémoire de marque, le dernier "
+                 "balayage radar, le scorecard en cache), retire tout balisage et les fait tenir dans un plafond de "
+                 "jetons ; le navigateur n’envoie jamais de texte de page. GET /agent/chats?brand=, GET et DELETE "
+                 "/agent/chats/ID, GET /agent/suggestions?brand=&view= et GET /agent/usage complètent l’API ; chaque "
+                 "appel vérifie la marque comme les autres routes de marque (une marque inconnue ou étrangère donne "
+                 "404)."),
+                ("Un échange est un seul appel au modèle avec un catalogue fermé de compétences (étude de marché, "
+                 "analyse des concurrents, audience, texte publicitaire, analyse Instagram et TikTok, analyse de "
+                 "viralité ; le variateur d’images, la recréation d’annonce et le brief créatif suivent), chacune un "
+                 "conseil des spécialistes de la chaîne créative. Sans compétence, un petit appel de routage en choisit "
+                 "une d’après le message. La réponse doit être des cartes typées (texte, liste, brouillon avec clé de "
+                 "copie, erreur) ; de la prose ou une carte invalide est refusée, remboursée et reçoit la carte d’erreur "
+                 "agent_no_answer. Les conversations sont stockées par marque et par compte (agent_chats), gardent les "
+                 "40 derniers échanges et sont résumées après dix ; ce sont les résumés, pas les transcriptions, qui "
+                 "alimentent l’invite suivante."),
+                ("Décompte (entitlements.take_exchange) : Standard coûte un crédit pour {agent_per_credit} échanges et "
+                 "Maxim un crédit par échange ; le premier échange d’un bloc prend le crédit, le reste du bloc est "
+                 "gratuit. Chaque forfait apporte des crédits Agent offerts par période ({agent_ladder}), utilisés "
+                 "avant les crédits du forfait et jamais reportés ; Maxim demande un forfait qui l’inclut "
+                 "({agent_maxim_plans}). Les espaces de travail d’un forfait avec clés propres qui détiennent une clé "
+                 "de modèle de texte sont comptés mais pas facturés. Plafonds d’invite : Standard 1 500 jetons de "
+                 "préfixe stable, 2 000 de contexte et d’historique et 400 de réponse ; Maxim 2 000, 3 000 et 900. Le "
+                 "niveau Standard tourne sur le modèle de texte courant de la maison, jamais sur un plus cher ; le modèle "
+                 "Maxim est fixé par l’opérateur."),
+                ("L’opérateur peut mettre l’Agent en pause pour tous les espaces de travail en retirant agent de la "
+                 "liste des outils d’intelligence ; les routes répondent alors 404 avec le code agent_disabled et le "
+                 "panneau indique que l’Agent est en pause. Les requêtes sont limitées en débit par compte."),
+            ],
+        },
         "publishing": {
             "title": "Publication",
             "p": [

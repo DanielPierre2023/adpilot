@@ -271,9 +271,9 @@ def test_context_carries_only_ids_and_fields_never_html(): # a creative whose co
 - Modify: `adpilot/api/static/ext/40-billing.js` (row `bill.agent` from `usage().agent`), `adpilot/landing.py` + `adpilot/kb.py` (plan feature matrix line "Agent credits included: 3 / 3 / 9 / 27 / 81"), `adpilot/help_center/{en,ro,el,fr,de}.py` (article `agent`), `adpilot/docs_page/{en,ro,el,fr,de}.py` (section `agent`: routes, metering, caps), `ARCHITECTURE.md` (new `### 14. Agent — adpilot/agent/, routes_agent.py`), `adpilot/help_center/labels.py` via the sync script
 - Test: `tests/test_kb_pages.py`, `tests/test_help_*.py`, `tests/test_landing_page.py`, `tests/test_landing_pricing.py` (existing sweeps)
 
-- [ ] **Step 1: Write the article and docs in English, then the four translations (help formal in RO, EL, DE, FR; same `[[label]]` references)**
-- [ ] **Step 2: Run** `python scripts/sync_help_labels.py && python -m pytest tests/test_kb_pages.py tests/test_help_*.py tests/test_landing_page.py tests/test_landing_pricing.py tests/test_i18n_register.py -q` — Expected: PASS
-- [ ] **Step 3: Commit** `git add -A adpilot/help_center adpilot/docs_page adpilot/landing.py adpilot/kb.py adpilot/api/static/ext/40-billing.js ARCHITECTURE.md && git -c core.hooksPath=/dev/null commit -m "agent: billing row, pricing matrix, help article and docs in five languages"`
+- [x] **Step 1: Write the article and docs in English, then the four translations (help formal in RO, EL, DE, FR; same `[[label]]` references)**
+- [x] **Step 2: Run** `python scripts/sync_help_labels.py && python -m pytest tests/test_kb_pages.py tests/test_help_*.py tests/test_landing_page.py tests/test_landing_pricing.py tests/test_i18n_register.py -q` — Expected: PASS
+- [x] **Step 3: Commit** `git add -A adpilot/help_center adpilot/docs_page adpilot/landing.py adpilot/kb.py adpilot/api/static/ext/40-billing.js ARCHITECTURE.md && git -c core.hooksPath=/dev/null commit -m "agent: billing row, pricing matrix, help article and docs in five languages"`
 
 ### Task 9: Phase 2 ship
 

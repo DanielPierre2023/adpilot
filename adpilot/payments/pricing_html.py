@@ -124,6 +124,7 @@ PT: dict[str, dict[str, str]] = {
         "cmp_mascots": "Brand mascots", "cmp_remix": "Static ad remix", "cmp_clone": "Video ad clone",
         "cmp_restyle": "Own-ad restyle", "cmp_presenters": "Generated presenters", "cmp_twins": "Twins (own face and voice)",
         "cmp_premium_presenter": "Premium presenter tier", "per_brand": "{n} per brand", "unlimited": "no fixed limit (fair use)",
+        "cmp_agent": "Agent credits a month (house)", "cmp_maxim": "Agent Maxim tier",
         "scroll_hint": "Scroll the table sideways to see every plan.",
     },
     "ro": {
@@ -191,6 +192,7 @@ PT: dict[str, dict[str, str]] = {
         "cmp_restyle": "Restilizarea reclamei proprii", "cmp_presenters": "Prezentatori generați", "cmp_twins": "Gemeni digitali (fața și vocea ta)",
         "cmp_premium_presenter": "Nivel premium pentru prezentatori", "per_brand": "{n} pe brand",
         "unlimited": "fără limită fixă (utilizare rezonabilă)",
+        "cmp_agent": "Credite de Agent pe lună (din partea casei)", "cmp_maxim": "Nivelul Maxim al Agentului",
         "scroll_hint": "Derulați tabelul lateral pentru a vedea toate planurile.",
     },
     "el": {
@@ -259,6 +261,7 @@ PT: dict[str, dict[str, str]] = {
         "cmp_clone": "Κλώνος διαφήμισης βίντεο", "cmp_restyle": "Ανανέωση ύφους δικής σας διαφήμισης",
         "cmp_presenters": "Παραγόμενοι παρουσιαστές", "cmp_premium_presenter": "Premium επίπεδο παρουσιαστών", "cmp_twins": "Ψηφιακά είδωλα (το πρόσωπο και η φωνή σας)",
         "per_brand": "{n} ανά μάρκα", "unlimited": "χωρίς σταθερό όριο (εύλογη χρήση)",
+        "cmp_agent": "Μονάδες Πράκτορα ανά μήνα (από το σπίτι)", "cmp_maxim": "Επίπεδο Maxim του Πράκτορα",
         "scroll_hint": "Κυλήστε τον πίνακα οριζόντια για να δείτε όλα τα προγράμματα.",
     },
     "fr": {
@@ -329,6 +332,7 @@ PT: dict[str, dict[str, str]] = {
         "cmp_clone": "Clone d'annonce vidéo", "cmp_restyle": "Relooking de votre propre annonce",
         "cmp_presenters": "Présentateurs générés", "cmp_premium_presenter": "Niveau présentateur premium", "cmp_twins": "Jumeaux (votre visage et votre voix)",
         "per_brand": "{n} par marque", "unlimited": "sans limite fixe (usage raisonnable)",
+        "cmp_agent": "Crédits Agent par mois (offerts)", "cmp_maxim": "Niveau Maxim de l’Agent",
         "scroll_hint": "Faites défiler le tableau horizontalement pour voir toutes les offres.",
     },
     "de": {
@@ -396,6 +400,7 @@ PT: dict[str, dict[str, str]] = {
         "cmp_clone": "Klon einer Videoanzeige", "cmp_restyle": "Neuer Look für eigene Anzeigen",
         "cmp_presenters": "Generierte Presenter", "cmp_premium_presenter": "Premium-Presenter-Stufe", "cmp_twins": "Zwillinge (eigenes Gesicht und eigene Stimme)",
         "per_brand": "{n} pro Marke", "unlimited": "ohne feste Grenze (Fair Use)",
+        "cmp_agent": "Agent-Credits pro Monat (vom Haus)", "cmp_maxim": "Maxim-Stufe des Agenten",
         "scroll_hint": "Scrollen Sie die Tabelle seitlich, um alle Tarife zu sehen.",
     },
 }
@@ -773,6 +778,8 @@ def compare_table(lang: str, cat: Optional[dict] = None) -> str:
         (t(lang, "cmp_presenters"), lambda p: count(p, "presenters")),
         (t(lang, "cmp_premium_presenter"), lambda p: feat(p, "premium_presenter")),
         (t(lang, "cmp_twins"), lambda p: count(p, "twins")),
+        (t(lang, "cmp_agent"), lambda p: contract if p.get("custom") else fmt_int(int((p.get("features") or {}).get("agent_credits") or 0), lang)),
+        (t(lang, "cmp_maxim"), lambda p: feat(p, "agent_maxim")),
         (t(lang, "byo"), byo),
         (t(lang, "watermark"), lambda p: yes if p.get("watermark") else no),
         (t(lang, "cmp_paid_meta"), lambda p: yes if "meta" in (p.get("paid_networks") or []) else no),

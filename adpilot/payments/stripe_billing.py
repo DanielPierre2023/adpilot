@@ -311,6 +311,8 @@ def product_description(spec: dict) -> str:
         tools.append(n(f["presenters"], "presenters") + " per brand" + (", premium tier" if f["premium_presenter"] else ""))
     if f.get("twins"):
         tools.append(n(f["twins"], "twins") + " (own face and voice)")
+    if f.get("agent_credits"):
+        tools.append(n(f["agent_credits"], "Agent credits") + "/month" + (", Maxim tier" if f.get("agent_maxim") else ""))
     nets = list(p["paid_networks"])
     if nets:
         tools.append("paid ads on " + ("all networks" if len(nets) >= len(ent.ALL_NETWORKS) else ", ".join(nets)))
@@ -913,6 +915,7 @@ def summary(account_id: str, *, include_invoices: bool = True) -> dict:
             "credits": snap["credits"], "publishes": _publishes_meter(aid, snap["publishes"]), "byo": snap["byo"],
             "brands": {"used": brands_used, "limit": snap["limits"]["brands"]},
             "seats": {"used": seats_used, "limit": snap["limits"]["seats"]},
+            "agent": snap["agent"],
         },
         "limits": snap["limits"],
         "trial": snap.get("trial") or {"capped": False},

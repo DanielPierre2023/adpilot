@@ -66,7 +66,7 @@ PERM_SCOPE: dict[str, str] = en.C["perms"]
 STATUS_NOTE: dict[str, str] = en.C["statuses"]
 UI: dict[str, str] = en.C["ui"]
 
-SECTION_IDS: tuple[str, ...] = ("overview", "accounts", "roles", "create", "publishing", "clients", "ads", "plans",
+SECTION_IDS: tuple[str, ...] = ("overview", "accounts", "roles", "create", "agent", "publishing", "clients", "ads", "plans",
                                 "api", "security", "privacy", "legal")
 
 
@@ -157,6 +157,10 @@ def s_overview(d: _Doc, s: dict) -> str:
     return d.ps(s["p"])
 
 
+def s_agent(d: _Doc, s: dict) -> str:
+    return d.ps(s["p"])
+
+
 def s_accounts(d: _Doc, s: dict) -> str:
     return d.ps(s["p"])
 
@@ -243,7 +247,7 @@ def s_legal(d: _Doc, s: dict) -> str:
     return d.ul(s["li"])
 
 
-_BUILD = {"overview": s_overview, "accounts": s_accounts, "roles": s_roles, "create": s_create,
+_BUILD = {"overview": s_overview, "accounts": s_accounts, "roles": s_roles, "create": s_create, "agent": s_agent,
           "publishing": s_publishing, "clients": s_clients, "ads": s_ads, "plans": s_plans, "api": s_api,
           "security": s_security, "privacy": s_privacy, "legal": s_legal}
 
