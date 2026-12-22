@@ -216,7 +216,7 @@ def verify(origin, values, sha):
     )
 
 
-def prepare(root, subdomain, sha):
+def prepare(root, subdomain, sha, *, twin=False):
     require(re.fullmatch("[a-z0-9-]{1,63}", subdomain), "workers.dev subdomain")
     origin = f"https://adpilot-staging.{subdomain}.workers.dev"
     path = root / "deploy/cloudflare/wrangler.jsonc"
@@ -245,6 +245,8 @@ def prepare(root, subdomain, sha):
     # Restart a warm staging instance when deploying a new candidate. The
     # actual revision is always read from the image, never the Worker binding.
     target["vars"]["ADPILOT_STAGE_ROLLOUT"] = sha
+    if twin:
+        target["vars"]["STAGING_DISABLE_PLACES"] = "1"
     target["workers_dev"] = True
     target["preview_urls"] = False
     path.write_text(
@@ -314,7 +316,7 @@ def main():
     subdomain = response["result"]["subdomain"]
     if e.get("SHARED_WORKERS_TOKEN"):
         require(subdomain == "daniel-dobos", "shared Workers account identity")
-    origin = prepare(ROOT, subdomain, sha)
+    origin = prepare(ROOT, subdomain, sha, twin=e["GITHUB_REF"] == TWIN_BRANCH)
     if rehearsal:
         from scripts import staging_acceptance as qa
 

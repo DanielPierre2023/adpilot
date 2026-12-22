@@ -273,3 +273,15 @@ def test_twin_branch_requires_disposable_rehearsal():
     with pytest.raises(SystemExit):
         s.config(env | {"STAGING_TENANTS": "0"*16}, rehearsal=True)
     assert s.config(env, rehearsal=True) == s.config(ENV)
+
+
+@pytest.mark.parametrize("twin", [True, False])
+def test_twin_staging_excludes_retained_places_binding(tmp_path, twin):
+    cf = tmp_path / "deploy/cloudflare"
+    cf.mkdir(parents=True)
+    path = cf / "wrangler.jsonc"
+    shutil.copy(s.CF / "wrangler.jsonc", path)
+    shutil.copy(s.ROOT / "Dockerfile", tmp_path)
+    s.prepare(tmp_path, "daniel-dobos", SHA, twin=twin)
+    variables = json.loads(path.read_text())["env"]["staging"]["vars"]
+    assert variables.get("STAGING_DISABLE_PLACES") == ("1" if twin else None)
