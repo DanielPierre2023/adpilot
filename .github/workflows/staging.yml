@@ -32,7 +32,7 @@ jobs:
           done
       - id: check
         env:
-          SELECTED: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars.TWIN_STAGING_SHA || 'unselected') || vars.STAGING_SHA }}
+          SELECTED: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)] || 'unselected') || vars.STAGING_SHA }}
         run: |
           if [[ "$GITHUB_REF_NAME" == "feature/enterprise-twin-studio-v2" && "$SELECTED" != "qa-$GITHUB_SHA" ]]; then
             echo "Twin staging requires an exact qa- selection and disposable tenants." >> "$GITHUB_STEP_SUMMARY"
@@ -73,7 +73,7 @@ jobs:
           deploy/cloudflare/node_modules/.bin/wrangler deploy --help | grep -- --secrets-file
       - name: Deploy isolated backend and check access and revision
         env:
-          STAGING_SHA: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars.TWIN_STAGING_SHA || 'unselected') || vars.STAGING_SHA }}
+          STAGING_SHA: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)] || 'unselected') || vars.STAGING_SHA }}
           STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
           STAGING_CONVEX_URL: ${{ vars.STAGING_CONVEX_URL }}
           # Explicitly selected shared account. Never fall back to another token on failure.
@@ -99,7 +99,7 @@ jobs:
         if: github.ref_name == 'feature/enterprise-twin-studio-v2' && vars.TWIN_LIVE_APPROVAL == format('{0}:{1}:{2}', github.sha, github.run_id, github.run_attempt)
         env:
           APPROVED_TEST: ${{ vars.TWIN_LIVE_APPROVAL }}
-          STAGING_SHA: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars.TWIN_STAGING_SHA || 'unselected') || vars.STAGING_SHA }}
+          STAGING_SHA: ${{ github.ref_name == 'feature/enterprise-twin-studio-v2' && (vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)] || 'unselected') || vars.STAGING_SHA }}
           STAGING_WAVESPEED_API_KEY: ${{ secrets.STAGING_WAVESPEED_API_KEY }}
           QA_VIDEO: ${{ secrets.STAGING_TWIN_QA_VIDEO_URL }}
         run: '"$RUNNER_TEMP/vision/bin/python" -m scripts.twin_live_check'

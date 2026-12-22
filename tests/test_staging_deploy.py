@@ -285,3 +285,15 @@ def test_twin_staging_excludes_retained_places_binding(tmp_path, twin):
     s.prepare(tmp_path, "daniel-dobos", SHA, twin=twin)
     variables = json.loads(path.read_text())["env"]["staging"]["vars"]
     assert variables.get("STAGING_DISABLE_PLACES") == ("1" if twin else None)
+
+
+def test_twin_selection_expires_after_one_attempt():
+    workflow = yaml.safe_load((s.ROOT / ".github/workflows/staging.yml").read_text())
+    jobs = workflow["jobs"]
+    check = next(step for step in jobs["prepare"]["steps"] if step.get("id") == "check")
+    selector = check["env"]["SELECTED"]
+    assert "vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)]" in selector
+    assert "|| 'unselected'" in selector
+    gates = [step["env"]["STAGING_SHA"] for step in jobs["deploy"]["steps"]
+             if "STAGING_SHA" in step.get("env", {})]
+    assert gates == [selector, selector]
