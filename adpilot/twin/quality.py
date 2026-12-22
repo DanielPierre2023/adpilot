@@ -70,9 +70,9 @@ def check_scene(video, audio, length, professional):
     else:
         mode = "visual" if exe else "soundtrack"
     limit = 40 if professional else 80
-    if delay < -limit or delay > 400:
+    if abs(delay) > 400 or (delay < -limit and not exe):
         raise Rejected("The scene timing cannot be corrected safely.")
-    trim = delay / 1000 if delay > limit else 0
+    trim = delay / 1000 if abs(delay) > limit else 0
     if probe_duration(video) - trim + .12 < length:
         raise Rejected("The avatar footage ends before the narration.")
     return trim, mode
@@ -113,12 +113,14 @@ def verify_motion(video, audio, length, trim):
 def prepare_scene(video, audio, length, professional):
     """At most one local correction. Never submit another provider job here."""
     trim, mode = check_scene(video, audio, length, professional)
-    verify_motion(video, audio, length, trim)
+    verify_motion(video, audio, length, max(0, trim))
     if trim and mode == "visual":
         # Verify the exact adjusted timeline against the master before final assembly.
         corrected = video + ".aligned.mp4"
-        result = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", "-ss", str(trim),
-                                 "-i", video, "-an", "-t", str(length), "-c:v", "libx264",
+        adjust = ["-ss", str(trim), "-i", video] if trim > 0 else [
+            "-i", video, "-vf", f"tpad=start_mode=clone:start_duration={-trim:.3f}"]
+        result = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", *adjust,
+                                 "-an", "-t", str(length), "-c:v", "libx264",
                                  "-preset", "veryfast", "-crf", "16", corrected], timeout=180, capture_output=True)
         if result.returncode or abs(visual(os.environ["ADPILOT_TWIN_ANALYZER"], corrected, audio)) > (40 if professional else 80):
             raise Rejected("The timing correction did not pass verification.")

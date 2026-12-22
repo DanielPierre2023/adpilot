@@ -529,6 +529,15 @@ def run_render(ctx: jobs.JobContext) -> dict:
     if not key:
         fail("The twin engine is not configured.")
 
+    def guard_submission(stage, index):
+        # Persist an intent before the paid request. If the response is lost,
+        # an automatic retry cannot safely decide whether a charge occurred.
+        intent = f"{stage}-{index}"
+        if rd.get("dispatch") == intent:
+            fail("Submission unconfirmed. Automatic resubmission stopped.")
+        rd["dispatch"] = intent
+        save()
+
     def used_add(kind: str, n: int) -> None:
         u = rd.get("used") or {}
         u[kind] = int(u.get(kind) or 0) + n
@@ -563,6 +572,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     save()
                     continue
                 sc["render"] = {"hash": None}
+                guard_submission("speech", i)
                 sub = submit_speech(twin, spoken_text(rec, sc), rec.get("language") or "en", key)
                 usd = speech_cost_usd(twin, len(sc["text"]))
                 pl._record_spend(aid, usd)
@@ -605,11 +615,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 usd = motion.cost(secs) if mid else catalog.usd("avatar", RUNG_COMPLEXITY[rung], secs)
                 if not pl._house_budget_ok(aid, usd):
                     fail("The house spend ceiling is reached.")
+                guard_submission("avatar", i)
                 if mid:
-                    if rd.get("motionAttempt") == i:
-                        fail("Motion submission unconfirmed. No automatic duplicate submission.")
-                    rd["motionAttempt"] = i
-                    save()
                     sub = motion.submit(p, aid, mid, audio, key)
                 else:
                     sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc), _avatar_aspect(rec), key)
@@ -651,6 +658,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     continue
                 spec = vr.ShotSpec(prompt=sc["broll"], duration_s=BROLL_S, aspect=_avatar_aspect(rec), quality="draft")
                 try:
+                    guard_submission("broll", i)
                     sub = p.submit(spec, key)
                 except vr.ProviderRejected:
                     sc["render"]["hash"] = scene_hash(rec, sc, twin)
@@ -682,6 +690,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
         if rd.get("stage") == "assemble":
             outputs = _assemble_all(rec, twin, aid, ctx)
             rec["outputs"] = outputs
+            rec["outputSeq"] = rec.get("renderSeq")
             credits = _settle(rec, aid, ok=True)
             rd.update(stage="done", sub=None, finishedAt=time.time())
             rec.update(status="ready", error=None, creditsUsed=credits)
@@ -691,6 +700,11 @@ def run_render(ctx: jobs.JobContext) -> dict:
             return {"status": "ready", "outputs": rec.get("outputs")}
         fail("The render lost its place — render again.")
     except quality.Rejected as exc:
+        # Never mark rejected footage reusable or offer free assembly of the defect.
+        idx = getattr(exc, "scene", None)
+        if idx is not None:
+            scenes[idx]["render"]["hash"] = None
+            scenes[idx]["render"]["syncCheck"] = "rejected"
         fail(str(exc))
     except jobs.Reschedule:
         raise
@@ -722,7 +736,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
     aspects = [a for a in (rec.get("aspects") or ["9:16"]) if a in ASPECTS] or ["9:16"]
     style = rec.get("captionStyle") or "box"
     kit = BrandKit(name="", watermark=bool(ent.plan(ent.plan_of(aid)).get("watermark")))
-    outputs = dict(rec.get("outputs") or {})
+    outputs = {}
     workdir = tempfile.mkdtemp(prefix="twin-")
     try:
         files = {}
@@ -746,10 +760,16 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                     with open(bp, "wb") as f:
                         f.write(broll)
             length, words = narration(ap, sc["text"])
-            trim, mode = quality.prepare_scene(cp, ap, length, rec.get("rung") != "economy")
+            try:
+                trim, mode = quality.prepare_scene(cp, ap, length, rec.get("rung") != "economy")
+            except quality.Rejected as exc:
+                exc.scene = i
+                raise
+            if trim < 0:
+                cp = cp + ".aligned.mp4"
             r.update(syncCheck=mode, trimMs=round(trim*1000))
             # Round up to a frame so the last consonant is never cut off.
-            files[i] = (cp, ap, bp, max(.5, math.ceil(length * FPS) / FPS), words, trim)
+            files[i] = (cp, ap, bp, max(.5, math.ceil(length * FPS) / FPS), words, max(0, trim))
         for ai, aspect in enumerate(aspects):
             base = 82 + int(15 * ai / len(aspects))
             ctx.progress(base, f"cutting {aspect}")

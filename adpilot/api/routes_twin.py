@@ -165,7 +165,7 @@ def twins_list(_r=Depends(require_role("viewer")), aid=Depends(current_account_i
     import hashlib
     scope = hashlib.sha256(f"{aid}:{_r.get('id')}".encode()).hexdigest()[:24]
     from ..twin import motion
-    return {"motion_available": motion.enabled(), "studio_scope": scope, "owner_preview": preview, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
+    return {"quality_access": _r.get("role") == "owner", "motion_available": motion.enabled(), "studio_scope": scope, "owner_preview": preview, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
             "available": tw.available(), "premium_voice": tw.premium_voice_available(),
             "premium_in_plan": bool(p["features"]["premium_presenter"]), "credits": _credits(),
             "consent": {"template": tw.CONSENT_SENTENCE, "min_seconds": tw.CONSENT_MIN_S,
@@ -554,6 +554,10 @@ class AppearanceBody(BaseModel):
 @router.post("/twins/{tid}/appearance")
 def appearance(tid: str, req: AppearanceBody, _r=Depends(require_role("editor")), aid=Depends(current_account_id), _guard=Depends(_mutation_guard)):
     from ..twin.assets import change
+    from .. import entitlements as ent
+
+    if req.action == "motion" and not ent.plan(ent.plan_of(aid))["features"]["premium_presenter"]:
+        raise HTTPException(403, "Motion imports require premium rendering.")
 
     rate_limit("twin", aid)
     rec = _twin(aid, tid)
@@ -568,7 +572,7 @@ def quality_report(sid: str, _r=Depends(require_role("editor")), aid=Depends(cur
     rec = _script(aid, sid)
     if not rec.get("outputs"):
         raise HTTPException(409, "No export to report.")
-    seq = int(rec.get("renderSeq") or 0)
+    seq = int(rec.get("outputSeq") or rec.get("renderSeq") or 0)
     ts.pl._store().put_record("twin_quality", f"{sid}-{seq}",
                               {"script": sid, "sequence": seq, "issue": "sync",
                                "outputs": [o.get("video_id") for o in rec["outputs"].values()]}, aid)
@@ -589,3 +593,22 @@ def quality_summary(_r=Depends(require_role("owner")), aid=Depends(current_accou
     return {"scripts_sampled": len(rows), "scene_checks": modes,
             "failed": sum(r.get("status") == "failed" for r in rows),
             "reports": [{"script": r["script"], "sequence": r["sequence"]} for r in reports]}
+
+
+@router.post("/twins/scripts/{sid}/preview", status_code=201)
+def preview(sid: str, review: str, _r=Depends(require_role("editor")),
+            acct=Depends(require_active_account), _guard=Depends(_mutation_guard)):
+    aid = acct["id"]
+    rate_limit("twin", aid)
+    rec = _script(aid, sid)
+    twin = _twin(aid, rec["twinId"])
+    if not rec.get("scenes") or review != ts.review(rec, twin):
+        raise HTTPException(409, "Review this script again.")
+    first = rec["scenes"][0]
+    if not tw.face_image_id(twin, first.get("lookId")):
+        raise HTTPException(409, "Choose a saved appearance.")
+    text = " ".join(first["text"].split()[:18])[:160]
+    body = {"source_script_id": sid, "title": text[:40], "language": rec["language"],
+            "rung": rec["rung"], "aspects": rec["aspects"][:1], "caption_style": rec["captionStyle"],
+            "scenes": [{"text": text, "look_id": first.get("lookId")}]}
+    return ts.public(ts.create(aid, twin, body), twin, aid=aid)

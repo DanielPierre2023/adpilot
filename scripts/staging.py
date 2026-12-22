@@ -491,6 +491,16 @@ def main():
                             )
                         os.environ["ADPILOT_BROWSER_SECCOMP"] = str(profile)
                     qa.run(values, ids, seed, site)
+                    if e.get("GITHUB_REF") == TWIN_BRANCH:
+                        scopes = []
+                        for slot in ("a", "b"):
+                            with qa.session(values["STAGING_PASSWORD"]) as client:
+                                qa.call(client, "/auth/login", qa.identity(seed, slot))
+                                cat = qa.call(client, "/twins")
+                                scopes.append(cat["studio_scope"])
+                                summary = qa.call(client, "/twins/ops/quality")
+                                require("scene_checks" in summary, "Twin quality API")
+                        require(all(scopes) and scopes[0] != scopes[1], "Twin account scopes")
                 require(not places_failed and not site_failed, "runner integrations")
                 print(
                     "Scoped rehearsal passed. External integration and human acceptance gates remain."

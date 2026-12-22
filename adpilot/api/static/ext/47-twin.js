@@ -10,6 +10,13 @@
 
   var STR = {
     en: {
+      'tw.renderPreview': "Review and render a short preview",
+      'tw.quality': "Quality reports",
+      'tw.recent': "Recent scripts",
+      'tw.failedCount': "Failed",
+      'tw.visual': "Visual checks",
+      'tw.reports': "Reports",
+
       'tw.motion': 'Upload full MP4 • first 30 s • Premium',
       'tw.replace': "Replace reference",
       'tw.removePhoto': "Remove photo",
@@ -75,6 +82,13 @@
       'tw.l.en': 'English', 'tw.l.ro': 'Romanian', 'tw.l.el': 'Greek', 'tw.l.fr': 'French', 'tw.l.de': 'German'
     },
     ro: {
+      'tw.renderPreview': "Verifică și generează o previzualizare scurtă",
+      'tw.quality': "Rapoarte de calitate",
+      'tw.recent': "Scenarii recente",
+      'tw.failedCount': "Eșuate",
+      'tw.visual': "Verificări vizuale",
+      'tw.reports': "Sesizări",
+
       'tw.motion': 'Încarcă MP4 complet • primele 30 s • Premium',
       'tw.replace': "Înlocuiește referința",
       'tw.removePhoto': "Șterge poza",
@@ -140,6 +154,13 @@
       'tw.l.en': 'Engleză', 'tw.l.ro': 'Română', 'tw.l.el': 'Greacă', 'tw.l.fr': 'Franceză', 'tw.l.de': 'Germană'
     },
     el: {
+      'tw.renderPreview': "Έλεγχος και δημιουργία σύντομης προεπισκόπησης",
+      'tw.quality': "Αναφορές ποιότητας",
+      'tw.recent': "Πρόσφατα σενάρια",
+      'tw.failedCount': "Αποτυχίες",
+      'tw.visual': "Οπτικοί έλεγχοι",
+      'tw.reports': "Αναφορές",
+
       'tw.motion': 'Μεταφόρτωση πλήρους MP4 • πρώτα 30 δευτ. • Premium',
       'tw.replace': "Αλλαγή αναφοράς",
       'tw.removePhoto': "Διαγραφή φωτογραφίας",
@@ -205,6 +226,13 @@
       'tw.l.en': 'Αγγλικά', 'tw.l.ro': 'Ρουμανικά', 'tw.l.el': 'Ελληνικά', 'tw.l.fr': 'Γαλλικά', 'tw.l.de': 'Γερμανικά'
     },
     fr: {
+      'tw.renderPreview': "Vérifier et générer un aperçu court",
+      'tw.quality': "Rapports qualité",
+      'tw.recent': "Scripts récents",
+      'tw.failedCount': "Échecs",
+      'tw.visual': "Contrôles visuels",
+      'tw.reports': "Signalements",
+
       'tw.motion': 'Importer le MP4 entier • 30 premières s • Premium',
       'tw.replace': "Remplacer la référence",
       'tw.removePhoto': "Supprimer la photo",
@@ -270,6 +298,13 @@
       'tw.l.en': 'Anglais', 'tw.l.ro': 'Roumain', 'tw.l.el': 'Grec', 'tw.l.fr': 'Français', 'tw.l.de': 'Allemand'
     },
     de: {
+      'tw.renderPreview': "Kurze Vorschau prüfen und erstellen",
+      'tw.quality': "Qualitätsberichte",
+      'tw.recent': "Letzte Skripte",
+      'tw.failedCount': "Fehlgeschlagen",
+      'tw.visual': "Visuelle Prüfungen",
+      'tw.reports': "Meldungen",
+
       'tw.motion': 'Ganzes MP4 hochladen • erste 30 s • Premium',
       'tw.replace': "Referenz ersetzen",
       'tw.removePhoto': "Foto löschen",
@@ -518,12 +553,24 @@
     var list = h('div', { cls: 'tw-list' });
     if (!S.twins.length) el.appendChild(h('div', { cls: 'tw-card' }, [h('div', { cls: 'tw-sub', text: T('tw.empty') })]));
     S.twins.forEach(function (t) {
-      var img = h('img', { cls: 'tw-face', alt: '', src: AP.safeUrl(t.portrait && t.portrait.url || '') });
+      var cover = (t.looks || []).find(function (x) { return x.image_id && x.image_id === t.default_look_id; }) || t.portrait;
+      var img = cover && cover.url ? h('img', { cls: 'tw-face', alt: '', src: AP.safeUrl(cover.url) }) : null;
       var item = h('button', { cls: 'tw-item', type: 'button', onclick: function () { openTwin(t.id); } }, [img,
         h('div', {}, [h('b', { text: t.name }), tag(t.status, T('tw.st.' + t.status))])]);
       list.appendChild(item);
     });
     el.appendChild(list);
+    if (cat.quality_access) {
+      var report = h('div', {cls:'tw-note',role:'status'});
+      el.appendChild(h('button',{type:'button',cls:'btn ghost sm',text:T('tw.quality'),onclick:async function () {
+        try {
+          var q = await AP.api('/twins/ops/quality', {quiet:true});
+          report.textContent = [T('tw.recent')+' '+q.scripts_sampled,T('tw.failedCount')+' '+q.failed,
+            T('tw.visual')+' '+(q.scene_checks.visual || 0),T('tw.reports')+' '+q.reports.length].join(' · ');
+        } catch (e) { report.textContent = errText(e); }
+      }}));
+      el.appendChild(report);
+    }
     el.appendChild(newTwinCard());
     el.appendChild(h('p', { cls: 'tw-note', text: T('tw.ai') }));
   }
@@ -994,11 +1041,7 @@
           drawScript();
         } catch (e) { msg.textContent = errText(e); }
       }}));
-      var renderBtn = h('button', { cls: 'btn sm', type: 'button', text: T('tw.render'), onclick: async function () {
-        if ((t.voice || {}).status !== 'ready') { AP.toast(T('tw.needVoice'), true); return; }
-        renderBtn.disabled = true; renderBtn.textContent = T('tw.rendering');
-        try {
-          var saved = await save();
+      async function confirmRender(saved) {
           var latest = await AP.api('/twins/'+enc(t.id));
           if (saved.scenes.some(function (sc) { return !sc.look_id; }) && (latest.portrait || {}).image_id !== (t.portrait || {}).image_id) {
             throw new Error(T('tw.chooseLook'));
@@ -1009,12 +1052,33 @@
           });
           if (!window.confirm([T('tw.confirmRender'), t.name, names.join(' · '), saved.language, saved.rung, saved.estimate.voice,
               T('tw.est',{s:saved.estimate.seconds,c:saved.estimate.credits})].join('\n'))) {
-            drawScript(); return;
+            return false;
           }
           await AP.api('/twins/scripts/' + enc(saved.id) + '/render' + '?review=' + enc(saved.review), { method: 'POST' });
+          return true;
+      }
+      var shortBtn = h('button', {type:'button', cls:'btn ghost sm', text:T('tw.renderPreview'), onclick:async function () {
+        if ((t.voice || {}).status !== 'ready') { AP.toast(T('tw.needVoice'), true); return; }
+        shortBtn.disabled = renderBtn.disabled = true;
+        try {
+          var original = await save();
+          var preview = await AP.api('/twins/scripts/'+enc(original.id)+'/preview?review='+enc(original.review), {method:'POST'});
+          S.script = preview;
+          if (await confirmRender(preview)) await refreshTwin();
+          else drawScript();
+        } catch (e) { msg.textContent = errText(e); msg.className = 'tw-bad'; }
+        finally { shortBtn.disabled = renderBtn.disabled = false; }
+      }});
+      acts.appendChild(shortBtn);
+      var renderBtn = h('button', { cls: 'btn sm', type: 'button', text: T('tw.render'), onclick: async function () {
+        if ((t.voice || {}).status !== 'ready') { AP.toast(T('tw.needVoice'), true); return; }
+        shortBtn.disabled = renderBtn.disabled = true; renderBtn.textContent = T('tw.rendering');
+        try {
+          var saved = await save();
+          if (!await confirmRender(saved)) { drawScript(); return; }
           await refreshTwin(); return;
         } catch (e) { msg.textContent = errText(e); msg.className = 'tw-bad'; }
-        renderBtn.disabled = false; renderBtn.textContent = T('tw.render');
+        shortBtn.disabled = renderBtn.disabled = false; renderBtn.textContent = T('tw.render');
       } });
       if (s.can_assemble) {
         var finish = h('button', {cls:'btn sm', type:'button', text:T('tw.finish'), onclick:async function () {

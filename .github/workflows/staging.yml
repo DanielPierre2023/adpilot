@@ -89,3 +89,17 @@ jobs:
           STAGING_EXPORT_ORIGIN: ${{ vars.STAGING_EXPORT_ORIGIN }}
           STAGING_BROWSER_TOKEN: ${{ secrets.STAGING_BROWSER_TOKEN }}
         run: python3 -m scripts.staging
+      - name: Prepare isolated visual screening
+        if: github.ref_name == 'feature/enterprise-twin-studio-v2' && vars.TWIN_LIVE_APPROVAL == format('{0}:{1}:{2}', github.sha, github.run_id, github.run_attempt)
+        run: |
+          python -m venv --system-site-packages "$RUNNER_TEMP/vision"
+          "$RUNNER_TEMP/vision/bin/pip" install 'mediapipe==0.10.21' 'numpy==1.26.4' 'opencv-contrib-python==4.11.0.86'
+          "$RUNNER_TEMP/vision/bin/python" -c 'import mediapipe as mp; mp.solutions.face_mesh.FaceMesh().close()'
+      - name: Screen one authorized synthetic presenter
+        if: github.ref_name == 'feature/enterprise-twin-studio-v2' && vars.TWIN_LIVE_APPROVAL == format('{0}:{1}:{2}', github.sha, github.run_id, github.run_attempt)
+        env:
+          APPROVED_TEST: ${{ vars.TWIN_LIVE_APPROVAL }}
+          STAGING_SHA: ${{ vars.STAGING_SHA }}
+          STAGING_WAVESPEED_API_KEY: ${{ secrets.STAGING_WAVESPEED_API_KEY }}
+          QA_VIDEO: ${{ secrets.STAGING_TWIN_QA_VIDEO_URL }}
+        run: '"$RUNNER_TEMP/vision/bin/python" -m scripts.twin_live_check'

@@ -53,6 +53,10 @@ def submit(provider, aid, mid, audio, key):
     video = gallery.load_video(mid)
     if not video:
         raise ValueError("Missing video.")
+    return submit_bytes(provider, video, audio, key)
+
+
+def submit_bytes(provider, video, audio, key):
     payload = {"video": provider._upload(video, "video/mp4", key, "presenter"),
                "audio": provider._upload(audio, "audio/mpeg", key, "speech"), "sync_mode": "loop"}
     return provider._submit_json("sync/lipsync-2-pro", payload, key)

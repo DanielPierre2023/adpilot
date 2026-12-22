@@ -104,7 +104,7 @@ def test_soundtrack_and_visual_boundaries(monkeypatch):
     assert quality.check_scene(" v", "a", 8, True) == (.12, "visual")
     with pytest.raises(quality.Rejected):
         quality.check_scene("v", "a", 10, True)
-    monkeypatch.setattr(quality, "visual", lambda *args: -160)
+    monkeypatch.setattr(quality, "visual", lambda *args: -460)
     with pytest.raises(quality.Rejected):
         quality.check_scene("v", "a", 8, True)
 
@@ -174,3 +174,94 @@ def test_mutation_guard_is_tenant_local(tenv):
     finally:
         guard.close()
     tenv["cust"].post(url, json={"action": "remove"}).raise_for_status()
+
+
+def test_mouth_alignment_rejects_bad_tracks():
+    from scripts.twin_visual import measure
+    signal = np.random.default_rng(42).uniform(3, 8, 200)
+    audio = np.expm1(signal)
+    mouth = signal * .04
+    for frames in (-4, 0, 5):
+        reading = measure(audio, np.roll(mouth, frames))
+        assert reading["offset_ms"] == frames*40 and reading["confidence"] >= .9
+    for invalid in [np.zeros(200), [np.nan]*200, mouth[:50]]:
+        assert measure(audio, invalid)["artifacts"]
+    drift = np.r_[mouth[:100], np.roll(mouth, 6)[100:]]
+    reading = measure(audio, drift)
+    assert reading["drift_ms"] > 40 or reading["confidence"] < .9
+
+
+def test_reviewed_preview_keeps_source_and_rejects_replay(tenv, monkeypatch):
+    from adpilot import twin
+    t, _ = _ready_twin(tenv)
+    c, e, aid = tenv["cust"], tenv["e"], tenv["aid"]
+    c.post("/twins/"+t["id"]+"/voice", json={"rung":"economy"}).raise_for_status()
+    original = _script(c, t, language="ro", scenes=[{"text": "Bună ziua. "*20, "broll":"some cutaway"}])
+    url = "/twins/scripts/"+original["id"]
+    request = url + "/preview?review=" + original["review"]
+    initial = e.available(aid)
+    assert tenv["other"].post(request).status_code == 404
+    assert c.post(url + "/preview?review=stale").status_code == 409
+    draft = c.post(request).json()
+    assert draft["source_script_id"] == original["id"] and draft["language"] == "ro"
+    assert len(draft["scenes"][0]["text"].split()) == 18 and not draft["scenes"][0]["broll"]
+    assert c.get(url).json()["scenes"] == original["scenes"] and e.available(aid) == initial
+    attempts = []
+    def lost(*args, **kwargs):
+        attempts.append(1)
+        raise TimeoutError
+    monkeypatch.setattr(twin, "submit_speech", lost)
+    path = "/twins/scripts/"+draft["id"]
+    reviewed = path + "/render?review=" + draft["review"]
+    c.post(reviewed).raise_for_status()
+    _drain(tenv)
+    assert c.get(path).json()["status"] == "failed"
+    assert c.post(reviewed).status_code == 409
+    assert attempts == [1] and e.available(aid) == initial
+
+
+def test_early_mouth_is_delayed_and_rechecked(monkeypatch, tmp_path):
+    from tests.test_twin_studio import _mp3, _clip
+    audio, video = tmp_path / "master.mp3", tmp_path / "clip.mp4"
+    audio.write_bytes(_mp3())
+    video.write_bytes(_clip())
+    monkeypatch.setenv("ADPILOT_TWIN_ANALYZER", "fixture")
+    offsets = iter([-160, 0])
+    monkeypatch.setattr(quality, "visual", lambda *args: next(offsets))
+    assert quality.prepare_scene(str(video), str(audio), 6, True) == (-.16, "visual")
+    assert abs(quality.probe_duration(str(video)+".aligned.mp4") - 6) < .1
+
+
+def test_private_live_probe_limit_and_single_submission(tmp_path, monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+    from scripts import twin_live_check as probe, twin_visual
+    from tests.test_twin_studio import _clip, _mp3
+
+    sha = "1" * 40
+    env = dict(GITHUB_REPOSITORY="DanielPierre2023/adpilot", GITHUB_SHA=sha, GITHUB_RUN_ID="21",
+               GITHUB_RUN_ATTEMPT="2", GITHUB_REF="refs/heads/feature/enterprise-twin-studio-v2",
+               APPROVED_TEST=sha+":21:2", STAGING_SHA="qa-"+sha, QA_VIDEO="https://invalid.example/input",
+               STAGING_WAVESPEED_API_KEY="fixture")
+    assert probe.authorized(env)
+    for k in env:
+        assert not probe.authorized({**env, k:""})
+    assert not probe.authorized({**env, "GITHUB_RUN_ATTEMPT":"3"})
+    for k, v in env.items():
+        monkeypatch.setenv(k,v)
+    video, audio, source = tmp_path/"v.mp4", tmp_path/"a.mp3", tmp_path/"fixture.mp4"
+    video.write_bytes(_clip())
+    audio.write_bytes(_mp3())
+    subprocess.run([probe.ffmpeg_exe(), "-v","error","-i",str(video),"-i",str(audio),
+                    "-c","copy",str(source)],check=True)
+    calls = []
+    def submit(provider, movie, speech, key):
+        calls.append((len(movie), len(speech)))
+        return "test"
+    monkeypatch.setattr(motion,"submit_bytes",submit)
+    monkeypatch.setattr(probe, "fetch_media", lambda *args,**kwargs: source.read_bytes())
+    monkeypatch.setattr(probe.WaveSpeedProvider, "poll",lambda *args: SimpleNamespace(state="done",url="fixture"))
+    monkeypatch.setattr(twin_visual, "analyze",lambda *args: dict(artifacts=False,confidence=1.,offset_ms=120,drift_ms=0))
+    with pytest.raises(ValueError,match="Visual review"):
+        probe.run(tmp_path)
+    assert len(calls) == 1 and motion.cost(5.85) == .63
