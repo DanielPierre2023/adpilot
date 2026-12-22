@@ -190,6 +190,8 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict]) -> str:
     voice = speech_rung(twin) if twin else "economy"
     key = "|".join([sc.get("text") or "", sc.get("lookId") or "", sc.get("broll") or "", rec.get("rung") or "",
                     voice, rec.get("language") or "", (rec.get("aspects") or ["9:16"])[0]])
+    if twin and twin.get("portraitAttestedAt") and not sc.get("lookId"):
+        key += "|portrait:" + str(twin.get("portraitId"))
     if spoken_text(rec, sc) != sc.get("text"):
         key += "|spoken:" + spoken_text(rec, sc)
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
@@ -235,7 +237,11 @@ def estimate(rec: dict, twin: dict, *, aid: Optional[str] = None) -> dict:
 def create(aid: str, twin: dict, body: dict) -> dict:
     from . import clean
 
-    scenes = _clean_scenes(body.get("scenes"))
+    items = body.get("scenes") or []
+    scenes = _clean_scenes(items)
+    for sc in scenes:
+        if not sc.get("lookId"):
+            sc["portraitRef"] = twin.get("portraitId")
     if not scenes:
         raise ValueError("write at least one scene")
     rung = body.get("rung") if body.get("rung") in RUNGS else "economy"
@@ -262,6 +268,11 @@ def update(aid: str, sid: str, body: dict) -> dict:
         scenes = _clean_scenes(body.get("scenes"), keep=rec.get("scenes"))
         if not scenes:
             raise ValueError("write at least one scene")
+        from . import get as get_twin
+        current = get_twin(aid, rec["twinId"]) or {}
+        for sc in scenes:
+            if not sc.get("lookId"):
+                sc["portraitRef"] = current.get("portraitId")
         rec["scenes"] = scenes
     if "title" in body:
         rec["title"] = clean(body.get("title"), MAX_TITLE) or rec.get("title")
@@ -314,7 +325,9 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
         ent.require_feature(aid, "premium_presenter")
     from . import face_image_id
     for sc in rec["scenes"]:
-        if sc.get("lookId") and not face_image_id(twin, sc["lookId"]):
+        if not sc.get("lookId") and (sc.get("portraitRef") or twin.get("portraitAttestedAt")) and sc.get("portraitRef") != twin.get("portraitId"):
+            raise ValueError("The reference photo changed. Review and save the scene first.")
+        if not pl._owned(face_image_id(twin, sc.get("lookId")), aid):
             raise ValueError("This look is unavailable. Select a saved look before rendering.")
     est = estimate(rec, twin, aid=aid)
     if assembly_only:
@@ -365,7 +378,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
         raise
     previous = dict(rec)
     rec.update(status="rendering", error=None, reservations=reservations, creditsUsed=None,
-               render={"stage": "scene", "scene": 0, "step": "speech", "progress": 0, "sub": None, "used": {},
+               render={"faces": [face_image_id(twin, sc.get("lookId")) for sc in rec["scenes"]], "stage": "scene", "scene": 0, "step": "speech", "progress": 0, "sub": None, "used": {},
                        "settled": False, "startedAt": time.time(), "usd": 0.0},
                renderSeq=int(rec.get("renderSeq") or 0) + 1)
     try:
@@ -494,6 +507,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
 
     if not twin or twin.get("status") != "ready":
         fail("The twin is gone or not ready.")
+    if rd.get("faces") is not None and rd["faces"] != [face_image_id(twin, sc.get("lookId")) for sc in scenes]:
+        fail("The selected appearance changed. Review the scenes again.")
     if not key:
         fail("The twin engine is not configured.")
 

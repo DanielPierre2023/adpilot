@@ -10,6 +10,16 @@
 
   var STR = {
     en: {
+
+      'tw.replace': "Replace reference",
+      'tw.removePhoto': "Remove photo",
+      'tw.import': "Import appearance",
+      'tw.frame': "Use a photo or pause a video on a clear frame. Only the frame is uploaded. Replacing keeps the old file in the gallery.",
+      'tw.removeConfirm': "Delete this source photo from storage? Other projects using it may lose access. Saved looks and voice stay.",
+      'tw.permission': "I have permission to use this likeness with this twin and voice.",
+      'tw.makeDefault': "Make default",
+      'tw.default': "Default",
+
       'tw.name.h': 'The name of the person this twin is. It is shown in the cast and on the AI label of the clips.',
       'tw.lang.h': 'The language the consent clip is spoken in. The clip is checked by speech recognition in this language.',
       'tw.portrait.h': 'A sharp, front-facing photo with the face clearly visible and a plain background. Looks and clips are derived from this exact face.',
@@ -61,6 +71,16 @@
       'tw.l.en': 'English', 'tw.l.ro': 'Romanian', 'tw.l.el': 'Greek', 'tw.l.fr': 'French', 'tw.l.de': 'German'
     },
     ro: {
+
+      'tw.replace': "Înlocuiește referința",
+      'tw.removePhoto': "Șterge poza",
+      'tw.import': "Importă aspectul",
+      'tw.frame': "Alege o poză sau oprește videoclipul la un cadru clar. Se încarcă doar cadrul. La înlocuire, poza veche rămâne în galerie.",
+      'tw.removeConfirm': "Ștergi poza din stocare? Alte proiecte pot pierde accesul. Aspectele și vocea se păstrează.",
+      'tw.permission': "Am permisiunea să folosesc această imagine cu acest geamăn și această voce.",
+      'tw.makeDefault': "Setează implicit",
+      'tw.default': "Implicit",
+
       'tw.name.h': 'Numele persoanei al cărei geamăn e acesta. Apare în distribuție și pe eticheta AI a clipurilor.',
       'tw.lang.h': 'Limba în care e rostit clipul de consimțământ. Clipul e verificat prin recunoaștere vocală în această limbă.',
       'tw.portrait.h': 'O fotografie clară, din față, cu fața vizibilă și un fundal simplu. Înfățișările și clipurile sunt derivate exact din această față.',
@@ -112,6 +132,16 @@
       'tw.l.en': 'Engleză', 'tw.l.ro': 'Română', 'tw.l.el': 'Greacă', 'tw.l.fr': 'Franceză', 'tw.l.de': 'Germană'
     },
     el: {
+
+      'tw.replace': "Αλλαγή αναφοράς",
+      'tw.removePhoto': "Διαγραφή φωτογραφίας",
+      'tw.import': "Εισαγωγή εμφάνισης",
+      'tw.frame': "Επιλέξτε φωτογραφία ή παύστε το βίντεο σε καθαρό καρέ. Ανεβαίνει μόνο το καρέ. Η παλιά φωτογραφία μένει στη συλλογή μετά την αλλαγή.",
+      'tw.removeConfirm': "Διαγραφή από τον χώρο αποθήκευσης; Άλλα έργα μπορεί να χάσουν πρόσβαση. Οι εμφανίσεις και η φωνή παραμένουν.",
+      'tw.permission': "Έχω άδεια χρήσης αυτής της εικόνας με αυτό το είδωλο και τη φωνή.",
+      'tw.makeDefault': "Ορισμός ως προεπιλογή",
+      'tw.default': "Προεπιλογή",
+
       'tw.name.h': 'Το όνομα του προσώπου που είναι αυτός ο δίδυμος. Εμφανίζεται στο καστ και στην ένδειξη AI των κλιπ.',
       'tw.lang.h': 'Η γλώσσα στην οποία λέγεται το κλιπ συγκατάθεσης. Το κλιπ ελέγχεται με αναγνώριση ομιλίας σε αυτή τη γλώσσα.',
       'tw.portrait.h': 'Μια καθαρή, μετωπική φωτογραφία με το πρόσωπο ευδιάκριτο και απλό φόντο. Εμφανίσεις και κλιπ παράγονται ακριβώς από αυτό το πρόσωπο.',
@@ -163,6 +193,16 @@
       'tw.l.en': 'Αγγλικά', 'tw.l.ro': 'Ρουμανικά', 'tw.l.el': 'Ελληνικά', 'tw.l.fr': 'Γαλλικά', 'tw.l.de': 'Γερμανικά'
     },
     fr: {
+
+      'tw.replace': "Remplacer la référence",
+      'tw.removePhoto': "Supprimer la photo",
+      'tw.import': "Importer une apparence",
+      'tw.frame': "Choisissez une photo ou arrêtez la vidéo sur une image nette. Seule cette image est envoyée. Le remplacement conserve la photo précédente dans la galerie.",
+      'tw.removeConfirm': "Supprimer la photo du stockage ? Les autres projets risquent de perdre leur accès. Les apparences et la voix restent disponibles.",
+      'tw.permission': "Je peux utiliser cette image avec ce double et cette voix avec autorisation.",
+      'tw.makeDefault': "Définir par défaut",
+      'tw.default': "Par défaut",
+
       'tw.name.h': 'Le nom de la personne dont c’est le jumeau. Il apparaît dans le casting et sur l’étiquette IA des clips.',
       'tw.lang.h': 'La langue dans laquelle la vidéo de consentement est prononcée. Elle est vérifiée par reconnaissance vocale dans cette langue.',
       'tw.portrait.h': 'Une photo nette et de face, visage bien visible, fond uni. Les apparences et les clips sont dérivés exactement de ce visage.',
@@ -214,6 +254,16 @@
       'tw.l.en': 'Anglais', 'tw.l.ro': 'Roumain', 'tw.l.el': 'Grec', 'tw.l.fr': 'Français', 'tw.l.de': 'Allemand'
     },
     de: {
+
+      'tw.replace': "Referenz ersetzen",
+      'tw.removePhoto': "Foto löschen",
+      'tw.import': "Look importieren",
+      'tw.frame': "Foto wählen oder Video bei einem klaren Bild anhalten. Nur dieses Bild wird hochgeladen. Beim Ersetzen bleibt das alte Foto in der Galerie.",
+      'tw.removeConfirm': "Foto aus dem Speicher löschen? Andere Projekte könnten den Zugriff verlieren. Looks und Stimme bleiben erhalten.",
+      'tw.permission': "Ich darf dieses Bild mit diesem Zwilling und dieser Stimme verwenden.",
+      'tw.makeDefault': "Als Standard festlegen",
+      'tw.default': "Standard",
+
       'tw.name.h': 'Der Name der Person, deren Zwilling das ist. Er erscheint in der Besetzung und auf dem KI-Hinweis der Clips.',
       'tw.lang.h': 'Die Sprache, in der das Einwilligungsvideo gesprochen wird. Es wird per Spracherkennung in dieser Sprache geprüft.',
       'tw.portrait.h': 'Ein scharfes, frontales Foto mit gut sichtbarem Gesicht und ruhigem Hintergrund. Looks und Clips werden genau aus diesem Gesicht abgeleitet.',
@@ -448,7 +498,8 @@
     var list = h('div', { cls: 'tw-list' });
     if (!S.twins.length) el.appendChild(h('div', { cls: 'tw-card' }, [h('div', { cls: 'tw-sub', text: T('tw.empty') })]));
     S.twins.forEach(function (t) {
-      var img = h('img', { cls: 'tw-face', alt: '', src: AP.safeUrl(t.portrait && t.portrait.url || '') });
+      var cover = (t.looks || []).find(function (x) { return x.image_id && x.image_id === t.default_look_id; }) || t.portrait;
+      var img = cover && cover.url ? h('img', { cls: 'tw-face', alt: '', src: AP.safeUrl(cover.url) }) : null;
       var item = h('button', { cls: 'tw-item', type: 'button', onclick: function () { openTwin(t.id); } }, [img,
         h('div', {}, [h('b', { text: t.name }), tag(t.status, T('tw.st.' + t.status))])]);
       list.appendChild(item);
@@ -504,6 +555,7 @@
   function drawTwin() {
     remember(S.twin);
     var el = S.root, t = S.twin; if (!el || !t) { drawList(); return; }
+    t.portrait = t.portrait || {};
     stopTimers();
     clear(el);
     el.classList.add('tw');
@@ -514,6 +566,7 @@
         try { await AP.api('/twins/' + enc(t.id), { method: 'DELETE' }); await load(); S.twin = null; S.mode = 'list'; drawList(); } catch (e) { /* toasted */ }
       } })]);
     el.appendChild(head);
+    el.appendChild(appearanceCard(t));
     el.appendChild(consentCard(t));
     if (t.status === 'ready') {
       el.appendChild(looksCard(t));
@@ -572,22 +625,88 @@
     card.appendChild(h('div', { cls: 'tw-note', text: T('tw.consent.notChecked') }));
     return card;
   }
+  function appearanceCard(t) {
+    var card = h('div', {cls:'tw-card'}, [h('h2', {text:T('tw.portrait')})]);
+    var row = h('div', {cls:'tw-row'}), source, blob;
+    var file = h('input', {type:'file', accept:'image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime'});
+    var display = h('div', {cls:'tw-row'});
+    var note = h('div', {cls:'tw-note', role:'status'});
+    var name = h('input', {cls:'inp', maxlength:80, placeholder:T('tw.name'), 'aria-label':T('tw.name')});
+    function show(url, movie) {
+      clear(display);
+      source = h(movie ? 'video' : 'img', {controls:movie, playsinline:true, alt:t.name, style:'max-width:100%;max-height:300px'});
+      source.onload = source.onloadeddata = source.onerror = function () {
+        if (blob === url) { URL.revokeObjectURL(url); blob = null; }
+      };
+      source.src = url;
+      display.appendChild(source);
+    }
+    if (t.portrait.url) show(AP.safeUrl(t.portrait.url), false);
+    file.onchange = function () {
+      if (blob) URL.revokeObjectURL(blob);
+      var f = file.files[0];
+      if (!f) return;
+      blob = URL.createObjectURL(f);
+      show(blob, f.type.indexOf('video/') === 0);
+    };
+    function action(label, op) {
+      row.appendChild(h('button', {type:'button', cls:'btn ghost sm', text:T(label), onclick:async function () {
+        var data = {action:op};
+        if (op === 'remove' || op === 'replace') data.selected = (t.portrait || {}).image_id || '';
+        if (op === 'remove') {
+          if (!window.confirm(T('tw.removeConfirm'))) return;
+        } else {
+          if (!file.files[0] || !source || (source.tagName === 'VIDEO' && source.readyState < 2)) { note.textContent = T('tw.err.file'); return; }
+          var w = source.videoWidth || source.naturalWidth, height = source.videoHeight || source.naturalHeight;
+          if (!w || !height) { note.textContent = T('tw.err.file'); return; }
+          if (source.pause) source.pause();
+          if (!window.confirm(T('tw.permission'))) return;
+          var canvas = document.createElement('canvas'), scale = Math.min(1,2048/Math.max(w,height));
+          canvas.width = Math.round(w*scale); canvas.height = Math.round(height*scale);
+          canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+          data.image = canvas.toDataURL('image/png');
+          if (data.image.length > 12000000) data.image = canvas.toDataURL('image/webp', 0.96);
+          data.name = name.value; data.authorized = true;
+        }
+        row.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+        try {
+          await AP.api('/twins/'+enc(t.id)+'/appearance', {method:'POST', body:data});
+          await refreshTwin();
+        } catch (e) {
+          note.textContent = errText(e);
+          row.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+        }
+      }}));
+    }
+    action('tw.replace','replace');
+    if ((t.portrait || {}).image_id) action('tw.removePhoto','remove');
+    if (t.status === 'ready') action('tw.import','import');
+    [display,h('p',{cls:'tw-note',text:T('tw.frame')}),file,name,row,note].forEach(function (e) { card.appendChild(e); });
+    return card;
+  }
   function looksCard(t) {
     var cat = S.cat || {}, cr = cat.credits || {};
     var card = h('div', { cls: 'tw-card' }, [h('h2', { text: T('tw.looks.h') }), h('div', { cls: 'tw-sub', text: T('tw.looks.sub', { n: cr.look == null ? 3 : cr.look, max: t.looks_max || 12 }) })]);
     var grid = h('div', { cls: 'tw-looks' });
-    grid.appendChild(h('div', { cls: 'tw-look' }, [h('img', { alt: '', src: AP.safeUrl(t.portrait && t.portrait.url || '') }), h('div', { cls: 'cap', text: T('tw.looks.portrait') })]));
+    if (t.portrait.url) grid.appendChild(h('div', { cls: 'tw-look' }, [h('img', { alt: '', src: AP.safeUrl(t.portrait && t.portrait.url || '') }), h('div', { cls: 'cap', text: T('tw.looks.portrait') })]));
     var pending = false;
     (t.looks || []).forEach(function (lk) {
       var box = h('div', { cls: 'tw-look' });
       if (lk.status === 'ready' && lk.url) box.appendChild(h('img', { alt: lk.prompt || '', src: AP.safeUrl(lk.url) }));
       else box.appendChild(h('div', { cls: 'cap', text: lk.status === 'failed' ? T('tw.looks.failed') : T('tw.looks.adding') }));
       if (lk.status !== 'ready' && lk.status !== 'failed') pending = true;
-      box.appendChild(h('div', { cls: 'cap', text: lk.prompt || '' }));
+      box.appendChild(h('div', { cls: 'cap', text: (lk.prompt || '') }));
       box.appendChild(h('button', { cls: 'btn ghost sm x', type: 'button', text: T('tw.looks.remove'), onclick: async function () {
-        try { await AP.api('/twins/' + enc(t.id) + '/looks/' + enc(lk.image_id || ''), { method: 'DELETE' }); await refreshTwin(); } catch (e) { /* toasted */ }
+        try { await AP.api('/twins/' + enc(t.id) + '/looks/' + enc(lk.image_id || lk.id || ''), { method: 'DELETE' }); await refreshTwin(); } catch (e) { /* toasted */ }
       } }));
       if (lk.status === 'ready' && lk.image_id && lk.url) {
+        box.appendChild(h('button', {type:'button', cls:'btn ghost sm', disabled:t.default_look_id === lk.image_id,
+          text:T(t.default_look_id === lk.image_id ? 'tw.default' : 'tw.makeDefault'), onclick:async function () {
+            try {
+              await AP.api('/twins/'+enc(t.id)+'/appearance', {method:'POST', body:{action:'default',selected:lk.image_id}});
+              await refreshTwin();
+            } catch (e) { AP.toast(errText(e), true); }
+          }}));
         box.appendChild(h('button', {type:'button', cls:'btn ghost sm', text:T('tw.useLook'),
           onclick:function () { newScript(t, lk.image_id); }}));
       }
@@ -602,7 +721,7 @@
       try { await AP.api('/twins/' + enc(t.id) + '/looks', { method: 'POST', body: { prompt: prompt.value.trim() } }); await refreshTwin(); return; } catch (e) { /* toasted */ }
       btn.disabled = false; btn.textContent = T('tw.looks.add');
     } });
-    card.appendChild(h('div', { cls: 'tw-row' }, [prompt, btn]));
+    if ((t.portrait || {}).image_id) card.appendChild(h('div', { cls: 'tw-row' }, [prompt, btn]));
     return card;
   }
   function voiceCard(t) {
@@ -704,7 +823,7 @@
     card.appendChild(list);
     card.appendChild(h('div', { cls: 'tw-row' }, [h('button', { cls: 'btn sm', type: 'button', text: T('tw.scripts.new'), onclick: function () {
       var looks = (t.looks || []).filter(function (l) { return l.status === 'ready' && l.image_id && l.url; });
-      newScript(t, looks.length === 1 ? looks[0].image_id : (looks.length ? undefined : null));
+      newScript(t, t.default_look_id || (looks.length === 1 ? looks[0].image_id : (looks.length || !(t.portrait || {}).image_id ? undefined : null)));
     } })]));
     return card;
   }
@@ -761,7 +880,7 @@
     var est = h('div', { cls: 'tw-est' });
     function estText() { var e = localEstimate(s); return e.credits ? T('tw.est', { s: e.seconds, c: e.credits }) : T('tw.est.free'); }
     function lookOpts() {
-      return [{ id: '?', label: T('tw.chooseLook') }, { id: '', label: T('tw.looks.portrait') }].concat((t.looks || []).filter(function (l) { return l.status === 'ready'; }).map(function (l) { return { id: l.image_id, label: l.prompt || l.image_id }; }));
+      return [{ id: '?', label: T('tw.chooseLook') }].concat((t.portrait || {}).image_id ? [{ id: '', label: T('tw.looks.portrait') }] : []).concat((t.looks || []).filter(function (l) { return l.status === 'ready'; }).map(function (l) { return { id: l.image_id, label: l.prompt || l.image_id }; }));
     }
     function drawScenes() {
       clear(scenesHost);
@@ -825,7 +944,7 @@
     }
     async function save() {
       if (s.scenes.some(function (sc) {
-        return sc.look_id !== null && !(t.looks || []).some(function (lk) { return lk.status === 'ready' && lk.image_id && lk.image_id === sc.look_id; });
+        return sc.look_id === null ? !(t.portrait || {}).image_id : !(t.looks || []).some(function (lk) { return lk.status === 'ready' && lk.image_id && lk.image_id === sc.look_id; });
       })) throw new Error(T('tw.chooseLook'));
       var b = body();
       if (!b.scenes.length) throw new Error(T('tw.scene.ph', { n: lim.scene_chars || 600 }));

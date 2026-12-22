@@ -166,3 +166,57 @@ def test_saved_look_preflight_and_romanian_hint():
         assert [s["look_id"] for s in requests[-1][1]["scenes"]] == ["look1","look1"]
         assert requests[-1][1]["scenes"][0]["text"] == "Micro în România."
         browser.close()
+
+
+def test_import_set_default_and_remove():
+    from PIL import Image
+    image = io.BytesIO()
+    Image.new("RGB", (380, 420), "navy").save(image, "PNG")
+    source = (Path(__file__).resolve().parents[2] / "adpilot/api/static/ext/47-twin.js").read_text()
+    with pw.sync_playwright() as runtime:
+        try:
+            browser = runtime.chromium.launch()
+        except pw.Error as exc:
+            if "Executable doesn't exist" in str(exc):
+                pytest.skip("install Chromium")
+            raise
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.set_default_timeout(5000)
+        page.route("**/*", lambda r: r.fulfill(body="<main></main>", content_type="text/html",
+                                               headers={"Content-Security-Policy": csp.DEFAULT}))
+        page.goto("https://studio.invalid")
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.evaluate("""()=>{
+          const d={};window.calls=[];
+          const t={id:'t1',name:'Sample',status:'ready',language:'ro',portrait:{url:'/original',image_id:'p'},
+            looks:[],consent:{},voice:{status:'ready',rung:'economy'}};
+          window.AdPilot={i18n:{add(l,o){if(l==='en')Object.assign(d,o)}}, t:k=>d[k]||k,toast:()=>{},
+            safeUrl:u=>u,registerView:v=>window.panel=v, api:async (path,opts)=>{
+              if(path==='/twins')return {premium_in_plan:true,twins:[t]};
+              if(path==='/twins/t1/appearance'){
+                const b=opts.body;
+                if(b.action==='import'&&b.authorized&&b.image.startsWith('data:image/png;base64,'))
+                  t.looks.push({status:'ready',url:'/blazer',image_id:'new',prompt:'Navy'});
+                if(b.action==='default')t.default_look_id=b.selected;
+                if(b.action==='remove')t.portrait={};
+                return t;
+              }
+              if(path==='/twins/scripts'){
+                calls.push(opts.body); return {...opts.body,id:'s'+calls.length,status:'draft'};
+              }
+              if(path.startsWith('/twins/scripts?'))return {scripts:[]};
+              throw Error('unexpected network request');
+            }};
+        }""")
+        page.evaluate("()=>{" + source + "\n}")
+        page.evaluate("()=>panel.render(document.querySelector('main'))")
+        page.get_by_text("Sample", exact=True).click()
+        page.locator("input[type=file]").first.set_input_files(
+            {"name": "navy.png", "mimeType": "image/png", "buffer": image.getvalue()})
+        page.wait_for_function("()=>[...document.images].some(i=>i.naturalWidth===380)")
+        for label in ["Import appearance", "Make default", "Remove photo"]:
+            page.get_by_text(label, exact=True).click()
+        page.get_by_text("Remove photo", exact=True).wait_for(state="detached")
+        page.get_by_text("New script", exact=True).click()
+        assert page.locator("select:has(option[value=new])").input_value() == "new"
+        browser.close()
