@@ -402,6 +402,9 @@ def test_consent_cookie_is_signed_and_versioned(monkeypatch, tmp_path):
 
     ck = consent.make_cookie()
     assert consent.read_cookie(ck)["via"] == "cookie"
-    assert consent.read_cookie(ck[:-2] + "xx") is None
+    # a wrong signature of the right length: never the real one, whatever its last characters
+    body64, sig64 = ck.rsplit(".", 1)
+    wrong = "".join("A" if c != "A" else "B" for c in sig64)
+    assert consent.read_cookie(body64 + "." + wrong) is None
     monkeypatch.setenv("ADPILOT_TERMS_VERSION", "2027-01-01")
     assert consent.read_cookie(ck) is None
