@@ -47,6 +47,23 @@ def models_for(tier: str) -> list[str]:
     return [main]
 
 
+def model_for(tier: str, router) -> str:
+    """The model an exchange of ``tier`` runs on. Standard is the router's own default
+    (its first configured model), never a dearer one; Maxim is ADPILOT_AGENT_MAXIM_MODEL,
+    falling back to that default."""
+    if tier not in CAPS:
+        raise ValueError(f"unknown agent tier {tier!r}")
+    default = settings().anthropic_model
+    cfgs = getattr(router, "configs", None) or []
+    for c in cfgs:
+        if getattr(c, "model", None):
+            default = c.model
+            break
+    if tier == "maxim":
+        return (getattr(settings(), "agent_maxim_model", "") or "").strip() or default
+    return default
+
+
 def exchange_usd(tier: str, model: str, *, cached: bool = False) -> float:
     """House cost in USD of one exchange of ``tier`` on ``model`` at the caps.
     ``cached``: the prefix is read from the prompt cache instead of written."""

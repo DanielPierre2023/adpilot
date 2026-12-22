@@ -196,11 +196,11 @@ git -c core.hooksPath=/dev/null commit -m "agent panel: empty side panel with co
 - Produces (`costs.py`): `STANDARD_CAPS`, `MAXIM_CAPS` as in Task 1, `worst_exchange_usd(tier: str) -> float`, `model_for(tier: str, router) -> str` (Standard = router default, never a dearer model; Maxim = `ADPILOT_AGENT_MAXIM_MODEL` or the default).
 - Produces (`cards.py`): pydantic `Strict` models `TextCard(type="text", text)`, `ListCard(type="list", title, items: list[str] ≤ 12)`, `DraftCard(type="draft", title, body, copy_key: Literal["headline","primary","cta","script","caption"])`, `ErrorCard(type="error", code, fix_view: str|None)`; `Card = Annotated[Union[...], Field(discriminator="type")]`; `CARD_SCHEMA = TypeAdapter(Card).json_schema()`.
 
-- [ ] **Step 1: Write the failing tests** (`test_every_skill_names_known_council_roles`, `test_phase_two_skills_are_read_only`, `test_suggestions_only_name_registered_views_and_skills`, `test_card_union_rejects_unknown_type`, `test_worst_exchange_usd_matches_list_prices`)
-- [ ] **Step 2: Run** `python -m pytest tests/test_agent_skills.py -q` — Expected: FAIL (module missing)
-- [ ] **Step 3: Implement the three modules** (instructions ≤ 600 characters each, written in the council's voice; roles from `specialists.ROLES`)
-- [ ] **Step 4: Run again** — Expected: PASS; also `python -m pytest tests/test_margins.py -q` PASS
-- [ ] **Step 5: Commit** `git add adpilot/agent tests/test_agent_skills.py && git -c core.hooksPath=/dev/null commit -m "agent: closed skill catalogue, card models and cost caps"`
+- [x] **Step 1: Write the failing tests** (`test_every_skill_names_known_council_roles`, `test_phase_two_skills_are_read_only`, `test_suggestions_only_name_registered_views_and_skills`, `test_card_union_rejects_unknown_type`, `test_worst_exchange_usd_matches_list_prices`)
+- [x] **Step 2: Run** `python -m pytest tests/test_agent_skills.py -q` — Expected: FAIL (module missing)
+- [x] **Step 3: Implement the three modules** (instructions ≤ 600 characters each, written in the council's voice; roles from `specialists.ROLES`)
+- [x] **Step 4: Run again** — Expected: PASS; also `python -m pytest tests/test_margins.py -q` PASS
+- [x] **Step 5: Commit** `git add adpilot/agent tests/test_agent_skills.py && git -c core.hooksPath=/dev/null commit -m "agent: closed skill catalogue, card models and cost caps"`
 
 ### Task 5: Context, history and the engine
 
