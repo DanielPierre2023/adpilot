@@ -29,24 +29,32 @@ def _lookup(start, end, task, saved, audio, expected="", receipt=False):
     if not key:
         raise ValueError(NO_MATCH)
     headers = {"Authorization": f"Bearer {key}"}
-    query = {"page": 1, "page_size": 10, "model_uuid": MODEL, "status": "completed",
-             "start_time": int(start), "end_time": int(end)+1}
-    if task:
-        query["uuid"] = task
-    status, body = vr._http("POST", p.BASE + "/predictions", headers=headers, json_body=query, timeout=12)
-    listing = p._data(status, body, "wavespeed")
-    rows = [r for r in listing.get("items", []) if r.get("model") == MODEL and r.get("status") == "completed"
-            and (not task or r.get("id") == task) and start <= _created(r) <= end]
-    if len(rows) != 1 or listing.get("has_more"):
-        raise ValueError(NO_MATCH)
-    row = rows[0]
-    ref = row["id"]
+    if receipt and task and expected:
+        # Owner-verified receipt pins this account, twin, prediction and voice.
+        # The result endpoint is authoritative even when list access is restricted.
+        ref, row = task, {}
+    else:
+        query = {"page": 1, "page_size": 10, "model_uuid": MODEL, "status": "completed",
+                 "start_time": int(start), "end_time": int(end)+1}
+        if task:
+            query["uuid"] = task
+        status, body = vr._http("POST", p.BASE + "/predictions", headers=headers, json_body=query, timeout=12)
+        listing = p._data(status, body, "wavespeed")
+        rows = [r for r in listing.get("items", []) if r.get("model") == MODEL and r.get("status") == "completed"
+                and (not task or r.get("id") == task) and start <= _created(r) <= end]
+        if len(rows) != 1 or listing.get("has_more"):
+            raise ValueError(NO_MATCH)
+        row = rows[0]
+        ref = row["id"]
     if not re.fullmatch(r"[a-f0-9]{32}", ref):
         raise ValueError(NO_MATCH)
     status, body = vr._http("GET", f"{p.BASE}/predictions/{ref}/result", headers=headers, timeout=12)
     result = p._data(status, body, "wavespeed")
-    if (result.get("id") != ref or result.get("model") != MODEL or result.get("status") != "completed"
+    if (result.get("id") != ref or result.get("model", MODEL if receipt else None) != MODEL
+            or result.get("status") != "completed"
             or result.get("error")):
+        raise ValueError(NO_MATCH)
+    if receipt and result.get("created_at") and not start <= _created(result) <= end:
         raise ValueError(NO_MATCH)
     params = result.get("input") or row.get("input") or {}
     if isinstance(params, str):
@@ -66,9 +74,11 @@ def _lookup(start, end, task, saved, audio, expected="", receipt=False):
         if not params.get("custom_voice_id") and not receipt:
             raise ValueError(NO_MATCH)
         # Legacy fallback dropped the provider reference. Require byte-for-byte proof.
-        if receipt and not params and task and expected and end-start < 600:
-            # Operator receipt only when the API omits inputs entirely. Both IDs
-            # supplied by the platform owner, bounded by the local failed job.
+        if receipt and task and expected and 0 < end-start < 600:
+            # No request for biometric data from a temporary CDN for a signed-in
+            # owner with an independently pinned receipt and completed prediction.
+            if params.get("model") and params["model"] != "speech-02-hd":
+                raise ValueError(NO_MATCH)
             return ref, voice
         if params.get("model") != "speech-02-hd" or not params.get("audio"):
             raise ValueError(NO_MATCH)
@@ -106,7 +116,7 @@ def recover(aid, tid, task="", expected=""):
                   if (j.get("payload") or {}).get("twin_id") == tid and j.get("status") == "failed"
                   and j.get("finishedAt") and j["createdAt"] >= c["verifiedAt"]]
     if not candidates:
-        raise ValueError(NO_MATCH)
+        raise ValueError("No matching failed job for this verified recording.")
     job = max(candidates, key=lambda j: j["createdAt"])
     audio = gallery.load_audio(mid)
     if not audio:
@@ -115,7 +125,11 @@ def recover(aid, tid, task="", expected=""):
     try:
         ref, voice = _lookup(job["createdAt"]-3, job["finishedAt"]+3, task, saved, audio, expected,
                              digest in LEGACY_RECEIPTS)
-    except Exception:
+    except Exception as exc:
+        if digest in LEGACY_RECEIPTS:
+            if isinstance(exc, ValueError):
+                raise ValueError("The completed result did not match the saved job or receipt.") from None
+            raise ValueError("Could not retrieve the individual result. No new clone was ordered.") from None
         raise ValueError(NO_MATCH) from None
     if get(aid, tid) != rec:
         raise ValueError("The twin changed. Refresh before recovering.")

@@ -108,3 +108,22 @@ def test_recovery_with_saved_reference(case):
     case.state["voice"]["reviewPrediction"] = {"ref": REF, "data": {"expected_voice_id": VOICE}}
     del case.result["input"]
     assert r.recover("default", "t")["status"] == "ready"
+
+
+def test_pinned_receipt_uses_only_exact_result(case, monkeypatch):
+    proof = r.hashlib.sha256(f"default:t:{REF}:{VOICE}".encode()).hexdigest()
+    monkeypatch.setattr(r, "LEGACY_RECEIPTS", {proof})
+    monkeypatch.setattr(r, "fetch_media", lambda *a, **k: pytest.fail("unnecessary audio download"))
+    case.listing.clear()
+    for field, value in (("id", "3"*32), ("status", "failed"), ("created_at", 20), ("model", "other")):
+        old = case.result[field]
+        case.result[field] = value
+        with pytest.raises(ValueError):
+            r.recover("default", "t", REF, VOICE)
+        case.result[field] = old
+    case.result["input"]["custom_voice_id"] = "ap1" + "1"*20
+    with pytest.raises(ValueError):
+        r.recover("default", "t", REF, VOICE)
+    case.result["input"]["custom_voice_id"] = VOICE
+    assert r.recover("default", "t", REF, VOICE)["status"] == "ready"
+    assert all(method == "GET" and url.endswith("/"+REF+"/result") for method, url in case.calls)
