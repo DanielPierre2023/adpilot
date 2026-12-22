@@ -698,6 +698,8 @@ def set_voice(account_id: Optional[str], tid: str, *, rung: str) -> dict:
     if v.get("status") == "ready" and v.get("rung") == rung:
         return {"status": "ready", "rung": rung, "credits_reserved": 0}
     if rung == "premium":
+        if v.get("reviewPrediction"):
+            raise ValueError("Your HD result needs review. No new clone was ordered.")
         ent.require_feature(aid, "premium_presenter")
         if not premium_voice_available():
             raise ValueError("the premium voice is not available right now")
@@ -764,9 +766,14 @@ def run_voice(ctx: jobs.JobContext) -> dict:
     def fail(msg: str, raw: str = ""):
         if raw:
             _log.info("twin voice %s failed upstream: %s", tid, str(raw)[:160])
+        review = v.get("sub") if raw and not str(raw).startswith("wavespeed:") else None
+        if review:
+            msg = "The HD result needs review. Keep your recording and contact support before retrying."
         v.update(status="failed", error=msg[:200], sub=None)
         fallback = v.pop("fallback", None)
         rec["voice"] = {**fallback, "error": msg[:200]} if fallback else v
+        if review:
+            rec["voice"]["reviewPrediction"] = review
         _put(rec, tid, aid)
         ent.release(res, note="twin voice failed")
         raise jobs.PermanentError(msg)

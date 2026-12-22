@@ -654,3 +654,38 @@ def test_decoded_export_caption_and_audio_onsets(tmp_path):
         caption = next(i/30 for i in range(int((start-.2)*30),len(video)//pixels)
                        if max(video[i*pixels:(i+1)*pixels]) > 80)
         assert abs(sound-start) < .04 and abs(caption-sound) <= .08
+
+
+def test_clone_no_preview_matches_saved_prediction(monkeypatch):
+    from adpilot.providers import video_router as vr
+    p = vr.WaveSpeedProvider()
+    sub = vr.Submitted("wavespeed", "minimax/voice-clone", "prediction000012", 0,
+                       {"expected_voice_id": "ap123456"})
+    data = {"status": "completed", "id": sub.ref, "model": sub.model, "outputs": []}
+    monkeypatch.setattr(vr, "_http", lambda *a, **k: (200, {"code": 200, "data": data}))
+    for outputs in ([], None, ['{"voice_id":"ap123456"}'], [{"voiceId": "ap123456"}], ["https://example.org/a"]):
+        data["outputs"] = outputs
+        assert p.poll(sub, "key").state == "done"
+    for patch in ({"id": "wrong"}, {"model": "other"}, {"error": "failed"},
+                  {"outputs": [{"voiceId": "wrong"}]}, {"outputs": ['{"custom_voice_id":"wrong"}']},
+                  {"outputs": [], "id": None}, {"outputs": ["https://example.org/a", "other"]}):
+        old = data.copy()
+        data.update(patch)
+        assert p.poll(sub, "key").state == "failed"
+        data.update(old)
+
+
+def test_unrecognized_clone_keeps_private_reference_and_prevents_rebilling(tenv, monkeypatch):
+    from adpilot.providers import video_router as vr
+    tw, c = tenv["tw"], tenv["cust"]
+    monkeypatch.setattr(tw, "_audible_seconds", lambda audio: 18)
+    t, _ = _ready_twin(tenv)
+    path = f"/twins/{t['id']}"
+    assert c.post(path + "/voice", json={"rung": "economy"}).status_code == 200
+    monkeypatch.setattr(tw._provider(), "poll", lambda *a: vr.PollResult("failed", error="voice identifier mismatch"))
+    assert c.post(path + "/voice", json={"rung": "premium"}).status_code == 202
+    _drain(tenv)
+    v = tw.get(tenv["aid"], t["id"])["voice"]
+    assert v["rung"] == "economy" and v["reviewPrediction"]["ref"]
+    assert v["reviewPrediction"]["ref"] not in c.get(path).text
+    assert c.post(path + "/voice", json={"rung": "premium"}).status_code >= 400
