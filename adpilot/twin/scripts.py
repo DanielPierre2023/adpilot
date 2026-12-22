@@ -59,7 +59,7 @@ TALK_PROMPT = ("A real person speaking to camera in a natural, friendly way, sub
 # Records
 # --------------------------------------------------------------------------- #
 def _records(aid: str, *, twin_id: Optional[str] = None, limit: int = 100) -> list[dict]:
-    rows = pl._store().list_records(SCRIPTS, aid, limit=limit)
+    rows = pl._store().list_records(SCRIPTS, aid, where={"twinId": twin_id} if twin_id else None, limit=limit)
     out = [r for r in rows if r.get("status") != "deleted" and (not twin_id or r.get("twinId") == twin_id)]
     out.sort(key=lambda r: float(r.get("updatedAt") or r.get("createdAt") or 0), reverse=True)
     return out
@@ -81,7 +81,24 @@ def _put(rec: dict, sid: str, aid: str) -> dict:
     return {**body, "id": sid}
 
 
-def public(rec: dict, twin: Optional[dict] = None) -> dict:
+def _interrupted(rec: dict, aid: str) -> bool:
+    if rec.get("status") != "rendering" or not rec.get("jobId"):
+        return False
+    job = jobs.get(rec["jobId"], aid)
+    return bool(job and job.get("kind") == JOB_RENDER and job.get("status") == "failed"
+                and (job.get("payload") or {}).get("script_id") == rec["id"])
+
+
+def _unlock_failed(rec: dict, aid: str) -> None:
+    # Never unlock a running worker on elapsed time alone.
+    if _interrupted(rec, aid):
+        _settle(rec, aid, ok=False)
+        rec.update(status="failed", error="Rendering stopped. Check the saved scenes before retrying.")
+        rec["render"]["stage"] = "failed"
+        _put(rec, rec["id"], aid)
+
+
+def public(rec: dict, twin: Optional[dict] = None, *, aid: Optional[str] = None) -> dict:
     scenes = []
     for sc in rec.get("scenes") or []:
         r = sc.get("render") or {}
@@ -97,6 +114,9 @@ def public(rec: dict, twin: Optional[dict] = None) -> dict:
            "outputs": rec.get("outputs") or {}, "error": rec.get("error"), "job_id": rec.get("jobId"),
            "credits_used": rec.get("creditsUsed"), "source_script_id": rec.get("sourceScriptId"),
            "ai_generated": True, "createdAt": rec.get("createdAt"), "updatedAt": rec.get("updatedAt")}
+    if aid and _interrupted(rec, aid):
+        out.update(status="failed", stage="failed", error="Rendering stopped. Check the saved scenes before retrying.")
+    out["can_assemble"] = bool(out["status"] == "failed" and scenes and all(x["current"] for x in scenes))
     if twin is not None:
         out["estimate"] = estimate(rec, twin)
     return out
@@ -224,6 +244,7 @@ def update(aid: str, sid: str, body: dict) -> dict:
     rec = get(aid, sid)
     if not rec:
         raise KeyError(sid)
+    _unlock_failed(rec, aid)
     if rec.get("status") == "rendering":
         raise ValueError("the script is rendering — wait for it to finish")
     if "scenes" in body:
@@ -248,6 +269,7 @@ def delete(aid: str, sid: str) -> bool:
     rec = get(aid, sid)
     if not rec:
         return False
+    _unlock_failed(rec, aid)
     if rec.get("status") == "rendering":
         raise ValueError("the script is rendering — wait for it to finish")
     rec["status"] = "deleted"
@@ -258,7 +280,7 @@ def delete(aid: str, sid: str) -> bool:
 # --------------------------------------------------------------------------- #
 # Render: reserve + enqueue
 # --------------------------------------------------------------------------- #
-def start_render(aid: str, rec: dict, twin: dict) -> dict:
+def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False) -> dict:
     """Reserve the credits the estimate names and queue the render. Raises ValueError /
     EntitlementError (nothing reserved on failure)."""
     from .. import entitlements as ent
@@ -269,6 +291,7 @@ def start_render(aid: str, rec: dict, twin: dict) -> dict:
         raise ValueError("the twin is not ready")
     if (twin.get("voice") or {}).get("status") != "ready":
         raise ValueError("choose the twin's voice first")
+    _unlock_failed(rec, aid)
     if rec.get("status") == "rendering":
         raise ValueError("the script is already rendering")
     if not rec.get("scenes"):
@@ -279,7 +302,14 @@ def start_render(aid: str, rec: dict, twin: dict) -> dict:
     if rung != "economy":
         ent.require_feature(aid, "premium_presenter")
     est = estimate(rec, twin, aid=aid)
-    if est["credits"] <= 0 and all(s["reused"] for s in est["scenes"]) and rec.get("outputs"):
+    if assembly_only:
+        if rec.get("status") != "failed" or not all(e["reused"] for e in est["scenes"]):
+            raise ValueError("Only a failed render with current footage can be assembled.")
+        for sc in rec["scenes"]:
+            r = sc["render"]
+            if not pl._owned(r.get("audioId"), aid) or (r.get("brollId") and not pl._owned(r["brollId"], aid)):
+                raise ValueError("The saved scene media is unavailable.")
+    if not assembly_only and est["credits"] <= 0 and all(s["reused"] for s in est["scenes"]) and rec.get("outputs"):
         # nothing changed and the outputs exist: a free re-assemble is not needed either
         if all(a in (rec.get("outputs") or {}) for a in rec.get("aspects") or []):
             raise ValueError("nothing changed since the last render")
@@ -318,21 +348,24 @@ def start_render(aid: str, rec: dict, twin: dict) -> dict:
     except Exception:
         _release_all(aid, reservations, "twin render could not be reserved")
         raise
+    previous = dict(rec)
     rec.update(status="rendering", error=None, reservations=reservations, creditsUsed=None,
                render={"stage": "scene", "scene": 0, "step": "speech", "progress": 0, "sub": None, "used": {},
                        "settled": False, "startedAt": time.time(), "usd": 0.0},
                renderSeq=int(rec.get("renderSeq") or 0) + 1)
     try:
+        if assembly_only:
+            rec["render"].update(stage="assemble", progress=80)
+        key = f"twin-render:{rec['id']}:{rec['renderSeq']}"
+        rec["jobId"] = jobs.idempotent_job_id(JOB_RENDER, aid, key)
         _put(rec, rec["id"], aid)
-        job = jobs.enqueue(JOB_RENDER, {"script_id": rec["id"]}, aid, max_attempts=4,
-                           idempotency_key=f"twin-render:{rec['id']}:{rec['renderSeq']}")
+        job = jobs.enqueue(JOB_RENDER, {"script_id": rec["id"], "sequence": rec["renderSeq"],
+                                       "assembly_only": assembly_only}, aid, max_attempts=4,
+                           idempotency_key=key)
     except Exception:
         _release_all(aid, reservations, "twin render could not be queued")
-        rec.update(status="draft", reservations={}, render=None)
-        _put(rec, rec["id"], aid)
+        _put(previous, rec["id"], aid)
         raise
-    rec["jobId"] = job["id"]
-    _put(rec, rec["id"], aid)
     return {"job_id": job["id"], "credits_reserved": est["credits"], "estimate": est}
 
 
@@ -357,7 +390,7 @@ def _provider():
 def _claim(rec: dict, aid: str) -> Optional[bool]:
     """Exactly one caller settles a render's reservations (mirrors the pipeline's rule)."""
     try:
-        return int(pl._store().add_counter(SCRIPTS, rec["id"], f"settled{rec.get('renderSeq') or 0}", 1, aid)) == 1
+        return int(pl._store().add_counter(SCRIPTS, rec["id"], f"settled{int(rec.get('renderSeq') or 0)}", 1, aid)) == 1
     except Exception as e:
         _log.error("settlement claim for script %s failed: %s", rec.get("id"), e)
         return None
@@ -413,6 +446,9 @@ def run_render(ctx: jobs.JobContext) -> dict:
     rec = get(aid, sid)
     if not rec:
         raise jobs.PermanentError("unknown script")
+    if ((rec.get("jobId") and rec["jobId"] != ctx.id)
+            or ctx.payload.get("sequence", rec.get("renderSeq")) != rec.get("renderSeq")):
+        raise jobs.PermanentError("superseded render")
     if rec.get("status") == "ready":
         return {"status": "ready", "outputs": rec.get("outputs")}
     if rec.get("status") != "rendering":
@@ -462,6 +498,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
             return vr.PollResult("pending")
 
     try:
+        if ctx.payload.get("assembly_only") and rd.get("stage") != "assemble":
+            fail("Assembly requires saved footage.")
         while rd.get("stage") == "scene":
             i = int(rd.get("scene") or 0)
             if i >= len(scenes):
@@ -496,7 +534,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 audio = fetch_media(out.url)
                 if not audio:
                     raise RuntimeError("the speech could not be downloaded")
-                saved = gallery.save_audio(audio, aid)
+                saved = gallery.save_audio(audio, aid, durable=True)
                 if not saved:
                     raise RuntimeError("could not store the speech")
                 secs = _seconds_of(audio, ".mp3") or scene_seconds(sc["text"])
@@ -536,7 +574,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 data = fetch_media(out.url)
                 if not data:
                     raise RuntimeError("the footage could not be downloaded")
-                saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid)
+                saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid, durable=True)
                 if not saved:
                     raise RuntimeError("could not store the footage")
                 secs = _seconds_of(data, ".mp4") or float(sc["render"].get("seconds") or 0)
@@ -576,7 +614,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     raise jobs.Reschedule(pl.POLL_S, "waiting for the B-roll")
                 if out.state == "done" and str(out.url or "").startswith("https://"):
                     data = fetch_media(out.url)
-                    saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid) if data else None
+                    saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid, durable=True) if data else None
                     if saved:
                         sc["render"]["brollId"] = saved[0]
                 # a failed cutaway never fails the scene
@@ -597,8 +635,12 @@ def run_render(ctx: jobs.JobContext) -> dict:
         if rd.get("stage") == "done":
             return {"status": "ready", "outputs": rec.get("outputs")}
         fail("The render lost its place — render again.")
-    except (jobs.Reschedule, jobs.PermanentError):
+    except jobs.Reschedule:
         raise
+    except jobs.PermanentError:
+        if rec.get("status") == "failed":
+            raise
+        fail("Could not assemble the saved footage. Check the scene media and try again.")
     except vr.ProviderRejected as e:
         fail("The engine refused this request — edit the scene and render again.", str(e))
     except Exception as e:
@@ -612,22 +654,10 @@ def run_render(ctx: jobs.JobContext) -> dict:
 # --------------------------------------------------------------------------- #
 # Assembly
 # --------------------------------------------------------------------------- #
-def _fit(src: str, W: int, H: int, out: str) -> None:
-    """``src`` scaled to fit inside W×H over its own blurred, filled copy (a vertical take
-    in a landscape frame keeps the whole face)."""
-    from ..video.assemble import _run
-
-    vf = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=20:5[bg];"
-          f"[0:v]scale={W}:{H}:force_original_aspect_ratio=decrease[fg];"
-          f"[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p")
-    _run(["-i", src, "-filter_complex", vf, "-an", "-r", "30", "-c:v", "libx264", "-preset", "veryfast",
-          "-crf", "20", "-movflags", "+faststart", out])
-
-
 def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict:
     from .. import entitlements as ent
     from .. import gallery
-    from ..video.assemble import BrandKit, SceneInput, SpotInput, assemble, dims
+    from ..video.assemble import BrandKit, SceneInput, SpotInput, assemble
     from . import provenance_record
 
     scenes = rec.get("scenes") or []
@@ -643,7 +673,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
             clip = gallery.load_video(r.get("videoId") or "")
             audio = gallery.load_audio(r.get("audioId") or "")
             if not clip or not audio:
-                raise jobs.PermanentError(f"Scene {i + 1}'s footage is gone — render again.")
+                raise RuntimeError("saved scene media temporarily unavailable")
             cp = os.path.join(workdir, f"s{i}.mp4")
             ap = os.path.join(workdir, f"s{i}.mp3")
             with open(cp, "wb") as f:
@@ -659,18 +689,14 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                         f.write(broll)
             files[i] = (cp, ap, bp, float(r.get("seconds") or scene_seconds(sc["text"])))
         for ai, aspect in enumerate(aspects):
-            ctx.progress(82 + int(15 * ai / len(aspects)), f"cutting {aspect}")
-            W, H = dims(aspect, "standard")
+            base = 82 + int(15 * ai / len(aspects))
+            ctx.progress(base, f"cutting {aspect}")
+            # _clip_segment already fits the source and pads mismatched aspects.
             inputs, caps = [], []
             t = 0.0
             for i, sc in enumerate(scenes):
                 cp, ap, bp, secs = files[i]
-                fitted = os.path.join(workdir, f"s{i}-{aspect.replace(':', 'x')}.mp4")
-                _fit(cp, W, H, fitted)
-                bfit = None
-                if bp:
-                    bfit = os.path.join(workdir, f"b{i}-{aspect.replace(':', 'x')}.mp4")
-                    _fit(bp, W, H, bfit)
+                fitted, bfit = cp, bp
                 if bfit and secs >= BROLL_S + 2:
                     a1 = round((secs - BROLL_S) / 2, 2)
                     inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, voiceover_path=ap))
@@ -685,10 +711,10 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
             spot = SpotInput(scenes=inputs, kit=kit, aspect=aspect, quality="standard", captions=caps,
                              caption_style={"style": style, "enabled": style != "off"})
             out_path = os.path.join(workdir, f"out-{aspect.replace(':', 'x')}.mp4")
-            info = assemble(spot, workdir, out_path, on_step=lambda: ctx.progress(90, "cutting the clips"))
+            info = assemble(spot, workdir, out_path, on_step=lambda: ctx.progress(base + int(8 / len(aspects)), "cutting the clips"))
             with open(out_path, "rb") as f:
                 data = f.read()
-            saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid)
+            saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid, durable=True)
             if not saved:
                 raise RuntimeError("could not store the clip")
             poster_url = None

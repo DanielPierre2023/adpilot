@@ -230,7 +230,12 @@ def load_durable(image_id: str) -> Optional[bytes]:
         return None
 
 
-def save_video(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[str, str]]:
+def _requires_remote() -> bool:
+    from .store import get_store
+    return callable(getattr(get_store(), "save_image", None))
+
+
+def save_video(data: bytes, account_id: Optional[str] = None, *, durable: bool = False) -> Optional[Tuple[str, str]]:
     """Persist MP4 bytes durably (Convex file storage) and return ``(id, url)`` where url
     is the same-origin ``/video/file/<id>``. Falls back to local disk. Never raises."""
     if not data:
@@ -239,6 +244,8 @@ def save_video(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[
     if sid:
         record_owner(sid, "video", account_id, len(data))
         return sid, f"/video/file/{sid}"
+    if durable and _requires_remote():
+        return None
     vid = _secrets.token_hex(16)
     try:
         (_dir() / f"{vid}.mp4").write_bytes(data)
@@ -248,7 +255,7 @@ def save_video(data: bytes, account_id: Optional[str] = None) -> Optional[Tuple[
     return vid, f"/video/file/{vid}"
 
 
-def save_audio(data: bytes, account_id: Optional[str] = None, *, protect: bool = False) -> Optional[Tuple[str, str]]:
+def save_audio(data: bytes, account_id: Optional[str] = None, *, protect: bool = False, durable: bool = False) -> Optional[Tuple[str, str]]:
     """Persist audio bytes (MP3) durably for the account; returns ``(id, "")`` (audio has
     no public url: it is read back server-side only, e.g. a twin's reference voice).
     Never raises."""
@@ -266,6 +273,8 @@ def save_audio(data: bytes, account_id: Optional[str] = None, *, protect: bool =
     if sid:
         record_owner(sid, "audio", account_id, len(data))
         return sid, ""
+    if durable and _requires_remote():
+        return None
     aid_ = _secrets.token_hex(16)
     try:
         (_dir() / f"{aid_}.mp3").write_bytes(data)

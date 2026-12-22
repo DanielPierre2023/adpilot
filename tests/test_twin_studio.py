@@ -270,6 +270,7 @@ def test_looks_are_identity_kept_edits_billed_as_image_look(tenv):
 
 
 def test_voice_economy_is_instant_and_premium_is_a_one_time_clone(tenv, monkeypatch):
+    monkeypatch.setattr(tenv["tw"], "_audible_seconds", lambda audio: 18)
     c, aid, e, ws = tenv["cust"], tenv["aid"], tenv["e"], tenv["ws"]
     t, _ = _ready_twin(tenv)
     before = e.available(aid)
@@ -465,3 +466,71 @@ def test_translate_makes_a_dubbed_script_with_the_same_voice(tenv, monkeypatch):
     assert d["aspects"] == ["9:16", "16:9"] and d["status"] == "draft" and d["estimate"]["credits"] == 20
     assert "Romanian" in asked[0][1] and SCENE1 in asked[0][1]
     assert len(c.get(f"/twins/scripts?twin_id={t['id']}").json()["scripts"]) == 2
+
+
+def test_recover_stopped_assembly_without_new_generation(tenv, monkeypatch):
+    from adpilot import jobs, gallery
+    from adpilot.twin import scripts as ts
+
+    c, aid = tenv["cust"], tenv["aid"]
+    t, _ = _ready_twin(tenv)
+    c.post(f"/twins/{t['id']}/voice", json={"rung": "economy"})
+    s = _script(c, t, scenes=[{"text": SCENE1}], aspects=["9:16"])
+    url = f"/twins/scripts/{s['id']}"
+    retry = url + "/render?assembly_only=true"
+    assert c.post(retry).status_code == 409
+    job_id = c.post(url + "/render").json()["job_id"]
+    assert c.post(retry).status_code == 409
+    rec = ts.get(aid, s["id"])
+    scene = rec["scenes"][0]
+    scene["render"] = dict(videoId=gallery.save_video(_clip(), aid)[0],
+                           audioId=gallery.save_audio(_mp3(), aid)[0], seconds=2,
+                           hash=ts.scene_hash(rec, scene, t))
+    rec.update(renderSeq=1.0, render={"stage": "assemble", "progress": 80})
+    ts._put(rec, s["id"], aid)
+    jobs._update(jobs.get(job_id, aid), status="failed")
+    assert c.get(url).json()["can_assemble"]
+    assert c.get("/twins/scripts?twin_id=" + t["id"]).json()["scripts"][0]["status"] == "failed"
+    before = len(tenv["ws"].calls)
+    result = c.post(retry)
+    assert result.status_code == 202 and result.json()["credits_reserved"] == 0
+    assert c.post(retry).status_code == 409
+    _drain(tenv)
+    assert c.get(url).json()["status"] == "ready"
+    assert c.get(url).json()["outputs"]["9:16"]["url"]
+    assert len(tenv["ws"].calls) == before
+    assert ts._claim(dict(id=s["id"], renderSeq=1), aid) is False
+
+
+def test_hd_rejection_and_failed_replacement_preserve_economy(tenv, monkeypatch):
+    from adpilot.providers import video_router as vr
+    tw, c, aid = tenv["tw"], tenv["cust"], tenv["aid"]
+    t, _ = _ready_twin(tenv)
+    url = "/twins/" + t["id"]
+    c.post(url + "/voice", json={"rung": "economy"})
+    before = tenv["e"].available(aid)
+    assert tw._audible_seconds(_mp3()) < 10
+    assert c.post(url + "/voice", json={"rung": "premium"}).status_code >= 400
+    assert tenv["e"].available(aid) == before
+    monkeypatch.setattr(tw, "_audible_seconds", lambda audio: 18)
+    monkeypatch.setattr(tw._provider(), "poll", lambda *a: vr.PollResult("failed", error="upstream"))
+    assert c.post(url + "/voice", json={"rung": "premium"}).status_code == 202
+    _drain(tenv)
+    v = c.get(url).json()["voice"]
+    assert v["rung"] == "economy" and v["status"] == "ready" and v["error"]
+    assert tenv["e"].available(aid) == before
+    old = tw.get(aid, t["id"])["consent"]["audioId"]
+    tenv["heard"]["text"] = "no digits"
+    assert c.post(url + "/consent", json={"video_id": _upload_clip(c)}).status_code == 202
+    _drain(tenv)
+    current = tw.get(aid, t["id"])
+    assert current["status"] == "ready" and current["consent"]["audioId"] == old
+    assert current["consent"]["error"] and current["voice"]["status"] == "ready"
+
+
+def test_twin_remote_storage_outage_never_reports_local_success(monkeypatch):
+    from adpilot import gallery
+    from types import SimpleNamespace
+    monkeypatch.setattr("adpilot.store.get_store", lambda: SimpleNamespace(save_image=lambda data: None))
+    assert gallery.save_video(b"video", durable=True) is None
+    assert gallery.save_audio(b"audio", durable=True) is None

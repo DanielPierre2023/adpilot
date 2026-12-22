@@ -68,3 +68,54 @@ def test_preview_audio_csp(replay):
         page.wait_for_function("()=>document.querySelector('audio')?.duration===1")
         assert page.locator("audio").evaluate("a=>a.readyState>0 && !a.error")
         browser.close()
+
+
+def test_reload_recovers_saved_script_and_retries_reads_only():
+    source = (Path(__file__).resolve().parents[2] / "adpilot/api/static/ext/47-twin.js").read_text()
+    with pw.sync_playwright() as runtime:
+        try:
+            browser = runtime.chromium.launch()
+        except pw.Error as exc:
+            if "Executable doesn't exist" in str(exc):
+                pytest.skip("install Chromium")
+            raise
+        page = browser.new_page()
+        page.set_default_timeout(5500)
+        page.route("**/*", lambda r: r.fulfill(body="<main></main>", content_type="text/html"))
+        page.goto("https://studio.invalid")
+        stub = """()=>{
+          const d={};window.calls=[];window.scope='one';
+          window.AdPilot={i18n:{add(l,o){if(l==='en')Object.assign(d,o)}}, t:k=>d[k]||k,
+            safeUrl:u=>u, registerView:v=>window.panel=v, api:async (path,opts)=>{
+              calls.push([path,opts.method||'GET']);
+              if(path==='/twins')return {studio_scope:scope,twins:[{id:'t1',name:'Sample',status:'ready',
+                voice:{rung:'economy',status:'ready'},consent:{}}]};
+              if(window.broken)return {};
+              return {scripts:[{id:'s1',twin_id:'t1',title:'Private script',status:'failed',
+                can_assemble:true,language:'en',scenes:[{text:'Private words'}],aspects:['9:16']}]};
+            }};
+        }"""
+
+        def start():
+            page.evaluate(stub)
+            page.evaluate("()=>{" + source + "\n}")
+            page.evaluate("()=>panel.render(document.querySelector('main'))")
+
+        start()
+        page.get_by_text("Sample", exact=True).click()
+        page.get_by_text("Private script", exact=True).click()
+        assert "Private" not in page.evaluate("()=>JSON.stringify(sessionStorage)")
+        page.reload()
+        page.evaluate("()=>window.broken=true")
+        start()
+        assert page.get_by_role("alert").is_visible()
+        assert "No scripts yet" not in page.locator("main").inner_text()
+        page.evaluate("()=>window.broken=false")
+        page.get_by_text("Retry", exact=True).click()
+        page.get_by_text("Finish saved footage · 0 credits").wait_for()
+        assert page.locator("h1").inner_text() == "Private script"
+        assert all(m == "GET" for _, m in page.evaluate("()=>calls"))
+        page.evaluate("()=>{scope='two';return panel.render(document.querySelector('main'))}")
+        assert page.get_by_text("Sample", exact=True).is_visible()
+        assert "Private script" not in page.locator("main").inner_text()
+        browser.close()

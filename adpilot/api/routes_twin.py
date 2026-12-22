@@ -139,7 +139,9 @@ def twins_list(_r=Depends(require_role("viewer")), aid=Depends(current_account_i
     if _preview_owner(aid, _r):
         from ..store import get_store
         preview = "replay" if get_store().control_read(aid, "twin.economy.preview.v1").get("used") else "WaveSpeed"
-    return {"owner_preview": preview, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
+    import hashlib
+    scope = hashlib.sha256(f"{aid}:{_r.get('id')}".encode()).hexdigest()[:24]
+    return {"studio_scope": scope, "owner_preview": preview, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
             "available": tw.available(), "premium_voice": tw.premium_voice_available(),
             "premium_in_plan": bool(p["features"]["premium_presenter"]), "credits": _credits(),
             "consent": {"template": tw.CONSENT_SENTENCE, "min_seconds": tw.CONSENT_MIN_S,
@@ -199,7 +201,7 @@ def scripts_list(twin_id: Optional[str] = None, _r=Depends(require_role("viewer"
         if t is None:
             t = tw.get(aid, r.get("twinId") or "") or {}
             twins[r.get("twinId")] = t
-        out.append(ts.public(r, t or None))
+        out.append(ts.public(r, t or None, aid=aid))
     return {"scripts": out}
 
 
@@ -218,7 +220,7 @@ def scripts_create(req: ScriptCreate, _r=Depends(require_role("editor")), acct=D
 @router.get("/twins/scripts/{sid}")
 def scripts_get(sid: str, _r=Depends(require_role("viewer")), aid=Depends(current_account_id)):
     rec = _script(aid, sid)
-    return ts.public(rec, tw.get(aid, rec.get("twinId") or ""))
+    return ts.public(rec, tw.get(aid, rec.get("twinId") or ""), aid=aid)
 
 
 @router.patch("/twins/scripts/{sid}")
@@ -230,7 +232,7 @@ def scripts_patch(sid: str, req: ScriptPatch, _r=Depends(require_role("editor"))
         raise HTTPException(404, "unknown script")
     except ValueError as e:
         raise HTTPException(409 if "rendering" in str(e) else 422, str(e))
-    return ts.public(rec, tw.get(aid, rec.get("twinId") or ""))
+    return ts.public(rec, tw.get(aid, rec.get("twinId") or ""), aid=aid)
 
 
 @router.delete("/twins/scripts/{sid}")
@@ -244,7 +246,7 @@ def scripts_delete(sid: str, _r=Depends(require_role("editor")), aid=Depends(cur
 
 
 @router.post("/twins/scripts/{sid}/render", status_code=202)
-def scripts_render(sid: str, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
+def scripts_render(sid: str, assembly_only: bool = False, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
     from .. import entitlements as ent
 
     aid = acct["id"]
@@ -254,7 +256,7 @@ def scripts_render(sid: str, _r=Depends(require_role("editor")), acct=Depends(re
     if not tw.available():
         raise _unavailable()
     try:
-        out = ts.start_render(aid, rec, twin)
+        out = ts.start_render(aid, rec, twin, assembly_only=assembly_only)
     except ent.EntitlementError as e:
         raise ent.http_error(e) from None
     except ValueError as e:
