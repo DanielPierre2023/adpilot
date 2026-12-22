@@ -746,7 +746,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                     with open(bp, "wb") as f:
                         f.write(broll)
             length, words = narration(ap, sc["text"])
-            trim, mode = quality.check_scene(cp, ap, length, rec.get("rung") != "economy")
+            trim, mode = quality.prepare_scene(cp, ap, length, rec.get("rung") != "economy")
             r.update(syncCheck=mode, trimMs=round(trim*1000))
             # Round up to a frame so the last consonant is never cut off.
             files[i] = (cp, ap, bp, max(.5, math.ceil(length * FPS) / FPS), words, trim)

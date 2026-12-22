@@ -41,6 +41,29 @@ _TID = re.compile(r"^tw[0-9a-f]{20}$")
 _SID = re.compile(r"^ts[0-9a-f]{20}$")
 
 
+def _mutation_guard(_editor=Depends(require_role("editor")), aid=Depends(current_account_id)):
+    """Serialize short interactive twin mutations across API replicas per account."""
+    import time
+    from ..store import get_store
+
+    store = get_store()
+    rid = "twin.mutation.v2"
+    state = store.control_read(aid, rid)
+    expected = int(state.get("seq", 0))
+    now = time.time()
+    if state.get("until", 0) > now or not store.control_commit(aid, [
+        {"rid": rid, "expected": expected, "value": {"until": now + 240}}
+    ]):
+        raise HTTPException(409, "Another twin change is in progress. Please retry.")
+    try:
+        yield
+    finally:
+        try:
+            store.control_commit(aid, [{"rid": rid, "expected": expected + 1, "value": {"until": 0}}])
+        except Exception:
+            _log.warning("Twin mutation lock will expire automatically.")
+
+
 class TwinCreate(BaseModel):
     name: str = Field(min_length=1, max_length=tw.MAX_NAME)
     portrait_image_id: str = Field(min_length=8, max_length=128)
@@ -153,7 +176,7 @@ def twins_list(_r=Depends(require_role("viewer")), aid=Depends(current_account_i
 
 @router.post("/twins", status_code=201)
 def twins_create(req: TwinCreate, request: Request, _r=Depends(require_role("editor")),
-                 acct=Depends(require_active_account)):
+                 acct=Depends(require_active_account), _guard=Depends(_mutation_guard)):
     from .. import entitlements as ent
 
     aid = acct["id"]
@@ -171,7 +194,7 @@ def twins_create(req: TwinCreate, request: Request, _r=Depends(require_role("edi
 
 @router.post("/twins/{tid}/consent", status_code=202)
 def twins_consent(tid: str, req: ConsentBody, _r=Depends(require_role("editor")),
-                  acct=Depends(require_active_account)):
+                  acct=Depends(require_active_account), _guard=Depends(_mutation_guard)):
     aid = acct["id"]
     rate_limit("twin", aid)
     _twin(aid, tid)
@@ -229,7 +252,7 @@ def scripts_get(sid: str, _r=Depends(require_role("viewer")), aid=Depends(curren
 
 
 @router.patch("/twins/scripts/{sid}")
-def scripts_patch(sid: str, req: ScriptPatch, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+def scripts_patch(sid: str, req: ScriptPatch, _r=Depends(require_role("editor")), aid=Depends(current_account_id), _guard=Depends(_mutation_guard)):
     rec = _script(aid, sid)
     try:
         rec = ts.update(aid, sid, req.model_dump(exclude_unset=True))
@@ -241,7 +264,7 @@ def scripts_patch(sid: str, req: ScriptPatch, _r=Depends(require_role("editor"))
 
 
 @router.delete("/twins/scripts/{sid}")
-def scripts_delete(sid: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+def scripts_delete(sid: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id), _guard=Depends(_mutation_guard)):
     _script(aid, sid)
     try:
         ts.delete(aid, sid)
@@ -251,7 +274,7 @@ def scripts_delete(sid: str, _r=Depends(require_role("editor")), aid=Depends(cur
 
 
 @router.post("/twins/scripts/{sid}/render", status_code=202)
-def scripts_render(sid: str, assembly_only: bool = False, review: Optional[str] = None, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
+def scripts_render(sid: str, assembly_only: bool = False, review: Optional[str] = None, _r=Depends(require_role("editor")), acct=Depends(require_active_account), _guard=Depends(_mutation_guard)):
     from .. import entitlements as ent
 
     aid = acct["id"]
@@ -298,7 +321,7 @@ def twins_get(tid: str, _r=Depends(require_role("viewer")), aid=Depends(current_
 
 
 @router.patch("/twins/{tid}")
-def twins_patch(tid: str, req: TwinPatch, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+def twins_patch(tid: str, req: TwinPatch, _r=Depends(require_role("editor")), aid=Depends(current_account_id), _guard=Depends(_mutation_guard)):
     _twin(aid, tid)
     try:
         return tw.update(aid, tid, name=req.name)
@@ -307,14 +330,14 @@ def twins_patch(tid: str, req: TwinPatch, _r=Depends(require_role("editor")), ai
 
 
 @router.delete("/twins/{tid}")
-def twins_delete(tid: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+def twins_delete(tid: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id), _guard=Depends(_mutation_guard)):
     _twin(aid, tid)
     tw.delete(aid, tid)
     return {"deleted": True, "id": tid}
 
 
 @router.post("/twins/{tid}/looks", status_code=202)
-def twins_look(tid: str, req: LookBody, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
+def twins_look(tid: str, req: LookBody, _r=Depends(require_role("editor")), acct=Depends(require_active_account), _guard=Depends(_mutation_guard)):
     from .. import entitlements as ent
 
     aid = acct["id"]
@@ -334,7 +357,7 @@ def twins_look(tid: str, req: LookBody, _r=Depends(require_role("editor")), acct
 
 
 @router.delete("/twins/{tid}/looks/{image_id}")
-def twins_look_delete(tid: str, image_id: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+def twins_look_delete(tid: str, image_id: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id), _guard=Depends(_mutation_guard)):
     from .. import gallery
 
     from ..twin.assets import idle
@@ -364,7 +387,7 @@ class RecoveryBody(BaseModel):
 
 
 @router.post("/twins/{tid}/recover-hd")
-def recover_hd(tid: str, req: RecoveryBody, user=Depends(require_role("owner")), acct=Depends(require_active_account)):
+def recover_hd(tid: str, req: RecoveryBody, user=Depends(require_role("owner")), acct=Depends(require_active_account), _guard=Depends(_mutation_guard)):
     from .. import entitlements as ent
     from ..twin.recovery import recover
 
@@ -382,7 +405,7 @@ def recover_hd(tid: str, req: RecoveryBody, user=Depends(require_role("owner")),
 
 
 @router.post("/twins/{tid}/voice")
-def twins_voice(tid: str, req: VoiceBody, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
+def twins_voice(tid: str, req: VoiceBody, _r=Depends(require_role("editor")), acct=Depends(require_active_account), _guard=Depends(_mutation_guard)):
     from .. import entitlements as ent
 
     aid = acct["id"]
@@ -407,7 +430,7 @@ def twins_voice(tid: str, req: VoiceBody, _r=Depends(require_role("editor")), ac
 
 
 @router.delete("/twins/{tid}/voice")
-def twins_voice_delete(tid: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+def twins_voice_delete(tid: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id), _guard=Depends(_mutation_guard)):
     _twin(aid, tid)
     tw.delete_voice(aid, tid)
     return {"deleted": True, "id": tid}
@@ -529,7 +552,7 @@ class AppearanceBody(BaseModel):
 
 
 @router.post("/twins/{tid}/appearance")
-def appearance(tid: str, req: AppearanceBody, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+def appearance(tid: str, req: AppearanceBody, _r=Depends(require_role("editor")), aid=Depends(current_account_id), _guard=Depends(_mutation_guard)):
     from ..twin.assets import change
 
     rate_limit("twin", aid)

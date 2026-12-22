@@ -88,3 +88,38 @@ def check_export(path, length):
                              "-map", "0:v:0", "-an", "-f", "null", "-"], timeout=180, capture_output=True)
     if result.returncode:
         raise Rejected("The exported video cannot be decoded.")
+
+
+def verify_motion(video, audio, length, trim):
+    """Sample decoded frames. Reject long freezes only when speech is present."""
+    result = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror", "-ss", str(trim),
+                             "-i", video, "-t", str(min(length, 601)), "-an", "-vf", "fps=8,scale=64:64",
+                             "-pix_fmt", "gray", "-f", "rawvideo", "-"], timeout=120, capture_output=True)
+    if result.returncode or len(result.stdout) // 4096 < int(length * 8) - 1:
+        raise Rejected("Incomplete video stream.")
+    frames = np.frombuffer(result.stdout, dtype=np.uint8).reshape(-1, 4096)
+    if len(frames) < 17:
+        return
+    frozen = np.all(frames[1:] == frames[:-1], axis=1)
+    if not frozen.any():
+        return
+    speech = _levels(audio)
+    for i in np.flatnonzero(np.convolve(frozen, np.ones(16), "valid") == 16):
+        start = int(i * 50 / 8)
+        if np.count_nonzero(speech[start:start + 100] > 60) >= 25:
+            raise Rejected("Video froze during narration.")
+
+
+def prepare_scene(video, audio, length, professional):
+    """At most one local correction. Never submit another provider job here."""
+    trim, mode = check_scene(video, audio, length, professional)
+    verify_motion(video, audio, length, trim)
+    if trim and mode == "visual":
+        # Verify the exact adjusted timeline against the master before final assembly.
+        corrected = video + ".aligned.mp4"
+        result = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", "-ss", str(trim),
+                                 "-i", video, "-an", "-t", str(length), "-c:v", "libx264",
+                                 "-preset", "veryfast", "-crf", "16", corrected], timeout=180, capture_output=True)
+        if result.returncode or abs(visual(os.environ["ADPILOT_TWIN_ANALYZER"], corrected, audio)) > (40 if professional else 80):
+            raise Rejected("The timing correction did not pass verification.")
+    return trim, mode

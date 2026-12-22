@@ -127,3 +127,50 @@ def test_motion_adapter(tenv, monkeypatch):
     motion.submit(twin._provider(), tenv["aid"], mid, b"fake", "house-ws-key")
     req = tenv["ws"].calls[-1]
     assert req["url"].endswith("/sync/lipsync-2-pro") and req["body"]["sync_mode"] == "loop"
+
+
+def test_real_decode_frozen_and_recheck(tmp_path, monkeypatch):
+    import subprocess
+    from tests.test_twin_studio import _mp3, _clip
+
+    audio, video = tmp_path / "master.mp3", tmp_path / "clip.mp4"
+    audio.write_bytes(_mp3())
+    subprocess.run([quality.ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=navy:s=256x256:d=3",
+                    "-c:v", "libx264", str(video)], check=True)
+    with pytest.raises(quality.Rejected, match="froze"):
+        quality.verify_motion(str(video), str(audio), 3, 0)
+    video.write_bytes(_clip())
+    monkeypatch.setenv("ADPILOT_TWIN_ANALYZER", "fixture")
+    offsets = iter([150, 100])
+    monkeypatch.setattr(quality, "visual", lambda *args: next(offsets))
+    with pytest.raises(quality.Rejected, match="did not pass"):
+        quality.prepare_scene(str(video), str(audio), 6, True)
+    assert next(offsets, None) is None
+
+
+def test_strict_check_fails_before_billing(tenv, monkeypatch):
+    c = tenv["cust"]
+    t, _ = _ready_twin(tenv)
+    c.post("/twins/" + t["id"] + "/voice", json={"rung": "economy"}).raise_for_status()
+    draft = _script(c, t)
+    monkeypatch.setenv("ADPILOT_TWIN_REQUIRE_VISUAL", "1")
+    monkeypatch.delenv("ADPILOT_TWIN_ANALYZER", raising=False)
+    initial = tenv["e"].available(tenv["aid"])
+    result = c.post("/twins/scripts/" + draft["id"] + "/render")
+    assert result.status_code == 409 and "verification unavailable" in result.text
+    assert tenv["e"].available(tenv["aid"]) == initial
+
+
+def test_mutation_guard_is_tenant_local(tenv):
+    from adpilot.api.routes_twin import _mutation_guard
+
+    t, _ = _ready_twin(tenv)
+    url = "/twins/" + t["id"] + "/appearance"
+    guard = _mutation_guard(None, tenv["aid"])
+    next(guard)
+    try:
+        assert tenv["cust"].post(url, json={"action": "remove"}).status_code == 409
+        assert tenv["other"].post(url, json={"action": "remove"}).status_code == 404
+    finally:
+        guard.close()
+    tenv["cust"].post(url, json={"action": "remove"}).raise_for_status()
