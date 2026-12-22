@@ -14,11 +14,18 @@ image / video with failover, stdlib auth (PBKDF2 + HS256), credit-based billing.
 
 ## Capabilities wired into this project
 
-Nineteen skill packs are **vendored** under `.claude/skills/` (work with no install;
+Twenty-one skill packs are **vendored** under `.claude/skills/` (work with no install;
 pinned commits, licenses and the one omission are in `.claude/THIRD_PARTY_NOTICES.md`,
 and `tests/test_vendored_skills.py` fails if this table and that folder drift apart).
-They come from three repos: obra/superpowers (workflow), anthropics/skills
+Nineteen come from three repos: obra/superpowers (workflow), anthropics/skills
 (frontend, design, testing, skill/MCP authoring) and cloudflare/security-audit-skill.
+Two are the ADD Craft skills (Daniel's fork of Craft Anything,
+https://github.com/DanielPierre2023/craft-anything: a pure-Rust engine that studies a
+website, app or game with inspection tools, has a coding agent rebuild it and checks the
+result against the original at three screen widths). The workflow skill runs the same
+Study → Build → Check → Ready loop with Claude's own tools (Playwright/Chromium here); the
+builder skill drives the engine's rebuild tools where its CLI is installed. In the fork the
+CLI is named add-craft-cli (upstream: craft-anything-cli) and the MCP tools are the same.
 All ten source repos are referenced in `.claude-plugin/marketplace.json`; add the
 marketplace and install the heavier, non-vendored ones on demand:
 
@@ -38,6 +45,7 @@ Use them by task — don't reinvent these:
 | A security audit | `security-audit` (Cloudflare method) + `SECURITY_AUDIT.md` |
 | Building/touching the **frontend** | `frontend-design`, `canvas-design`, `theme-factory`, `brand-guidelines`, `web-artifacts-builder` |
 | Testing the web app | `webapp-testing` |
+| Recreating or building a website, web app or game from a target (ADD Craft) | `craft-anything-workflow` (no engine installed), `craft-anything-builder` (engine CLI/MCP available) |
 | Large multi-step work | `subagent-driven-development`, `dispatching-parallel-agents` |
 | Making a new skill / MCP | `skill-creator`, `writing-skills`, `mcp-builder` |
 
