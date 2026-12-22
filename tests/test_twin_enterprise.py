@@ -265,3 +265,24 @@ def test_private_live_probe_limit_and_single_submission(tmp_path, monkeypatch):
     with pytest.raises(ValueError,match="Visual review"):
         probe.run(tmp_path)
     assert len(calls) == 1 and motion.cost(5.85) == .63
+
+
+def test_romanian_legacy_diacritics_preserve_script():
+    from adpilot.twin.scripts import spoken_text
+    original = "Ştiu că mâine, în Ţară, vorbiţi şi despre oraş."
+    scene = {"text": original}
+    assert spoken_text({"language":"ro-RO"}, scene) == "Știu că mâine, în Țară, vorbiți și despre oraș."
+    assert scene["text"] == spoken_text({"language":"en"}, scene) == original
+
+
+def test_romanian_scene_boundaries_and_local_drift(monkeypatch):
+    speech = np.random.default_rng(42).uniform(50, 2000, 900)
+    monkeypatch.setattr(quality, "_levels", lambda _: speech)
+    export = np.r_[np.zeros(125), speech]
+    quality.verify_narration(export, "master", 2.5, 18)
+    shifted = export.copy()
+    shifted[-300:] = np.roll(shifted[-300:], 5)
+    with pytest.raises(quality.Rejected, match="shifted"):
+        quality.verify_narration(shifted, "master", 2.5, 18)
+    with pytest.raises(quality.Rejected, match="Missing"):
+        quality.verify_narration(np.zeros_like(export), "master", 2.5, 18)

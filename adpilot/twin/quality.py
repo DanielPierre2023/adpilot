@@ -88,6 +88,26 @@ def check_export(path, length):
                              "-map", "0:v:0", "-an", "-f", "null", "-"], timeout=180, capture_output=True)
     if result.returncode:
         raise Rejected("The exported video cannot be decoded.")
+    return levels
+
+
+def verify_narration(export_levels, master, start, duration):
+    """Catch missing speech and confident timing shifts introduced during assembly.
+
+    Compare the final AAC speech envelope against each original scene. An
+    ambiguous envelope does not establish a visual offset or justify a trim.
+    """
+    speech = _levels(master)
+    segment = export_levels[round(start * 50):round((start + duration) * 50)]
+    if not len(speech) or not len(segment) or min(segment.max(), speech.max()) < 30:
+        raise Rejected("Missing scene narration.")
+    length = min(len(speech), len(segment))
+    width = min(length, 250)
+    for pos in sorted({0, (length - width) // 2, length - width}):
+        window = slice(pos, pos + width)
+        delay = offset(speech[window], segment[window])
+        if delay is not None and abs(delay) > 40:
+            raise Rejected("Exported narration shifted relative to the scene.")
 
 
 def verify_motion(video, audio, length, trim):

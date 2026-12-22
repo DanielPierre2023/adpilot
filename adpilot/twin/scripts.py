@@ -28,6 +28,7 @@ import re
 import secrets as _rand
 import shutil
 import tempfile
+import unicodedata
 import time
 from typing import Optional
 
@@ -184,6 +185,9 @@ def spoken_text(rec: dict, sc: dict) -> str:
     """Speech-only pronunciation. Preserve the script, captions and unrelated words."""
     text = sc.get("text") or ""
     if (rec.get("language") or "").lower()[:2] == "ro":
+        # Legacy Romanian keyboards use cedillas instead of comma-below.
+        # Canonicalize only speech, never the customer-authored display text.
+        text = unicodedata.normalize("NFC", text).translate(str.maketrans("ŞşŢţ", "ȘșȚț"))
         return re.sub(r"(?<![\w@./])micro(?!\w|[.][a-z])", "mi-cro", text, flags=re.I)
     return text
 
@@ -740,6 +744,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
     workdir = tempfile.mkdtemp(prefix="twin-")
     try:
         files = {}
+        romanian = (rec.get("language") or "").lower()[:2] == "ro"
         for i, sc in enumerate(scenes):
             r = sc.get("render") or {}
             clip = gallery.load_video(r.get("videoId") or "")
@@ -761,7 +766,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                         f.write(broll)
             length, words = narration(ap, sc["text"])
             try:
-                trim, mode = quality.prepare_scene(cp, ap, length, rec.get("rung") != "economy")
+                trim, mode = quality.prepare_scene(cp, ap, length, romanian or rec.get("rung") != "economy")
             except quality.Rejected as exc:
                 exc.scene = i
                 raise
@@ -794,7 +799,13 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                              caption_style={"style": style, "enabled": style != "off"})
             out_path = os.path.join(workdir, f"out-{aspect.replace(':', 'x')}.mp4")
             info = assemble(spot, workdir, out_path, on_step=lambda: ctx.progress(base + int(8 / len(aspects)), "cutting the clips"))
-            quality.check_export(out_path, t)
+            levels = quality.check_export(out_path, t)
+            if romanian:
+                elapsed = 0.
+                for i in range(len(scenes)):
+                    _, master, _, duration, _, _ = files[i]
+                    quality.verify_narration(levels, master, elapsed, duration)
+                    elapsed += duration
             with open(out_path, "rb") as f:
                 data = f.read()
             saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid, durable=True)
