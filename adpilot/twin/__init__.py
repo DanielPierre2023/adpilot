@@ -179,10 +179,11 @@ def public(rec: dict) -> dict:
     from ..private_tools.policy import enabled
     c = rec.get("consent") or {}
     v = rec.get("voice") or {}
-    looks = [{"image_id": lk.get("imageId"), "url": lk.get("url"), "prompt": lk.get("prompt"),
+    looks = [{"motion": bool(lk.get("motionId")), "id": lk.get("id"), "image_id": lk.get("imageId"), "url": lk.get("url"), "prompt": lk.get("prompt"),
               "status": lk.get("status") or "ready"} for lk in rec.get("looks") or []]
     return {"id": rec.get("id"), "name": rec.get("name"), "language": rec.get("language"),
             "status": rec.get("status"),
+            "default_look_id": rec.get("defaultLookId"),
             "portrait": {"image_id": rec.get("portraitId"), "url": rec.get("portraitUrl")},
             "consent": {"sentence": c.get("sentence"), "code": c.get("code"), "clip_video_id": c.get("clipVideoId"),
                         "clip_seconds": c.get("clipSeconds"), "verified_at": c.get("verifiedAt"), "encrypted": bool(c.get("protected")),
@@ -327,6 +328,7 @@ def delete(aid: str, tid: str) -> bool:
     invalidate_twin(aid, tid)
     rec.pop("previousConsent", None)
     media = [c.get("audioId")] + [lk.get("imageId") for lk in rec.get("looks") or []]
+    media.extend(lk.get("motionId") for lk in rec.get("looks") or [])
     _forget_media(media)
     rec.update(status="deleted", looks=[], voice={"status": "none"},
                consent={**c, "audioId": None, "clipVideoId": c.get("clipVideoId")})
@@ -487,6 +489,8 @@ def add_look(account_id: Optional[str], tid: str, *, prompt: str) -> dict:
         raise KeyError(tid)
     if rec.get("status") != "ready":
         raise ValueError("the twin is not ready")
+    if not rec.get("portraitId"):
+        raise ValueError("Add a reference portrait first.")
     looks = rec.get("looks") or []
     if len([lk for lk in looks if lk.get("status") != "failed"]) >= LOOKS_MAX:
         raise ValueError(f"a twin keeps up to {LOOKS_MAX} looks")
@@ -522,8 +526,11 @@ def delete_look(aid: str, tid: str, image_id: str) -> bool:
     if len(keep) == len(looks):
         return False
     gone = [lk.get("imageId") for lk in looks if lk not in keep]
+    if rec.get("defaultLookId") in gone:
+        rec.pop("defaultLookId", None)
     rec["looks"] = keep
     _put(rec, tid, aid)
+    gone.extend(lk.get("motionId") for lk in looks if lk not in keep)
     _forget_media(gone)
     return True
 

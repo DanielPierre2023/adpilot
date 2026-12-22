@@ -84,7 +84,7 @@ def test_rollout():
 def test_deploy(tmp_path, monkeypatch):
     workflow = yaml.safe_load((s.ROOT / ".github/workflows/staging.yml").read_text())
     assert workflow[True] == {
-        "push": {"branches": [s.BRANCH.removeprefix("refs/heads/")]}
+        "push": {"branches": [s.BRANCH.removeprefix("refs/heads/"), s.TWIN_BRANCH.removeprefix("refs/heads/")]}
     }
     assert all(j["environment"] == "staging" for j in workflow["jobs"].values())
     cf = tmp_path / "deploy/cloudflare"
@@ -264,3 +264,12 @@ def test_packaged_index(tmp_path, monkeypatch):
             assert not staging_index_matches(None)
     finally:
         code_map._load.cache_clear()
+
+
+def test_twin_branch_requires_disposable_rehearsal():
+    env = ENV | {"GITHUB_REF": s.TWIN_BRANCH}
+    with pytest.raises(SystemExit):
+        s.config(env)
+    with pytest.raises(SystemExit):
+        s.config(env | {"STAGING_TENANTS": "0"*16}, rehearsal=True)
+    assert s.config(env, rehearsal=True) == s.config(ENV)

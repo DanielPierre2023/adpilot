@@ -1,7 +1,7 @@
 name: AdPilot isolated staging
 on:
   push:
-    branches: [feature/phase4-private-tools]
+    branches: [feature/phase4-private-tools, feature/enterprise-twin-studio-v2]
 permissions:
   contents: read
 concurrency:
@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    if: github.repository == 'DanielPierre2023/adpilot' && github.ref == 'refs/heads/feature/phase4-private-tools'
+    if: github.repository == 'DanielPierre2023/adpilot' && (github.ref == 'refs/heads/feature/phase4-private-tools' || github.ref == 'refs/heads/feature/enterprise-twin-studio-v2')
     runs-on: ubuntu-latest
     environment: staging
     outputs:
@@ -19,6 +19,11 @@ jobs:
         env:
           SELECTED: ${{ vars.STAGING_SHA }}
         run: |
+          if [[ "$GITHUB_REF_NAME" == "feature/enterprise-twin-studio-v2" && "$SELECTED" != "qa-$GITHUB_SHA" ]]; then
+            echo "Twin staging requires an exact qa- selection and disposable tenants." >> "$GITHUB_STEP_SUMMARY"
+            echo "selected=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ "$SELECTED" == "$GITHUB_SHA" || "$SELECTED" == "qa-$GITHUB_SHA" ]]; then
             echo "selected=true" >> "$GITHUB_OUTPUT"
           else

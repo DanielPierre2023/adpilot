@@ -20,6 +20,7 @@ renders with the same cloned voice.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import math
 import os
@@ -33,6 +34,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from .. import jobs
+from . import motion, quality
 from ..video import pipeline as pl
 
 _log = logging.getLogger("adpilot.twin.scripts")
@@ -106,6 +108,7 @@ def public(rec: dict, twin: Optional[dict] = None, *, aid: Optional[str] = None)
         scenes.append({"id": sc.get("id"), "text": sc.get("text"), "look_id": sc.get("lookId"),
                        "broll": sc.get("broll") or "", "rendered": bool(r.get("videoId")),
                        "current": bool(r.get("videoId")) and r.get("hash") == scene_hash(rec, sc, twin),
+                       "sync_check": r.get("syncCheck"), "trim_ms": r.get("trimMs"),
                        "seconds": r.get("seconds")})
     out = {"id": rec.get("id"), "twin_id": rec.get("twinId"), "title": rec.get("title"),
            "language": rec.get("language"), "caption_style": rec.get("captionStyle"),
@@ -120,6 +123,7 @@ def public(rec: dict, twin: Optional[dict] = None, *, aid: Optional[str] = None)
     out["can_assemble"] = bool(out["status"] == "failed" and scenes and all(x["current"] for x in scenes))
     if twin is not None:
         out["estimate"] = estimate(rec, twin)
+        out["review"] = review(rec, twin)
     return out
 
 
@@ -190,6 +194,8 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict]) -> str:
     voice = speech_rung(twin) if twin else "economy"
     key = "|".join([sc.get("text") or "", sc.get("lookId") or "", sc.get("broll") or "", rec.get("rung") or "",
                     voice, rec.get("language") or "", (rec.get("aspects") or ["9:16"])[0]])
+    if twin and twin.get("portraitAttestedAt") and not sc.get("lookId"):
+        key += "|portrait:" + str(twin.get("portraitId"))
     if spoken_text(rec, sc) != sc.get("text"):
         key += "|spoken:" + spoken_text(rec, sc)
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
@@ -235,7 +241,11 @@ def estimate(rec: dict, twin: dict, *, aid: Optional[str] = None) -> dict:
 def create(aid: str, twin: dict, body: dict) -> dict:
     from . import clean
 
-    scenes = _clean_scenes(body.get("scenes"))
+    items = body.get("scenes") or []
+    scenes = _clean_scenes(items)
+    for sc in scenes:
+        if not sc.get("lookId"):
+            sc["portraitRef"] = twin.get("portraitId")
     if not scenes:
         raise ValueError("write at least one scene")
     rung = body.get("rung") if body.get("rung") in RUNGS else "economy"
@@ -262,6 +272,11 @@ def update(aid: str, sid: str, body: dict) -> dict:
         scenes = _clean_scenes(body.get("scenes"), keep=rec.get("scenes"))
         if not scenes:
             raise ValueError("write at least one scene")
+        from . import get as get_twin
+        current = get_twin(aid, rec["twinId"]) or {}
+        for sc in scenes:
+            if not sc.get("lookId"):
+                sc["portraitRef"] = current.get("portraitId")
         rec["scenes"] = scenes
     if "title" in body:
         rec["title"] = clean(body.get("title"), MAX_TITLE) or rec.get("title")
@@ -291,6 +306,14 @@ def delete(aid: str, sid: str) -> bool:
 # --------------------------------------------------------------------------- #
 # Render: reserve + enqueue
 # --------------------------------------------------------------------------- #
+def review(rec, twin):
+    """Fingerprint exactly what the editor reviewed. Never expose provider credentials."""
+    snapshot = [rec.get("id"), rec.get("twinId"), rec.get("language"), rec.get("aspects"),
+                rec.get("captionStyle"), rec.get("rung"), twin.get("voice"), rec.get("renderSeq"),
+                twin.get("portraitId"), [scene_hash(rec, sc, twin) for sc in rec.get("scenes", [])], estimate(rec, twin)["credits"]]
+    return hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+
+
 def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False) -> dict:
     """Reserve the credits the estimate names and queue the render. Raises ValueError /
     EntitlementError (nothing reserved on failure)."""
@@ -307,6 +330,8 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
         raise ValueError("the script is already rendering")
     if not rec.get("scenes"):
         raise ValueError("write at least one scene")
+    if os.getenv("ADPILOT_TWIN_REQUIRE_VISUAL") == "1" and not os.access(os.getenv("ADPILOT_TWIN_ANALYZER", ""), os.X_OK):
+        raise ValueError("Visual verification unavailable. Rendering paused.")
     if not _key():
         raise ValueError("the twin engine is not configured")
     rung = rec.get("rung") if rec.get("rung") in RUNGS else "economy"
@@ -314,7 +339,12 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
         ent.require_feature(aid, "premium_presenter")
     from . import face_image_id
     for sc in rec["scenes"]:
-        if sc.get("lookId") and not face_image_id(twin, sc["lookId"]):
+        if not sc.get("lookId") and (sc.get("portraitRef") or twin.get("portraitAttestedAt")) and sc.get("portraitRef") != twin.get("portraitId"):
+            raise ValueError("The reference photo changed. Review and save the scene first.")
+        mid = motion.source(twin, sc)
+        if mid and (rung != "premium" or not motion.enabled() or not pl._owned(mid, aid)):
+            raise ValueError("Motion video requires an available reference and premium rendering.")
+        if not pl._owned(face_image_id(twin, sc.get("lookId")), aid):
             raise ValueError("This look is unavailable. Select a saved look before rendering.")
     est = estimate(rec, twin, aid=aid)
     if assembly_only:
@@ -339,7 +369,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
         secs = e["seconds"]
         blocks += pl.blocks(secs)
         chars_units += max(1, -(-len(sc["text"]) // 1000))
-        usd += catalog.usd("avatar", RUNG_COMPLEXITY[rung], secs)
+        usd += motion.cost(secs) if motion.source(twin, sc) else catalog.usd("avatar", RUNG_COMPLEXITY[rung], secs)
         usd += speech_cost_usd(twin, len(sc["text"]))
         if sc.get("broll") and secs >= BROLL_S + 2:
             broll_n += 1
@@ -365,7 +395,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
         raise
     previous = dict(rec)
     rec.update(status="rendering", error=None, reservations=reservations, creditsUsed=None,
-               render={"stage": "scene", "scene": 0, "step": "speech", "progress": 0, "sub": None, "used": {},
+               render={"faces": [face_image_id(twin, sc.get("lookId")) for sc in rec["scenes"]], "stage": "scene", "scene": 0, "step": "speech", "progress": 0, "sub": None, "used": {},
                        "settled": False, "startedAt": time.time(), "usd": 0.0},
                renderSeq=int(rec.get("renderSeq") or 0) + 1)
     try:
@@ -494,6 +524,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
 
     if not twin or twin.get("status") != "ready":
         fail("The twin is gone or not ready.")
+    if rd.get("faces") is not None and rd["faces"] != [face_image_id(twin, sc.get("lookId")) for sc in scenes]:
+        fail("The selected appearance changed. Review the scenes again.")
     if not key:
         fail("The twin engine is not configured.")
 
@@ -569,10 +601,18 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 model = catalog.pick("avatar", RUNG_COMPLEXITY[rung])
                 if model.max_s and secs > model.max_s:
                     fail(f"Scene {i + 1} is longer than this tier allows ({int(model.max_s)} s) — split it.")
-                usd = catalog.usd("avatar", RUNG_COMPLEXITY[rung], secs)
+                mid = motion.source(twin, sc)
+                usd = motion.cost(secs) if mid else catalog.usd("avatar", RUNG_COMPLEXITY[rung], secs)
                 if not pl._house_budget_ok(aid, usd):
                     fail("The house spend ceiling is reached.")
-                sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc), _avatar_aspect(rec), key)
+                if mid:
+                    if rd.get("motionAttempt") == i:
+                        fail("Motion submission unconfirmed. No automatic duplicate submission.")
+                    rd["motionAttempt"] = i
+                    save()
+                    sub = motion.submit(p, aid, mid, audio, key)
+                else:
+                    sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc), _avatar_aspect(rec), key)
                 pl._record_spend(aid, usd)
                 rd["usd"] = float(rd.get("usd") or 0) + usd
                 used_add("avatar", pl.blocks(secs))
@@ -650,6 +690,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
         if rd.get("stage") == "done":
             return {"status": "ready", "outputs": rec.get("outputs")}
         fail("The render lost its place — render again.")
+    except quality.Rejected as exc:
+        fail(str(exc))
     except jobs.Reschedule:
         raise
     except jobs.PermanentError:
@@ -704,8 +746,10 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                     with open(bp, "wb") as f:
                         f.write(broll)
             length, words = narration(ap, sc["text"])
+            trim, mode = quality.check_scene(cp, ap, length, rec.get("rung") != "economy")
+            r.update(syncCheck=mode, trimMs=round(trim*1000))
             # Round up to a frame so the last consonant is never cut off.
-            files[i] = (cp, ap, bp, max(.5, math.ceil(length * FPS) / FPS), words)
+            files[i] = (cp, ap, bp, max(.5, math.ceil(length * FPS) / FPS), words, trim)
         for ai, aspect in enumerate(aspects):
             base = 82 + int(15 * ai / len(aspects))
             ctx.progress(base, f"cutting {aspect}")
@@ -713,16 +757,16 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
             inputs, caps = [], []
             t = 0.0
             for i, sc in enumerate(scenes):
-                cp, ap, bp, secs, words = files[i]
+                cp, ap, bp, secs, words, trim = files[i]
                 fitted, bfit = cp, bp
                 if bfit and secs >= BROLL_S + 2:
                     a1 = round((secs - BROLL_S) * FPS / 2) / FPS
-                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, voiceover_path=ap, voice_delay=0, words=words))
+                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
                     inputs.append(SceneInput(duration=float(BROLL_S), kind="clip", path=bfit))
                     inputs.append(SceneInput(duration=secs - a1 - BROLL_S, kind="clip", path=fitted,
-                                             trim_start=a1 + BROLL_S))
+                                             trim_start=trim + a1 + BROLL_S))
                 else:
-                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, voiceover_path=ap, voice_delay=0, words=words))
+                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
                 if style != "off":
                     caps.append({"start": round(t, 2), "end": round(t + secs, 2), "text": sc["text"]})
                 t += secs
@@ -730,6 +774,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                              caption_style={"style": style, "enabled": style != "off"})
             out_path = os.path.join(workdir, f"out-{aspect.replace(':', 'x')}.mp4")
             info = assemble(spot, workdir, out_path, on_step=lambda: ctx.progress(base + int(8 / len(aspects)), "cutting the clips"))
+            quality.check_export(out_path, t)
             with open(out_path, "rb") as f:
                 data = f.read()
             saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid, durable=True)

@@ -1,6 +1,6 @@
 # AdPilot isolated staging
 
-The [staging workflow](../.github/workflows/staging.yml) runs only on pushes to feature/phase4-private-tools in this repository. An empty selection registers the staging environment and skips deployment. A green prepare job alone proves no live checks. No workflow here merges, publishes ads or configures production.
+The [staging workflow](../.github/workflows/staging.yml) runs on pushes to feature/phase4-private-tools and the Digital Twin Studio rehearsal branch in this repository. An empty selection registers the staging environment and skips deployment. A green prepare job alone proves no live checks. No workflow here merges, publishes ads or configures production.
 
 Staging runs only nightly maintenance at 03:17 UTC. Scheduled publishing and queue polling stay off in staging. Production schedules are independent. Readiness checks the packaged code index against the deployed revision. The two synthetic sessions report median and maximum times for eight reads each at concurrency levels 1, 4 and 8. This sample measures session access only.
 
@@ -74,3 +74,22 @@ QA mode uses the existing setup token only on the pinned development deployment 
 ```sh
 python -c "import getpass,hmac; print(hmac.digest(bytes.fromhex(getpass.getpass('Setup token ')), b'adpilot/staging/admin/v1', 'sha256').hex())"
 ```
+
+## Digital Twin Studio rehearsal
+
+The additional branch `feature/enterprise-twin-studio-v2` accepts only `qa-<full commit SHA>` with STAGING_TENANTS unset. Provision the exact branch in the protected staging environment only for an authorized rehearsal. Keep all existing protections, disposable accounts and independent development storage. Check GitHub Actions capacity and cloud costs before a push that runs workflows. A commit marked skip ci needs a new, reviewed candidate push to trigger staging.
+
+Run the offline checks first with Chromium available and provider credentials unset.
+
+```sh
+python -m pytest -q tests/test_twin_enterprise.py tests/test_twin_studio.py tests/test_twin_studio_ext.py tests/test_hd_recovery.py tests/e2e/test_twin_audio.py tests/test_staging_deploy.py
+node --check adpilot/api/static/ext/47-twin.js
+```
+
+With two disposable accounts, verify that each appearance, source file, script and quality report is inaccessible to the other account. Set an imported look as default, remove its original portrait and confirm that the voice and finished exports remain. Verify local and durable object deletion, retention deadlines and provider copies separately. Replacing a reference keeps the previous upload in the gallery. The current deletion operation covers the selected gallery object and its indexes. It cannot certify third-party erasure. Check simultaneous changes and storage recovery before releasing.
+
+The motion adapter stays off unless ADPILOT_TWIN_MOTION=1. It uses an uploaded MP4, creates a muted reference of up to 30 seconds and uses the premium path. The original upload remains a separate gallery asset. Confirm commercial terms, rights, current provider billing and a hard cost ceiling before enabling this on staging. No background paid correction loop is enabled. Preview drafts contain up to 18 words. Rendering one uses the ordinary estimate, confirmation and credit reservation.
+
+Set ADPILOT_TWIN_REQUIRE_VISUAL=1 to block new renders without an executable verifier. ADPILOT_TWIN_ANALYZER must point to a trusted, licensed local executable that takes video and narration paths and returns JSON with offset_ms (positive means late video), drift_ms, confidence (0–1) and artifacts (boolean). No model weights are bundled. Soundtrack correlation or duration checks alone cannot validate facial motion. Verify actual lip movements with consented recordings across the five languages, including pauses, rapid speech, repeated words, transitions and visible consonants. Compare rendered frames and subtitles with independent annotations. Inspect failures, zero-charge settlement and the owner-only /twins/ops/quality response.
+
+Hold release until the same candidate passes full CI, isolated staging, provider checks, visual review, deletion recovery and rollback rehearsal. Roll back by disabling motion, draining outstanding jobs and restoring the previous build. Preserve the new records and never restore deleted source photos. Older code cannot use motion references or enforce the new review controls. Pause rendering during rollback.

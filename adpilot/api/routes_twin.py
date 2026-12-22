@@ -141,7 +141,8 @@ def twins_list(_r=Depends(require_role("viewer")), aid=Depends(current_account_i
         preview = "replay" if get_store().control_read(aid, "twin.economy.preview.v1").get("used") else "WaveSpeed"
     import hashlib
     scope = hashlib.sha256(f"{aid}:{_r.get('id')}".encode()).hexdigest()[:24]
-    return {"studio_scope": scope, "owner_preview": preview, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
+    from ..twin import motion
+    return {"motion_available": motion.enabled(), "studio_scope": scope, "owner_preview": preview, "twins": [tw.public(r) for r in rows], "limit": int(p["features"]["twins"]),
             "available": tw.available(), "premium_voice": tw.premium_voice_available(),
             "premium_in_plan": bool(p["features"]["premium_presenter"]), "credits": _credits(),
             "consent": {"template": tw.CONSENT_SENTENCE, "min_seconds": tw.CONSENT_MIN_S,
@@ -211,7 +212,11 @@ def scripts_create(req: ScriptCreate, _r=Depends(require_role("editor")), acct=D
     rate_limit("twin", aid)
     twin = _twin(aid, req.twin_id)
     try:
-        rec = ts.create(aid, twin, req.model_dump())
+        body = req.model_dump()
+        for raw, scene in zip(req.scenes, body["scenes"]):
+            if "look_id" not in raw.model_fields_set and twin.get("defaultLookId"):
+                scene["look_id"] = twin["defaultLookId"]
+        rec = ts.create(aid, twin, body)
     except ValueError as e:
         raise HTTPException(422, str(e))
     return JSONResponse(ts.public(rec, twin), status_code=201)
@@ -246,7 +251,7 @@ def scripts_delete(sid: str, _r=Depends(require_role("editor")), aid=Depends(cur
 
 
 @router.post("/twins/scripts/{sid}/render", status_code=202)
-def scripts_render(sid: str, assembly_only: bool = False, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
+def scripts_render(sid: str, assembly_only: bool = False, review: Optional[str] = None, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
     from .. import entitlements as ent
 
     aid = acct["id"]
@@ -255,6 +260,8 @@ def scripts_render(sid: str, assembly_only: bool = False, _r=Depends(require_rol
     twin = _twin(aid, rec.get("twinId") or "")
     if not tw.available():
         raise _unavailable()
+    if review is not None and review != ts.review(rec, twin):
+        raise HTTPException(409, "The script or presenter changed. Review it again.")
     try:
         out = ts.start_render(aid, rec, twin, assembly_only=assembly_only)
     except ent.EntitlementError as e:
@@ -330,7 +337,11 @@ def twins_look(tid: str, req: LookBody, _r=Depends(require_role("editor")), acct
 def twins_look_delete(tid: str, image_id: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
     from .. import gallery
 
-    _twin(aid, tid)
+    from ..twin.assets import idle
+    try:
+        idle(aid, _twin(aid, tid))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
     mid = gallery.clean_id(image_id) or (image_id if re.match(r"^lk[0-9a-f]{12}$", image_id or "") else None)
     if not mid or not tw.delete_look(aid, tid, mid):
         raise HTTPException(404, "unknown look")
@@ -506,3 +517,52 @@ def operator_scene_audio(tid: str, user=Depends(require_role("owner")), acct=Dep
             return Response(audio, media_type=mime, headers={"Cache-Control": "private, no-store",
                                                             "X-Content-Type-Options": "nosniff"})
     raise HTTPException(404, "No current scene audio")
+
+
+class AppearanceBody(BaseModel):
+    action: str = Field(max_length=12)
+    image: str = Field(default="", max_length=12_000_100)
+    name: str = Field(default="", max_length=100)
+    selected: Optional[str] = Field(default=None, max_length=128)
+    video_id: Optional[str] = Field(default=None, max_length=128)
+    authorized: bool = False
+
+
+@router.post("/twins/{tid}/appearance")
+def appearance(tid: str, req: AppearanceBody, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+    from ..twin.assets import change
+
+    rate_limit("twin", aid)
+    rec = _twin(aid, tid)
+    try:
+        return tw.public(change(aid, rec, **req.model_dump()))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/twins/scripts/{sid}/quality-report")
+def quality_report(sid: str, _r=Depends(require_role("editor")), aid=Depends(current_account_id)):
+    rec = _script(aid, sid)
+    if not rec.get("outputs"):
+        raise HTTPException(409, "No export to report.")
+    seq = int(rec.get("renderSeq") or 0)
+    ts.pl._store().put_record("twin_quality", f"{sid}-{seq}",
+                              {"script": sid, "sequence": seq, "issue": "sync",
+                               "outputs": [o.get("video_id") for o in rec["outputs"].values()]}, aid)
+    return {"recorded": True}
+
+
+@router.get("/twins/ops/quality")
+def quality_summary(_r=Depends(require_role("owner")), aid=Depends(current_account_id)):
+    store = ts.pl._store()
+    rows = store.list_records(ts.SCRIPTS, aid, limit=200)
+    reports = store.list_records("twin_quality", aid, limit=200)
+    modes = {}
+    for row in rows:
+        for scene in row.get("scenes", []):
+            mode = (scene.get("render") or {}).get("syncCheck")
+            if mode:
+                modes[mode] = modes.get(mode, 0) + 1
+    return {"scripts_sampled": len(rows), "scene_checks": modes,
+            "failed": sum(r.get("status") == "failed" for r in rows),
+            "reports": [{"script": r["script"], "sequence": r["sequence"]} for r in reports]}

@@ -19,6 +19,7 @@ from adpilot.staging_access import staging_config_proofs
 ROOT = Path(__file__).resolve().parents[1]
 CF = ROOT / "deploy/cloudflare"
 BRANCH = "refs/heads/feature/phase4-private-tools"
+TWIN_BRANCH = "refs/heads/feature/enterprise-twin-studio-v2"
 
 
 def require(condition, label):
@@ -26,11 +27,11 @@ def require(condition, label):
         raise SystemExit("Staging stopped. Check " + label)
 
 
-def config(env):
+def config(env, *, rehearsal=False):
     sha = env.get("GITHUB_SHA", "")
     require(
         env.get("GITHUB_REPOSITORY") == "DanielPierre2023/adpilot"
-        and env.get("GITHUB_REF") == BRANCH
+        and (env.get("GITHUB_REF") == BRANCH or (env.get("GITHUB_REF") == TWIN_BRANCH and rehearsal and not env.get("STAGING_TENANTS")))
         and env.get("GITHUB_EVENT_NAME") == "push"
         and re.fullmatch("[a-f0-9]{40}", sha)
         and sha == env.get("STAGING_SHA"),
@@ -299,7 +300,7 @@ def main():
     if rehearsal:
         e["STAGING_SHA"] = e["STAGING_SHA"][3:]
         require(not e.get("STAGING_TENANTS"), "QA mode requires disposable tenants")
-    values = config(e)
+    values = config(e, rehearsal=rehearsal)
     account = e["STAGING_ACCOUNT_ID"]
     token = e.get("SHARED_WORKERS_TOKEN") or e["STAGING_CF_TOKEN"]
     status, response = get(
