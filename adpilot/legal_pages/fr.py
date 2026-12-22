@@ -54,6 +54,8 @@ C = {
         "s_locale": "La langue choisie pour l'interface.",
         "s_theme": "L'apparence choisie pour le studio (Crépuscule ou Plein jour).",
         "s_rail": "Si vous gardez le menu latéral du studio déplié avec ses libellés ou replié en icônes.",
+        "s_panel": "Si vous avez laissé le panneau latéral de l’Agent ouvert ou fermé.",
+        "s_panel_w": "La largeur que vous avez donnée au panneau latéral de l’Agent sur un écran d’ordinateur.",
         "s_brand": "La marque sur laquelle vous avez travaillé en dernier dans le studio.",
         "s_ob": "Le fait que vous ayez suivi ou passé la présentation du studio.",
         "s_dash_stars": "Les campagnes que vous avez marquées d'une étoile sur le tableau de bord. Une liste par utilisateur connecté, nommée d'après l'identifiant interne du compte (jamais votre e-mail).",

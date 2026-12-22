@@ -3527,7 +3527,9 @@ function closeRailOverlay(refocus){
 // that pushes the top bar and the content; 901-1279px an overlay with a scrim; <= 900px a full
 // sheet. Open/closed is saved as localStorage "adpilot.panel" when the window is wide; an
 // overlay opens for the moment only (Esc, an outside click or the close button). Alt+A toggles.
-const PANEL_KEY='adpilot.panel', PANEL_W_KEY='adpilot.panelW', PANEL_MIN=320, PANEL_MAX=560, PANEL_DEF=380;
+const PANEL_KEY='adpilot.panel';
+const PANEL_W_KEY='adpilot.panelW';
+const PANEL_MIN=320, PANEL_MAX=560, PANEL_DEF=380;
 const _PANEL={reg:null,rendered:false,sel:{kind:null,id:null},w:PANEL_DEF};
 function panelWide(){ return railMq('(min-width:1280px)'); }
 function panelOpen(){ return document.body.classList.contains('has-panel'); }

@@ -48,6 +48,8 @@ C = {
         "s_locale": "The language you chose for the interface.",
         "s_theme": "The look you chose for the studio (Dusk or Daylight).",
         "s_rail": "Whether you keep the studio side menu expanded with labels or collapsed to icons.",
+        "s_panel": "Whether you left the Agent side panel open or closed.",
+        "s_panel_w": "The width you gave the Agent side panel on a desktop screen.",
         "s_brand": "The brand you last worked on in the studio.",
         "s_ob": "That you finished or skipped the studio introduction.",
         "s_dash_stars": "Campaigns you starred on the dashboard. One list per signed-in user, named with the account's internal ID (never your email).",

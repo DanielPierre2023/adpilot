@@ -54,6 +54,8 @@ C = {
         "s_locale": "Limba aleasă pentru interfață.",
         "s_theme": "Aspectul ales pentru studio (Amurg sau Lumină de zi).",
         "s_rail": "Dacă păstrezi meniul lateral al studioului extins, cu etichete, sau restrâns la pictograme.",
+        "s_panel": "Dacă ai lăsat panoul lateral al Agentului deschis sau închis.",
+        "s_panel_w": "Lățimea pe care ai dat-o panoului lateral al Agentului pe un ecran de desktop.",
         "s_brand": "Brandul la care ați lucrat ultima dată în studio.",
         "s_ob": "Faptul că ați parcurs sau ați sărit prezentarea studioului.",
         "s_dash_stars": "Campaniile marcate cu stea pe panou. O listă pentru fiecare utilizator autentificat, denumită după ID-ul intern al contului (niciodată după e-mail).",
