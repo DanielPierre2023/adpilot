@@ -11,10 +11,25 @@ jobs:
   prepare:
     if: github.repository == 'DanielPierre2023/adpilot' && (github.ref == 'refs/heads/feature/phase4-private-tools' || github.ref == 'refs/heads/feature/enterprise-twin-studio-v2')
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     environment: staging
     outputs:
       selected: ${{ steps.check.outputs.selected }}
     steps:
+      - name: Check disposable Twin Studio environment
+        if: github.ref_name == 'feature/enterprise-twin-studio-v2'
+        env:
+          CLOUD: ${{ vars.STAGING_ACCOUNT_ID != '' && (secrets.STAGING_CF_TOKEN != '' || (vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN != '')) }}
+          STORAGE: ${{ vars.STAGING_CONVEX_URL != '' && secrets.STAGING_CONVEX_DEPLOY_KEY != '' }}
+          ACCESS: ${{ secrets.STAGING_SEED != '' && secrets.STAGING_PASSWORD != '' && secrets.STAGING_SETUP_TOKEN != '' }}
+          DISPOSABLE: ${{ vars.STAGING_TENANTS == '' }}
+          LIVE_TEST: ${{ secrets.STAGING_WAVESPEED_API_KEY != '' }}
+        run: |
+          for requirement in CLOUD STORAGE ACCESS DISPOSABLE LIVE_TEST; do
+            if [[ "${!requirement}" != true ]]; then
+              echo "::warning::Missing staging prerequisite $requirement"
+            fi
+          done
       - id: check
         env:
           SELECTED: ${{ vars.STAGING_SHA }}
