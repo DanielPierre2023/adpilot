@@ -618,6 +618,22 @@
       else if (on && v.status === 'cloning') { row.appendChild(tag('cloning', T('tw.voice.cloning'))); if (v.job_id || t.job_id) { /* polled below */ } }
       else if (rung === 'premium' && cat.premium_in_plan === false) row.appendChild(h('span', { cls: 'tw-note', text: T('tw.voice.notInPlan') }));
       else if (rung === 'premium' && cat.premium_voice === false) row.appendChild(h('span', { cls: 'tw-note', text: T('tw.unavailable') }));
+      else if (rung === 'premium' && cat.owner_preview && v.error) {
+        var task = h('input', {placeholder:'Task ID (optional)', 'aria-label':'Completed task ID', maxlength:32, autocomplete:'off'});
+        var expected = h('input', {placeholder:'Voice ID (optional)', 'aria-label':'Expected voice ID', maxlength:23, autocomplete:'off'});
+        var recover = h('button', {cls:'btn sm', type:'button', text:'Recover existing HD · 0 credits', onclick:async function () {
+          recover.disabled = true;
+          try {
+            await AP.api('/twins/' + enc(t.id) + '/recover-hd', {method:'POST', body:{task:task.value.trim(), expected:expected.value.trim()}});
+            await refreshTwin();
+          } catch (e) { resultNote.textContent = errText(e); }
+          finally { recover.disabled = false; }
+        }});
+        var resultNote = h('div', {role:'status', cls:'tw-note'});
+        box.appendChild(h('div', {cls:'tw-note', text:'Search completed jobs automatically or verify the IDs from your provider receipt. No new clone will be ordered.'}));
+        box.appendChild(task); box.appendChild(expected); box.appendChild(resultNote);
+        row.appendChild(recover);
+      }
       else row.appendChild(h('button', { cls: 'btn sm', type: 'button', text: T('tw.voice.use'), onclick: async function () {
         try { await AP.api('/twins/' + enc(t.id) + '/voice', { method: 'POST', body: { rung: rung } }); await refreshTwin(); } catch (e) { /* toasted */ }
       } }));

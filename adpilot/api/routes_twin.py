@@ -347,6 +347,29 @@ def hd_check(tid: str, _r=Depends(require_role("editor")), acct=Depends(require_
         raise HTTPException(409, str(exc)) from None
 
 
+class RecoveryBody(BaseModel):
+    task: str = Field("", pattern=r"^(?:[a-f0-9]{32})?$")
+    expected: str = Field("", pattern=r"^(?:ap1[a-f0-9]{20})?$")
+
+
+@router.post("/twins/{tid}/recover-hd")
+def recover_hd(tid: str, req: RecoveryBody, user=Depends(require_role("owner")), acct=Depends(require_active_account)):
+    from .. import entitlements as ent
+    from ..twin.recovery import recover
+
+    aid = acct["id"]
+    if not _preview_owner(aid, user):
+        raise HTTPException(403, "Platform owner required.")
+    rate_limit("twin", aid)
+    _twin(aid, tid)
+    try:
+        return recover(aid, tid, req.task, req.expected)
+    except ent.EntitlementError as exc:
+        raise ent.http_error(exc) from None
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
 @router.post("/twins/{tid}/voice")
 def twins_voice(tid: str, req: VoiceBody, _r=Depends(require_role("editor")), acct=Depends(require_active_account)):
     from .. import entitlements as ent
