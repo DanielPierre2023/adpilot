@@ -89,7 +89,10 @@ def select(source, target, patches, width):
     jump = np.maximum(0, d[:, None] + d - 2*gram)
     i = np.arange(len(a))
     step = i[None, :] - i[:, None]
-    transition = .45 * np.minimum(jump, 4) + np.where(step == 1, 0, np.where(step == 0, .35, 1.15))
+    # Favor short stretches of natural movement over isolated acoustic matches.
+    # Advancing two frames permits faster speech without penalizing it as a cut.
+    continuity = np.select([step == 1, step == 2, step == 0], [0., .45, .8], default=3.0)
+    transition = .85 * np.minimum(jump, 5) + continuity
     back = np.zeros(cost.shape, dtype=np.int32)
     for k in range(1, len(b)):
         scores = cost[k-1, :, None] + transition

@@ -48,6 +48,27 @@ class LocalSync(unittest.TestCase):
         with self.assertRaises(ValueError):
             acoustics(self.pcm, 301)
 
+    def test_small_acoustic_variations_do_not_cause_repeated_cuts(self):
+        # Repeated switches to a distant unit would cost more than staying local.
+        patches = np.full((20, 40, 40, 3), 100, dtype=np.uint8)
+        src = np.zeros((20, 1))
+        src[10:] = 4
+        dst = np.array([[0.], [4.]] * 5)
+        path = select((src, np.ones(20)), (dst, np.ones(10)), patches, 20)
+        self.assertTrue(np.all(np.abs(np.diff(path)) <= 2))
+
+    def test_strong_change_and_pause_override_continuity(self):
+        patches = np.full((20, 40, 40, 3), 100, dtype=np.uint8)
+        src = np.zeros((20, 1))
+        src[10:] = 20
+        dst = np.repeat([[0.], [20.], [0.]], 4, axis=0)
+        energy = np.ones(12)
+        energy[8:] = 0
+        path = select((src, np.ones(20)), (dst, energy), patches, 20)
+        self.assertTrue(np.all(path[:4] < 10))
+        self.assertTrue(np.all(path[4:8] >= 10))
+        self.assertTrue(np.all(path[8:] == 0))
+
     def test_no_audio_only_substitution(self):
         data = acoustics(self.pcm, 30)
         with self.assertRaises(ValueError):

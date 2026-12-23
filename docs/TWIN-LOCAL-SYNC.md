@@ -21,3 +21,17 @@ Track the upper face independently of the lips. Compute log spectral bands and s
 Compare using a different sentence from enrollment. Render a Premium clip for each look and supply its exact narration to the local path. Compare the same interval on both sides. Check audio correlation after encoding, lip closures on Romanian m, b and p, pauses, teeth, blur, visible seams and drift, including head turns. Never infer lip accuracy from soundtrack alignment. Never treat a single avatar as coverage for several looks.
 
 Hold production until repeated independent visual checks pass, tracking handles pose changes, the full-length renderer preserves the original composition and caption timeline, and account-scoped consent, deletion, resource limits and isolation are tested in staging. Rejection must not initiate paid fallback.
+
+## Romanian paired trial
+
+Five short looks of one authorized presenter, one Romanian sentence, 527 frames at 30 fps. The four-scene master was split at frames 105, 204 and 311. The fifth look used a separate 108-frame master. Each test used the corresponding OmniHuman 2.0 export's exact narration. The local renderer used earlier footage with a different sentence. A frontal take replaced a rejected head turn. The comparison shows the original captions for context only.
+
+| Look | Frames | Source jumps before | After |
+| --- | ---: | ---: | ---: |
+| Newsroom | 105 | 26 | 17 |
+| Café | 99 | 21 | 14 |
+| Navy suit | 107 | 26 | 16 |
+| Portrait | 108 | 22 | 17 |
+| Podcast | 108 | 22 | 16 |
+
+Count absolute differences greater than two between adjacent donor indices within each clip. The counts measure sequence continuity only. Cross-correlation of decoded mono 16 kHz audio peaked at zero lag in all five pairs. Neither measure establishes phoneme accuracy. In sampled frames, lip closure and rounding differed around the second phrase. The wide shot also lacked detail. Different original footage limits sharpness comparisons. No independent pronunciation or word alignment score was obtained. Keep this experiment offline. Test on held-out speakers, phrases and longer clips before considering release.
