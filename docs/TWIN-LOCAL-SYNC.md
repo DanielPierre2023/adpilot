@@ -35,3 +35,11 @@ Five short looks of one authorized presenter, one Romanian sentence, 527 frames 
 | Podcast | 108 | 22 | 16 |
 
 Count absolute differences greater than two between adjacent donor indices within each clip. The counts measure sequence continuity only. Cross-correlation of decoded mono 16 kHz audio peaked at zero lag in all five pairs. Neither measure establishes phoneme accuracy. In sampled frames, lip closure and rounding differed around the second phrase. The wide shot also lacked detail. Different original footage limits sharpness comparisons. No independent pronunciation or word alignment score was obtained. Keep this experiment offline. Test on held-out speakers, phrases and longer clips before considering release.
+
+## Transcript-assisted Romanian trial
+
+Append `--romanian-text "Bună dimineața! Mă plimb prin Micro 3."` only when those words match the selected narration. The script must cover precisely one target span. The engine estimates word starts from the waveform, then looks for low-frequency voicing on initial m or for a quiet interval and a release on initial p and b. It allows a short contact only with matching acoustic evidence. The first frame of the enrollment take must have closed lips. Candidate contact frames must resemble its lip region. The JSON field `closure_frames` lists zero-based estimated contact frames. Without a transcript or detected cues, the prior acoustic path remains available unchanged.
+
+This is a heuristic for initial consonants. It cannot recognize a mismatched transcript, handle all internal consonants, or verify pronunciation. A wrong estimate can suppress a vowel. Use the same input files, anchors and spans with and without the argument for comparison. No reference video frames or subtitles inform selection.
+
+On the same five short tests, 21 estimated contacts covered 42 frames. Large source jumps changed from 80 to 73 and consecutive uses of the same source frame from 183 to 154, including silence. Repeating a frame can be appropriate in silence. Neither count is a measure of correct lip closure. All five re-encoded audio tracks retained zero measured lag. These are development results on one sentence and one person. Held-out validation remains necessary.

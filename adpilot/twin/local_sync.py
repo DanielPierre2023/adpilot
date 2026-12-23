@@ -69,7 +69,56 @@ def track(frames, anchor):
     return positions
 
 
-def select(source, target, patches, width):
+def romanian_closures(pcm, text):
+    """Estimate word-initial bilabial contact from a matching Romanian script."""
+    from .timing import align
+
+    n = round(len(pcm) * FPS / RATE)
+    if not 1 <= n <= MAX_FRAMES or pcm.ndim != 1 or not np.isfinite(pcm).all():
+        raise ValueError("Invalid narration")
+    if not isinstance(text, str) or not text.strip() or len(text) > 2048:
+        raise ValueError("Expected a short Romanian transcript")
+    block = RATE // 50
+    levels = [round(float(np.max(abs(pcm[k:k+block]))) * 32767)
+              for k in range(0, len(pcm), block)]
+    words = align(text, levels, language="ro")
+    mask = np.zeros(n, dtype=bool)
+    if not words:
+        return mask
+    # Match the 20 ms word estimates to the video clock without cumulative rounding.
+    frames = np.array_split(pcm, n)
+    rms = np.array([np.sqrt(np.mean(f.astype(float)**2)) for f in frames])
+    peak = max(.001, np.percentile(rms, 95))
+    for word in words:
+        first = word.text.casefold().lstrip('„“"«(')[:1]
+        if first not in {"m", "p", "b"} or word.end - word.start < .10:
+            continue
+        start = round(word.start * FPS)
+        end = min(n, round(word.end * FPS))
+        if first == "m":
+            # A voiced nasal can be loud. Require low-frequency dominance close
+            # to the estimated onset, followed by a more open sound.
+            candidates = []
+            for k in range(max(0, start-2), min(start+3, end-2)):
+                frame = frames[k]
+                power = abs(np.fft.rfft(frame * np.hanning(len(frame))))**2
+                ratio = power[2:13].sum() / max(power.sum(), 1e-10)
+                if ratio > .78 and .04*peak < rms[k] < .85*peak and max(rms[k+1:end]) > 1.15*rms[k]:
+                    candidates.append((abs(k-start), rms[k], k))
+            if candidates:
+                k = min(candidates)[2]
+                mask[max(0, k-1):k+1] = True
+        else:
+            # Search for a brief low-energy interval followed by a release.
+            releases = [k for k in range(max(2, start-2), min(start+5, end))
+                        if rms[k-1] < .14*peak and rms[k] > max(.15*peak, 2*rms[k-1])]
+            if releases:
+                k = min(releases, key=lambda x: abs(x-start))
+                mask[k-2:k] = True
+    return mask
+
+
+def select(source, target, patches, width, *, closures=None):
     """Minimum-cost path through recorded mouth units. Frame zero is neutral."""
     a, _ = source
     b, energy = target
@@ -82,6 +131,15 @@ def select(source, target, patches, width):
     texture = np.mean(abs(np.diff(lips, axis=1)), axis=(1, 2))
     cost += np.maximum(0, 1 - texture / max(1, np.median(texture))) * 2
     cost += (energy[:, None] > .65) * np.maximum(0, 1 - motion / 12) * 2
+    if closures is not None:
+        if closures.shape != energy.shape or closures.dtype != np.bool_:
+            raise ValueError("Expected one boolean closure cue per target frame")
+        # Restrict contact to units close to neutral. Encourage adjacent frames to
+        # approach it gradually without blending teeth across frames.
+        neutral = motion <= 6
+        cost[closures] = np.where(neutral, motion / 6, np.inf)
+        near = np.pad(closures, 1)
+        cost[near[:-2] | near[2:]] += 2.5 * np.minimum(motion / 32, 1)
     cost[energy < .10, 1:] += 1e4
     desc = lips[:, ::3, ::3].reshape(len(a), -1) / 35
     gram = desc @ desc.T / desc.shape[1]
@@ -93,6 +151,11 @@ def select(source, target, patches, width):
     # Advancing two frames permits faster speech without penalizing it as a cut.
     continuity = np.select([step == 1, step == 2, step == 0], [0., .45, .8], default=3.0)
     transition = .85 * np.minimum(jump, 5) + continuity
+    if closures is not None and closures.any():
+        # Penalize discontinuities between mouth shapes even when both donors
+        # are good acoustic matches. Keep normal recorded transitions cheaper.
+        transition += .55 * (step == 0)  # discourage frozen vowels
+        transition += 2.5 * (abs(step) > 2) + .95 * np.minimum(jump, 4)
     back = np.zeros(cost.shape, dtype=np.int32)
     for k in range(1, len(b)):
         scores = cost[k-1, :, None] + transition
@@ -104,7 +167,7 @@ def select(source, target, patches, width):
     return np.asarray(path[::-1])
 
 
-def synthesize(frames, reference, narration, anchor):
+def synthesize(frames, reference, narration, anchor, *, closures=None):
     """Return RGB frames and donor indices, keeping body motion in temporal order."""
     n = round(len(narration) * FPS / RATE)
     if frames.ndim != 4 or frames.shape[-1] != 3 or frames.dtype != np.uint8 or len(frames) < 15:
@@ -114,7 +177,7 @@ def synthesize(frames, reference, narration, anchor):
     positions = track(frames, anchor)
     w = anchor.width
     patches = np.stack([f[y-w:y+w, x-w:x+w] for f, (x, y) in zip(frames, positions)])
-    path = select(src, dst, patches, w)
+    path = select(src, dst, patches, w, closures=closures)
     yy, xx = np.mgrid[-w:w, -w:w] / w
     radius = np.sqrt((xx/.78)**2 + ((yy-.09)/.46)**2)
     alpha = np.clip((1-radius)*3, 0, 1)[..., None]

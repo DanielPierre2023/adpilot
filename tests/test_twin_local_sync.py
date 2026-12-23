@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from adpilot.twin.local_sync import Anchor, RATE, acoustics, select, synthesize, track
+from adpilot.twin.local_sync import Anchor, RATE, acoustics, romanian_closures, select, synthesize, track
 
 
 class LocalSync(unittest.TestCase):
@@ -73,3 +73,40 @@ class LocalSync(unittest.TestCase):
         data = acoustics(self.pcm, 30)
         with self.assertRaises(ValueError):
             select(data, data, self.frames[:5], 20)
+
+    def test_ro_stop_precedes_release_and_ignores_other_initials(self):
+        for text in ("Bună!", "plimb", "„Pâine”"):
+            cues = romanian_closures(self.pcm, text)
+            np.testing.assert_array_equal(np.flatnonzero(cues), [8, 9])
+        for text in ("Apă", "Trei", "Șapte", "România", "3"):
+            self.assertFalse(romanian_closures(self.pcm, text).any())
+
+    def test_ro_nasal_with_acoustic_support(self):
+        samples = np.arange(RATE) / RATE
+        pcm = np.zeros(RATE)
+        pcm[3200:4800] = .15*np.sin(2*np.pi*160*samples[3200:4800])
+        pcm[4800:9600] = .55*np.sin(2*np.pi*900*samples[4800:9600])
+        np.testing.assert_array_equal(np.flatnonzero(romanian_closures(pcm, "Mă")), [5, 6])
+        pcm[3200:4800] = .15*np.sin(2*np.pi*900*samples[3200:4800])
+        self.assertFalse(romanian_closures(pcm, "Mă").any())
+
+    def test_ro_uncertain_or_invalid_input(self):
+        self.assertFalse(romanian_closures(np.zeros(RATE), "Mă plimb").any())
+        self.assertFalse(romanian_closures(np.ones(RATE)*.5, "Bine").any())
+        for text in ("", " " * 4, "a"*2049):
+            with self.assertRaises(ValueError):
+                romanian_closures(self.pcm, text)
+
+    def test_closure_mask_is_optional_and_frame_local(self):
+        baseline, path = synthesize(self.frames, self.pcm, self.pcm, self.anchor)
+        mask = np.zeros(30, dtype=bool)
+        plain, plain_path = synthesize(self.frames, self.pcm, self.pcm, self.anchor, closures=mask)
+        np.testing.assert_array_equal(path, plain_path)
+        np.testing.assert_array_equal(baseline, plain)
+        mask[14:16] = True
+        out, _ = synthesize(self.frames, self.pcm, self.pcm, self.anchor, closures=mask)
+        np.testing.assert_array_equal(out[14:16], self.frames[:2])
+        self.assertEqual(out[18, 61, 60, 0], 0)
+        for bad in (mask[:-1], mask.astype(int)):
+            with self.assertRaisesRegex(ValueError, "boolean"):
+                synthesize(self.frames, self.pcm, self.pcm, self.anchor, closures=bad)

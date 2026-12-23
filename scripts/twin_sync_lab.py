@@ -7,7 +7,7 @@ import tempfile
 
 import numpy as np
 
-from adpilot.twin.local_sync import Anchor, FPS, MAX_FRAMES, RATE, synthesize
+from adpilot.twin.local_sync import Anchor, FPS, MAX_FRAMES, RATE, romanian_closures, synthesize
 
 
 def decode(path, start, count, video=False):
@@ -28,11 +28,12 @@ def decode(path, start, count, video=False):
     return samples
 
 
-def render(source, target, destination, anchor, source_span, target_span):
+def render(source, target, destination, anchor, source_span, target_span, *, romanian_text=None):
     frames = decode(source, *source_span, video=True)
     reference = decode(source, *source_span)
     speech = decode(target, *target_span)
-    output, path = synthesize(frames, reference, speech, anchor)
+    cues = romanian_closures(speech, romanian_text) if romanian_text is not None else None
+    output, path = synthesize(frames, reference, speech, anchor, closures=cues)
     with tempfile.TemporaryDirectory() as tmp:
         audio = Path(tmp) / "speech.f32"
         audio.write_bytes(speech.tobytes())
@@ -43,7 +44,8 @@ def render(source, target, destination, anchor, source_span, target_span):
                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "15", "-c:a", "aac",
                "-movflags", "+faststart", "-f", "mp4", str(Path(destination).resolve())]
         subprocess.run(cmd, input=output.tobytes(), check=True, timeout=90)
-    return {"frames": len(path), "distinct_units": len(set(path)), "donor_frames": path.tolist()}
+    return {"frames": len(path), "distinct_units": len(set(path)), "donor_frames": path.tolist(),
+            "closure_frames": np.flatnonzero(cues).tolist() if cues is not None else []}
 
 
 def main():
@@ -53,9 +55,10 @@ def main():
     parser.add_argument("--mouth", type=int, nargs=3, required=True, metavar=("X", "Y", "WIDTH"))
     for name in ("source", "target"):
         parser.add_argument("--" + name + "-span", nargs=2, type=int, required=True, metavar=("START", "COUNT"))
+    parser.add_argument("--romanian-text", help="Exact spoken transcript of the target span")
     args = parser.parse_args()
     print(json.dumps(render(args.source, args.target, args.destination, Anchor(*args.mouth),
-                            args.source_span, args.target_span)))
+                            args.source_span, args.target_span, romanian_text=args.romanian_text)))
 
 
 if __name__ == "__main__":
