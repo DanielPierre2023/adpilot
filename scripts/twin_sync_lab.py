@@ -28,12 +28,20 @@ def decode(path, start, count, video=False):
     return samples
 
 
-def render(source, target, destination, anchor, source_span, target_span, *, romanian_text=None):
+def render(source, target, destination, anchor, source_span, target_span, *, romanian_text=None, phones=False):
     frames = decode(source, *source_span, video=True)
     reference = decode(source, *source_span)
     speech = decode(target, *target_span)
-    cues = romanian_closures(speech, romanian_text) if romanian_text is not None else None
-    output, path = synthesize(frames, reference, speech, anchor, closures=cues)
+    vowels = None
+    trace = []
+    if phones:
+        from adpilot.twin.ro_phones import estimate, guidance
+        timings = estimate(speech, romanian_text)
+        cues, vowels = guidance(timings, target_span[1])
+        trace = [vars(p) for p in timings]
+    else:
+        cues = romanian_closures(speech, romanian_text) if romanian_text is not None else None
+    output, path = synthesize(frames, reference, speech, anchor, closures=cues, vowels=vowels)
     with tempfile.TemporaryDirectory() as tmp:
         audio = Path(tmp) / "speech.f32"
         audio.write_bytes(speech.tobytes())
@@ -44,7 +52,7 @@ def render(source, target, destination, anchor, source_span, target_span, *, rom
                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "15", "-c:a", "aac",
                "-movflags", "+faststart", "-f", "mp4", str(Path(destination).resolve())]
         subprocess.run(cmd, input=output.tobytes(), check=True, timeout=90)
-    return {"frames": len(path), "distinct_units": len(set(path)), "donor_frames": path.tolist(),
+    return {"phones": trace, "frames": len(path), "distinct_units": len(set(path)), "donor_frames": path.tolist(),
             "closure_frames": np.flatnonzero(cues).tolist() if cues is not None else []}
 
 
@@ -56,9 +64,10 @@ def main():
     for name in ("source", "target"):
         parser.add_argument("--" + name + "-span", nargs=2, type=int, required=True, metavar=("START", "COUNT"))
     parser.add_argument("--romanian-text", help="Exact spoken transcript of the target span")
+    parser.add_argument("--phones", action="store_true", help="Experimental Romanian phone alignment")
     args = parser.parse_args()
     print(json.dumps(render(args.source, args.target, args.destination, Anchor(*args.mouth),
-                            args.source_span, args.target_span, romanian_text=args.romanian_text)))
+                            args.source_span, args.target_span, romanian_text=args.romanian_text, phones=args.phones)))
 
 
 if __name__ == "__main__":

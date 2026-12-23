@@ -166,7 +166,7 @@ def romanian_closures(pcm, text):
     return mask
 
 
-def select(source, target, patches, width, *, closures=None):
+def select(source, target, patches, width, *, closures=None, vowels=None):
     """Minimum-cost path through recorded mouth units. Frame zero is neutral."""
     a, _ = source
     b, energy = target
@@ -179,6 +179,11 @@ def select(source, target, patches, width, *, closures=None):
     texture = np.mean(abs(np.diff(lips, axis=1)), axis=(1, 2))
     cost += np.maximum(0, 1 - texture / max(1, np.median(texture))) * 2
     cost += (energy[:, None] > .65) * np.maximum(0, 1 - motion / 12) * 2
+    if vowels is not None:
+        from .ro_phones import shape_cost
+        if vowels.shape != (len(b), 2) or not np.isfinite(vowels).all() or np.any((vowels < 0) | (vowels > 1)):
+            raise ValueError("Invalid vowel guidance")
+        cost += shape_cost(lips, vowels)
     if closures is not None:
         if closures.shape != energy.shape or closures.dtype != np.bool_:
             raise ValueError("Expected one boolean closure cue per target frame")
@@ -204,6 +209,8 @@ def select(source, target, patches, width, *, closures=None):
         # are good acoustic matches. Keep normal recorded transitions cheaper.
         transition += .55 * (step == 0)  # discourage frozen vowels
         transition += 2.5 * (abs(step) > 2) + .95 * np.minimum(jump, 4)
+        if vowels is not None:
+            transition += 2.0 * (abs(step) > 2) + .4 * (step == 0)
     back = np.zeros(cost.shape, dtype=np.int32)
     for k in range(1, len(b)):
         scores = cost[k-1, :, None] + transition
@@ -215,7 +222,7 @@ def select(source, target, patches, width, *, closures=None):
     return np.asarray(path[::-1])
 
 
-def synthesize(frames, reference, narration, anchor, *, closures=None):
+def synthesize(frames, reference, narration, anchor, *, closures=None, vowels=None):
     """Return RGB frames and donor indices, keeping body motion in temporal order."""
     n = round(len(narration) * FPS / RATE)
     if frames.ndim != 4 or frames.shape[-1] != 3 or frames.dtype != np.uint8 or len(frames) < 15:
@@ -225,7 +232,7 @@ def synthesize(frames, reference, narration, anchor, *, closures=None):
     positions = track(frames, anchor)
     w = anchor.width
     patches = np.stack([f[y-w:y+w, x-w:x+w] for f, (x, y) in zip(frames, positions)])
-    path = select(src, dst, patches, w, closures=closures)
+    path = select(src, dst, patches, w, closures=closures, vowels=vowels)
     yy, xx = np.mgrid[-w:w, -w:w] / w
     radius = np.sqrt((xx/.78)**2 + ((yy-.09)/.46)**2)
     alpha = np.clip((1-radius)*3, 0, 1)[..., None]
