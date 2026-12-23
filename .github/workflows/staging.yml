@@ -1,7 +1,7 @@
 name: AdPilot isolated staging
 on:
   push:
-    branches: [feature/phase4-private-tools, feature/twin-ro-timing]
+    branches: [feature/phase4-private-tools, feature/twin-render-progress]
 permissions:
   contents: read
 concurrency:
@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    if: github.repository == 'DanielPierre2023/adpilot' && (github.ref == 'refs/heads/feature/phase4-private-tools' || github.ref == 'refs/heads/feature/twin-ro-timing')
+    if: github.repository == 'DanielPierre2023/adpilot' && (github.ref == 'refs/heads/feature/phase4-private-tools' || github.ref == 'refs/heads/feature/twin-render-progress')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     environment: staging
@@ -17,7 +17,7 @@ jobs:
       selected: ${{ steps.check.outputs.selected }}
     steps:
       - name: Check disposable Twin Studio environment
-        if: github.ref_name == 'feature/twin-ro-timing'
+        if: github.ref_name == 'feature/twin-render-progress'
         env:
           CLOUD: ${{ vars.STAGING_ACCOUNT_ID != '' && (secrets.STAGING_CF_TOKEN != '' || (vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN != '')) }}
           STORAGE: ${{ vars.STAGING_CONVEX_URL != '' && secrets.STAGING_CONVEX_DEPLOY_KEY != '' }}
@@ -31,9 +31,9 @@ jobs:
           done
       - id: check
         env:
-          SELECTED: ${{ github.ref_name == 'feature/twin-ro-timing' && (vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)] || 'unselected') || vars.STAGING_SHA }}
+          SELECTED: ${{ github.ref_name == 'feature/twin-render-progress' && (vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)] || 'unselected') || vars.STAGING_SHA }}
         run: |
-          if [[ "$GITHUB_REF_NAME" == "feature/twin-ro-timing" && "$SELECTED" != "qa-$GITHUB_SHA" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "feature/twin-render-progress" && "$SELECTED" != "qa-$GITHUB_SHA" ]]; then
             echo "Twin staging requires an exact qa- selection and disposable tenants." >> "$GITHUB_STEP_SUMMARY"
             echo "selected=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -73,7 +73,7 @@ jobs:
           deploy/cloudflare/node_modules/.bin/wrangler deploy --help | grep -- --secrets-file
       - name: Deploy isolated backend and check access and revision
         env:
-          STAGING_SHA: ${{ github.ref_name == 'feature/twin-ro-timing' && (vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)] || 'unselected') || vars.STAGING_SHA }}
+          STAGING_SHA: ${{ github.ref_name == 'feature/twin-render-progress' && (vars[format('TWIN_QA_{0}_{1}', github.run_id, github.run_attempt)] || 'unselected') || vars.STAGING_SHA }}
           STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
           STAGING_CONVEX_URL: ${{ vars.STAGING_CONVEX_URL }}
           # Explicitly selected shared account. Never fall back to another token on failure.
@@ -83,9 +83,9 @@ jobs:
           STAGING_SEED: ${{ secrets.STAGING_SEED }}
           STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
           STAGING_SETUP_TOKEN: ${{ secrets.STAGING_SETUP_TOKEN }}
-          STAGING_PLACES_KEY: ${{ github.ref_name != 'feature/twin-ro-timing' && secrets.STAGING_PLACES_KEY || '' }}
+          STAGING_PLACES_KEY: ${{ github.ref_name != 'feature/twin-render-progress' && secrets.STAGING_PLACES_KEY || '' }}
           STAGING_TENANTS: ${{ vars.STAGING_TENANTS }}
           STAGING_ADMIN_ID: ${{ vars.STAGING_ADMIN_ID }}
-          STAGING_EXPORT_ORIGIN: ${{ github.ref_name != 'feature/twin-ro-timing' && vars.STAGING_EXPORT_ORIGIN || '' }}
+          STAGING_EXPORT_ORIGIN: ${{ github.ref_name != 'feature/twin-render-progress' && vars.STAGING_EXPORT_ORIGIN || '' }}
           STAGING_BROWSER_TOKEN: ${{ secrets.STAGING_BROWSER_TOKEN }}
         run: python3 -m scripts.staging

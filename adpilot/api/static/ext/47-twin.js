@@ -36,6 +36,19 @@
       'tw.scene.ex.2.b': 'This week only, [offer] on [product]. Tap the link, it takes thirty seconds.',
       'tw.scene.ex.3.t': 'Close',
       'tw.scene.ex.3.b': 'That’s how we [result] for [customer type]. Send me a message if you want the same.',
+      'tw.progress.voice': "Generating voice",
+      'tw.progress.film': "Animating avatar",
+      'tw.progress.done': "Scene complete",
+      'tw.progress.load': "Preparing footage",
+      'tw.progress.cut': "Formatting clips",
+      'tw.progress.join': "Joining clips",
+      'tw.progress.encode': "Encoding video and audio",
+      'tw.progress.verify': "Checking audio timing",
+      'tw.progress.store': "Saving export",
+      'tw.progress.elapsed': "Elapsed",
+      'tw.progress.slow': "This step is taking longer than usual.",
+      'tw.progress.background': "You can leave and reopen this script later. No need to start again.",
+      'tw.progress.offline': "Waiting for a server update.",
 'tw.loading': "Loading saved work…", 'tw.readError': "Could not load saved work. Retry before creating anything new.", 'tw.retry': "Retry", 'tw.finish': "Finish saved footage · 0 credits", 'tw.hdGuide': "For HD, include the consent sentence and speak clearly for 20–30 seconds in a quiet room. A new recording must pass verification.", 'tw.replace': "Replace recording", 'tw.checking': "Checking progress…", 'tw.assembly': "Final assembly",
       'tw.checkHD': "Check HD recording · 0 credits", 'tw.hdPass': "{n} audible seconds. The recording passes the local length check. HD acceptance is still subject to the voice service.", 'tw.hdShort': "{n} audible seconds. Please record again with at least 10 seconds of clear speech.", 'tw.oldExport': "Previous export · the scene has changed", 'tw.chooseLook': "Choose a look", 'tw.useLook': "Use this look in a new script", 'tw.roMicro': "Spoken in Romanian as mi-cro. Subtitles keep Micro.",
       'tw.nav': 'Twin Studio', 'tw.title': 'Twin Studio', 'tw.sub': 'Your own face and voice, with consent on camera: film yourself saying any script, in any look, in five languages — without a camera day.',
@@ -97,6 +110,19 @@
       'tw.scene.ex.2.b': 'Doar săptămâna asta, [oferta] la [produs]. Apasă pe link, durează treizeci de secunde.',
       'tw.scene.ex.3.t': 'Încheiere',
       'tw.scene.ex.3.b': 'Așa obținem [rezultat] pentru [tip de client]. Scrie-mi un mesaj dacă vrei la fel.',
+      'tw.progress.voice': "Se generează vocea",
+      'tw.progress.film': "Se animă avatarul",
+      'tw.progress.done': "Scenă finalizată",
+      'tw.progress.load': "Se pregătesc secvențele",
+      'tw.progress.cut': "Se formatează clipurile",
+      'tw.progress.join': "Se îmbină clipurile",
+      'tw.progress.encode': "Se codifică imaginea și sunetul",
+      'tw.progress.verify': "Se verifică sincronizarea audio",
+      'tw.progress.store': "Se salvează exportul",
+      'tw.progress.elapsed': "Timp scurs",
+      'tw.progress.slow': "Această etapă durează mai mult decât de obicei.",
+      'tw.progress.background': "Poți pleca și redeschide scenariul mai târziu. Nu trebuie să pornești din nou randarea.",
+      'tw.progress.offline': "Se așteaptă un răspuns de la server.",
 'tw.loading': "Se încarcă proiectele…", 'tw.readError': "Nu s-au încărcat proiectele. Încearcă din nou înainte de a crea altul.", 'tw.retry': "Reîncearcă", 'tw.finish': "Finalizează materialul salvat · 0 credite", 'tw.hdGuide': "Pentru HD, spune fraza de consimțământ și vorbește clar 20–30 de secunde într-o cameră liniștită. Noua înregistrare trebuie verificată.", 'tw.replace': "Înlocuiește înregistrarea", 'tw.checking': "Se verifică progresul…", 'tw.assembly': "Montaj final",
       'tw.checkHD': "Verifică înregistrarea HD · 0 credite", 'tw.hdPass': "{n} secunde audibile. Durata este suficientă la verificarea locală. Serviciul de voce va decide dacă acceptă înregistrarea.", 'tw.hdShort': "{n} secunde audibile. Înregistrează din nou cel puțin 10 secunde de vorbire clară.", 'tw.oldExport': "Export anterior · scena s-a schimbat", 'tw.chooseLook': "Alege o ținută", 'tw.useLook': "Folosește ținuta într-un scenariu nou", 'tw.roMicro': "În română se citește mi-cro. Subtitrarea păstrează Micro.",
       'tw.nav': 'Studio geamăn', 'tw.title': 'Studio geamăn', 'tw.sub': 'Fața și vocea ta, cu consimțământ filmat: te filmezi spunând orice text, în orice look, în cinci limbi — fără zi de filmare.',
@@ -158,6 +184,19 @@
       'tw.scene.ex.2.b': 'Μόνο αυτή την εβδομάδα, [προσφορά] στο [προϊόν]. Πατήστε τον σύνδεσμο, παίρνει τριάντα δευτερόλεπτα.',
       'tw.scene.ex.3.t': 'Κλείσιμο',
       'tw.scene.ex.3.b': 'Έτσι πετυχαίνουμε [αποτέλεσμα] για [τύπος πελάτη]. Στείλτε μου μήνυμα αν θέλετε το ίδιο.',
+      'tw.progress.voice': "Δημιουργία φωνής",
+      'tw.progress.film': "Κίνηση άβαταρ",
+      'tw.progress.done': "Η σκηνή ολοκληρώθηκε",
+      'tw.progress.load': "Προετοιμασία υλικού",
+      'tw.progress.cut': "Μορφοποίηση κλιπ",
+      'tw.progress.join': "Σύνδεση κλιπ",
+      'tw.progress.encode': "Κωδικοποίηση εικόνας και ήχου",
+      'tw.progress.verify': "Έλεγχος συγχρονισμού ήχου",
+      'tw.progress.store': "Αποθήκευση βίντεο",
+      'tw.progress.elapsed': "Χρόνος που πέρασε",
+      'tw.progress.slow': "Αυτό το βήμα καθυστερεί.",
+      'tw.progress.background': "Μπορείτε να ανοίξετε ξανά το σενάριο αργότερα χωρίς επανεκκίνηση.",
+      'tw.progress.offline': "Αναμονή απάντησης από τον διακομιστή.",
 'tw.loading': "Φόρτωση έργων…", 'tw.readError': "Αδυναμία φόρτωσης έργων. Δοκιμάστε ξανά πριν δημιουργήσετε νέο έργο.", 'tw.retry': "Νέα προσπάθεια", 'tw.finish': "Ολοκλήρωση με αποθηκευμένο υλικό · 0 μονάδες", 'tw.hdGuide': "Για HD, πείτε τη φράση συγκατάθεσης και μιλήστε καθαρά για 20–30 δευτερόλεπτα σε ήσυχο χώρο. Η νέα εγγραφή χρειάζεται επαλήθευση.", 'tw.replace': "Αντικατάσταση εγγραφής", 'tw.checking': "Έλεγχος προόδου…", 'tw.assembly': "Τελική σύνθεση",
       'tw.checkHD': "Έλεγχος εγγραφής HD · 0 μονάδες", 'tw.hdPass': "{n} δευτερόλεπτα ήχου. Η διάρκεια επαρκεί στον τοπικό έλεγχο. Η υπηρεσία φωνής θα ελέγξει την εγγραφή.", 'tw.hdShort': "{n} δευτερόλεπτα ήχου. Κάντε νέα εγγραφή με τουλάχιστον 10 δευτερόλεπτα καθαρής ομιλίας.", 'tw.oldExport': "Προηγούμενη εξαγωγή · η σκηνή άλλαξε", 'tw.chooseLook': "Επιλέξτε εμφάνιση", 'tw.useLook': "Χρήση της εμφάνισης σε νέο σενάριο", 'tw.roMicro': "Στα ρουμανικά ακούγεται ως mi-cro. Οι υπότιτλοι διατηρούν το Micro.",
       'tw.nav': 'Στούντιο ειδώλου', 'tw.title': 'Στούντιο ειδώλου', 'tw.sub': 'Το δικό σας πρόσωπο και η δική σας φωνή, με συγκατάθεση στην κάμερα: γυρίστε τον εαυτό σας να λέει οποιοδήποτε κείμενο, με οποιαδήποτε εμφάνιση, σε πέντε γλώσσες — χωρίς ημέρα γυρισμάτων.',
@@ -219,6 +258,19 @@
       'tw.scene.ex.2.b': 'Cette semaine seulement, [offre] sur [produit]. Touchez le lien, ça prend trente secondes.',
       'tw.scene.ex.3.t': 'Conclusion',
       'tw.scene.ex.3.b': 'Voilà comment nous obtenons [résultat] pour [type de client]. Envoyez-moi un message si vous voulez la même chose.',
+      'tw.progress.voice': "Création de la voix",
+      'tw.progress.film': "Animation de l’avatar",
+      'tw.progress.done': "Scène terminée",
+      'tw.progress.load': "Préparation des séquences",
+      'tw.progress.cut': "Formatage des clips",
+      'tw.progress.join': "Assemblage des clips",
+      'tw.progress.encode': "Encodage vidéo et audio",
+      'tw.progress.verify': "Vérification de la synchronisation audio",
+      'tw.progress.store': "Enregistrement de la vidéo",
+      'tw.progress.elapsed': "Temps écoulé",
+      'tw.progress.slow': "Cette étape prend plus de temps que prévu.",
+      'tw.progress.background': "Vous pouvez rouvrir le script plus tard sans relancer le rendu.",
+      'tw.progress.offline': "En attente du serveur.",
 'tw.loading': "Chargement des projets…", 'tw.readError': "Impossible de charger les projets. Réessayez avant de créer un autre projet.", 'tw.retry': "Réessayer", 'tw.finish': "Finaliser les séquences enregistrées · 0 crédit", 'tw.hdGuide': "Pour la HD, dites la phrase de consentement et parlez clairement pendant 20 à 30 secondes au calme. Le nouvel enregistrement doit être vérifié.", 'tw.replace': "Remplacer l’enregistrement", 'tw.checking': "Vérification en cours…", 'tw.assembly': "Montage final",
       'tw.checkHD': "Vérifier l’enregistrement HD · 0 crédit", 'tw.hdPass': "{n} secondes audibles. La durée est suffisante pour le contrôle local. Le service vocal doit encore accepter l’enregistrement.", 'tw.hdShort': "{n} secondes audibles. Enregistrez à nouveau au moins 10 secondes de parole claire.", 'tw.oldExport': "Export précédent · la scène a changé", 'tw.chooseLook': "Choisir une tenue", 'tw.useLook': "Utiliser cette tenue dans un nouveau script", 'tw.roMicro': "Prononcé mi-cro en roumain. Les sous-titres conservent Micro.",
       'tw.nav': 'Studio jumeau', 'tw.title': 'Studio jumeau', 'tw.sub': 'Votre visage et votre voix, avec un consentement filmé : filmez-vous en train de dire n’importe quel texte, dans n’importe quel look, en cinq langues — sans journée de tournage.',
@@ -280,6 +332,19 @@
       'tw.scene.ex.2.b': 'Nur diese Woche: [Angebot] auf [Produkt]. Auf den Link tippen, dauert dreißig Sekunden.',
       'tw.scene.ex.3.t': 'Schluss',
       'tw.scene.ex.3.b': 'So erreichen wir [Ergebnis] für [Kundentyp]. Schreiben Sie mir, wenn Sie dasselbe wollen.',
+      'tw.progress.voice': "Stimme wird erzeugt",
+      'tw.progress.film': "Avatar wird animiert",
+      'tw.progress.done': "Szene fertig",
+      'tw.progress.load': "Material wird vorbereitet",
+      'tw.progress.cut': "Clips werden formatiert",
+      'tw.progress.join': "Clips werden verbunden",
+      'tw.progress.encode': "Video und Ton werden kodiert",
+      'tw.progress.verify': "Ton wird auf Synchronität geprüft",
+      'tw.progress.store': "Export wird gespeichert",
+      'tw.progress.elapsed': "Vergangene Zeit",
+      'tw.progress.slow': "Dieser Schritt dauert länger als üblich.",
+      'tw.progress.background': "Sie können das Skript später wieder öffnen. Kein Neustart nötig.",
+      'tw.progress.offline': "Warten auf den Server.",
 'tw.loading': "Projekte werden geladen…", 'tw.readError': "Projekte konnten nicht geladen werden. Versuchen Sie es erneut, bevor Sie ein neues Projekt erstellen.", 'tw.retry': "Erneut versuchen", 'tw.finish': "Gespeicherte Szenen fertigstellen · 0 Credits", 'tw.hdGuide': "Für HD sprechen Sie den Einwilligungssatz und reden Sie 20–30 Sekunden deutlich in einem ruhigen Raum. Die neue Aufnahme muss geprüft werden.", 'tw.replace': "Aufnahme ersetzen", 'tw.checking': "Fortschritt wird geprüft…", 'tw.assembly': "Endmontage",
       'tw.checkHD': "HD-Aufnahme prüfen · 0 Credits", 'tw.hdPass': "{n} hörbare Sekunden. Die Dauer reicht für die lokale Prüfung aus. Der Sprachdienst muss die Aufnahme noch akzeptieren.", 'tw.hdShort': "{n} hörbare Sekunden. Nehmen Sie mindestens 10 Sekunden mit klarer Sprache erneut auf.", 'tw.oldExport': "Früherer Export · Szene geändert", 'tw.chooseLook': "Look auswählen", 'tw.useLook': "Diesen Look in einem neuen Skript verwenden", 'tw.roMicro': "Auf Rumänisch als mi-cro gesprochen. Im Untertitel bleibt Micro.",
       'tw.nav': 'Zwillingsstudio', 'tw.title': 'Zwillingsstudio', 'tw.sub': 'Ihr eigenes Gesicht und Ihre eigene Stimme, mit Einwilligung vor der Kamera: Filmen Sie sich mit jedem Text, in jedem Look, in fünf Sprachen — ohne Drehtag.',
@@ -887,7 +952,7 @@
       (s.scenes || []).forEach(function (sc, i) {
         var box = h('div', { cls: 'tw-scene' });
         var hd = h('div', { cls: 'tw-scene-h' }, [h('b', { text: T('tw.scene', { n: i + 1 }) })]);
-        if (sc.id && sc.rendered != null) hd.appendChild(tag(sc.current ? 'ready' : 'queued', T(sc.current ? 'tw.scene.current' : 'tw.scene.changed')));
+        if (sc.id && sc.rendered != null && (!ro || sc.current)) hd.appendChild(tag(sc.current ? 'ready' : 'queued', T(sc.current ? 'tw.scene.current' : 'tw.scene.changed')));
         if (!ro && s.scenes.length > 1) hd.appendChild(h('button', { cls: 'btn ghost sm', type: 'button', text: T('tw.scene.remove'), onclick: function () { s.scenes.splice(i, 1); drawScenes(); est.textContent = estText(); } }));
         box.appendChild(hd);
         var ta = h('textarea', { cls: 'inp', maxlength: String(lim.scene_chars || 600), placeholder: T('tw.scene.ph', { n: lim.scene_chars || 600 }), disabled: ro,
@@ -935,7 +1000,7 @@
       s.scenes.push({ id: null, text: '', look_id: s.scenes[s.scenes.length - 1].look_id, broll: '' }); drawScenes(); est.textContent = estText();
     } })]));
     est.textContent = estText();
-    card.appendChild(est);
+    if (!ro) card.appendChild(est);
     var msg = h('div', { cls: 'tw-note' });
     function body() {
       return { title: title.value, language: lang.value, rung: rung.value, caption_style: caps.value,
@@ -1003,14 +1068,40 @@
     card.appendChild(msg);
     if (ro) {
       var note = h('div', {cls:'tw-note',role:'status'});
-      card.appendChild(note);
-      var bar = h('div', { cls: 'tw-bar' }, [h('i')]);
-      card.appendChild(bar);
-      function tick(j) {
-        var pct = Math.min(99, Math.max(Number(s.progress) || 0, Number((j.progress || {}).pct) || 0));
-        note.textContent = T(pct >= 80 ? 'tw.assembly' : 'tw.rendering') + ' ' + Math.round(pct) + ' %';
-        bar.firstChild.style.width = Math.max(4,pct) + '%';
+      var bar = h('div', { cls: 'tw-bar', role:'progressbar', 'aria-label':T('tw.rendering') }, [h('i')]);
+      var clock = h('div', {cls:'tw-sub'}), hint = h('div', {cls:'tw-note'});
+      card.insertBefore(h('div', {cls:'tw-progress'}, [note, bar, clock, hint]), card.firstChild);
+      var lastStage = '', changed = Date.now(), received = changed, started = null;
+      function updateTime() {
+        var now = Date.now(), seconds = Math.max(0, Math.floor((now - started) / 1000));
+        if (started) clock.textContent = T('tw.progress.elapsed') + ' ' + Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
+        var warning = now - received > 15000 ? T('tw.progress.offline') : now - changed >= 90000 ? T('tw.progress.slow') : '';
+        hint.textContent = (warning ? warning + ' ' : '') + T('tw.progress.background');
       }
+      function tick(j) {
+        var progress = j.progress || {}, msg = progress.message || '';
+        var pct = Math.min(99, Math.max(Number(s.progress) || 0, Number(progress.pct) || 0));
+        var label = T(pct >= 80 ? 'tw.assembly' : 'tw.rendering');
+        var scene = /^(voicing scene|filming scene|scene) (\d+) of (\d+)(?: done)?$/.exec(msg);
+        var stage = /^twin\.(load|cut|join|encode|verify|store)( [0-9:/ ·]+)?$/.exec(msg);
+        if (scene) label = T('tw.progress.' + (scene[1] === 'scene' ? 'done' : scene[1] === 'voicing scene' ? 'voice' : 'film')) + ' · ' + scene[2] + '/' + scene[3];
+        if (stage) label = T('tw.progress.' + stage[1]) + (stage[2] || '');
+        if (j.status) received = Date.now();
+        if (Number(j.createdAt) > 0) started = Number(j.createdAt) * 1000;
+        var summary = label + ' · ' + Math.round(pct) + ' %';
+        if (summary !== lastStage) {
+          changed = Date.now();
+          lastStage = note.textContent = summary;
+          bar.setAttribute('aria-valuenow', String(pct));
+          bar.firstChild.style.width = pct + '%';
+        }
+        updateTime();
+      }
+      var clockTimer = setInterval(function () {
+        if (!document.body.contains(clock)) clearInterval(clockTimer);
+        else updateTime();
+      }, 1000);
+      S.timers.push(clockTimer);
       tick({});
       if (s.job_id) watch(s.job_id, tick, async function (j) {
         await refreshTwin();

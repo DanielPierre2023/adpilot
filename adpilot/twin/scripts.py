@@ -536,11 +536,13 @@ def run_render(ctx: jobs.JobContext) -> dict:
             i = int(rd.get("scene") or 0)
             if i >= len(scenes):
                 rd.update(stage="assemble", sub=None)
-                save(80, "cutting the clips")
+                save(80, "twin.load")
                 break
             sc = scenes[i]
             n = len(scenes)
-            base = int(5 + 70 * i / max(1, n))
+            # Divide the pre-assembly range between scenes, including long scripts.
+            def milestone(step_number):
+                return 5 + int(74 * (i + step_number / 15) / n)
             step = rd.get("step") or "speech"
             if step == "speech":
                 if _current(rec, sc, twin, aid):
@@ -554,12 +556,12 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 rd["usd"] = float(rd.get("usd") or 0) + usd
                 used_add("speech", max(1, -(-len(sc["text"]) // 1000)))
                 rd.update(step="speech_poll", sub=sub.to_dict())
-                save(base + 3, f"voicing scene {i + 1} of {n}")
+                save(milestone(3), f"voicing scene {i + 1} of {n}")
                 raise jobs.Reschedule(pl.POLL_S, "waiting for the voice")
             if step == "speech_poll":
                 out = poll(rd["sub"])
                 if out.state == "pending":
-                    ctx.progress(base + 5, f"voicing scene {i + 1} of {n}")
+                    ctx.progress(milestone(5), f"voicing scene {i + 1} of {n}")
                     raise jobs.Reschedule(pl.POLL_S, "waiting for the voice")
                 if out.state != "done" or not str(out.url or "").startswith("https://"):
                     fail("The voice engine could not say this scene — edit the text and render again.", out.error)
@@ -572,7 +574,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 secs = _seconds_of(audio, ".mp3") or scene_seconds(sc["text"])
                 sc["render"].update(audioId=saved[0], seconds=round(secs, 2))
                 rd.update(step="avatar", sub=None)
-                save(base + 8, f"filming scene {i + 1} of {n}")
+                save(milestone(8), f"filming scene {i + 1} of {n}")
                 continue
             if step == "avatar":
                 r = sc.get("render") or {}
@@ -594,12 +596,12 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 rd["usd"] = float(rd.get("usd") or 0) + usd
                 used_add("avatar", pl.blocks(secs))
                 rd.update(step="avatar_poll", sub=sub.to_dict())
-                save(base + 10, f"filming scene {i + 1} of {n}")
+                save(milestone(10), f"filming scene {i + 1} of {n}")
                 raise jobs.Reschedule(pl.POLL_S, "waiting for the footage")
             if step == "avatar_poll":
                 out = poll(rd["sub"])
                 if out.state == "pending":
-                    ctx.progress(base + 12, f"filming scene {i + 1} of {n}")
+                    ctx.progress(milestone(12), f"filming scene {i + 1} of {n}")
                     raise jobs.Reschedule(pl.POLL_S, "waiting for the footage")
                 if out.state != "done" or not str(out.url or "").startswith("https://"):
                     fail("The footage engine could not film this scene — try another look or tier.", out.error)
@@ -613,11 +615,11 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 sc["render"].update(videoId=saved[0], url=saved[1], seconds=round(secs, 2), brollId=None)
                 if sc.get("broll") and secs >= BROLL_S + 2:
                     rd.update(step="broll", sub=None)
-                    save(base + 14, f"finding B-roll for scene {i + 1}")
+                    save(milestone(14), f"finding B-roll for scene {i + 1}")
                     continue
                 sc["render"]["hash"] = scene_hash(rec, sc, twin)
                 rd.update(scene=i + 1, step="speech", sub=None)
-                save(base + 15, f"scene {i + 1} of {n} done")
+                save(milestone(15), f"scene {i + 1} of {n} done")
                 continue
             if step == "broll":
                 usd = p.cost_usd(BROLL_S, "draft")
@@ -638,7 +640,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 rd["usd"] = float(rd.get("usd") or 0) + usd
                 used_add("broll", 1)
                 rd.update(step="broll_poll", sub=sub.to_dict())
-                save(base + 14, f"finding B-roll for scene {i + 1}")
+                save(milestone(14), f"finding B-roll for scene {i + 1}")
                 raise jobs.Reschedule(pl.POLL_S, "waiting for the B-roll")
             if step == "broll_poll":
                 out = poll(rd["sub"])
@@ -652,7 +654,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 # a failed cutaway never fails the scene
                 sc["render"]["hash"] = scene_hash(rec, sc, twin)
                 rd.update(scene=i + 1, step="speech", sub=None)
-                save(base + 15, f"scene {i + 1} of {n} done")
+                save(milestone(15), f"scene {i + 1} of {n} done")
                 continue
             fail("The render lost its place — render again.")
 
@@ -706,6 +708,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
         checks = []
         is_ro = (rec.get("language") or "").lower()[:2] == "ro"
         for i, sc in enumerate(scenes):
+            ctx.progress(80 + int(4 * i / len(scenes)), f"twin.load {i+1}/{len(scenes)}")
             r = sc.get("render") or {}
             clip = gallery.load_video(r.get("videoId") or "")
             audio = gallery.load_audio(r.get("audioId") or "")
@@ -734,8 +737,9 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                 checks.append((speech, seconds))
             files[i] = (cp, ap, bp, seconds, words, trim)
         for ai, aspect in enumerate(aspects):
-            base = 82 + int(15 * ai / len(aspects))
-            ctx.progress(base, f"cutting {aspect}")
+            def report(stage, fraction, detail=""):
+                pct = 84 + int(16 * (ai + fraction) / len(aspects))
+                ctx.progress(min(99, pct), f"twin.{stage} {aspect}{detail}")
             # _clip_segment already fits the source and pads mismatched aspects.
             inputs, caps = [], []
             t = 0.0
@@ -756,9 +760,23 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
             spot = SpotInput(scenes=inputs, kit=kit, language=rec.get("language") or "en", aspect=aspect, quality="standard", captions=caps,
                              caption_style={"style": style, "enabled": style != "off"})
             out_path = os.path.join(workdir, f"out-{aspect.replace(':', 'x')}.mp4")
-            info = assemble(spot, workdir, out_path, on_step=lambda: ctx.progress(base + int(8 / len(aspects)), "cutting the clips"))
+            # assemble calls on_step once per segment, then for concat and final encoding.
+            passes = iter(range(len(inputs) + 2))
+
+            def on_step():
+                index = next(passes)
+                if index < len(inputs):
+                    report("cut", .45 * index / len(inputs), f" · {index+1}/{len(inputs)}")
+                elif index == len(inputs):
+                    report("join", .45)
+                else:
+                    report("encode", .50)
+
+            info = assemble(spot, workdir, out_path, on_step=on_step)
             if checks:
+                report("verify", .85)
                 romanian.verify_export(out_path, checks)
+            report("store", .95)
             with open(out_path, "rb") as f:
                 data = f.read()
             saved = gallery.save_video(pl._mark(data, "trainedAlgorithmicMedia"), account_id=aid, durable=True)

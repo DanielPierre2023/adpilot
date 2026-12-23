@@ -220,3 +220,51 @@ def test_import_set_default_and_remove():
         page.get_by_text("New script", exact=True).click()
         assert page.locator("select:has(option[value=new])").input_value() == "new"
         browser.close()
+
+
+def test_render_status_is_read_only_and_stage_aware():
+    source = (Path(__file__).resolve().parents[2] / "adpilot/api/static/ext/47-twin.js").read_text()
+    with pw.sync_playwright() as runtime:
+        try:
+            browser = runtime.chromium.launch()
+        except pw.Error as exc:
+            if "Executable doesn't exist" in str(exc):
+                pytest.skip("install Chromium")
+            raise
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.set_default_timeout(6000)
+        page.route("**/*", lambda r: r.fulfill(body="<main></main>", content_type="text/html"))
+        page.goto("https://studio.invalid")
+        page.evaluate("""()=>{
+          const d={};window.calls=[];window.stage='filming scene 2 of 5';
+          window.AdPilot={i18n:{add(l,o){if(l==='en')Object.assign(d,o)}},t:k=>d[k]||k,
+            toast:()=>{},safeUrl:u=>u,registerView:v=>window.panel=v,api:async (path,opts)=>{
+              calls.push([path,opts.method||'GET']);
+              if(path==='/twins')return {studio_scope:'qa',twins:[{id:'t1',name:'Sample',status:'ready',
+                voice:{rung:'economy',status:'ready'},consent:{}}]};
+              if(path==='/jobs/j1')return {status:stage==='done'?'succeeded':'queued',
+                createdAt:Date.now()/1000-110,progress:{pct:stage.startsWith('film')?30:92,message:stage}};
+              return {scripts:[{id:'s1',twin_id:'t1',title:'Preview',status:stage==='done'?'ready':'rendering',
+                credits_used:25,job_id:'j1',language:'ro',scenes:[{text:'Mâine',current:true}],aspects:['9:16']}]};
+            }};
+        }""")
+        page.clock.install()
+        page.evaluate("()=>{" + source + "\n}")
+        page.evaluate("()=>panel.render(document.querySelector('main'))")
+        page.get_by_text("Sample", exact=True).click()
+        page.get_by_text("Preview", exact=True).click()
+        page.clock.fast_forward(5000)
+        page.get_by_text("Animating avatar · 2/5 · 30 %").wait_for()
+        assert "Nothing to re-render" not in page.locator("main").inner_text()
+        assert "Elapsed 1:5" in page.locator("main").inner_text()
+        page.evaluate("()=>window.stage='twin.encode 9:16'")
+        page.clock.fast_forward(5000)
+        page.get_by_text("Encoding video and audio 9:16 · 92 %").wait_for()
+        page.clock.fast_forward(95000)
+        page.get_by_text("This step is taking longer", exact=False).wait_for()
+        page.evaluate("()=>window.stage='done'")
+        page.clock.fast_forward(5000)
+        page.get_by_role("progressbar").wait_for(state="detached")
+        assert "Rendered — 25 credits." in page.locator("main").inner_text()
+        assert all(m == "GET" for _, m in page.evaluate("()=>calls"))
+        browser.close()
