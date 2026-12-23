@@ -154,8 +154,17 @@ def phrases(words: list[Word], max_words: int, max_chars: int) -> list[list[Word
     out: list[list[Word]] = []
     cur: list[Word] = []
     n = 0
-    for w in words:
-        if cur and (w.start - cur[-1].end >= 0.30 or len(cur) >= max_words or n + 1 + len(w.text) > max_chars):
+    for i, w in enumerate(words):
+        # Reserve space for a numbered name (e.g. Micro 3) on the same
+        # caption card. Keep the two original word times for highlighting.
+        following = words[i + 1] if i + 1 < len(words) else None
+        count, width = 1, len(w.text)
+        if (following and max_words >= 2 and w.text.isalpha() and w.text[0].isupper()
+                and following.start - w.end < 0.30
+                and following.text.rstrip(".,;:!?…").isdecimal()
+                and width + 1 + len(following.text) <= max_chars):
+            count, width = 2, width + 1 + len(following.text)
+        if cur and (w.start - cur[-1].end >= 0.30 or len(cur) + count > max_words or n + 1 + width > max_chars):
             out.append(cur)
             cur, n = [], 0
         cur.append(w)
