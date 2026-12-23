@@ -310,6 +310,16 @@ C = {
                  "(trois étapes au plus ; executed_actions vaut toujours 0, la publication reste au Calendrier et au "
                  "relecteur). Éditeurs seulement ; une marque invisible pour le compte donne 404 ; le forfait Free reçoit le "
                  "code 402 de la vue."),
+                ("Contexte (chaque message) : le prompt transporte ce qu’AdPilot sait déjà de la marque, chaque partie "
+                 "clôturée comme données : une ligne KNOWN/UNKNOWN (lecture du site avec le nombre de produits et la "
+                 "devise, langues, carte de la marque, radar, mémoire, comptes connectés ; une pièce manquante est nommée "
+                 "avec la vue qui la recueille), les SITE FACTS (produits aux prix réels, offres, positionnement, "
+                 "audiences, preuves, objections), le PROFILE du kit de marque (slogan, description, audience, "
+                 "propositions de valeur, ton, devise, marchés), la mémoire de marque, la sélection, le dernier balayage "
+                 "du radar et le scorecard, dans le budget de jetons, dans cet ordre. Les règles interdisent de demander à "
+                 "la personne des données déjà détenues ou un balayage d’un site déjà lu ; une carte d’erreur écrite par "
+                 "le modèle est écartée, seul le moteur lève des erreurs. Une réponse échouée porte diag, la raison, pour "
+                 "le seul administrateur de la plateforme (retiré pour tout autre utilisateur)."),
                 ("Carte quotidienne (phase 4) : GET /agent/daily avec la marque renvoie la carte du jour, construite à la "
                  "première lecture et gardée par marque et par jour ; chaque lecture relit les signaux gratuits, donc une "
                  "étape dont la cause a disparu part aussitôt (la note est alors réécrite là où le forfait l’a) : jusqu’à trois étapes issues des seules données déjà "

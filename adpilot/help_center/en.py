@@ -1033,7 +1033,12 @@ C = {
             "steps": [
                 ("Open [[ag2.nav]]. The [[ag2.ctx]] chips show what the Agent sees: the view you are in, the brand and "
                  "the selected object (a creative in the editor, a plan slot, a post). Remove a chip to leave that part "
-                 "out; the Agent never reads anything you have not opened."),
+                 "out; the Agent never reads anything you have not opened. The selection chip reads “[[ag2.ctx.none]]” until "
+                 "you pick something in a view; hover it for the explanation. With every message the Agent also gets what "
+                 "AdPilot already holds about the brand: the site read with its products and prices, the brand kit, the "
+                 "markets, the last radar scan and the brand memory, so it never asks you for those again. When one is "
+                 "missing it names the view that gathers it and answers with the rest. The owner of the platform sees the "
+                 "reason under an answer that failed; everyone else only the message that nothing was charged."),
                 ("Write in [[ag2.ask]] in any language and press [[ag2.send]] (Enter). Type / to choose a skill: "
                  "[[ag2.skill.market]], [[ag2.skill.competitors]], [[ag2.skill.audience]] and [[ag2.skill.copy]] on "
                  "every plan, [[ag2.skill.analysis]] and [[ag2.skill.virality]] from Creator; without one the Agent "

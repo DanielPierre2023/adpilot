@@ -1147,7 +1147,12 @@ C = {
                 ("Öffnen Sie [[ag2.nav]]. Die Chips [[ag2.ctx]] zeigen, was der Agent sieht: die Ansicht, in der Sie "
                  "sind, die Marke und das ausgewählte Objekt (ein Motiv im Editor, ein Planplatz, ein Beitrag). "
                  "Entfernen Sie einen Chip, um diesen Teil wegzulassen; der Agent liest nie etwas, das Sie nicht "
-                 "geöffnet haben."),
+                 "geöffnet haben. Der Auswahl-Chip zeigt „[[ag2.ctx.none]]“, bis Sie in einer Ansicht etwas wählen; "
+                 "die Erklärung erscheint beim Überfahren. Mit jeder Nachricht erhält der Agent auch, was AdPilot über "
+                 "die Marke schon weiß: die Website-Lesung mit Produkten und Preisen, das Marken-Kit, die Märkte, den "
+                 "letzten Radar-Scan und das Markengedächtnis, sodass er Sie nie wieder danach fragt. Fehlt etwas, nennt "
+                 "er die Ansicht, die es sammelt, und antwortet mit dem Rest. Der Betreiber der Plattform sieht den Grund "
+                 "unter einer fehlgeschlagenen Antwort; alle anderen nur die Meldung, dass nichts berechnet wurde."),
                 ("Schreiben Sie in [[ag2.ask]] in jeder Sprache und drücken Sie [[ag2.send]] (Enter). Tippen Sie /, um "
                  "eine Fähigkeit zu wählen: [[ag2.skill.market]], [[ag2.skill.competitors]], [[ag2.skill.audience]] und "
                  "[[ag2.skill.copy]] in jedem Plan, [[ag2.skill.analysis]] und [[ag2.skill.virality]] ab Creator; ohne "

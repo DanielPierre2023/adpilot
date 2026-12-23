@@ -234,7 +234,7 @@
   .spanel-grip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   @media (min-width:1280px){
     :root{--panel-w:380px}
-    .spanel{z-index:35;box-shadow:none}
+    .spanel{z-index:41;box-shadow:none}  /* above the full-width top bar (40): its header must take clicks; under dialogs (50) */
     .spanel-grip{display:block}
     body.has-panel .top,body.has-panel .content{padding-right:calc(var(--panel-w,380px) + 16px)}
     .top,.content{transition:padding-right var(--speed) var(--ease)}

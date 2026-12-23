@@ -315,6 +315,16 @@ C = {
                  "über den Team-Lauf, plan_preview über den geregelten Planer mit issue=false (höchstens drei Schritte; "
                  "executed_actions ist immer 0, das Veröffentlichen bleibt beim Kalender und dem Prüfer). Nur Editoren; eine "
                  "Marke, die das Konto nicht sieht, ergibt 404; der Free-Plan erhält den 402-Code der Ansicht."),
+                ("Kontext (jede Nachricht): der Prompt trägt, was AdPilot über die Marke schon hält, jeder Teil als Daten "
+                 "eingezäunt: eine KNOWN/UNKNOWN-Zeile (Website-Lesung mit Produktzahl und Währung, Sprachen, Markenkarte, "
+                 "Radar, Gedächtnis, verbundene Konten; ein fehlendes Stück wird mit der Ansicht genannt, die es sammelt), "
+                 "die SITE FACTS (Produkte mit echten Preisen, Angebote, Positionierung, Zielgruppen, Belege, Einwände), das "
+                 "PROFILE aus dem Marken-Kit (Slogan, Beschreibung, Zielgruppe, Nutzenversprechen, Ton, Währung, Märkte), "
+                 "das Markengedächtnis, die Auswahl, der letzte Radar-Scan und die Scorecard, im Token-Budget in dieser "
+                 "Reihenfolge. Die Regeln verbieten, die Person nach vorhandenen Daten oder nach einem Scan einer bereits "
+                 "gelesenen Website zu fragen; eine vom Modell geschriebene Fehlerkarte wird verworfen, nur die Engine "
+                 "erzeugt Fehler. Eine fehlgeschlagene Antwort trägt diag, den Grund, nur für den Plattform-Administrator "
+                 "(für jeden anderen Nutzer entfernt)."),
                 ("Tageskarte (Phase 4): GET /agent/daily mit der Marke liefert die heutige Karte, beim ersten Lesen gebaut "
                  "und je Marke und Tag gespeichert; jedes Lesen liest die kostenlosen Signale neu, sodass ein Schritt, "
                  "dessen Ursache weg ist, sofort verschwindet (die Notiz wird dann neu geschrieben, wo der Plan sie hat): bis zu drei Schritte nur aus bereits gespeicherten Daten "

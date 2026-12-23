@@ -1136,7 +1136,13 @@ C = {
                 ("Ouvrez [[ag2.nav]]. Les puces [[ag2.ctx]] montrent ce que voit l’Agent : la vue où vous êtes, la "
                  "marque et l’objet sélectionné (une création dans l’éditeur, un créneau du plan, une publication). "
                  "Retirez une puce pour laisser cette partie de côté ; l’Agent ne lit jamais ce que vous n’avez pas "
-                 "ouvert."),
+                 "ouvert. La puce de sélection indique « [[ag2.ctx.none]] » tant que vous n’avez rien choisi dans une vue ; "
+                 "survolez-la pour l’explication. À chaque message, l’Agent reçoit aussi ce qu’AdPilot sait déjà de la "
+                 "marque : la lecture du site avec ses produits et ses prix, le kit de marque, les marchés, le dernier "
+                 "balayage du radar et la mémoire de marque, de sorte qu’il ne vous les redemande jamais. Quand un élément "
+                 "manque, il nomme la vue qui le recueille et répond avec le reste. Le propriétaire de la plateforme voit "
+                 "la raison sous une réponse qui a échoué ; les autres seulement le message indiquant que rien n’a été "
+                 "facturé."),
                 ("Écrivez dans [[ag2.ask]] dans la langue de votre choix et appuyez sur [[ag2.send]] (Entrée). Tapez / "
                  "pour choisir une compétence : [[ag2.skill.market]], [[ag2.skill.competitors]], [[ag2.skill.audience]] "
                  "et [[ag2.skill.copy]] dans tous les forfaits, [[ag2.skill.analysis]] et [[ag2.skill.virality]] à partir "

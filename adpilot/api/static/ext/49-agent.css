@@ -99,3 +99,4 @@
 .ag2-day-prog{font-family:var(--fm);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
 .ag2-day-up{flex-basis:100%}
 @media (max-width:680px){.ag2-day-foot{row-gap:10px}}
+.ag2-diag{margin:8px 0 0;font-family:var(--mono,'Space Mono',monospace);font-size:10.5px;line-height:1.4;text-transform:none;letter-spacing:0;color:var(--muted);word-break:break-word}

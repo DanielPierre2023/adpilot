@@ -99,7 +99,8 @@ def _first_run(aid: str, brand_obj) -> list[dict]:
         pass
     try:
         from ..publish import connections
-        if not any(c.get("connected") for c in connections.for_brand(slug, aid)):
+        live = [c for c in connections.for_brand(slug, aid) if (connections.public(c) or {}).get("connected")]
+        if not live:
             out.append(_step("connect"))
     except Exception:
         pass

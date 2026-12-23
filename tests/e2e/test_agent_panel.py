@@ -341,7 +341,7 @@ def test_dashboard_daily_card_lists_the_first_run_steps(base_url, fake_model):
         # a connection made after the card was built clears the step on the next load; the step
         # that takes its place opens an extension view, named as in the rail
         from adpilot.publish import connections
-        connections.save_connection({"platform": "instagram", "target": "@northwind", "connected": True,
+        connections.save_connection({"platform": "instagram", "target": "@northwind", "token": "tok-e2e",
                                      "brands": ["northwind"]}, aid, cid="conn-e2e")
         page.reload()
         page.wait_for_function(READY, timeout=20000)
@@ -356,4 +356,42 @@ def test_dashboard_daily_card_lists_the_first_run_steps(base_url, fake_model):
         page.click("#dashAgent .ag2-day-foot button")
         page.wait_for_selector("#dashAgent .ag2-day-step")
         assert not errors and page.evaluate("() => window.__cspv") == []
+        browser.close()
+
+
+def test_panel_closes_from_its_header_and_dead_buttons_are_gone(base_url, fake_model):
+    """The header × closes the panel at every width (on wide screens the top bar used to sit
+    above the panel and swallow the click); an error card offers Open only for a view that
+    exists; the empty Selected chip explains itself; the failure reason shows to the platform
+    admin alone."""
+    with pw.sync_playwright() as p:
+        browser, admin = _ctx(p, base_url)
+        _seed(admin, base_url)
+        for width in (1366, 1000, 390):
+            page, errors = _open(admin, base_url, width, 844 if width == 390 else 900)
+            page.click("#sidePanel .spanel-head [data-act='closePanel']")
+            page.wait_for_selector("#sidePanel", state="hidden")
+            assert page.evaluate("() => document.body.classList.contains('has-panel')") is False
+            assert errors == []
+            page.close()
+        page, errors = _open(admin, base_url, 1366)
+        # the empty Selected chip carries its explanation and no dead × button
+        chip = page.locator(".ag2-chip[data-ctx='sel']")
+        assert chip.get_attribute("title")
+        assert chip.locator(".ag2-x").count() == 0
+        assert page.locator(".ag2-chip[data-ctx='brand'] .ag2-x").count() == 1
+        # a failed answer: no Open button for a view that does not exist; the admin sees why
+        _send(page, "break please")
+        page.wait_for_selector(".ag2-card.error")
+        assert page.locator(".ag2-card.error button").count() == 0
+        assert page.locator(".ag2-card.error .ag2-diag").count() == 1
+        assert "nothing usable" in page.locator(".ag2-card.error .ag2-diag").inner_text()
+        assert errors == []
+        # a plain editor on another account sees the message without the reason
+        ctx = _second_account(admin, base_url, "creator")
+        page2, errors2 = _open(ctx, base_url, 1366)
+        _send(page2, "break please")
+        page2.wait_for_selector(".ag2-card.error")
+        assert page2.locator(".ag2-card.error .ag2-diag").count() == 0
+        assert errors2 == []
         browser.close()
