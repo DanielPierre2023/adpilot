@@ -70,3 +70,35 @@ class PhoneTrial(unittest.TestCase):
         np.testing.assert_array_equal(out[:,:35], frames[:,:35])
         with self.assertRaises(ValueError):
             synthesize(frames, pcm, pcm, Anchor(60,60,20), vowels=vowels[:-1])
+
+    def test_release_respects_contact_and_trailing_silence(self):
+        from adpilot.twin.local_sync import _release
+        energy = np.r_[0., 0., .9, np.zeros(13), .8, .8, .8, 0., 0., 0.]
+        closed = np.zeros(len(energy), bool)
+        release = _release(energy, closed)
+        self.assertTrue(np.all(release[:3] == 0))
+        self.assertEqual(release[3], 1)
+        self.assertTrue(np.all(np.diff(release[3:14]) < 0))
+        self.assertTrue(np.all(release[13:17] == 0))
+        self.assertFalse(release[-3:].any())
+        closed[5] = True
+        self.assertFalse(_release(energy, closed)[5:16].any())
+
+    def test_release_does_not_restart_on_noise(self):
+        from adpilot.twin.local_sync import _release
+        energy = np.r_[np.zeros(4), .3, np.zeros(7)]
+        self.assertFalse(_release(energy, np.zeros(len(energy), bool)).any())
+
+    def test_guided_closure_overrides_loud_vowel_and_returns_to_rest(self):
+        from adpilot.twin.local_sync import select
+        patches = np.full((16,40,40,3), 160, np.uint8)
+        patches[4:14,18:25,13:27] = 15
+        features = np.zeros((16,1))
+        energy = np.r_[np.ones(10), np.zeros(6)]
+        mask = np.zeros(16, bool)
+        mask[6] = True
+        path = select((features, energy), (features, energy), patches, 20,
+                      closures=mask, vowels=np.column_stack([energy, energy*0]))
+        self.assertTrue(4 <= path[3] < 14)
+        self.assertEqual(patches[path[6],20,20,0], 160)
+        self.assertEqual(path[-1], 0)

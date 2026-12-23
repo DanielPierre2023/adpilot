@@ -166,6 +166,28 @@ def romanian_closures(pcm, text):
     return mask
 
 
+def _release(energy, closures):
+    """Allow a brief decay after speech instead of snapping shut in a gap."""
+    quiet = energy < .10
+    release = np.zeros(len(energy))
+    for k in np.flatnonzero(quiet & ~np.r_[True, quiet[:-1]]):
+        if energy[max(0, k-4):k].max() < .55:
+            continue
+        # A breath between words can relax. A trailing pause or codec click
+        # must not leave the mouth hanging open at the end of a take.
+        following = energy[k:k+30]
+        if np.count_nonzero(following > .55) < 3:
+            continue
+        for j in range(k, min(k+10, len(energy))):
+            if not quiet[j] or closures[j]:
+                break
+            release[j] = (k+10-j)/10
+    # End a take at rest when there is a clear trailing pause.
+    if len(energy) >= 3 and quiet[-3:].all():
+        release[-1] = 0
+    return release
+
+
 def select(source, target, patches, width, *, closures=None, vowels=None):
     """Minimum-cost path through recorded mouth units. Frame zero is neutral."""
     a, _ = source
@@ -179,6 +201,9 @@ def select(source, target, patches, width, *, closures=None, vowels=None):
     texture = np.mean(abs(np.diff(lips, axis=1)), axis=(1, 2))
     cost += np.maximum(0, 1 - texture / max(1, np.median(texture))) * 2
     cost += (energy[:, None] > .65) * np.maximum(0, 1 - motion / 12) * 2
+    guided = vowels is not None and closures is not None
+    quiet = energy < .10
+    relax = np.zeros(len(b), dtype=bool)
     if vowels is not None:
         from .ro_phones import shape_cost
         if vowels.shape != (len(b), 2) or not np.isfinite(vowels).all() or np.any((vowels < 0) | (vowels > 1)):
@@ -187,13 +212,35 @@ def select(source, target, patches, width, *, closures=None, vowels=None):
     if closures is not None:
         if closures.shape != energy.shape or closures.dtype != np.bool_:
             raise ValueError("Expected one boolean closure cue per target frame")
+        if guided:
+            # Discourage a closed pose during loud speech. Supported consonants
+            # override this penalty below, including voiced m and b.
+            area = (lips < np.percentile(lips[0], 15)-8).mean((1, 2))
+            span = np.percentile(area, 90)-area[0]
+            if span > .04:
+                aperture = np.clip((area-area[0])/span, 0, 1)
+                strength = np.clip((energy-.55)/.4, 0, 1)
+                cost += 4 * strength[:, None] * np.maximum(0, 1-3*aperture)
+
+            release = _release(energy, closures)
+            relax = release > 0
+            quiet = quiet & ~relax
+            # Keep each relaxed pose close to the previous mouth movement.
+            # Keep source speech acoustics out of the silent interval.
+            if span > .04:
+                cost[relax] = 6 * abs(aperture - .68*release[relax, None])
+            else:
+                cost[relax] = 2 * abs(motion/32 - .65*release[relax, None])
         # Restrict contact to units close to neutral. Encourage adjacent frames to
         # approach it gradually without blending teeth across frames.
         neutral = motion <= 6
         cost[closures] = np.where(neutral, motion / 6, np.inf)
         near = np.pad(closures, 1)
-        cost[near[:-2] | near[2:]] += 2.5 * np.minimum(motion / 32, 1)
-    cost[energy < .10, 1:] += 1e4
+        if guided:
+            cost[near[:-2]] += np.minimum(motion / 32, 1)
+        else:
+            cost[near[:-2] | near[2:]] += 2.5 * np.minimum(motion / 32, 1)
+    cost[quiet, 1:] += 1e4
     desc = lips[:, ::3, ::3].reshape(len(a), -1) / 35
     gram = desc @ desc.T / desc.shape[1]
     d = gram.diagonal()
@@ -211,9 +258,19 @@ def select(source, target, patches, width, *, closures=None, vowels=None):
         transition += 2.5 * (abs(step) > 2) + .95 * np.minimum(jump, 4)
         if vowels is not None:
             transition += 2.0 * (abs(step) > 2) + .4 * (step == 0)
+    if guided:
+        # Prefer changes in small steps and avoid cuts between unlike poses.
+        transition += 1.15 * np.maximum(jump - .45, 0)
+        # Limit large aperture changes even when the lip crop is small.
+        if span > .04:
+            delta = abs(aperture[:, None] - aperture)
+            transition += 5 * np.maximum(delta-.45, 0)**2
     back = np.zeros(cost.shape, dtype=np.int32)
     for k in range(1, len(b)):
         scores = cost[k-1, :, None] + transition
+        if relax[k]:
+            scores += jump + (abs(step) > 1)
+            scores[i, i] = cost[k-1] + .55
         back[k] = scores.argmin(0)
         cost[k] += scores.min(0)
     path = [cost[-1].argmin()]

@@ -59,3 +59,9 @@ Add `--phones` alongside `--romanian-text` to run a separate offline experiment.
 The experiment uses approximate Romanian spelling rules, soft word anchors and a dynamic program over acoustic evidence and sound durations. It includes internal consonants. Only supported b, p and m segments request contact. Soft vowel targets favor recorded mouth regions with more opening for a/ă and narrower openings for o/u. The selector uses darkness as a proxy for the mouth cavity. It has no anatomical landmark model. Lighting and dental appearance can confound it. No provider captions, reference mouth frames or network services are used to estimate timings.
 
 The model cannot verify that text matches the recording, distinguish all Romanian sound combinations or infer missing shapes. Review inserted closures, vowel shapes, head motion and blur against independent human annotations before any rollout. Keep comparative media private and separate from source control.
+
+### Relaxing through short pauses
+
+In phone mode only, a drop in energy after speech can now relax the mouth over up to ten frames. This requires at least three stronger frames within the next second. A supported contact immediately interrupts relaxation. The search also discourages closing one frame before a contact, and penalizes sudden changes in the estimated opening. Without measurable contrast the fallback uses motion relative to the neutral pose. Neither the soundtrack nor the caption clock changes.
+
+For comparison use the same donor, anchor, transcript and audio span on both revisions. Check the end of “dimineața” separately from the contact at “Mă”. Review quiet intervals at the end of the clip and look for held poses. Include closed-reference frames as well as open ones. Dark area is affected by lighting, teeth, shadows and tracking. A lower mismatch count on frames marked open does not establish improved phonetic accuracy.
