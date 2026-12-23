@@ -315,6 +315,14 @@ C = {
                  "über den Team-Lauf, plan_preview über den geregelten Planer mit issue=false (höchstens drei Schritte; "
                  "executed_actions ist immer 0, das Veröffentlichen bleibt beim Kalender und dem Prüfer). Nur Editoren; eine "
                  "Marke, die das Konto nicht sieht, ergibt 404; der Free-Plan erhält den 402-Code der Ansicht."),
+                ("Tageskarte (Phase 4): GET /agent/daily mit der Marke liefert die heutige Karte, beim ersten Lesen gebaut "
+                 "und je Marke und Tag gespeichert: bis zu drei Schritte nur aus bereits gespeicherten Daten "
+                 "(Einstiegsleitfaden, Alter des Radars, nächste sieben Kalendertage, Scorecard, Credit-Stand; nie ein "
+                 "Netzwerkaufruf), jeder mit der Ansicht und der Panel-Fähigkeit, zu der er führt. In Plänen mit agent_daily "
+                 "(ab Business) schreibt der Rat einmal eine Notiz, auf dem schnellen Modell in festen Grenzen, als Kosten des "
+                 "Hauses; eine fehlgeschlagene Notiz behält die Schritte. POST /agent/daily mit brand und op (refresh, done, "
+                 "undo, dismiss, dazu step für die Haken) ist für Editoren; refresh ist auf drei am Tag je Marke begrenzt und "
+                 "antwortet darüber hinaus mit 429 agent_daily_limit."),
                 ("Der Betreiber kann den Agenten für alle Arbeitsbereiche pausieren, indem er agent aus der Liste der "
                  "Intelligence-Werkzeuge entfernt; die Routen antworten dann 404 mit dem Code agent_disabled, und das "
                  "Panel sagt, dass der Agent pausiert ist. Anfragen sind je Konto ratenbegrenzt."),

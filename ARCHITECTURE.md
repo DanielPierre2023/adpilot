@@ -1308,6 +1308,15 @@ with typed cards. Design: `docs/superpowers/specs/2026-12-22-agent-panel-design.
   `require_active_account`, `brand_or_404`, media ownership, Compliance shield, credit
   reservation); `plan_preview` goes through `routes_workspace.plan(issue=False)`, so
   nothing is published from the panel. Tests: `tests/test_agent_actions.py`.
+- **Daily card** (`agent/daily.py`, `GET|POST /agent/daily`, phase 4): the Dashboard's
+  "Today the Agent would…" band. `signals()` reads cached data only (first-run guide,
+  radar age, next seven calendar days, scorecard, credit balance) into at most three
+  steps, each mapped to a view and a panel skill; `today()` builds the day's record once
+  per brand (store collection `agent_daily`) and, on plans with `agent_daily` (Business
+  and up), asks the council for a two-sentence note on the fast model within
+  `costs.DAILY_CAPS` (a house cost bounded in `tests/test_margins.py`). Done ticks, the
+  dismissal and the refresh count (three a day, 429 `agent_daily_limit`) live in that
+  record. Tests: `tests/test_agent_daily.py`.
 - **Panel** (`49-agent.js` + `.css`): context chips (removable), conversation select
   with new/delete, the thread of cards (draft → Copy; error → "Open <view>" through
   `location.hash`), suggestions while a chat is empty, `/` skill menu and `@` mention

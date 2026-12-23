@@ -310,6 +310,14 @@ C = {
                  "(trois étapes au plus ; executed_actions vaut toujours 0, la publication reste au Calendrier et au "
                  "relecteur). Éditeurs seulement ; une marque invisible pour le compte donne 404 ; le forfait Free reçoit le "
                  "code 402 de la vue."),
+                ("Carte quotidienne (phase 4) : GET /agent/daily avec la marque renvoie la carte du jour, construite à la "
+                 "première lecture et gardée par marque et par jour : jusqu’à trois étapes issues des seules données déjà "
+                 "stockées (guide de démarrage, âge du radar, sept prochains jours du calendrier, scorecard, solde de "
+                 "crédits ; jamais d’appel réseau), chacune avec la vue et la compétence du panneau vers lesquelles elle "
+                 "mène. Dans les forfaits avec agent_daily (Business et au-dessus), le conseil écrit une note une fois, sur "
+                 "le modèle rapide dans des limites fixes, à la charge de la maison ; une note en échec garde les étapes. "
+                 "POST /agent/daily avec brand et op (refresh, done, undo, dismiss, plus step pour les coches) est réservé "
+                 "aux éditeurs ; refresh est limité à trois par jour et par marque et répond 429 agent_daily_limit au-delà."),
                 ("L’opérateur peut mettre l’Agent en pause pour tous les espaces de travail en retirant agent de la "
                  "liste des outils d’intelligence ; les routes répondent alors 404 avec le code agent_disabled et le "
                  "panneau indique que l’Agent est en pause. Les requêtes sont limitées en débit par compte."),

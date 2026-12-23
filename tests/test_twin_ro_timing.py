@@ -63,12 +63,15 @@ class TimingTests(unittest.TestCase):
                 samples = np.tile(np.sin(np.arange(160)*np.pi/8), 300)
                 w.writeframes((samples*np.repeat(self.s[:300], 160)).astype("<i2").tobytes())
             speech = ro.levels(audio)
-            for duration in [6.12, 5.5]:
+            for duration, padding in [(6.12, .12), (5.5, .12), (6.12, 0), (6.12, .35)]:
                 subprocess.run([ro.ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i",
-                                f"color=blue:s=96x96:d={duration}:r=30", "-i", audio,
+                                f"testsrc2=s=96x96:d={duration-padding}:r=30", "-i", audio,
+                                "-vf", f"tpad=start_mode=clone:start_duration={padding}",
                                 "-af", "adelay=120:all=1", "-c:v", "libx264", "-c:a", "aac",
                                 "-ar", "48000", video], check=True, timeout=30)
-                if duration > 6:
+                if padding != .12:
+                    self.assertEqual(ro.scene_trim(video, speech, 6), 0.)
+                elif duration > 6:
                     self.assertEqual(ro.scene_trim(video, speech, 6), .12)
                 else:
                     with self.assertRaises(ro.Rejected):

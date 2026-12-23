@@ -47,6 +47,27 @@
       'ag2.act.confirm': 'Run “{title}” for {n} credits?', 'ag2.act.started': 'Started. Follow it in {view}.', 'ag2.act.done': 'Done. See the result in {view}.',
       'ag2.act.preview': 'Preview ready: {n} steps, nothing executed. Review and run it in {view}.', 'ag2.act.result': 'Result',
       'ag2.act.remix_static': 'New still (remix)', 'ag2.act.score_variant': 'Score the copy', 'ag2.act.team_intent': 'Plan 30 days', 'ag2.act.plan_preview': 'Preview the plan',
+      'ag2.day': 'Today the Agent would…', 'ag2.day.h': 'Up to three steps for the selected brand, read each morning from the first-run guide, the competitor radar, the calendar, the scorecard and your credits. Open the view that does it, ask the Agent about it, or tick it off. On Business and up the council adds a note on why these steps today.',
+      'ag2.day.empty': 'Nothing urgent today: the kit, the calendar and the radar are in order. Ask the Agent what to try next.',
+      'ag2.day.ask': 'Ask the Agent', 'ag2.day.ask.h': 'Opens the panel with the question written and the matching skill chosen; you can edit it before sending.',
+      'ag2.day.done': 'Done', 'ag2.day.done.h': 'Ticks the step off for today, for everyone on the account. Tick again to undo.', 'ag2.day.undo': 'Not done',
+      'ag2.day.refresh': 'Refresh', 'ag2.day.refresh.h': 'Reads the signals again and rewrites the note, at most three times a day per brand.',
+      'ag2.day.dismiss': 'Hide for today', 'ag2.day.dismiss.h': 'Hides the card until tomorrow, for everyone on the account.',
+      'ag2.day.hidden': 'Hidden for today.', 'ag2.day.show': 'Show', 'ag2.day.upgrade': 'On Business and up the council adds a note on why these steps today.',
+      'ag2.day.err': 'The card could not load.', 'ag2.day.progress': '{n} of {total} done',
+      'ag2.day.s.kit': 'Finish the brand kit: logo and colours, so every ad looks like you.',
+      'ag2.day.s.campaign': 'Create the first campaign: one click writes and designs the ads.',
+      'ag2.day.s.connect': 'Connect a social account, so the ads can be published directly.',
+      'ag2.day.s.radar_scan': 'Scan the competitors’ ads once: the radar is still empty.',
+      'ag2.day.s.radar_stale': 'Rescan the competitors: the last scan is {days} days old.',
+      'ag2.day.s.schedule_empty': 'Nothing is scheduled for the next {days} days: plan the week.',
+      'ag2.day.s.score_weak': '{platform}: the engagement rate ({rate} %) is under the network average ({avg} %). Read the analysis.',
+      'ag2.day.s.score_cadence': '{platform}: {ppw} posts a week, the network floor is {want}. Post more often.',
+      'ag2.day.s.credits_low': 'Only {left} credits left this period: top up or wait for the renewal.',
+      'ag2.day.q.campaign': 'Give me three angles for the first campaign', 'ag2.day.q.radar_scan': 'What did our competitors launch lately?',
+      'ag2.day.q.radar_stale': 'What did our competitors launch lately?', 'ag2.day.q.schedule_empty': 'What should we post this week?',
+      'ag2.day.q.score_weak': 'Why is the engagement rate on {platform} under the average, and what would lift it?',
+      'ag2.day.q.score_cadence': 'How often should we post on {platform}, and what?',
       'ag2.err.brand': 'Add a brand first.', 'ag2.you': 'You', 'ag2.agent': 'Agent'
     },
     ro: {
@@ -87,6 +108,27 @@
       'ag2.act.confirm': 'Rulezi „{title}” pentru {n} credite?', 'ag2.act.started': 'A pornit. Urmărește-o în {view}.', 'ag2.act.done': 'Gata. Vezi rezultatul în {view}.',
       'ag2.act.preview': 'Previzualizare gata: {n} pași, nimic executat. Revizuiește și rulează în {view}.', 'ag2.act.result': 'Rezultat',
       'ag2.act.remix_static': 'Imagine nouă (remix)', 'ag2.act.score_variant': 'Evaluează textul', 'ag2.act.team_intent': 'Plan pe 30 de zile', 'ag2.act.plan_preview': 'Previzualizează planul',
+      'ag2.day': 'Azi, Agentul ar…', 'ag2.day.h': 'Cel mult trei pași pentru brandul selectat, citiți în fiecare dimineață din ghidul de început, radarul concurenților, calendar, scorecard și creditele tale. Deschide ecranul care îi face, întreabă Agentul despre ei sau bifează-i. În planul Business și mai sus, consiliul adaugă o notă despre de ce acești pași azi.',
+      'ag2.day.empty': 'Nimic urgent azi: kitul, calendarul și radarul sunt în ordine. Întreabă Agentul ce să încerci în continuare.',
+      'ag2.day.ask': 'Întreabă Agentul', 'ag2.day.ask.h': 'Deschide panoul cu întrebarea scrisă și abilitatea potrivită aleasă; o poți edita înainte de trimitere.',
+      'ag2.day.done': 'Gata', 'ag2.day.done.h': 'Bifează pasul pentru azi, pentru toți din cont. Apasă din nou ca să revii.', 'ag2.day.undo': 'Nu e gata',
+      'ag2.day.refresh': 'Reîmprospătează', 'ag2.day.refresh.h': 'Citește semnalele din nou și rescrie nota, de cel mult trei ori pe zi pentru fiecare brand.',
+      'ag2.day.dismiss': 'Ascunde azi', 'ag2.day.dismiss.h': 'Ascunde cardul până mâine, pentru toți din cont.',
+      'ag2.day.hidden': 'Ascuns pentru azi.', 'ag2.day.show': 'Arată', 'ag2.day.upgrade': 'În planul Business și mai sus, consiliul adaugă o notă despre de ce acești pași azi.',
+      'ag2.day.err': 'Cardul nu s-a putut încărca.', 'ag2.day.progress': '{n} din {total} gata',
+      'ag2.day.s.kit': 'Termină kitul de brand: logo și culori, ca fiecare reclamă să arate ca tine.',
+      'ag2.day.s.campaign': 'Creează prima campanie: un clic scrie și desenează reclamele.',
+      'ag2.day.s.connect': 'Conectează un cont social, ca reclamele să poată fi publicate direct.',
+      'ag2.day.s.radar_scan': 'Scanează o dată reclamele concurenților: radarul e încă gol.',
+      'ag2.day.s.radar_stale': 'Rescanează concurenții: ultima scanare are {days} zile.',
+      'ag2.day.s.schedule_empty': 'Nimic programat pentru următoarele {days} zile: planifică săptămâna.',
+      'ag2.day.s.score_weak': '{platform}: rata de implicare ({rate} %) e sub media rețelei ({avg} %). Citește analiza.',
+      'ag2.day.s.score_cadence': '{platform}: {ppw} postări pe săptămână, pragul rețelei e {want}. Postează mai des.',
+      'ag2.day.s.credits_low': 'Doar {left} credite rămase în această perioadă: cumpără sau așteaptă reînnoirea.',
+      'ag2.day.q.campaign': 'Dă-mi trei unghiuri pentru prima campanie', 'ag2.day.q.radar_scan': 'Ce au lansat concurenții noștri recent?',
+      'ag2.day.q.radar_stale': 'Ce au lansat concurenții noștri recent?', 'ag2.day.q.schedule_empty': 'Ce ar trebui să postăm săptămâna aceasta?',
+      'ag2.day.q.score_weak': 'De ce e rata de implicare pe {platform} sub medie și ce ar ridica-o?',
+      'ag2.day.q.score_cadence': 'Cât de des ar trebui să postăm pe {platform} și ce anume?',
       'ag2.err.brand': 'Adaugă mai întâi un brand.', 'ag2.you': 'Tu', 'ag2.agent': 'Agent'
     },
     el: {
@@ -127,6 +169,27 @@
       'ag2.act.confirm': 'Εκτέλεση του «{title}» για {n} μονάδες;', 'ag2.act.started': 'Ξεκίνησε. Παρακολουθήστε το στο {view}.', 'ag2.act.done': 'Έγινε. Δείτε το αποτέλεσμα στο {view}.',
       'ag2.act.preview': 'Η προεπισκόπηση είναι έτοιμη: {n} βήματα, τίποτα δεν εκτελέστηκε. Ελέγξτε και εκτελέστε το στο {view}.', 'ag2.act.result': 'Αποτέλεσμα',
       'ag2.act.remix_static': 'Νέα εικόνα (remix)', 'ag2.act.score_variant': 'Βαθμολόγηση κειμένου', 'ag2.act.team_intent': 'Πλάνο 30 ημερών', 'ag2.act.plan_preview': 'Προεπισκόπηση πλάνου',
+      'ag2.day': 'Σήμερα ο Πράκτορας θα…', 'ag2.day.h': 'Έως τρία βήματα για την επιλεγμένη μάρκα, που διαβάζονται κάθε πρωί από τον οδηγό πρώτων βημάτων, το ραντάρ ανταγωνιστών, το ημερολόγιο, το scorecard και τις μονάδες σας. Ανοίξτε την προβολή που τα κάνει, ρωτήστε τον Πράκτορα ή σημειώστε τα ως έτοιμα. Στο Business και πάνω, το συμβούλιο προσθέτει σημείωμα για το γιατί αυτά τα βήματα σήμερα.',
+      'ag2.day.empty': 'Τίποτα επείγον σήμερα: το κιτ, το ημερολόγιο και το ραντάρ είναι εντάξει. Ρωτήστε τον Πράκτορα τι να δοκιμάσετε μετά.',
+      'ag2.day.ask': 'Ρωτήστε τον Πράκτορα', 'ag2.day.ask.h': 'Ανοίγει το πάνελ με γραμμένη την ερώτηση και επιλεγμένη την κατάλληλη δεξιότητα· μπορείτε να την αλλάξετε πριν την αποστολή.',
+      'ag2.day.done': 'Έτοιμο', 'ag2.day.done.h': 'Σημειώνει το βήμα ως έτοιμο για σήμερα, για όλους στον λογαριασμό. Πατήστε ξανά για αναίρεση.', 'ag2.day.undo': 'Όχι έτοιμο',
+      'ag2.day.refresh': 'Ανανέωση', 'ag2.day.refresh.h': 'Ξαναδιαβάζει τα σήματα και ξαναγράφει το σημείωμα, έως τρεις φορές την ημέρα ανά μάρκα.',
+      'ag2.day.dismiss': 'Απόκρυψη για σήμερα', 'ag2.day.dismiss.h': 'Κρύβει την κάρτα έως αύριο, για όλους στον λογαριασμό.',
+      'ag2.day.hidden': 'Κρυμμένη για σήμερα.', 'ag2.day.show': 'Εμφάνιση', 'ag2.day.upgrade': 'Στο Business και πάνω, το συμβούλιο προσθέτει σημείωμα για το γιατί αυτά τα βήματα σήμερα.',
+      'ag2.day.err': 'Η κάρτα δεν φορτώθηκε.', 'ag2.day.progress': '{n} από {total} έτοιμα',
+      'ag2.day.s.kit': 'Ολοκληρώστε το κιτ μάρκας: λογότυπο και χρώματα, ώστε κάθε διαφήμιση να μοιάζει με εσάς.',
+      'ag2.day.s.campaign': 'Δημιουργήστε την πρώτη καμπάνια: ένα κλικ γράφει και σχεδιάζει τις διαφημίσεις.',
+      'ag2.day.s.connect': 'Συνδέστε έναν λογαριασμό κοινωνικών δικτύων, για απευθείας δημοσίευση.',
+      'ag2.day.s.radar_scan': 'Σαρώστε μία φορά τις διαφημίσεις των ανταγωνιστών: το ραντάρ είναι ακόμη άδειο.',
+      'ag2.day.s.radar_stale': 'Σαρώστε ξανά τους ανταγωνιστές: η τελευταία σάρωση είναι {days} ημερών.',
+      'ag2.day.s.schedule_empty': 'Τίποτα προγραμματισμένο για τις επόμενες {days} ημέρες: σχεδιάστε την εβδομάδα.',
+      'ag2.day.s.score_weak': '{platform}: το ποσοστό αλληλεπίδρασης ({rate} %) είναι κάτω από τον μέσο όρο του δικτύου ({avg} %). Διαβάστε την ανάλυση.',
+      'ag2.day.s.score_cadence': '{platform}: {ppw} αναρτήσεις την εβδομάδα, το ελάχιστο του δικτύου είναι {want}. Δημοσιεύετε συχνότερα.',
+      'ag2.day.s.credits_low': 'Μόνο {left} μονάδες απομένουν αυτή την περίοδο: αγοράστε ή περιμένετε την ανανέωση.',
+      'ag2.day.q.campaign': 'Δώστε μου τρεις οπτικές για την πρώτη καμπάνια', 'ag2.day.q.radar_scan': 'Τι λάνσαραν πρόσφατα οι ανταγωνιστές μας;',
+      'ag2.day.q.radar_stale': 'Τι λάνσαραν πρόσφατα οι ανταγωνιστές μας;', 'ag2.day.q.schedule_empty': 'Τι να δημοσιεύσουμε αυτή την εβδομάδα;',
+      'ag2.day.q.score_weak': 'Γιατί το ποσοστό αλληλεπίδρασης στο {platform} είναι κάτω από τον μέσο όρο και τι θα το ανέβαζε;',
+      'ag2.day.q.score_cadence': 'Πόσο συχνά να δημοσιεύουμε στο {platform} και τι;',
       'ag2.err.brand': 'Προσθέστε πρώτα μια μάρκα.', 'ag2.you': 'Εσείς', 'ag2.agent': 'Πράκτορας'
     },
     fr: {
@@ -167,6 +230,27 @@
       'ag2.act.confirm': 'Lancer « {title} » pour {n} crédits ?', 'ag2.act.started': 'Lancé. Suivez-le dans {view}.', 'ag2.act.done': 'Terminé. Voyez le résultat dans {view}.',
       'ag2.act.preview': 'Aperçu prêt : {n} étapes, rien d’exécuté. Vérifiez et lancez-le dans {view}.', 'ag2.act.result': 'Résultat',
       'ag2.act.remix_static': 'Nouvelle image (remix)', 'ag2.act.score_variant': 'Noter le texte', 'ag2.act.team_intent': 'Plan sur 30 jours', 'ag2.act.plan_preview': 'Aperçu du plan',
+      'ag2.day': 'Aujourd’hui, l’Agent ferait…', 'ag2.day.h': 'Jusqu’à trois étapes pour la marque sélectionnée, lues chaque matin dans le guide de démarrage, le radar des concurrents, le calendrier, le scorecard et vos crédits. Ouvrez la vue qui les réalise, interrogez l’Agent ou cochez-les. En Business et au-dessus, le conseil ajoute une note sur le pourquoi de ces étapes aujourd’hui.',
+      'ag2.day.empty': 'Rien d’urgent aujourd’hui : le kit, le calendrier et le radar sont en ordre. Demandez à l’Agent quoi essayer ensuite.',
+      'ag2.day.ask': 'Demander à l’Agent', 'ag2.day.ask.h': 'Le panneau s’ouvre avec la question rédigée et la compétence adaptée choisie ; vous pouvez la modifier avant l’envoi.',
+      'ag2.day.done': 'Fait', 'ag2.day.done.h': 'Marque l’étape comme faite pour aujourd’hui, pour tout le compte. Cliquez de nouveau pour annuler.', 'ag2.day.undo': 'Pas fait',
+      'ag2.day.refresh': 'Actualiser', 'ag2.day.refresh.h': 'Relit les signaux et réécrit la note, au plus trois fois par jour et par marque.',
+      'ag2.day.dismiss': 'Masquer aujourd’hui', 'ag2.day.dismiss.h': 'Masque la carte jusqu’à demain, pour tout le compte.',
+      'ag2.day.hidden': 'Masquée pour aujourd’hui.', 'ag2.day.show': 'Afficher', 'ag2.day.upgrade': 'En Business et au-dessus, le conseil ajoute une note sur le pourquoi de ces étapes aujourd’hui.',
+      'ag2.day.err': 'La carte n’a pas pu se charger.', 'ag2.day.progress': '{n} sur {total} faites',
+      'ag2.day.s.kit': 'Terminez le kit de marque : logo et couleurs, pour que chaque publicité vous ressemble.',
+      'ag2.day.s.campaign': 'Créez la première campagne : un clic rédige et dessine les publicités.',
+      'ag2.day.s.connect': 'Connectez un compte social, pour publier directement.',
+      'ag2.day.s.radar_scan': 'Scannez une fois les publicités des concurrents : le radar est encore vide.',
+      'ag2.day.s.radar_stale': 'Rescannez les concurrents : le dernier scan date de {days} jours.',
+      'ag2.day.s.schedule_empty': 'Rien n’est programmé pour les {days} prochains jours : planifiez la semaine.',
+      'ag2.day.s.score_weak': '{platform} : le taux d’engagement ({rate} %) est sous la moyenne du réseau ({avg} %). Lisez l’analyse.',
+      'ag2.day.s.score_cadence': '{platform} : {ppw} publications par semaine, le plancher du réseau est {want}. Publiez plus souvent.',
+      'ag2.day.s.credits_low': 'Il ne reste que {left} crédits cette période : rechargez ou attendez le renouvellement.',
+      'ag2.day.q.campaign': 'Donnez-moi trois angles pour la première campagne', 'ag2.day.q.radar_scan': 'Qu’ont lancé nos concurrents récemment ?',
+      'ag2.day.q.radar_stale': 'Qu’ont lancé nos concurrents récemment ?', 'ag2.day.q.schedule_empty': 'Que devrions-nous publier cette semaine ?',
+      'ag2.day.q.score_weak': 'Pourquoi le taux d’engagement sur {platform} est-il sous la moyenne, et qu’est-ce qui le relèverait ?',
+      'ag2.day.q.score_cadence': 'À quelle fréquence publier sur {platform}, et quoi ?',
       'ag2.err.brand': 'Ajoutez d’abord une marque.', 'ag2.you': 'Vous', 'ag2.agent': 'Agent'
     },
     de: {
@@ -207,6 +291,27 @@
       'ag2.act.confirm': '„{title}“ für {n} Credits ausführen?', 'ag2.act.started': 'Gestartet. Verfolgen Sie es in {view}.', 'ag2.act.done': 'Fertig. Das Ergebnis sehen Sie in {view}.',
       'ag2.act.preview': 'Vorschau fertig: {n} Schritte, nichts ausgeführt. Prüfen und ausführen in {view}.', 'ag2.act.result': 'Ergebnis',
       'ag2.act.remix_static': 'Neues Bild (Remix)', 'ag2.act.score_variant': 'Text bewerten', 'ag2.act.team_intent': '30-Tage-Plan', 'ag2.act.plan_preview': 'Plan-Vorschau',
+      'ag2.day': 'Heute würde der Agent…', 'ag2.day.h': 'Bis zu drei Schritte für die gewählte Marke, jeden Morgen gelesen aus dem Einstiegsleitfaden, dem Wettbewerber-Radar, dem Kalender, dem Scorecard und Ihren Credits. Öffnen Sie die Ansicht, die sie erledigt, fragen Sie den Agenten oder haken Sie sie ab. Ab Business fügt der Rat eine Notiz hinzu, warum diese Schritte heute.',
+      'ag2.day.empty': 'Heute nichts Dringendes: Kit, Kalender und Radar sind in Ordnung. Fragen Sie den Agenten, was Sie als Nächstes versuchen könnten.',
+      'ag2.day.ask': 'Agenten fragen', 'ag2.day.ask.h': 'Öffnet das Panel mit der vorformulierten Frage und der passenden Fähigkeit; Sie können sie vor dem Senden ändern.',
+      'ag2.day.done': 'Erledigt', 'ag2.day.done.h': 'Hakt den Schritt für heute ab, für alle im Konto. Erneut klicken macht es rückgängig.', 'ag2.day.undo': 'Nicht erledigt',
+      'ag2.day.refresh': 'Aktualisieren', 'ag2.day.refresh.h': 'Liest die Signale neu und schreibt die Notiz neu, höchstens dreimal am Tag je Marke.',
+      'ag2.day.dismiss': 'Heute ausblenden', 'ag2.day.dismiss.h': 'Blendet die Karte bis morgen aus, für alle im Konto.',
+      'ag2.day.hidden': 'Für heute ausgeblendet.', 'ag2.day.show': 'Anzeigen', 'ag2.day.upgrade': 'Ab Business fügt der Rat eine Notiz hinzu, warum diese Schritte heute.',
+      'ag2.day.err': 'Die Karte konnte nicht geladen werden.', 'ag2.day.progress': '{n} von {total} erledigt',
+      'ag2.day.s.kit': 'Vervollständigen Sie das Marken-Kit: Logo und Farben, damit jede Anzeige nach Ihnen aussieht.',
+      'ag2.day.s.campaign': 'Erstellen Sie die erste Kampagne: ein Klick schreibt und gestaltet die Anzeigen.',
+      'ag2.day.s.connect': 'Verbinden Sie ein Social-Konto, damit die Anzeigen direkt veröffentlicht werden können.',
+      'ag2.day.s.radar_scan': 'Scannen Sie einmal die Anzeigen der Wettbewerber: das Radar ist noch leer.',
+      'ag2.day.s.radar_stale': 'Scannen Sie die Wettbewerber erneut: der letzte Scan ist {days} Tage alt.',
+      'ag2.day.s.schedule_empty': 'Für die nächsten {days} Tage ist nichts geplant: planen Sie die Woche.',
+      'ag2.day.s.score_weak': '{platform}: die Interaktionsrate ({rate} %) liegt unter dem Netzwerkdurchschnitt ({avg} %). Lesen Sie die Analyse.',
+      'ag2.day.s.score_cadence': '{platform}: {ppw} Beiträge pro Woche, die Untergrenze des Netzwerks ist {want}. Posten Sie öfter.',
+      'ag2.day.s.credits_low': 'Nur noch {left} Credits in dieser Periode: aufladen oder auf die Erneuerung warten.',
+      'ag2.day.q.campaign': 'Drei Ansätze für die erste Kampagne, bitte', 'ag2.day.q.radar_scan': 'Was haben unsere Wettbewerber zuletzt gestartet?',
+      'ag2.day.q.radar_stale': 'Was haben unsere Wettbewerber zuletzt gestartet?', 'ag2.day.q.schedule_empty': 'Was sollten wir diese Woche posten?',
+      'ag2.day.q.score_weak': 'Warum liegt die Interaktionsrate auf {platform} unter dem Durchschnitt, und was würde sie heben?',
+      'ag2.day.q.score_cadence': 'Wie oft sollten wir auf {platform} posten, und was?',
       'ag2.err.brand': 'Fügen Sie zuerst eine Marke hinzu.', 'ag2.you': 'Sie', 'ag2.agent': 'Agent'
     }
   };
@@ -584,12 +689,137 @@
     refreshCtx(); drawThread(); drawChats(); drawMeter(); drawTier(); setComposer();
   }
 
+
+  // ---- the Dashboard's daily card (phase 4) -------------------------------------------------
+  // "Today the Agent would…": at most three steps from GET /agent/daily, under the brand card.
+  // Steps are deterministic and free; the council's note arrives on plans with the daily note.
+  // Done ticks and the dismissal are kept in the day's record on the server, never in the browser.
+  var D = { brand: null, rec: null, err: null, busy: false, seq: 0, show: false, host: null };
+  var DAY_HOST_ID = 'dashAgent';
+  function dayCtx() { try { return AP.sidePanel && AP.sidePanel.context ? AP.sidePanel.context() : { view: null, brand: null }; } catch (_) { return { view: null, brand: null }; } }
+  function dayEditor() { var r = document.body && document.body.dataset ? document.body.dataset.role : ''; return !!r && r !== 'viewer'; }
+  function netName(p) { p = String(p || ''); var m = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', pinterest: 'Pinterest', facebook: 'Facebook', threads: 'Threads' }; return m[p.toLowerCase()] || (p.charAt(0).toUpperCase() + p.slice(1)); }
+  function stepVars(step) {
+    var a = step && step.args ? step.args : {}, out = {};
+    Object.keys(a).forEach(function (k) { out[k] = k === 'platform' ? netName(a[k]) : String(a[k] == null ? '' : a[k]); });
+    return out;
+  }
+  function dayHost() {
+    var grid = document.querySelector('.db-grid'); if (!grid) return null;
+    var el = document.getElementById(DAY_HOST_ID);
+    if (!el) {
+      el = h('section', { cls: 'panel db-card db-agent', id: DAY_HOST_ID, 'aria-labelledby': 'dashAgentT' });
+      // a full-width band under the brand and campaigns cards (before the plan card), so the
+      // glass grid's first row stays as it is
+      var plan = document.getElementById('dashPlan');
+      if (plan && plan.parentNode === grid) grid.insertBefore(el, plan); else grid.appendChild(el);
+    }
+    D.host = el;
+    return el;
+  }
+  function loadDaily(force) {
+    var host = dayHost(); if (!host) return;
+    var brand = dayCtx().brand;
+    if (!brand) { D.brand = null; D.rec = null; D.err = null; drawDaily(); return; }
+    if (D.brand === brand && D.rec && !force) { drawDaily(); return; }
+    var seq = ++D.seq; D.brand = brand; D.rec = null; D.err = null; D.show = false; drawDaily();
+    AP.api('/agent/daily?brand=' + enc(brand)).then(function (r) { if (seq !== D.seq) return; D.rec = r || null; drawDaily(); })
+      .catch(function (e) { if (seq !== D.seq) return; D.err = e; drawDaily(); });
+  }
+  function dayOp(body, btn) {
+    if (D.busy || !D.brand) return;
+    D.busy = true; if (btn) btn.disabled = true;
+    body.brand = D.brand;
+    var seq = D.seq;
+    AP.api('/agent/daily', { method: 'POST', body: body }).then(function (r) { if (seq !== D.seq) return; D.rec = r || D.rec; D.show = false; })
+      .catch(function (e) { AP.toast(AP.errMsg(e), true); })
+      .then(function () { D.busy = false; if (seq === D.seq) drawDaily(); });
+  }
+  function askStep(step) {
+    var q = step.code && T('ag2.day.q.' + step.code) !== 'ag2.day.q.' + step.code ? T('ag2.day.q.' + step.code, stepVars(step)) : '';
+    if (AP.sidePanel && AP.sidePanel.open) AP.sidePanel.open();
+    var tries = 0;
+    (function fill() {
+      if (S.els.ask && S.host) {
+        S.skill = step.skill || null;
+        if (q) S.els.ask.value = q;
+        drawSkill(); setComposer();
+        try { S.els.ask.focus(); } catch (_) {}
+        return;
+      }
+      if (++tries < 20) setTimeout(fill, 50);
+    })();
+  }
+  function drawDaily() {
+    var host = D.host || dayHost(); if (!host) return;
+    clear(host);
+    var hd = h('div', { cls: 'db-ch' }, [h('h2', { cls: 'db-ct', id: 'dashAgentT', text: T('ag2.day') })]);
+    var q = hint('ag2.day.h', T('ag2.day')); if (q) hd.appendChild(q);
+    var rec = D.rec;
+    if (rec && rec.date) hd.appendChild(h('span', { cls: 'ag2-day-date', text: String(rec.date) }));
+    host.appendChild(hd);
+    if (!D.brand) { host.appendChild(h('p', { cls: 'ag2-day-note muted', text: T('ag2.err.brand') })); return; }
+    if (D.err) { host.appendChild(h('p', { cls: 'ag2-day-note muted', text: T('ag2.day.err') })); return; }
+    if (!rec) { host.appendChild(h('p', { cls: 'ag2-day-note muted', text: '…' })); return; }
+    var editor = dayEditor();
+    if (rec.dismissed && !D.show) {
+      host.appendChild(h('div', { cls: 'ag2-day-foot' }, [h('span', { text: T('ag2.day.hidden') }),
+        h('button', { type: 'button', cls: 'btn sm ghost', text: T('ag2.day.show'), onclick: function () { D.show = true; drawDaily(); } })]));
+      return;
+    }
+    if (rec.note) host.appendChild(h('p', { cls: 'ag2-day-note', text: String(rec.note) }));
+    var steps = Array.isArray(rec.steps) ? rec.steps : [], done = Array.isArray(rec.done) ? rec.done : [];
+    if (!steps.length) {
+      host.appendChild(h('p', { cls: 'ag2-day-note', text: T('ag2.day.empty') }));
+      host.appendChild(h('div', { cls: 'ag2-day-acts' }, [h('button', { type: 'button', cls: 'btn sm ghost', text: T('ag2.day.ask'),
+        onclick: function () { askStep({ code: '', skill: null }); } })]));
+    } else {
+      var ol = h('ol', { cls: 'ag2-day-steps' });
+      steps.forEach(function (step, i) {
+        var code = String(step.code || '').replace(/[^a-z_]/g, '');
+        var isDone = done.indexOf(code) >= 0;
+        var text = T('ag2.day.s.' + code) !== 'ag2.day.s.' + code ? T('ag2.day.s.' + code, stepVars(step)) : code;
+        var li = h('li', { cls: 'ag2-day-step' + (isDone ? ' done' : ''), 'data-code': code });
+        var tick = h('button', { type: 'button', cls: 'ag2-day-tick', 'aria-pressed': isDone ? 'true' : 'false',
+          'aria-label': isDone ? T('ag2.day.undo') : T('ag2.day.done'), title: T('ag2.day.done.h'), text: isDone ? '✓' : String(i + 1), disabled: !editor,
+          onclick: function () { dayOp({ op: isDone ? 'undo' : 'done', step: code }, tick); } });
+        var body = h('div', { cls: 'ag2-day-body' }, [h('p', { text: text })]);
+        var acts = h('div', { cls: 'ag2-day-acts' });
+        var view = step.view && /^[a-z][a-z0-9-]{0,39}$/.test(step.view) ? step.view : null;
+        if (view) acts.appendChild(h('button', { type: 'button', cls: 'btn sm ghost ag2-day-open', text: T('ag2.card.open', { view: viewLabel(view) || view }),
+          onclick: function () { location.hash = hashFor(view); } }));
+        if (step.skill || T('ag2.day.q.' + code) !== 'ag2.day.q.' + code) acts.appendChild(h('button', { type: 'button', cls: 'btn sm ghost ag2-day-ask', text: T('ag2.day.ask'), title: T('ag2.day.ask.h'),
+          onclick: function () { askStep(step); } }));
+        body.appendChild(acts);
+        li.appendChild(tick); li.appendChild(body);
+        ol.appendChild(li);
+      });
+      host.appendChild(ol);
+    }
+    var foot = h('div', { cls: 'ag2-day-foot' });
+    if (steps.length) foot.appendChild(h('span', { cls: 'ag2-day-prog', text: T('ag2.day.progress', { n: done.length, total: steps.length }) }));
+    if (!rec.noted) foot.appendChild(h('span', { cls: 'ag2-day-up', text: T('ag2.day.upgrade') }));
+    if (editor && rec.noted && Number(rec.refresh_left || 0) > 0) {
+      var rb = h('button', { type: 'button', cls: 'btn sm ghost ag2-day-refresh', text: T('ag2.day.refresh'), title: T('ag2.day.refresh.h'),
+        onclick: function () { dayOp({ op: 'refresh' }, rb); } });
+      foot.appendChild(rb);
+      var rq = hint('ag2.day.refresh.h', T('ag2.day.refresh')); if (rq) foot.appendChild(rq);
+    }
+    if (editor && !rec.dismissed) {
+      var db = h('button', { type: 'button', cls: 'btn sm ghost ag2-day-dismiss', text: T('ag2.day.dismiss'), title: T('ag2.day.dismiss.h'),
+        onclick: function () { dayOp({ op: 'dismiss' }, db); } });
+      foot.appendChild(db);
+      var dq = hint('ag2.day.dismiss.h', T('ag2.day.dismiss')); if (dq) foot.appendChild(dq);
+    }
+    host.appendChild(foot);
+  }
   function render(host, api) { S.host = host; S.api = api; host.classList.add('ag2'); draw(); }
   AP.registerSidePanel({ id: 'agent', label: 'ag2.nav', icon: 'spark', order: 90, render: render });
+  if (dayCtx().view === 'dashboard' && dayCtx().brand) loadDaily(false);
   if (AP.on) {
-    AP.on('view:changed', function () { refreshCtx(); });
-    AP.on('brand:changed', function () { refreshCtx(); });
+    AP.on('view:changed', function (ev) { refreshCtx(); if (ev && ev.view === 'dashboard') loadDaily(false); });
+    AP.on('brand:changed', function () { refreshCtx(); if (dayCtx().view === 'dashboard') loadDaily(true); });
     AP.on('selection:changed', function () { refreshCtx(); });
-    AP.on('locale:changed', function () { if (S.host) draw(); });
+    AP.on('locale:changed', function () { if (S.host) draw(); if (D.host) drawDaily(); });
   }
 })(window.AdPilot);

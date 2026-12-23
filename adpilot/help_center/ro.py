@@ -1115,6 +1115,12 @@ C = {
                  "să înceapă ceva, iar rezultatul se deschide în ecranul lui. Publicarea nu rulează niciodată dintr-un card: planul "
                  "este doar previzualizat, iar Calendarul cu revizorul dumneavoastră îl execută. În planul Free propunerile apar "
                  "cu mesajul planului."),
+                ("Panoul de bord poartă cardul zilnic al Agentului, [[ag2.day]]: cel mult trei pași pentru brandul selectat, "
+                 "citiți în fiecare dimineață din ghidul de început, radarul concurenților, calendar, scorecard și creditele "
+                 "dumneavoastră, gratuit în orice plan. Fiecare pas deschide ecranul care îl face, [[ag2.day.ask]] deschide "
+                 "panoul cu întrebarea scrisă, iar [[ag2.day.done]] îl bifează pentru toți din cont. În planurile "
+                 "{agent_daily_plans}, consiliul adaugă o notă despre de ce acești pași azi, iar [[ag2.day.refresh]] reface "
+                 "cardul de cel mult trei ori pe zi."),
                 ("Contorizare: un răspuns Standard costă un credit la fiecare {agent_per_credit} schimburi, iar contorul "
                  "de sub caseta de mesaj arată unde vă aflați în blocul curent. În fiecare lună planul dumneavoastră aduce "
                  "credite de Agent din partea casei ({agent_ladder}); ele se folosesc înaintea creditelor proprii și nu se "

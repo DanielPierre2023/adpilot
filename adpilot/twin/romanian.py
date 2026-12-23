@@ -69,8 +69,30 @@ def estimate_trim(master, track):
     return full / 1000
 
 
+def _matching_padding(video, trim):
+    """Require a repeated opening frame followed by motion at the expected cut.
+
+    A delayed soundtrack alone is insufficient reason to remove picture frames.
+    Tolerate slight codec noise and one frame of timing quantization.
+    """
+    count = round(trim * 30)
+    proc = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror",
+                           "-i", video, "-an", "-frames:v", str(count + 3),
+                           "-vf", "fps=30,scale=96:96", "-pix_fmt", "gray",
+                           "-f", "rawvideo", "-"], capture_output=True, timeout=30)
+    if proc.returncode or len(proc.stdout) != (count + 3) * 96 * 96:
+        raise Rejected("Cannot verify the beginning of the scene.")
+    frames = np.frombuffer(proc.stdout, np.uint8).reshape(-1, 96 * 96).astype(np.int16)
+    change = np.abs(frames - frames[0]).mean(axis=1)
+    return bool(change[:count].max() <= .15 and change[count:].max() >= .5)
+
+
 def scene_trim(video, speech, duration):
     trim = estimate_trim(speech, levels(video))
+    if trim and not _matching_padding(video, trim):
+        # The assembler replaces this soundtrack with the original narration.
+        # Preserve the picture when only the provider audio proves a delay.
+        return 0.
     if trim and probe_duration(video) - trim + .04 < duration:
         raise Rejected("Correcting the scene would cut off the final word.")
     if trim:

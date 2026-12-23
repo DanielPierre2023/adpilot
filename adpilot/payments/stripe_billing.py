@@ -312,7 +312,7 @@ def product_description(spec: dict) -> str:
     if f.get("twins"):
         tools.append(n(f["twins"], "twins") + " (own face and voice)")
     if f.get("agent_credits"):
-        tools.append(n(f["agent_credits"], "Agent credits") + "/month" + (", Maxim tier" if f.get("agent_maxim") else ""))
+        tools.append(n(f["agent_credits"], "Agent credits") + "/month" + (", Maxim tier" if f.get("agent_maxim") else "") + (" + note" if f.get("agent_daily") else ""))
     nets = list(p["paid_networks"])
     if nets:
         tools.append("paid ads on " + ("all networks" if len(nets) >= len(ent.ALL_NETWORKS) else ", ".join(nets)))

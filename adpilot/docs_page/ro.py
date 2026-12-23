@@ -310,6 +310,14 @@ C = {
                  "echipei, plan_preview prin planificatorul guvernat cu issue=false (cel mult trei pași; executed_actions este "
                  "mereu 0, publicarea rămâne în Calendar, cu revizorul). Doar editori; un brand pe care contul nu îl vede "
                  "primește 404; planul Free primește codul 402 al ecranului."),
+                ("Cardul zilnic (faza 4): GET /agent/daily cu brandul întoarce cardul de azi, construit la prima citire și "
+                 "păstrat pe brand și pe zi în magazie: cel mult trei pași doar din date deja stocate (ghidul de început, "
+                 "vechimea radarului, următoarele șapte zile din calendar, scorecard, soldul de credite; niciodată un apel în "
+                 "rețea), fiecare cu ecranul și abilitatea din panou la care duce. În planurile cu agent_daily (Business și "
+                 "mai sus) consiliul scrie o notă o singură dată, pe modelul rapid, în limite fixe, ca un cost al casei; o notă "
+                 "eșuată păstrează pașii. POST /agent/daily cu brand și op (refresh, done, undo, dismiss, plus step pentru "
+                 "bife) este pentru editori; refresh este limitat la trei pe zi pentru fiecare brand și răspunde 429 "
+                 "agent_daily_limit peste limită."),
                 ("Operatorul poate opri Agentul pentru toate spațiile de lucru scoțând agent din lista uneltelor de "
                  "inteligență; rutele răspund atunci 404 cu codul agent_disabled, iar panoul spune că Agentul este oprit. "
                  "Cererile sunt limitate ca ritm per cont."),

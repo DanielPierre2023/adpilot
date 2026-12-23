@@ -28,6 +28,8 @@ def fake_model(monkeypatch):
         calls.append({"fast": fast, "user": user, "model": model.__name__})
         if model.__name__ == "IntentPick":
             return model(skill="variator" if "variant" in user.lower() else "copy")
+        if model.__name__ == "Note":
+            return model(note="Finish the kit and start the first campaign today. The rest follows.")
         if model.__name__ == "Answer":
             n = sum(1 for c in calls if c["model"] == "Answer")
             user = user.split("USER:")[-1]          # the newest turn decides, not the history
@@ -280,4 +282,67 @@ def test_action_card_shows_the_estimate_before_running(base_url, fake_model, mon
         assert "Upgrade" in page.locator(".toast").last.inner_text()
         assert len(started) == 1
         assert page.evaluate("() => window.__cspv") == [] and not errors, errors
+        browser.close()
+
+
+def test_dashboard_daily_card_lists_the_first_run_steps(base_url, fake_model):
+    """The Dashboard carries "Today the Agent would…" under the brand card: the seeded
+    brand has colours but no logo, no campaign and no connected network, so the three
+    first-run steps show. Open goes to the view, Done persists across a reload, Ask opens
+    the panel with the question prefilled, and a Business account gets the refresh button
+    and the council's note on refresh."""
+    with pw.sync_playwright() as p:
+        browser, admin = _ctx(p, base_url)
+        _seed(admin, base_url)
+        ctx = _second_account(admin, base_url, "creator")
+        page = ctx.new_page()
+        page.set_viewport_size({"width": 1366, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(base_url + "/app")
+        page.wait_for_function(READY, timeout=20000)
+        page.wait_for_selector("#dashAgent .ag2-day-step", timeout=15000)
+        codes = page.evaluate("() => [...document.querySelectorAll('#dashAgent .ag2-day-step')].map(e => e.dataset.code)")
+        assert codes == ["kit", "campaign", "connect"]
+        assert page.locator("#dashAgent").evaluate("e => e.nextElementSibling && e.nextElementSibling.id") == "dashPlan"
+        box = page.locator("#dashAgent").bounding_box(); camp = page.locator("#dashCamp").bounding_box()
+        assert box["width"] > 900 and box["y"] >= camp["y"] + camp["height"] - 1      # a full-width band under the first row
+        assert "0 of 3 done" in page.locator("#dashAgent .ag2-day-prog").text_content()
+        assert page.locator("#dashAgent .ag2-day-up").count() == 1            # Creator: the note needs Business
+        assert page.locator("#dashAgent .ag2-day-refresh").count() == 0
+        # Done persists in the day's record
+        page.click("#dashAgent .ag2-day-step[data-code='campaign'] .ag2-day-tick")
+        page.wait_for_selector("#dashAgent .ag2-day-step[data-code='campaign'].done")
+        page.reload()
+        page.wait_for_function(READY, timeout=20000)
+        page.wait_for_selector("#dashAgent .ag2-day-step[data-code='campaign'].done", timeout=15000)
+        assert "1 of 3 done" in page.locator("#dashAgent .ag2-day-prog").text_content()
+        # Ask opens the panel with the question written and the skill chosen
+        page.click("#dashAgent .ag2-day-step[data-code='campaign'] .ag2-day-ask")
+        page.wait_for_selector(PANEL, state="visible")
+        page.wait_for_function("() => (document.getElementById('ag2Ask') || {}).value === 'Give me three angles for the first campaign'")
+        # Open goes to the view that does it
+        page.click("#dashAgent .ag2-day-step[data-code='kit'] .ag2-day-open")
+        page.wait_for_function("() => location.hash === '#brandkit'")
+        page.evaluate("() => { location.hash = '#dashboard'; }")
+        page.wait_for_selector("#dashAgent .ag2-day-step", timeout=15000)
+        # Business: Refresh rewrites the card and the note arrives from the (fake) council
+        h = {"Content-Type": "application/json", "Origin": base_url}
+        aid = ctx.request.get(base_url + "/auth/me").json()["accountId"]
+        r = admin.request.post(base_url + f"/admin/api/accounts/{aid}/plan", data=json.dumps({"plan": "business"}), headers=h)
+        assert r.status == 200, r.text()
+        page.reload()
+        page.wait_for_function(READY, timeout=20000)
+        page.wait_for_selector("#dashAgent .ag2-day-refresh", timeout=15000)
+        page.click("#dashAgent .ag2-day-refresh")
+        page.wait_for_selector("#dashAgent .ag2-day-note:not(.muted)", timeout=15000)
+        assert "first campaign" in page.locator("#dashAgent .ag2-day-note").inner_text()
+        assert page.locator("#dashAgent .ag2-day-up").count() == 0
+        # Hide for today keeps a one-line stub with Show
+        page.click("#dashAgent .ag2-day-dismiss")
+        page.wait_for_function("() => document.querySelectorAll('#dashAgent .ag2-day-step').length === 0")
+        assert page.locator("#dashAgent .ag2-day-foot button").count() == 1   # only "Show" remains
+        page.click("#dashAgent .ag2-day-foot button")
+        page.wait_for_selector("#dashAgent .ag2-day-step")
+        assert not errors and page.evaluate("() => window.__cspv") == []
         browser.close()

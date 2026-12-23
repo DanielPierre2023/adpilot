@@ -192,3 +192,19 @@ def test_pricing_margins_doc_names_every_weight():
     assert "Trial" in doc and "VAT" in doc
     # the doc is internal: it may name providers, but it must never be served to tenants
     assert not (ROOT / "adpilot" / "PRICING_MARGINS.md").exists()
+
+
+def test_daily_card_notes_stay_a_small_share_of_the_plan_price():
+    """The Dashboard's daily note is a house cost on Business and up: every brand of the
+    plan rebuilt to the refresh limit every day must stay under 2 % of the monthly price."""
+    from adpilot.agent import costs as ac
+    from adpilot import entitlements as e
+
+    fx = _fx()
+    assert ac.daily_usd() > 0
+    for plan in ("business", "agency", "agency_pro"):
+        p = e.PLANS[plan]
+        assert p["features"]["agent_daily"]
+        month_eur = ac.daily_month_usd(int(p["brands"])) * fx
+        assert month_eur <= 0.02 * float(p["price_annual_month_eur"]), (plan, month_eur)
+    assert not e.PLANS["free"]["features"]["agent_daily"] and not e.PLANS["creator"]["features"]["agent_daily"]

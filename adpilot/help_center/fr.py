@@ -1152,6 +1152,12 @@ C = {
                  "[[ag2.act.run]] vous demande de confirmer un coût avant tout démarrage, et le résultat s’ouvre dans sa propre vue. "
                  "La publication ne part jamais d’une carte : le plan est seulement prévisualisé et le Calendrier avec votre "
                  "relecteur l’exécute. En Free, les propositions s’affichent avec le message du forfait."),
+                ("Le tableau de bord porte la carte quotidienne de l’Agent, [[ag2.day]] : jusqu’à trois étapes pour la marque "
+                 "sélectionnée, lues chaque matin dans le guide de démarrage, le radar des concurrents, le calendrier, le "
+                 "scorecard et vos crédits, gratuites dans tous les forfaits. Chaque étape ouvre la vue qui la réalise, "
+                 "[[ag2.day.ask]] ouvre le panneau avec la question rédigée, et [[ag2.day.done]] la coche pour tout le "
+                 "compte. Dans les forfaits {agent_daily_plans}, le conseil ajoute une note sur le pourquoi de ces étapes "
+                 "aujourd’hui, et [[ag2.day.refresh]] refait la carte jusqu’à trois fois par jour."),
                 ("Décompte : une réponse Standard coûte un crédit pour {agent_per_credit} échanges, et le compteur sous "
                  "la zone de message indique où vous en êtes dans le bloc en cours. Chaque mois, votre forfait apporte "
                  "des crédits Agent offerts par la maison ({agent_ladder}) ; ils sont utilisés avant vos propres crédits "
