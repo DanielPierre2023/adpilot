@@ -5,7 +5,7 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.ref == 'refs/heads/feature/twin-avatars-release' && 25 || 360 }}
+    timeout-minutes: ${{ github.ref == 'refs/heads/feature/twin-ro-timing' && 25 || 360 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +22,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.ref == 'refs/heads/feature/twin-avatars-release' && 25 || 360 }}
+    timeout-minutes: ${{ github.ref == 'refs/heads/feature/twin-ro-timing' && 25 || 360 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,7 +34,7 @@ jobs:
 
   js:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.ref == 'refs/heads/feature/twin-avatars-release' && 25 || 360 }}
+    timeout-minutes: ${{ github.ref == 'refs/heads/feature/twin-ro-timing' && 25 || 360 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,7 +54,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.ref == 'refs/heads/feature/twin-avatars-release' && 25 || 360 }}
+    timeout-minutes: ${{ github.ref == 'refs/heads/feature/twin-ro-timing' && 25 || 360 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
