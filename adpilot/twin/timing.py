@@ -51,7 +51,30 @@ def _pause_map(tokens, active, prefix):
     return anchors
 
 
-def align(text: str, levels: list[int]) -> list[Word]:
+def _snap_ro_numbers(tokens, active, cuts, levels, threshold):
+    """Keep the previous vowel lit until a clear stop before a Romanian number."""
+    for i, token in enumerate(tokens[1:], 1):
+        # Restrict to the measured /t/ in trei. Exclude decimals and ordinals.
+        if not re.fullmatch(r"3[.!?,;:]?", token) or not re.fullmatch(
+                r"[^\W\d_]+[aeiouăîâ]", tokens[i-1].casefold()):
+            continue
+        start, end = cuts[i], cuts[i+1]
+        if active[start] - active[start-1] > 1:
+            continue  # already anchored to a pause
+        candidates = []
+        for k in range(start+1, min(start+10, end-4)):
+            gap = active[k] - active[k-1] - 1
+            if gap >= 8 or active[k] - active[start] > 10:
+                break
+            if gap < 2 or active[k+4] - active[k] != 4:
+                continue
+            if max(levels[active[k]:active[k]+3]) >= 4 * threshold:
+                candidates.append(k)
+        if len(candidates) == 1:
+            cuts[i] = candidates[0]
+
+
+def align(text: str, levels: list[int], *, language: str = "") -> list[Word]:
     """Allocate syllable weights over audible 20 ms frames, snapping to nearby pauses.
 
     This is acoustic timing, not word recognition. Keep repeated lines scene-local.
@@ -89,11 +112,13 @@ def align(text: str, levels: list[int]) -> list[Word]:
             choices = range(max(lo, mid-radius), min(hi, mid+radius)+1)
             cuts.append(min(choices, key=lambda k: abs(k-mid) - .8*min(10, active[k]-active[k-1]-1)))
         cuts.append(anchors[right])
+    if language.lower().split("-")[0] == "ro":
+        _snap_ro_numbers(tokens, active, cuts, levels, threshold)
     return [Word(w, active[a]/50, (active[b-1]+1)/50)
             for w, a, b in zip(tokens, cuts, cuts[1:])]
 
 
-def narration(path: str, text: str) -> tuple[float, list[Word]]:
+def narration(path: str, text: str, *, language: str = "") -> tuple[float, list[Word]]:
     """Measure decoded duration rather than padded avatar length or MP3 metadata."""
     proc = subprocess.run([ffmpeg_exe(), "-v", "error", "-nostdin", "-i", path, "-vn",
                            "-t", "601", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1"],
@@ -102,4 +127,4 @@ def narration(path: str, text: str) -> tuple[float, list[Word]]:
         raise ValueError("Unreadable narration")
     pcm = memoryview(proc.stdout).cast("h")
     levels = [max(map(abs, pcm[i:i+160])) for i in range(0, len(pcm), 160)]
-    return len(pcm)/8000, align(text, levels)
+    return len(pcm)/8000, align(text, levels, language=language)

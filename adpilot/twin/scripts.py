@@ -777,7 +777,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                     bp = os.path.join(workdir, f"b{i}.mp4")
                     with open(bp, "wb") as f:
                         f.write(broll)
-            length, words = narration(ap, sc["text"])
+            length, words = narration(ap, sc["text"], language="ro" if is_ro else "")
             # Round up to a frame so the last consonant is never cut off.
             # Decoding at 8 kHz may round a frame boundary up by one sample.
             seconds = max(.5, math.ceil((length - 1 / 8000) * FPS) / FPS)
