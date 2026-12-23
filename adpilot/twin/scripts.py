@@ -508,7 +508,7 @@ def _talk_prompt(sc: dict, language: str = "") -> str:
         return ("Speak Romanian in precise sync with the supplied audio. Close both lips for "
                 "m, b and p, round them for o and u, and relax the mouth during pauses. "
                 "Face the camera, keep the lips clearly visible, use restrained head movement, "
-                "hands at rest. Preserve the original framing, lighting and background.")
+                "hands at rest, a steady camera, no abrupt turns or zooms. Keep the face in sharp focus. Preserve the original framing, lighting and background.")
     return TALK_PROMPT
 
 
@@ -779,7 +779,8 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                         f.write(broll)
             length, words = narration(ap, sc["text"])
             # Round up to a frame so the last consonant is never cut off.
-            seconds = max(.5, math.ceil(length * FPS) / FPS)
+            # Decoding at 8 kHz may round a frame boundary up by one sample.
+            seconds = max(.5, math.ceil((length - 1 / 8000) * FPS) / FPS)
             trim = 0.
             if is_ro:
                 speech = romanian.levels(ap)
@@ -798,12 +799,12 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                 fitted, bfit = cp, bp
                 if bfit and secs >= BROLL_S + 2:
                     a1 = round((secs - BROLL_S) * FPS / 2) / FPS
-                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
+                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, presenter=True, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
                     inputs.append(SceneInput(duration=float(BROLL_S), kind="clip", path=bfit))
-                    inputs.append(SceneInput(duration=secs - a1 - BROLL_S, kind="clip", path=fitted,
+                    inputs.append(SceneInput(duration=secs - a1 - BROLL_S, kind="clip", path=fitted, presenter=True,
                                              trim_start=trim + a1 + BROLL_S))
                 else:
-                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
+                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, presenter=True, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
                 if style != "off":
                     caps.append({"start": round(t, 2), "end": round(t + secs, 2), "text": sc["text"]})
                 t += secs

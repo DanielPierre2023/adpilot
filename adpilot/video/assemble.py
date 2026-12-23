@@ -460,6 +460,7 @@ class SceneInput:
     voiceover_path: Optional[str] = None
     voice_delay: float = 0.15
     words: Optional[list] = None      # captions.Word list: the voice-over's word times, from its start
+    presenter: bool = False
 
 
 @dataclass
@@ -518,12 +519,12 @@ def _still_segment(src_png: str, overlay_png: str, d: float, W: int, H: int, out
 
 
 def _clip_segment(clip: str, overlay_png: str, trim: float, d: float, W: int, H: int, out: str,
-                  fade_in: bool) -> None:
+                  fade_in: bool, *, presenter: bool = False) -> None:
     from .fit import ffmpeg_fit
 
     frames = max(2, int(round(d * FPS)))
     sw, sh = probe_dims(clip)
-    vf = (ffmpeg_fit(W, H, sw, sh, "0:v", "fit") + ";"
+    vf = (ffmpeg_fit(W, H, sw, sh, "0:v", "fit", presenter=presenter) + ";"
           f"[fit]fps={FPS},tpad=stop_mode=clone:stop_duration={d:.3f},trim=duration={d:.3f},"
           f"setpts=PTS-STARTPTS[b];"
           f"[1:v]format=rgba,fade=t=in:st=0.15:d=0.35:alpha=1[t];[b][t]overlay=0:0")
@@ -532,7 +533,7 @@ def _clip_segment(clip: str, overlay_png: str, trim: float, d: float, W: int, H:
     vf += ",format=yuv420p[v]"
     _run(["-ss", f"{max(0.0, trim):.3f}", "-i", clip, "-loop", "1", "-t", f"{d:.3f}", "-i", overlay_png,
           "-filter_complex", vf, "-map", "[v]", "-frames:v", str(frames), "-r", str(FPS),
-          "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out])
+          "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16" if presenter else "18", out])
 
 
 def assemble(spot: SpotInput, workdir: str, out_path: str, *,
@@ -584,7 +585,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         beat()
         fade = sc.transition in ("fade", "zoom", "slide") and i > 0
         if sc.kind == "clip" and sc.path:
-            _clip_segment(sc.path, str(ov), sc.trim_start, d, W, H, str(seg), fade)
+            _clip_segment(sc.path, str(ov), sc.trim_start, d, W, H, str(seg), fade, presenter=sc.presenter)
         else:
             src = wd / f"src{i}.png"
             if sc.kind == "image" and sc.path:

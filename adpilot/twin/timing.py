@@ -28,7 +28,7 @@ def _pause_map(tokens, active, prefix):
         candidates = {}
         for (i, start), (cost, path) in paths.items():
             if not final:
-                candidates[i, start] = (cost + min(7., pause/5), path)
+                candidates[i, start] = (cost + min(20., pause/4), path)
             elapsed = k-start
             low = n if final else max(i+1, n-(size-k)//2)
             high = min(n if final else n-1, i+elapsed//2)

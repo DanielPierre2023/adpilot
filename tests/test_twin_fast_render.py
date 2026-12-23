@@ -68,3 +68,21 @@ def test_repeated_numbers_and_sentence_boundary():
 def test_click_before_greeting_does_not_light_caption():
     words = timing.align("Bună! Mâine.", [500] + [0]*10 + [800]*20 + [0]*20 + [800]*24)
     assert [w.start for w in words] == [.22, 1.02]
+
+
+def test_foreground_detail_is_opt_in_and_backdrop_only_is_blurred():
+    from adpilot.video.fit import ffmpeg_fit
+    default = ffmpeg_fit(1080, 1920, 540, 720)
+    assert "lanczos" not in default
+    graph = ffmpeg_fit(1080, 1920, 540, 720, presenter=True)
+    background, foreground = graph.split("[fitB]scale")
+    assert "boxblur" in background and "scale=540:960" in background
+    assert "lanczos" in foreground and "blur" not in foreground
+    matched = ffmpeg_fit(1080, 1920, 540, 960, presenter=True)
+    assert "lanczos" in matched and "blur" not in matched
+
+
+def test_pronunciation_and_subtitle_text_remain_separate():
+    sc = {"text": "În Micro 3, mâine!"}
+    assert scripts.spoken_text({"language": "ro"}, sc) == "În mi-cro 3, mâine!"
+    assert sc["text"] == "În Micro 3, mâine!"

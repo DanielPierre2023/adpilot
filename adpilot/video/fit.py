@@ -55,16 +55,21 @@ def fit_image(data: bytes, W: int, H: int, *, fmt: str = "JPEG") -> Optional[byt
         return None
 
 
-def ffmpeg_fit(W: int, H: int, sw: int, sh: int, src: str = "0:v", out: str = "b") -> str:
+def ffmpeg_fit(W: int, H: int, sw: int, sh: int, src: str = "0:v", out: str = "b", *, presenter: bool = False) -> str:
     """The filtergraph fragment that fits the ``src`` stream into ``W x H``: a blur fill
     when the aspects differ, a cover crop otherwise. Only numbers and our own labels
     reach the parser."""
+    # Preserve facial detail on the foreground only. Blur the backdrop at
+    # reduced resolution before enlarging it, avoiding a full-HD blur per frame.
+    scale = ":flags=lanczos" if presenter else ""
     if mismatch(sw, sh, W, H):
-        r = max(8, min(W, H) // 50)
+        bw, bh = (max(32, W//4*2), max(32, H//4*2)) if presenter else (W, H)
+        expand = f",scale={W}:{H}" if presenter else ""
+        r = min(max(8, min(bw, bh) // 50), min(bw, bh)//4)
         return (f"[{src}]split=2[fitA][fitB];"
-                f"[fitA]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                f"[fitA]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
                 f"boxblur=luma_radius={r}:luma_power=3:chroma_radius={max(4, r // 2)}:chroma_power=3,"
-                f"eq=brightness=-0.07:saturation=0.9[fitBg];"
-                f"[fitB]scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2[fitFg];"
+                f"eq=brightness=-0.07:saturation=0.9{expand}[fitBg];"
+                f"[fitB]scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2{scale}[fitFg];"
                 f"[fitBg][fitFg]overlay=({W}-w)/2:({H}-h)/2,setsar=1[{out}]")
-    return f"[{src}]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[{out}]"
+    return f"[{src}]scale={W}:{H}:force_original_aspect_ratio=increase{scale},crop={W}:{H},setsar=1[{out}]"
