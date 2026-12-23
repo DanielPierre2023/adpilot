@@ -45,3 +45,9 @@ This is a heuristic for initial consonants. It cannot recognize a mismatched tra
 On the same five short tests, 22 estimated contacts covered 44 frames. Large source jumps changed from 80 to 73 and consecutive uses of the same source frame from 183 to 154, including silence. Repeating a frame can be appropriate in silence. Neither count is a measure of correct lip closure. All five re-encoded audio tracks retained zero measured lag. These are development results on one sentence and one person. Held-out validation remains necessary.
 
 A second 7.7-second Romanian excerpt exposed missed voiced closures. A narrow fallback for b accepts two consecutive low-energy frames before a strong release. Estimated contact coverage on that excerpt increased from two to three of five eligible word starts. The excerpt informed this change and should no longer count as held-out validation. No phonetic ground truth was available. Do not equate cue counts with correct timing.
+
+## Short stop releases
+
+When the 30 fps detector cannot place an initial b or p, inspect 10 ms audio blocks around the estimated onset. For b, require a low-frequency valley and a strong sustained rise. For p, require a quiet gap before the release. Reject multiple candidates, overlap with an earlier cue, and candidates too far into the preceding word. This step changes mouth selection only. It never shifts the soundtrack or rewrites caption timestamps.
+
+On the 7.7-second development excerpt, this added a candidate for “binevoit” (four of five eligible starts). “Pășească” remained unresolved. On a separate 6.4-second passage from the same recording, one of two starts received a cue. All five looks share each narration and therefore share the same estimated times. The independent sample size is the number of passages, not the number of video renders. These are counts of proposed cues, not measured phonetic accuracy.

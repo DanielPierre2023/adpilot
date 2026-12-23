@@ -118,3 +118,24 @@ class LocalSync(unittest.TestCase):
         self.assertFalse(romanian_closures(pcm, "Pa").any())
         pcm[:533] *= 3
         self.assertFalse(romanian_closures(pcm, "Ba").any())
+
+    def test_subframe_voiced_release_and_unvoiced_rejection(self):
+        from adpilot.twin.local_sync import _fine_contact
+        t = np.arange(RATE) / RATE
+        pcm = np.sin(2*np.pi*200*t)
+        pcm[7360:8000] *= .32
+        self.assertEqual(_fine_contact(pcm, .56, .8, 'b', .3), 15)
+        self.assertIsNone(_fine_contact(pcm, .56, .8, 'p', .3))
+        pcm = np.sin(2*np.pi*1200*t)
+        pcm[7360:8000] *= .32
+        self.assertIsNone(_fine_contact(pcm, .56, .8, 'b', .3))
+
+    def test_fine_stop_is_bounded_and_unambiguous(self):
+        from adpilot.twin.local_sync import _fine_contact
+        pcm = np.sin(2*np.pi*500*np.arange(RATE)/RATE)
+        pcm[7040:8000] = 0
+        self.assertEqual(_fine_contact(pcm, .55, .8, 'p', .3), 15)
+        self.assertIsNone(_fine_contact(pcm, .55, .8, 'p', .5))
+        pcm[9280:10240] = 0
+        self.assertIsNone(_fine_contact(pcm, .55, .8, 'p', .3))
+        self.assertIsNone(_fine_contact(np.zeros(RATE), .55, .8, 'p', .3))

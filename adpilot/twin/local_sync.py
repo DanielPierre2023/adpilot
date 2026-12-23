@@ -69,6 +69,43 @@ def track(frames, anchor):
     return positions
 
 
+def _fine_contact(pcm, start, end, stop, lower):
+    """Recover a single supported stop missed by video-rate analysis.
+
+    Work on 10 ms windows so a release does not obscure the preceding valley.
+    Limit the search to this word and the latter half of its predecessor.
+    """
+    hop = RATE // 100
+    blocks = pcm[:len(pcm)//hop*hop].reshape(-1, hop).astype(float)
+    levels = blocks.std(axis=1)
+    peak = max(.001, np.percentile(levels, 95))
+    levels /= peak
+    candidates = []
+    center = round(start * 100)
+    radius = 20 if stop == "p" else 10
+    lo = max(6, center-radius, round(lower * 100)+4)
+    hi = min(len(levels)-3, center+radius+1, round(end * 100)-2)
+    for k in range(lo, hi):
+        valley = levels[k-4:k]
+        if levels[k] < .50 or min(levels[k+1:k+3]) < .40:
+            continue
+        if stop == "p":
+            if max(levels[k-6:k-1]) > .10 or valley[-1] > .18:
+                continue
+        else:
+            if max(valley) > .45 or min(valley) < .04 or levels[k] < 2*max(valley):
+                continue
+            # A voiced /b/ can hold substantial low-frequency energy.
+            samples = blocks[k-4:k].ravel()
+            spectrum = abs(np.fft.rfft(samples * np.hanning(len(samples))))**2
+            if spectrum[2:16].sum() < .80 * spectrum.sum():
+                continue
+        candidates.append(k)
+    if len(candidates) != 1:
+        return None
+    return round(candidates[0] * FPS / 100)
+
+
 def romanian_closures(pcm, text):
     """Estimate word-initial bilabial contact from a matching Romanian script."""
     from .timing import align
@@ -89,7 +126,7 @@ def romanian_closures(pcm, text):
     frames = np.array_split(pcm, n)
     rms = np.array([np.sqrt(np.mean(f.astype(float)**2)) for f in frames])
     peak = max(.001, np.percentile(rms, 95))
-    for word in words:
+    for index, word in enumerate(words):
         first = word.text.casefold().lstrip('„“"«(')[:1]
         if first not in {"m", "p", "b"} or word.end - word.start < .10:
             continue
@@ -120,6 +157,12 @@ def romanian_closures(pcm, text):
             if releases:
                 k = min(releases, key=lambda x: abs(x-start))
                 mask[k-2:k] = True
+            elif index:
+                previous = words[index-1]
+                lower = (previous.start + previous.end) / 2
+                k = _fine_contact(pcm, word.start, word.end, first, lower)
+                if k is not None and k >= 2 and not mask[max(0, k-4):k].any():
+                    mask[k-2:k] = True
     return mask
 
 
