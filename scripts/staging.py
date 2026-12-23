@@ -19,7 +19,7 @@ from adpilot.staging_access import staging_config_proofs
 ROOT = Path(__file__).resolve().parents[1]
 CF = ROOT / "deploy/cloudflare"
 BRANCH = "refs/heads/feature/phase4-private-tools"
-TWIN_BRANCH = "refs/heads/feature/twin-avatars-release"
+TWIN_BRANCH = "refs/heads/feature/twin-ro-timing"
 
 
 def require(condition, label):
