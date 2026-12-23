@@ -112,6 +112,11 @@ def romanian_closures(pcm, text):
             # Search for a brief low-energy interval followed by a release.
             releases = [k for k in range(max(2, start-2), min(start+5, end))
                         if rms[k-1] < .14*peak and rms[k] > max(.15*peak, 2*rms[k-1])]
+            if not releases and first == "b":
+                # Voiced closure may retain energy. Only allow a softer valley
+                # with two low frames, a strong release and a narrow time window.
+                releases = [k for k in range(max(2, start-2), min(start+3, end))
+                            if max(rms[k-2:k]) < .20*peak and rms[k] > .65*peak]
             if releases:
                 k = min(releases, key=lambda x: abs(x-start))
                 mask[k-2:k] = True

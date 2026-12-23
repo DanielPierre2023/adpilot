@@ -110,3 +110,11 @@ class LocalSync(unittest.TestCase):
         for bad in (mask[:-1], mask.astype(int)):
             with self.assertRaisesRegex(ValueError, "boolean"):
                 synthesize(self.frames, self.pcm, self.pcm, self.anchor, closures=bad)
+
+    def test_voiced_stop_requires_sustained_valley_and_strong_release(self):
+        pcm = np.sin(np.arange(RATE)*.3)*.4
+        pcm[:1067] *= .17
+        np.testing.assert_array_equal(np.flatnonzero(romanian_closures(pcm, "Ba")), [0, 1])
+        self.assertFalse(romanian_closures(pcm, "Pa").any())
+        pcm[:533] *= 3
+        self.assertFalse(romanian_closures(pcm, "Ba").any())
