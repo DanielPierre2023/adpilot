@@ -1308,6 +1308,13 @@ with typed cards. Design: `docs/superpowers/specs/2026-12-22-agent-panel-design.
   `require_active_account`, `brand_or_404`, media ownership, Compliance shield, credit
   reservation); `plan_preview` goes through `routes_workspace.plan(issue=False)`, so
   nothing is published from the panel. Tests: `tests/test_agent_actions.py`.
+- **Context** (`agent/context.py`): every message carries, fenced as data, a KNOWN/UNKNOWN
+  line (site read, languages, brand map, radar, memory, connected accounts; a missing piece is
+  named with the view that gathers it), the SITE FACTS (`structured.site_facts_text`), the
+  PROFILE from the brand kit, the memory, the selection, the radar and the scorecard, within
+  the budget in that order. `CARD_RULES` forbid asking for held data or a scan of a site
+  already read; `actions.prepare` drops model-written error cards. `Reply.diag` carries the
+  failure reason of an unanswered exchange; the route keeps it for the platform admin only.
 - **Daily card** (`agent/daily.py`, `GET|POST /agent/daily`, phase 4): the Dashboard's
   "Today the Agent would…" band. `signals()` reads cached data only (first-run guide,
   radar age, next seven calendar days, scorecard, credit balance) into at most three

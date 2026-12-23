@@ -35,10 +35,13 @@ CARD_RULES = (
     "{\"type\":\"list\",\"title\",\"items\":[...]} for angles, findings or steps (at most 12 short items); "
     "{\"type\":\"draft\",\"title\",\"body\",\"copy_key\"} for copy the person can paste into a creative, "
     "copy_key one of headline, primary, cta, script, caption; "
-    "{\"type\":\"error\",\"code\",\"fix_view\"} only when the context lacks what the task needs "
-    "(code is a short snake_case reason, fix_view the studio view that fixes it, or null). "
     "Write in the brand's language. Use only the facts in the context; say what is missing "
-    "instead of inventing figures. Never name AI vendors or models.")
+    "instead of inventing figures. The context's KNOWN line lists what AdPilot already holds "
+    "(the site read with its products and prices, the profile, the markets, the radar, the memory): "
+    "never ask the person for data that is there, and never ask them to scan or describe a site "
+    "that was read; build on it. For a piece the UNKNOWN line names, say in one sentence which "
+    "view gathers it, then answer with what is known. Always answer; never reply with an error. "
+    "Never name AI vendors or models.")
 
 ROUTING_SYSTEM = (
     "Pick the one skill that best answers the message. Reply with JSON {\"skill\": \"<id>\"} "
@@ -58,6 +61,15 @@ class Reply(BaseModel):
     skill: str
     chat_id: str
     usage: dict
+    diag: str = ""          # why an answer failed; the route keeps it for the platform admin only
+
+
+# the last failure of ask(), for the diagnostic line (one process, one request at a time per call)
+_LAST: dict[str, str] = {"reason": ""}
+
+
+def _fail(reason: str) -> None:
+    _LAST["reason"] = clean(reason, 300)
 
 
 def _kw_for(fn, **kw) -> dict:
@@ -74,7 +86,9 @@ def ask(router, system: str, user: str, model: Type[T], *, max_tokens: int, fast
         schema: Optional[dict] = None) -> Optional[T]:
     """One JSON call validated as ``model`` (None on any failure); ``fast`` picks the
     router's cheap model where it has one. Raises nothing."""
+    _LAST["reason"] = ""
     if router is None:
+        _fail("no model router: the workspace has no language model key")
         return None
     sys_prompt = system.rstrip() + "\n\n" + DATA_RULE
     try:
@@ -83,11 +97,13 @@ def ask(router, system: str, user: str, model: Type[T], *, max_tokens: int, fast
         data = router.chat_json(sys_prompt, user, max_tokens, **kw)
     except Exception as e:
         _log.info("agent call failed: %s", str(e)[:200])
+        _fail(f"model call failed: {type(e).__name__}: {e}")
         return None
     if isinstance(data, str):
         try:
             data = json.loads(data)
         except Exception:
+            _fail("the reply was not JSON: " + data[:120])
             return None
     if schema:
         data = wire.unpair(data, schema)
@@ -95,6 +111,8 @@ def ask(router, system: str, user: str, model: Type[T], *, max_tokens: int, fast
         return model.model_validate(data)
     except ValidationError as e:
         _log.info("agent reply did not validate: %s", str(e)[:300])
+        _fail("the reply did not fit the cards: " + "; ".join(
+            f"{'/'.join(str(x) for x in err.get('loc', ()))}: {err.get('msg')}" for err in e.errors()[:3]))
         return None
 
 
@@ -183,6 +201,7 @@ def answer(*, aid: str, user: dict, brand_obj, chat_id: Optional[str], message: 
         got = ask(router, system, user_text, Answer, max_tokens=c["out"], schema=cards.CARDS_SCHEMA)
     except Exception as e:                       # never leaves an exchange charged without an answer
         _log.warning("agent exchange failed: %s", type(e).__name__)
+        _fail(f"exchange failed before the model answered: {type(e).__name__}: {e}")
         got = None
     kept: list = []
     if got is not None:
@@ -194,7 +213,11 @@ def answer(*, aid: str, user: dict, brand_obj, chat_id: Optional[str], message: 
     if not kept:
         ent.refund_exchange(aid, taken)
         history.append(aid, cid, message, None)
-        return _error("agent_no_answer", cid, usage, skill.id if skill else "")
+        rep = _error("agent_no_answer", cid, usage, skill.id if skill else "")
+        dropped = [str(getattr(c, "type", "?")) for c in (got.cards if got is not None else [])]
+        rep.diag = _LAST["reason"] or ("the model answered with nothing usable"
+                                       + (f" (cards dropped: {', '.join(dropped)})" if dropped else ""))
+        return rep
     first = kept[0]
     chat = history.append(aid, cid, message, first.model_dump(mode="json") if len(kept) == 1 else
                           {"type": "list", "title": _title(kept), "items": [_short(cd) for cd in kept][:12]})

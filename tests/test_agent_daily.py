@@ -31,7 +31,8 @@ def _campaign(aid, brand="northwind"):
 def _connect(aid, brand="northwind", platform="instagram", cid="conn1"):
     from adpilot.publish import connections
 
-    return connections.save_connection({"platform": platform, "target": "@northwind", "connected": True,
+    # as the connect flows save it: a token makes it connected; the record has no "connected" key
+    return connections.save_connection({"platform": platform, "target": "@northwind", "token": "tok-" + cid,
                                         "brands": [brand], "id": cid}, aid, cid=cid)
 
 

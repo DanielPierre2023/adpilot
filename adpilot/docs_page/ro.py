@@ -310,6 +310,15 @@ C = {
                  "echipei, plan_preview prin planificatorul guvernat cu issue=false (cel mult trei pași; executed_actions este "
                  "mereu 0, publicarea rămâne în Calendar, cu revizorul). Doar editori; un brand pe care contul nu îl vede "
                  "primește 404; planul Free primește codul 402 al ecranului."),
+                ("Context (fiecare mesaj): promptul duce ce știe deja AdPilot despre brand, fiecare parte îngrădită ca "
+                 "date: o linie KNOWN/UNKNOWN (citirea site-ului cu numărul de produse și moneda, limbile, harta brandului, "
+                 "radarul, memoria, conturile conectate; o piesă lipsă e numită împreună cu ecranul care o adună), SITE "
+                 "FACTS (produse cu prețuri reale, oferte, poziționare, audiențe, dovezi, obiecții), PROFILE din kitul de "
+                 "brand (slogan, descriere, audiență, propuneri de valoare, ton, monedă, piețe), memoria brandului, "
+                 "selecția, ultima scanare a radarului și scorecardul, în bugetul de tokeni, în această ordine. Regulile "
+                 "interzic să ceară persoanei date deja deținute sau o scanare a unui site deja citit; un card de eroare "
+                 "scris de model e aruncat, deci doar motorul ridică erori. Un răspuns eșuat poartă diag, motivul, doar "
+                 "pentru administratorul platformei (eliminat pentru orice alt utilizator)."),
                 ("Cardul zilnic (faza 4): GET /agent/daily cu brandul întoarce cardul de azi, construit la prima citire și "
                  "păstrat pe brand și pe zi în magazie; fiecare citire recitește semnalele gratuite, deci un pas a "
                  "cărui cauză a dispărut pleacă imediat (nota este apoi rescrisă unde planul o are): cel mult trei pași doar din date deja stocate (ghidul de început, "

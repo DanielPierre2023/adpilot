@@ -243,3 +243,54 @@ def test_context_carries_only_ids_and_fields_never_html(acct, monkeypatch):
         context.Context(view="studio", brand="northwind", selection_kind="creative", selection_id="../x", mentions=[])
     with pytest.raises(ValueError):
         context.Context(view="studio", brand="northwind", mentions=["a"] * 6)
+
+
+def test_context_carries_the_site_facts_the_profile_and_what_is_known(acct, monkeypatch):
+    """The Agent never asks for data AdPilot already holds: the site read (products, prices,
+    positioning, audiences), the brand profile, the markets, the radar and the memory travel
+    in the context, with a KNOWN/UNKNOWN line that names the views for what is missing."""
+    from adpilot.agent import context
+    from adpilot.models import BrandProfile
+
+    b = BrandProfile(slug="northwind", name="Northwind", url="https://northwind.example", languages=["en", "de"],
+                     tagline="Lamps for small flats", description="<b>Handmade</b> lamps shipped from Vienna",
+                     audience="renters 25-40", value_props=["two-year warranty"], products=["Arc lamp"],
+                     tone=["warm", "direct"], currency="EUR",
+                     targets=[{"url": "https://northwind.example/de", "market": "DE", "language": "de"}],
+                     site_intel={"currency": "EUR", "product_count": 14, "languages": ["en", "de"],
+                                 "featured_products": [{"name": "Arc lamp", "price": 129.0, "currency": "EUR"}],
+                                 "offers": ["-20% this week"], "positioning": "Quiet light for small rooms",
+                                 "audience_profiles": [{"segment": "renters", "pain": "dark corners", "desire": "cosy"}],
+                                 "proof_points": ["4.8 from 212 reviews"], "competitors_mentioned": ["Lumo"]})
+    monkeypatch.setattr("adpilot.radar.service.last_scan", lambda aid, brand: None)
+    text = context.build(context.Context(view="dashboard", brand="northwind", mentions=[]), acct, b)
+    # the site read, as facts: products with prices, offers, positioning, audiences, proof
+    assert "Arc lamp" in text and "129.00 EUR" in text and "-20% this week" in text
+    assert "Quiet light for small rooms" in text and "renters" in text and "4.8 from 212 reviews" in text
+    # the profile, defused
+    assert "Lamps for small flats" in text and "Handmade" in text and "<b>" not in text
+    assert "two-year warranty" in text and "warm" in text
+    # markets and languages
+    assert "DE" in text and "de" in text
+    # the known/unknown line: the site was read (so never ask for a scan), the radar was not
+    assert "KNOWN:" in text and "site read" in text and "14 products" in text
+    assert "UNKNOWN:" in text and "radar" in text.split("UNKNOWN:")[1][:200]
+    assert "<script" not in text and context.estimate_tokens(text) <= 1200
+
+    # no site read yet: KNOWN says so and names the view that gathers it
+    b2 = BrandProfile(slug="northwind", name="Northwind", url="https://northwind.example", languages=["en"])
+    t2 = context.build(context.Context(view="dashboard", brand="northwind", mentions=[]), acct, b2)
+    assert "UNKNOWN:" in t2 and "site" in t2.split("UNKNOWN:")[1] and "SITE FACTS" not in t2
+
+
+def test_rules_forbid_asking_for_held_data_and_model_error_cards_are_dropped(acct, monkeypatch):
+    from adpilot.agent import actions, cards, engine, skills
+    from adpilot.agent.context import Context
+
+    rules = engine.CARD_RULES
+    assert "never ask the person for" in rules.lower() or "never ask for data" in rules.lower()
+    assert '"type":"error"' not in rules                 # the engine alone raises error cards
+    kept = actions.prepare([cards.ErrorCard(code="needs_site_scan", fix_view="brand"),
+                            cards.TextCard(text="ok")], skills.SKILLS["market"],
+                           Context(view="dashboard", brand="northwind", mentions=[]), acct)
+    assert [c.type for c in kept] == ["text"]

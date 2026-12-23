@@ -6,6 +6,51 @@ from ..video.assemble import ffmpeg_exe
 from ..video.captions import Word, norm_text
 
 
+def _pause_map(tokens, active, prefix):
+    """Match the whole sequence of breath groups, allowing unpunctuated breaks.
+
+    A bounded beam avoids quadratic work for long scripts. Keep a single cut
+    per gap, penalize implausible local speaking rates and skipped punctuation.
+    """
+    n, size = len(tokens), len(active)
+    gaps = [k for k in range(2, size-1) if active[k]-active[k-1] >= 9]
+    if not gaps or n < 2:
+        return {0: 0, n: size}
+    marks = [0]
+    for word in tokens:
+        marks.append(marks[-1] + int(bool(re.search(r'[.!?,;:…][)”"]*$', word))))
+    rate = size / prefix[-1]
+    # (word, frame) -> (cost, linked list of boundaries)
+    paths = {(0, 0): (0., None)}
+    for k in gaps + [size]:
+        final = k == size
+        pause = 0 if final else active[k]-active[k-1]-1
+        candidates = {}
+        for (i, start), (cost, path) in paths.items():
+            if not final:
+                candidates[i, start] = (cost + min(7., pause/5), path)
+            elapsed = k-start
+            low = n if final else max(i+1, n-(size-k)//2)
+            high = min(n if final else n-1, i+elapsed//2)
+            for j in range(low, high+1):
+                expected = (prefix[j]-prefix[i])*rate
+                if not final and expected > elapsed*2+10:
+                    break
+                error = (elapsed-expected) / (5 + .21*expected)
+                score = cost + error**2 + 2.5*(marks[j-1]-marks[i])
+                if not final and marks[j] == marks[j-1]:
+                    score += 3.2
+                if score < candidates.get((j, k), (float("inf"),))[0]:
+                    candidates[j, k] = (score, (j, k, path))
+        paths = dict(sorted(candidates.items(), key=lambda item: item[1][0])[:24])
+    anchors = {0: 0, n: size}
+    node = paths.get((n, size), (0, None))[1]
+    while node:
+        i, k, node = node
+        anchors[i] = k
+    return anchors
+
+
 def align(text: str, levels: list[int]) -> list[Word]:
     """Allocate syllable weights over audible 20 ms frames, snapping to nearby pauses.
 
@@ -16,33 +61,22 @@ def align(text: str, levels: list[int]) -> list[Word]:
         return []
     threshold = max(50, sorted(levels)[int(len(levels)*0.9)] * .045)
     active = [i for i, level in enumerate(levels) if level > threshold]
+    # Ignore isolated codec clicks before or after a sustained utterance.
+    if len(active) >= 5:
+        if active[2] - active[0] > 5:
+            active = active[1:] if active[1]-active[0] > 4 else active[2:]
+        if active[-1] - active[-3] > 5:
+            active = active[:-1] if active[-1]-active[-2] > 4 else active[:-2]
     if len(active) < 2 * len(tokens):
         return []
-    weights = [1 + .6 * len(re.findall(r"[aeiouăâîéèêöüäαεηιουω]+", w.casefold()))
-               + .10 * len(w) for w in tokens]
+    weights = [2.4 if w.strip(".,;:!?()").isdigit() else .45 + .85 * len(re.findall(r"[aeiouăâîéèêöüäαεηιουω]+", w.casefold()))
+               + .11 * len(w.strip(".,;:!?()")) for w in tokens]
     # Anchor strong gaps first. Allocate the remaining words inside each
     # utterance independently, so an early pause cannot shift later phrases.
     prefix = [0.0]
     for weight in weights:
         prefix.append(prefix[-1] + weight)
-    gaps = [(active[k] - active[k-1] - 1, k) for k in range(2, len(active)-1)
-            if active[k] - active[k-1] >= 13]
-    anchors = {0: 0, len(tokens): len(active)}
-    for gap, k in sorted(gaps, reverse=True)[:len(tokens)-1]:
-        left = max(i for i, t in anchors.items() if t < k)
-        right = min(i for i, t in anchors.items() if t > k)
-        choices = range(max(left + 1, right - (anchors[right]-k)//2),
-                        min(right - 1, left + (k-anchors[left])//2) + 1)
-        if not choices:
-            continue
-        def penalty(i):
-            fraction = (prefix[i]-prefix[left]) / (prefix[right]-prefix[left])
-            expected = anchors[left] + fraction*(anchors[right]-anchors[left])
-            return abs(k - expected) - (6 if re.search(r"[.!?,;:…]$", tokens[i-1]) else 0)
-
-        idx = min(choices, key=penalty)
-        if penalty(idx) <= max(18, 1.5 * len(active)/len(tokens)) or gap >= 25:
-            anchors[idx] = k
+    anchors = _pause_map(tokens, active, prefix)
     cuts = [0]
     ordered = sorted(anchors)
     for left, right in zip(ordered, ordered[1:]):

@@ -68,6 +68,7 @@
       'ag2.day.q.radar_stale': 'What did our competitors launch lately?', 'ag2.day.q.schedule_empty': 'What should we post this week?',
       'ag2.day.q.score_weak': 'Why is the engagement rate on {platform} under the average, and what would lift it?',
       'ag2.day.q.score_cadence': 'How often should we post on {platform}, and what?',
+      'ag2.ctx.none.h': 'Nothing is selected yet: pick a creative, a campaign or a post in a view and it appears here, so the Agent can talk about it.',
       'ag2.err.brand': 'Add a brand first.', 'ag2.you': 'You', 'ag2.agent': 'Agent'
     },
     ro: {
@@ -129,6 +130,7 @@
       'ag2.day.q.radar_stale': 'Ce au lansat concurenții noștri recent?', 'ag2.day.q.schedule_empty': 'Ce ar trebui să postăm săptămâna aceasta?',
       'ag2.day.q.score_weak': 'De ce e rata de implicare pe {platform} sub medie și ce ar ridica-o?',
       'ag2.day.q.score_cadence': 'Cât de des ar trebui să postăm pe {platform} și ce anume?',
+      'ag2.ctx.none.h': 'Nu e nimic selectat încă: alege un creativ, o campanie sau o postare într-un ecran și apare aici, ca Agentul să vorbească despre ea.',
       'ag2.err.brand': 'Adaugă mai întâi un brand.', 'ag2.you': 'Tu', 'ag2.agent': 'Agent'
     },
     el: {
@@ -190,6 +192,7 @@
       'ag2.day.q.radar_stale': 'Τι λάνσαραν πρόσφατα οι ανταγωνιστές μας;', 'ag2.day.q.schedule_empty': 'Τι να δημοσιεύσουμε αυτή την εβδομάδα;',
       'ag2.day.q.score_weak': 'Γιατί το ποσοστό αλληλεπίδρασης στο {platform} είναι κάτω από τον μέσο όρο και τι θα το ανέβαζε;',
       'ag2.day.q.score_cadence': 'Πόσο συχνά να δημοσιεύουμε στο {platform} και τι;',
+      'ag2.ctx.none.h': 'Δεν έχει επιλεγεί τίποτα ακόμη: επιλέξτε ένα δημιουργικό, μια καμπάνια ή μια ανάρτηση σε μια προβολή και εμφανίζεται εδώ, ώστε ο Πράκτορας να μιλήσει γι’ αυτό.',
       'ag2.err.brand': 'Προσθέστε πρώτα μια μάρκα.', 'ag2.you': 'Εσείς', 'ag2.agent': 'Πράκτορας'
     },
     fr: {
@@ -251,6 +254,7 @@
       'ag2.day.q.radar_stale': 'Qu’ont lancé nos concurrents récemment ?', 'ag2.day.q.schedule_empty': 'Que devrions-nous publier cette semaine ?',
       'ag2.day.q.score_weak': 'Pourquoi le taux d’engagement sur {platform} est-il sous la moyenne, et qu’est-ce qui le relèverait ?',
       'ag2.day.q.score_cadence': 'À quelle fréquence publier sur {platform}, et quoi ?',
+      'ag2.ctx.none.h': 'Rien n’est sélectionné pour l’instant : choisissez une création, une campagne ou une publication dans une vue et elle apparaît ici, pour que l’Agent en parle.',
       'ag2.err.brand': 'Ajoutez d’abord une marque.', 'ag2.you': 'Vous', 'ag2.agent': 'Agent'
     },
     de: {
@@ -312,6 +316,7 @@
       'ag2.day.q.radar_stale': 'Was haben unsere Wettbewerber zuletzt gestartet?', 'ag2.day.q.schedule_empty': 'Was sollten wir diese Woche posten?',
       'ag2.day.q.score_weak': 'Warum liegt die Interaktionsrate auf {platform} unter dem Durchschnitt, und was würde sie heben?',
       'ag2.day.q.score_cadence': 'Wie oft sollten wir auf {platform} posten, und was?',
+      'ag2.ctx.none.h': 'Noch nichts ausgewählt: wählen Sie in einer Ansicht ein Kreativ, eine Kampagne oder einen Beitrag, und es erscheint hier, damit der Agent darüber sprechen kann.',
       'ag2.err.brand': 'Fügen Sie zuerst eine Marke hinzu.', 'ag2.you': 'Sie', 'ag2.agent': 'Agent'
     }
   };
@@ -382,8 +387,8 @@
      ['sel', T('ag2.ctx.sel'), selLabel(S.ctx.selection), !!(S.ctx.selection && S.ctx.selection.kind)]
     ].forEach(function (c) {
       var key = c[0], off = !!S.off[key];
-      var chip = h('span', { cls: 'ag2-chip' + (c[3] ? '' : ' empty') + (off ? ' off' : ''), 'data-ctx': key }, [
-        h('b', { text: c[1] }), h('span', { text: c[2] })]);
+      var chip = h('span', { cls: 'ag2-chip' + (c[3] ? '' : ' empty') + (off ? ' off' : ''), 'data-ctx': key,
+        title: c[3] ? '' : T('ag2.ctx.none.h') }, [h('b', { text: c[1] }), h('span', { text: c[2] })]);
       if (c[3]) {
         chip.appendChild(h('button', { type: 'button', cls: 'ag2-x', 'aria-label': off ? T('ag2.ctx.restore') : T('ag2.ctx.remove', { what: c[1] }),
           'aria-pressed': off ? 'true' : 'false', text: off ? '+' : '×',
@@ -451,6 +456,8 @@
     AP.api('/agent/messages', { method: 'POST', body: body }).then(function (rep) {
       if (S.loadedFor !== brand) return;
       var card = (rep && rep.cards && rep.cards.length) ? rep.cards : [rep && rep.card];
+      // the failure reason (platform admin only) rides on the error card it explains
+      if (rep && rep.diag && card[0] && card[0].type === 'error') card[0] = Object.assign({}, card[0], { diag: String(rep.diag) });
       S.turns.push({ role: 'agent', cards: card, tier: rep && rep.usage && rep.usage.tier, skill: rep && rep.skill, at: Date.now() / 1000 });
       if (rep && rep.usage && rep.usage.agent && S.usage) { S.usage.agent = rep.usage.agent; drawMeter(); }
       if (rep && rep.chat_id && (!S.chat || S.chat.id !== rep.chat_id)) {
@@ -559,15 +566,24 @@
       var msg = card.message || (code === 'agent_no_answer' ? T('ag2.card.error') : (T('err.code.' + code) !== 'err.code.' + code ? T('err.code.' + code) : T('ag2.card.error')));
       el.appendChild(h('p', { text: msg }));
       var fv = card.fix_view && /^[a-z][a-z0-9-]{0,39}$/.test(card.fix_view) ? card.fix_view : null;
-      if (fv) {
+      var fh = fv ? viewHash(fv) : null;
+      if (fh) {
         var name = viewLabel(fv) || (fv === 'settings' ? T('ag2.view.settings') : fv);
         el.appendChild(h('button', { type: 'button', cls: 'btn sm ghost', text: T('ag2.card.open', { view: name }),
-          onclick: function () { location.hash = '#' + fv; if (S.api && !panelWide()) S.api.close(); } }));
+          onclick: function () { location.hash = fh; if (S.api && !panelWide()) S.api.close(); } }));
       }
+      if (card.diag) el.appendChild(h('p', { cls: 'ag2-diag', text: card.diag }));
     }
     return el;
   }
   function panelWide() { try { return window.innerWidth >= 1280; } catch (_) { return true; } }
+  // the hash of a view that exists in the rail (core under its name, extensions as ext-<id>), else null
+  function viewHash(view) {
+    var v = String(view || '').replace(/[^a-z0-9-]/g, ''); if (!v) return null;
+    if (document.querySelector('.nav a[data-view="' + v + '"]')) return '#' + v;
+    if (document.querySelector('.nav a[data-view="ext-' + v + '"]')) return '#ext-' + v;
+    return null;
+  }
   function hashFor(view) {
     var core = false;
     try { core = typeof CORE_VIEWS !== 'undefined' && CORE_VIEWS.indexOf(view) >= 0; } catch (_) { core = false; }

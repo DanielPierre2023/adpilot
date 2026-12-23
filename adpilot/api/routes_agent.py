@@ -123,6 +123,10 @@ def agent_message(body: MessageIn, user=Depends(require_role("editor")), aid=Dep
             raise HTTPException(422, str(e)[:200]) from None
     out = rep.model_dump(mode="json")
     out["usage"]["agent"] = ent.snapshot(aid)["agent"]
+    from ..auth import is_platform_admin
+
+    if not is_platform_admin(user):             # the failure reason names providers and schema paths
+        out.pop("diag", None)
     return out
 
 

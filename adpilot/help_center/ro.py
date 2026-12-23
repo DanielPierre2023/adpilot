@@ -1099,7 +1099,12 @@ C = {
             "steps": [
                 ("Deschideți [[ag2.nav]]. Cipurile [[ag2.ctx]] arată ce vede Agentul: ecranul în care sunteți, brandul și "
                  "obiectul selectat (un creativ în editor, un slot din plan, o postare). Scoateți un cip ca să lăsați "
-                 "partea aceea deoparte; Agentul nu citește niciodată ceva ce nu ați deschis."),
+                 "partea aceea deoparte; Agentul nu citește niciodată ceva ce nu ați deschis. Cipul selecției arată "
+                 "„[[ag2.ctx.none]]” până alegeți ceva într-un ecran; țineți cursorul pe el pentru explicație. Cu fiecare "
+                 "mesaj Agentul primește și ce știe deja AdPilot despre brand: citirea site-ului cu produsele și prețurile, "
+                 "kitul de brand, piețele, ultima scanare a radarului și memoria brandului, așa că nu vi le mai cere. Când "
+                 "lipsește ceva, numește ecranul care îl adună și răspunde cu restul. Proprietarul platformei vede motivul "
+                 "sub un răspuns eșuat; toți ceilalți doar mesajul că nu s-a taxat nimic."),
                 ("Scrieți în [[ag2.ask]] în orice limbă și apăsați [[ag2.send]] (Enter). Tastați / pentru a alege o "
                  "abilitate: [[ag2.skill.market]], [[ag2.skill.competitors]], [[ag2.skill.audience]] și "
                  "[[ag2.skill.copy]] în orice plan, [[ag2.skill.analysis]] și [[ag2.skill.virality]] de la Creator; fără "

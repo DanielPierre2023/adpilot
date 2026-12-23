@@ -27,6 +27,7 @@ import re
 import secrets as _rand
 import shutil
 import tempfile
+import threading
 import time
 from typing import Optional
 
@@ -304,6 +305,49 @@ def delete(aid: str, sid: str) -> bool:
 # --------------------------------------------------------------------------- #
 # Render: reserve + enqueue
 # --------------------------------------------------------------------------- #
+# Keep the persistent queue and its atomic per-tick claim authoritative. Bound
+# local work so bursts and process restarts fall back to the existing cron.
+_fast_slots = threading.BoundedSemaphore(2)
+
+
+def _follow_render(jid, aid):
+    while True:
+        job = jobs.get(jid, aid)
+        if (not job or job.get("kind") != JOB_RENDER or job.get("accountId") != aid
+                or job.get("status") != "queued" or job.get("attempts")):
+            return
+        delay = float(job["runAfter"]) - time.time()
+        if delay > 30:
+            return
+        if delay > 0:
+            time.sleep(delay)
+            continue
+        result = jobs.run_one(job)
+        if not result or result.get("status") != "queued" or result.get("attempts"):
+            return
+
+
+def _wake_render(job):
+    if (not os.getenv("ADPILOT_CRON_SECRET", "").strip()
+            or os.getenv("ADPILOT_JOBS_INPROCESS") == "1"
+            or job.get("status") != "queued" or not _fast_slots.acquire(blocking=False)):
+        return
+
+    def follow():
+        try:
+            _follow_render(job["id"], job["accountId"])
+        except Exception as exc:
+            _log.warning("Twin worker returned to cron: %s", type(exc).__name__)
+        finally:
+            _fast_slots.release()
+
+    try:
+        threading.Thread(target=follow, name="twin-render", daemon=True).start()
+    except Exception:
+        _fast_slots.release()
+        _log.warning("Twin worker unavailable, using cron")
+
+
 def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False) -> dict:
     """Reserve the credits the estimate names and queue the render. Raises ValueError /
     EntitlementError (nothing reserved on failure)."""
@@ -396,6 +440,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
         _release_all(aid, reservations, "twin render could not be queued")
         _put(previous, rec["id"], aid)
         raise
+    _wake_render(job)
     return {"job_id": job["id"], "credits_reserved": est["credits"], "estimate": est}
 
 
@@ -458,7 +503,12 @@ def _avatar_aspect(rec: dict) -> str:
     return a if a in ASPECTS else "9:16"
 
 
-def _talk_prompt(sc: dict) -> str:
+def _talk_prompt(sc: dict, language: str = "") -> str:
+    if language.lower()[:2] == "ro":
+        return ("Speak Romanian in precise sync with the supplied audio. Close both lips for "
+                "m, b and p, round them for o and u, and relax the mouth during pauses. "
+                "Face the camera, keep the lips clearly visible, use restrained head movement, "
+                "hands at rest. Preserve the original framing, lighting and background.")
     return TALK_PROMPT
 
 
@@ -557,7 +607,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 used_add("speech", max(1, -(-len(sc["text"]) // 1000)))
                 rd.update(step="speech_poll", sub=sub.to_dict())
                 save(milestone(3), f"voicing scene {i + 1} of {n}")
-                raise jobs.Reschedule(pl.POLL_S, "waiting for the voice")
+                raise jobs.Reschedule(min(4, pl.POLL_S), "waiting for the voice")
             if step == "speech_poll":
                 out = poll(rd["sub"])
                 if out.state == "pending":
@@ -591,7 +641,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 usd = catalog.usd("avatar", RUNG_COMPLEXITY[rung], secs)
                 if not pl._house_budget_ok(aid, usd):
                     fail("The house spend ceiling is reached.")
-                sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc), _avatar_aspect(rec), key)
+                sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc, rec.get("language") or ""), _avatar_aspect(rec), key)
                 pl._record_spend(aid, usd)
                 rd["usd"] = float(rd.get("usd") or 0) + usd
                 used_add("avatar", pl.blocks(secs))

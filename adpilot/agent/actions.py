@@ -148,6 +148,8 @@ def prepare(found: list, skill: skills.Skill, ctx: Context, aid: str) -> list:
     allowed = set(FOR_SKILL.get(skill.id) or ())
     out: list = []
     for c in found:
+        if isinstance(c, cards.ErrorCard):      # the engine's own; a model-written one says nothing usable
+            continue
         if not isinstance(c, cards.ActionCard):
             out.append(c)
             continue

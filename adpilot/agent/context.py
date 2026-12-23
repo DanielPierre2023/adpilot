@@ -126,6 +126,91 @@ def _scorecard(aid: str, brand: str) -> str:
         ("; " + "; ".join(parts[:6]) if parts else "")
 
 
+def _profile(brand_obj) -> str:
+    """The brand's own profile as the person set it: tagline, description, audience,
+    value propositions, products, tone, currency, markets."""
+    g = lambda k: getattr(brand_obj, k, None)   # noqa: E731
+    lines = []
+    for key, label in (("tagline", "tagline"), ("description", "description"), ("audience", "audience")):
+        v = _text(g(key), 300)
+        if v:
+            lines.append(f"{label}: {v}")
+    for key, label in (("value_props", "value propositions"), ("products", "products"), ("tone", "tone")):
+        vals = [_text(v, 80) for v in (g(key) or [])[:8] if v]
+        if vals:
+            lines.append(f"{label}: " + "; ".join(v for v in vals if v))
+    cur = _text(g("currency"), 8)
+    if cur:
+        lines.append(f"currency: {cur}")
+    markets = []
+    for t in (g("targets") or [])[:12]:
+        if isinstance(t, dict):
+            m = _text(t.get("market") or t.get("country"), 12)
+            lang = _text(t.get("language"), 12)
+            if m or lang:
+                markets.append(m + (f" ({lang})" if lang and m else lang))
+    if markets:
+        lines.append("markets (from the brand map): " + ", ".join(dict.fromkeys(x for x in markets if x)))
+    if not lines:
+        return ""
+    return "PROFILE (set by the person in the brand kit):\n" + fence("PROFILE", "\n".join(lines), 1400)
+
+
+def _site(brand_obj) -> str:
+    """The brand's site read (structured.site_facts_text): real products and prices, offers,
+    positioning, audiences, proof points, objections, hooks. Empty until the site is read."""
+    try:
+        from ..brand.structured import site_facts_text
+        text = site_facts_text(getattr(brand_obj, "site_intel", None), limit=1800)
+    except Exception:
+        text = ""
+    if not text:
+        return ""
+    return ("SITE FACTS (read from the brand's own site; the only prices and offers to use):\n"
+            + fence("SITE_FACTS", text, 2000))
+
+
+def _known(brand_obj, aid: str, brand: str, radar_ok: bool, memory_ok: bool) -> str:
+    """One line each of what AdPilot already holds and what it does not, with the view that
+    gathers the missing piece: the Agent must never ask the person for held data."""
+    intel = getattr(brand_obj, "site_intel", None) or {}
+    known, unknown = [], []
+    if isinstance(intel, dict) and intel:
+        n = intel.get("product_count")
+        known.append("site read" + (f" ({n} products" + (f", prices in {intel['currency']}" if intel.get("currency") else "") + ")"
+                                     if isinstance(n, int) else ""))
+    else:
+        unknown.append("site read (Brand kit > Site intelligence reads it; never ask the person to describe the site)")
+    langs = [str(x) for x in (getattr(brand_obj, "languages", None) or []) if x]
+    if langs:
+        known.append("languages " + ", ".join(langs[:6]))
+    if getattr(brand_obj, "targets", None):
+        known.append("brand map with markets")
+    else:
+        unknown.append("markets (the Markets view)")
+    if radar_ok:
+        known.append("radar scan")
+    else:
+        unknown.append("competitor radar scan (the Competitor radar view)")
+    if memory_ok:
+        known.append("brand memory")
+    else:
+        unknown.append("brand memory (the Brand memory view)")
+    try:
+        from ..publish import connections
+        conns = [c.get("platform") for c in connections.for_brand(brand, aid) if (connections.public(c) or {}).get("connected")]
+    except Exception:
+        conns = []
+    if conns:
+        known.append("connected: " + ", ".join(sorted({str(c) for c in conns if c})))
+    else:
+        unknown.append("connected social account (Settings > Connections)")
+    out = "KNOWN: " + ", ".join(k for k in known if k)
+    if unknown:
+        out += "\nUNKNOWN: " + "; ".join(unknown)
+    return out
+
+
 def _memory(aid: str, brand: str, market: str) -> str:
     try:
         from .. import brand_memory as bm
@@ -155,8 +240,9 @@ def _fit(parts: list[str], cap_tokens: int) -> str:
 
 
 def build(ctx: Context, aid: str, brand_obj, *, cap_tokens: int = CONTEXT_CAP_TOKENS) -> str:
-    """The context block: header (ids and names), the brand memory, the selection, the
-    last radar scan and the scorecard, within ``cap_tokens`` (header and memory first)."""
+    """The context block: header (ids and names), what is known and unknown, the site facts,
+    the profile, the brand memory, the selection, the last radar scan and the scorecard, within
+    ``cap_tokens`` (the first parts first)."""
     name = _text(getattr(brand_obj, "name", "") or ctx.brand, 80)
     url = _text(getattr(brand_obj, "url", "") or "", 120)
     langs = list(getattr(brand_obj, "languages", None) or ["en"])
@@ -165,6 +251,7 @@ def build(ctx: Context, aid: str, brand_obj, *, cap_tokens: int = CONTEXT_CAP_TO
             f"language {market})")
     if ctx.mentions:
         head += "\nmentions: " + ", ".join(_text(m, 60) for m in ctx.mentions)
-    parts = [head, _memory(aid, ctx.brand, market), _selection(ctx, aid), _radar(aid, ctx.brand),
-             _scorecard(aid, ctx.brand)]
+    memory, radar = _memory(aid, ctx.brand, market), _radar(aid, ctx.brand)
+    parts = [head, _known(brand_obj, aid, ctx.brand, bool(radar), bool(memory)), _site(brand_obj),
+             _profile(brand_obj), memory, _selection(ctx, aid), radar, _scorecard(aid, ctx.brand)]
     return _fit(parts, cap_tokens)

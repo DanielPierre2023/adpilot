@@ -289,6 +289,15 @@ C = {
                  "through the team run, plan_preview through the governed planner with issue=false (at most three "
                  "steps; executed_actions is always 0, publishing stays with the Calendar and the reviewer). Editors "
                  "only; a brand the account cannot see is 404; the Free plan gets the view's own 402 code."),
+                ("Context (every message): the prompt carries what AdPilot already holds about the brand, each part fenced "
+                 "as data: a KNOWN/UNKNOWN line (site read with product count and currency, languages, brand map, radar, "
+                 "memory, connected accounts; a missing piece is named with the view that gathers it), the SITE FACTS "
+                 "(products with real prices, offers, positioning, audiences, proof points, objections), the PROFILE from "
+                 "the brand kit (tagline, description, audience, value propositions, tone, currency, markets), the brand "
+                 "memory, the selection, the last radar scan and the scorecard, within the token budget in that order. "
+                 "The rules forbid asking the person for held data or for a scan of a site already read; a model-written "
+                 "error card is dropped, so the engine alone raises errors. A failed answer carries diag, the reason, to "
+                 "the platform admin only (stripped for every other user)."),
                 ("Daily card (phase 4): GET /agent/daily with the brand returns today's card, built on the first read "
                  "and kept per brand per day in the store; every read re-reads the free signals, so a step whose "
                  "cause is gone leaves at once (the note is then rewritten where the plan has it): up to three steps from cached data only (first-run guide, "

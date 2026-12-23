@@ -692,7 +692,10 @@ class WaveSpeedProvider(VideoProvider):
         if not image or not audio:
             raise ProviderRejected("wavespeed: a twin clip needs a picture and speech")
         image_url = self._upload(image, mime, key, "twin")
-        audio_url = self._upload(audio, "audio/mpeg", key, "speech")
+        # Instant voices may return PCM WAV. Preserve the original speech timebase
+        # and identify the bytes correctly to the avatar decoder.
+        audio_mime = "audio/wav" if audio[:4] == b"RIFF" and audio[8:12] == b"WAVE" else "audio/mpeg"
+        audio_url = self._upload(audio, audio_mime, key, "speech")
         return self._submit_json(model, self.twin_avatar_body(model, image_url, audio_url, prompt, aspect), key)
 
     def speech_body(self, model: str, text: str, language: str, *, reference_audio_url: str = "",
