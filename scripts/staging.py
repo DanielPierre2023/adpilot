@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CF = ROOT / "deploy/cloudflare"
 BRANCH = "refs/heads/feature/phase4-private-tools"
 TWIN_BRANCH = "refs/heads/feature/twin-render-progress"
+TWIN_REHEARSALS = (TWIN_BRANCH, "refs/heads/feature/twin-neural-qa-ro")
 
 
 def require(condition, label):
@@ -31,7 +32,7 @@ def config(env, *, rehearsal=False):
     sha = env.get("GITHUB_SHA", "")
     require(
         env.get("GITHUB_REPOSITORY") == "DanielPierre2023/adpilot"
-        and (env.get("GITHUB_REF") == BRANCH or (env.get("GITHUB_REF") == TWIN_BRANCH and rehearsal and not env.get("STAGING_TENANTS")))
+        and (env.get("GITHUB_REF") == BRANCH or (env.get("GITHUB_REF") in TWIN_REHEARSALS and rehearsal and not env.get("STAGING_TENANTS")))
         and env.get("GITHUB_EVENT_NAME") == "push"
         and re.fullmatch("[a-f0-9]{40}", sha)
         and sha == env.get("STAGING_SHA"),
@@ -316,7 +317,7 @@ def main():
     subdomain = response["result"]["subdomain"]
     if e.get("SHARED_WORKERS_TOKEN"):
         require(subdomain == "daniel-dobos", "shared Workers account identity")
-    origin = prepare(ROOT, subdomain, sha, twin=e["GITHUB_REF"] == TWIN_BRANCH)
+    origin = prepare(ROOT, subdomain, sha, twin=e["GITHUB_REF"] in TWIN_REHEARSALS)
     if rehearsal:
         from scripts import staging_acceptance as qa
 
@@ -493,7 +494,7 @@ def main():
                             )
                         os.environ["ADPILOT_BROWSER_SECCOMP"] = str(profile)
                     qa.run(values, ids, seed, site)
-                    if e.get("GITHUB_REF") == TWIN_BRANCH:
+                    if e.get("GITHUB_REF") in TWIN_REHEARSALS:
                         subprocess.run(
                             [sys.executable, "-m", "scripts.staging_avatars"],
                             cwd=ROOT, timeout=300, check=True,
