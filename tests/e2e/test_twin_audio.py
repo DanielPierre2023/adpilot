@@ -159,10 +159,16 @@ def test_saved_look_preflight_and_romanian_hint():
         page.locator("textarea").fill("Micro în România.")
         page.get_by_text("Spoken in Romanian",exact=False).wait_for()
         page.get_by_text("Add a scene",exact=True).click()
+        movement = page.locator("select:has(option[value=podcast])")
+        assert movement.count() == 2
+        assert movement.last.input_value() == "default"
+        movement.first.select_option("wide")
+        movement.last.select_option("close")
         page.locator("textarea").last.fill("Micro")
         page.get_by_text("Save",exact=True).click()
         requests = page.evaluate("()=>calls")
         assert [x[0] for x in requests] == ["/twins/t1/hd-check","/twins/scripts"]
+        assert [s["direction"] for s in requests[-1][1]["scenes"]] == ["wide","close"]
         assert [s["look_id"] for s in requests[-1][1]["scenes"]] == ["look1","look1"]
         assert requests[-1][1]["scenes"][0]["text"] == "Micro în România."
         browser.close()

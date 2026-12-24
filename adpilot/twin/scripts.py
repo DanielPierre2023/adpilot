@@ -106,6 +106,7 @@ def public(rec: dict, twin: Optional[dict] = None, *, aid: Optional[str] = None)
     for sc in rec.get("scenes") or []:
         r = sc.get("render") or {}
         scenes.append({"id": sc.get("id"), "text": sc.get("text"), "look_id": sc.get("lookId"),
+                       "direction": sc.get("direction", "default"),
                        "broll": sc.get("broll") or "", "rendered": bool(r.get("videoId")),
                        "current": bool(r.get("videoId")) and r.get("hash") == scene_hash(rec, sc, twin),
                        "seconds": r.get("seconds")})
@@ -149,6 +150,11 @@ def _clean_scenes(raw, keep: Optional[list] = None) -> list[dict]:
         look = str(item.get("look_id") or item.get("lookId") or "") or None
         sc = {"id": sid, "text": text, "lookId": look, "broll": clean(item.get("broll"), MAX_BROLL),
               "render": (old.get(sid) or {}).get("render")}
+        direction = item.get("direction", (old.get(sid) or {}).get("direction", "default"))
+        if not isinstance(direction, str) or (direction != "default" and direction not in DIRECTIONS):
+            raise ValueError("Unknown presenter direction")
+        if direction != "default":
+            sc["direction"] = direction
         out.append(sc)
     return out
 
@@ -193,6 +199,8 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict]) -> str:
     voice = speech_rung(twin) if twin else "economy"
     key = "|".join([sc.get("text") or "", sc.get("lookId") or "", sc.get("broll") or "", rec.get("rung") or "",
                     voice, rec.get("language") or "", (rec.get("aspects") or ["9:16"])[0]])
+    if sc.get("direction") in DIRECTIONS:
+        key += "|direction-v1:" + sc["direction"]
     if twin and twin.get("portraitAttestedAt") and not sc.get("lookId"):
         key += "|portrait:" + str(twin.get("portraitId"))
     if spoken_text(rec, sc) != sc.get("text"):
@@ -503,7 +511,23 @@ def _avatar_aspect(rec: dict) -> str:
     return a if a in ASPECTS else "9:16"
 
 
+DIRECTIONS = {
+    "close": "Use subtle facial expressions and steady eye contact. Keep hands out of the close-up.",
+    "wide": "Use one relaxed open-palm gesture on a stressed phrase, then return to rest. "
+            "Keep hands below the chin and within the original frame. Do not invent limbs outside the shot.",
+    "podcast": "Use a conversational expression, a small nod at a phrase boundary, and a relaxed posture. "
+               "Keep any microphone fixed and clear of the mouth.",
+}
+
+
 def _talk_prompt(sc: dict, language: str = "") -> str:
+    direction = DIRECTIONS.get(sc.get("direction"))
+    if direction:
+        speech = ("Speak Romanian. Match lip contact to m, b and p and release into the following vowel. "
+                  if language.lower()[:2] == "ro" else "")
+        return (speech + "Follow the supplied audio precisely. Relax during pauses. Keep the mouth visible, "
+                "eyes and face sharp, and preserve the original identity, lighting, framing and background. "
+                "Keep the camera steady. " + direction)
     if language.lower()[:2] == "ro":
         return ("Speak Romanian in precise sync with the supplied audio. Close both lips for "
                 "m, b and p, round them for o and u, and relax the mouth during pauses. "
@@ -888,6 +912,7 @@ def translate(aid: str, rec: dict, twin: dict, language: str, account: Optional[
         raise RuntimeError("the writer returned no usable translation")
     body = {"title": out.title or rec.get("title"), "language": lang, "rung": rec.get("rung"),
             "aspects": rec.get("aspects"), "caption_style": rec.get("captionStyle"), "source_script_id": rec["id"],
-            "scenes": [{"text": txt, "look_id": sc.get("lookId"), "broll": sc.get("broll")}
+            "scenes": [{"text": txt, "look_id": sc.get("lookId"), "broll": sc.get("broll"),
+                        "direction": sc.get("direction", "default")}
                        for sc, txt in zip(scenes, out.scenes)]}
     return create(aid, twin, body)

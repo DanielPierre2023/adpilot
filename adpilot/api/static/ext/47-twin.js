@@ -28,6 +28,12 @@
       'tw.script.lang.h': 'The language the twin speaks in this script. The cloned voice follows it; dub into other languages after rendering.',
       'tw.script.rung.h': 'Standard is a natural talking head; premium adds body motion and the most natural lip-sync. Credits per second differ.',
       'tw.script.captions.h': 'Burn captions into the clip from the script, in the brand font. Recommended: most viewers watch without sound.',
+      'tw.direction': 'Presenter movement',
+      'tw.direction.default': 'Default',
+      'tw.direction.close': 'Close-up · subtle expression',
+      'tw.direction.wide': 'Wide shot · open hand',
+      'tw.direction.podcast': 'Podcast · gentle nod',
+      'tw.direction.h': 'Choose a matching look first. Movement depends on the video model. Changing it requires rendering this scene again.',
       'tw.scene.look.h': 'Which saved look (outfit and setting) the twin wears in this scene. Change looks between scenes for variety.',
       'tw.scene.broll.h': 'Optional footage shown instead of the twin for part of the scene, for example the product in use, while the voice continues.',
       'tw.scene.ex.1.t': 'Hook',
@@ -102,6 +108,12 @@
       'tw.script.lang.h': 'Limba în care vorbește geamănul în acest scenariu. Vocea clonată o urmează; dublează în alte limbi după randare.',
       'tw.script.rung.h': 'Standard e un cap vorbitor natural; premium adaugă mișcare a corpului și cea mai naturală sincronizare a buzelor. Creditele pe secundă diferă.',
       'tw.script.captions.h': 'Imprimă subtitrări în clip din scenariu, în fontul brandului. Recomandat: majoritatea privesc fără sunet.',
+      'tw.direction': 'Mișcarea prezentatorului',
+      'tw.direction.default': 'Implicită',
+      'tw.direction.close': 'Prim-plan · expresie discretă',
+      'tw.direction.wide': 'Plan larg · gest cu palma deschisă',
+      'tw.direction.podcast': 'Podcast · ușoară înclinare a capului',
+      'tw.direction.h': 'Alege întâi o imagine potrivită. Mișcarea depinde de modelul video. Schimbarea necesită o nouă randare a scenei.',
       'tw.scene.look.h': 'Ce înfățișare salvată (ținută și decor) poartă geamănul în această scenă. Schimbă înfățișările între scene pentru varietate.',
       'tw.scene.broll.h': 'Filmare opțională arătată în locul geamănului pe o parte din scenă, de exemplu produsul în folosire, în timp ce vocea continuă.',
       'tw.scene.ex.1.t': 'Cârlig',
@@ -176,6 +188,12 @@
       'tw.script.lang.h': 'Η γλώσσα στην οποία μιλά ο δίδυμος σε αυτό το σενάριο. Η κλωνοποιημένη φωνή την ακολουθεί· μεταγλωττίστε σε άλλες γλώσσες μετά την απόδοση.',
       'tw.script.rung.h': 'Το κανονικό είναι φυσικό talking head· το premium προσθέτει κίνηση σώματος και τον πιο φυσικό συγχρονισμό χειλιών. Οι μονάδες ανά δευτερόλεπτο διαφέρουν.',
       'tw.script.captions.h': 'Ενσωματώστε υπότιτλους στο κλιπ από το σενάριο, στη γραμματοσειρά της μάρκας. Συνιστάται: οι περισσότεροι βλέπουν χωρίς ήχο.',
+      'tw.direction': 'Κίνηση παρουσιαστή',
+      'tw.direction.default': 'Προεπιλογή',
+      'tw.direction.close': 'Κοντινό · διακριτική έκφραση',
+      'tw.direction.wide': 'Γενικό πλάνο · ανοιχτή παλάμη',
+      'tw.direction.podcast': 'Podcast · ελαφρύ νεύμα',
+      'tw.direction.h': 'Διάλεξε πρώτα την κατάλληλη εικόνα. Η κίνηση εξαρτάται από το μοντέλο βίντεο. Η αλλαγή απαιτεί νέα απόδοση της σκηνής.',
       'tw.scene.look.h': 'Ποια αποθηκευμένη εμφάνιση (ντύσιμο και χώρο) φορά ο δίδυμος σε αυτή τη σκηνή. Αλλάξτε εμφανίσεις μεταξύ σκηνών για ποικιλία.',
       'tw.scene.broll.h': 'Προαιρετικά πλάνα που εμφανίζονται αντί για τον δίδυμο σε μέρος της σκηνής, π.χ. το προϊόν σε χρήση, ενώ η φωνή συνεχίζει.',
       'tw.scene.ex.1.t': 'Άγκιστρο',
@@ -250,6 +268,12 @@
       'tw.script.lang.h': 'La langue que parle le jumeau dans ce script. La voix clonée la suit ; doublez dans d’autres langues après le rendu.',
       'tw.script.rung.h': 'Standard : un buste parlant naturel ; premium : ajoute le mouvement du corps et la synchronisation labiale la plus naturelle. Les crédits par seconde diffèrent.',
       'tw.script.captions.h': 'Incruster les sous-titres du script dans le clip, dans la police de la marque. Recommandé : la plupart regardent sans le son.',
+      'tw.direction': 'Gestuelle',
+      'tw.direction.default': 'Par défaut',
+      'tw.direction.close': 'Gros plan · expression discrète',
+      'tw.direction.wide': 'Plan large · main ouverte',
+      'tw.direction.podcast': 'Podcast · léger signe de tête',
+      'tw.direction.h': 'Choisissez une image adaptée. Le mouvement dépend du modèle vidéo. Tout changement nécessite un nouveau rendu de la scène.',
       'tw.scene.look.h': 'Quelle apparence enregistrée (tenue et décor) le jumeau porte dans cette scène. Changez d’apparence entre les scènes pour varier.',
       'tw.scene.broll.h': 'Plans facultatifs montrés à la place du jumeau pendant une partie de la scène, par exemple le produit en usage, tandis que la voix continue.',
       'tw.scene.ex.1.t': 'Accroche',
@@ -324,6 +348,12 @@
       'tw.script.lang.h': 'Die Sprache, die der Zwilling in diesem Skript spricht. Die geklonte Stimme folgt ihr; in andere Sprachen synchronisieren Sie nach dem Render.',
       'tw.script.rung.h': 'Standard ist ein natürlicher sprechender Kopf; Premium ergänzt Körperbewegung und die natürlichste Lippensynchronisation. Die Credits pro Sekunde unterscheiden sich.',
       'tw.script.captions.h': 'Untertitel aus dem Skript in den Clip einbrennen, in der Markenschrift. Empfohlen: die meisten schauen ohne Ton.',
+      'tw.direction': 'Bewegung',
+      'tw.direction.default': 'Standard',
+      'tw.direction.close': 'Nahaufnahme · dezente Mimik',
+      'tw.direction.wide': 'Totale · offene Hand',
+      'tw.direction.podcast': 'Podcast · leichtes Nicken',
+      'tw.direction.h': 'Zuerst ein passendes Bild auswählen. Die Bewegung hängt vom Videomodell ab. Änderungen erfordern ein erneutes Rendern dieser Szene.',
       'tw.scene.look.h': 'Welchen gespeicherten Look (Kleidung und Umgebung) der Zwilling in dieser Szene trägt. Zwischen Szenen den Look wechseln für Abwechslung.',
       'tw.scene.broll.h': 'Optionales Footage, das für einen Teil der Szene statt des Zwillings gezeigt wird, etwa das Produkt im Einsatz, während die Stimme weiterläuft.',
       'tw.scene.ex.1.t': 'Aufhänger',
@@ -983,9 +1013,19 @@
         showLook();
         box.appendChild(preview);
         look.disabled = ro;
+        var direction = select(['default', 'close', 'wide', 'podcast'].map(function (id) {
+          return { id: id, label: T('tw.direction.' + id) };
+        }), sc.direction || 'default', function () {
+          sc.direction = direction.value;
+          sc.current = false;
+          drawScenes();
+          est.textContent = estText();
+        });
+        direction.setAttribute('aria-label', T('tw.direction') + ' · ' + T('tw.scene', { n: i + 1 }));
+        direction.disabled = ro;
         var broll = h('input', { cls: 'inp', type: 'text', maxlength: '200', placeholder: T('tw.scene.broll.ph'), value: sc.broll || '', disabled: ro,
           oninput: function () { sc.broll = broll.value; sc.current = false; est.textContent = estText(); } });
-        box.appendChild(h('div', { cls: 'tw-grid' }, [lbl('tw.scene.look', look), lbl('tw.scene.broll', broll, { n: cr.broll_each == null ? 10 : cr.broll_each })]));
+        box.appendChild(h('div', { cls: 'tw-grid' }, [lbl('tw.scene.look', look), lbl('tw.direction', direction), lbl('tw.scene.broll', broll, { n: cr.broll_each == null ? 10 : cr.broll_each })]));
         scenesHost.appendChild(box);
       });
     }
@@ -1005,7 +1045,7 @@
     function body() {
       return { title: title.value, language: lang.value, rung: rung.value, caption_style: caps.value,
         aspects: Object.keys(boxes).filter(function (a) { return boxes[a].checked; }),
-        scenes: (s.scenes || []).filter(function (sc) { return (sc.text || '').trim(); }).map(function (sc) { return { id: sc.id || undefined, text: sc.text, look_id: sc.look_id || null, broll: sc.broll || '' }; }) };
+        scenes: (s.scenes || []).filter(function (sc) { return (sc.text || '').trim(); }).map(function (sc) { return { id: sc.id || undefined, text: sc.text, look_id: sc.look_id || null, direction: sc.direction || 'default', broll: sc.broll || '' }; }) };
     }
     async function save() {
       if (s.scenes.some(function (sc) {
