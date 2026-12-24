@@ -65,3 +65,29 @@ The model cannot verify that text matches the recording, distinguish all Romania
 In phone mode only, a drop in energy after speech can now relax the mouth over up to ten frames. This requires at least three stronger frames within the next second. A supported contact immediately interrupts relaxation. The search also discourages closing one frame before a contact, and penalizes sudden changes in the estimated opening. Without measurable contrast the fallback uses motion relative to the neutral pose. Neither the soundtrack nor the caption clock changes.
 
 For comparison use the same donor, anchor, transcript and audio span on both revisions. Check the end of “dimineața” separately from the contact at “Mă”. Review quiet intervals at the end of the clip and look for held poses. Include closed-reference frames as well as open ones. Dark area is affected by lighting, teeth, shadows and tracking. A lower mismatch count on frames marked open does not establish improved phonetic accuracy.
+
+## Native crop and motion experiment
+
+Run from the repository root with the same authorized local inputs as above.
+
+```python
+from adpilot.twin.local_sync import Anchor
+from scripts.twin_native_lab import render
+from scripts.twin_quality import compare
+
+anchor = Anchor(284, 347, 49)
+span = (0, 108)
+render("take.mp4", "reference.mp4", "trial.mp4", anchor, (0, 96), span,
+       "Bună dimineața! Mă plimb prin Micro 3.", progress=print)
+print(compare("reference.mp4", span, "trial.mp4", anchor))
+```
+
+The input take must be a different utterance. Use a single authorized owner and a private temporary directory. Allow up to 1.1 GB of temporary storage per job. The tracker sees a proxy. The encoder reads the original 1080 square crop, retaining native detail outside the mouth before compression. Tracking and selection run on CPU. A per-take temporal neural network predicts only dark mouth area and visible teeth. It cannot generate teeth, expressions or missing facial texture. Set neural=False for the control. Temporary files are cleaned on exceptions and the final link refuses overwrite. No server job, vendor fallback or GPU allocation is created.
+
+For independently sourced, frame-aligned Romanian character emissions pass ctc=(logits, alphabet) with blank first and | between words. ro_ctc.words returns the matching caption timeline. The decoder rejects unsupported characters or missing acoustic evidence. No recognizer weights are bundled. Without emissions, phone guidance uses the prior estimated timings. Verify final encoded captions separately.
+
+### Results and deployment hold
+
+Paired test with distinct source speech and matching target PCM, 527 frames across five looks. Upper-face vertical second-difference energy divided by the corresponding OmniHuman crop was 0.188 news, 0.212 café, 0.321 suit, 0.176 portrait and 0.224 podcast. Transport offsets were zero samples. Edge energy depends on lighting and pose and is not a perceptual percentage. Contact sheets showed missing tooth detail and premature closures. Dark-area thresholding misclassified open mouths on the reference itself. Do not infer audiovisual error from either signal.
+
+Use scripts.twin_quality.missing for coverage and blockers for preliminary screening. Save evidence outside Git. Each model/look pair needs an actual result with the same narration and a distinct enrollment take. Review pronunciation and articulation frame by frame, report absolute errors in ms, and record independent blind votes. Review deployment rights, isolation, deletion, full-length reliability, hosted staging and measured cost separately. This offline screen has no deploy authority. Never serve the experimental output automatically.

@@ -188,13 +188,17 @@ def _release(energy, closures):
     return release
 
 
-def select(source, target, patches, width, *, closures=None, vowels=None):
+def select(source, target, patches, width, *, closures=None, vowels=None, learned=None):
     """Minimum-cost path through recorded mouth units. Frame zero is neutral."""
     a, _ = source
     b, energy = target
     if len(patches) != len(a) or not len(a) or not len(b):
         raise ValueError("Missing visual units")
     cost = ((b[:, None] - a) ** 2).sum(2) / 12
+    if learned is not None:
+        if learned.shape != cost.shape or not np.isfinite(learned).all():
+            raise ValueError("Invalid learned costs")
+        cost += learned
     w = width
     lips = patches[:, w-w//5:w+w//3, w-w//2:w+w//2, 1].astype(float)
     motion = np.mean(abs(lips - lips[:1]), axis=(1, 2))

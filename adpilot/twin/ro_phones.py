@@ -70,14 +70,18 @@ def _kind(sound):
     return "other"
 
 
-def estimate(pcm, text):
+def estimate(pcm, text, *, ctc=None):
     """Minimum-cost segmentation with duration priors and soft word boundaries."""
     if (pcm.ndim != 1 or not 8000 <= len(pcm) <= 160000 or not np.isfinite(pcm).all()
             or not isinstance(text, str) or not text.strip() or len(text) > 2048):
         raise ValueError("Invalid phone alignment input")
     evidence = _evidence(pcm)
     levels = [round(float(np.max(abs(pcm[k:k+320])))*32767) for k in range(0,len(pcm),320)]
-    words = align(text, levels, language="ro")
+    if ctc is None:
+        words = align(text, levels, language="ro")
+    else:
+        from .ro_ctc import words as ctc_words
+        words = ctc_words(text, *ctc, len(pcm)/16000)
     if not words:
         raise ValueError("Insufficient audio for transcript")
     seq = []
