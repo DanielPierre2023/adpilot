@@ -536,6 +536,39 @@ def _clip_segment(clip: str, overlay_png: str, trim: float, d: float, W: int, H:
           "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16" if presenter else "18", out])
 
 
+def _direct_presenters(spot: SpotInput) -> bool:
+    """Bound open decoders and lease time. Never bypass branding or compositing."""
+    kit = spot.kit
+    return (spot.quality == "standard" and 1 <= len(spot.scenes) <= 5
+            and not (kit.watermark or kit.logo_png or kit.name or spot.end_card)
+            and all(sc.kind == "clip" and sc.presenter and sc.path and not sc.text
+                    and sc.transition == "cut" and sc.duration >= .5
+                    and abs(sc.duration * FPS - round(sc.duration * FPS)) < 1e-6
+                    for sc in spot.scenes)
+            and sum(sc.duration for sc in spot.scenes) <= 30)
+
+
+def _presenter_graph(scenes, W, H):
+    """Fit, pad and join in decoded frames so captions cost no extra video encode."""
+    from .fit import ffmpeg_fit
+
+    args = ["-filter_complex_threads", "2"]
+    chains = []
+    for i, sc in enumerate(scenes):
+        args += ["-threads", "2", "-ss", f"{int(max(0., sc.trim_start)*1_000_000)}us", "-i", sc.path]
+        sw, sh = probe_dims(sc.path)
+        fit = ffmpeg_fit(W, H, sw, sh, f"{i}:v:0", f"scaled{i}", presenter=True)
+        # Each mismatched aspect has its own intermediate backdrop labels.
+        fit = fit.replace("[fit", f"[fit{i}_")
+        frames = round(sc.duration * FPS)
+        chains.append(f"{fit};[scaled{i}]fps={FPS},format=yuv420p,"
+                      f"tpad=stop_mode=clone:stop={frames},trim=end_frame={frames},"
+                      f"setpts=N/({FPS}*TB)[part{i}];")
+    parts = "".join(f"[part{i}]" for i in range(len(scenes)))
+    chains.append(f"{parts}concat=n={len(scenes)}:v=1:a=0,settb=1/{FPS},setpts=N[body];")
+    return args, "".join(chains)
+
+
 def assemble(spot: SpotInput, workdir: str, out_path: str, *,
              on_step: Optional[Callable[[], None]] = None) -> dict:
     """Render ``spot`` to ``out_path`` (MP4). Returns {duration, width, height, poster}.
@@ -554,6 +587,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     segs: list[str] = []
     starts: list[float] = []
     t = 0.0
+    direct = _direct_presenters(spot)
     title_bands: list[float] = []
     face_boxes: list[tuple[int, int, int, int]] = []
     for i, sc in enumerate(spot.scenes):
@@ -580,6 +614,11 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
             ty = title_center(frame, W, H, face=fb)
             if ty not in title_bands:
                 title_bands.append(ty)
+        if direct:
+            beat()
+            starts.append(t)
+            t += d
+            continue
         scene_overlay(W, H, sc.text, spot.kit, title_y=ty).save(ov)
         seg = wd / f"seg{i}.mp4"
         beat()
@@ -617,21 +656,23 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         _still_segment(str(src), str(blank), d, W, H, str(seg), True, zoom=0.03)
         segs.append(str(seg))
         t += d
-    if not segs:
-        raise AssembleError("nothing to render")
     total = round(t, 3)
-
-    lst = wd / "concat.txt"
-    lst.write_text("".join(f"file '{Path(s).name}'\n" for s in segs))
-    body = wd / "body.mp4"
     beat()
-    _run(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(body)])
-
-    # ---- final pass: captions + audio ---------------------------------------
-    args: list[str] = ["-i", str(body)]
-    n_in = 1
-    vchain = ""
-    vlast = "0:v"
+    if direct:
+        args, vchain = _presenter_graph(spot.scenes, W, H)
+        n_in = len(spot.scenes)
+        vlast = "body"
+    else:
+        if not segs:
+            raise AssembleError("nothing to render")
+        lst = wd / "concat.txt"
+        lst.write_text("".join(f"file '{Path(s).name}'\n" for s in segs))
+        body = wd / "body.mp4"
+        _run(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(body)])
+        args = ["-i", str(body)]
+        n_in = 1
+        vchain = ""
+        vlast = "0:v"
     # captions in the brand's font unless the style names one, shaped for the language
     style = dict(spot.caption_style or {})
     if title_bands and max(title_bands) >= 0.5 and not style.get("position"):
@@ -663,7 +704,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
             blank = wd / "capblank.png"
             Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(blank)
             lst = wd / "captions.txt"
-            _caps.write_overlay_list(segs, frames, str(blank), total, str(lst))
+            _caps.write_overlay_list(segs, frames, str(blank), total, str(lst), fps=FPS if direct else None)
             args += ["-f", "concat", "-safe", "0", "-i", str(lst)]
             vchain += (f"[{n_in}:v]format=rgba,fps={FPS}[capv];"
                        f"[{vlast}][capv]overlay=0:0:eof_action=pass[cv0];")
@@ -715,9 +756,11 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     fc = vchain + "".join(aparts)
     vmap = f"[{vlast}]" if vlast != "0:v" else "0:v"
     vcodec = (["-c:v", "libx264", "-preset", "medium" if spot.quality in ("premium", "4k") else "veryfast",
-               "-crf", "19", "-profile:v", "high", "-pix_fmt", "yuv420p"]
+               "-crf", "18" if direct else "19", "-profile:v", "high", "-pix_fmt", "yuv420p"]
               if vlast != "0:v" else ["-c:v", "copy"])
     beat()
+    if direct:
+        vcodec += ["-r", str(FPS)]
     _run([*args, "-filter_complex", fc, "-map", vmap, "-map", "[aout]", *vcodec,
           "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", f"{total:.3f}",
           "-movflags", "+faststart", out_path])

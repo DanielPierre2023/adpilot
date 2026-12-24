@@ -411,11 +411,34 @@ def _ink_on(rgba) -> tuple:
 # --------------------------------------------------------------------------- #
 # the overlay stream for ffmpeg
 # --------------------------------------------------------------------------- #
-def write_overlay_list(segs: list[Segment], frames: list[str], blank: str, total: float, path: str) -> None:
+def write_overlay_list(segs: list[Segment], frames: list[str], blank: str, total: float, path: str, *,
+                       fps: Optional[int] = None) -> None:
     """An ffconcat list that plays ``frames[i]`` for ``segs[i]`` and the transparent
     ``blank`` in between: one input, however many words. Paths are our own files; no
     user text reaches the list."""
     lines = ["ffconcat version 1.0"]
+    if fps:
+        # The PNG demuxer otherwise defaults to 25 fps. Quantize absolute
+        # boundaries once, avoiding cumulative drift from tiny word spans.
+        cursor = 0
+        limit = round(total * fps)
+
+        def until(image, timestamp):
+            nonlocal cursor
+            stop = min(limit, round(timestamp * fps))
+            if stop > cursor:
+                lines.extend([f"file '{image}'", f"option framerate {fps}",
+                              f"duration {(stop-cursor)/fps:.6f}"])
+                cursor = stop
+
+        for seg, fn in zip(segs, frames):
+            until(blank, seg.start)
+            until(fn, seg.end)
+        until(blank, total)
+        lines.extend([f"file '{blank}'", f"option framerate {fps}"])
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        return
     t = 0.0
     for seg, fn in zip(segs, frames):
         if seg.start > t + 0.001:

@@ -200,7 +200,8 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict]) -> str:
     key = "|".join([sc.get("text") or "", sc.get("lookId") or "", sc.get("broll") or "", rec.get("rung") or "",
                     voice, rec.get("language") or "", (rec.get("aspects") or ["9:16"])[0]])
     if sc.get("direction") in DIRECTIONS:
-        key += "|direction-v1:" + sc["direction"]
+        version = "v2" if (rec.get("language") or "").lower()[:2] == "ro" else "v1"
+        key += f"|direction-{version}:" + sc["direction"]
     if twin and twin.get("portraitAttestedAt") and not sc.get("lookId"):
         key += "|portrait:" + str(twin.get("portraitId"))
     if spoken_text(rec, sc) != sc.get("text"):
@@ -523,7 +524,9 @@ DIRECTIONS = {
 def _talk_prompt(sc: dict, language: str = "") -> str:
     direction = DIRECTIONS.get(sc.get("direction"))
     if direction:
-        speech = ("Speak Romanian. Match lip contact to m, b and p and release into the following vowel. "
+        speech = ("Speak Romanian. Keep lips relaxed during silence, without miming the next word. "
+                  "Keep each vowel open until its sound ends. Make brief lip contact for m, b and p, "
+                  "then release with the following sound. Keep the jaw still during silent nods. "
                   if language.lower()[:2] == "ro" else "")
         return (speech + "Follow the supplied audio precisely. Relax during pauses. Keep the mouth visible, "
                 "eyes and face sharp, and preserve the original identity, lighting, framing and background. "
