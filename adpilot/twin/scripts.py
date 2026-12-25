@@ -214,6 +214,31 @@ def _current(rec: dict, sc: dict, twin: dict, aid: str) -> bool:
     return bool(r.get("videoId")) and r.get("hash") == scene_hash(rec, sc, twin) and pl._owned(r.get("videoId"), aid)
 
 
+def _voice_revision(twin):
+    """Only reuse a take while the model, voice and consent recording are unchanged."""
+    from . import speech_model
+    v = twin.get("voice") or {}
+    fields = (speech_model(twin).id, v.get("status"), v.get("voiceId"),
+              (twin.get("consent") or {}).get("audioId"))
+    return hashlib.sha256(repr(fields).encode()).hexdigest()
+
+
+def _shared_take(rec, index, aid):
+    """Resolve a paid take from an earlier scene of this render only."""
+    rd = rec["render"]
+    source = int(rd["speechSources"][index])
+    if source == index:
+        return None
+    scenes = rec["scenes"]
+    if not 0 <= source < index or spoken_text(rec, scenes[source]) != spoken_text(rec, scenes[index]):
+        raise ValueError("Invalid speech source")
+    take = scenes[source].get("render") or {}
+    if (not rec.get("renderSeq") or take.get("takeSeq") != rec["renderSeq"]
+            or not pl._owned(take.get("audioId"), aid) or not take.get("speechSeconds")):
+        raise ValueError("Missing or stale take")
+    return {"hash": None, "audioId": take["audioId"], "seconds": take["speechSeconds"]}
+
+
 def estimate(rec: dict, twin: dict, *, aid: Optional[str] = None) -> dict:
     """Seconds and credits of a render, scene by scene; a current scene costs 0."""
     from .. import entitlements as ent
@@ -224,19 +249,23 @@ def estimate(rec: dict, twin: dict, *, aid: Optional[str] = None) -> dict:
     total_s = 0.0
     credits = 0
     scenes = []
-    for sc in rec.get("scenes") or []:
+    takes = {}
+    for index, sc in enumerate(rec.get("scenes") or []):
         r = sc.get("render") or {}
         secs = float(r.get("seconds") or 0) or scene_seconds(sc.get("text") or "")
         reuse = (_current(rec, sc, twin, aid) if aid else (bool(r.get("videoId")) and r.get("hash") == scene_hash(rec, sc, twin)))
         c = 0
+        source = None
         if not reuse:
+            source = takes.setdefault(spoken_text(rec, sc), index)
             c += ent.credits_for("avatar", 1, quality=rung, duration_s=secs)
-            c += ent.credits_for("speech", max(1, -(-len(sc.get("text") or "") // 1000)), quality=voice)
+            if source == index:
+                c += ent.credits_for("speech", max(1, -(-len(sc.get("text") or "") // 1000)), quality=voice)
             if sc.get("broll") and secs >= BROLL_S + 2:
                 c += ent.credits_for("video", 1, quality="broll", duration_s=BROLL_S)
         total_s += secs
         credits += c
-        scenes.append({"id": sc.get("id"), "seconds": secs, "credits": c, "reused": reuse})
+        scenes.append({"id": sc.get("id"), "seconds": secs, "credits": c, "reused": reuse, "speech_source": source})
     return {"seconds": round(total_s, 1), "credits": credits, "scenes": scenes, "rung": rung, "voice": voice,
             "per_block": ent.credits_for("avatar", 1, quality=rung, duration_s=pl.BLOCK),
             "speech_per_1k": ent.credits_for("speech", 1, quality=voice),
@@ -401,14 +430,15 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
     blocks = 0
     chars_units = 0
     broll_n = 0
-    for sc, e in zip(rec["scenes"], est["scenes"]):
+    for index, (sc, e) in enumerate(zip(rec["scenes"], est["scenes"])):
         if e["reused"]:
             continue
         secs = e["seconds"]
         blocks += pl.blocks(secs)
-        chars_units += max(1, -(-len(sc["text"]) // 1000))
         usd += catalog.usd("avatar", RUNG_COMPLEXITY[rung], secs)
-        usd += speech_cost_usd(twin, len(sc["text"]))
+        if e["speech_source"] == index:
+            chars_units += max(1, -(-len(sc["text"]) // 1000))
+            usd += speech_cost_usd(twin, len(sc["text"]))
         if sc.get("broll") and secs >= BROLL_S + 2:
             broll_n += 1
             usd += _provider().cost_usd(BROLL_S, "draft")
@@ -437,6 +467,9 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
                        "settled": False, "startedAt": time.time(), "usd": 0.0},
                renderSeq=int(rec.get("renderSeq") or 0) + 1)
     try:
+        if not assembly_only:
+            rec["render"].update(speechSources=[e["speech_source"] for e in est["scenes"]],
+                                 voiceRevision=_voice_revision(twin))
         if assembly_only:
             rec["render"].update(stage="assemble", progress=80)
         key = f"twin-render:{rec['id']}:{rec['renderSeq']}"
@@ -588,6 +621,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
         fail("The twin is gone or not ready.")
     if rd.get("faces") is not None and rd["faces"] != [face_image_id(twin, sc.get("lookId")) for sc in scenes]:
         fail("The selected appearance changed. Review the scenes again.")
+    if rd.get("voiceRevision") and rd["voiceRevision"] != _voice_revision(twin):
+        fail("The voice changed. Review the scenes again.")
     if not key:
         fail("The twin engine is not configured.")
 
@@ -626,6 +661,16 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     rd.update(scene=i + 1, step="speech", sub=None)
                     save()
                     continue
+                if "speechSources" in rd:
+                    try:
+                        shared = _shared_take(rec, i, aid)
+                    except (IndexError, ValueError, TypeError):
+                        fail("The saved narration is unavailable. Review the scenes again.")
+                    if shared:
+                        sc["render"] = shared
+                        rd.update(step="avatar", sub=None)
+                        save(milestone(8), f"filming scene {i + 1} of {n}")
+                        continue
                 sc["render"] = {"hash": None}
                 sub = submit_speech(twin, spoken_text(rec, sc), rec.get("language") or "en", key)
                 usd = speech_cost_usd(twin, len(sc["text"]))
@@ -649,7 +694,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 if not saved:
                     raise RuntimeError("could not store the speech")
                 secs = _seconds_of(audio, ".mp3") or scene_seconds(sc["text"])
-                sc["render"].update(audioId=saved[0], seconds=round(secs, 2))
+                sc["render"].update(audioId=saved[0], seconds=round(secs, 2),
+                                    speechSeconds=round(secs, 2), takeSeq=rec.get("renderSeq"))
                 rd.update(step="avatar", sub=None)
                 save(milestone(8), f"filming scene {i + 1} of {n}")
                 continue

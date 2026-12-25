@@ -689,3 +689,33 @@ def test_unrecognized_clone_keeps_private_reference_and_prevents_rebilling(tenv,
     assert v["rung"] == "economy" and v["reviewPrediction"]["ref"]
     assert v["reviewPrediction"]["ref"] not in c.get(path).text
     assert c.post(path + "/voice", json={"rung": "premium"}).status_code >= 400
+
+
+def test_five_directions_one_romanian_take(tenv, monkeypatch):
+    from adpilot.twin import scripts as ts
+
+    c, aid, e, ws = tenv["cust"], tenv["aid"], tenv["e"], tenv["ws"]
+    t, _ = _ready_twin(tenv)
+    c.post(f"/twins/{t['id']}/voice", json={"rung": "economy"})
+    scenes = [{"text": "Bună dimineața! Mă plimb prin Micro 3.", "direction": mode}
+              for mode in ("wide", "close", "podcast", "wide", "close")]
+    s = _script(c, t, language="ro", scenes=scenes, aspects=["9:16"])
+    route = "/twins/scripts/" + s["id"]
+    takes = []
+    def inspect(rec, *args):
+        takes.extend(sc["render"]["audioId"] for sc in rec["scenes"])
+        return {}
+    monkeypatch.setattr(ts, "_assemble_all", inspect)
+    before = e.available(aid)
+    start = len(ws.calls)
+    response = c.post(route + "/render")
+    assert response.status_code == 202, response.text
+    assert response.json()["credits_reserved"] == s["estimate"]["credits"] == 21
+    _drain(tenv, max_ticks=120)
+    saved = c.get(route).json()
+    assert saved["status"] == "ready", saved
+    posts = [x["url"] for x in ws.calls[start:] if x["method"] == "POST"]
+    assert sum(url.endswith("/heygen/voice/turbo") for url in posts) == 1
+    assert sum(url.endswith("/wavespeed-ai/infinitetalk-fast") for url in posts) == 5
+    assert len(takes) == 5 and len(set(takes)) == 1
+    assert saved["credits_used"] == 21 and e.available(aid) == before - 21
