@@ -671,13 +671,14 @@ class WaveSpeedProvider(VideoProvider):
     TWIN_ASPECTS = ("9:16", "1:1", "16:9", "4:5")
     SPEECH_LANG = {"en": "English", "ro": "Romanian", "el": "Greek", "fr": "French", "de": "German"}
 
-    def twin_avatar_body(self, model: str, image_url: str, audio_url: str, prompt: str, aspect: str) -> dict:
+    def twin_avatar_body(self, model: str, image_url: str, audio_url: str, prompt: str, aspect: str,
+                         *, restrained: bool = False) -> dict:
         fam = self.avatar_family(model)
         payload: dict = {"image": image_url, "audio": audio_url}
         if prompt:
             payload["prompt"] = prompt[:1000]
         if fam == "heygen":
-            payload.update(resolution="1080p", expressiveness="medium")
+            payload.update(resolution="1080p", expressiveness="low" if restrained else "medium")
             if aspect in self.TWIN_ASPECTS:
                 payload["aspect_ratio"] = aspect
         elif fam == "seedance":
@@ -685,7 +686,7 @@ class WaveSpeedProvider(VideoProvider):
         return payload
 
     def submit_twin_avatar(self, model: str, image: bytes, mime: str, audio: bytes, prompt: str,
-                           aspect: str, key: str) -> Submitted:
+                           aspect: str, key: str, *, restrained: bool = False) -> Submitted:
         """Upload the twin's picture and the speech, start ``model``; same poll."""
         if not model or not self._MODEL_RE.match(model):
             raise ProviderRejected("wavespeed: no talking-avatar model on this rung")
@@ -696,7 +697,8 @@ class WaveSpeedProvider(VideoProvider):
         # and identify the bytes correctly to the avatar decoder.
         audio_mime = "audio/wav" if audio[:4] == b"RIFF" and audio[8:12] == b"WAVE" else "audio/mpeg"
         audio_url = self._upload(audio, audio_mime, key, "speech")
-        return self._submit_json(model, self.twin_avatar_body(model, image_url, audio_url, prompt, aspect), key)
+        return self._submit_json(model, self.twin_avatar_body(model, image_url, audio_url, prompt, aspect,
+                                                                restrained=restrained), key)
 
     def speech_body(self, model: str, text: str, language: str, *, reference_audio_url: str = "",
                     voice_id: str = "") -> dict:

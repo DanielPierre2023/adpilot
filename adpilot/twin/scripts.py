@@ -205,6 +205,8 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict]) -> str:
                     voice, rec.get("language") or "", (rec.get("aspects") or ["9:16"])[0]])
     if sc.get("direction") in DIRECTIONS:
         version = "v3" if (rec.get("language") or "").lower()[:2] == "ro" else "v1"
+        if version == "v3" and rec.get("rung") == "standard":
+            version = "v4"
         key += f"|direction-{version}:" + sc["direction"]
     if twin and twin.get("portraitAttestedAt") and not sc.get("lookId"):
         key += "|portrait:" + str(twin.get("portraitId"))
@@ -704,8 +706,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 if not saved:
                     raise RuntimeError("could not store the speech")
                 secs = _seconds_of(audio, ".mp3") or scene_seconds(sc["text"])
-                sc["render"].update(audioId=saved[0], seconds=round(secs, 2),
-                                    speechSeconds=round(secs, 2), takeSeq=rec.get("renderSeq"))
+                sc["render"].update(audioId=saved[0], seconds=secs,
+                                    speechSeconds=secs, takeSeq=rec.get("renderSeq"))
                 rd.update(step="avatar", sub=None)
                 save(milestone(8), f"filming scene {i + 1} of {n}")
                 continue
@@ -724,7 +726,11 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 usd = catalog.usd("avatar", RUNG_COMPLEXITY[rung], secs)
                 if not pl._house_budget_ok(aid, usd):
                     fail("The house spend ceiling is reached.")
-                sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc, rec.get("language") or ""), _avatar_aspect(rec), key)
+                language = rec.get("language") or ""
+                restrained = (language.lower()[:2] == "ro" and sc.get("direction") in DIRECTIONS
+                              and rung == "standard" and model.id == "heygen/avatar-iv")
+                sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc, language),
+                                           _avatar_aspect(rec), key, restrained=restrained)
                 pl._record_spend(aid, usd)
                 rd["usd"] = float(rd.get("usd") or 0) + usd
                 used_add("avatar", pl.blocks(secs))

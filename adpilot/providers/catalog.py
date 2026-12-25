@@ -17,6 +17,7 @@ serves EN/RO/EL/FR/DE). MARKETING_TEAM_PROGRAM.md explains the ladder.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from dataclasses import dataclass
@@ -215,6 +216,9 @@ def usd(category: str, complexity: str = "standard", units: float = 1.0, *,
         n = max(n, float(m.min_s))
         if m.max_s:
             n = min(n, float(m.max_s))
+        # WaveSpeed bills these two presenters per started second per request.
+        if m.id in {"heygen/avatar-iv", "bytedance/omni-human-2.0"}:
+            n = math.ceil(n)
     cost = m.usd * n
     if m.unit == "1m_tokens":
         cost += m.usd_out * max(0.0, float(tokens_out))
