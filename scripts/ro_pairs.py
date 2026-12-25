@@ -1,0 +1,189 @@
+"""Private staging comparison. The caller authorizes one batch and secures its I/O.
+
+Never invoke on import or from the production queue. Only the original WebPs and
+one WAV go to the provider. A balance delta is account-wide, not a job invoice.
+"""
+import io
+import json
+import time
+import wave
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from decimal import Decimal
+from pathlib import Path
+
+from PIL import Image
+
+from adpilot.providers import catalog, video_router as vr
+from adpilot.twin.scripts import _talk_prompt
+from adpilot.video.fetch import fetch_media
+
+
+_LOOKS = (("01-News", "desk"), ("02-Cafe", "cafe"), ("03-Full-body", "wide"),
+          ("04-Portrait", "close"), ("05-Podcast", "podcast"))
+_MODELS = (("standard", "heygen/avatar-iv"), ("premium", "bytedance/omni-human-2.0"))
+_LIMIT = Decimal("5.00")
+_RESERVE = Decimal("0.50")  # Per submission, including any delayed debits.
+_IN_FLIGHT = 3
+
+
+def _inputs(folder):
+    def read(name, limit):
+        path = folder / name
+        if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= limit:
+            raise ValueError
+        return path.read_bytes()
+
+    audio = read("04-Portrait.wav", 200_000)
+    with wave.open(io.BytesIO(audio), "rb") as wav:
+        if ((wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getnframes())
+                != (1, 2, 24000, 86400) or len(wav.readframes(86400)) != 172800):
+            raise ValueError
+    pictures = []
+    for stem, _ in _LOOKS:
+        data = read(stem + ".webp", 8_000_000)
+        with Image.open(io.BytesIO(data), formats=["WEBP"]) as im:
+            if im.size != (1536, 2048) or im.is_animated:
+                raise ValueError
+            im.load()
+        pictures.append(data)
+    if len(set(pictures)) != len(_LOOKS):
+        raise ValueError
+    return audio, pictures
+
+
+def _balance(provider, key):
+    status, body = vr._http("GET", provider.BASE + "/balance",
+                            headers=provider._hdr(key), timeout=12)
+    if status != 200 or not isinstance(body, dict) or body.get("code") != 200:
+        raise ValueError
+    amount = Decimal(str(body["data"]["balance"]))
+    if not amount.is_finite() or amount < 0:
+        raise ValueError
+    return amount
+
+
+def _collect(provider, job, key, path, deadline):
+    # Poll the accepted prediction only. No fallback or automatic resubmission.
+    for _ in range(240):
+        if time.monotonic() >= deadline:
+            return "timed_out"
+        result = provider.poll(job, key)
+        if result.state == "done":
+            data = fetch_media(result.url, timeout=30, max_bytes=48 * 1024 * 1024, deadline=60)
+            if len(data) < 1024 or data[4:8] != b"ftyp":
+                return "invalid_video"
+            with path.open("xb") as f:
+                f.write(data)
+            return "complete"
+        if result.state != "pending":
+            return "failed"
+        time.sleep(7)
+    return "timed_out"
+
+
+def run(inputs: Path, outputs: Path, key: str) -> dict:
+    """One batch per fresh output directory. Keep status.json on partial failure."""
+    outputs.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if outputs.is_symlink() or any(outputs.iterdir()):
+        raise RuntimeError("A fresh private output directory is required.")
+    status = outputs / "status.json"
+    status.touch(mode=0o600, exist_ok=False)
+    report = {"state": "checking", "jobs": {}, "budget_usd": str(_LIMIT),
+              "quoted_usd": "0", "observed_balance_drop_usd": None}
+    jobs = report["jobs"]
+    deadline = time.monotonic() + 28 * 60
+
+    def save():
+        temp = outputs / ".status.tmp"
+        temp.write_text(json.dumps(report, sort_keys=True), encoding="utf-8")
+        temp.replace(status)
+
+    try:
+        if not key or not key.strip():
+            raise ValueError
+        audio, pictures = _inputs(inputs)
+        for tier, model in _MODELS:
+            complexity = "complex" if tier == "premium" else "standard"
+            price = Decimal(str(catalog.usd("avatar", complexity, 4)))
+            if (catalog.pick("avatar", complexity).id != model
+                    or not price.is_finite() or not 0 < price <= _RESERVE):
+                raise ValueError
+            for i, (_, direction) in enumerate(_LOOKS, 1):
+                jobs[f"{i:02}-{tier}.mp4"] = dict(state="waiting", quoted_usd=str(price),
+                                                 direction=direction, model=model)
+        report["quoted_usd"] = str(sum(Decimal(item["quoted_usd"]) for item in jobs.values()))
+        if len(jobs) * _RESERVE > _LIMIT:
+            raise ValueError
+        report["state"] = "balance_check"
+        save()
+        provider = vr.WaveSpeedProvider()
+        opening = _balance(provider, key)
+        if opening < _LIMIT:
+            raise ValueError
+        report["state"] = "upload"
+        audio_url = provider._upload(audio, "audio/wav", key, "speech")
+        photos = {}
+        remaining = sorted(jobs)
+        pending = {}
+        stopped = False
+
+        def check_spend():
+            current = _balance(provider, key)
+            drop = opening - current
+            report["observed_balance_drop_usd"] = str(drop)
+            # Refuse unexpected balance changes, including top-ups. Keep the
+            # full allowance reserved even if a deduction hasn't appeared yet.
+            reserved = (len(jobs) - len(remaining)) * _RESERVE
+            if not 0 <= drop <= reserved or current < len(remaining) * _RESERVE:
+                raise ValueError
+
+        with ThreadPoolExecutor(max_workers=_IN_FLIGHT) as pool:
+            while pending or (remaining and not stopped):
+                # Submission and budget checks stay serial. Only result reads overlap.
+                while (remaining and not stopped and len(pending) < _IN_FLIGHT
+                       and not any(f.done() for f in pending)):
+                    name = remaining[0]
+                    item = jobs[name]
+                    i = int(name[:2]) - 1
+                    try:
+                        if time.monotonic() >= deadline - 120:
+                            raise TimeoutError
+                        if i not in photos:
+                            photos[i] = provider._upload(pictures[i], "image/webp", key, "twin")
+                        prompt = _talk_prompt({"text": "Bună dimineața! Mă plimb prin Micro 3.",
+                                               "direction": item["direction"]}, "ro")
+                        body = provider.twin_avatar_body(item["model"], photos[i], audio_url, prompt, "9:16")
+                        if body.get("audio") != audio_url or body.get("image") != photos[i]:
+                            raise ValueError
+                        check_spend()
+                        report["state"] = "running"
+                        item["state"] = "submitting"
+                        remaining.pop(0)
+                        save()
+                        job = provider._submit_json(item["model"], body, key)
+                        pending[pool.submit(_collect, provider, job, key, outputs / name, deadline)] = name
+                        item["state"] = "polling"
+                    except Exception:
+                        item["state"] = "submission_uncertain" if item["state"] == "submitting" else "blocked"
+                        stopped = True
+                    save()
+                if pending:
+                    done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        item = jobs[pending.pop(future)]
+                        try:
+                            item["state"] = future.result()
+                        except Exception:
+                            item["state"] = "collection_failed"
+                        stopped |= item["state"] != "complete"
+                        save()
+        check_spend()
+        if stopped:
+            raise ValueError
+        report["state"] = "complete"
+        save()
+        return report
+    except Exception:
+        report["state"] = "incomplete"
+        save()
+        raise RuntimeError("Paired check incomplete. Review status before any further work.") from None
