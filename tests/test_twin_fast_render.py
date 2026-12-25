@@ -84,5 +84,5 @@ def test_foreground_detail_is_opt_in_and_backdrop_only_is_blurred():
 
 def test_pronunciation_and_subtitle_text_remain_separate():
     sc = {"text": "În Micro 3, mâine!"}
-    assert scripts.spoken_text({"language": "ro"}, sc) == "În mi-cro 3, mâine!"
+    assert scripts.spoken_text({"language": "ro"}, sc) == "În micro trei, mâine!"
     assert sc["text"] == "În Micro 3, mâine!"

@@ -189,7 +189,11 @@ def spoken_text(rec: dict, sc: dict) -> str:
     text = sc.get("text") or ""
     if (rec.get("language") or "").lower()[:2] == "ro":
         text = romanian.normalize_speech(text)
-        return re.sub(r"(?<![\w@./])micro(?!\w|[.][a-z])", "mi-cro", text, flags=re.I)
+        # Avoid the synthesizer spelling out "mi" in the district name.
+        # Keep decimals, ordinals and identifiers out of the number expansion.
+        return re.sub(
+            r"(?<![\w@./])micro(?!\w|[.][a-z])(?:([ \t\u00a0]+(?:3|trei))(?![\w/–-]|[.,:]\d))?",
+            lambda m: "micro trei" if m[1] else "mi-cro", text, flags=re.I)
     return text
 
 
@@ -200,7 +204,7 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict]) -> str:
     key = "|".join([sc.get("text") or "", sc.get("lookId") or "", sc.get("broll") or "", rec.get("rung") or "",
                     voice, rec.get("language") or "", (rec.get("aspects") or ["9:16"])[0]])
     if sc.get("direction") in DIRECTIONS:
-        version = "v2" if (rec.get("language") or "").lower()[:2] == "ro" else "v1"
+        version = "v3" if (rec.get("language") or "").lower()[:2] == "ro" else "v1"
         key += f"|direction-{version}:" + sc["direction"]
     if twin and twin.get("portraitAttestedAt") and not sc.get("lookId"):
         key += "|portrait:" + str(twin.get("portraitId"))
@@ -561,6 +565,12 @@ def _talk_prompt(sc: dict, language: str = "") -> str:
                   "Keep each vowel open until its sound ends. Make brief lip contact for m, b and p, "
                   "then release with the following sound. Keep the jaw still during silent nods. "
                   if language.lower()[:2] == "ro" else "")
+        if speech:
+            direction += {
+                "wide": " Move only one hand slightly. Keep the other still and do not step forward.",
+                "podcast": " Keep both hands on the table. Avoid raised eyebrows and large nods.",
+                "close": " Keep the chin level and avoid exaggerated lip rounding or eyebrow lifts.",
+            }[sc["direction"]]
         return (speech + "Follow the supplied audio precisely. Relax during pauses. Keep the mouth visible, "
                 "eyes and face sharp, and preserve the original identity, lighting, framing and background. "
                 "Keep the camera steady. " + direction)

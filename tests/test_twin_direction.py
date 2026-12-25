@@ -47,3 +47,20 @@ class TestPerformance(unittest.TestCase):
         self.assertEqual(SceneBody(**self.scene, direction="wide").direction, "wide")
         with self.assertRaises(ValueError):
             SceneBody(**self.scene, direction="arbitrary")
+
+    def test_district_speech(self):
+        for name in ("MICRO 3", "Micro 3", "Micro trei", "micro 3"):
+            sc = {"text": f"Prin {name}!"}
+            self.assertEqual(ts.spoken_text(self.rec, sc), "Prin micro trei!")
+            self.assertEqual(ts.spoken_text({"language":"en"}, sc), f"Prin {name}!")
+            self.assertEqual(sc["text"], f"Prin {name}!")
+        for suffix in ("30", "3,5", "3.1", "3-lea", "3/4", "3B", "3:45"):
+            self.assertEqual(ts.spoken_text(self.rec, {"text":"Micro " + suffix}), "mi-cro " + suffix)
+        for word in ("micro.ro", "a@micro", "/micro", "microfon"):
+            self.assertEqual(ts.spoken_text(self.rec, {"text":word + " 3"}), word + " 3")
+
+    def test_restrained_direction(self):
+        for mode, cue in (("wide", "one hand"), ("podcast", "both hands"), ("close", "chin level")):
+            scene = dict(self.scene, direction=mode)
+            self.assertIn(cue, ts._talk_prompt(scene, "ro-RO"))
+            self.assertNotIn(cue, ts._talk_prompt(scene, "de"))

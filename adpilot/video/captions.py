@@ -197,7 +197,13 @@ def segments(captions: list[dict], style_name: str, *, timed: Optional[dict] = N
             e = min(e, float(body_end))
         if e <= s:
             continue
-        real = (timed or {}).get((text, round(s, 2))) or (timed or {}).get(text)
+        real = (timed or {}).get((text, round(s, 2)))
+        if not real:
+            # Text alone is ambiguous for repeated lines. Never borrow another
+            # scene's timing when this scene has no alignment of its own.
+            candidate = (timed or {}).get(text)
+            if candidate and candidate[0].start < e and candidate[-1].end > s:
+                real = candidate
         words = time_caption({"text": text, "start": s, "end": e}, real)
         if real and words and words[0].start >= s - 0.5:
             used += 1
