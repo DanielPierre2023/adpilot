@@ -157,7 +157,9 @@ def test_saved_look_preflight_and_romanian_hint():
         assert page.locator("select:has(option[value=look1])").input_value() == "look1"
         assert page.locator("img[alt='Navy blazer']").get_attribute("src") == "/blazer"
         page.locator("textarea").fill("Micro în România.")
-        page.get_by_text("Spoken in Romanian",exact=False).wait_for()
+        page.get_by_text("Spoken in Romanian as mi-cro. Subtitles keep Micro.", exact=True).wait_for()
+        page.locator("textarea").fill("În Micro 3.")
+        page.get_by_text("Spoken in Romanian as micro trei. Subtitles keep Micro 3.", exact=True).wait_for()
         page.get_by_text("Add a scene",exact=True).click()
         movement = page.locator("select:has(option[value=podcast])")
         assert movement.count() == 2
@@ -170,7 +172,7 @@ def test_saved_look_preflight_and_romanian_hint():
         assert [x[0] for x in requests] == ["/twins/t1/hd-check","/twins/scripts"]
         assert [s["direction"] for s in requests[-1][1]["scenes"]] == ["wide","close"]
         assert [s["look_id"] for s in requests[-1][1]["scenes"]] == ["look1","look1"]
-        assert requests[-1][1]["scenes"][0]["text"] == "Micro în România."
+        assert requests[-1][1]["scenes"][0]["text"] == "În Micro 3."
         browser.close()
 
 
