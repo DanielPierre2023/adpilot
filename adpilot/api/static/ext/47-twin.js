@@ -28,6 +28,16 @@
       'tw.script.lang.h': 'The language the twin speaks in this script. The cloned voice follows it; dub into other languages after rendering.',
       'tw.script.rung.h': 'Standard is a natural talking head; premium adds body motion and the most natural lip-sync. Credits per second differ.',
       'tw.script.captions.h': 'Burn captions into the clip from the script, in the brand font. Recommended: most viewers watch without sound.',
+      'tw.direction': 'Presenter movement',
+      'tw.direction.default': 'Automatic',
+      'tw.direction.desk': 'News desk · small hand lift',
+      'tw.direction.cafe': 'Café · gesture beside cup',
+      'tw.costChanged': 'The estimate increased to {c} credits. Review it before rendering.',
+      'tw.recaption': 'Rebuild captions from saved footage · 0 credits',
+      'tw.direction.close': 'Close-up · subtle expression',
+      'tw.direction.wide': 'Wide shot · open hand',
+      'tw.direction.podcast': 'Podcast · gentle nod',
+      'tw.direction.h': 'Choose a matching look first. Movement depends on the video model. Changing it requires rendering this scene again.',
       'tw.scene.look.h': 'Which saved look (outfit and setting) the twin wears in this scene. Change looks between scenes for variety.',
       'tw.scene.broll.h': 'Optional footage shown instead of the twin for part of the scene, for example the product in use, while the voice continues.',
       'tw.scene.ex.1.t': 'Hook',
@@ -50,7 +60,7 @@
       'tw.progress.background': "You can leave and reopen this script later. No need to start again.",
       'tw.progress.offline': "Waiting for a server update.",
 'tw.loading': "Loading saved work…", 'tw.readError': "Could not load saved work. Retry before creating anything new.", 'tw.retry': "Retry", 'tw.finish': "Finish saved footage · 0 credits", 'tw.hdGuide': "For HD, include the consent sentence and speak clearly for 20–30 seconds in a quiet room. A new recording must pass verification.", 'tw.replace': "Replace recording", 'tw.checking': "Checking progress…", 'tw.assembly': "Final assembly",
-      'tw.checkHD': "Check HD recording · 0 credits", 'tw.hdPass': "{n} audible seconds. The recording passes the local length check. HD acceptance is still subject to the voice service.", 'tw.hdShort': "{n} audible seconds. Please record again with at least 10 seconds of clear speech.", 'tw.oldExport': "Previous export · the scene has changed", 'tw.chooseLook': "Choose a look", 'tw.useLook': "Use this look in a new script", 'tw.roMicro': "Spoken in Romanian as mi-cro. Subtitles keep Micro.",
+      'tw.checkHD': "Check HD recording · 0 credits", 'tw.hdPass': "{n} audible seconds. The recording passes the local length check. HD acceptance is still subject to the voice service.", 'tw.hdShort': "{n} audible seconds. Please record again with at least 10 seconds of clear speech.", 'tw.oldExport': "Previous export · the scene has changed", 'tw.chooseLook': "Choose a look", 'tw.useLook': "Use this look in a new script", 'tw.roMicro': "Spoken in Romanian as {speech}. Subtitles keep {display}.",
       'tw.nav': 'Twin Studio', 'tw.title': 'Twin Studio', 'tw.sub': 'Your own face and voice, with consent on camera: film yourself saying any script, in any look, in five languages — without a camera day.',
       'tw.unavailable': 'Twin Studio is not available right now.', 'tw.ai': 'Every clip is marked as AI-generated and the networks’ AI flags are set when you publish it.',
       'tw.new': 'New twin', 'tw.name': 'Name', 'tw.name.ph': 'e.g. Dana', 'tw.lang': 'Language of the consent clip',
@@ -102,6 +112,16 @@
       'tw.script.lang.h': 'Limba în care vorbește geamănul în acest scenariu. Vocea clonată o urmează; dublează în alte limbi după randare.',
       'tw.script.rung.h': 'Standard e un cap vorbitor natural; premium adaugă mișcare a corpului și cea mai naturală sincronizare a buzelor. Creditele pe secundă diferă.',
       'tw.script.captions.h': 'Imprimă subtitrări în clip din scenariu, în fontul brandului. Recomandat: majoritatea privesc fără sunet.',
+      'tw.direction': 'Mișcarea prezentatorului',
+      'tw.direction.default': 'Automată',
+      'tw.direction.desk': 'Știri la pupitru · gest discret',
+      'tw.direction.cafe': 'Cafenea · gest lângă ceașcă',
+      'tw.costChanged': 'Estimarea a crescut la {c} credite. Verifică înainte de randare.',
+      'tw.recaption': 'Refă subtitrările din scenele salvate · 0 credite',
+      'tw.direction.close': 'Prim-plan · expresie discretă',
+      'tw.direction.wide': 'Plan larg · gest cu palma deschisă',
+      'tw.direction.podcast': 'Podcast · ușoară înclinare a capului',
+      'tw.direction.h': 'Alege întâi o imagine potrivită. Mișcarea depinde de modelul video. Schimbarea necesită o nouă randare a scenei.',
       'tw.scene.look.h': 'Ce înfățișare salvată (ținută și decor) poartă geamănul în această scenă. Schimbă înfățișările între scene pentru varietate.',
       'tw.scene.broll.h': 'Filmare opțională arătată în locul geamănului pe o parte din scenă, de exemplu produsul în folosire, în timp ce vocea continuă.',
       'tw.scene.ex.1.t': 'Cârlig',
@@ -124,7 +144,7 @@
       'tw.progress.background': "Poți pleca și redeschide scenariul mai târziu. Nu trebuie să pornești din nou randarea.",
       'tw.progress.offline': "Se așteaptă un răspuns de la server.",
 'tw.loading': "Se încarcă proiectele…", 'tw.readError': "Nu s-au încărcat proiectele. Încearcă din nou înainte de a crea altul.", 'tw.retry': "Reîncearcă", 'tw.finish': "Finalizează materialul salvat · 0 credite", 'tw.hdGuide': "Pentru HD, spune fraza de consimțământ și vorbește clar 20–30 de secunde într-o cameră liniștită. Noua înregistrare trebuie verificată.", 'tw.replace': "Înlocuiește înregistrarea", 'tw.checking': "Se verifică progresul…", 'tw.assembly': "Montaj final",
-      'tw.checkHD': "Verifică înregistrarea HD · 0 credite", 'tw.hdPass': "{n} secunde audibile. Durata este suficientă la verificarea locală. Serviciul de voce va decide dacă acceptă înregistrarea.", 'tw.hdShort': "{n} secunde audibile. Înregistrează din nou cel puțin 10 secunde de vorbire clară.", 'tw.oldExport': "Export anterior · scena s-a schimbat", 'tw.chooseLook': "Alege o ținută", 'tw.useLook': "Folosește ținuta într-un scenariu nou", 'tw.roMicro': "În română se citește mi-cro. Subtitrarea păstrează Micro.",
+      'tw.checkHD': "Verifică înregistrarea HD · 0 credite", 'tw.hdPass': "{n} secunde audibile. Durata este suficientă la verificarea locală. Serviciul de voce va decide dacă acceptă înregistrarea.", 'tw.hdShort': "{n} secunde audibile. Înregistrează din nou cel puțin 10 secunde de vorbire clară.", 'tw.oldExport': "Export anterior · scena s-a schimbat", 'tw.chooseLook': "Alege o ținută", 'tw.useLook': "Folosește ținuta într-un scenariu nou", 'tw.roMicro': "În română se citește {speech}. Subtitrarea păstrează {display}.",
       'tw.nav': 'Studio geamăn', 'tw.title': 'Studio geamăn', 'tw.sub': 'Fața și vocea ta, cu consimțământ filmat: te filmezi spunând orice text, în orice look, în cinci limbi — fără zi de filmare.',
       'tw.unavailable': 'Studioul geamăn nu este disponibil acum.', 'tw.ai': 'Fiecare clip este marcat ca generat de AI, iar la publicare rețelele primesc semnalele AI.',
       'tw.new': 'Geamăn nou', 'tw.name': 'Nume', 'tw.name.ph': 'de ex. Dana', 'tw.lang': 'Limba clipului de consimțământ',
@@ -176,6 +196,16 @@
       'tw.script.lang.h': 'Η γλώσσα στην οποία μιλά ο δίδυμος σε αυτό το σενάριο. Η κλωνοποιημένη φωνή την ακολουθεί· μεταγλωττίστε σε άλλες γλώσσες μετά την απόδοση.',
       'tw.script.rung.h': 'Το κανονικό είναι φυσικό talking head· το premium προσθέτει κίνηση σώματος και τον πιο φυσικό συγχρονισμό χειλιών. Οι μονάδες ανά δευτερόλεπτο διαφέρουν.',
       'tw.script.captions.h': 'Ενσωματώστε υπότιτλους στο κλιπ από το σενάριο, στη γραμματοσειρά της μάρκας. Συνιστάται: οι περισσότεροι βλέπουν χωρίς ήχο.',
+      'tw.direction': 'Κίνηση παρουσιαστή',
+      'tw.direction.default': 'Αυτόματα',
+      'tw.direction.desk': 'Ειδήσεις · μικρή κίνηση χεριού',
+      'tw.direction.cafe': 'Καφέ · κίνηση δίπλα στο φλιτζάνι',
+      'tw.costChanged': 'Η εκτίμηση αυξήθηκε σε {c} μονάδες. Ελέγξτε την πριν την απόδοση.',
+      'tw.recaption': 'Νέοι υπότιτλοι από αποθηκευμένες σκηνές · 0 μονάδες',
+      'tw.direction.close': 'Κοντινό · διακριτική έκφραση',
+      'tw.direction.wide': 'Γενικό πλάνο · ανοιχτή παλάμη',
+      'tw.direction.podcast': 'Podcast · ελαφρύ νεύμα',
+      'tw.direction.h': 'Επιλέξτε πρώτα την κατάλληλη εικόνα. Η κίνηση εξαρτάται από το μοντέλο βίντεο. Η αλλαγή απαιτεί νέα απόδοση της σκηνής.',
       'tw.scene.look.h': 'Ποια αποθηκευμένη εμφάνιση (ντύσιμο και χώρο) φορά ο δίδυμος σε αυτή τη σκηνή. Αλλάξτε εμφανίσεις μεταξύ σκηνών για ποικιλία.',
       'tw.scene.broll.h': 'Προαιρετικά πλάνα που εμφανίζονται αντί για τον δίδυμο σε μέρος της σκηνής, π.χ. το προϊόν σε χρήση, ενώ η φωνή συνεχίζει.',
       'tw.scene.ex.1.t': 'Άγκιστρο',
@@ -198,7 +228,7 @@
       'tw.progress.background': "Μπορείτε να ανοίξετε ξανά το σενάριο αργότερα χωρίς επανεκκίνηση.",
       'tw.progress.offline': "Αναμονή απάντησης από τον διακομιστή.",
 'tw.loading': "Φόρτωση έργων…", 'tw.readError': "Αδυναμία φόρτωσης έργων. Δοκιμάστε ξανά πριν δημιουργήσετε νέο έργο.", 'tw.retry': "Νέα προσπάθεια", 'tw.finish': "Ολοκλήρωση με αποθηκευμένο υλικό · 0 μονάδες", 'tw.hdGuide': "Για HD, πείτε τη φράση συγκατάθεσης και μιλήστε καθαρά για 20–30 δευτερόλεπτα σε ήσυχο χώρο. Η νέα εγγραφή χρειάζεται επαλήθευση.", 'tw.replace': "Αντικατάσταση εγγραφής", 'tw.checking': "Έλεγχος προόδου…", 'tw.assembly': "Τελική σύνθεση",
-      'tw.checkHD': "Έλεγχος εγγραφής HD · 0 μονάδες", 'tw.hdPass': "{n} δευτερόλεπτα ήχου. Η διάρκεια επαρκεί στον τοπικό έλεγχο. Η υπηρεσία φωνής θα ελέγξει την εγγραφή.", 'tw.hdShort': "{n} δευτερόλεπτα ήχου. Κάντε νέα εγγραφή με τουλάχιστον 10 δευτερόλεπτα καθαρής ομιλίας.", 'tw.oldExport': "Προηγούμενη εξαγωγή · η σκηνή άλλαξε", 'tw.chooseLook': "Επιλέξτε εμφάνιση", 'tw.useLook': "Χρήση της εμφάνισης σε νέο σενάριο", 'tw.roMicro': "Στα ρουμανικά ακούγεται ως mi-cro. Οι υπότιτλοι διατηρούν το Micro.",
+      'tw.checkHD': "Έλεγχος εγγραφής HD · 0 μονάδες", 'tw.hdPass': "{n} δευτερόλεπτα ήχου. Η διάρκεια επαρκεί στον τοπικό έλεγχο. Η υπηρεσία φωνής θα ελέγξει την εγγραφή.", 'tw.hdShort': "{n} δευτερόλεπτα ήχου. Κάντε νέα εγγραφή με τουλάχιστον 10 δευτερόλεπτα καθαρής ομιλίας.", 'tw.oldExport': "Προηγούμενη εξαγωγή · η σκηνή άλλαξε", 'tw.chooseLook': "Επιλέξτε εμφάνιση", 'tw.useLook': "Χρήση της εμφάνισης σε νέο σενάριο", 'tw.roMicro': "Στα ρουμανικά ακούγεται ως {speech}. Οι υπότιτλοι διατηρούν το {display}.",
       'tw.nav': 'Στούντιο ειδώλου', 'tw.title': 'Στούντιο ειδώλου', 'tw.sub': 'Το δικό σας πρόσωπο και η δική σας φωνή, με συγκατάθεση στην κάμερα: γυρίστε τον εαυτό σας να λέει οποιοδήποτε κείμενο, με οποιαδήποτε εμφάνιση, σε πέντε γλώσσες — χωρίς ημέρα γυρισμάτων.',
       'tw.unavailable': 'Το στούντιο ειδώλου δεν είναι διαθέσιμο αυτή τη στιγμή.', 'tw.ai': 'Κάθε κλιπ επισημαίνεται ως παραγόμενο από AI και κατά τη δημοσίευση ενεργοποιούνται οι σχετικές ενδείξεις AI των δικτύων.',
       'tw.new': 'Νέο είδωλο', 'tw.name': 'Όνομα', 'tw.name.ph': 'π.χ. Ντάνα', 'tw.lang': 'Γλώσσα του κλιπ συγκατάθεσης',
@@ -250,6 +280,16 @@
       'tw.script.lang.h': 'La langue que parle le jumeau dans ce script. La voix clonée la suit ; doublez dans d’autres langues après le rendu.',
       'tw.script.rung.h': 'Standard : un buste parlant naturel ; premium : ajoute le mouvement du corps et la synchronisation labiale la plus naturelle. Les crédits par seconde diffèrent.',
       'tw.script.captions.h': 'Incruster les sous-titres du script dans le clip, dans la police de la marque. Recommandé : la plupart regardent sans le son.',
+      'tw.direction': 'Gestuelle',
+      'tw.direction.default': 'Automatique',
+      'tw.direction.desk': 'Journal · geste discret',
+      'tw.direction.cafe': 'Café · geste près de la tasse',
+      'tw.costChanged': 'Le coût estimé passe à {c} crédits. Vérifiez-le avant le rendu.',
+      'tw.recaption': 'Refaire les sous-titres des scènes enregistrées · 0 crédit',
+      'tw.direction.close': 'Gros plan · expression discrète',
+      'tw.direction.wide': 'Plan large · main ouverte',
+      'tw.direction.podcast': 'Podcast · léger signe de tête',
+      'tw.direction.h': 'Choisissez une image adaptée. Le mouvement dépend du modèle vidéo. Tout changement nécessite un nouveau rendu de la scène.',
       'tw.scene.look.h': 'Quelle apparence enregistrée (tenue et décor) le jumeau porte dans cette scène. Changez d’apparence entre les scènes pour varier.',
       'tw.scene.broll.h': 'Plans facultatifs montrés à la place du jumeau pendant une partie de la scène, par exemple le produit en usage, tandis que la voix continue.',
       'tw.scene.ex.1.t': 'Accroche',
@@ -272,7 +312,7 @@
       'tw.progress.background': "Vous pouvez rouvrir le script plus tard sans relancer le rendu.",
       'tw.progress.offline': "En attente du serveur.",
 'tw.loading': "Chargement des projets…", 'tw.readError': "Impossible de charger les projets. Réessayez avant de créer un autre projet.", 'tw.retry': "Réessayer", 'tw.finish': "Finaliser les séquences enregistrées · 0 crédit", 'tw.hdGuide': "Pour la HD, dites la phrase de consentement et parlez clairement pendant 20 à 30 secondes au calme. Le nouvel enregistrement doit être vérifié.", 'tw.replace': "Remplacer l’enregistrement", 'tw.checking': "Vérification en cours…", 'tw.assembly': "Montage final",
-      'tw.checkHD': "Vérifier l’enregistrement HD · 0 crédit", 'tw.hdPass': "{n} secondes audibles. La durée est suffisante pour le contrôle local. Le service vocal doit encore accepter l’enregistrement.", 'tw.hdShort': "{n} secondes audibles. Enregistrez à nouveau au moins 10 secondes de parole claire.", 'tw.oldExport': "Export précédent · la scène a changé", 'tw.chooseLook': "Choisir une tenue", 'tw.useLook': "Utiliser cette tenue dans un nouveau script", 'tw.roMicro': "Prononcé mi-cro en roumain. Les sous-titres conservent Micro.",
+      'tw.checkHD': "Vérifier l’enregistrement HD · 0 crédit", 'tw.hdPass': "{n} secondes audibles. La durée est suffisante pour le contrôle local. Le service vocal doit encore accepter l’enregistrement.", 'tw.hdShort': "{n} secondes audibles. Enregistrez à nouveau au moins 10 secondes de parole claire.", 'tw.oldExport': "Export précédent · la scène a changé", 'tw.chooseLook': "Choisir une tenue", 'tw.useLook': "Utiliser cette tenue dans un nouveau script", 'tw.roMicro': "Prononcé {speech} en roumain. Les sous-titres conservent {display}.",
       'tw.nav': 'Studio jumeau', 'tw.title': 'Studio jumeau', 'tw.sub': 'Votre visage et votre voix, avec un consentement filmé : filmez-vous en train de dire n’importe quel texte, dans n’importe quel look, en cinq langues — sans journée de tournage.',
       'tw.unavailable': 'Le studio jumeau n’est pas disponible pour le moment.', 'tw.ai': 'Chaque clip est marqué comme généré par IA et les indicateurs IA des réseaux sont activés à la publication.',
       'tw.new': 'Nouveau jumeau', 'tw.name': 'Nom', 'tw.name.ph': 'p. ex. Dana', 'tw.lang': 'Langue du clip de consentement',
@@ -324,6 +364,16 @@
       'tw.script.lang.h': 'Die Sprache, die der Zwilling in diesem Skript spricht. Die geklonte Stimme folgt ihr; in andere Sprachen synchronisieren Sie nach dem Render.',
       'tw.script.rung.h': 'Standard ist ein natürlicher sprechender Kopf; Premium ergänzt Körperbewegung und die natürlichste Lippensynchronisation. Die Credits pro Sekunde unterscheiden sich.',
       'tw.script.captions.h': 'Untertitel aus dem Skript in den Clip einbrennen, in der Markenschrift. Empfohlen: die meisten schauen ohne Ton.',
+      'tw.direction': 'Bewegung',
+      'tw.direction.default': 'Automatisch',
+      'tw.direction.desk': 'Nachrichten · kleine Handbewegung',
+      'tw.direction.cafe': 'Café · Geste neben der Tasse',
+      'tw.costChanged': 'Die Schätzung ist auf {c} Credits gestiegen. Bitte vor dem Rendern prüfen.',
+      'tw.recaption': 'Untertitel aus gespeicherten Szenen neu erstellen · 0 Credits',
+      'tw.direction.close': 'Nahaufnahme · dezente Mimik',
+      'tw.direction.wide': 'Totale · offene Hand',
+      'tw.direction.podcast': 'Podcast · leichtes Nicken',
+      'tw.direction.h': 'Zuerst ein passendes Bild auswählen. Die Bewegung hängt vom Videomodell ab. Änderungen erfordern ein erneutes Rendern dieser Szene.',
       'tw.scene.look.h': 'Welchen gespeicherten Look (Kleidung und Umgebung) der Zwilling in dieser Szene trägt. Zwischen Szenen den Look wechseln für Abwechslung.',
       'tw.scene.broll.h': 'Optionales Footage, das für einen Teil der Szene statt des Zwillings gezeigt wird, etwa das Produkt im Einsatz, während die Stimme weiterläuft.',
       'tw.scene.ex.1.t': 'Aufhänger',
@@ -346,7 +396,7 @@
       'tw.progress.background': "Sie können das Skript später wieder öffnen. Kein Neustart nötig.",
       'tw.progress.offline': "Warten auf den Server.",
 'tw.loading': "Projekte werden geladen…", 'tw.readError': "Projekte konnten nicht geladen werden. Versuchen Sie es erneut, bevor Sie ein neues Projekt erstellen.", 'tw.retry': "Erneut versuchen", 'tw.finish': "Gespeicherte Szenen fertigstellen · 0 Credits", 'tw.hdGuide': "Für HD sprechen Sie den Einwilligungssatz und reden Sie 20–30 Sekunden deutlich in einem ruhigen Raum. Die neue Aufnahme muss geprüft werden.", 'tw.replace': "Aufnahme ersetzen", 'tw.checking': "Fortschritt wird geprüft…", 'tw.assembly': "Endmontage",
-      'tw.checkHD': "HD-Aufnahme prüfen · 0 Credits", 'tw.hdPass': "{n} hörbare Sekunden. Die Dauer reicht für die lokale Prüfung aus. Der Sprachdienst muss die Aufnahme noch akzeptieren.", 'tw.hdShort': "{n} hörbare Sekunden. Nehmen Sie mindestens 10 Sekunden mit klarer Sprache erneut auf.", 'tw.oldExport': "Früherer Export · Szene geändert", 'tw.chooseLook': "Look auswählen", 'tw.useLook': "Diesen Look in einem neuen Skript verwenden", 'tw.roMicro': "Auf Rumänisch als mi-cro gesprochen. Im Untertitel bleibt Micro.",
+      'tw.checkHD': "HD-Aufnahme prüfen · 0 Credits", 'tw.hdPass': "{n} hörbare Sekunden. Die Dauer reicht für die lokale Prüfung aus. Der Sprachdienst muss die Aufnahme noch akzeptieren.", 'tw.hdShort': "{n} hörbare Sekunden. Nehmen Sie mindestens 10 Sekunden mit klarer Sprache erneut auf.", 'tw.oldExport': "Früherer Export · Szene geändert", 'tw.chooseLook': "Look auswählen", 'tw.useLook': "Diesen Look in einem neuen Skript verwenden", 'tw.roMicro': "Auf Rumänisch als {speech} gesprochen. Im Untertitel bleibt {display}.",
       'tw.nav': 'Zwillingsstudio', 'tw.title': 'Zwillingsstudio', 'tw.sub': 'Ihr eigenes Gesicht und Ihre eigene Stimme, mit Einwilligung vor der Kamera: Filmen Sie sich mit jedem Text, in jedem Look, in fünf Sprachen — ohne Drehtag.',
       'tw.unavailable': 'Das Zwillingsstudio ist derzeit nicht verfügbar.', 'tw.ai': 'Jeder Clip wird als KI-generiert gekennzeichnet, und beim Veröffentlichen werden die KI-Kennzeichen der Netzwerke gesetzt.',
       'tw.new': 'Neuer Zwilling', 'tw.name': 'Name', 'tw.name.ph': 'z. B. Dana', 'tw.lang': 'Sprache des Einwilligungsclips',
@@ -895,15 +945,32 @@
 
   // ------------------------------------------------------------------ script
   function sceneSeconds(text) { var w = (String(text || '').match(/\S+/g) || []).length; return Math.max(3, Math.round(w / 2.5)); }
+  // Keep the speech key and hint in sync with scripts.spoken_text.
+  function roSpeech(text, hint) {
+    var normalized = String(text || '').normalize('NFC').replace(/[ŞşŢţ]/g, function (ch) {
+      return 'ȘșȚț'['ŞşŢţ'.indexOf(ch)];
+    });
+    return normalized.replace(/(^|[^\p{L}\p{N}_@./])(micro(?![\p{L}\p{N}_]|\.[a-z])(?:([ \t\u00a0]+(?:3|trei))(?![\p{L}\p{N}_/–-]|[.,:]\p{N}))?)/giu,
+      function (_, prefix, display, district) {
+        var speech = district ? 'micro trei' : 'mi-cro';
+        if (hint && (!hint.speech || district)) { hint.speech = speech; hint.display = display; }
+        return prefix + speech;
+      });
+  }
   function localEstimate(s) {
     var cr = (S.cat && S.cat.credits) || {}, t = S.twin || {}, voice = (t.voice || {}).rung === 'premium' && (t.voice || {}).status === 'ready' ? 'premium' : 'economy';
     var perBlock = (cr.avatar_per_block || {})[s.rung] || 0, perK = (cr.speech_per_1k || {})[voice] || 0, broll = cr.broll_each || 0, bs = cr.block_seconds || 15;
-    var secs = 0, credits = 0;
+    var secs = 0, credits = 0, spoken = new Set();
     (s.scenes || []).forEach(function (sc) {
-      var n = sceneSeconds(sc.text);
+      var text = String(sc.text || '').trim().replace(/\s+/g, ' ');
+      if (!text) return;
+      var n = (sc.current && sc.seconds) || sceneSeconds(text);
       secs += n;
       if (sc.current) return;
-      credits += perBlock * Math.max(1, Math.ceil(n / bs)) + perK * Math.max(1, Math.ceil(String(sc.text || '').length / 1000));
+      credits += perBlock * Math.max(1, Math.ceil(n / bs));
+      var take = s.language === 'ro' ? roSpeech(text) : null;
+      if (!take || !spoken.has(take)) credits += perK * Math.max(1, Math.ceil(text.length / 1000));
+      if (take) spoken.add(take);
       if (sc.broll && n >= 7) credits += broll;
     });
     return { seconds: secs, credits: credits };
@@ -927,7 +994,7 @@
     var title = h('input', { cls: 'inp', type: 'text', maxlength: '80', placeholder: T('tw.script.title.ph'), value: s.title || '', disabled: ro });
     var lang = select(LANGS.map(function (l) { return { id: l, label: T('tw.l.' + l) }; }), LANGS.indexOf(s.language) >= 0 ? s.language : 'en');
     lang.disabled = ro;
-    var rung = select((lim.rungs || ['economy', 'standard', 'premium']).map(function (r) { return { id: r, label: T('tw.rung.' + r, { n: (cr.avatar_per_block || {})[r] || 0 }) }; }), s.rung || 'economy', function () { s.rung = rung.value; est.textContent = estText(); });
+    var rung = select((lim.rungs || ['economy', 'standard', 'premium']).map(function (r) { return { id: r, label: T('tw.rung.' + r, { n: (cr.avatar_per_block || {})[r] || 0 }) }; }), s.rung || 'economy', function () { s.rung = rung.value; invalidateFootage(); });
     rung.disabled = ro;
     var caps = select(CAPS.map(function (c) { return { id: c, label: T('tw.cap.' + c) }; }), s.caption_style || 'highlight');
     caps.disabled = ro;
@@ -943,7 +1010,11 @@
     // scenes
     var scenesHost = h('div', {});
     var est = h('div', { cls: 'tw-est' });
-    function estText() { var e = localEstimate(s); return e.credits ? T('tw.est', { s: e.seconds, c: e.credits }) : T('tw.est.free'); }
+    function estText() {
+      var e = localEstimate(s);
+      if (!e.credits && s.language === 'ro' && s.id && (s.can_assemble || caps.value !== s.caption_style)) return T('tw.recaption');
+      return e.credits ? T('tw.est', { s: e.seconds, c: e.credits }) : T('tw.est.free');
+    }
     function lookOpts() {
       return [{ id: '?', label: T('tw.chooseLook') }].concat((t.portrait || {}).image_id ? [{ id: '', label: T('tw.looks.portrait') }] : []).concat((t.looks || []).filter(function (l) { return l.status === 'ready'; }).map(function (l) { return { id: l.image_id, label: l.prompt || l.image_id }; }));
     }
@@ -963,7 +1034,9 @@
         var preview = h('div', {cls:'tw-look', style:'max-width:128px'});
         var speechHint = h('div', {cls:'tw-note'});
         function showPronunciation() {
-          speechHint.textContent = lang.value === 'ro' && /(?:^|[^\p{L}\p{N}_@./])micro(?![\p{L}\p{N}_]|\.[a-z])/iu.test(ta.value) ? T('tw.roMicro') : '';
+          var hint = {};
+          if (lang.value === 'ro') roSpeech(ta.value, hint);
+          speechHint.textContent = hint.speech ? T('tw.roMicro', hint) : '';
         }
         ta.addEventListener('input', showPronunciation);
         showPronunciation();
@@ -983,16 +1056,32 @@
         showLook();
         box.appendChild(preview);
         look.disabled = ro;
+        var direction = select(['default', 'close', 'wide', 'desk', 'cafe', 'podcast'].map(function (id) {
+          return { id: id, label: T('tw.direction.' + id) };
+        }), sc.direction || 'default', function () {
+          sc.direction = direction.value;
+          sc.current = false;
+          drawScenes();
+          est.textContent = estText();
+        });
+        direction.setAttribute('aria-label', T('tw.direction') + ' · ' + T('tw.scene', { n: i + 1 }));
+        direction.disabled = ro;
         var broll = h('input', { cls: 'inp', type: 'text', maxlength: '200', placeholder: T('tw.scene.broll.ph'), value: sc.broll || '', disabled: ro,
           oninput: function () { sc.broll = broll.value; sc.current = false; est.textContent = estText(); } });
-        box.appendChild(h('div', { cls: 'tw-grid' }, [lbl('tw.scene.look', look), lbl('tw.scene.broll', broll, { n: cr.broll_each == null ? 10 : cr.broll_each })]));
+        box.appendChild(h('div', { cls: 'tw-grid' }, [lbl('tw.scene.look', look), lbl('tw.direction', direction), lbl('tw.scene.broll', broll, { n: cr.broll_each == null ? 10 : cr.broll_each })]));
         scenesHost.appendChild(box);
       });
     }
     drawScenes();
-    lang.addEventListener('change', function () {
-      s.language = lang.value; s.scenes.forEach(function (sc) { sc.current = false; });
+    function invalidateFootage() {
+      s.scenes.forEach(function (sc) { sc.current = false; });
       drawScenes(); est.textContent = estText();
+    }
+    lang.addEventListener('change', function () { s.language = lang.value; invalidateFootage(); });
+    caps.addEventListener('change', function () { est.textContent = estText(); });
+    asp.addEventListener('change', function () {
+      var primary = body().aspects[0] || '9:16';
+      if (primary !== (s.aspects || [])[0]) invalidateFootage();
     });
     card.appendChild(scenesHost);
     if (!ro) card.appendChild(h('div', { cls: 'tw-row' }, [h('button', { cls: 'btn ghost sm', type: 'button', text: T('tw.scene.add'), onclick: function () {
@@ -1005,7 +1094,7 @@
     function body() {
       return { title: title.value, language: lang.value, rung: rung.value, caption_style: caps.value,
         aspects: Object.keys(boxes).filter(function (a) { return boxes[a].checked; }),
-        scenes: (s.scenes || []).filter(function (sc) { return (sc.text || '').trim(); }).map(function (sc) { return { id: sc.id || undefined, text: sc.text, look_id: sc.look_id || null, broll: sc.broll || '' }; }) };
+        scenes: (s.scenes || []).filter(function (sc) { return (sc.text || '').trim(); }).map(function (sc) { return { id: sc.id || undefined, text: sc.text, look_id: sc.look_id || null, direction: sc.direction || 'default', broll: sc.broll || '' }; }) };
     }
     async function save() {
       if (s.scenes.some(function (sc) {
@@ -1030,7 +1119,13 @@
         if ((t.voice || {}).status !== 'ready') { AP.toast(T('tw.needVoice'), true); return; }
         renderBtn.disabled = true; renderBtn.textContent = T('tw.rendering');
         try {
+          var displayed = localEstimate(s).credits;
           var saved = await save();
+          if (saved.estimate && saved.estimate.credits > displayed) {
+            drawScript();
+            AP.toast(T('tw.costChanged', { c: saved.estimate.credits }), true);
+            return;
+          }
           await AP.api('/twins/scripts/' + enc(saved.id) + '/render', { method: 'POST' });
           await refreshTwin(); return;
         } catch (e) { msg.textContent = errText(e); msg.className = 'tw-bad'; }

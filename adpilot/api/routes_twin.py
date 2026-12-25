@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -91,6 +91,7 @@ class SceneBody(BaseModel):
     text: str = Field(min_length=1, max_length=ts.MAX_SCENE_CHARS)
     look_id: Optional[str] = Field(None, max_length=128)
     broll: Optional[str] = Field(None, max_length=ts.MAX_BROLL)
+    direction: Literal["default", "close", "wide", "podcast", "desk", "cafe"] = "default"
 
 
 class ScriptCreate(BaseModel):

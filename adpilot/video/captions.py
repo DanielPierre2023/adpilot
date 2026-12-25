@@ -24,6 +24,7 @@ Nothing is drawn over the end card. The report says what was moved or fixed.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -53,6 +54,7 @@ SAFE = {
 
 _WS = re.compile(r"\s+")
 _CLAUSE_END = re.compile(r"[.,;:!?…]$")
+_RO_SHORT = frozenset("a ai al ale am cu de din e i în îl îi la mă mi ne o pe prin să se și te un vă".split())
 
 
 @dataclass
@@ -68,6 +70,7 @@ class Segment:
     end: float
     words: list[str]
     hi: Optional[int] = None          # index of the lit word (highlight style)
+    hi_group: tuple[int, ...] = ()    # adjacent words lit together; hi retains the acoustic boundary
 
 
 @dataclass
@@ -134,12 +137,16 @@ def estimate_words(text: str, start: float, end: float) -> list[Word]:
 def time_caption(cap: dict, timed: Optional[list[Word]] = None) -> list[Word]:
     """The caption's words with times: the real timestamps when they are for this text
     (same words, in order), the estimate otherwise."""
-    toks = norm_text(cap.get("text") or "").split()
-    if timed and [w.text for w in timed] == toks:
-        return [Word(w.text, w.start, w.end) for w in timed]
-    if timed and len(timed) == len(toks) and all(_same(a.text, b) for a, b in zip(timed, toks)):
+    text = norm_text(cap.get("text") or "")
+    return _aligned(text, timed) or estimate_words(text, float(cap.get("start") or 0), float(cap.get("end") or 0))
+
+
+def _aligned(text: str, timed: Optional[list[Word]]) -> list[Word]:
+    toks = text.split()
+    if timed and len(timed) == len(toks) and all(
+            a.start < a.end and (a.text == b or _same(a.text, b)) for a, b in zip(timed, toks)):
         return [Word(b, a.start, a.end) for a, b in zip(timed, toks)]
-    return estimate_words(cap.get("text") or "", float(cap.get("start") or 0), float(cap.get("end") or 0))
+    return []
 
 
 def _same(a: str, b: str) -> bool:
@@ -150,23 +157,28 @@ def _same(a: str, b: str) -> bool:
 # --------------------------------------------------------------------------- #
 # phrases and segments
 # --------------------------------------------------------------------------- #
-def phrases(words: list[Word], max_words: int, max_chars: int) -> list[list[Word]]:
+def phrases(words: list[Word], max_words: int, max_chars: int, *, romanian: bool = False) -> list[list[Word]]:
     out: list[list[Word]] = []
     cur: list[Word] = []
     n = 0
+    reserved = -1
     for i, w in enumerate(words):
         # Reserve space for a numbered name (e.g. Micro 3) on the same
         # caption card. Keep the two original word times for highlighting.
         following = words[i + 1] if i + 1 < len(words) else None
         count, width = 1, len(w.text)
-        if (following and max_words >= 2 and w.text.isalpha() and w.text[0].isupper()
-                and following.start - w.end < 0.30
-                and following.text.rstrip(".,;:!?…").isdecimal()
+        district = romanian and w.text.lstrip('„«“"').casefold() == "micro"
+        if (following and max_words >= 2 and (district or (w.text.isalpha() and w.text[0].isupper()))
+                and (district or following.start - w.end < 0.30)
+                and following.text.rstrip('.,;:!?…»”"').isdecimal()
                 and width + 1 + len(following.text) <= max_chars):
             count, width = 2, width + 1 + len(following.text)
-        if cur and (w.start - cur[-1].end >= 0.30 or len(cur) + count > max_words or n + 1 + width > max_chars):
+        if cur and ((w.start - cur[-1].end >= 0.30 and i != reserved)
+                    or len(cur) + count > max_words or n + 1 + width > max_chars):
             out.append(cur)
             cur, n = [], 0
+        if count == 2:
+            reserved = i + 1
         cur.append(w)
         n += len(w.text) + (1 if n else 0)
         if _CLAUSE_END.search(w.text) and len(cur) >= 2 and max_words > 1:
@@ -177,12 +189,31 @@ def phrases(words: list[Word], max_words: int, max_chars: int) -> list[list[Word
     return out
 
 
+def _ro_groups(card: list[Segment], words: list[Word]) -> None:
+    """Keep rapid particles visible with a neighbour without retiming any word."""
+    for i, seg in enumerate(card):
+        if (seg.end - seg.start >= .15 or seg.words[i].casefold() not in _RO_SHORT
+                or seg.hi_group or len(card) == 1):
+            continue
+        # Prefer the following word, but pair a trailing article with the
+        # preceding preposition. Never bridge a pause, punctuation or a card.
+        j = i + 1 if i + 1 < len(card) else i - 1
+        a, b = sorted((i, j))
+        if card[j].hi_group or words[b].start - words[a].end > .08 or _CLAUSE_END.search(seg.words[a]):
+            continue
+        seg.hi_group = card[j].hi_group = (a, b)
+
+
 def segments(captions: list[dict], style_name: str, *, timed: Optional[dict] = None,
-             body_end: Optional[float] = None) -> tuple[list[Segment], int]:
-    """The overlays for ``captions`` in ``style_name``. ``timed`` maps a caption's
-    normalised text to its real :class:`Word` list; ``body_end`` clips everything before
-    the end card. Returns (segments, captions that used real timing)."""
+             body_end: Optional[float] = None, language: str = "") -> tuple[list[Segment], int]:
+    """Map (normalised text, scene start) to words, using plain text keys only
+    for unambiguous or legacy entries. Clip before the end card. Return segments and the
+    number of captions with matching word times."""
     st = STYLES.get(style_name) or STYLES[DEFAULT_STYLE]
+    romanian = language.lower().replace("_", "-").split("-")[0] == "ro"
+    timed = timed or {}
+    keyed = Counter(key[0] for key in timed if isinstance(key, tuple) and len(key) == 2)
+    lines = Counter(norm_text(cap.get("text") or "") for cap in captions)
     out: list[Segment] = []
     used = 0
     for cap in captions:
@@ -193,28 +224,46 @@ def segments(captions: list[dict], style_name: str, *, timed: Optional[dict] = N
             s, e = float(cap.get("start") or 0), float(cap.get("end") or 0)
         except (TypeError, ValueError):
             continue
+        cap_end = e
         if body_end is not None:
             e = min(e, float(body_end))
         if e <= s:
             continue
-        real = (timed or {}).get((text, round(s, 2))) or (timed or {}).get(text)
-        words = time_caption({"text": text, "start": s, "end": e}, real)
-        if real and words and words[0].start >= s - 0.5:
+        # The text-only entry is overwritten on every repetition. Even a
+        # neighbouring 20 ms bin can straddle the cut, so overlap isn't identity.
+        real = timed.get((text, round(s, 2)))
+        # A manually positioned, unique caption can begin after the scene cut.
+        unique = lines[text] == 1 and keyed[text] <= 1
+        if not real and (unique or not keyed[text]):
+            real = timed.get(text)
+        words = _aligned(text, real)
+        # A unique manual crop can omit the first words. Repeated lines
+        # require a scene-local onset even if a neighbour leaks past the cut.
+        if (words and words[0].start < cap_end and words[-1].end > s
+                and (unique or (words[0].start >= s - .005 and words[0].end > s))):
+            if words[0].start >= e:
+                continue
             used += 1
+        else:
+            words = estimate_words(text, s, e)
         words = [w for w in words if w.end > s]
         for w in words:                                  # the clip keeps the words in the body
             w.start, w.end = max(s, w.start), min(e, w.end)
         words = [w for w in words if w.end > w.start]
-        for ph in phrases(words, st["words"], st["chars"]):
+        for ph in phrases(words, st["words"], st["chars"], romanian=romanian):
             if st["per"] == "word":
+                card = []
                 for i, w in enumerate(ph):
                     nxt = ph[i + 1].start if i + 1 < len(ph) else ph[-1].end
-                    seg_end = max(w.end, nxt) if i + 1 < len(ph) else ph[-1].end
-                    out.append(Segment(w.start, seg_end, [x.text for x in ph], hi=i))
+                    seg_end = w.end if nxt - w.end >= .30 else max(w.end, nxt)
+                    card.append(Segment(w.start, seg_end, [x.text for x in ph], hi=i))
+                if romanian and style_name == "highlight":
+                    _ro_groups(card, ph)
+                out.extend(card)
             else:
                 out.append(Segment(ph[0].start, ph[-1].end, [x.text for x in ph]))
     if len(out) > MAX_SEGMENTS and st["per"] == "word":
-        return segments(captions, "box", timed=timed, body_end=body_end)
+        return segments(captions, "box", timed=timed, body_end=body_end, language=language)
     out.sort(key=lambda g: g.start)
     for a, b in zip(out, out[1:]):                       # overlays never overlap in time
         if a.end > b.start:
@@ -301,7 +350,19 @@ def place(W: int, H: int, bw: int, bh: int, *, aspect: str, position: str,
     for i, y in enumerate(order):
         if not any(_overlaps((x, y, x + bw, y + bh), a) for a in avoid):
             return x, y, i > 0
-    return x, order[0], False
+    # A chest-height slot can fit exactly between the chin and moving
+    # hands even when all three preset positions intersect an exclusion.
+    for rect in avoid:
+        for y in (rect[3] + 1, rect[1] - bh - 1):
+            if top <= y <= bottom and not any(_overlaps((x, y, x + bw, y + bh), a) for a in avoid):
+                return x, y, y != order[0]
+    # If no clear slot exists, honour earlier exclusions (face before
+    # gesture area). Preserve the requested position for equal conflicts.
+    def conflicts(y):
+        return tuple(_overlaps((x, y, x + bw, y + bh), a) for a in avoid)
+
+    y = min(order, key=conflicts)
+    return x, y, y != order[0]
 
 
 # --------------------------------------------------------------------------- #
@@ -383,7 +444,7 @@ def render(W: int, H: int, seg: Segment, style: dict, *, aspect: str, avoid: lis
         for i in order:
             w = words[i]
             wl = fnt.width(w)
-            lit = (seg.hi is not None and i == seg.hi) or (key is not None and i == key)
+            lit = i == seg.hi or i in seg.hi_group or i == key
             if lit and name == "highlight":
                 px, py = int(size * 0.18), int(size * 0.08)
                 d.rounded_rectangle([tx - px, ty - py, tx + wl + px, ty + lh - py], radius=int(size * 0.25),
@@ -411,11 +472,34 @@ def _ink_on(rgba) -> tuple:
 # --------------------------------------------------------------------------- #
 # the overlay stream for ffmpeg
 # --------------------------------------------------------------------------- #
-def write_overlay_list(segs: list[Segment], frames: list[str], blank: str, total: float, path: str) -> None:
+def write_overlay_list(segs: list[Segment], frames: list[str], blank: str, total: float, path: str, *,
+                       fps: Optional[int] = None) -> None:
     """An ffconcat list that plays ``frames[i]`` for ``segs[i]`` and the transparent
     ``blank`` in between: one input, however many words. Paths are our own files; no
     user text reaches the list."""
     lines = ["ffconcat version 1.0"]
+    if fps:
+        # The PNG demuxer otherwise defaults to 25 fps. Quantize absolute
+        # boundaries once, avoiding cumulative drift from tiny word spans.
+        cursor = 0
+        limit = round(total * fps)
+
+        def until(image, timestamp):
+            nonlocal cursor
+            stop = min(limit, round(timestamp * fps))
+            if stop > cursor:
+                lines.extend([f"file '{image}'", f"option framerate {fps}",
+                              f"duration {(stop-cursor)/fps:.6f}"])
+                cursor = stop
+
+        for seg, fn in zip(segs, frames):
+            until(blank, seg.start)
+            until(fn, seg.end)
+        until(blank, total)
+        lines.extend([f"file '{blank}'", f"option framerate {fps}"])
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        return
     t = 0.0
     for seg, fn in zip(segs, frames):
         if seg.start > t + 0.001:
@@ -432,22 +516,30 @@ def write_overlay_list(segs: list[Segment], frames: list[str], blank: str, total
 def plan(captions: list[dict], style: dict, W: int, H: int, *, aspect: str, body_end: float,
          timed: Optional[dict] = None, headline: bool = True, watermark: bool = False,
          workdir: str = "", headline_bands: Optional[list[float]] = None,
-         avoid_extra: Optional[list] = None) -> tuple[list[Segment], list[str], Report]:
+         avoid_extra: Optional[list] = None,
+         avoid_windows: Optional[list[tuple[float, float, list]]] = None) -> tuple[list[Segment], list[str], Report]:
     """Segments, their PNG frames (written to ``workdir``) and the report.
     ``avoid_extra``: more rectangles (pixels) a caption must not cover, e.g. the faces
-    ``assemble.face_band`` found in the footage."""
+    ``assemble.face_band`` found in the footage. ``avoid_windows`` adds scene-local
+    rectangles during each [start, end) interval."""
     from pathlib import Path
 
     name = style.get("style") if style.get("style") in STYLES else DEFAULT_STYLE
     rep = Report(style=name)
-    segs, rep.timed = segments(captions, name, timed=timed, body_end=body_end)
+    segs, rep.timed = segments(captions, name, timed=timed, body_end=body_end,
+                               language=str(style.get("language") or ""))
     rep.segments = len(segs)
     avoid = avoid_boxes(W, H, headline=headline, watermark=watermark, bands=headline_bands)
     avoid += [tuple(int(v) for v in b) for b in (avoid_extra or []) if len(b) == 4]
     frames: list[str] = []
     wd = Path(workdir) if workdir else None
     for i, seg in enumerate(segs):
-        img = render(W, H, seg, style, aspect=aspect, avoid=avoid, report=rep)
+        active = [boxes for start, end, boxes in (avoid_windows or [])
+                  if max(seg.start, start) < min(seg.end, end) and boxes]
+        # The first box in a presenter window is the face. Prioritize
+        # every face when a caption spans more than one shot.
+        local = [boxes[0] for boxes in active] + [box for boxes in active for box in boxes[1:]]
+        img = render(W, H, seg, style, aspect=aspect, avoid=avoid + local, report=rep)
         if wd is not None:
             p = wd / f"cap{i}.png"
             img.save(p)

@@ -330,6 +330,28 @@ def face_band(frame, *, min_row: float = 0.12, pad: float = 0.0) -> Optional[tup
     return max(0.0, best[0] / H - pad), min(1.0, (best[1] + 1) / H + pad)
 
 
+def _presenter_zones(W, H, frame, face, aspect, movement):
+    """Project the sampled face into the fitted shot. Reserve the lower part of
+    a vertical presenter shot for potential hand motion, never over the face.
+    No face estimate means the usual lower captions are safer than guessing.
+    """
+    from .fit import mismatch
+
+    if not face or frame is None:
+        return []
+    sw, sh = frame.size
+    fit = min if mismatch(sw, sh, W, H) else max
+    height = sh * fit(W / sw, H / sh)
+    origin = (H - height) / 2
+    y0 = max(0, int(origin + height * (face[0] - .03)))
+    y1 = min(H, int(origin + height * (face[1] + .03)))
+    boxes = [(0, y0, W, y1)]
+    if (aspect == "9:16" and movement != "close" and y1 <= .54 * H
+            and height >= .85 * H):
+        boxes.append((0, int(.59 * H), W, H))
+    return boxes
+
+
 def sample_frame(path: str, at: float, workdir: str, name: str):
     """A small PIL image of the clip at ``at`` seconds (None when ffmpeg cannot read it)."""
     from PIL import Image
@@ -461,6 +483,7 @@ class SceneInput:
     voice_delay: float = 0.15
     words: Optional[list] = None      # captions.Word list: the voice-over's word times, from its start
     presenter: bool = False
+    movement: str = ""                 # optional Twin Studio framing hint
 
 
 @dataclass
@@ -556,6 +579,8 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     t = 0.0
     title_bands: list[float] = []
     face_boxes: list[tuple[int, int, int, int]] = []
+    avoid_windows = []
+    ro = (spot.language or "").lower().replace("_", "-").split("-")[0] == "ro"
     for i, sc in enumerate(spot.scenes):
         d = max(0.5, float(sc.duration))
         ov = wd / f"ov{i}.png"
@@ -573,7 +598,9 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
             except Exception:
                 frame = None
         fb = face_band(frame)
-        if fb:                                  # captions keep a little clear of the chin and hairline
+        if ro and sc.presenter:
+            avoid_windows.append((t, t + d, _presenter_zones(W, H, frame, fb, spot.aspect, sc.movement)))
+        elif fb:                                # captions keep a little clear of the chin and hairline
             face_boxes.append((int(W * 0.07), int(H * max(0.0, fb[0] - 0.03)), int(W * 0.93),
                                int(H * min(1.0, fb[1] + 0.03))))
         if (sc.text or "").strip():
@@ -655,7 +682,8 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         body_end = total - (float(spot.end_card.get("duration") or 0) if spot.end_card else 0.0)
         segs, frames, rep = _caps.plan(caps, style, W, H, aspect=spot.aspect, body_end=body_end, timed=timed,
                                        headline=bool(title_bands), watermark=spot.kit.watermark,
-                                       headline_bands=title_bands, avoid_extra=face_boxes, workdir=str(wd))
+                                       headline_bands=title_bands, avoid_extra=face_boxes, workdir=str(wd),
+                                       avoid_windows=avoid_windows)
         cap_report = rep.as_dict()
         if segs:
             from PIL import Image
@@ -663,7 +691,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
             blank = wd / "capblank.png"
             Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(blank)
             lst = wd / "captions.txt"
-            _caps.write_overlay_list(segs, frames, str(blank), total, str(lst))
+            _caps.write_overlay_list(segs, frames, str(blank), total, str(lst), fps=FPS if ro else None)
             args += ["-f", "concat", "-safe", "0", "-i", str(lst)]
             vchain += (f"[{n_in}:v]format=rgba,fps={FPS}[capv];"
                        f"[{vlast}][capv]overlay=0:0:eof_action=pass[cv0];")
