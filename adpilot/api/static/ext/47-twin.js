@@ -1126,12 +1126,14 @@
             AP.toast(T('tw.costChanged', { c: saved.estimate.credits }), true);
             return;
           }
-          await AP.api('/twins/scripts/' + enc(saved.id) + '/render', { method: 'POST' });
+          var endpoint = saved.can_assemble && saved.estimate && saved.estimate.credits === 0
+            ? '/render?assembly_only=true' : '/render';
+          await AP.api('/twins/scripts/' + enc(saved.id) + endpoint, { method: 'POST' });
           await refreshTwin(); return;
         } catch (e) { msg.textContent = errText(e); msg.className = 'tw-bad'; }
         renderBtn.disabled = false; renderBtn.textContent = T('tw.render');
       } });
-      if (s.can_assemble) {
+      if (s.can_assemble && s.status === 'failed') {
         var finish = h('button', {cls:'btn sm', type:'button', text:T('tw.finish'), onclick:async function () {
           finish.disabled = true; saveBtn.disabled = true;
           try {
@@ -1140,7 +1142,11 @@
           } catch (e) { readFailed(); }
         }});
         acts.appendChild(finish);
-        card.addEventListener('input', function () { finish.replaceWith(renderBtn); }, {once:true});
+        function onEdit() { if (finish.parentNode) finish.replaceWith(renderBtn); }
+        card.addEventListener('input', onEdit, {once:true});
+        card.addEventListener('click', function (event) {
+          if (event.target.closest('button') && event.target !== finish && event.target !== saveBtn) onEdit();
+        });
       } else acts.appendChild(renderBtn);
       if (s.id) {
         var dubLangs = LANGS.filter(function (l) { return l !== s.language; });

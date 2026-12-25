@@ -87,22 +87,47 @@ def _matching_padding(video, trim):
     return bool(change[:count].max() <= .15 and change[count:].max() >= .5)
 
 
+def _check_speech_tail(video, speech, duration):
+    """Reject missing picture under speech before the assembler clones a final frame.
+
+    Probe only the last 300 ms of sustained speech. A long trailing silence,
+    an isolated click or up to two output frames of rounding are harmless.
+    """
+    if len(speech) < 5:
+        return
+    threshold = max(60., float(np.percentile(speech, 90)) * .045)
+    active = np.convolve((speech > threshold).astype(int), np.ones(3), mode="valid")
+    sustained = np.flatnonzero(active == 3)
+    if not len(sustained):
+        return
+    end = min(duration, (int(sustained[-1]) + 3) / 50)
+    start = max(0., end - .30)
+    proc = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror",
+                           "-ss", f"{start:.6f}", "-i", video, "-an", "-t", "0.30",
+                           "-vf", "fps=30,scale=2:2", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+                          capture_output=True, timeout=30)
+    if proc.returncode or len(proc.stdout)//4 < max(1, round((end-start)*30)-2):
+        raise Rejected("The presenter footage ends before the last spoken word.")
+
+
 def scene_trim(video, speech, duration):
     trim = estimate_trim(speech, levels(video))
     if trim and not _matching_padding(video, trim):
         # The assembler replaces this soundtrack with the original narration.
         # Preserve the picture when only the provider audio proves a delay.
+        trim = 0.
+    if not trim:
+        _check_speech_tail(video, speech, duration)
         return 0.
-    if trim and probe_duration(video) - trim + .04 < duration:
+    if probe_duration(video) - trim + .04 < duration:
         raise Rejected("Correcting the scene would cut off the final word.")
-    if trim:
-        # Count decoded frames after seeking. Container length can include trailing audio.
-        proc = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror",
-                               "-ss", str(trim), "-i", video, "-an", "-t", str(duration),
-                               "-vf", "fps=30,scale=2:2", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
-                              capture_output=True, timeout=120)
-        if proc.returncode or len(proc.stdout)//4 < round(duration*30)-1:
-            raise Rejected("Too few video frames after timing correction.")
+    # Count decoded frames after seeking. Container length can include trailing audio.
+    proc = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror",
+                           "-ss", str(trim), "-i", video, "-an", "-t", str(duration),
+                           "-vf", "fps=30,scale=2:2", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+                          capture_output=True, timeout=120)
+    if proc.returncode or len(proc.stdout)//4 < round(duration*30)-1:
+        raise Rejected("Too few video frames after timing correction.")
     return trim
 
 

@@ -73,3 +73,10 @@ class SharedTake(unittest.TestCase):
             self.assertTrue(ts._current(self.rec, self.first, {}, "a"))
             self.first["render"]["brollId"] = "another"
             self.assertFalse(ts._current(self.rec, self.first, {}, "a"))
+
+    def test_listing_does_not_query_each_saved_asset(self):
+        self.first["render"].update(videoId="clip", hash=ts.scene_hash(self.rec, self.first, {}))
+        with patch.object(ts.pl, "_owned", side_effect=AssertionError("unexpected gallery lookup")):
+            public = ts.public(self.rec, {}, aid="a")
+        self.assertTrue(public["scenes"][0]["current"])
+        self.assertEqual(public["estimate"]["scenes"][0]["credits"], 0)

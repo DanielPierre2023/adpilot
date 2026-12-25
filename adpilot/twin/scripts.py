@@ -125,7 +125,9 @@ def public(rec: dict, twin: Optional[dict] = None, *, aid: Optional[str] = None)
     eligible = out["status"] == "failed" or (out["status"] == "ready" and _refresh_captions(rec))
     out["can_assemble"] = bool(eligible and scenes and all(x["current"] for x in scenes))
     if twin is not None:
-        out["estimate"] = estimate(rec, twin, aid=aid)
+        # Keep listing and progress polls free of per-asset store queries.
+        # Ownership is enforced before reservation and when consuming media.
+        out["estimate"] = estimate(rec, twin)
     return out
 
 
@@ -474,7 +476,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
         # Never turn missing cached media into an implicit paid reshoot.
         if _matches(rec, sc, twin) and not _owned_scene(sc, aid):
             raise ValueError("The saved scene media is unavailable.")
-    est = estimate(rec, twin, aid=aid)
+    est = estimate(rec, twin)
     cached = all(e["reused"] for e in est["scenes"])
     refresh = rec.get("status") == "ready" and _refresh_captions(rec)
     if assembly_only and (not cached or (rec.get("status") != "failed" and not refresh)):
@@ -694,7 +696,9 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 return 5 + int(74 * (i + step_number / 15) / n)
             step = rd.get("step") or "speech"
             if step == "speech":
-                if _current(rec, sc, twin, aid):
+                if _matches(rec, sc, twin):
+                    if not _owned_scene(sc, aid):
+                        fail("The saved scene media is unavailable.")
                     rd.update(scene=i + 1, step="speech", sub=None)
                     save()
                     continue

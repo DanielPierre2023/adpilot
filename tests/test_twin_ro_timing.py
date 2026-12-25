@@ -78,3 +78,18 @@ class TimingTests(unittest.TestCase):
                         ro.scene_trim(video, speech, 6)
                 with self.assertRaises(ro.Rejected):
                     ro.verify_export(video, [(speech, 6)])
+
+
+def test_untrimmed_picture_ends_during_speech_or_after_it(tmp_path):
+    """The container soundtrack can outlast the video stream."""
+    video = str(tmp_path / "short.mp4")
+    subprocess.run([ro.ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i",
+                    "testsrc2=s=96x96:d=1:r=24", "-f", "lavfi", "-i",
+                    "anullsrc=r=8000:cl=mono:d=2", "-c:v", "libx264", "-c:a", "aac",
+                    video], check=True, timeout=30)
+    speech = np.ones(100) * 800
+    with np.testing.assert_raises(ro.Rejected):
+        ro.scene_trim(video, speech, 2)
+    speech[50:] = 0
+    speech[-1] = 1000  # isolated click after the last word
+    assert ro.scene_trim(video, speech, 2) == 0.
