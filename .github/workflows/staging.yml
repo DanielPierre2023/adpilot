@@ -90,3 +90,21 @@ jobs:
           STAGING_EXPORT_ORIGIN: ${{ github.ref_name == 'feature/phase4-private-tools' && vars.STAGING_EXPORT_ORIGIN || '' }}
           STAGING_BROWSER_TOKEN: ${{ secrets.STAGING_BROWSER_TOKEN }}
         run: python3 -m scripts.staging
+  inventory:
+    if: github.repository == 'DanielPierre2023/adpilot' && github.ref == 'refs/heads/feature/twin-neural-qa-ro' && github.run_attempt > 1
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read-only provider availability check
+        if: vars[format('RO_CHECK_{0}_{1}', github.run_id, github.run_attempt)] == github.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_WAVESPEED_API_KEY: ${{ secrets.STAGING_WAVESPEED_API_KEY }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+          python3 -I scripts/twin_ro_preflight.py
