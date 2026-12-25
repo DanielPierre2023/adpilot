@@ -1,0 +1,24 @@
+name: Read-only provider budget review
+on:
+  push:
+    branches: [feature/twin-ro-budget-review]
+permissions:
+  contents: read
+jobs:
+  budget:
+    if: github.repository == 'DanielPierre2023/adpilot' && github.ref == 'refs/heads/feature/twin-ro-budget-review' && github.run_attempt == 2
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Check billing and reserve without returning records
+        env:
+          STAGING_WAVESPEED_API_KEY: ${{ secrets.STAGING_WAVESPEED_API_KEY }}
+        run: python3 -m scripts.twin_budget_review
