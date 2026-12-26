@@ -84,8 +84,6 @@ def measure(frame):
         base_options=options("blaze_face_short_range.tflite"), min_detection_confidence=.4
     )) as detector:
         faces = sorted(boxes(detector.detect(full)), key=lambda a: a[5]-a[3], reverse=True)
-    if len(faces) > 1 and faces[1][5]-faces[1][3] > .55 * (faces[0][5]-faces[0][3]):
-        return empty()
     with vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
         base_options=options("pose_landmarker_lite.task"), num_poses=2,
         min_pose_detection_confidence=.45
@@ -111,6 +109,34 @@ def measure(frame):
         return empty()
     p = people[0]
     nose = p[0]
+    # At full-body scale a lapel or a hand can look like a second face.
+    # Require one complete pose, then recheck conflicting boxes at higher
+    # magnification. Keep any strong or independently confirmed second face.
+    def contains_nose(box):
+        return box[2] < nose.x < box[4] and box[3] < nose.y < box[5]
+
+    if (len(heads) == 1 and 0 < len(faces) <= 3 and not all(map(contains_nose, faces))
+            and all(seen(p[i]) for i in (23, 24, 25, 26, 27, 28))):
+        with vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(
+            base_options=options("blaze_face_short_range.tflite"), min_detection_confidence=.4
+        )) as detector:
+            def confirm(box):
+                _, probability, x1, y1, x2, y2 = box
+                if contains_nose(box) or probability >= .8:
+                    return True
+                u, v = round((x1+x2)*w/2), round((y1+y2)*h/2)
+                radius = max(1, round(max((x2-x1)*w, (y2-y1)*h)))
+                detail = frame.crop((u-radius, v-radius, u+radius, v+radius))
+                for detection in detector.detect(image(detail)).detections:
+                    area = detection.bounding_box
+                    if (area.origin_x <= radius < area.origin_x + area.width and
+                            area.origin_y <= radius < area.origin_y + area.height):
+                        return True
+                return False
+
+            faces = [box for box in faces if confirm(box)]
+    if len(faces) > 1 and faces[1][5]-faces[1][3] > .55 * (faces[0][5]-faces[0][3]):
+        return empty()
     if faces:
         _, score, x, y, r, b = faces[0]
         if not (x < nose.x < r and y < nose.y < b):
