@@ -46,6 +46,27 @@ class TimingTests(unittest.TestCase):
         with self.assertRaises(ro.Rejected):
             ro.verify_scene(self.s, track)
 
+    def test_wrong_take_with_similar_speech_and_pause_boundaries(self):
+        master = self.s[:180].copy()
+        other = self.s[300:480].copy()
+        for levels in (master, other):
+            levels[:10] = levels[60:75] = levels[-10:] = 0
+        self.assertIsNone(ro.offset(master, other))
+        with self.assertRaises(ro.Rejected):
+            ro.verify_scene(master, other)
+
+    def test_interior_substitution_between_delay_windows(self):
+        track = self.s.copy()
+        track[205:345] = self.s[600:740]
+        with self.assertRaises(ro.Rejected):
+            ro.verify_scene(self.s, track)
+
+    def test_half_bin_encoded_audio_and_constant_level(self):
+        # A scene cut between bins splits the energy over adjacent frames.
+        track = np.sqrt(.5*(self.s**2 + np.roll(self.s, 1)**2))
+        ro.verify_scene(self.s, .69*track)
+        ro.verify_scene(np.full(200, 200.), np.full(200, 150.))
+
     def test_scene_boundaries(self):
         scenes = [(self.s, 18.033333), (self.s[::-1], 18)]
         with patch.object(ro, "levels", return_value=np.r_[self.s, 0, 0, self.s[::-1]]):

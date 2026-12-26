@@ -131,6 +131,36 @@ def scene_trim(video, speech, duration):
     return trim
 
 
+def _check_envelope(master, track):
+    """Reject a different take even if no reliable delay can be estimated.
+
+    Twin exports use the original recording without a music bed. Compare relative
+    loudness after a short smoothing pass for AAC and fractional 20 ms bins.
+    Never apply this check to a provider preview that may have no audio.
+    """
+    n = min(len(master), len(track))
+    if n < 75:
+        return
+    a, b = [np.convolve(x[:n], [.25, .5, .25], mode="valid") for x in (master, track)]
+    width = min(len(a), 200)
+    for pos in sorted({*range(0, len(a)-width+1, 100), len(a)-width}):
+        x, y = a[pos:pos+width], b[pos:pos+width]
+        # A sustained note or sparse silence has too little timing information.
+        if np.count_nonzero(x > 60) < 25 or x.std() < max(30., .15*x.mean()):
+            continue
+        ref = x[2:-2] - x[2:-2].mean()
+        if ref.std() < 15:
+            continue
+        for i in range(5):
+            part = y[i:i+len(ref)]
+            part = part - part.mean()
+            denom = np.linalg.norm(ref) * np.linalg.norm(part)
+            if denom > 0 and np.dot(ref, part) >= .84 * denom:
+                break
+        else:
+            raise Rejected("Exported narration does not match the recorded take.")
+
+
 def verify_scene(master, track):
     """Check the final mix across the whole scene including pauses between phrases."""
     if len(track) + 2 < len(master) or not len(master) or not len(track) or master.max() < 30:
@@ -138,6 +168,7 @@ def verify_scene(master, track):
     delays = [offset(master, track), *_windows(master, track)]
     if any(d is not None and abs(d) > 40 for d in delays):
         raise Rejected("Exported narration shifted relative to the scene.")
+    _check_envelope(master, track)
     # AAC can bleed into neighbouring frames. Allow a 40 ms margin on both sides.
     for i in range(0, len(master)-24, 10):
         if (np.count_nonzero(master[i:i+25] > 60) >= 12

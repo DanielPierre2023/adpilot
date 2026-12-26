@@ -64,12 +64,27 @@ def _balance(provider, key):
 
 def _collect(provider, job, key, path, deadline):
     # Poll the accepted prediction only. No fallback or automatic resubmission.
+    read_failures = 0
     for _ in range(240):
         if time.monotonic() >= deadline:
             return "timed_out"
-        result = provider.poll(job, key)
+        try:
+            result = provider.poll(job, key)
+        except Exception:
+            read_failures += 1
+            if read_failures > 4:
+                return "poll_read_failed"
+            time.sleep(8)
+            continue
         if result.state == "done":
-            data = fetch_media(result.url, timeout=30, max_bytes=48 * 1024 * 1024, deadline=60)
+            try:
+                data = fetch_media(result.url, timeout=30, max_bytes=48 * 1024 * 1024, deadline=60)
+            except Exception:
+                read_failures += 1
+                if read_failures > 4:
+                    return "download_failed"
+                time.sleep(8)
+                continue
             if len(data) < 1024 or data[4:8] != b"ftyp":
                 return "invalid_video"
             with path.open("xb") as f:
@@ -161,6 +176,7 @@ def run(inputs: Path, outputs: Path, key: str) -> dict:
                         remaining.pop(0)
                         save()
                         job = provider._submit_json(item["model"], body, key)
+                        item["prediction_ref"] = job.ref
                         pending[pool.submit(_collect, provider, job, key, outputs / name, deadline)] = name
                         item["state"] = "polling"
                     except Exception:
@@ -183,7 +199,9 @@ def run(inputs: Path, outputs: Path, key: str) -> dict:
         report["state"] = "complete"
         save()
         return report
-    except Exception:
+    except Exception as exc:
+        report["stopped_at"] = report["state"]
+        report["reason"] = type(exc).__name__
         report["state"] = "incomplete"
         save()
         raise RuntimeError("Paired check incomplete. Review status before any further work.") from None
