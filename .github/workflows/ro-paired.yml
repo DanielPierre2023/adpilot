@@ -1,0 +1,73 @@
+name: Romanian InfiniteTalk staging
+on:
+  push:
+    branches: [qa/ro-economy-20261226]
+    paths: [.github/workflows/ro-paired.yml]
+permissions:
+  contents: read
+concurrency:
+  group: ro-paired-staging
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.repository == 'DanielPierre2023/adpilot' && github.ref == 'refs/heads/qa/ro-economy-20261226' && github.run_attempt == 1 && github.event.before == '136f8efb003a78aea56a2d34fae10862a5eb224c'
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 77
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install locked dependencies and check candidate
+        run: |
+          python -m pip install --require-hashes -r requirements.lock
+          python -c "from scripts import ro_pairs, ro_exchange"
+          python scripts/install_framing.py
+          python -m scripts.ro_rehearse
+      - id: init
+        name: Create ephemeral recipient
+        run: python -m scripts.ro_exchange init
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recipient-${{ steps.init.outputs.channel }}
+          path: ${{ runner.temp }}/paired/receiver.pub
+          retention-days: 1
+          if-no-files-found: error
+      - id: inbox
+        name: Open isolated staging inbox for the encrypted reviewed take
+        env:
+          STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
+          SHARED_WORKERS_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != '' && vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN || '' }}
+        run: python -m scripts.ro_stage create
+      - name: Wait for the owner to supply a private signed packet with the reviewed audio and four photos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.ro_exchange receive
+      - name: Remove isolated staging inbox before rendering
+        if: always() && (steps.inbox.outcome == 'success' || steps.inbox.outcome == 'failure')
+        env:
+          STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
+          SHARED_WORKERS_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != '' && vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN || '' }}
+        run: python -m scripts.ro_stage remove
+      - name: Test four InfiniteTalk Fast appearances using the same recording
+        id: compare
+        env:
+          STAGING_WAVESPEED_API_KEY: ${{ secrets.STAGING_WAVESPEED_API_KEY }}
+        run: python -m scripts.ro_exchange render >/dev/null 2>&1
+      - name: Seal results including partials
+        if: always() && (steps.compare.outcome == 'success' || steps.compare.outcome == 'failure')
+        run: python -m scripts.ro_exchange collect
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.compare.outcome == 'success' || steps.compare.outcome == 'failure')
+        with:
+          name: staging-comparison-sealed
+          path: ${{ runner.temp }}/paired/results.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - name: Clear temporary session
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/paired"
