@@ -8,7 +8,7 @@ from PIL import Image, ImageOps
 
 from .. import gallery
 from ..store.records import MAX_LIMIT, PLATFORM
-from . import LOOKS_MAX, TWINS, _put, clean, face_image_id, pl, scripts
+from . import LOOKS_MAX, TWINS, _put, clean, face_image_id, framing, pl, scripts
 
 
 def normalize(data):
@@ -66,6 +66,7 @@ def change(aid, rec, action, image="", name="", selected=None, authorized=False)
         store = pl._store()
         if not gallery.delete_local(old) and not store.delete_media([old]):
             raise ValueError("Storage did not confirm removal. Please retry.")
+        rec.pop("framing", None)
         rec.update(portraitId=None, portraitUrl=None)
         rec = _put(rec, tid, aid)
         store.delete_record(gallery.MEDIA_COLLECTION, old, aid)
@@ -84,10 +85,13 @@ def change(aid, rec, action, image="", name="", selected=None, authorized=False)
             raise ValueError("Image storage unavailable.")
         mid, url = saved
         if action == "replace":
+            rec.pop("framing", None)
             rec.update(portraitId=mid, portraitUrl=url, portraitAttestedAt=time.time())
         else:
             looks.append(dict(id="lk" + secrets.token_hex(6), imageId=mid, url=url, status="ready",
                               prompt=clean(name, 80) or "Imported", imported=True, attestedAt=time.time()))
+        if rec.get("status") == "ready":
+            framing.attach(rec if action == "replace" else looks[-1], aid, mid, pixels)
         try:
             return _put(rec, tid, aid)
         except Exception:

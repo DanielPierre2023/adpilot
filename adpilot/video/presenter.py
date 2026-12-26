@@ -141,6 +141,7 @@ def start(doc: dict, account_id: Optional[str], *, image_id: str, script: str, v
            "stage": "voice", "mode": "presenter", "quality": quality, "source": "house", "engine": "",
            "presenter": {"imageId": image_id, "script": script[:MAX_SCRIPT], "voice": voice,
                          "prompt": _direction(prompt), "estimatedSeconds": est, "tier": tier,
+                         "autoFrame": not cast_id and not (prompt or "").strip(),
                          "castId": cast_id, "models": chain, "modelIndex": 0},
            "reservationId": res.id, "unitsReserved": res.units, "creditsReserved": res.credits,
            "shots": [], "sub": None, "speechSeconds": None,
@@ -209,6 +210,17 @@ def _tick(ctx: jobs.JobContext, rec: dict, aid: str) -> dict:
         image = gallery.load_image(image_id)
         if not image:
             raise jobs.PermanentError("the presenter photo could not be read")
+        # Analyze only owned direct uploads with no user direction. Save the
+        # resolved cue with the first receipt so a fallback keeps it too.
+        if not pr.get("castId") and pr.pop("autoFrame", False):
+            try:
+                from ..twin.framing import analyze, presenter_hint
+
+                hint = presenter_hint(analyze(image))
+                if hint:
+                    pr["prompt"] = _direction(hint)
+            except Exception as exc:
+                _log.warning("Presenter framing unavailable: %s", type(exc).__name__)
         ctx.progress(8, "recording the voice")
         doc = rec.get("doc") or {}
         audio = tts.synth(pr.get("script") or "", pr.get("voice") or "", doc.get("language") or "en",

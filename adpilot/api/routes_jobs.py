@@ -38,7 +38,12 @@ def jobs_run(request: Request, body: Optional[dict] = Body(None), _u=Depends(opt
         limit = int((body or {}).get("limit", 10))
     except (TypeError, ValueError):
         raise HTTPException(400, "limit must be a number")
-    return jobs.run_pending(limit=max(1, min(50, limit)), deadline=time.time() + RUN_BUDGET_S)
+    deadline = time.time() + RUN_BUDGET_S
+    result = jobs.run_pending(limit=max(1, min(50, limit)), deadline=deadline)
+    if not result.get("ran") and not result.get("skipped"):
+        from ..twin.backfill import run_idle
+        run_idle(deadline)
+    return result
 
 
 @router.get("/jobs/{job_id}")

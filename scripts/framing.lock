@@ -1,0 +1,5 @@
+# Isolated Linux x86_64 inference worker. numpy and Pillow come from requirements.lock.
+# Hashes cover the complete wheel files, including the native CPU runtime.
+mediapipe==0.10.32 --hash=sha256:4b0941fbbbce41862f13cb1850c4878c13dbc62cd5e81e74880051b7a20ce3b6
+flatbuffers==25.12.19 --hash=sha256:7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4
+absl-py==2.3.1 --hash=sha256:eeecf07f0c2a93ace0772c92e596ace6d3d3996c042b2128459aaae2a76de11d

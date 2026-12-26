@@ -3,7 +3,7 @@
 # libfribidi0: Pillow's bundled libraqm loads it at runtime for Arabic/Hebrew (RTL) layout.
 # Convex/config baked in as ENV because the worker's envVars don't reach the container.
 FROM python:3.11-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libfribidi0 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libfribidi0 libseccomp2 libstdc++6 && rm -rf /var/lib/apt/lists/*
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 # Pinned, hashed dependencies (requirements.lock; `python scripts/check_lock.py` in CI
@@ -12,6 +12,9 @@ WORKDIR /app
 COPY requirements.txt requirements.lock ./
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock \
     && pip install --no-cache-dir -r requirements.txt
+# CPU-only framing weights and isolated SDK. No runtime network downloads.
+COPY scripts/install_framing.py scripts/framing.lock ./scripts/
+RUN python scripts/install_framing.py
 # Unprivileged runtime user (the app writes only under /app/data in dev; production
 # state lives in Convex).
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
@@ -41,6 +44,7 @@ ENV ADPILOT_ALLOWED_ORIGINS=adpilot.daniel-dobos.workers.dev
 # uvicorn reads its worker count from WEB_CONCURRENCY (2 on a standard-1 instance).
 ENV WEB_CONCURRENCY=2
 USER app
+RUN python -I -B adpilot/twin/_framing_worker.py --check
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status == 200 else 1)"]

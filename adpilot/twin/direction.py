@@ -17,6 +17,7 @@ DIRECTIONS = {
 }
 _DEFAULT = ("Give a small nod at a phrase boundary. If a free hand is visible, make one "
             "gentle gesture on an emphasis and return it to rest without moving props.")
+_NEUTRAL = "Use subtle facial expression only. Keep the existing pose and surroundings still."
 
 # Use the selected model, not the requested price tier. The catalogue allows
 # operators to replace the model on a tier. Never forward a scene's free text.
@@ -41,24 +42,6 @@ _OMNI_MOVEMENT = {
                "through each phrase. Give one small nod during a pause.",
 }
 
-# On a short line Avatar IV repeated the same two-handed lift in four
-# settings even at low expressiveness. Anchor the visible limbs before
-# specifying a single source of emphasis. Keep longer performances intact.
-_SHORT = {
-    _AVATAR_IV: {
-        "wide": "Feet planted, both arms hanging loosely throughout. One small nod, shoulders level.",
-        "desk": "Both forearms stay supported on the desk, fingers resting beside the papers. One small nod.",
-        "cafe": "Both hands stay on the table beside the stationary cup. Emphasize once with the eyebrows.",
-        "podcast": "Both forearms remain supported. Hold the gaze toward the fixed microphone. One subtle nod.",
-    },
-    _OMNI: {
-        "wide": "Keep the face forward and sharp. Feet planted. One gradual open-palm gesture at waist height.",
-        "desk": "Keep the head steady, forearms on the desk and objects still. A small eyebrow lift once.",
-        "cafe": "Keep the cup still. Fingers stay on the table. Use the eyes for emphasis.",
-    },
-}
-
-
 # Only infer from framing or setting cues. Clothing and 'Imported' say nothing about the crop.
 _CUES = (
     ("close", r"\b(?:prim[ -]?plan|close[ -]?up|headshot)\b"),
@@ -70,11 +53,25 @@ _CUES = (
 )
 
 
+def pinned(sc: dict, twin: dict | None = None) -> str | None:
+    """Only trust a server-side snapshot for this exact appearance."""
+    record = (sc.get("render") or {}).get("framing")
+    if not isinstance(record, dict) or record.get("mode") not in (*DIRECTIONS, "default"):
+        return None
+    image_id = sc.get("lookId") or (twin or {}).get("portraitId") or sc.get("portraitRef")
+    if not image_id or record.get("imageId") != image_id:
+        return None
+    return record["mode"]
+
+
 def mode(sc: dict, twin: dict | None = None) -> str:
     """A manual choice wins. An absent look ID means the original reference image."""
     choice = sc.get("direction")
     if choice in DIRECTIONS:
         return choice
+    recorded = pinned(sc, twin)
+    if recorded is not None:
+        return recorded
     look_id = sc.get("lookId")
     if look_id and twin:
         for look in twin.get("looks") or []:
@@ -107,18 +104,9 @@ def cache_key(sc: dict, language: str, twin: dict | None = None, *, model: str =
     return cue
 
 
-def _performance(text: str, framing: str, model: str) -> str:
+def _performance(text: str, framing: str, model: str, fallback: str = _DEFAULT) -> str:
     # Describe the motion at sound boundaries. A prescribed time delay would
     # move good releases and cannot restore a missed vowel.
-    short = _SHORT.get(model, {}).get(framing)
-    if short and 0 < len(text.split()) <= 10:
-        cues = [short, "Match the Romanian recording. Keep the mouth visible."]
-        if re.match(r"[^\w]*[bmp]", text, re.I):
-            cues.append("Keep lips gently together through opening silence.")
-        cues.append("Articulate short unstressed syllables clearly. Rest the jaw in silence.")
-        if re.search(r"[bp]\s+[bp][^\W\d_]", text, re.I):
-            cues.append("For adjacent stops across words, show a distinct release into the next vowel.")
-        return " ".join(cues)
     cues = ["Speak Romanian in sync with the supplied recording."]
     if re.match(r"[^\w]*[bmp]", text, re.I):
         cues.append("Begin with lips gently together. Hold through opening silence. "
@@ -137,19 +125,21 @@ def _performance(text: str, framing: str, model: str) -> str:
     cues.append("Relax the jaw during pauses. Keep the mouth visible and face sharp. "
                 "Keep the camera steady. Preserve identity, framing, lighting and background. "
                 "Move only visible limbs.")
-    cues.append(movement.get(framing, DIRECTIONS.get(framing, _DEFAULT)))
+    cues.append(movement.get(framing, DIRECTIONS.get(framing, fallback)))
     return " ".join(cues)
 
 
 def prompt(sc: dict, language: str, twin: dict | None = None, *, model: str = "") -> str:
-    """Return an empty string for the existing non-Romanian default performance."""
+    """Keep the original default when there is no manual or recorded choice."""
     ro = _romanian(language)
-    if not ro and sc.get("direction") not in DIRECTIONS:
+    recorded = pinned(sc, twin)
+    if not ro and sc.get("direction") not in DIRECTIONS and recorded is None:
         return ""
     framing = mode(sc, twin)
+    fallback = _NEUTRAL if recorded == "default" else _DEFAULT
     if ro and model in (_AVATAR_IV, _OMNI):
-        return _performance(sc.get("text") or "", framing, model)
-    movement = DIRECTIONS.get(framing, _DEFAULT)
+        return _performance(sc.get("text") or "", framing, model, fallback)
+    movement = DIRECTIONS.get(framing, fallback)
     speech = ""
     if ro:
         speech = "Speak Romanian. "

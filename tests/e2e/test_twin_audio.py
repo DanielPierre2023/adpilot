@@ -137,7 +137,7 @@ def test_saved_look_preflight_and_romanian_hint():
         page.evaluate("""()=>{
           const d={};window.calls=[];
           const t={id:'t1',name:'Sample',status:'ready',language:'ro',portrait:{url:'/original'},
-            looks:[{status:'ready',url:'/blazer',image_id:'look1',prompt:'Navy blazer'}],
+            looks:[{status:'ready',url:'/blazer',image_id:'look1',prompt:'Navy blazer',auto_direction:'desk'}],
             consent:{},voice:{status:'ready',rung:'economy'}};
           window.AdPilot={i18n:{add(l,o){if(l==='en')Object.assign(d,o)}}, t:k=>d[k]||k,toast:()=>{},
             safeUrl:u=>u,registerView:v=>window.panel=v, api:async (path,opts)=>{
@@ -164,6 +164,12 @@ def test_saved_look_preflight_and_romanian_hint():
         movement = page.locator("select:has(option[value=podcast])")
         assert movement.count() == 2
         assert movement.last.input_value() == "default"
+        assert movement.first.locator('option[value=default]').text_content() == "Automatic · News desk"
+        saved = page.locator("select:has(option[value=look1])").first
+        saved.select_option("?")
+        assert movement.first.locator('option[value=default]').text_content() == "Automatic"
+        saved.select_option("look1")
+        assert movement.first.locator('option[value=default]').text_content() == "Automatic · News desk"
         movement.first.select_option("wide")
         movement.last.select_option("close")
         page.locator("textarea").last.fill("Micro")

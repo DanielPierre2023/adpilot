@@ -36,7 +36,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from .. import jobs
-from . import direction, romanian
+from . import direction, framing, romanian
 from .direction import DIRECTIONS
 from ..video import pipeline as pl
 
@@ -216,6 +216,9 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict], *, legacy: bool = Fals
             from ..providers import catalog
             complexity = RUNG_COMPLEXITY.get(rec.get("rung"), "simple")
             avatar_model = catalog.pick("avatar", complexity).id
+        recorded = direction.pinned(sc, twin)
+        if recorded is not None and sc.get("direction", "default") == "default":
+            key += "|automatic:" + recorded
         prompt = direction.cache_key(sc, language, twin, model=avatar_model or "")
         if prompt:
             key += "|performance:" + prompt + "|" + _voice_revision(twin or {})
@@ -854,7 +857,8 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 if not pl._house_budget_ok(aid, usd):
                     fail("The house spend ceiling is reached.")
                 language = rec.get("language") or ""
-                if language.lower()[:2] == "ro":
+                framing.pin(sc, twin, fid, image)
+                if language.lower()[:2] == "ro" or r.get("framing"):
                     r["pendingHash"] = scene_hash(rec, sc, twin, avatar_model=model.id)
                 options = {"restrained": True} if direction.restrained(sc, language, twin, model=model.id) else {}
                 request = partial(p.submit_twin_avatar, model.id, image, _mime(image), audio,

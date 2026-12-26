@@ -37,7 +37,7 @@
       'tw.direction.close': 'Close-up · subtle expression',
       'tw.direction.wide': 'Wide shot · open hand',
       'tw.direction.podcast': 'Podcast · gentle nod',
-      'tw.direction.h': 'Choose a matching look first. Movement depends on the video model. Changing it requires rendering this scene again.',
+      'tw.direction.h': 'Automatic checks the framing, visible hands and nearby objects on this photo. Choose a movement to override it. Changes require a new render.',
       'tw.scene.look.h': 'Which saved look (outfit and setting) the twin wears in this scene. Change looks between scenes for variety.',
       'tw.scene.broll.h': 'Optional footage shown instead of the twin for part of the scene, for example the product in use, while the voice continues.',
       'tw.scene.ex.1.t': 'Hook',
@@ -121,7 +121,7 @@
       'tw.direction.close': 'Prim-plan · expresie discretă',
       'tw.direction.wide': 'Plan larg · gest cu palma deschisă',
       'tw.direction.podcast': 'Podcast · ușoară înclinare a capului',
-      'tw.direction.h': 'Alege întâi o imagine potrivită. Mișcarea depinde de modelul video. Schimbarea necesită o nouă randare a scenei.',
+      'tw.direction.h': 'Opțiunea automată analizează încadrarea, mâinile vizibile și obiectele din fotografie. Poți alege manual mișcarea. Schimbarea necesită o nouă randare.',
       'tw.scene.look.h': 'Ce înfățișare salvată (ținută și decor) poartă geamănul în această scenă. Schimbă înfățișările între scene pentru varietate.',
       'tw.scene.broll.h': 'Filmare opțională arătată în locul geamănului pe o parte din scenă, de exemplu produsul în folosire, în timp ce vocea continuă.',
       'tw.scene.ex.1.t': 'Cârlig',
@@ -205,7 +205,7 @@
       'tw.direction.close': 'Κοντινό · διακριτική έκφραση',
       'tw.direction.wide': 'Γενικό πλάνο · ανοιχτή παλάμη',
       'tw.direction.podcast': 'Podcast · ελαφρύ νεύμα',
-      'tw.direction.h': 'Επιλέξτε πρώτα την κατάλληλη εικόνα. Η κίνηση εξαρτάται από το μοντέλο βίντεο. Η αλλαγή απαιτεί νέα απόδοση της σκηνής.',
+      'tw.direction.h': 'Η αυτόματη επιλογή ελέγχει το κάδρο, τα ορατά χέρια και τα αντικείμενα στη φωτογραφία. Μπορείτε να επιλέξετε κίνηση. Η αλλαγή απαιτεί νέα απόδοση.',
       'tw.scene.look.h': 'Ποια αποθηκευμένη εμφάνιση (ντύσιμο και χώρο) φορά ο δίδυμος σε αυτή τη σκηνή. Αλλάξτε εμφανίσεις μεταξύ σκηνών για ποικιλία.',
       'tw.scene.broll.h': 'Προαιρετικά πλάνα που εμφανίζονται αντί για τον δίδυμο σε μέρος της σκηνής, π.χ. το προϊόν σε χρήση, ενώ η φωνή συνεχίζει.',
       'tw.scene.ex.1.t': 'Άγκιστρο',
@@ -289,7 +289,7 @@
       'tw.direction.close': 'Gros plan · expression discrète',
       'tw.direction.wide': 'Plan large · main ouverte',
       'tw.direction.podcast': 'Podcast · léger signe de tête',
-      'tw.direction.h': 'Choisissez une image adaptée. Le mouvement dépend du modèle vidéo. Tout changement nécessite un nouveau rendu de la scène.',
+      'tw.direction.h': 'Le mode automatique analyse le cadrage, les mains visibles et les objets de la photo. Vous pouvez choisir un mouvement. Tout changement nécessite un nouveau rendu.',
       'tw.scene.look.h': 'Quelle apparence enregistrée (tenue et décor) le jumeau porte dans cette scène. Changez d’apparence entre les scènes pour varier.',
       'tw.scene.broll.h': 'Plans facultatifs montrés à la place du jumeau pendant une partie de la scène, par exemple le produit en usage, tandis que la voix continue.',
       'tw.scene.ex.1.t': 'Accroche',
@@ -373,7 +373,7 @@
       'tw.direction.close': 'Nahaufnahme · dezente Mimik',
       'tw.direction.wide': 'Totale · offene Hand',
       'tw.direction.podcast': 'Podcast · leichtes Nicken',
-      'tw.direction.h': 'Zuerst ein passendes Bild auswählen. Die Bewegung hängt vom Videomodell ab. Änderungen erfordern ein erneutes Rendern dieser Szene.',
+      'tw.direction.h': 'Die Automatik prüft Bildausschnitt, sichtbare Hände und Gegenstände auf dem Foto. Sie können die Bewegung selbst wählen. Änderungen erfordern ein neues Rendern.',
       'tw.scene.look.h': 'Welchen gespeicherten Look (Kleidung und Umgebung) der Zwilling in dieser Szene trägt. Zwischen Szenen den Look wechseln für Abwechslung.',
       'tw.scene.broll.h': 'Optionales Footage, das für einen Teil der Szene statt des Zwillings gezeigt wird, etwa das Produkt im Einsatz, während die Stimme weiterläuft.',
       'tw.scene.ex.1.t': 'Aufhänger',
@@ -1050,7 +1050,7 @@
         }
         var look = select(lookOpts(), sc.look_id === undefined ? '?' : (sc.look_id || ''), function () {
           sc.look_id = look.value === '?' ? undefined : (look.value || null);
-          sc.current = false; showLook(); est.textContent = estText();
+          sc.current = false; showLook(); showMovement(); est.textContent = estText();
         });
         if (look.selectedIndex < 0) look.value = '?';
         showLook();
@@ -1064,6 +1064,16 @@
           drawScenes();
           est.textContent = estText();
         });
+        function showMovement() {
+          var source = sc.look_id === null ? t.portrait : (t.looks || []).find(function (x) {
+            return x.status === 'ready' && x.image_id && x.image_id === sc.look_id;
+          });
+          var mode = source && source.auto_direction;
+          var known = ['close', 'wide', 'desk', 'cafe', 'podcast'].indexOf(mode) >= 0;
+          direction.options[0].textContent = T('tw.direction.default') +
+            (known ? ' · ' + T('tw.direction.' + mode).split(' · ')[0] : '');
+        }
+        showMovement();
         direction.setAttribute('aria-label', T('tw.direction') + ' · ' + T('tw.scene', { n: i + 1 }));
         direction.disabled = ro;
         var broll = h('input', { cls: 'inp', type: 'text', maxlength: '200', placeholder: T('tw.scene.broll.ph'), value: sc.broll || '', disabled: ro,

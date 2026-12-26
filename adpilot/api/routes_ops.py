@@ -394,8 +394,12 @@ def maintenance_run(request: Request, _u=Depends(optional_user)):
     from .. import gdpr
 
     _cron_ok(request)
+    deadline = time.time() + 25
     out = gdpr.run_retention()
     out["metrics_flushed"] = metrics.flush()
+    if os.environ.get("ADPILOT_STAGE") == "staging":  # no minute cron there
+        from ..twin.backfill import run_idle
+        run_idle(deadline)
     return out
 
 
