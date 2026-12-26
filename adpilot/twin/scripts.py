@@ -281,6 +281,12 @@ def _basic_export(rec, sc, aspect):
         rec.get("language"), rec.get("rung"), (sc.get("render") or {}).get("avatarModel"))
 
 
+def _basic_lip_pass(rec, sc):
+    """Local assembly experiment. Never infer the engine from the price alone."""
+    return os.environ.get("ADPILOT_BASIC_LIP_CORRECTION") == "1" and direction.basic_romanian(
+        rec.get("language"), rec.get("rung"), (sc.get("render") or {}).get("avatarModel"))
+
+
 def _composition(rec):
     """Output settings are independent of the billable presenter cache."""
     shots = []
@@ -293,6 +299,9 @@ def _composition(rec):
         basic = [i for i, sc in enumerate(rec.get("scenes") or []) if _basic_export(rec, sc, "9:16")]
         if basic:
             key.append(["ro-basic-fit-v1", basic])
+    lips = [i for i, sc in enumerate(rec.get("scenes") or []) if _basic_lip_pass(rec, sc)]
+    if lips:
+        key.append(["ro-basic-contact-v1", lips])
     return hashlib.sha256(json.dumps(key, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -951,8 +960,10 @@ def run_render(ctx: jobs.JobContext) -> dict:
         if rd.get("stage") == "assemble":
             if not all(_owned_scene(sc, aid) for sc in scenes):
                 fail("The saved scene media is unavailable.")
+            rd.pop("lipPassDeferred", None)
             outputs = _assemble_all(rec, twin, aid, ctx)
-            rec["compositionHash"] = _composition(rec)
+            # A transient local failure may be retried by free assembly.
+            rec["compositionHash"] = None if rd.pop("lipPassDeferred", False) else _composition(rec)
             rec["outputs"] = outputs
             credits = _settle(rec, aid, ok=True)
             rd.update(stage="done", sub=None, finishedAt=time.time())
@@ -1027,6 +1038,10 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                 speech = romanian.levels(ap)
                 trim = romanian.scene_trim(cp, speech, length)
                 checks.append((speech, seconds))
+                if _basic_lip_pass(rec, sc):
+                    from . import basic_lips
+                    cp = basic_lips.correct(cp, ap, words, trim, speech, rec["language"],
+                                            deferred=lambda: rec.setdefault("render", {}).update(lipPassDeferred=True))
             files[i] = (cp, ap, bp, seconds, words, trim)
         for ai, aspect in enumerate(aspects):
             def report(stage, fraction, detail=""):
