@@ -64,7 +64,7 @@ def main():
     token = 'Bearer '+secrets.token_urlsafe(32)
     (work/'poll').write_text(token)
     vars_ = {'RUN':run,'POLL':hashlib.sha256(token.encode()).hexdigest(),
-             'EXPIRES':str(int((time.time()+900)*1000))}
+             'EXPIRES':str(int((time.time()+1320)*1000))}
     meta = {"main_module":"service.mjs","compatibility_date":"2025-09-01",
             "bindings":[{"type":"durable_object_namespace","name":"INBOX","class_name":"StagingInbox"},
                         *[dict(type="plain_text",name=k,text=v) for k,v in vars_.items()]],

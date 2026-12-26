@@ -9,10 +9,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   compare:
-    if: github.repository == 'DanielPierre2023/adpilot' && github.ref == 'refs/heads/qa/ro-paired-avatars-20261225' && github.run_attempt == 1 && github.event.before == '4b7fbbf8bc0885c49854ac2d36a84232a3e5e844'
+    if: github.repository == 'DanielPierre2023/adpilot' && github.ref == 'refs/heads/qa/ro-paired-avatars-20261225' && github.run_attempt == 1 && github.event.before == '8f69a4b85223dc4502c7c50f7ca263cc296aa1ec'
     environment: staging
     runs-on: ubuntu-latest
-    timeout-minutes: 42
+    timeout-minutes: 57
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,17 +28,27 @@ jobs:
       - id: init
         name: Create ephemeral recipient
         run: python -m scripts.ro_exchange init
+      - name: Open isolated staging inbox for the signed packet
+        env:
+          STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
+          SHARED_WORKERS_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != '' && vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN || '' }}
+        run: python -m scripts.ro_stage create
       - uses: actions/upload-artifact@v4
         with:
           name: recipient-${{ steps.init.outputs.channel }}
           path: ${{ runner.temp }}/paired/receiver.pub
           retention-days: 1
           if-no-files-found: error
-      - name: Match the six original inputs already at WaveSpeed without uploading files
+      - name: Wait for the owner to supply the single run-specific encrypted packet
         env:
           GH_TOKEN: ${{ github.token }}
-          STAGING_WAVESPEED_API_KEY: ${{ secrets.STAGING_WAVESPEED_API_KEY }}
-        run: python -m scripts.ro_history
+        run: python -m scripts.ro_exchange receive
+      - name: Remove isolated staging inbox before rendering
+        if: always()
+        env:
+          STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
+          SHARED_WORKERS_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != '' && vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN || '' }}
+        run: python -m scripts.ro_stage remove
       - name: Compare both engines on five matched inputs
         id: compare
         env:

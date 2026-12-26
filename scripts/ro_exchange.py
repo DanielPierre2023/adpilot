@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import re
 import sys
-import json
+import time
 import zipfile
 
 from cryptography.hazmat.primitives import hashes
@@ -59,6 +59,38 @@ def api(path):
     return r.json()
 
 
+def receive(root):
+    import requests
+    run=os.environ["GITHUB_RUN_ID"]
+    if not run.isdigit():
+        raise ValueError
+    address=f"https://adpilot-staging-ro-{run}.daniel-dobos.workers.dev/input"
+    until=time.monotonic()+1200
+    while time.monotonic() < until:
+        try:
+            r=requests.get(address,headers={"Authorization":(root/"poll").read_text()},
+                           timeout=12,allow_redirects=False)
+            if r.status_code==200:
+                data=r.content
+                break
+        except requests.RequestException:
+            pass
+        time.sleep(4)
+    else:
+        raise TimeoutError
+    secret = X25519PrivateKey.from_private_bytes((root / 'session').read_bytes())
+    clear = unseal(box(secret, RECEIVER, b'inputs'), bytes(data))
+    folder = root / 'inputs'
+    folder.mkdir()
+    with zipfile.ZipFile(io.BytesIO(clear)) as z:
+        if sorted(z.namelist()) != sorted(NAMES) or sum(f.file_size for f in z.infolist()) > 1200000:
+            raise ValueError
+        for name in NAMES:
+            (folder / name).write_bytes(z.read(name))
+    if api('ref/heads/' + BRANCH)['object']['sha'] != os.environ['GITHUB_SHA']:
+        raise ValueError
+
+
 def collect(root):
     secret = X25519PrivateKey.from_private_bytes((root / 'session').read_bytes())
     outputs = root / 'outputs'
@@ -77,7 +109,21 @@ def render(root):
         raise ValueError
     outputs = root / 'outputs'
     outputs.mkdir()
-    run(root / 'inputs', outputs, key, matched=json.loads((root / 'matched.json').read_text()))
+    from scripts.ro_pairs import _inputs, _balance, _RESERVE
+    from scripts.ro_history import BATCH, trusted
+    from adpilot.providers.video_router import WaveSpeedProvider
+    import hashlib
+    audio, pictures = _inputs(root / 'inputs')
+    if hashlib.sha256(b''.join(pictures + [audio])).hexdigest() != BATCH:
+        raise ValueError
+    provider = WaveSpeedProvider()
+    if _balance(provider, key) < len(pictures) * sum(_RESERVE.values()):
+        raise ValueError
+    urls = [provider._upload(data, 'image/webp', key, 'twin') for data in pictures]
+    urls.append(provider._upload(audio, 'audio/wav', key, 'speech'))
+    if len(set(urls)) != 6 or not all(trusted(url) for url in urls):
+        raise ValueError
+    run(root / 'inputs', outputs, key, matched=urls)
     if len(list(outputs.glob('*.mp4'))) != 10:
         raise ValueError
 
@@ -89,7 +135,7 @@ if __name__ == '__main__':
         sys.exit('Outside approved run')
     root = Path(os.environ['RUNNER_TEMP']) / 'paired'
     root.mkdir(exist_ok=True)
-    ops = {'init': init, 'render': render, 'collect': collect}
+    ops = {'init': init, 'receive': receive, 'render': render, 'collect': collect}
     try:
         ops[sys.argv[1]](root)
     except Exception as exc:
