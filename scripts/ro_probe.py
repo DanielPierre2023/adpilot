@@ -67,10 +67,14 @@ def probe(key, report):
     audio = upload(provider,buf.getvalue(),'audio/wav',key,report)
     if image == audio:
         raise ValueError
-    total=Decimal(0)
+    from scripts import ro_fresh
+    report['step']='voice_quote'
+    price,net=ro_fresh.quote(provider,key,ro_fresh.VOICE,ro_fresh.voice_body(provider,audio),report)
+    report['voice_quote']=str(net)
+    total=ro_fresh.SPEECH_LIMIT
     for tier,model in pairs._MODELS:
         report['step']='quote_'+tier
-        body=provider.twin_avatar_body(model,image,audio,'Keep the camera steady.','9:16')
+        body=pairs.payload(provider,model,image,audio,'wide')
         for attempt in range(3):
             st,reply=vr._http('POST',provider.BASE+'/model/price',headers=provider._hdr(key),
                               json_body={'model_id':model,'input':body},timeout=30)
@@ -87,7 +91,7 @@ def probe(key, report):
         report[tier]=dict(list_usd=str(price),net_usd=str(net))
         total+=5*max(price, Decimal("0.18" if tier == "standard" else "0.40"))
     report.update(step='funds',required_usd=str(total))
-    if total > Decimal('4.95') or total > amount:
+    if total > pairs._LIMIT or total > amount:
         raise ValueError
     report['step']='ready'
 

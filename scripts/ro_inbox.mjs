@@ -1,5 +1,5 @@
 // Temporary, staging-only form for one signed packet. No access to provider credentials.
-const verifyKey = "0485a923997d035dee5cb998a79febb2c10c2238cf9f7402a40ac182b93a59828fefd6b480143f8b24da8f90c58f363559d43552d5ae84543cebdc304319d6b573";
+const verifyKey = "0435c0968ca29d5c92fea5b42d837f7b62af8121e19d4790667e059f911df41c8802b8576bd930387e1fadcc0a0b6e2528d60877f1c9fcb87071711adcb5cd6905";
 const bytes = hex => Uint8Array.from(hex.match(/../g), x => parseInt(x, 16));
 const plain = (status=404, text="Unavailable") => new Response(text,{status,headers:{"Cache-Control":"no-store"}});
 const encode = s => new TextEncoder().encode(s);
@@ -29,7 +29,7 @@ export default {
 <input required type="file" name="packet" accept=".sealed" aria-label="Encrypted staging file">
 <button>Send to staging</button></form>
 <small>Run ${env.RUN} · One upload only</small>
-<p>After verification, staging will use your five images and one Romanian recording for ten private renders through WaveSpeed. The extra spending limit is $5.</p></main></html>`;
+<p>Staging will use this recording for one fresh Romanian voice sample. The ten private video tests require a separate check of that sample and the render budget.</p></main></html>`;
       return new Response(form,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}});
     }
     if(url.pathname!=="/input")return plain();

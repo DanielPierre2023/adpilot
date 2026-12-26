@@ -2,6 +2,7 @@ name: Romanian paired staging comparison
 on:
   push:
     branches: [qa/ro-paired-avatars-20261225]
+    paths: [.github/workflows/ro-paired.yml]
 permissions:
   contents: read
 concurrency:
@@ -9,10 +10,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   compare:
-    if: github.repository == 'DanielPierre2023/adpilot' && github.ref == 'refs/heads/qa/ro-paired-avatars-20261225' && github.run_attempt == 1 && github.event.before == 'cdc10e94ce1147b127b797097d622bf7bdef2ec5'
+    if: github.repository == 'DanielPierre2023/adpilot' && github.ref == 'refs/heads/qa/ro-paired-avatars-20261225' && github.run_attempt == 1 && github.event.before == '789bfd5cee70ba51f78f896fe3b01aa98bc38c6d'
     environment: staging
     runs-on: ubuntu-latest
-    timeout-minutes: 63
+    timeout-minutes: 87
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,6 +63,22 @@ jobs:
           STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
           SHARED_WORKERS_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != '' && vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN || '' }}
         run: python -m scripts.ro_stage remove
+      - name: Synthesize one Romanian take and price the ten renders
+        id: voice
+        env:
+          STAGING_WAVESPEED_API_KEY: ${{ secrets.STAGING_WAVESPEED_API_KEY }}
+        run: python -m scripts.ro_exchange speak >/dev/null 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.voice.outcome == 'success' || steps.voice.outcome == 'failure')
+        with:
+          name: sealed-voice-check
+          path: ${{ runner.temp }}/paired/voice.bin
+          retention-days: 1
+          if-no-files-found: error
+      - name: Require independent signed review of this exact take and cost
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.ro_exchange review
       - name: Compare both engines on five matched inputs
         id: compare
         env:

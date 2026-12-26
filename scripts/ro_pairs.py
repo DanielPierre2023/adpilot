@@ -1,7 +1,7 @@
 """Private staging comparison. The caller authorizes one batch and secures its I/O.
 
 Never invoke on import or from the production queue. Only reuse verified provider URLs to the
-original WebPs and one WAV. A balance delta is account-wide, not a job invoice.
+original WebPs and one verified fresh WAV. A balance delta is account-wide, not a job invoice.
 """
 import io
 import json
@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image
 
 from adpilot.providers import catalog, video_router as vr
-from adpilot.twin.direction import prompt as _talk_prompt
+from adpilot.twin import direction as cues
 from adpilot.video.fetch import fetch_media
 
 
@@ -96,7 +96,15 @@ def _collect(provider, job, key, path, deadline):
     return "timed_out"
 
 
-def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
+def payload(provider, model, image, audio, mode):
+    scene = {"text": "Bună dimineața! Mă plimb prin Micro 3.", "direction": mode}
+    prompt = cues.prompt(scene, "ro", model=model)
+    return provider.twin_avatar_body(model, image, audio, prompt, "9:16",
+                                     restrained=cues.restrained(scene, "ro", model=model))
+
+
+def run(inputs: Path, outputs: Path, key: str, *, matched: list[str], seconds: int,
+        before: Decimal, speech_reserve: Decimal, plan_only=False) -> dict:
     """One batch per fresh output directory. Keep status.json on partial failure."""
     outputs.mkdir(mode=0o700, parents=True, exist_ok=True)
     if outputs.is_symlink() or any(outputs.iterdir()):
@@ -117,11 +125,13 @@ def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
         if not key or not key.strip():
             raise ValueError
         _inputs(inputs)
+        if not (1 <= seconds <= 6 and 0 < speech_reserve <= Decimal("0.10") and before > 0):
+            raise ValueError
         for tier, model in _MODELS:
             complexity = "complex" if tier == "premium" else "standard"
-            price = Decimal(str(catalog.usd("avatar", complexity, 4)))
+            price = Decimal(str(catalog.usd("avatar", complexity, seconds)))
             if (catalog.pick("avatar", complexity).id != model
-                    or not price.is_finite() or not 0 < price <= _RESERVE[tier]):
+                    or not price.is_finite() or not 0 < price <= Decimal("0.60")):
                 raise ValueError
             for i, (_, direction) in enumerate(_LOOKS, 1):
                 jobs[f"{i:02}-{tier}.mp4"] = dict(state="waiting", quoted_usd=str(price),
@@ -135,7 +145,7 @@ def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
         save()
         provider = vr.WaveSpeedProvider()
         opening = _balance(provider, key)
-        if opening <= 0:
+        if opening <= 0 or not 0 <= before-opening <= speech_reserve:
             raise ValueError
         report["state"] = "quote"
         save()
@@ -145,9 +155,7 @@ def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
         bodies = {}
         for name, item in jobs.items():
             i = int(name[:2]) - 1
-            prompt = _talk_prompt({"text": "Bună dimineața! Mă plimb prin Micro 3.",
-                                   "direction": item["direction"]}, "ro")
-            body = provider.twin_avatar_body(item["model"], photos[i], audio_url, prompt, "9:16")
+            body = payload(provider, item["model"], photos[i], audio_url, item["direction"])
             if body.get("audio") != audio_url or body.get("image") != photos[i]:
                 raise ValueError
             for attempt in range(3):
@@ -172,12 +180,17 @@ def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
         report["quoted_usd"] = str(sum(Decimal(item["quoted_usd"]) for item in jobs.values()))
         required = sum(reserves.values())
         # Small headroom for account-side rounding, only when already funded.
-        if required + Decimal("0.10") <= min(opening, Decimal("4.95")):
+        if required + Decimal("0.10") <= min(opening, _LIMIT-speech_reserve):
             reserves = {name: v + Decimal("0.01") for name, v in reserves.items()}
             required = sum(reserves.values())
         report["reserved_usd"] = str(required)
-        if required > min(_LIMIT, Decimal("4.95"), opening):
+        report['total_reserved_usd'] = str(required + speech_reserve)
+        if required > min(_LIMIT-speech_reserve, opening):
             raise ValueError
+        if plan_only:
+            report["state"] = "quoted"
+            save()
+            return report
         remaining = sorted(jobs)
         pending = {}
         stopped = False
@@ -190,7 +203,9 @@ def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
             # full allowance reserved even if a deduction hasn't appeared yet.
             outstanding = sum(reserves[n] for n in remaining)
             reserved = required - outstanding
-            if not 0 <= drop <= reserved or current < outstanding:
+            report["total_balance_drop_usd"] = str(before-current)
+            if (not 0 <= drop <= reserved+speech_reserve-(before-opening)
+                    or current < outstanding or not 0 <= before-current <= _LIMIT):
                 raise ValueError
 
         with ThreadPoolExecutor(max_workers=_IN_FLIGHT) as pool:
@@ -210,7 +225,6 @@ def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
                         remaining.pop(0)
                         save()
                         job = provider._submit_json(item["model"], body, key)
-                        item["prediction_ref"] = job.ref
                         pending[pool.submit(_collect, provider, job, key, outputs / name, deadline)] = name
                         item["state"] = "polling"
                     except Exception:

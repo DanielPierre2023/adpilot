@@ -12,7 +12,8 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-RECEIVER = '621a9398d6d93b75905d5b44b2221e0212d040ab1c7efdc711164bb6e14a5d49'
+RECEIVER = '42983af6950536f3ac3d2cdd0409b9d0e4f5a88ecbd9f72be301e14dd726942e'
+VERIFY = '0435c0968ca29d5c92fea5b42d837f7b62af8121e19d4790667e059f911df41c8802b8576bd930387e1fadcc0a0b6e2528d60877f1c9fcb87071711adcb5cd6905'
 BRANCH = 'qa/ro-paired-avatars-20261225'
 REPO = 'DanielPierre2023/adpilot'
 NAMES = ['01-News.webp', '02-Cafe.webp', '03-Full-body.webp', '04-Portrait.webp',
@@ -97,55 +98,24 @@ def collect(root):
     data = io.BytesIO()
     with zipfile.ZipFile(data, 'w') as archive:
         for path in sorted(outputs.iterdir()):
-            if path.name == 'status.json' or re.fullmatch('0[1-5]-(standard|premium)[.]mp4', path.name):
+            if path.name in ('status.json','speech.wav','take.json') or re.fullmatch('0[1-5]-(standard|premium)[.]mp4', path.name):
                 archive.write(path, path.name)
     (root / 'results.bin').write_bytes(seal(box(secret, RECEIVER, b'results'), data.getvalue()))
 
 
+def speak(root):
+    from scripts import ro_fresh
+    ro_fresh.speak(root,os.environ.pop("STAGING_WAVESPEED_API_KEY"))
+
+
+def review(root):
+    from scripts import ro_fresh
+    ro_fresh.wait_for_review(root)
+
+
 def render(root):
-    from scripts.ro_pairs import run
-    key = os.environ.pop('STAGING_WAVESPEED_API_KEY')
-    if not key:
-        raise ValueError
-    outputs = root / 'outputs'
-    outputs.mkdir()
-    from scripts.ro_pairs import _inputs, _balance
-    from scripts.ro_history import BATCH
-    from scripts.ro_probe import upload
-    from adpilot.providers.video_router import WaveSpeedProvider
-    from decimal import Decimal
-    import hashlib
-    import json
-    report={'step':'validation'}
-    try:
-        audio, pictures = _inputs(root / 'inputs')
-        if hashlib.sha256(b''.join(pictures + [audio])).hexdigest() != BATCH:
-            raise ValueError
-        report['step']='funds'
-        ready = json.loads((root/'probe.json').read_text())
-        provider = WaveSpeedProvider()
-        threshold = Decimal(ready['required_usd'])
-        if (ready['step']!='ready' or not 0<threshold<=Decimal('4.95')
-                or _balance(provider, key)<threshold):
-            raise ValueError
-        urls=[]
-        for i,picture in enumerate(pictures):
-            report['step']='webp_'+str(i+1)
-            urls.append(upload(provider,picture,'image/webp',key,report))
-        report['step']='audio'
-        urls.append(upload(provider,audio,'audio/wav',key,report))
-        if len(set(urls))!=6:
-            raise ValueError
-        report['step']='quote'
-        run(root / 'inputs', outputs, key, matched=urls)
-    except Exception as exc:
-        status=outputs/'status.json'
-        if not status.exists() or not status.stat().st_size:
-            report.update(failure=type(exc).__name__)
-            status.write_text(json.dumps(report))
-        raise
-    if len(list(outputs.glob('*.mp4'))) != 10:
-        raise ValueError
+    from scripts import ro_fresh
+    ro_fresh.render(root,os.environ.pop("STAGING_WAVESPEED_API_KEY"))
 
 
 if __name__ == '__main__':
@@ -155,7 +125,7 @@ if __name__ == '__main__':
         sys.exit('Outside approved run')
     root = Path(os.environ['RUNNER_TEMP']) / 'paired'
     root.mkdir(exist_ok=True)
-    ops = {'init': init, 'receive': receive, 'render': render, 'collect': collect}
+    ops = {'init': init, 'receive': receive, 'speak': speak, 'review': review, 'render': render, 'collect': collect}
     try:
         ops[sys.argv[1]](root)
     except Exception as exc:

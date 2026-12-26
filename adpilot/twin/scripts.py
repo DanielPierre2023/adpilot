@@ -30,6 +30,7 @@ import shutil
 import tempfile
 import threading
 import time
+from functools import partial
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -202,14 +203,20 @@ def spoken_text(rec: dict, sc: dict) -> str:
     return text
 
 
-def scene_hash(rec: dict, sc: dict, twin: Optional[dict], *, legacy: bool = False) -> str:
+def scene_hash(rec: dict, sc: dict, twin: Optional[dict], *, legacy: bool = False,
+               avatar_model: Optional[str] = None) -> str:
     from . import speech_rung
 
     voice = speech_rung(twin) if twin else "economy"
     key = "|".join([sc.get("text") or "", sc.get("lookId") or "", sc.get("broll") or "", rec.get("rung") or "",
                     voice, rec.get("language") or "", (rec.get("aspects") or ["9:16"])[0]])
     if not legacy:
-        prompt = direction.prompt(sc, rec.get("language") or "", twin)
+        language = rec.get("language") or ""
+        if avatar_model is None and language.lower()[:2] == "ro":
+            from ..providers import catalog
+            complexity = RUNG_COMPLEXITY.get(rec.get("rung"), "simple")
+            avatar_model = catalog.pick("avatar", complexity).id
+        prompt = direction.cache_key(sc, language, twin, model=avatar_model or "")
         if prompt:
             key += "|performance:" + prompt + "|" + _voice_revision(twin or {})
     if twin and twin.get("portraitAttestedAt") and not sc.get("lookId"):
@@ -223,6 +230,11 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict], *, legacy: bool = Fals
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
 
 
+def _recorded_at(rec, render):
+    """Keep the age of footage separate from the start of a new assembly."""
+    return render.get("recordedAt", (rec.get("render") or {}).get("startedAt") or rec.get("createdAt") or 0) or 0
+
+
 def _matches(rec, sc, twin):
     """Preserve already paid default footage, including interrupted assemblies."""
     r = sc.get("render") or {}
@@ -232,7 +244,7 @@ def _matches(rec, sc, twin):
         return True
     # Old jobs stored the voice tier but no voice ID. Do not mark the
     # footage current after a new consent recording or voice replacement.
-    recorded = (rec.get("render") or {}).get("startedAt") or rec.get("createdAt") or 0
+    recorded = _recorded_at(rec, r)
     replaced = max(((twin or {}).get("consent") or {}).get("verifiedAt") or 0,
                    ((twin or {}).get("voice") or {}).get("createdAt") or 0)
     return (replaced <= recorded and sc.get("direction", "default") == "default"
@@ -490,7 +502,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
     usd = 0.0
     blocks = 0
     chars_units = 0
-    broll_n = 0
+    broll_scenes = []
     for index, (sc, e) in enumerate(zip(rec["scenes"], est["scenes"])):
         if e["reused"]:
             continue
@@ -501,7 +513,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
             chars_units += max(1, -(-len(sc["text"]) // 1000))
             usd += speech_cost_usd(twin, len(sc["text"]))
         if sc.get("broll") and secs >= BROLL_S + 2:
-            broll_n += 1
+            broll_scenes.append(index)
             usd += _provider().cost_usd(BROLL_S, "draft")
     if usd and not pl._house_budget_ok(aid, usd):
         raise ent.QuotaExceeded("The monthly video spend cap is reached — try again next period.", code="house_budget")
@@ -515,17 +527,27 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
             r = ent.reserve(aid, "speech", chars_units, quality=speech_rung(twin), byo=False,
                             meta={"route": "twins/render", "script": rec["id"]})
             reservations["speech"] = r.id
-        if broll_n:
-            r = ent.reserve(aid, "video", broll_n, quality="broll", duration_s=BROLL_S, byo=False,
+        if broll_scenes:
+            r = ent.reserve(aid, "video", len(broll_scenes), quality="broll", duration_s=BROLL_S, byo=False,
                             meta={"route": "twins/render", "script": rec["id"]})
             reservations["broll"] = r.id
     except Exception:
         _release_all(aid, reservations, "twin render could not be reserved")
         raise
     previous = dict(rec)
+    # Pin the best known recording date before replacing startedAt. Otherwise
+    # a legacy scene rejected during estimation can look fresh to the worker.
+    # Leave the old record intact for rollback if enqueue fails.
+    scenes = []
+    for sc in rec["scenes"]:
+        old = sc.get("render") or {}
+        if old.get("videoId") and "recordedAt" not in old:
+            sc = dict(sc, render=dict(old, recordedAt=_recorded_at(rec, old)))
+        scenes.append(sc)
     rec.update(status="rendering", error=None, reservations=reservations, creditsUsed=None,
+               scenes=scenes,
                render={"faces": [face_image_id(twin, sc.get("lookId")) for sc in rec["scenes"]], "stage": "scene", "scene": 0, "step": "speech", "progress": 0, "sub": None, "used": {},
-                       "settled": False, "startedAt": time.time(), "usd": 0.0},
+                       "brollScenes": broll_scenes, "settled": False, "startedAt": time.time(), "usd": 0.0},
                renderSeq=int(rec.get("renderSeq") or 0) + 1)
     try:
         if (rec.get("language") or "").lower()[:2] == "ro":
@@ -607,8 +629,47 @@ def _avatar_aspect(rec: dict) -> str:
     return a if a in ASPECTS else "9:16"
 
 
-def _talk_prompt(sc: dict, language: str = "", twin: Optional[dict] = None) -> str:
-    return direction.prompt(sc, language, twin) or TALK_PROMPT
+def _talk_prompt(sc: dict, language: str = "", twin: Optional[dict] = None, *, model: str = "") -> str:
+    return direction.prompt(sc, language, twin, model=model) or TALK_PROMPT
+
+
+def _finish_scene(rec: dict, sc: dict, twin: dict) -> None:
+    # A model override or deployment between submission and receipt must not
+    # relabel the old footage. Jobs queued before this change used generic cues.
+    rendered = sc["render"]
+    rendered["hash"] = rendered.pop("pendingHash", None) or scene_hash(rec, sc, twin, avatar_model="")
+
+
+def _scene_duration(length):
+    from ..video.assemble import FPS
+
+    # Round up to a frame so the last consonant is never cut off.
+    # Decoding at 8 kHz may round a frame boundary up by one sample.
+    return max(.5, math.ceil((length - 1 / 8000) * FPS) / FPS)
+
+
+def _broll_eligible(rec, index, aid):
+    """A padded avatar must not buy an unreserved or unusable cutaway."""
+    from .. import gallery
+    from .timing import narration
+
+    rd = rec["render"]
+    planned = rd.get("brollScenes") or []
+    sc = rec["scenes"][index]
+    if (not sc.get("broll") or index not in planned or not (rec.get("reservations") or {}).get("broll")
+            or (rd.get("used") or {}).get("broll", 0) >= len(planned)):
+        return False
+    # Measure the actual take just as assembly does, including shared takes.
+    audio_id = sc["render"].get("audioId")
+    audio = gallery.load_audio(audio_id) if pl._owned(audio_id, aid) else None
+    if not audio:
+        return False
+    with tempfile.TemporaryDirectory(prefix="twin-cutaway-") as directory:
+        path = os.path.join(directory, "speech.mp3")
+        with open(path, "wb") as stream:
+            stream.write(audio)
+        length, _ = narration(path, "")
+    return _scene_duration(length) >= BROLL_S + 2
 
 
 @jobs.register(JOB_RENDER)
@@ -617,7 +678,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
     from ..providers import catalog
     from ..providers import video_router as vr
     from ..video.fetch import fetch_media
-    from ..video.presenter import _seconds_of
+    from ..video.presenter import _mime, _seconds_of
     from . import face_image_id, get as get_twin, speech_cost_usd, submit_speech
 
     aid = pl._aid(ctx.account_id)
@@ -656,6 +717,12 @@ def run_render(ctx: jobs.JobContext) -> dict:
             save()
         raise jobs.PermanentError(msg)
 
+    def unconfirmed():
+        fail("The engine may have accepted this request. Check its status before trying again.")
+
+    if rd.get("step") in ("speech_submitting", "avatar_submitting", "broll_submitting"):
+        # A previous worker stopped between saving intent and saving the receipt.
+        unconfirmed()
     if not twin or twin.get("status") != "ready":
         fail("The twin is gone or not ready.")
     if rd.get("faces") is not None and rd["faces"] != [face_image_id(twin, sc.get("lookId")) for sc in scenes]:
@@ -669,6 +736,32 @@ def run_render(ctx: jobs.JobContext) -> dict:
         u = rd.get("used") or {}
         u[kind] = int(u.get(kind) or 0) + n
         rd["used"] = u
+
+    def submit(kind, request, usd, units, progress, msg):
+        # The provider has no idempotency key. A lost response must never turn
+        # a worker retry into a second paid request for the same scene.
+        rd.update(step=f"{kind}_submitting", sub=None)
+        try:
+            save()
+        except Exception:
+            rd["step"] = kind  # no request sent, safe to retry the write
+            raise
+        try:
+            receipt = request().to_dict()
+        except vr.ProviderRejected:
+            raise
+        except Exception:
+            unconfirmed()
+        rd.update(step=f"{kind}_poll", sub=receipt, progress=progress)
+        rd["usd"] = float(rd.get("usd") or 0) + usd
+        used_add(kind, units)
+        # Save the receipt before any progress call. Account for an accepted
+        # request even if this write fails and the outer handler retries it.
+        try:
+            save()
+        finally:
+            pl._record_spend(aid, usd)
+        ctx.progress(progress, msg)
 
     def poll(sub_dict: dict):
         sub = vr.Submitted.from_dict(sub_dict)
@@ -713,13 +806,10 @@ def run_render(ctx: jobs.JobContext) -> dict:
                         save(milestone(8), f"filming scene {i + 1} of {n}")
                         continue
                 sc["render"] = {"hash": None}
-                sub = submit_speech(twin, spoken_text(rec, sc), rec.get("language") or "en", key)
+                request = partial(submit_speech, twin, spoken_text(rec, sc), rec.get("language") or "en", key)
                 usd = speech_cost_usd(twin, len(sc["text"]))
-                pl._record_spend(aid, usd)
-                rd["usd"] = float(rd.get("usd") or 0) + usd
-                used_add("speech", max(1, -(-len(sc["text"]) // 1000)))
-                rd.update(step="speech_poll", sub=sub.to_dict())
-                save(milestone(3), f"voicing scene {i + 1} of {n}")
+                submit("speech", request, usd, max(1, -(-len(sc["text"]) // 1000)),
+                       milestone(3), f"voicing scene {i + 1} of {n}")
                 raise jobs.Reschedule(min(4, pl.POLL_S), "waiting for the voice")
             if step == "speech_poll":
                 out = poll(rd["sub"])
@@ -758,13 +848,12 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 if not pl._house_budget_ok(aid, usd):
                     fail("The house spend ceiling is reached.")
                 language = rec.get("language") or ""
-                sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc, language, twin),
-                                           _avatar_aspect(rec), key)
-                pl._record_spend(aid, usd)
-                rd["usd"] = float(rd.get("usd") or 0) + usd
-                used_add("avatar", pl.blocks(secs))
-                rd.update(step="avatar_poll", sub=sub.to_dict())
-                save(milestone(10), f"filming scene {i + 1} of {n}")
+                if language.lower()[:2] == "ro":
+                    r["pendingHash"] = scene_hash(rec, sc, twin, avatar_model=model.id)
+                options = {"restrained": True} if direction.restrained(sc, language, twin, model=model.id) else {}
+                request = partial(p.submit_twin_avatar, model.id, image, _mime(image), audio,
+                                  _talk_prompt(sc, language, twin, model=model.id), _avatar_aspect(rec), key, **options)
+                submit("avatar", request, usd, pl.blocks(secs), milestone(10), f"filming scene {i + 1} of {n}")
                 raise jobs.Reschedule(pl.POLL_S, "waiting for the footage")
             if step == "avatar_poll":
                 out = poll(rd["sub"])
@@ -781,34 +870,30 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     raise RuntimeError("could not store the footage")
                 secs = _seconds_of(data, ".mp4") or float(sc["render"].get("seconds") or 0)
                 sc["render"].update(videoId=saved[0], url=saved[1], seconds=round(secs, 2), brollId=None)
-                if sc.get("broll") and secs >= BROLL_S + 2:
+                if i in (rd.get("brollScenes") or []) and secs >= BROLL_S + 2:
                     rd.update(step="broll", sub=None)
                     save(milestone(14), f"finding B-roll for scene {i + 1}")
                     continue
-                sc["render"]["hash"] = scene_hash(rec, sc, twin)
+                _finish_scene(rec, sc, twin)
                 rd.update(scene=i + 1, step="speech", sub=None)
                 save(milestone(15), f"scene {i + 1} of {n} done")
                 continue
             if step == "broll":
                 usd = p.cost_usd(BROLL_S, "draft")
-                if not pl._house_budget_ok(aid, usd):
-                    sc["render"]["hash"] = scene_hash(rec, sc, twin)        # ship without the cutaway
+                if not _broll_eligible(rec, i, aid) or not pl._house_budget_ok(aid, usd):
+                    _finish_scene(rec, sc, twin)        # ship without the cutaway
                     rd.update(scene=i + 1, step="speech", sub=None)
                     save()
                     continue
                 spec = vr.ShotSpec(prompt=sc["broll"], duration_s=BROLL_S, aspect=_avatar_aspect(rec), quality="draft")
                 try:
-                    sub = p.submit(spec, key)
+                    submit("broll", partial(p.submit, spec, key), usd, 1,
+                           milestone(14), f"finding B-roll for scene {i + 1}")
                 except vr.ProviderRejected:
-                    sc["render"]["hash"] = scene_hash(rec, sc, twin)
+                    _finish_scene(rec, sc, twin)
                     rd.update(scene=i + 1, step="speech", sub=None)
                     save()
                     continue
-                pl._record_spend(aid, usd)
-                rd["usd"] = float(rd.get("usd") or 0) + usd
-                used_add("broll", 1)
-                rd.update(step="broll_poll", sub=sub.to_dict())
-                save(milestone(14), f"finding B-roll for scene {i + 1}")
                 raise jobs.Reschedule(pl.POLL_S, "waiting for the B-roll")
             if step == "broll_poll":
                 out = poll(rd["sub"])
@@ -820,7 +905,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     if saved:
                         sc["render"]["brollId"] = saved[0]
                 # a failed cutaway never fails the scene
-                sc["render"]["hash"] = scene_hash(rec, sc, twin)
+                _finish_scene(rec, sc, twin)
                 rd.update(scene=i + 1, step="speech", sub=None)
                 save(milestone(15), f"scene {i + 1} of {n} done")
                 continue
@@ -899,9 +984,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                     with open(bp, "wb") as f:
                         f.write(broll)
             length, words = narration(ap, sc["text"], language="ro" if is_ro else "")
-            # Round up to a frame so the last consonant is never cut off.
-            # Decoding at 8 kHz may round a frame boundary up by one sample.
-            seconds = max(.5, math.ceil((length - 1 / 8000) * FPS) / FPS)
+            seconds = _scene_duration(length)
             trim = 0.
             if is_ro:
                 speech = romanian.levels(ap)

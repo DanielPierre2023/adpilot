@@ -101,6 +101,38 @@ def _snap_ro_numbers(tokens, active, cuts, levels, threshold):
             cuts[i] = candidates[0]
 
 
+def _snap_ro_lip_stops(tokens, active, cuts, levels, threshold):
+    """Use a clear release between adjacent Romanian lip stops, e.g. plimb prin.
+
+    Voiced-frame weights can end a long nasal too soon. Keep measured pauses
+    intact and never choose between multiple possible releases.
+    """
+    for i in range(1, len(tokens)):
+        if not (tokens[i - 1].casefold().endswith(("p", "b"))
+                and re.match(r"[pb][^\W\d_]", tokens[i].casefold())):
+            continue
+        left, start, end = cuts[i - 1:i + 2]
+        if active[start] - active[start - 1] > 1:
+            continue
+        choices = []
+        for k in range(max(left + 4, start - 10), min(end - 4, start + 11)):
+            gap = active[k] - active[k - 1] - 1
+            if (2 <= gap <= 7 and abs(active[k] - active[start]) <= 10
+                    and active[k + 4] - active[k] == 4
+                    and active[k - 1] - active[k - 4] == 3
+                    and max(levels[active[k]:active[k] + 3]) >= 4 * threshold):
+                choices.append(k)
+        if len(choices) != 1:
+            continue
+        onset = choices[0]
+        # If the next boundary was interpolated, allow it to move at most
+        # 60 ms so a short word still has 160 ms for a distinct highlight.
+        if (end - onset < 8 and i + 2 < len(cuts) and onset + 8 <= cuts[i + 2] - 5
+                and active[onset + 8] - active[onset] == 8):
+            cuts[i + 1] = onset + 8
+        cuts[i] = onset
+
+
 def align(text: str, levels: list[int], *, language: str = "") -> list[Word]:
     """Allocate syllable weights over audible 20 ms frames, snapping to nearby pauses.
 
@@ -146,6 +178,7 @@ def align(text: str, levels: list[int], *, language: str = "") -> list[Word]:
         cuts.append(anchors[right])
     if is_ro:
         _snap_ro_numbers(tokens, active, cuts, levels, threshold)
+        _snap_ro_lip_stops(tokens, active, cuts, levels, threshold)
     return [Word(w, active[a]/50, (active[b-1]+1)/50)
             for w, a, b in zip(tokens, cuts, cuts[1:])]
 

@@ -1,5 +1,6 @@
 """Offline batch rehearsal. Synthetic inputs, mocked inference and no secrets."""
 import os
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 import wave
@@ -41,15 +42,21 @@ def main():
     with (patch.object(vr, "_http_bytes", side_effect=AssertionError), patch.object(vr, "_http", mock),
           patch.object(ro_pairs, 'fetch_media', side_effect=lambda *a, **k: b'0000ftyp' + os.urandom(2000000))):
         matched = [f"https://unit.invalid/{i}" for i in [2,3,4,5,6,1]]
-        report = ro_pairs.run(folder, root / 'outputs', 'mocked', matched=matched)
+        report = ro_pairs.run(folder, root / 'outputs', 'mocked', matched=matched, seconds=4, before=Decimal(6), speech_reserve=Decimal('.10'))
     assert report["state"] == "complete" and len(records) == 10
     assert len(quotes) == 10
     assert {body["audio"] for _, body in records} == {"https://unit.invalid/1"}
     for i in range(2, 7):
         pair = [(u,b) for u,b in records if b['image'] == 'https://unit.invalid/' + str(i)]
         assert len(pair) == 2 and len({u for u,b in pair}) == 2
-        assert pair[0][1]['prompt'] == pair[1][1]['prompt']
-    assert len({b['prompt'] for _,b in records}) == 5
+        assert pair[0][1]['prompt'] != pair[1][1]['prompt']
+        for u,body in pair:
+            assert len(body['prompt'])<=1000 and 'Romanian' in body['prompt']
+            if u.endswith('/heygen/avatar-iv'):
+                assert body['expressiveness']==('medium' if i==5 else 'low')
+            else:
+                assert 'expressiveness' not in body
+    assert len({b['prompt'] for _,b in records}) == 10
     print("Mocked batch complete, separate directions and shared audio verified.")
     ex.collect(root)
 
