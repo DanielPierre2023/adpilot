@@ -2,51 +2,25 @@ name: Check local framing dependencies
 on:
   push:
     branches: [qa/visual-model-checks-20261226]
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  vision:
+  container:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
         with:
-          python-version: '3.11'
-      - name: Prepare CPU-only test dependencies and verify inference support
+          persist-credentials: false
+      - run: docker build -t adpilot-cpu-test .
+      - run: docker run --network=none --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m adpilot-cpu-test python -I -B adpilot/twin/_framing_worker.py --check
+      - name: Confirm unprivileged application to worker path on a synthetic blank
         run: |
-          set -eu
-          mkdir -p test-kit
-          python -m pip download --only-binary=:all: --no-deps --dest test-kit mediapipe==0.10.32 absl-py==2.3.1 flatbuffers==25.12.19
-          python -m pip install --no-deps test-kit/*.whl numpy==2.3.5
-          python - <<'PY'
-          import hashlib, pathlib, urllib.request, zipfile
-          root = pathlib.Path('test-kit')
-          for variant in (
-              'pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-              'face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
-              'image_classifier/efficientnet_lite0/int8/1/efficientnet_lite0.tflite',
-              'object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite',
-          ):
-              url = 'https://storage.googleapis.com/mediapipe-models/' + variant
-              try:
-                  with urllib.request.urlopen(url,timeout=40) as f:
-                      data = f.read(26000000)
-                  assert len(data)<26000000
-                  (root / variant.split('/')[-1]).write_bytes(data)
-              except Exception as e:
-                  print(variant, str(e))
-          for item in sorted(root.iterdir()):
-              print(item.name, item.stat().st_size, hashlib.sha256(item.read_bytes()).hexdigest())
-              if item.suffix=='.whl':
-                  z=zipfile.ZipFile(item)
-                  print([l for l in z.read(next(n for n in z.namelist() if n.endswith('/METADATA'))).decode().splitlines() if l.startswith('Requires-Dist:')])
+          docker run --network=none --rm --read-only -i adpilot-cpu-test python -B - <<'PY'
+          import io
+          from PIL import Image
+          from adpilot.twin.framing import profile
+          stream = io.BytesIO()
+          Image.new("RGB", (192,256)).save(stream, "PNG")
+          assert profile("demo", stream.getvalue()) == dict(version=1, mode="default", imageId="demo")
           PY
-          python - <<'PY'
-          from mediapipe.tasks.python import vision
-          print(vision.PoseLandmarker, vision.FaceDetector, vision.ImageClassifier, vision.ObjectDetector)
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: offline-framing-tests
-          path: test-kit
-          retention-days: 1
