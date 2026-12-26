@@ -99,7 +99,9 @@
       const uploadBar = bar(left);
       const title = field(left,L[5],'text'); title.maxLength=100;
       const history=field(left,L[14],{'':L[32]});
-      let cues=[], key='', media='', doc='', clips=[], stopAt=null, timer, players=[];
+      let cues=[], key='', media='', doc='', clips=[], stopAt=null, players=[];
+      const timers=new Set();
+      function cancelPolls(){timers.forEach(id=>clearTimeout(id));timers.clear();}
       const lines = bar(right);
       const origin=field(lines,L[6],langs,'ro'), target=field(lines,L[7],langs,'en');
       const voice=field(lines,L[15],{warm:'Warm',bright:'Bright',deep:'Deep',calm:'Calm'});
@@ -117,7 +119,7 @@
       const dub=field(panel,L[20],'checkbox');
       const make=bar(panel);
       const result=node(panel,'div');
-      s.stop=()=>{clearTimeout(timer);video.pause();players.forEach(a=>a.pause());};
+      s.stop=()=>{cancelPolls();video.pause();players.forEach(a=>a.pause());};
       function catalog(data) {
         history.replaceChildren(); node(history,'option',L[32]).value='';
         for(const v of data.versions) {
@@ -127,7 +129,7 @@
       }
       catalog(list);
       function invalidate() {
-        s.dirty=true; key=''; panel.hidden=true; result.replaceChildren(); clearTimeout(timer);
+        s.dirty=true; key=''; panel.hidden=true; result.replaceChildren(); cancelPolls();
         history.value='';
         rows.querySelectorAll('.lc-take').forEach(n=>n.hidden=true);
         players.forEach(a=>a.pause());
@@ -299,6 +301,7 @@
         }
         const data=await api(base+'/versions',{...track(),title:title.value,document:doc,video:media,
           voice:voice.value,rights:true,approved});
+        cancelPolls();result.replaceChildren();dub.checked=false;
         key=approved?data.id:'';s.dirty=false;panel.hidden=true;
         if(approved)showApproved();else{paint();note.textContent=L[38]+' ✓';}
         catalog(await api(base+'/versions'));history.value=data.id;
@@ -313,7 +316,7 @@
         origin.dataset.prev=origin.value=item.language;
         target.dataset.prev=target.value=item.target;
         voice.value=item.voice;cues=item.cues;key=item.approved?history.value:'';
-        result.replaceChildren();s.dirty=false;panel.hidden=true;paint();
+        result.replaceChildren();dub.checked=false;s.dirty=false;panel.hidden=true;paint();
         if(key){await analyze();showApproved();}
       });
       range.onchange=()=>{
@@ -337,9 +340,8 @@
       }
       button(make,L[21],async()=>{
         if(!await confirm(L[33]+(dub.checked?' '+L[20]:''),L[21]))return;
-        const current=key;
+        const current=key, label=range.options[range.selectedIndex].textContent;
         const out=await api(base+'/versions/'+key+'/render',{clip:clipId(),aspect:aspect.value,dub:dub.checked,reviewed:true});
-        clearTimeout(timer);
         const status=node(result,'p',L[21]+' …');
         async function poll(){
           try{
@@ -347,7 +349,7 @@
             if(session!==s||key!==current)return;
             if(job.status==='succeeded'){
               status.replaceChildren();
-              const a=node(status,'a',L[37]+' · '+job.result.aspect);
+              const a=node(status,'a',L[37]+' · '+job.result.aspect+' · '+label);
               a.href='/video/file/'+encodeURIComponent(job.result.video_id);a.target='_blank';a.rel='noopener';
               a.download='adpilot-'+job.result.language+'.mp4';
               const rendered=node(status,'video');rendered.src=a.href;rendered.controls=true;rendered.preload='metadata';
@@ -355,7 +357,8 @@
             }
             if(job.status==='failed')throw Error(job.error||L[22]);
             status.textContent=job.status+' · '+(job.progress?.pct||0)+'%';
-            timer=setTimeout(poll,2300);
+            const timer=setTimeout(()=>{timers.delete(timer);poll();},2300);
+            timers.add(timer);
           }catch(e){status.textContent=e.message;}
         }
         await poll();

@@ -39,6 +39,22 @@ class Captions(unittest.TestCase):
         self.assertFalse(loc.audit(cue("49 € pe lună", "49 EUR lunar")))
         self.assertFalse(loc.audit(cue("49,99 € pe lună", "49.99 EUR per month")))
 
+    def test_offer_qualifications_and_unit_binding(self):
+        self.assertFalse(loc.audit(cue("49 € fără TVA", "€49 χωρίς ΦΠΑ")))
+        self.assertFalse(loc.audit(cue("7 zile", "7 ημέρες")))
+        self.assertFalse(loc.audit(cue("Fără TVA", "VAT excluded")))
+        for old, new in [("49 € și 10%", "10 € and 49%"), ("Doar azi", "Today"),
+                         ("Μόνο σήμερα", "Today"), ("Până vineri", "Friday"),
+                         ("χωρίς ΦΠΑ", "VAT included"), ("7 ημέρες", "7")]:
+            with self.subTest(old=old):
+                self.assertTrue(loc.audit(cue(old, new)))
+
+    def test_dense_transcript_checks_each_line_once_per_search(self):
+        rows = [cue("Question?", "Întrebare?", i*500, (i+1)*500) for i in range(300)]
+        with patch.object(loc, "audit", wraps=loc.audit) as check:
+            self.assertEqual(len(loc.candidates(rows)), 3)
+            self.assertEqual(check.call_count, len(rows))
+
     def test_roundtrip(self):
         for line in ["Știință și sănătate.", "Ελληνικά", "Grüße", "It’s A & B", "L’été"]:
             for vtt in [True, False]:
@@ -61,6 +77,12 @@ class Captions(unittest.TestCase):
         self.assertTrue(all(15000 <= x["end"]-x["start"] <= 30000 for x in cuts))
         self.assertTrue(all(a["end"] <= b["start"] for a, b in zip(cuts, cuts[1:])))
         rows = rows[:3] + [cue("VAT excluded.", "Fără TVA.", 15000, 16000)]
+        # A complete cut including the translated VAT qualifier is safe.
+        self.assertEqual([(c["first"], c["last"]) for c in loc.candidates(rows)], [(0, 3)])
+        rows[-1].end = 47000  # Qualifier no longer fits, so the shorter cut must disappear.
+        self.assertEqual(loc.candidates(rows), [])
+        rows[-1].end = 16000
+        rows[-1].text = "Cu TVA."
         self.assertEqual(loc.candidates(rows), [])
 
     def test_bounded_speed(self):

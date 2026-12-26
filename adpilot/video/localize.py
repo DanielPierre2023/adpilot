@@ -103,24 +103,34 @@ def subtitles(cues, vtt=False, bilingual=False, offset=0):
 
 # Compare concepts across languages. Unknown/ambiguous terms still need a human review.
 _GROUPS = {
-    "negative": r"nu|niciodată|fără|not|doesn't|don't|never|no|without|kein(?:e|en|er|em|es)?|nicht|ohne|δεν|δε|χωρίς|μην|όχι|pas|sans|hors|zzgl",
+    "negative": r"nu|niciodată|fără|not|doesn't|don't|never|no|without|kein(?:e|en|er|em|es)?|nicht|ohne|δεν|δε|χωρίς|μην|όχι|pas|sans|hors|zzgl|exclude[ds]?|excluding|excl|exclus(?:ă)?|exklusive|εκτός",
     "vat": r"tva|vat|mwst|mehrwertsteuer|φπα|ust",
     "monthly": r"monthly|(?:per|a|each)\s+month|pe lună|lunar(?:ă)?|monatlich|pro monat|im monat|τον μήνα|ανά μήνα|μηνιαίως|par mois|mensuel",
     "yearly": r"annually|yearly|(?:per|a|each)\s+year|pe an|anual(?:ă)?|jährlich|pro jahr|im jahr|τον χρόνο|ανά έτος|ετησίως|par an|annuel",
     "day": r"days?|zil[eă]|zi|tag(?:e|en)?|ημέρ(?:α|ες)|jours?",
     "free": r"free|gratuit(?:ă|e)?|gratis|kostenlos|δωρεάν|offert",
+    "until": r"until|expires?|până|expiră|bis|λήγει|έως|jusqu['’]au|expire",
+    "only": r"only|doar|numai|nur|ausschließlich|μόνο|seulement|uniquement",
     "discount": r"reducere|discount|rabatt|έκπτωση|remise",
 }
 _MONEY = {"€": "eur", "$": "usd", "£": "gbp", "lei": "ron", "euro": "eur", "euros": "eur"}
 
 
+_NUMBER = r"\d+(?:[.,]\d+)?"
+_UNIT = r"[€$£%]|(?<![^\W\d])(?:eur|euros?|lei|ron|usd|gbp)(?![^\W\d])"
+_PRICE = re.compile(fr"({_UNIT})\s*({_NUMBER})|({_NUMBER})\s*({_UNIT})")
+
+
 def facts(text):
-    folded = unicodedata.normalize("NFKC", text).casefold()
-    numbers = Counter(Decimal(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", folded))
-    units = Counter(_MONEY.get(x, x) for x in re.findall(
-        r"[€$£%]|(?<![^\W\d])(?:eur|euros?|lei|ron|usd|gbp)(?![^\W\d])", folded))
-    return {"amount": numbers, "currency / %": units,
-            **{name: len(re.findall(r"\b(?:" + pat + r")\b", folded)) for name, pat in _GROUPS.items()}}
+    folded = unicodedata.normalize("NFKC", text).casefold().replace("’", "'")
+    numbers = Counter(Decimal(x.replace(",", ".")) for x in re.findall(_NUMBER, folded))
+    units = Counter(_MONEY.get(x, x) for x in re.findall(_UNIT, folded))
+    amounts = Counter()
+    for prefix, after, before, suffix in _PRICE.findall(folded):
+        unit = prefix or suffix
+        amounts[_MONEY.get(unit, unit), Decimal((before or after).replace(",", "."))] += 1
+    return {"amount": numbers, "currency / %": units, "price / discount": amounts,
+            **{name: len(re.findall(r"\b(?:" + pat.casefold() + r")\b", folded)) for name, pat in _GROUPS.items()}}
 
 
 def audit(cue):
@@ -128,7 +138,7 @@ def audit(cue):
         return ["translation required"]
     original = facts(cue.source)
     result = set()
-    for line in (cue.text, cue.spoken or cue.text):
+    for line in {cue.text, cue.spoken or cue.text}:
         current = facts(line)
         result.update(k for k in original if original[k] != current[k])
     return sorted(result)
@@ -137,25 +147,26 @@ def audit(cue):
 def candidates(cues):
     """Choose complete sentences, preserving the adjacent text for human review."""
     ranked = []
+    # Each cue appears in many overlapping windows. Check it once per request.
+    has_terms = [any(facts(c.source).values()) for c in cues]
+    invalid = [bool(audit(c)) for c in cues]
     for i, first in enumerate(cues):
         if i and not re.search(r"[.!?…]$", cues[i-1].source):
             continue
         for j in range(i, min(i + 60, len(cues))):
+            if invalid[j]:
+                break  # Every longer candidate from this start also contains this line.
             last = cues[j]
             length = last.end - first.start
             if length > 30000:
                 break
             if length < 15000 or not re.search(r"[.!?…]$", last.source):
                 continue
-            group = cues[i:j+1]
-            if any(audit(c) for c in group):
-                continue
-            adjacent = [cues[k] for k in (i-1, j+1) if 0 <= k < len(cues)]
             # Keep qualifying price or offer terms beside the claim they qualify.
-            if any(any(facts(c.source).values()) for c in adjacent):
+            if (i and has_terms[i-1]) or (j+1 < len(cues) and has_terms[j+1]):
                 continue
             hook = "?" in first.source
-            score = 5 * hook + min(len(group), 6) - abs(22000-length)/4000
+            score = 5 * hook + min(j-i+1, 6) - abs(22000-length)/4000
             ranked.append((score, i, j, hook))
     selected = []
     for _, i, j, hook in sorted(ranked, reverse=True):
