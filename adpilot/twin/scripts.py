@@ -219,7 +219,7 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict], *, legacy: bool = Fals
         recorded = direction.pinned(sc, twin)
         if recorded is not None and sc.get("direction", "default") == "default":
             key += "|automatic:" + recorded
-        prompt = direction.cache_key(sc, language, twin, model=avatar_model or "")
+        prompt = direction.cache_key(sc, language, twin, model=avatar_model or "", rung=rec.get("rung") or "")
         if prompt:
             key += "|performance:" + prompt + "|" + _voice_revision(twin or {})
     if twin and twin.get("portraitAttestedAt") and not sc.get("lookId"):
@@ -250,6 +250,16 @@ def _matches(rec, sc, twin):
     recorded = _recorded_at(rec, r)
     replaced = max(((twin or {}).get("consent") or {}).get("verifiedAt") or 0,
                    ((twin or {}).get("voice") or {}).get("createdAt") or 0)
+    if (rec.get("rung") == "economy" and not r.get("avatarModel") and replaced <= recorded
+            and (rec.get("language") or "").lower()[:2] == "ro"):
+        # Previously a Fast take used the generic prompt, including the voice
+        # revision, explicit movement and pinned framing. Accept that exact key
+        # only while the same tier still selects Fast. Never reshoot to migrate.
+        from ..providers import catalog
+        model = catalog.pick("avatar", RUNG_COMPLEXITY["economy"]).id
+        if (direction.basic_romanian(rec.get("language") or "", "economy", model)
+                and r.get("hash") == scene_hash(rec, sc, twin, avatar_model="")):
+            return True
     return (replaced <= recorded and sc.get("direction", "default") == "default"
             and (rec.get("language") or "").lower()[:2] == "ro"
             and r.get("hash") == scene_hash(rec, sc, twin, legacy=True))
@@ -265,6 +275,12 @@ def _current(rec: dict, sc: dict, twin: dict, aid: str) -> bool:
     return _matches(rec, sc, twin) and _owned_scene(sc, aid)
 
 
+def _basic_export(rec, sc, aspect):
+    """Only trust the provider recorded by the worker for this particular take."""
+    return aspect == "9:16" and direction.basic_romanian(
+        rec.get("language"), rec.get("rung"), (sc.get("render") or {}).get("avatarModel"))
+
+
 def _composition(rec):
     """Output settings are independent of the billable presenter cache."""
     shots = []
@@ -273,6 +289,10 @@ def _composition(rec):
         shots.append((sc.get("text"), r.get("videoId"), r.get("audioId"), r.get("brollId")))
     revision = "ro-caption-v3" if (rec.get("language") or "").lower()[:2] == "ro" else "ro-caption-v2"
     key = [revision, shots, rec.get("captionStyle"), rec.get("aspects"), rec.get("language")]
+    if "9:16" in (rec.get("aspects") or ["9:16"]):
+        basic = [i for i, sc in enumerate(rec.get("scenes") or []) if _basic_export(rec, sc, "9:16")]
+        if basic:
+            key.append(["ro-basic-fit-v1", basic])
     return hashlib.sha256(json.dumps(key, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -633,8 +653,9 @@ def _avatar_aspect(rec: dict) -> str:
     return a if a in ASPECTS else "9:16"
 
 
-def _talk_prompt(sc: dict, language: str = "", twin: Optional[dict] = None, *, model: str = "") -> str:
-    return direction.prompt(sc, language, twin, model=model) or TALK_PROMPT
+def _talk_prompt(sc: dict, language: str = "", twin: Optional[dict] = None, *,
+                 model: str = "", rung: str = "") -> str:
+    return direction.prompt(sc, language, twin, model=model, rung=rung) or TALK_PROMPT
 
 
 def _finish_scene(rec: dict, sc: dict, twin: dict) -> None:
@@ -858,11 +879,17 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     fail("The house spend ceiling is reached.")
                 language = rec.get("language") or ""
                 framing.pin(sc, twin, fid, image)
+                if direction.basic_romanian(language, rec.get("rung"), model.id):
+                    r["avatarModel"] = model.id
+                elif direction.basic_fast(rec.get("rung"), r.get("avatarModel")):
+                    # A failed pre-submit save may retry under a changed ladder.
+                    r.pop("avatarModel", None)
                 if language.lower()[:2] == "ro" or r.get("framing"):
                     r["pendingHash"] = scene_hash(rec, sc, twin, avatar_model=model.id)
                 options = {"restrained": True} if direction.restrained(sc, language, twin, model=model.id) else {}
+                prompt = _talk_prompt(sc, language, twin, model=model.id, rung=rec.get("rung") or "")
                 request = partial(p.submit_twin_avatar, model.id, image, _mime(image), audio,
-                                  _talk_prompt(sc, language, twin, model=model.id), _avatar_aspect(rec), key, **options)
+                                  prompt, _avatar_aspect(rec), key, **options)
                 submit("avatar", request, usd, pl.blocks(secs), milestone(10), f"filming scene {i + 1} of {n}")
                 raise jobs.Reschedule(pl.POLL_S, "waiting for the footage")
             if step == "avatar_poll":
@@ -1012,14 +1039,17 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                 cp, ap, bp, secs, words, trim = files[i]
                 fitted, bfit = cp, bp
                 movement = direction.mode(sc, twin) if is_ro else ""
+                basic = _basic_export(rec, sc, aspect)
                 if bfit and secs >= BROLL_S + 2:
                     a1 = round((secs - BROLL_S) * FPS / 2) / FPS
-                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, presenter=True, movement=movement, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
+                    inputs.append(SceneInput(duration=a1, kind="clip", path=fitted, presenter=True, movement=movement,
+                                             basic_fast=basic, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
                     inputs.append(SceneInput(duration=float(BROLL_S), kind="clip", path=bfit))
                     inputs.append(SceneInput(duration=secs - a1 - BROLL_S, kind="clip", path=fitted, presenter=True, movement=movement,
-                                             trim_start=trim + a1 + BROLL_S))
+                                             basic_fast=basic, trim_start=trim + a1 + BROLL_S))
                 else:
-                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, presenter=True, movement=movement, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
+                    inputs.append(SceneInput(duration=secs, kind="clip", path=fitted, presenter=True, movement=movement,
+                                             basic_fast=basic, trim_start=trim, voiceover_path=ap, voice_delay=0, words=words))
                 if style != "off":
                     caps.append({"start": t, "end": t + secs, "text": sc["text"]})
                 t += secs
