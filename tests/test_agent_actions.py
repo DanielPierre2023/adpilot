@@ -167,7 +167,7 @@ def test_action_cards_are_in_the_schema_and_the_rules():
     from adpilot.agent import actions, cards, engine, skills
 
     assert "action" in str(cards.CARDS_SCHEMA)
-    assert set(actions.ACTIONS) == {"remix_static", "score_variant", "team_intent", "plan_preview"}
+    assert set(actions.ACTIONS) == {"remix_static", "score_variant", "team_intent", "plan_preview", "localization_studio"}
     # phase-3 prompts list their actions; phase-2 prompts stay unchanged (and cacheable)
     assert "remix_static" in engine.system_prompt(skills.SKILLS["variator"], "en")
     assert "remix_static" not in engine.system_prompt(skills.SKILLS["copy"], "en")

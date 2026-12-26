@@ -82,6 +82,11 @@ SKILLS: dict[str, Skill] = {s.id: s for s in (
            "to keep and the brand elements to replace, then hand the brief to the remix engine "
            "behind the compliance gate. Refuse when ownership is not confirmed.",
            min_plan="business", phase=3),
+    _skill("localize", ("film", "linguist", "critic"),
+           "Localize a video for an audience. Suggest natural short captions, preserve each price, currency, "
+           "billing period, VAT qualification and negation. Explain what needs review. Offer the localization "
+           "studio to import SRT or VTT, review the offer and choose clips. Never claim to render, dub or "
+           "publish anything from chat.", min_plan="creator", phase=3),
     _skill("brief", ("strategy", "budget", "copy"),
            "Creative brief. From the campaign intent, the budget and the dates, write the brief "
            "for one plan slot: objective, audience, message, proof, format, platform, offer and "

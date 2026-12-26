@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_every_skill_names_known_council_roles():
     assert set(skills.SKILLS) == {"market", "competitors", "audience", "copy", "analysis", "virality",
-                                  "variator", "recreate", "brief"}
+                                  "variator", "recreate", "brief", "localize"}
     for sid, sk in skills.SKILLS.items():
         assert sk.id == sid and sk.label_key == f"ag2.skill.{sid}"
         assert sk.roles and set(sk.roles) <= set(specialists.ROLES), sid
@@ -29,7 +29,7 @@ def test_every_skill_names_known_council_roles():
 def test_phase_two_skills_are_read_only():
     for sk in skills.SKILLS.values():
         assert sk.read_only == (sk.phase == 2), sk.id
-    assert {s.id for s in skills.SKILLS.values() if not s.read_only} == {"variator", "recreate", "brief"}
+    assert {s.id for s in skills.SKILLS.values() if not s.read_only} == {"variator", "recreate", "brief", "localize"}
 
 
 def test_for_plan_filters_on_the_plan_ladder():

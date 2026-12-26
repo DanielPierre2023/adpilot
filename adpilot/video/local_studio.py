@@ -1,0 +1,217 @@
+"""Immutable language versions and background media work. Never publish or generate avatars."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import secrets
+from typing import Literal
+
+from pydantic import Field
+
+from .. import gallery, jobs
+from ..store import get_store
+from . import local_render, localize as loc
+
+VERSIONS = "local_versions"
+UPLOADS = "local_uploads"
+JOB = "local.compose"
+Voice = Literal["warm", "bright", "calm", "deep"]
+LAYOUT = Literal["9:16", "1:1", "4:5", "16:9"]
+ID = r"^lv[a-f0-9]{24}$"
+
+
+class Version(loc.Track):
+    title: str = Field(min_length=1, max_length=100)
+    video: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,128}$")
+    document: str = Field(default="", pattern=r"^[a-zA-Z0-9_.:-]{0,128}$")
+    rights: Literal[True]
+    approved: bool = Field(False, strict=True)
+    voice: Voice = "warm"
+
+
+class Output(loc.Strict):
+    aspect: LAYOUT = "9:16"
+    dub: bool = False
+    clip: int | None = Field(None, strict=True, ge=0, le=2)
+    reviewed: Literal[True]
+
+
+def require_video(aid, brand, track):
+    store = get_store()
+    source = (store.get_record("video_meta", track.document, aid) if track.document else
+              store.get_record(UPLOADS, track.video, aid))
+    if (not source or source.get("brand") != brand or source.get("videoId") != track.video
+            or gallery.owner_of(track.video) != aid):
+        raise LookupError("Unknown source video")
+
+
+def validate(aid, brand, track):
+    from .remix import compliance
+    for i, line in enumerate(track.cues, 1):
+        problems = loc.audit(line)
+        if problems:
+            raise ValueError(f"Line {i} needs review · " + ", ".join(problems))
+    for content in {tuple(c.text for c in track.cues), tuple(c.spoken or c.text for c in track.cues)}:
+        if compliance(aid, brand, "\n".join(content), track.target)["blocked"]:
+            raise ValueError("Brand or advertising rules blocked this version")
+
+
+def save(aid, actor, brand, track):
+    require_video(aid, brand, track)
+    if track.approved:
+        validate(aid, brand, track)
+    key = "lv" + secrets.token_hex(12)
+    get_store().put_record(VERSIONS, key, dict(brand=brand, actor=actor, title=track.title,
+        approved=track.approved, target=track.target, track=track.model_dump()), aid)
+    return key
+
+
+def read(aid, brand, key, approved=True):
+    if not re.fullmatch(ID, key):
+        raise LookupError("Unknown localization")
+    row = get_store().get_record(VERSIONS, key, aid)
+    if not row or row.get("brand") != brand:
+        raise LookupError("Unknown localization")
+    # Convex represents whole numbers as doubles.
+    obj = row["track"]
+    for c in obj["cues"]:
+        for field in ("start", "end"):
+            if isinstance(c[field], float) and c[field].is_integer():
+                c[field] = int(c[field])
+    track = Version.model_validate(obj)
+    require_video(aid, brand, track)
+    if approved:
+        if not track.approved:
+            raise ValueError("Approve this translation first")
+        validate(aid, brand, track)
+    return track
+
+
+def versions(aid, brand, approved=False):
+    where = {"brand": brand}
+    if approved:
+        where["approved"] = True
+    rows = get_store().list_records(VERSIONS, aid, where=where, limit=30)
+    return [{k: r[k] for k in ("id", "title", "target", "updatedAt", "approved")} for r in rows]
+
+
+def take_key(brand, track, line):
+    # Changing a caption alone must never change a recording whose pronunciation is pinned.
+    parts = ["stock-v1", brand, track.target, track.voice, line.spoken or line.text]
+    return "loc." + hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def take(aid, brand, track, line):
+    state = get_store().control_read(aid, take_key(brand, track, line))
+    if state.get("status") != "ready":
+        return None
+    if gallery.owner_of(state["audio"]) != aid:
+        raise ValueError("Saved recording unavailable. No replacement was ordered.")
+    return state
+
+
+def speech(aid, brand, track, line, limit):
+    """Single writer per account/brand/take. Never retry an uncertain provider call."""
+    from .. import accounts, entitlements as ent
+    from . import tts
+
+    old = take(aid, brand, track, line)
+    if old:
+        return old
+    if ent.credits_for("speech", quality="economy") != limit:
+        raise ValueError("Refresh the voice estimate")
+    if not tts.available():
+        raise ValueError("Speech is unavailable")
+    store = get_store()
+    key = take_key(brand, track, line)
+    current = store.control_read(aid, key)
+    if current.get("status") not in (None, "failed"):
+        raise ValueError("This take is already in progress. Refresh the saved version.")
+    seq = current.get("seq", 0)
+
+    def update(expected, status, **fields):
+        row = dict(rid=key, expected=expected, value=dict(status=status, brand=brand, **fields))
+        if not store.control_commit(aid, [row]):
+            raise ValueError("Another session changed this take. Refresh before continuing.")
+
+    update(seq, "starting")
+    res = None
+    try:
+        res = ent.reserve(aid, "speech", quality="economy", meta={"brand": brand, "localization": True},
+                          idempotency_key=f"{key}.{seq}")
+        update(seq+1, "recording", reservation=res.id)
+    except Exception:
+        if res:
+            ent.release(res)
+        update(seq+1, "failed")
+        raise
+    try:
+        audio = tts.synth(line.spoken or line.text, track.voice, track.target,
+                          source="house", account=accounts.get_or_create(aid))
+        if not audio:
+            raise ValueError("Speech provider returned no audio")
+        length = local_render.measure(audio)
+        saved = gallery.save_audio(audio, aid, durable=True)
+        if not saved:
+            raise ValueError("Could not save this take")
+    except Exception:
+        ent.release(res)
+        update(seq+2, "failed")
+        raise
+    # Keep a durable reference even if settlement needs operator reconciliation.
+    data = dict(audio=saved[0], ms=length, reservation=res.id)
+    update(seq+2, "settling", **data)
+    ent.commit(res, ref=key)
+    update(seq+3, "ready", **data)
+    return data
+
+
+def selection(track, clip):
+    if clip is None:
+        return track.cues, 0
+    options = loc.candidates(track.cues)
+    if clip >= len(options):
+        raise ValueError("Clip unavailable")
+    item = options[clip]
+    return track.cues[item["first"]:item["last"]+1], item["start"]
+
+
+def audio_for(aid, brand, track, cue):
+    row = take(aid, brand, track, cue)
+    data = gallery.load_audio(row["audio"]) if row else None
+    if not data:
+        raise ValueError("Generate and review the missing lines first")
+    return data
+
+
+@jobs.register(JOB)
+def compose_job(ctx):
+    from .. import entitlements as ent
+    from .remix import probe_seconds
+    aid, p = ctx.account_id, ctx.payload
+    brand = p["brand"]
+    try:
+        ent.require_active(aid)
+        track = read(aid, brand, p["version"])
+        opts = Output.model_validate(p["options"])
+        cues, start = selection(track, opts.clip)
+        ctx.progress(10, "Reading approved source")
+        video = gallery.load_video(track.video)
+        if not video:
+            raise ValueError("Source unavailable")
+        duration = round(probe_seconds(video)*1000)
+        if duration < cues[-1].end:
+            raise ValueError("Selected lines exceed the video duration")
+        stop = cues[-1].end if opts.clip is not None else duration
+        audio = [audio_for(aid, brand, track, c) for c in cues] if opts.dub else None
+        ctx.progress(35, "Composing captions and audio")
+        data = local_render.compose(video, cues, track.target, opts.aspect, start, stop, audio)
+        ctx.progress(95, "Saving MP4")
+        saved = gallery.save_video(data, aid, durable=True)
+        if not saved:
+            raise ValueError("Could not save the export")
+        return {"video_id": saved[0], "version": p["version"], "aspect": opts.aspect,
+                "language": track.target, "ai_narration": opts.dub, "duration_ms": stop-start}
+    except (ValueError, LookupError) as e:
+        raise jobs.PermanentError(str(e)[:190]) from None

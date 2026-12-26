@@ -163,6 +163,15 @@ def get_job(p: dict, job_id: str) -> dict:
     return public_job(j)
 
 
+def list_localizations(p: dict, brand: str) -> list:
+    """Only approved version metadata. No media or external links."""
+    from ..video.local_studio import versions
+    need(p, "read")
+    _active(p)
+    _brand(p, brand)
+    return versions(p["account"], brand, approved=True)
+
+
 def list_creatives(p: dict, brand: Optional[str] = None, limit: int = 12) -> list:
     from .. import clients
     studio = _studio()
