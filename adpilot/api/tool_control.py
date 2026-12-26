@@ -402,7 +402,7 @@ def confirm(aid, user, req, *, inspect_only=False):
     for field in ("version", "units", "policy_version"):
         binding[field] = _approval_number(binding[field])
     if "workspace" in entry:
-        from .. import brand_memory
+        from .. import addis_skills, brand_memory
         from ..intelligence import features
 
         context = binding["workspace"] = entry["workspace"]
@@ -417,8 +417,7 @@ def confirm(aid, user, req, *, inspect_only=False):
                 or draft["reviewer"] != entry["reviewer"]
                 or draft["brand"] != entry["brand"]
                 or draft["output"] != req.arguments.get("caption")
-                or draft["evidence"]["memory_version"]
-                != brand_memory.get(entry["brand"], aid)["version"]
+                or not addis_skills.current_draft(draft, brand_memory.get(entry["brand"], aid))
             ):
                 raise HTTPException(409, "draft or brand rules changed")
     if (

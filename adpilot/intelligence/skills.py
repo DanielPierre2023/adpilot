@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import Field
 
-from .. import accounts, brand_memory, clients, specialists, users
+from .. import addis_skills, accounts, brand_memory, clients, specialists, users
 from ..campaign_os import team
 from ..store import get_store
 from .features import Strict
@@ -167,7 +167,7 @@ def worksheet(task, name, subject, facts, req, context):
         return [
             f"Sentence {i + 1} · "
             + (
-                "supported by approved_claims[" + str(facts.index(s)) + "]"
+                "exact text match in approved_claims[" + str(facts.index(s)) + "]"
                 if s in facts
                 else "unverified · remove or provide an exact approved claim"
             )
@@ -404,14 +404,7 @@ def run(task, req, brand, user, aid):
     ]:
         raise HTTPException(422, "enable this language on the brand first")
     subject = req.product or brand.name
-    # Brand-level claims lack a product foreign key. Never attach one product's
-    # claim to another product solely because both belong to the same brand.
-    evidence = [
-        c
-        for c in mem["approved_claims"]
-        if c.get("evidence", "").strip()
-        and (not req.product or req.product.casefold() in c["text"].casefold())
-    ]
+    evidence = addis_skills.select_claims(mem["approved_claims"], req.product, req.market)
     disclaimers = [
         d["text"]
         for d in mem["disclaimers"]
@@ -459,6 +452,8 @@ def run(task, req, brand, user, aid):
             "brand": brand.name,
             "product": req.product,
             "approved_claims": evidence,
+            "library": addis_skills.VERSION,
+            "product_key": addis_skills.product_key(req.product),
             "memory_version": mem["version"],
         },
         specialists=staff,
