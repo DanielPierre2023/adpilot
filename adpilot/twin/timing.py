@@ -117,7 +117,12 @@ def _snap_ro_lip_stops(tokens, active, cuts, levels, threshold):
         choices = []
         for k in range(max(left + 4, start - 10), min(end - 4, start + 11)):
             gap = active[k] - active[k - 1] - 1
-            if (2 <= gap <= 7 and abs(active[k] - active[start]) <= 10
+            # The interpolated cut counts voiced bins. A forward search may
+            # cross the closure itself after up to 200 ms of continuous voice.
+            # Never extend across a second interruption or move farther back.
+            nearby = abs(active[k] - active[start]) <= 10
+            continuous = k > start and active[k-1] - active[start] == k - 1 - start
+            if (2 <= gap <= 7 and (nearby or continuous)
                     and active[k + 4] - active[k] == 4
                     and active[k - 1] - active[k - 4] == 3
                     and max(levels[active[k]:active[k] + 3]) >= 4 * threshold):
