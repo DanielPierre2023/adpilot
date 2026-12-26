@@ -14,8 +14,8 @@ from tests.test_agency_portal import _brand, env  # noqa: F401  (fixture)
 NOW = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
 
 
-def _ago(days: float) -> str:
-    return (NOW - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S+0000")
+def _ago(days: float, reference: datetime = NOW) -> str:
+    return (reference - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S+0000")
 
 
 # --------------------------------------------------------------------------- #
@@ -199,12 +199,14 @@ def test_scorecard_route_reads_once_an_hour_and_merges_manual_figures(env, monke
                                  "kind": "ig_business", "parent": "meta:111"}, aid)
     connections.save_connection({"platform": "tiktok", "token": "TT", "target": "open1", "name": "acme tt"}, aid)
     connections.invalidate()
+    # The HTTP route uses the live clock. Keep all six sample posts in its 28-day window.
+    reference = datetime.now(timezone.utc)
     fake = FakeGraph(monkeypatch)
     fake.on("GET", "111", {"followers_count": 5000, "name": "Acme"})
-    fake.on("GET", "111/posts", {"data": [{"created_time": _ago(d), "reactions": {"summary": {"total_count": 10}},
+    fake.on("GET", "111/posts", {"data": [{"created_time": _ago(d, reference), "reactions": {"summary": {"total_count": 10}},
                                            "comments": {"summary": {"total_count": 2}}} for d in (1, 4, 8, 12, 16, 20)]})
     fake.on("GET", "1784", {"followers_count": 20000, "username": "acme"})
-    fake.on("GET", "1784/media", {"data": [{"like_count": 150, "comments_count": 10, "timestamp": _ago(d)} for d in (2, 9)]})
+    fake.on("GET", "1784/media", {"data": [{"like_count": 150, "comments_count": 10, "timestamp": _ago(d, reference)} for d in (2, 9)]})
     from adpilot.publish import insights as _ins
 
     monkeypatch.setattr(_ins, "_tiktok", lambda c, conn, now: _ins._blank("tiktok", reason="permission",
