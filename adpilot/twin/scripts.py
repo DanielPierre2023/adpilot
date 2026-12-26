@@ -30,6 +30,7 @@ import shutil
 import tempfile
 import threading
 import time
+from functools import partial
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -703,6 +704,12 @@ def run_render(ctx: jobs.JobContext) -> dict:
             save()
         raise jobs.PermanentError(msg)
 
+    def unconfirmed():
+        fail("The engine may have accepted this request. Check its status before trying again.")
+
+    if rd.get("step") in ("speech_submitting", "avatar_submitting", "broll_submitting"):
+        # A previous worker stopped between saving intent and saving the receipt.
+        unconfirmed()
     if not twin or twin.get("status") != "ready":
         fail("The twin is gone or not ready.")
     if rd.get("faces") is not None and rd["faces"] != [face_image_id(twin, sc.get("lookId")) for sc in scenes]:
@@ -716,6 +723,32 @@ def run_render(ctx: jobs.JobContext) -> dict:
         u = rd.get("used") or {}
         u[kind] = int(u.get(kind) or 0) + n
         rd["used"] = u
+
+    def submit(kind, request, usd, units, progress, msg):
+        # The provider has no idempotency key. A lost response must never turn
+        # a worker retry into a second paid request for the same scene.
+        rd.update(step=f"{kind}_submitting", sub=None)
+        try:
+            save()
+        except Exception:
+            rd["step"] = kind  # no request sent, safe to retry the write
+            raise
+        try:
+            receipt = request().to_dict()
+        except vr.ProviderRejected:
+            raise
+        except Exception:
+            unconfirmed()
+        rd.update(step=f"{kind}_poll", sub=receipt, progress=progress)
+        rd["usd"] = float(rd.get("usd") or 0) + usd
+        used_add(kind, units)
+        # Save the receipt before any progress call. Account for an accepted
+        # request even if this write fails and the outer handler retries it.
+        try:
+            save()
+        finally:
+            pl._record_spend(aid, usd)
+        ctx.progress(progress, msg)
 
     def poll(sub_dict: dict):
         sub = vr.Submitted.from_dict(sub_dict)
@@ -760,13 +793,10 @@ def run_render(ctx: jobs.JobContext) -> dict:
                         save(milestone(8), f"filming scene {i + 1} of {n}")
                         continue
                 sc["render"] = {"hash": None}
-                sub = submit_speech(twin, spoken_text(rec, sc), rec.get("language") or "en", key)
+                request = partial(submit_speech, twin, spoken_text(rec, sc), rec.get("language") or "en", key)
                 usd = speech_cost_usd(twin, len(sc["text"]))
-                pl._record_spend(aid, usd)
-                rd["usd"] = float(rd.get("usd") or 0) + usd
-                used_add("speech", max(1, -(-len(sc["text"]) // 1000)))
-                rd.update(step="speech_poll", sub=sub.to_dict())
-                save(milestone(3), f"voicing scene {i + 1} of {n}")
+                submit("speech", request, usd, max(1, -(-len(sc["text"]) // 1000)),
+                       milestone(3), f"voicing scene {i + 1} of {n}")
                 raise jobs.Reschedule(min(4, pl.POLL_S), "waiting for the voice")
             if step == "speech_poll":
                 out = poll(rd["sub"])
@@ -805,13 +835,9 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 if not pl._house_budget_ok(aid, usd):
                     fail("The house spend ceiling is reached.")
                 language = rec.get("language") or ""
-                sub = p.submit_twin_avatar(model.id, image, _mime(image), audio, _talk_prompt(sc, language, twin),
-                                           _avatar_aspect(rec), key)
-                pl._record_spend(aid, usd)
-                rd["usd"] = float(rd.get("usd") or 0) + usd
-                used_add("avatar", pl.blocks(secs))
-                rd.update(step="avatar_poll", sub=sub.to_dict())
-                save(milestone(10), f"filming scene {i + 1} of {n}")
+                request = partial(p.submit_twin_avatar, model.id, image, _mime(image), audio,
+                                  _talk_prompt(sc, language, twin), _avatar_aspect(rec), key)
+                submit("avatar", request, usd, pl.blocks(secs), milestone(10), f"filming scene {i + 1} of {n}")
                 raise jobs.Reschedule(pl.POLL_S, "waiting for the footage")
             if step == "avatar_poll":
                 out = poll(rd["sub"])
@@ -845,17 +871,13 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     continue
                 spec = vr.ShotSpec(prompt=sc["broll"], duration_s=BROLL_S, aspect=_avatar_aspect(rec), quality="draft")
                 try:
-                    sub = p.submit(spec, key)
+                    submit("broll", partial(p.submit, spec, key), usd, 1,
+                           milestone(14), f"finding B-roll for scene {i + 1}")
                 except vr.ProviderRejected:
                     sc["render"]["hash"] = scene_hash(rec, sc, twin)
                     rd.update(scene=i + 1, step="speech", sub=None)
                     save()
                     continue
-                pl._record_spend(aid, usd)
-                rd["usd"] = float(rd.get("usd") or 0) + usd
-                used_add("broll", 1)
-                rd.update(step="broll_poll", sub=sub.to_dict())
-                save(milestone(14), f"finding B-roll for scene {i + 1}")
                 raise jobs.Reschedule(pl.POLL_S, "waiting for the B-roll")
             if step == "broll_poll":
                 out = poll(rd["sub"])
