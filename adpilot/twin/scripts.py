@@ -268,7 +268,8 @@ def _composition(rec):
     for sc in rec.get("scenes") or []:
         r = sc.get("render") or {}
         shots.append((sc.get("text"), r.get("videoId"), r.get("audioId"), r.get("brollId")))
-    key = ["ro-caption-v2", shots, rec.get("captionStyle"), rec.get("aspects"), rec.get("language")]
+    revision = "ro-caption-v3" if (rec.get("language") or "").lower()[:2] == "ro" else "ro-caption-v2"
+    key = [revision, shots, rec.get("captionStyle"), rec.get("aspects"), rec.get("language")]
     return hashlib.sha256(json.dumps(key, ensure_ascii=False).encode()).hexdigest()
 
 

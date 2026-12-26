@@ -352,6 +352,87 @@ def _presenter_zones(W, H, frame, face, aspect, movement):
     return boxes
 
 
+def _quiet_caption_edge(clip, duration, W, H, bounds, left, right):
+    """Choose one quiet edge for the entire shot, or keep the current layout.
+
+    Use the change in brightness across frames. Require a clear
+    improvement and no worse placement for any card. Bound sample count and
+    read only the already fitted, locally encoded scene.
+    """
+    import numpy as np
+
+    try:
+        rate = min(6., 120 / duration)
+        raw = subprocess.check_output(
+            [ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror", "-threads", "2", "-i", str(clip),
+             "-an", "-vf", f"fps={rate:.6f},scale=90:160:flags=area", "-frames:v", "120",
+             "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"], timeout=30, stderr=subprocess.DEVNULL)
+        frames = np.frombuffer(raw, np.uint8).reshape(-1, 160, 90)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return None
+    if len(frames) < 4:
+        return None
+    motion = np.ptp(frames, axis=0)
+
+    def score(edge):
+        scores = []
+        for x, y, r, b in bounds:
+            if edge == "left":
+                x, r = left, left + r - x
+            elif edge == "right":
+                x, r = right - (r - x), right
+            area = motion[y*160//H:(b*160 + H-1)//H, x*90//W:(r*90 + W-1)//W]
+            scores.append(area.mean())
+        return np.array(scores)
+
+    center = score(None)
+    if center.max() < 24:
+        return None
+    options = [(score(side), side) for side in ("left", "right")]
+    best, side = min(options, key=lambda item: item[0].max())
+    if best.max() <= min(16, center.max() / 2) and (best <= center).all():
+        return side
+    return None
+
+
+def _align_presenter_cards(clip, W, H, window, segments, frames):
+    """Only slide cards horizontally between the face and gesture exclusions.
+    Never split a card at a scene cut or select a different edge for each word.
+    """
+    from PIL import Image
+    from .captions import safe_zone
+
+    start, end, zones = window
+    if len(zones) != 2:
+        return
+    top, right, bottom, left = safe_zone("9:16")
+    margin = int(min(W, H) * .025)
+    left, right = int(W * left) + margin, int(W * (1 - right)) - margin
+    cards = {}
+    for seg, image in zip(segments, frames):
+        if seg.end <= start or seg.start >= end:
+            continue
+        if seg.start < start or seg.end > end:
+            return
+        with Image.open(image) as img:
+            bounds = img.getbbox()
+        if (not bounds or bounds[1] < max(zones[0][3], H * top)
+                or bounds[3] > min(zones[1][1], H * (1 - bottom)) or bounds[2]-bounds[0] > right-left):
+            return
+        cards[image] = bounds
+    if not cards:
+        return
+    side = _quiet_caption_edge(clip, end-start, W, H, set(cards.values()), left, right)
+    if not side:
+        return
+    for image, box in cards.items():
+        with Image.open(image) as img:
+            card = img.crop(box)
+        result = Image.new("RGBA", (W, H))
+        result.paste(card, (left if side == "left" else right-card.width, box[1]))
+        result.save(image)
+
+
 def sample_frame(path: str, at: float, workdir: str, name: str):
     """A small PIL image of the clip at ``at`` seconds (None when ffmpeg cannot read it)."""
     from PIL import Image
@@ -685,6 +766,12 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
                                        headline=bool(title_bands), watermark=spot.kit.watermark,
                                        headline_bands=title_bands, avoid_extra=face_boxes, workdir=str(wd),
                                        avoid_windows=avoid_windows)
+        if (ro_presenter and spot.aspect == "9:16" and rep.style == "highlight"
+                and not style.get("position") and not title_bands and not face_boxes):
+            for window in avoid_windows:
+                i = starts.index(window[0])
+                if spot.scenes[i].kind == "clip":
+                    _align_presenter_cards(wd / f"seg{i}.mp4", W, H, window, segs, frames)
         cap_report = rep.as_dict()
         if segs:
             from PIL import Image
