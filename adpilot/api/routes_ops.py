@@ -415,6 +415,9 @@ def readyz_detail(request: Request, _u=Depends(optional_user)):
     if request.query_params.get("framing") == "1":
         from ..twin import framing
         extra["framing_ready"] = framing.healthy()
+    if request.query_params.get("coverage") == "1":
+        from ..twin import backfill
+        extra["framing_coverage"] = backfill.coverage()
     try:
         h = get_store().health()
     except Exception as e:

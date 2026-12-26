@@ -24,8 +24,87 @@ function setup() {
   const claim = () => t.mutation(api.framing.claim, key);
   const finish = (ticket: any, result: any = snapshot(ticket.imageId)) =>
     t.mutation(api.framing.finish, { ...key, ticket, result });
-  return { t, twin, owner, claim, finish, get };
+  const coverage = (cursor: string | null = null) => t.query(api.framing.coverage, { ...key, cursor });
+  return { t, twin, owner, claim, finish, get, coverage };
 }
+
+test("coverage requires backend authentication, exposes only counts and leaves active claims untouched", async () => {
+  const { t, twin, owner, coverage, claim, finish, get } = setup();
+  await expect(t.query(api.framing.coverage, { cursor: null })).rejects.toThrow();
+  await expect(t.query(api.framing.coverage, { cursor: null, auth: "wrong" })).rejects.toThrow();
+  await expect(t.query(api.framing.coverage, { ...key, cursor: null, accountId: "a" })).rejects.toThrow();
+  const empty = { current: 0, pending: 0, neutral: 0, blocked: 0, unverified: 0, cursor: null };
+  expect(await coverage()).toEqual(empty);
+  await owner("portrait1", "a");
+  await owner("look0001", "a");
+  await twin(1, "a", { portraitId: "portrait1", name: "private", looks: [
+    { imageId: "look0001", framing: { ...snapshot("look0001"), mode: "cafe" } },
+    { imageId: "failed01", status: "failed" }, { imageId: "queued01", status: "queued" },
+  ] });
+  const before = await get(1, "a");
+  const { ticket } = await claim();
+  expect(await coverage()).toEqual({ ...empty, current: 1, pending: 1 });
+  expect(await get(1, "a")).toEqual(before);
+  expect(await finish(ticket)).toBe(true);
+  expect(await coverage()).toEqual({ ...empty, current: 2, neutral: 1 });
+  await owner("portrait1", "other");
+  expect(await coverage()).toEqual({ ...empty, current: 1, blocked: 1 });
+});
+
+test("coverage separates repairable profiles from unsafe, malformed and unsupported photos", async () => {
+  const { twin, owner, coverage } = setup();
+  await owner("usable01", "a");
+  await owner("foreign1", "b");
+  await owner("recording", "a", "audio");
+  await twin(1, "a", { portraitId: null, looks: [
+    { imageId: "usable01", framing: snapshot("wrongimg") },
+    { imageId: "usable01", framing: { ...snapshot("usable01"), mode: "invalid" } },
+    { imageId: "usable01", framing: { ...snapshot("usable01"), version: 0 } },
+    { imageId: "usable01", framing: { ...snapshot("usable01"), version: 2 } },
+    { imageId: "foreign1", framing: snapshot("foreign1") }, { imageId: "recording" },
+    { imageId: "missing1" }, { imageId: "invalid/id" }, { status: "ready" }, null,
+  ] });
+  await twin(2, "a", { accountId: "b", portraitId: "usable01", framing: snapshot("usable01") });
+  await twin(3, "a", { looks: "malformed" });
+  expect(await coverage()).toEqual({ current: 0, pending: 3, neutral: 0, blocked: 9, unverified: 0, cursor: null });
+});
+
+test("coverage bounds look reads and does not silently discard an oversized record", async () => {
+  const { twin, owner, coverage } = setup();
+  await owner("usable01", "a");
+  await twin(1, "a", { portraitId: "usable01", looks: [
+    { status: "failed" }, ...Array.from({ length: 13 }, () => ({ imageId: "usable01" })),
+  ] });
+  expect(await coverage()).toEqual({ current: 0, pending: 13, neutral: 0, blocked: 1, unverified: 0, cursor: null });
+});
+
+test("coverage walks all accounts in stable order, with one unverified count per twin", async () => {
+  const { twin, owner, coverage } = setup();
+  await owner("picture1", "a");
+  await owner("picture2", "b");
+  for (let i = 1; i <= 5; i++) await twin(i, "a", { portraitId: "picture1" });
+  await twin(4, "b", { portraitId: "picture2", framing: snapshot("picture2") });
+  await twin(6, "a", { portraitId: "picture1", looks: [{ imageId: "picture1" }], consent: {} });
+  await twin(7, "a", { portraitId: "picture1", consent: { verifiedAt: "1" } });
+  await twin(8, "a", { status: "checking" });
+  await twin(9, "a", { status: "deleted", portraitId: "picture1" });
+  await twin(10, "housecast", { portraitId: "picture1" });
+  await twin(11, "__platform__", { portraitId: "picture1" });
+  await twin(12, "a", { portraitId: null });
+  const first = await coverage();
+  expect(first).toEqual({ pending: 4, current: 0, blocked: 0, neutral: 0, unverified: 0, cursor: expect.any(String) });
+  // A concurrent edit of an already counted row must not move that row past the cursor.
+  await twin(1, "a", { portraitId: "picture1", framing: snapshot("picture1") }, 200);
+  let cursor = first.cursor;
+  const counts = { current: 0, pending: 0, neutral: 0, blocked: 0, unverified: 0 };
+  for (let page = 0; cursor !== null && page < 10; page++) {
+    const result = await coverage(cursor);
+    for (const field of Object.keys(counts) as Array<keyof typeof counts>) counts[field] += result[field];
+    cursor = result.cursor;
+  }
+  expect(cursor).toBeNull();
+  expect(counts).toEqual({ current: 1, pending: 1, neutral: 1, blocked: 0, unverified: 3 });
+});
 
 test("only backend, exact result fields, serialized claims and idempotent finish", async () => {
   const { t, twin, owner, claim, finish, get } = setup();
