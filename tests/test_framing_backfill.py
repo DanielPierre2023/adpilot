@@ -84,7 +84,8 @@ class BackfillTests(unittest.TestCase):
 
     def test_failure_does_not_fail_cron_or_log_payload(self):
         self.db._mutation.side_effect = RuntimeError("sensitive image or credentials")
-        with self.assertLogs(backfill._log, level="WARNING") as logs:
+        with patch.object(backfill._log, "warning") as warn:
             backfill.run_idle(self.deadline)
-        self.assertNotIn("sensitive", str(logs.output))
+        warn.assert_called_once_with("Framing backfill deferred (%s)", "RuntimeError")
+        self.assertNotIn("sensitive", str(warn.call_args))
         self.assertFalse(self.requests)

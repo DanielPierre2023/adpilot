@@ -112,9 +112,10 @@ class PresenterFraming(unittest.TestCase):
         self.hint.return_value = ""
         self.assertEqual(self.submit(self.queue()), presenter._direction(""))
         self.analyze.side_effect = ValueError("private diagnostic")
-        with self.assertLogs("adpilot.video.presenter", level="WARNING") as logs:
+        with patch.object(presenter._log, "warning") as warn:
             self.assertEqual(self.submit(self.queue()), presenter._direction(""))
-        self.assertNotIn("private diagnostic", str(logs.output))
+        warn.assert_called_once_with("Presenter framing unavailable: %s", "ValueError")
+        self.assertNotIn("private diagnostic", str(warn.call_args))
 
     def test_provider_bound_and_premium_model(self):
         self.models[:] = [self.engine.AVATAR_PREMIUM]
