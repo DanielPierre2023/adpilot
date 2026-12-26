@@ -87,7 +87,7 @@ const SCORE={score:62,grade:'fair',mode:'copy',breakdown:{hook:{score:40},offer:
   issues:[{component:'hook',severity:'high',message:'<img src=x onerror=alert(1)>'}],
   fixes:[{id:'copy:shorten',kind:'shorten_copy',label:'Use the shorter copy',copy:{headline:'Short & sharp'}}]};
 const MEM={version:3,voice:'Warm',tone:{formal:20,playful:70,bold:50,emotional:50,modern:80},
-  approved_claims:[{text:'Vegan'}],disclaimers:[{text:'T&Cs apply',markets:['DE','AT']}],banned_words:['cheap'],
+  approved_claims:[{text:'Vegan',evidence:'Catalog 42',product:'Bag',market:'DE',valid_until:'2030-06-30'}],disclaimers:[{text:'T&Cs apply',markets:['DE','AT']}],banned_words:['cheap'],
   competitors:[{name:'Globex',domain:'globex.test',page_id:'123'}],product_refs:[{name:'Bag',notes:'tote',asset_id:'img_1'}],
   style_refs:[{note:'Pastel'}],markets:['DE'],regulated_categories:['finance'],
   winning_patterns:[{kind:'angle',value:'proof',lift:1.4}],avoid_patterns:[{kind:'cta',value:'buy now'}],learning:true};
@@ -206,6 +206,7 @@ def test_extension_runs_against_the_api_stub(tmp_path):
     assert out["feedback"]["verdict"] == "approved" and out["feedback"]["variant"]["ad_copy"]["headline"] == "Short & sharp"
 
     put = out["put"]
+    assert put["approved_claims"] == [dict(text="Vegan", evidence="Catalog 42", product="Bag", market="DE", valid_until="2030-06-30")]
     assert put["disclaimers"] == [{"text": "T&Cs apply", "markets": ["DE", "AT"]}]
     assert put["competitors"] == [{"name": "Globex", "domain": "globex.test", "page_id": "123"}]
     assert put["product_refs"] == [{"name": "Bag", "notes": "tote", "asset_id": "img_1"}]

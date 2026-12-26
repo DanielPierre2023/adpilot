@@ -24,6 +24,7 @@ for one brand reuse it.
 """
 from __future__ import annotations
 
+from datetime import date
 import hashlib
 import inspect
 import re
@@ -33,6 +34,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .addis_skills import select_claims
 from .shield.rules import CATEGORIES, norm_market
 
 COLL = "brand_memory"
@@ -76,6 +78,23 @@ class Tone(_M):
 class Claim(_M):
     text: str = Field(min_length=1, max_length=200)
     evidence: str = Field("", max_length=300)
+    product: str = Field("", max_length=120)
+    market: str = Field("", max_length=2)
+    valid_until: str = Field("", pattern=r"^(?:[0-9]{4}-[0-9]{2}-[0-9]{2})?$")
+
+    @field_validator("valid_until")
+    @classmethod
+    def _date(cls, v):
+        if v:
+            date.fromisoformat(v)
+        return v
+
+    @field_validator("market")
+    @classmethod
+    def _market(cls, v):
+        if v and not norm_market(v):
+            raise ValueError("unknown market code")
+        return norm_market(v) if v else ""
 
 
 class Disclaimer(_M):
@@ -281,9 +300,10 @@ def prompt_block(memory: BrandMemory, *, market: str = "") -> str:
     tl = _tone_line(m.tone)
     if tl:
         lines.append("Tone: " + tl)
-    if m.approved_claims:
+    claims = select_claims([c.model_dump() for c in m.approved_claims], market=norm_market(market))
+    if claims:
         lines.append("Approved claims (the ONLY factual claims you may make; never invent others):")
-        lines += [f"- {_line(c.text, 200)}" for c in m.approved_claims]
+        lines += [f"- {_line(c['text'], 200)}" for c in claims]
     mk = norm_market(market)
     discl = [d for d in m.disclaimers if not d.markets or not mk or mk in d.markets]
     if discl:

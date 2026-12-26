@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .. import specialists
+from .. import addis_skills, specialists
 from ..entitlements import PLANS
 
 PLAN_ORDER: tuple[str, ...] = tuple(p for p in PLANS if p != "owner")
@@ -45,18 +45,8 @@ SKILLS: dict[str, Skill] = {s.id: s for s in (
            "and which angle the market leaves open. Name the three facts a campaign should rest on "
            "and the one assumption to test first. Figures only from the context; what is not known, "
            "say in one line with the view that gathers it, then answer with what is known."),
-    _skill("competitors", ("market", "critic"),
-           "Competitor analysis. Read the RADAR line (the last scan: advertisers and angles) and the "
-           "competitors the SITE FACTS or the memory name: their positioning, offers, hooks and "
-           "formats. Say where they crowd, where they leave room, and which of their claims the brand "
-           "can beat with the proof points in the context. Without a scan, work from the named "
-           "competitors and the brand's own positioning, and say the Competitor radar view scans "
-           "their ads. Never recommend copying a competitor's creative; recommend out-positioning it."),
-    _skill("audience", ("strategy", "brand"),
-           "Audience. From the audiences and objections in the SITE FACTS, the PROFILE's audience "
-           "line and the brand memory, describe the two or three people most likely to buy: their "
-           "situation, the trigger that makes them look, the objection that stops them, the words "
-           "they use. Rank the segments by how fast they can be reached with the brand's budget."),
+    _skill("competitors", ("market", "critic"), addis_skills.COMPETITORS),
+    _skill("audience", ("strategy", "brand"), addis_skills.AUDIENCE),
     _skill("copy", ("copy", "linguist", "critic"),
            "Ad copy. Write in the brand's language and register, for the platform asked, within "
            "its limits: headlines, primary text, call to action, or a short script. Give three "

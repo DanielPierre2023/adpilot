@@ -3,7 +3,7 @@
 from typing import Literal
 from fastapi import Depends, HTTPException, Query, Response
 from pydantic import Field
-from .. import apikeys, auth, brand_memory, jobs
+from .. import addis_skills, apikeys, auth, brand_memory, jobs
 from ..intelligence import code_map, design, features, references, skills
 from ..store import get_store
 from . import agency_api as svc, tool_control as ctl
@@ -255,8 +255,7 @@ def plan(req, p, issue):
                     or draft["skill"] != "social-post"
                     or draft["reviewer"] != req.reviewer
                     or "caption" in args
-                    or draft["evidence"]["memory_version"]
-                    != brand_memory.get(req.brand, aid)["version"]
+                    or not addis_skills.current_draft(draft, brand_memory.get(req.brand, aid))
                 ):
                     raise HTTPException(409, "draft or reviewer changed")
                 args["caption"] = draft["output"]

@@ -146,7 +146,7 @@ def test_matrix(studio, monkeypatch):
                 disclaimers=[{"text": product + " disclosure"}],
                 approved_claims=[
                     {"text": "Unsupported"},
-                    {"text": product + " available.", "evidence": "catalog"},
+                    {"text": product + " available.", "evidence": "catalog", "product": product},
                 ],
             ),
         )

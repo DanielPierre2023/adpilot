@@ -8,6 +8,11 @@
 
   var L = {
     en: {
+      'ip.proof.evidence': 'Source reference',
+      'ip.proof.product': 'Exact product name',
+      'ip.proof.market': 'Market',
+      'ip.proof.valid_until': 'Valid through (UTC)',
+      'ip.proof.hint': 'Only claims with a source are eligible. Leave product blank for brand drafts only.',
       'ip.score': 'Score', 'ip.scoring': 'Scoring…', 'ip.scoreTitle': 'Creative score', 'ip.breakdown': 'Breakdown',
       'ip.issues': 'Issues', 'ip.fixes': 'One-click fixes', 'ip.apply': 'Apply', 'ip.applied': 'Fix applied',
       'ip.noIssues': 'No issues found', 'ip.approve': 'Approve', 'ip.reject': 'Reject',
@@ -129,6 +134,11 @@
       'ip.k.empty': 'Paste a text and press Check copy — the issues, the rules applied and a compliant version appear here.'
     },
     ro: {
+      'ip.proof.evidence': 'Referință sursă',
+      'ip.proof.product': 'Denumirea exactă a produsului',
+      'ip.proof.market': 'Piață',
+      'ip.proof.valid_until': 'Valabil până la (UTC)',
+      'ip.proof.hint': 'Sunt eligibile doar afirmațiile cu sursă. Lasă produsul necompletat doar pentru schițele de brand.',
       'ip.score': 'Scor', 'ip.scoring': 'Se calculează…', 'ip.scoreTitle': 'Scor creativ', 'ip.breakdown': 'Detaliere',
       'ip.issues': 'Probleme', 'ip.fixes': 'Corecturi dintr-un clic', 'ip.apply': 'Aplică', 'ip.applied': 'Corectură aplicată',
       'ip.noIssues': 'Nicio problemă găsită', 'ip.approve': 'Aprobă', 'ip.reject': 'Respinge',
@@ -250,6 +260,11 @@
       'ip.k.empty': 'Lipește un text și apasă Verifică textul — problemele, regulile aplicate și o versiune conformă apar aici.'
     },
     el: {
+      'ip.proof.evidence': 'Πηγή',
+      'ip.proof.product': 'Ακριβές όνομα προϊόντος',
+      'ip.proof.market': 'Αγορά',
+      'ip.proof.valid_until': 'Ισχύει έως (UTC)',
+      'ip.proof.hint': 'Χρειάζεται πηγή. Αφήστε κενό το προϊόν μόνο για κείμενα επωνυμίας.',
       'ip.score': 'Βαθμός', 'ip.scoring': 'Υπολογισμός…', 'ip.scoreTitle': 'Βαθμολογία δημιουργικού', 'ip.breakdown': 'Ανάλυση',
       'ip.issues': 'Ζητήματα', 'ip.fixes': 'Διορθώσεις με ένα κλικ', 'ip.apply': 'Εφαρμογή', 'ip.applied': 'Η διόρθωση εφαρμόστηκε',
       'ip.noIssues': 'Δεν βρέθηκαν ζητήματα', 'ip.approve': 'Έγκριση', 'ip.reject': 'Απόρριψη',
@@ -371,6 +386,11 @@
       'ip.k.empty': 'Επικολλήστε ένα κείμενο και πατήστε Έλεγχος κειμένου — τα ζητήματα, οι κανόνες που εφαρμόστηκαν και μια συμμορφωμένη εκδοχή εμφανίζονται εδώ.'
     },
     fr: {
+      'ip.proof.evidence': 'Référence source',
+      'ip.proof.product': 'Nom exact du produit',
+      'ip.proof.market': 'Marché',
+      'ip.proof.valid_until': 'Valable au (UTC)',
+      'ip.proof.hint': 'Seules les affirmations avec source sont retenues. Sans produit, usage réservé à la marque.',
       'ip.score': 'Score', 'ip.scoring': 'Calcul…', 'ip.scoreTitle': 'Score créatif', 'ip.breakdown': 'Détail',
       'ip.issues': 'Problèmes', 'ip.fixes': 'Corrections en un clic', 'ip.apply': 'Appliquer', 'ip.applied': 'Correction appliquée',
       'ip.noIssues': 'Aucun problème détecté', 'ip.approve': 'Approuver', 'ip.reject': 'Rejeter',
@@ -492,6 +512,11 @@
       'ip.k.empty': 'Collez un texte et appuyez sur Vérifier le texte — les problèmes, les règles appliquées et une version conforme apparaissent ici.'
     },
     de: {
+      'ip.proof.evidence': 'Quellenangabe',
+      'ip.proof.product': 'Genauer Produktname',
+      'ip.proof.market': 'Markt',
+      'ip.proof.valid_until': 'Gültig bis (UTC)',
+      'ip.proof.hint': 'Nur Aussagen mit Quelle sind zulässig. Produkt nur für Markenentwürfe leer lassen.',
       'ip.score': 'Score', 'ip.scoring': 'Wird bewertet…', 'ip.scoreTitle': 'Creative-Score', 'ip.breakdown': 'Aufschlüsselung',
       'ip.issues': 'Probleme', 'ip.fixes': 'Korrekturen per Klick', 'ip.apply': 'Anwenden', 'ip.applied': 'Korrektur angewendet',
       'ip.noIssues': 'Keine Probleme gefunden', 'ip.approve': 'Freigeben', 'ip.reject': 'Ablehnen',
@@ -923,6 +948,39 @@
       toneBox.appendChild(h('div', { cls: 'ip-tone' }, [h('span', { cls: 'ip-tone-l', text: left }), r, h('span', { cls: 'ip-tone-r', text: right }), v]));
     });
     var claims = h('textarea', { value: (mem.approved_claims || []).map(function (c) { return c.text; }).join('\n'), placeholder: T('ip.m.claims.ph') });
+    var proofBox = h('div', { cls: 'ip-field' });
+    var rows = new Map();
+    function proofRow(c) {
+      var row = h('fieldset', { cls: 'ip-grid' }, [h('legend', { text: c.text })]);
+      var inputs = {};
+      [['evidence', 300], ['product', 120], ['market', 2], ['valid_until', 10]].forEach(function (item) {
+        var k = item[0], label = T('ip.proof.' + k);
+        inputs[k] = h('input', { type: k === 'valid_until' ? 'date' : 'text', value: c[k] || '',
+          maxlength: item[1], 'aria-label': label + ' · ' + c.text });
+        row.appendChild(field(label, inputs[k]));
+      });
+      return { node: row, read: function () {
+        return { text: c.text, evidence: inputs.evidence.value.trim(), product: inputs.product.value.trim(),
+          market: inputs.market.value.trim().toUpperCase(), valid_until: inputs.valid_until.value };
+      } };
+    }
+    function syncProof() {
+      var next = new Map();
+      clear(proofBox);
+      lines(claims.value).slice(0, 50).forEach(function (text, index) {
+        // Preserve only identical text, including separate occurrences across markets.
+        var key = JSON.stringify([text, lines(claims.value).slice(0, index).filter(function (x) { return x === text; }).length]);
+        var entry = rows.get(key) || proofRow({ text: text });
+        next.set(key, entry); proofBox.appendChild(entry.node);
+      });
+      rows = next;
+    }
+    (mem.approved_claims || []).forEach(function (c, i, all) {
+      var n = all.slice(0, i).filter(function (x) { return x.text === c.text; }).length;
+      rows.set(JSON.stringify([c.text, n]), proofRow(c));
+    });
+    claims.addEventListener('input', syncProof);
+    syncProof();
     var discl = h('textarea', { value: (mem.disclaimers || []).map(discLine).join('\n'), placeholder: T('ip.m.disclaimers.ph') });
     var banned = h('input', { type: 'text', value: (mem.banned_words || []).join(', '), placeholder: T('ip.m.banned.ph') });
     var comps = h('textarea', { value: (mem.competitors || []).map(function (c) { return [c.name, c.domain || '', c.page_id || ''].join(' | '); }).join('\n'),
@@ -957,7 +1015,8 @@
       h('div', { cls: 'ip-k', style: 'margin-top:0', text: T('ip.m.version') + ' ' + (mem.version || 0) }),
       fieldK('ip.m.voice', voice, T('ip.m.voice.hint')),
       h('div', { cls: 'ip-k', text: T('ip.m.tone') }), h('small', { cls: 'ip-hint', text: T('ip.m.tone.hint') }), toneBox,
-      h('div', { cls: 'ip-grid', style: 'margin-top:12px' }, [fieldK('ip.m.claims', claims, T('ip.m.claims.hint')), fieldK('ip.m.disclaimers', discl, T('ip.m.disclaimers.hint'))]),
+      h('div', { cls: 'ip-grid', style: 'margin-top:12px' }, [fieldK('ip.m.claims', claims, T('ip.proof.hint')), fieldK('ip.m.disclaimers', discl, T('ip.m.disclaimers.hint'))]),
+      proofBox,
       fieldK('ip.m.banned', banned, T('ip.m.banned.hint')),
       h('div', { cls: 'ip-grid' }, [h('div', {}, [fieldK('ip.m.competitors', comps, T('ip.m.competitors.hint')), compOut]), fieldK('ip.m.products', prods, T('ip.m.products.hint'))]),
       h('div', { cls: 'ip-grid' }, [fieldK('ip.m.style', style, T('ip.m.style.hint')), fieldK('ip.m.markets', markets, T('ip.m.markets.hint'))]),
@@ -967,13 +1026,15 @@
     wrap.appendChild(form);
 
     function body() {
-      var oldP = {};
+      syncProof();
+      var oldP = Object.create(null);
       (mem.product_refs || []).forEach(function (p) { oldP[p.name] = p; });
       var tone = {};
       Object.keys(tones).forEach(function (k) { tone[k] = parseInt(tones[k].value, 10); });
       return {
         voice: voice.value.trim(), tone: tone,
-        approved_claims: lines(claims.value).map(function (t) { return { text: t }; }),
+        approved_claims: Array.from(rows.values(), function (row) { return row.read(); })
+          .concat(lines(claims.value).slice(50).map(function (text) { return { text: text }; })),
         disclaimers: lines(discl.value).map(parseDisc),
         banned_words: csv(banned.value),
         competitors: parseCompetitorLines(comps.value),
