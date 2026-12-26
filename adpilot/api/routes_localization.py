@@ -64,13 +64,13 @@ def paid_video(acct):
 
 @router.post("/upload")
 async def upload(brand: str, request: Request, auth=Depends(access)):
-    from .routes_remix import upload_video
+    from .routes_remix import store_upload
 
     aid, user, acct = auth
     paid_video(acct)
     if request.headers.get("x-media-rights") != "confirmed":
         raise HTTPException(422, "Confirm media rights first")
-    result = await upload_video(request, user, acct)
+    result = await store_upload(request, aid, durable=True)
     get_store().put_record(studio.UPLOADS, result["id"], {"brand": brand, "videoId": result["id"]}, aid)
     return result
 
@@ -186,6 +186,6 @@ def render(brand: str, key: str, body: studio.Output, auth=Depends(access)):
             raise ValueError("Choose a clip under 180 seconds and 100 lines")
         if body.dub and any(not studio.take(aid, brand, track, line) for line in lines):
             raise ValueError("Generate and review the missing lines first")
-        payload = dict(brand=brand, version=key, options=body.model_dump())
+        payload = dict(brand=brand, actor=auth[1]["id"], version=key, options=body.model_dump())
         job = jobs.enqueue(studio.JOB, payload, aid, max_attempts=1)
         return {"job_id": job["id"]}

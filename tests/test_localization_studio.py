@@ -144,6 +144,32 @@ class Studio(unittest.TestCase):
         with self.assertRaises(agency_api.ApiError):
             agency_api.list_localizations({"scopes":[]}, "demo")
 
+    def test_strict_http_and_stored_clip_selection(self):
+        data = {"reviewed": True, "clip": 0.0}
+        self.assertEqual(studio.stored_options(data).clip, 0)
+        with self.assertRaises(ValueError):
+            studio.Output.model_validate(data)
+        for clip in [0.5, True, 3.0, -1.0, "0"]:
+            with self.assertRaises(ValueError):
+                studio.stored_options(dict(data, clip=clip))
+
+    def test_no_local_only_upload_when_remote_unavailable(self):
+        from adpilot.video import remix
+        with (patch.object(gallery, "_requires_remote", return_value=True),
+              patch.object(gallery, "_save_durable", return_value=None),
+              patch.object(remix, "probe_seconds", return_value=2)):
+            up = self.client.post(self.base+"/upload", content=b"0000ftypisom"+bytes(2000),
+                                  headers={"content-type":"video/mp4","x-media-rights":"confirmed"})
+            self.assertEqual(up.status_code, 503)
+
+    def test_access_revoked_before_export(self):
+        from adpilot import users
+        key = self.save()
+        job_id = self.client.post(self.base+"/versions/"+key+"/render", json={"reviewed":True}).json()["job_id"]
+        with patch.object(users, "get_user_by_id", return_value=None), patch.object(gallery, "load_video") as read:
+            self.assertEqual(jobs.run_one(jobs.get(job_id, self.aid))["status"], "failed")
+            read.assert_not_called()
+
     def test_empty_translation_fails_closed(self):
         with patch.object(api, "metered", return_value=nullcontext(None)):
             r = self.client.post(self.base+"/translate", json=dict(language="ro", target="en",
@@ -180,7 +206,10 @@ class Studio(unittest.TestCase):
         src = self.tmp/"src.mp4"
         subprocess.run([ff, "-loglevel", "error", "-f", "lavfi", "-i", "color=navy:s=320x240:r=30:d=3",
                         "-c:v", "libx264", str(src)], check=True)
-        with patch.object(assemble, "ffmpeg_exe", return_value=ff), patch.object(ent, "require_active"):
+        from adpilot import users
+        with (patch.object(assemble, "ffmpeg_exe", return_value=ff),
+              patch.object(users, "get_user_by_id", return_value=dict(self.actor, accountId=self.aid)),
+              patch.object(ent, "require_active", return_value=self.acct)):
             up = self.client.post(self.base+"/upload", content=src.read_bytes(),
                                   headers={"content-type":"video/mp4","x-media-rights":"confirmed"})
             self.assertEqual(up.status_code, 200, up.text)

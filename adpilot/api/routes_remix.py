@@ -208,10 +208,14 @@ async def upload_video(request: Request, _p=Depends(require_perm("campaigns.mana
     """Store an MP4 for the account (raw body, ``video/mp4`` or ``video/quicktime``, <= 32 MB).
     The bytes must be an ISO media file (``ftyp``); the duration is probed when ffmpeg can
     read it (0 when it cannot). Served back at ``/video/file/{id}`` to the owner only."""
+    return await store_upload(request, acct["id"], durable=False)
+
+
+async def store_upload(request: Request, aid: str, *, durable: bool):
+    """Localization jobs can run on a different worker and need a durable source."""
     from .. import gallery
     from starlette.concurrency import run_in_threadpool
 
-    aid = acct["id"]
     rate_limit("upload_video", aid)
     ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     if ctype not in ("video/mp4", "video/quicktime", "application/octet-stream"):
@@ -232,7 +236,8 @@ async def upload_video(request: Request, _p=Depends(require_perm("campaigns.mana
     if not remix.is_mp4(data):
         raise HTTPException(400, "the file is not an MP4 video")
     seconds = await run_in_threadpool(remix.probe_seconds, data)
-    saved = await run_in_threadpool(gallery.save_video, data, aid)
+    options = {"durable": True} if durable else {}
+    saved = await run_in_threadpool(gallery.save_video, data, aid, **options)
     if not saved:
         raise HTTPException(503, "the video could not be stored")
     return {"id": saved[0], "url": saved[1], "seconds": round(seconds, 2), "bytes": len(data)}

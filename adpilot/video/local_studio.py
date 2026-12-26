@@ -180,19 +180,24 @@ def timing(track, index, info):
     return {"ms": info["ms"], "speed": speed}
 
 
-@jobs.register(SPEECH_JOB)
-def voice_job(ctx):
+def check_job_access(aid, p):
     from .. import accounts, auth, clients, entitlements as ent, users
-    aid, p = ctx.account_id, ctx.payload
-    actor = users.get_user_by_id(p["actor"])
+    actor = users.get_user_by_id(p["actor"]) if p.get("actor") else None
     if (not actor or accounts.current_account_id(actor) != aid
             or not auth.has_permission(actor, "campaigns.manage")
             or not clients.brand_allowed(actor, p["brand"])):
-        raise jobs.PermanentError("Access changed before recording")
+        raise jobs.PermanentError("Access changed before processing")
+    acct = ent.require_active(aid)
+    if not ent.plan(acct.get("plan"))["video"]:
+        raise jobs.PermanentError("A video plan is required")
+
+
+@jobs.register(SPEECH_JOB)
+def voice_job(ctx):
+    from .. import entitlements as ent
+    aid, p = ctx.account_id, ctx.payload
     try:
-        acct = ent.require_active(aid)
-        if not ent.plan(acct.get("plan"))["video"]:
-            raise jobs.PermanentError("A video plan is required")
+        check_job_access(aid, p)
         track = read(aid, p["brand"], p["version"])
         i = int(p["index"])
         ctx.progress(15, "Preparing narration")
@@ -220,6 +225,14 @@ def audio_for(aid, brand, track, cue):
     return data
 
 
+def stored_options(data):
+    # Convex serializes numbers as doubles. Keep HTTP requests strict.
+    clip = data.get("clip")
+    if type(clip) is float and clip.is_integer():
+        data = dict(data, clip=int(clip))
+    return Output.model_validate(data)
+
+
 @jobs.register(JOB)
 def compose_job(ctx):
     from .. import entitlements as ent
@@ -227,9 +240,9 @@ def compose_job(ctx):
     aid, p = ctx.account_id, ctx.payload
     brand = p["brand"]
     try:
-        ent.require_active(aid)
+        check_job_access(aid, p)
         track = read(aid, brand, p["version"])
-        opts = Output.model_validate(p["options"])
+        opts = stored_options(p["options"])
         cues, start = selection(track, opts.clip)
         ctx.progress(10, "Reading approved source")
         video = gallery.load_video(track.video)
@@ -248,5 +261,5 @@ def compose_job(ctx):
             raise ValueError("Could not save the export")
         return {"video_id": saved[0], "version": p["version"], "aspect": opts.aspect,
                 "language": track.target, "ai_narration": opts.dub, "duration_ms": stop-start}
-    except (ValueError, LookupError) as e:
+    except (ValueError, LookupError, ent.EntitlementError) as e:
         raise jobs.PermanentError(str(e)[:190]) from None
