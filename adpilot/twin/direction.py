@@ -41,6 +41,24 @@ _OMNI_MOVEMENT = {
                "through each phrase. Give one small nod during a pause.",
 }
 
+# On a short line Avatar IV repeated the same two-handed lift in four
+# settings even at low expressiveness. Anchor the visible limbs before
+# specifying a single source of emphasis. Keep longer performances intact.
+_SHORT = {
+    _AVATAR_IV: {
+        "wide": "Feet planted, both arms hanging loosely throughout. One small nod, shoulders level.",
+        "desk": "Both forearms stay supported on the desk, fingers resting beside the papers. One small nod.",
+        "cafe": "Both hands stay on the table beside the stationary cup. Emphasize once with the eyebrows.",
+        "podcast": "Both forearms remain supported. Hold the gaze toward the fixed microphone. One subtle nod.",
+    },
+    _OMNI: {
+        "wide": "Keep the face forward and sharp. Feet planted. One gradual open-palm gesture at waist height.",
+        "desk": "Keep the head steady, forearms on the desk and objects still. A small eyebrow lift once.",
+        "cafe": "Keep the cup still. Fingers stay on the table. Use the eyes for emphasis.",
+    },
+}
+
+
 # Only infer from framing or setting cues. Clothing and 'Imported' say nothing about the crop.
 _CUES = (
     ("close", r"\b(?:prim[ -]?plan|close[ -]?up|headshot)\b"),
@@ -92,6 +110,15 @@ def cache_key(sc: dict, language: str, twin: dict | None = None, *, model: str =
 def _performance(text: str, framing: str, model: str) -> str:
     # Describe the motion at sound boundaries. A prescribed time delay would
     # move good releases and cannot restore a missed vowel.
+    short = _SHORT.get(model, {}).get(framing)
+    if short and 0 < len(text.split()) <= 10:
+        cues = [short, "Match the Romanian recording. Keep the mouth visible."]
+        if re.match(r"[^\w]*[bmp]", text, re.I):
+            cues.append("Keep lips gently together through opening silence.")
+        cues.append("Articulate short unstressed syllables clearly. Rest the jaw in silence.")
+        if re.search(r"[bp]\s+[bp][^\W\d_]", text, re.I):
+            cues.append("For adjacent stops across words, show a distinct release into the next vowel.")
+        return " ".join(cues)
     cues = ["Speak Romanian in sync with the supplied recording."]
     if re.match(r"[^\w]*[bmp]", text, re.I):
         cues.append("Begin with lips gently together. Hold through opening silence. "

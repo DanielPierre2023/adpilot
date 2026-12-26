@@ -581,6 +581,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     face_boxes: list[tuple[int, int, int, int]] = []
     avoid_windows = []
     ro = (spot.language or "").lower().replace("_", "-").split("-")[0] == "ro"
+    ro_presenter = ro and any(sc.presenter for sc in spot.scenes)
     for i, sc in enumerate(spot.scenes):
         d = max(0.5, float(sc.duration))
         ov = wd / f"ov{i}.png"
@@ -693,6 +694,11 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
             lst = wd / "captions.txt"
             _caps.write_overlay_list(segs, frames, str(blank), total, str(lst), fps=FPS if ro else None)
             args += ["-f", "concat", "-safe", "0", "-i", str(lst)]
+            if ro_presenter and len(spot.scenes) > 1:
+                # The segments are already CFR. Count them on the same integer
+                # grid as the caption stream at fractional-second joins.
+                vchain += f"[{vlast}]settb=expr=1/{FPS},setpts=N[grid];"
+                vlast = "grid"
             vchain += (f"[{n_in}:v]format=rgba,fps={FPS}[capv];"
                        f"[{vlast}][capv]overlay=0:0:eof_action=pass[cv0];")
             vlast = "cv0"
@@ -711,8 +717,9 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         vo_inputs.append((n_in, 0.3))
         n_in += 1
     for j, (idx, at) in enumerate(vo_inputs):
-        ms = int(at * 1000)
-        aparts.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[vo{j}];")
+        # A 30 fps frame is exactly 1600 audio samples, but a fractional millisecond.
+        delay = f"{round(at * 48000)}S" if ro_presenter else str(int(at * 1000))
+        aparts.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={delay}|{delay}[vo{j}];")
         vo_labels.append(f"[vo{j}]")
     music = None
     if spot.music_path:
@@ -740,6 +747,12 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         alast = f"{n_in}:a"
         n_in += 1
     aparts.append(f"[{alast}]apad,atrim=0:{total:.3f},aresample=48000[aout]")
+    # Keep sparse caption frames and independently delayed narration in
+    # separate filter graphs. With several voices the combined graph can
+    # stall or shift later lines when the overlay waits for another image.
+    if ro_presenter and vchain and len(vo_inputs) > 1:
+        args += ["-filter_complex", vchain.rstrip(";")]
+        vchain = ""
     fc = vchain + "".join(aparts)
     vmap = f"[{vlast}]" if vlast != "0:v" else "0:v"
     vcodec = (["-c:v", "libx264", "-preset", "medium" if spot.quality in ("premium", "4k") else "veryfast",

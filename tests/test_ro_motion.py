@@ -125,3 +125,23 @@ class RomanianMotion(unittest.TestCase):
                             self.assertNotIn("pendingHash", scene["render"])
                             self.assertFalse(ts._matches(rec, scene, presenter))
                         self.assertTrue(ts._matches(rec, scene, presenter))
+
+    def test_short_shot_directions_are_scoped_to_the_affected_requests(self):
+        for model in (IV, OMNI):
+            for mode in ("desk", "cafe", "wide", "close", "podcast", "default"):
+                with self.subTest(model=model, mode=mode):
+                    sc = dict(text="Mă plimb prin parc.", direction=mode)
+                    brief = direction.prompt(sc, "ro-RO", model=model)
+                    long = direction.prompt(dict(sc, text=(sc["text"]+" ")*3), "ro-RO", model=model)
+                    targeted = mode in ("desk", "cafe", "wide") or (model == IV and mode == "podcast")
+                    self.assertEqual(brief != long, targeted)
+                    self.assertIn("across words", brief)
+                    self.assertNotIn("parc", brief)
+                    self.assertNotIn("opening silence", direction.prompt(dict(sc, text="Acum."), "ro", model=model))
+                    self.assertIn(brief, direction.cache_key(sc, "ro-RO", model=model))
+                    if targeted:
+                        self.assertLess(len(brief), 400)
+                        self.assertIn("Rest the jaw", brief)
+                        self.assertIn("short unstressed syllables", brief)
+                        if model == IV:
+                            self.assertNotIn("gesture", brief)
