@@ -19,10 +19,22 @@ _DEFAULT = ("Give a small nod at a phrase boundary. If a free hand is visible, m
             "gentle gesture on an emphasis and return it to rest without moving props.")
 _NEUTRAL = "Use subtle facial expression only. Keep the existing pose and surroundings still."
 
-# Use the selected model, not the requested price tier. The catalogue allows
-# operators to replace the model on a tier. Never forward a scene's free text.
+# Operators may change the model on any tier. Never forward a scene's free text.
 _AVATAR_IV = "heygen/avatar-iv"
 _OMNI = "bytedance/omni-human-2.0"
+_FAST = "wavespeed-ai/infinitetalk-fast"
+_FAST_MOVEMENT = {
+    "desk": "Rest both forearms on the desk. Keep objects fixed. If a hand is visible, "
+            "turn the wrist once at desk level with the palm facing down.",
+    "cafe": "Keep the cup and tableware fixed. Rest the hands beside them. Keep the "
+            "head upright and use a slight eyebrow lift for emphasis.",
+    "wide": "Keep the chin level and feet planted. If visible, open one hand slightly "
+            "near the hip while the other arm rests at the side.",
+    "podcast": "Keep the microphone fixed and lips clear of it. Maintain the original "
+               "gaze and head angle. If visible, turn one wrist slightly near the table.",
+    "close": "Maintain the original close-up. Keep the chin steady and hands outside "
+             "the crop. Let the eyes carry emphasis.",
+}
 _IV_MOVEMENT = {
     "wide": "Keep feet planted and upper arms loose at the sides. If visible, turn one palm "
             "slightly outward at hip level in one slow open-palm gesture. Ease back smoothly.",
@@ -90,14 +102,25 @@ def _romanian(language: str) -> bool:
     return bool(re.match(r"ro(?:[-_]|$)", language or "", re.I))
 
 
+def basic_fast(rung: str, model: str) -> bool:
+    """Only enable the Basic treatment for the verified tier and provider pair."""
+    return rung == "economy" and model == _FAST
+
+
+def basic_romanian(language: str, rung: str, model: str) -> bool:
+    return _romanian(language) and basic_fast(rung, model)
+
+
 def restrained(sc: dict, language: str, twin: dict | None = None, *, model: str = "") -> bool:
     """Reduce recurrent beats on Avatar IV without damping close-up expressions."""
     return model == _AVATAR_IV and _romanian(language) and mode(sc, twin) in _IV_MOVEMENT
 
 
-def cache_key(sc: dict, language: str, twin: dict | None = None, *, model: str = "") -> str:
+def cache_key(sc: dict, language: str, twin: dict | None = None, *, model: str = "", rung: str = "") -> str:
     """Keep the original keys for unaffected languages, models and undirected shots."""
-    cue = prompt(sc, language, twin, model=model)
+    cue = prompt(sc, language, twin, model=model, rung=rung)
+    if basic_romanian(language, rung, model):
+        return f"{model}|{cue}"
     if _romanian(language) and model in (_AVATAR_IV, _OMNI):
         intensity = "low" if restrained(sc, language, twin, model=model) else "default"
         return f"{model}|{intensity}|{cue}"
@@ -129,13 +152,32 @@ def _performance(text: str, framing: str, model: str, fallback: str = _DEFAULT) 
     return " ".join(cues)
 
 
-def prompt(sc: dict, language: str, twin: dict | None = None, *, model: str = "") -> str:
+def _basic_performance(text: str, framing: str) -> str:
+    """Select fixed sound cues. Never embed raw text, pose labels or timings."""
+    cues = ["Speak Romanian in sync with the recording. Keep the lips visible and in focus."]
+    if re.match(r"[^\w]*[bmp]", text, re.I):
+        cues.append("Begin with lips gently together through the opening silence.")
+    if re.search(r"\w\W+m[^\W\d_]", text, re.I):
+        cues.append("At a word beginning with m, bring both lips fully together for the hum, "
+                    "then open into the vowel, even in connected speech.")
+    if re.search(r"[bp]\s+[bp][^\W\d_]", text, re.I):
+        cues.append("For adjacent stops across words, keep lip contact until the audible "
+                    "release and articulate the next syllable distinctly.")
+    cues.extend(("Close the lips briefly on m, b and p. Show each vowel, including short ones. "
+                 "Relax the jaw during pauses. Keep the camera, identity, lighting and framing stable.",
+                 _FAST_MOVEMENT.get(framing, _NEUTRAL)))
+    return " ".join(cues)
+
+
+def prompt(sc: dict, language: str, twin: dict | None = None, *, model: str = "", rung: str = "") -> str:
     """Keep the original default when there is no manual or recorded choice."""
     ro = _romanian(language)
     recorded = pinned(sc, twin)
     if not ro and sc.get("direction") not in DIRECTIONS and recorded is None:
         return ""
     framing = mode(sc, twin)
+    if basic_romanian(language, rung, model):
+        return _basic_performance(sc.get("text") or "", framing)
     fallback = _NEUTRAL if recorded == "default" else _DEFAULT
     if ro and model in (_AVATAR_IV, _OMNI):
         return _performance(sc.get("text") or "", framing, model, fallback)

@@ -571,6 +571,7 @@ class SceneInput:
     words: Optional[list] = None      # captions.Word list: the voice-over's word times, from its start
     presenter: bool = False
     movement: str = ""                 # optional Twin Studio framing hint
+    basic_fast: bool = False           # verified by Twin Studio for this take only
 
 
 @dataclass
@@ -629,12 +630,13 @@ def _still_segment(src_png: str, overlay_png: str, d: float, W: int, H: int, out
 
 
 def _clip_segment(clip: str, overlay_png: str, trim: float, d: float, W: int, H: int, out: str,
-                  fade_in: bool, *, presenter: bool = False) -> None:
+                  fade_in: bool, *, presenter: bool = False, basic_plan=None) -> None:
     from .fit import ffmpeg_fit
 
     frames = max(2, int(round(d * FPS)))
-    sw, sh = probe_dims(clip)
-    vf = (ffmpeg_fit(W, H, sw, sh, "0:v", "fit", presenter=presenter) + ";"
+    fit = (basic_plan.filter() if basic_plan is not None
+           else ffmpeg_fit(W, H, *probe_dims(clip), "0:v", "fit", presenter=presenter))
+    vf = (fit + ";"
           f"[fit]fps={FPS},tpad=stop_mode=clone:stop_duration={d:.3f},trim=duration={d:.3f},"
           f"setpts=PTS-STARTPTS[b];"
           f"[1:v]format=rgba,fade=t=in:st=0.15:d=0.35:alpha=1[t];[b][t]overlay=0:0")
@@ -669,6 +671,7 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     avoid_windows = []
     ro = (spot.language or "").lower().replace("_", "-").split("-")[0] == "ro"
     ro_presenter = ro and any(sc.presenter for sc in spot.scenes)
+    basic_plans = {}
     for i, sc in enumerate(spot.scenes):
         d = max(0.5, float(sc.duration))
         ov = wd / f"ov{i}.png"
@@ -686,8 +689,18 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
             except Exception:
                 frame = None
         fb = face_band(frame)
+        basic_plan = None
         if ro and sc.presenter:
-            avoid_windows.append((t, t + d, _presenter_zones(W, H, frame, fb, spot.aspect, sc.movement)))
+            if sc.basic_fast and spot.aspect == "9:16" and sc.kind == "clip" and sc.path:
+                # The two sides of a cutaway show the same presenter. Fit them
+                # identically, using the same geometry for caption exclusions.
+                from ..twin import basic_fit
+                if sc.path not in basic_plans:
+                    basic_plans[sc.path] = basic_fit.plan(W, H, *probe_dims(sc.path), frame, fb, sc.movement)
+                basic_plan = basic_plans[sc.path]
+            zones = (basic_plan.zones if basic_plan is not None
+                     else _presenter_zones(W, H, frame, fb, spot.aspect, sc.movement))
+            avoid_windows.append((t, t + d, zones))
         elif fb:                                # captions keep a little clear of the chin and hairline
             face_boxes.append((int(W * 0.07), int(H * max(0.0, fb[0] - 0.03)), int(W * 0.93),
                                int(H * min(1.0, fb[1] + 0.03))))
@@ -700,7 +713,8 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         beat()
         fade = sc.transition in ("fade", "zoom", "slide") and i > 0
         if sc.kind == "clip" and sc.path:
-            _clip_segment(sc.path, str(ov), sc.trim_start, d, W, H, str(seg), fade, presenter=sc.presenter)
+            _clip_segment(sc.path, str(ov), sc.trim_start, d, W, H, str(seg), fade,
+                          presenter=sc.presenter, basic_plan=basic_plan)
         else:
             src = wd / f"src{i}.png"
             if sc.kind == "image" and sc.path:

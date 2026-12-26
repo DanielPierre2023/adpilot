@@ -1,4 +1,4 @@
-"""One local, network-disabled inference per still. No account data or provider keys."""
+"""Isolated local framing or bounded Basic lip tracking. No account data or provider keys."""
 import ctypes
 import errno
 import io
@@ -246,9 +246,58 @@ def measure(frame):
                 confidence=min(.94, (score+.8)/2) if mode != "default" else 0.)
 
 
+def lip_points(w, h, count):
+    """Same-take Basic only. Return four transient points or abstain for a frame."""
+    import mediapipe as mp
+    import numpy as np
+
+    size = w*h*count
+    if not (160 <= min(w,h) <= max(w,h) <= 960 and 1 <= count <= 64 and size <= 16_000_000):
+        raise ValueError("Invalid batch")
+    packed = sys.stdin.buffer.read(size+1)
+    if len(packed) != size:
+        raise ValueError("Bad length")
+    vision = mp.tasks.vision
+    base = mp.tasks.BaseOptions(model_asset_path=str(RUNTIME / "blaze_face_short_range.tflite"))
+    options = vision.FaceDetectorOptions(base_options=base, min_detection_confidence=.45)
+    result = []
+    with vision.FaceDetector.create_from_options(options) as detector:
+        def find(a):
+            image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(a))
+            return detector.detect(image).detections
+
+        for plane in np.frombuffer(packed, np.uint8).reshape(count, h, w):
+            result.append(None)
+            rgb = np.repeat(plane[:, :, None], 3, axis=2)
+            view = rgb
+            wide = find(view)
+            if not wide and h > w:
+                # A distant face can be missed at full portrait scale. Check
+                # the full-width upper square as a second independent view.
+                view = rgb[:w]
+                wide = find(view)
+            if len(wide) != 1:
+                continue
+            x, y, r = w//2, round(.27*h), round(.38*w)
+            x0, y0 = max(0,x-r), max(0,y-r)
+            roi = rgb[y0:y+r, x0:x+r]
+            faces = find(roi)
+            if len(faces) != 1 or faces[0].categories[0].score < .80:
+                continue
+            pts = np.array([[x0+p.x*roi.shape[1], y0+p.y*roi.shape[0]]
+                            for p in faces[0].keypoints[:4]])
+            mouth = wide[0].keypoints[3]
+            if np.linalg.norm(pts[3] - [mouth.x*w, mouth.y*len(view)]) <= .6*np.linalg.norm(pts[1]-pts[0]):
+                result[-1] = pts.tolist()
+    return result
+
+
 if __name__ == "__main__":
     isolate()
     sys.path.insert(0, str(RUNTIME))
+    if len(sys.argv) == 5 and sys.argv[1] == "--lip-points":
+        print(json.dumps(lip_points(*map(int, sys.argv[2:])), allow_nan=False))
+        sys.exit(0)
     if sys.argv[1:] == ["--check"]:
         import socket
         from PIL import Image
