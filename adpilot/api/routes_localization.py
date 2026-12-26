@@ -121,7 +121,7 @@ def save(brand: str, body: studio.Version, auth=Depends(access)):
 @router.get("/versions")
 def versions(brand: str, auth=Depends(access)):
     return {"versions": studio.versions(auth[0], brand),
-            "credits": ent.credits_for("speech", quality="economy")}
+            "credits": ent.credits_for("speech", quality=studio.STOCK_RATE)}
 
 
 @router.get("/versions/{key}")
@@ -155,13 +155,15 @@ def speak(brand: str, key: str, index: int, body: Order, auth=Depends(access)):
         rate_limit("local-voice", aid)
         track = studio.read(aid, brand, key)
         line = line_at(track, index)
-        take = studio.speech(aid, brand, track, line, body.credits)
-        gap = track.cues[index+1].start-line.end if index+1 < len(track.cues) else 0
-        try:
-            speed = loc.fit(take["ms"], line.end-line.start, gap)
-        except ValueError:
-            speed = None
-        return {"ms": take["ms"], "speed": speed}
+        take = studio.take(aid, brand, track, line)
+        if take:
+            return studio.timing(track, index, take)
+        if body.credits != ent.credits_for("speech", quality=studio.STOCK_RATE):
+            raise HTTPException(409, "Refresh the voice estimate")
+        payload = dict(brand=brand, actor=auth[1]["id"], version=key, index=index, credits=body.credits)
+        job = jobs.enqueue(studio.SPEECH_JOB, payload, aid, max_attempts=1)
+        return {"job_id": job["id"]}
+
 
 
 @router.get("/versions/{key}/voice/{index}")

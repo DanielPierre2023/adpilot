@@ -130,17 +130,17 @@ class Studio(unittest.TestCase):
 
     def test_reuse_and_credit_limits(self):
         line = self.track.cues[0]
-        with (patch.object(tts, "available", return_value=True),
+        with (patch.object(tts, "_ws_ready", return_value=True),
               patch.object(accounts, "get_or_create", return_value=self.acct),
               patch.object(ent, "reserve", return_value=type("R", (), {"id":"reservation"})()) as reserve,
               patch.object(ent, "commit") as commit, patch.object(ent, "release") as release,
-              patch.object(tts, "synth", return_value=b"stock") as synth,
+              patch.object(tts, "_ws_synth", return_value=b"stock") as synth,
               patch.object(renderer, "measure", return_value=1700)):
             with self.assertRaises(ValueError):
                 studio.speech(self.aid, "demo", self.track, line, 0)
             reserve.assert_not_called()
             for _ in range(2):
-                result = studio.speech(self.aid, "demo", self.track, line, 1)
+                result = studio.speech(self.aid, "demo", self.track, line, 2)
                 self.assertEqual(result["ms"], 1700)
             reserve.assert_called_once()
             synth.assert_called_once()
@@ -149,7 +149,7 @@ class Studio(unittest.TestCase):
             self.assertIsNone(studio.take(self.aid, "demo", self.track, line))
             synth.return_value = None
             with self.assertRaises(ValueError):
-                studio.speech(self.aid, "demo", self.track, line, 1)
+                studio.speech(self.aid, "demo", self.track, line, 2)
             release.assert_called_once()
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "system ffmpeg needed for fixture")
@@ -165,7 +165,7 @@ class Studio(unittest.TestCase):
             self.track.video = up.json()["id"]
             key = self.save()
             route = self.base+"/versions/"+key+"/render"
-            with patch.object(tts, "synth", side_effect=AssertionError("paid call")) as paid:
+            with patch.object(tts, "_ws_synth", side_effect=AssertionError("paid call")) as paid:
                 resp = self.client.post(route, json={"reviewed":True})
                 self.assertEqual(resp.status_code, 202, resp.text)
                 job = jobs.run_one(jobs.get(resp.json()["job_id"], self.aid))
@@ -174,3 +174,67 @@ class Studio(unittest.TestCase):
                 data = gallery.load_video(job["result"]["video_id"])
                 self.assertEqual(data[4:8], b"ftyp")
                 paid.assert_not_called()
+
+    def test_agent_has_no_generation_or_publishing_permissions(self):
+        from adpilot.agent import actions, skills
+        self.assertEqual(actions.FOR_SKILL["localize"], ("localization_studio",))
+        self.assertEqual(actions.estimate("localization_studio"), 0)
+        self.assertIn("localize", [s.id for s in skills.for_plan("creator")])
+        with self.assertRaises(ValueError):
+            actions.parse_args("localization_studio", {"publish": True})
+
+    def test_access_guard(self):
+        from adpilot.api import deps
+
+        self.app.dependency_overrides.clear()
+        self.app.dependency_overrides[deps.current_user] = lambda: {"id":"viewer", "role":"viewer"}
+        self.assertEqual(self.client.get(self.base+"/versions").status_code, 403)
+
+    def test_stock_job_rechecks_permissions_and_reuses_takes(self):
+        from adpilot import users
+        key = self.save()
+        url = self.base+"/versions/"+key+"/voice/0"
+        self.assertEqual(self.client.post(url, json=dict(confirmed=True, credits=0)).status_code, 409)
+
+        def order():
+            return self.client.post(url, json=dict(confirmed=True, credits=2)).json()
+
+        actor = dict(self.actor, accountId=self.aid)
+        with (patch.object(users, "get_user_by_id", return_value=actor) as user,
+              patch.object(ent, "require_active", return_value=self.acct),
+              patch.object(tts, "_ws_ready", return_value=True),
+              patch.object(accounts, "get_or_create", return_value=self.acct),
+              patch.object(ent, "reserve", return_value=type("R", (), {"id":"reservation"})()) as reserve,
+              patch.object(ent, "commit") as commit,
+              patch.object(tts, "_ws_synth", return_value=b"stock") as synth,
+              patch.object(renderer, "measure", return_value=1700)):
+            first = order()
+            user.return_value = None
+            self.assertEqual(jobs.run_one(jobs.get(first["job_id"], self.aid))["status"], "failed")
+            reserve.assert_not_called()
+            user.return_value = actor
+            new = order()
+            used = jobs.run_one(jobs.get(new["job_id"], self.aid))
+            self.assertEqual(used["status"], "succeeded", used)
+            self.assertEqual(order()["ms"], 1700)
+            self.assertEqual(self.client.get(url).content, b"stock")
+            reserve.assert_called_once()
+            synth.assert_called_once()
+            commit.assert_called_once()
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "system ffmpeg needed for fixture")
+    def test_compose_narration_at_offset(self):
+        ff = shutil.which("ffmpeg")
+        src = self.tmp/"src.mp4"
+        subprocess.run([ff, "-loglevel", "error", "-f", "lavfi", "-i", "color=navy:s=320x240:r=30:d=4",
+                        "-c:v", "libx264", str(src)], check=True)
+        audio = subprocess.check_output([ff, "-loglevel", "error", "-f", "lavfi", "-i",
+                                         "sine=frequency=250:duration=1.02", "-f", "wav", "pipe:1"])
+        with patch.object(assemble, "ffmpeg_exe", return_value=ff):
+            cues = [cue("Salut.", "Hello.", 1000, 2000), cue("Mulțumesc.", "Thanks.", 2400, 3400)]
+            clip = renderer.compose(src.read_bytes(), cues, "en", "1:1", 1000, 3400, [audio, audio])
+            data = self.tmp/"output.mp4"
+            data.write_bytes(clip)
+            self.assertTrue(assemble.has_audio(str(data)))
+            self.assertAlmostEqual(assemble.probe_duration(str(data)), 2.4, delta=.05)
+            self.assertEqual(assemble.probe_dims(str(data)), (720, 720))

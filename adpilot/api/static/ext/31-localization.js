@@ -36,7 +36,7 @@
     return n;
   }
   async function render(host, reset=false, preferred='') {
-    if (!reset && session && session.host === host && session.box.isConnected) return;
+    if (!reset && session && session.host === host && session.box.isConnected && session.ready) return;
     if (session) session.stop();
     host.replaceChildren();
     const L = (words[AP.i18n.locale()] || words.en).split('|');
@@ -81,6 +81,7 @@
       const [videos, list] = await Promise.all([api('/videos?limit=200'),api(base+'/versions')]);
       if (s !== session) return;
       const choices = videos.videos.filter(v => v.brand === slug && v.videoId);
+      s.ready=true;
       const layout = node(wrap,'div',undefined,'lc-layout');
       const left = node(layout,'div',undefined,'lc-side');
       const right = node(layout,'div',undefined,'lc-main');
@@ -206,7 +207,20 @@
             button(take,L[27]+' · '+list.credits+' '+L[28],async()=>{
               if(!await confirm(L[27]+' · '+list.credits+' '+L[28]+' · '+(c.spoken||c.text),L[27]))return;
               const path=base+'/versions/'+key+'/voice/'+i;
-              const out=await api(path,{credits:list.credits,confirmed:true});
+              let out=await api(path,{credits:list.credits,confirmed:true});
+              if(out.job_id){
+                const id=out.job_id;
+                for(let attempt=0;attempt<125;attempt++){
+                  if(session!==s)return;
+                  const job=await api('/jobs/'+encodeURIComponent(id));
+                  if(job.status==='failed')throw Error(job.error||L[22]);
+                  if(job.status==='succeeded'){out=job.result;break;}
+                  note.textContent=job.status+' · '+(job.progress?.pct||0)+'%';
+                  await new Promise(resolve=>setTimeout(resolve,2400));
+                }
+                if(out.job_id)throw Error(L[48]);
+                note.textContent=L[23];
+              }
               preview.src=path;preview.hidden=false;
               hint.textContent=(out.ms/1000).toFixed(2)+' s · '+(out.speed?out.speed.toFixed(2)+'×':L[29]);
             });

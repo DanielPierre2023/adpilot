@@ -16,6 +16,8 @@ from . import local_render, localize as loc
 VERSIONS = "local_versions"
 UPLOADS = "local_uploads"
 JOB = "local.compose"
+SPEECH_JOB = "local.speech"
+STOCK_RATE = "premium"  # match the billed HD stock speech model, independent of avatar tiers
 Voice = Literal["warm", "bright", "calm", "deep"]
 LAYOUT = Literal["9:16", "1:1", "4:5", "16:9"]
 ID = r"^lv[a-f0-9]{24}$"
@@ -119,9 +121,9 @@ def speech(aid, brand, track, line, limit):
     old = take(aid, brand, track, line)
     if old:
         return old
-    if ent.credits_for("speech", quality="economy") != limit:
+    if ent.credits_for("speech", quality=STOCK_RATE) != limit:
         raise ValueError("Refresh the voice estimate")
-    if not tts.available():
+    if not tts._ws_ready():
         raise ValueError("Speech is unavailable")
     store = get_store()
     key = take_key(brand, track, line)
@@ -138,7 +140,7 @@ def speech(aid, brand, track, line, limit):
     update(seq, "starting")
     res = None
     try:
-        res = ent.reserve(aid, "speech", quality="economy", meta={"brand": brand, "localization": True},
+        res = ent.reserve(aid, "speech", quality=STOCK_RATE, meta={"brand": brand, "localization": True},
                           idempotency_key=f"{key}.{seq}")
         update(seq+1, "recording", reservation=res.id)
     except Exception:
@@ -147,8 +149,9 @@ def speech(aid, brand, track, line, limit):
         update(seq+1, "failed")
         raise
     try:
-        audio = tts.synth(line.spoken or line.text, track.voice, track.target,
-                          source="house", account=accounts.get_or_create(aid))
+        # Pin the stock provider. Its guard checks house spend before submitting.
+        # Falling back to a different engine could silently change the approved voice.
+        audio = tts._ws_synth(line.spoken or line.text, track.voice, track.target, accounts.get_or_create(aid))
         if not audio:
             raise ValueError("Speech provider returned no audio")
         length = local_render.measure(audio)
@@ -165,6 +168,38 @@ def speech(aid, brand, track, line, limit):
     ent.commit(res, ref=key)
     update(seq+3, "ready", **data)
     return data
+
+
+def timing(track, index, info):
+    cue = track.cues[index]
+    gap = track.cues[index+1].start-cue.end if index+1 < len(track.cues) else 0
+    try:
+        speed = loc.fit(info["ms"], cue.end-cue.start, gap)
+    except ValueError:
+        speed = None
+    return {"ms": info["ms"], "speed": speed}
+
+
+@jobs.register(SPEECH_JOB)
+def voice_job(ctx):
+    from .. import accounts, auth, clients, entitlements as ent, users
+    aid, p = ctx.account_id, ctx.payload
+    actor = users.get_user_by_id(p["actor"])
+    if (not actor or accounts.current_account_id(actor) != aid
+            or not auth.has_permission(actor, "campaigns.manage")
+            or not clients.brand_allowed(actor, p["brand"])):
+        raise jobs.PermanentError("Access changed before recording")
+    try:
+        acct = ent.require_active(aid)
+        if not ent.plan(acct.get("plan"))["video"]:
+            raise jobs.PermanentError("A video plan is required")
+        track = read(aid, p["brand"], p["version"])
+        i = int(p["index"])
+        ctx.progress(15, "Preparing narration")
+        info = speech(aid, p["brand"], track, track.cues[i], int(p["credits"]))
+        return timing(track, i, info)
+    except (ValueError, LookupError, ent.EntitlementError) as exc:
+        raise jobs.PermanentError(str(exc)[:160]) from None
 
 
 def selection(track, clip):
