@@ -30,19 +30,29 @@ def main():
             except Exception:
                 code = 0
             sys.exit(f"Temporary staging {operation} failed HTTP {r.status_code} / {code}")
+    def absent():
+        listing = requests.get(url.rsplit("/", 1)[0],headers=headers,timeout=25,allow_redirects=False)
+        require(listing,"check")
+        payload = listing.json()
+        rows = payload['result']
+        if not isinstance(rows,list) or not all(isinstance(obj.get('id'),str) for obj in rows):
+            sys.exit("Unable to verify staging worker list.")
+        if (payload.get('result_info') or {}).get('total_pages',1) > 1:
+            sys.exit("Ambiguous staging worker list.")
+        return not any(obj["id"] == script for obj in rows)
     marker = work / 'inbox-owner'
     if sys.argv[1] == "remove":
         if not marker.exists() or marker.read_text() != script:
             return
         for delay in (1,3,7):
             r=call("DELETE")
-            if r.status_code in (200,204,404) and call('GET','/settings').status_code==404:
+            if r.status_code in (200,204,404) and absent():
                 print("Verified deletion of this run's temporary staging inbox.")
                 marker.unlink()
                 return
             time.sleep(delay)
         sys.exit("Check temporary inbox deletion")
-    if sys.argv[1] != "create" or call("GET","/settings").status_code != 404:
+    if sys.argv[1] != "create" or not absent():
         sys.exit("Cannot confirm an unused staging name")
     token = 'Bearer '+secrets.token_urlsafe(32)
     (work/'poll').write_text(token)
