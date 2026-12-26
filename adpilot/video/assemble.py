@@ -331,8 +331,8 @@ def face_band(frame, *, min_row: float = 0.12, pad: float = 0.0) -> Optional[tup
 
 
 def _presenter_zones(W, H, frame, face, aspect, movement):
-    """Project the sampled face into the fitted shot. Reserve the lower part of
-    a vertical presenter shot for potential hand motion, never over the face.
+    """Project the sampled face into the fitted shot. Reserve space below
+    the face for gestures according to the framing of a vertical presenter.
     No face estimate means the usual lower captions are safer than guessing.
     """
     from .fit import mismatch
@@ -348,7 +348,13 @@ def _presenter_zones(W, H, frame, face, aspect, movement):
     boxes = [(0, y0, W, y1)]
     if (aspect == "9:16" and movement != "close" and y1 <= .54 * H
             and height >= .85 * H):
-        boxes.append((0, int(.59 * H), W, H))
+        # A full-length presenter gestures across the torso. Reserve that
+        # band only when both the direction and projected face support it.
+        # The lower safe strip then falls across the thighs.
+        if movement == "wide" and y1 <= .30 * H:
+            boxes.append((0, y1, W, int(.59 * H)))
+        else:
+            boxes.append((0, int(.59 * H), W, H))
     return boxes
 
 
