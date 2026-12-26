@@ -268,6 +268,30 @@ class JSONStore(Store):
             self._write_json_atomic(path, state)
             return True
 
+    def set_twin_framing(self, account_id, tid, look_id, result):
+        """Like framing:annotate, never recreate or reorder a twin after a slow analysis."""
+        from ..twin import framing
+
+        aid, tid = _rec.norm_account(account_id), _rec.check_rid(tid)
+        mid = result["imageId"]
+        if not framing.current(result, mid) or aid in (_rec.PLATFORM, _rec.HOUSE_CAST):
+            return False
+        with self._locked():
+            rec = self.get_record("twins", tid, aid)
+            owner = self.get_record("media_owner", mid, _rec.PLATFORM) or {}
+            if (not rec or rec.get("status") != "ready" or not (rec.get("consent") or {}).get("verifiedAt")
+                    or owner.get("owner") != aid or owner.get("kind") != "image"):
+                return False
+            source = rec if look_id is None else next(
+                (lk for lk in rec.get("looks", []) if lk.get("id") == look_id), None)
+            if (not source or source.get("status", "ready") != "ready"
+                    or source.get("portraitId" if look_id is None else "imageId") != mid):
+                return False
+            source["framing"] = {k: result[k] for k in ("imageId", "mode", "version")}
+            path = self._child(self._rec_dir("records", aid, "twins"), f"{tid}.json")
+            self._write_json_atomic(path, rec)
+            return True
+
     def put_record(self, collection, rid, data, account_id):
         a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
         rec = _rec.stamp(data, r, a)

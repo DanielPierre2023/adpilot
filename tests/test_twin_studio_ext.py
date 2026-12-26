@@ -88,3 +88,38 @@ def test_twin_view_is_bundled_with_its_rail_icon():
 
     bundle = routes_static.extensions_bundle()[0].decode("utf-8")
     assert "AP.registerView({ id: 'twin'" in bundle
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_ro_editor_matches_narration_keys_and_credits(tmp_path):
+    """Use the production JS helpers without a network or a provider."""
+    from adpilot.twin import scripts
+
+    src = SRC.read_text(encoding="utf-8")
+    helpers = src[src.index("  function sceneSeconds("):src.index("  function drawScript(")]
+    lines = ["Micro 3.", "micro trei.", "Ştiri la pupitru", "Știri la pupitru", "micro.ro",
+             "Micro 3-lea", "Micro 3,5", "Micro 3/4", "Micro 30", "Mă plimb prin MICRO 3."]
+    scenes = [{"text": t} for t in lines[:4]]
+    rec = dict(language="ro", rung="standard", scenes=scenes)
+    estimate = scripts.estimate(rec, {})
+    credits = {"avatar_per_block": {"standard": estimate["per_block"]},
+               "speech_per_1k": {"economy": estimate["speech_per_1k"]}}
+    program = ("var S = {cat: {credits: " + json.dumps(credits) + "}};\n"
+               + helpers + "\nconst lines = " + json.dumps(lines) + ";\n"
+               + "const rec = " + json.dumps(rec) + ";\n"
+               + """const spoken = lines.map(t=>roSpeech(t));
+const ro = localEstimate(rec);
+rec.language = 'en';
+const en = localEstimate(rec);
+rec.language = 'ro';
+rec.scenes[0].current = true;
+const mixed = localEstimate(rec);
+console.log(JSON.stringify({spoken, ro, en, mixed}));
+""")
+    path = tmp_path / "estimate.js"
+    path.write_text(program, encoding="utf-8")
+    result = json.loads(subprocess.check_output(["node", str(path)], text=True, timeout=15))
+    assert result["spoken"] == [scripts.spoken_text(rec, {"text": t}) for t in lines]
+    assert result["ro"]["credits"] == estimate["credits"]
+    assert result["en"]["credits"] == scripts.estimate(dict(rec, language="en"), {})["credits"]
+    assert result["mixed"]["credits"] == scripts.estimate(dict(rec, scenes=scenes[1:]), {})["credits"]

@@ -60,6 +60,11 @@ QUALITIES = ("draft", "standard", "premium", "4k")
 ASPECTS = ("9:16", "16:9", "1:1", "4:5")
 
 
+def _speech_mime(audio: bytes) -> str:
+    """Preserve PCM WAV references and returned takes without resampling."""
+    return "audio/wav" if audio[:4] == b"RIFF" and audio[8:12] == b"WAVE" else "audio/mpeg"
+
+
 class ProviderError(RuntimeError):
     """A provider call failed (network, 5xx, rate limit). Worth trying another provider."""
 
@@ -671,13 +676,15 @@ class WaveSpeedProvider(VideoProvider):
     TWIN_ASPECTS = ("9:16", "1:1", "16:9", "4:5")
     SPEECH_LANG = {"en": "English", "ro": "Romanian", "el": "Greek", "fr": "French", "de": "German"}
 
-    def twin_avatar_body(self, model: str, image_url: str, audio_url: str, prompt: str, aspect: str) -> dict:
+    def twin_avatar_body(self, model: str, image_url: str, audio_url: str, prompt: str, aspect: str,
+                         *, restrained: bool = False) -> dict:
         fam = self.avatar_family(model)
         payload: dict = {"image": image_url, "audio": audio_url}
         if prompt:
             payload["prompt"] = prompt[:1000]
         if fam == "heygen":
-            payload.update(resolution="1080p", expressiveness="medium")
+            low = restrained and model == "heygen/avatar-iv"
+            payload.update(resolution="1080p", expressiveness="low" if low else "medium")
             if aspect in self.TWIN_ASPECTS:
                 payload["aspect_ratio"] = aspect
         elif fam == "seedance":
@@ -685,18 +692,16 @@ class WaveSpeedProvider(VideoProvider):
         return payload
 
     def submit_twin_avatar(self, model: str, image: bytes, mime: str, audio: bytes, prompt: str,
-                           aspect: str, key: str) -> Submitted:
+                           aspect: str, key: str, *, restrained: bool = False) -> Submitted:
         """Upload the twin's picture and the speech, start ``model``; same poll."""
         if not model or not self._MODEL_RE.match(model):
             raise ProviderRejected("wavespeed: no talking-avatar model on this rung")
         if not image or not audio:
             raise ProviderRejected("wavespeed: a twin clip needs a picture and speech")
         image_url = self._upload(image, mime, key, "twin")
-        # Instant voices may return PCM WAV. Preserve the original speech timebase
-        # and identify the bytes correctly to the avatar decoder.
-        audio_mime = "audio/wav" if audio[:4] == b"RIFF" and audio[8:12] == b"WAVE" else "audio/mpeg"
-        audio_url = self._upload(audio, audio_mime, key, "speech")
-        return self._submit_json(model, self.twin_avatar_body(model, image_url, audio_url, prompt, aspect), key)
+        audio_url = self._upload(audio, _speech_mime(audio), key, "speech")
+        body = self.twin_avatar_body(model, image_url, audio_url, prompt, aspect, restrained=restrained)
+        return self._submit_json(model, body, key)
 
     def speech_body(self, model: str, text: str, language: str, *, reference_audio_url: str = "",
                     voice_id: str = "") -> dict:
@@ -723,7 +728,9 @@ class WaveSpeedProvider(VideoProvider):
             raise ProviderRejected("wavespeed: no speech model on this rung")
         if not (text or "").strip():
             raise ProviderRejected("wavespeed: nothing to say")
-        ref_url = self._upload(reference_audio, "audio/mpeg", key, "reference") if reference_audio else ""
+        ref_url = ""
+        if reference_audio:
+            ref_url = self._upload(reference_audio, _speech_mime(reference_audio), key, "reference")
         body = self.speech_body(model, text.strip(), language, reference_audio_url=ref_url, voice_id=voice_id)
         return self._submit_json(model, body, key)
 

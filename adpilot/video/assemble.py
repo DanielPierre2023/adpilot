@@ -330,6 +330,115 @@ def face_band(frame, *, min_row: float = 0.12, pad: float = 0.0) -> Optional[tup
     return max(0.0, best[0] / H - pad), min(1.0, (best[1] + 1) / H + pad)
 
 
+def _presenter_zones(W, H, frame, face, aspect, movement):
+    """Project the sampled face into the fitted shot. Reserve space below
+    the face for gestures according to the framing of a vertical presenter.
+    No face estimate means the usual lower captions are safer than guessing.
+    """
+    from .fit import mismatch
+
+    if not face or frame is None:
+        return []
+    sw, sh = frame.size
+    fit = min if mismatch(sw, sh, W, H) else max
+    height = sh * fit(W / sw, H / sh)
+    origin = (H - height) / 2
+    y0 = max(0, int(origin + height * (face[0] - .03)))
+    y1 = min(H, int(origin + height * (face[1] + .03)))
+    boxes = [(0, y0, W, y1)]
+    if (aspect == "9:16" and movement != "close" and y1 <= .54 * H
+            and height >= .85 * H):
+        # A full-length presenter gestures across the torso. Reserve that
+        # band only when both the direction and projected face support it.
+        # The lower safe strip then falls across the thighs.
+        if movement == "wide" and y1 <= .30 * H:
+            boxes.append((0, y1, W, int(.59 * H)))
+        else:
+            boxes.append((0, int(.59 * H), W, H))
+    return boxes
+
+
+def _quiet_caption_edge(clip, duration, W, H, bounds, left, right):
+    """Choose one quiet edge for the entire shot, or keep the current layout.
+
+    Use the change in brightness across frames. Require a clear
+    improvement and no worse placement for any card. Bound sample count and
+    read only the already fitted, locally encoded scene.
+    """
+    import numpy as np
+
+    try:
+        rate = min(6., 120 / duration)
+        raw = subprocess.check_output(
+            [ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror", "-threads", "2", "-i", str(clip),
+             "-an", "-vf", f"fps={rate:.6f},scale=90:160:flags=area", "-frames:v", "120",
+             "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"], timeout=30, stderr=subprocess.DEVNULL)
+        frames = np.frombuffer(raw, np.uint8).reshape(-1, 160, 90)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return None
+    if len(frames) < 4:
+        return None
+    motion = np.ptp(frames, axis=0)
+
+    def score(edge):
+        scores = []
+        for x, y, r, b in bounds:
+            if edge == "left":
+                x, r = left, left + r - x
+            elif edge == "right":
+                x, r = right - (r - x), right
+            area = motion[y*160//H:(b*160 + H-1)//H, x*90//W:(r*90 + W-1)//W]
+            scores.append(area.mean())
+        return np.array(scores)
+
+    center = score(None)
+    if center.max() < 24:
+        return None
+    options = [(score(side), side) for side in ("left", "right")]
+    best, side = min(options, key=lambda item: item[0].max())
+    if best.max() <= min(16, center.max() / 2) and (best <= center).all():
+        return side
+    return None
+
+
+def _align_presenter_cards(clip, W, H, window, segments, frames):
+    """Only slide cards horizontally between the face and gesture exclusions.
+    Never split a card at a scene cut or select a different edge for each word.
+    """
+    from PIL import Image
+    from .captions import safe_zone
+
+    start, end, zones = window
+    if len(zones) != 2:
+        return
+    top, right, bottom, left = safe_zone("9:16")
+    margin = int(min(W, H) * .025)
+    left, right = int(W * left) + margin, int(W * (1 - right)) - margin
+    cards = {}
+    for seg, image in zip(segments, frames):
+        if seg.end <= start or seg.start >= end:
+            continue
+        if seg.start < start or seg.end > end:
+            return
+        with Image.open(image) as img:
+            bounds = img.getbbox()
+        if (not bounds or bounds[1] < max(zones[0][3], H * top)
+                or bounds[3] > min(zones[1][1], H * (1 - bottom)) or bounds[2]-bounds[0] > right-left):
+            return
+        cards[image] = bounds
+    if not cards:
+        return
+    side = _quiet_caption_edge(clip, end-start, W, H, set(cards.values()), left, right)
+    if not side:
+        return
+    for image, box in cards.items():
+        with Image.open(image) as img:
+            card = img.crop(box)
+        result = Image.new("RGBA", (W, H))
+        result.paste(card, (left if side == "left" else right-card.width, box[1]))
+        result.save(image)
+
+
 def sample_frame(path: str, at: float, workdir: str, name: str):
     """A small PIL image of the clip at ``at`` seconds (None when ffmpeg cannot read it)."""
     from PIL import Image
@@ -461,6 +570,7 @@ class SceneInput:
     voice_delay: float = 0.15
     words: Optional[list] = None      # captions.Word list: the voice-over's word times, from its start
     presenter: bool = False
+    movement: str = ""                 # optional Twin Studio framing hint
 
 
 @dataclass
@@ -556,6 +666,9 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
     t = 0.0
     title_bands: list[float] = []
     face_boxes: list[tuple[int, int, int, int]] = []
+    avoid_windows = []
+    ro = (spot.language or "").lower().replace("_", "-").split("-")[0] == "ro"
+    ro_presenter = ro and any(sc.presenter for sc in spot.scenes)
     for i, sc in enumerate(spot.scenes):
         d = max(0.5, float(sc.duration))
         ov = wd / f"ov{i}.png"
@@ -573,7 +686,9 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
             except Exception:
                 frame = None
         fb = face_band(frame)
-        if fb:                                  # captions keep a little clear of the chin and hairline
+        if ro and sc.presenter:
+            avoid_windows.append((t, t + d, _presenter_zones(W, H, frame, fb, spot.aspect, sc.movement)))
+        elif fb:                                # captions keep a little clear of the chin and hairline
             face_boxes.append((int(W * 0.07), int(H * max(0.0, fb[0] - 0.03)), int(W * 0.93),
                                int(H * min(1.0, fb[1] + 0.03))))
         if (sc.text or "").strip():
@@ -655,7 +770,14 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         body_end = total - (float(spot.end_card.get("duration") or 0) if spot.end_card else 0.0)
         segs, frames, rep = _caps.plan(caps, style, W, H, aspect=spot.aspect, body_end=body_end, timed=timed,
                                        headline=bool(title_bands), watermark=spot.kit.watermark,
-                                       headline_bands=title_bands, avoid_extra=face_boxes, workdir=str(wd))
+                                       headline_bands=title_bands, avoid_extra=face_boxes, workdir=str(wd),
+                                       avoid_windows=avoid_windows)
+        if (ro_presenter and spot.aspect == "9:16" and rep.style == "highlight"
+                and not style.get("position") and not title_bands and not face_boxes):
+            for window in avoid_windows:
+                i = starts.index(window[0])
+                if spot.scenes[i].kind == "clip":
+                    _align_presenter_cards(wd / f"seg{i}.mp4", W, H, window, segs, frames)
         cap_report = rep.as_dict()
         if segs:
             from PIL import Image
@@ -663,8 +785,13 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
             blank = wd / "capblank.png"
             Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(blank)
             lst = wd / "captions.txt"
-            _caps.write_overlay_list(segs, frames, str(blank), total, str(lst))
+            _caps.write_overlay_list(segs, frames, str(blank), total, str(lst), fps=FPS if ro else None)
             args += ["-f", "concat", "-safe", "0", "-i", str(lst)]
+            if ro_presenter and len(spot.scenes) > 1:
+                # The segments are already CFR. Count them on the same integer
+                # grid as the caption stream at fractional-second joins.
+                vchain += f"[{vlast}]settb=expr=1/{FPS},setpts=N[grid];"
+                vlast = "grid"
             vchain += (f"[{n_in}:v]format=rgba,fps={FPS}[capv];"
                        f"[{vlast}][capv]overlay=0:0:eof_action=pass[cv0];")
             vlast = "cv0"
@@ -683,8 +810,9 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         vo_inputs.append((n_in, 0.3))
         n_in += 1
     for j, (idx, at) in enumerate(vo_inputs):
-        ms = int(at * 1000)
-        aparts.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[vo{j}];")
+        # A 30 fps frame is exactly 1600 audio samples, but a fractional millisecond.
+        delay = f"{round(at * 48000)}S" if ro_presenter else str(int(at * 1000))
+        aparts.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={delay}|{delay}[vo{j}];")
         vo_labels.append(f"[vo{j}]")
     music = None
     if spot.music_path:
@@ -712,6 +840,12 @@ def assemble(spot: SpotInput, workdir: str, out_path: str, *,
         alast = f"{n_in}:a"
         n_in += 1
     aparts.append(f"[{alast}]apad,atrim=0:{total:.3f},aresample=48000[aout]")
+    # Keep sparse caption frames and independently delayed narration in
+    # separate filter graphs. With several voices the combined graph can
+    # stall or shift later lines when the overlay waits for another image.
+    if ro_presenter and vchain and len(vo_inputs) > 1:
+        args += ["-filter_complex", vchain.rstrip(";")]
+        vchain = ""
     fc = vchain + "".join(aparts)
     vmap = f"[{vlast}]" if vlast != "0:v" else "0:v"
     vcodec = (["-c:v", "libx264", "-preset", "medium" if spot.quality in ("premium", "4k") else "veryfast",

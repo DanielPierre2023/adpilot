@@ -394,8 +394,12 @@ def maintenance_run(request: Request, _u=Depends(optional_user)):
     from .. import gdpr
 
     _cron_ok(request)
+    deadline = time.time() + 25
     out = gdpr.run_retention()
     out["metrics_flushed"] = metrics.flush()
+    if os.environ.get("ADPILOT_STAGE") == "staging":  # no minute cron there
+        from ..twin.backfill import run_idle
+        run_idle(deadline)
     return out
 
 
@@ -407,12 +411,17 @@ def readyz_detail(request: Request, _u=Depends(optional_user)):
     from ..store import get_store
 
     _cron_ok(request)
+    extra = {}
+    if request.query_params.get("framing") == "1":
+        from ..twin import framing
+        extra["framing_ready"] = framing.healthy()
     try:
         h = get_store().health()
     except Exception as e:
         h = {"ready": False, "status": "error", "detail": type(e).__name__}
     env = os.environ
     return {"ready": bool(h.get("ready")), "status": h.get("status"), "backend": h.get("backend"),
+            **extra,
             "version": __version__,
             **({"staging_revision": env.get("ADPILOT_STAGING_REVISION"),
                 "staging_index_matches": staging_index_matches(env.get("ADPILOT_STAGING_REVISION")),

@@ -137,7 +137,7 @@ def test_saved_look_preflight_and_romanian_hint():
         page.evaluate("""()=>{
           const d={};window.calls=[];
           const t={id:'t1',name:'Sample',status:'ready',language:'ro',portrait:{url:'/original'},
-            looks:[{status:'ready',url:'/blazer',image_id:'look1',prompt:'Navy blazer'}],
+            looks:[{status:'ready',url:'/blazer',image_id:'look1',prompt:'Navy blazer',auto_direction:'desk'}],
             consent:{},voice:{status:'ready',rung:'economy'}};
           window.AdPilot={i18n:{add(l,o){if(l==='en')Object.assign(d,o)}}, t:k=>d[k]||k,toast:()=>{},
             safeUrl:u=>u,registerView:v=>window.panel=v, api:async (path,opts)=>{
@@ -157,14 +157,28 @@ def test_saved_look_preflight_and_romanian_hint():
         assert page.locator("select:has(option[value=look1])").input_value() == "look1"
         assert page.locator("img[alt='Navy blazer']").get_attribute("src") == "/blazer"
         page.locator("textarea").fill("Micro în România.")
-        page.get_by_text("Spoken in Romanian",exact=False).wait_for()
+        page.get_by_text("Spoken in Romanian as mi-cro. Subtitles keep Micro.", exact=True).wait_for()
+        page.locator("textarea").fill("În Micro 3.")
+        page.get_by_text("Spoken in Romanian as micro trei. Subtitles keep Micro 3.", exact=True).wait_for()
         page.get_by_text("Add a scene",exact=True).click()
+        movement = page.locator("select:has(option[value=podcast])")
+        assert movement.count() == 2
+        assert movement.last.input_value() == "default"
+        assert movement.first.locator('option[value=default]').text_content() == "Automatic · News desk"
+        saved = page.locator("select:has(option[value=look1])").first
+        saved.select_option("?")
+        assert movement.first.locator('option[value=default]').text_content() == "Automatic"
+        saved.select_option("look1")
+        assert movement.first.locator('option[value=default]').text_content() == "Automatic · News desk"
+        movement.first.select_option("wide")
+        movement.last.select_option("close")
         page.locator("textarea").last.fill("Micro")
         page.get_by_text("Save",exact=True).click()
         requests = page.evaluate("()=>calls")
         assert [x[0] for x in requests] == ["/twins/t1/hd-check","/twins/scripts"]
+        assert [s["direction"] for s in requests[-1][1]["scenes"]] == ["wide","close"]
         assert [s["look_id"] for s in requests[-1][1]["scenes"]] == ["look1","look1"]
-        assert requests[-1][1]["scenes"][0]["text"] == "Micro în România."
+        assert requests[-1][1]["scenes"][0]["text"] == "În Micro 3."
         browser.close()
 
 

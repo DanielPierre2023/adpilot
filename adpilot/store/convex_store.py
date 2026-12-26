@@ -436,6 +436,12 @@ class ConvexStore(Store):
             args["expires"] = expires
         return self._mutation("records:commitControl", args) is True
 
+    def set_twin_framing(self, account_id, tid, look_id, result):
+        return self._mutation("framing:annotate", {
+            "accountId": _rec.norm_account(account_id), "rid": _rec.check_rid(tid),
+            "lookId": look_id, "result": result,
+        }) is True
+
     def put_record(self, collection, rid, data, account_id):
         a, c, r = _rec.norm_account(account_id), _rec.check_collection(collection), _rec.check_rid(rid)
         rec = _rec.stamp(data, r, a)

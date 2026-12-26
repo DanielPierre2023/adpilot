@@ -689,3 +689,78 @@ def test_unrecognized_clone_keeps_private_reference_and_prevents_rebilling(tenv,
     assert v["rung"] == "economy" and v["reviewPrediction"]["ref"]
     assert v["reviewPrediction"]["ref"] not in c.get(path).text
     assert c.post(path + "/voice", json={"rung": "premium"}).status_code >= 400
+
+
+def test_five_directions_one_romanian_take(tenv, monkeypatch):
+    from adpilot.twin import scripts as ts
+
+    c, aid, e, ws = tenv["cust"], tenv["aid"], tenv["e"], tenv["ws"]
+    t, _ = _ready_twin(tenv)
+    c.post(f"/twins/{t['id']}/voice", json={"rung": "economy"})
+    scenes = [{"text": "Bună dimineața! Mă plimb prin Micro 3.", "direction": mode}
+              for mode in ("wide", "close", "podcast", "wide", "close")]
+    s = _script(c, t, language="ro", scenes=scenes, aspects=["9:16"])
+    route = "/twins/scripts/" + s["id"]
+    takes = []
+    def inspect(rec, *args):
+        takes.extend(sc["render"]["audioId"] for sc in rec["scenes"])
+        return {}
+    monkeypatch.setattr(ts, "_assemble_all", inspect)
+    before = e.available(aid)
+    start = len(ws.calls)
+    response = c.post(route + "/render")
+    assert response.status_code == 202, response.text
+    assert response.json()["credits_reserved"] == s["estimate"]["credits"] == 21
+    _drain(tenv, max_ticks=120)
+    saved = c.get(route).json()
+    assert saved["status"] == "ready", saved
+    posts = [x["url"] for x in ws.calls[start:] if x["method"] == "POST"]
+    assert sum(url.endswith("/heygen/voice/turbo") for url in posts) == 1
+    assert sum(url.endswith("/wavespeed-ai/infinitetalk-fast") for url in posts) == 5
+    assert len(takes) == 5 and len(set(takes)) == 1
+    assert saved["credits_used"] == 21 and e.available(aid) == before - 21
+
+
+def test_saved_ro_caption_refresh_is_local_and_never_resubmits(tenv, monkeypatch):
+    from adpilot import gallery, twin
+    from adpilot.twin import scripts as ts
+
+    c, aid = tenv["cust"], tenv["aid"]
+    t, _ = _ready_twin(tenv)
+    c.post(f"/twins/{t['id']}/voice", json={"rung": "economy"})
+    s = _script(c, t, language="ro", scenes=[{"text": "Bună. Micro 3."}], aspects=["9:16"])
+    route = "/twins/scripts/" + s["id"]
+    rec = ts.get(aid, s["id"])
+    scene = rec["scenes"][0]
+    scene["render"] = dict(videoId=gallery.save_video(_clip(), aid)[0],
+                           audioId=gallery.save_audio(_mp3(), aid)[0], seconds=2,
+                           hash=ts.scene_hash(rec, scene, twin.get(aid, t["id"]), legacy=True))
+    rec.update(status="ready", outputs={"9:16": {"url": "old"}})
+    ts._put(rec, s["id"], aid)
+    cost = tenv["e"].available(aid)
+    calls = len(tenv["ws"].calls)
+    assembled = []
+
+    def assemble(record, *_):
+        assembled.append(record["captionStyle"])
+        return {"9:16": {"url": "refreshed"}}
+
+    monkeypatch.setattr(ts, "_assemble_all", assemble)
+    assert c.get(route).json()["can_assemble"]
+    for style in ["highlight", "box"]:
+        assert c.patch(route, json={"caption_style": style}).json()["estimate"]["credits"] == 0
+        res = c.post(route + "/render?assembly_only=true")
+        assert res.status_code == 202, res.text
+        assert res.json()["credits_reserved"] == 0
+        _drain(tenv)
+        assert not c.get(route).json()["can_assemble"]
+        assert c.post(route + "/render").status_code == 409
+    assert assembled == ["highlight", "box"]
+    # A missing take cannot silently cause paid replacement.
+    rec = ts.get(aid, s["id"])
+    rec["scenes"][0]["render"]["audioId"] = "missing"
+    ts._put(rec, s["id"], aid)
+    assert c.post(route + "/render").status_code == 409
+    assert c.post(route + "/render?assembly_only=true").status_code == 409
+    assert tenv["e"].available(aid) == cost
+    assert len(tenv["ws"].calls) == calls

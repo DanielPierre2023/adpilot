@@ -92,3 +92,53 @@ def test_stale_removal_cannot_delete_replacement(tenv):
     assert c.post(path, json={"action": "remove", "selected": original}).status_code == 409
     assert c.post(path, json=change).status_code == 409
     assert gallery.load_image(new) and gallery.load_image(original)
+
+
+def test_private_framing_lifetime(tenv, monkeypatch):
+    from adpilot.twin import framing
+
+    calls = []
+    def analyze(data):
+        assert data
+        calls.append(True)
+        return {"mode": ("close", "desk", "wide")[len(calls)-1], "face": [0, 0, 1, 1], "props": ["private"]}
+
+    monkeypatch.setattr(framing, "analyze", analyze)
+    c = tenv["cust"]
+    t, original = _ready_twin(tenv)
+    path = "/twins/" + t["id"]
+    url = path + "/appearance"
+    assert t["portrait"]["auto_direction"] == "close"
+    assert "framing" not in t and "face" not in t["portrait"]
+    params = {"action": "import", "image": picture(), "authorized": True}
+    assert tenv["other"].post(url, json=params).status_code == 404
+    assert c.post(url, json=dict(params, authorized=False)).status_code == 409
+    assert len(calls) == 1
+    result = c.post(url, json=params).json()
+    assert result["looks"][0]["auto_direction"] == "desk"
+    assert "props" not in result["looks"][0]
+    result = c.post(url, json=dict(params, action="replace", selected=original)).json()
+    assert result["portrait"]["auto_direction"] == "wide"
+    assert result["looks"][0]["auto_direction"] == "desk"
+    result = c.post(url, json={"action": "remove"}).json()
+    assert result["portrait"]["auto_direction"] is None
+    assert c.get(path).json()["looks"][0]["auto_direction"] == "desk"
+    assert len(calls) == 3
+
+
+def test_deletion_during_analysis_stays_deleted(tenv, monkeypatch):
+    from adpilot import twin
+    from adpilot.twin import framing
+
+    monkeypatch.setattr(framing, "analyze", lambda _: None)
+    t, mid = _ready_twin(tenv)
+    aid, tid = tenv["aid"], t["id"]
+
+    def delete_while_analyzing(data):
+        assert twin.delete(aid, tid)
+        return {"mode": "desk"}
+
+    monkeypatch.setattr(framing, "analyze", delete_while_analyzing)
+    framing.after_save(aid, tid, mid)
+    assert twin.get(aid, tid) is None
+    assert tenv["cust"].get("/twins/" + tid).status_code == 404

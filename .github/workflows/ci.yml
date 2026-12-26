@@ -29,6 +29,10 @@ jobs:
         with: { python-version: "3.11" }
       # the same pinned, hashed dependencies the container installs
       - run: pip install --require-hashes -r requirements.lock && pip install -r requirements.txt pytest
+      - name: Install and verify network-isolated visual analysis
+        run: |
+          python scripts/install_framing.py
+          python -I -B adpilot/twin/_framing_worker.py --check
       # `python -m pytest` puts the repo root on sys.path so `import adpilot` works
       - run: python -m pytest -q
 

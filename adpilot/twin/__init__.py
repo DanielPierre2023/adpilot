@@ -42,6 +42,7 @@ import unicodedata
 from typing import Optional
 
 from .. import jobs
+from . import framing
 from ..video import pipeline as pl
 
 _log = logging.getLogger("adpilot.twin")
@@ -179,12 +180,19 @@ def public(rec: dict) -> dict:
     from ..private_tools.policy import enabled
     c = rec.get("consent") or {}
     v = rec.get("voice") or {}
+    def automatic(source, mid):
+        record = source.get("framing")
+        if rec.get("status") == "ready" and framing.current(record, mid):
+            return record["mode"]
+        return None
+
     looks = [{"id": lk.get("id"), "image_id": lk.get("imageId"), "url": lk.get("url"), "prompt": lk.get("prompt"),
-              "status": lk.get("status") or "ready"} for lk in rec.get("looks") or []]
+              "auto_direction": automatic(lk, lk.get("imageId")), "status": lk.get("status") or "ready"} for lk in rec.get("looks") or []]
     return {"id": rec.get("id"), "name": rec.get("name"), "language": rec.get("language"),
             "status": rec.get("status"),
             "default_look_id": rec.get("defaultLookId"),
-            "portrait": {"image_id": rec.get("portraitId"), "url": rec.get("portraitUrl")},
+            "portrait": {"image_id": rec.get("portraitId"), "url": rec.get("portraitUrl"),
+                         "auto_direction": automatic(rec, rec.get("portraitId"))},
             "consent": {"sentence": c.get("sentence"), "code": c.get("code"), "clip_video_id": c.get("clipVideoId"),
                         "clip_seconds": c.get("clipSeconds"), "verified_at": c.get("verifiedAt"), "encrypted": bool(c.get("protected")),
                         "private_renewal": bool(not c.get("protected") and rec.get("language") == "en"
@@ -329,6 +337,7 @@ def delete(aid: str, tid: str) -> bool:
     rec.pop("previousConsent", None)
     media = [c.get("audioId")] + [lk.get("imageId") for lk in rec.get("looks") or []]
     _forget_media(media)
+    rec.pop("framing", None)
     rec.update(status="deleted", looks=[], voice={"status": "none"},
                consent={**c, "audioId": None, "clipVideoId": c.get("clipVideoId")})
     _put(rec, tid, aid)
@@ -457,6 +466,7 @@ def run_verify(ctx: jobs.JobContext) -> dict:
     _put(rec, tid, aid)
     if old_audio and old_audio != saved[0]:
         _forget_media([old_audio])
+    framing.after_save(aid, tid, rec.get("portraitId"))
     return {"status": "ready", "checks": checks}
 
 
@@ -610,6 +620,8 @@ def run_look(ctx: jobs.JobContext) -> dict:
         _put(rec, tid, aid)
         if res:
             ent.commit(res, used_units=1, ref=f"twin-look:{tid}:{lid}")
+        if rec.get("status") == "ready":
+            framing.after_save(aid, tid, saved[0], look_id=lid)
         return {"image_id": saved[0], "url": saved[1]}
     except (jobs.Reschedule, jobs.PermanentError):
         raise
