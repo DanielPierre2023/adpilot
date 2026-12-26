@@ -463,10 +463,10 @@ def run_verify(ctx: jobs.JobContext) -> dict:
     old_audio = c.get("audioId")
     c.update(audioId=saved[0], protected=protected, clipSeconds=round(seconds, 1), verifiedAt=time.time(), checks=checks, error=None)
     rec.update(consent=c, status="ready", error=None)
-    framing.attach(rec, aid, rec.get("portraitId"))
     _put(rec, tid, aid)
     if old_audio and old_audio != saved[0]:
         _forget_media([old_audio])
+    framing.after_save(aid, tid, rec.get("portraitId"))
     return {"status": "ready", "checks": checks}
 
 
@@ -617,11 +617,11 @@ def run_look(ctx: jobs.JobContext) -> dict:
         if not saved:
             raise RuntimeError("could not store the look")
         look.update(status="ready", imageId=saved[0], url=saved[1], sub=None, error=None)
-        if rec.get("status") == "ready":
-            framing.attach(look, aid, saved[0], data)
         _put(rec, tid, aid)
         if res:
             ent.commit(res, used_units=1, ref=f"twin-look:{tid}:{lid}")
+        if rec.get("status") == "ready":
+            framing.after_save(aid, tid, saved[0], look_id=lid)
         return {"image_id": saved[0], "url": saved[1]}
     except (jobs.Reschedule, jobs.PermanentError):
         raise

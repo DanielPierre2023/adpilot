@@ -108,3 +108,10 @@ class Framing(unittest.TestCase):
                 self.assertNotIn("private", cue)
                 self.assertNotIn("microphone", cue)
                 self.assertNotIn("gesture", cue)
+
+    def test_deploy_probe_needs_successful_isolated_worker(self):
+        with patch.object(framing, "_run", return_value=None) as run:
+            self.assertFalse(framing.healthy())
+            run.assert_called_once_with(b"", "--check")
+        if framing.available():
+            self.assertTrue(framing.healthy())

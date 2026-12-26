@@ -19,27 +19,40 @@ def available() -> bool:
     return sys.platform.startswith("linux") and (_RUNTIME / "pose_landmarker_lite.task").is_file()
 
 
-def analyze(data: bytes) -> dict | None:
-    """Return coarse observations. None means unavailable, distinct from an ambiguous photo."""
-    if not data or len(data) > _MAX_BYTES or not available():
-        return None
-    if not _SLOTS.acquire(timeout=3):
+def _run(data, *args):
+    if not available() or not _SLOTS.acquire(timeout=3):
         return None
     try:
         # A fresh process prevents cross-request state and isolates native decoders.
         # No account context, service credentials, inherited sockets or temporary image files.
         proc = subprocess.run(
-            [sys.executable, "-I", "-B", str(_WORKER)], input=data, timeout=12,
+            [sys.executable, "-I", "-B", str(_WORKER), *args], input=data, timeout=12,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
             env={"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "LANG": "C.UTF-8"},
         )
-        result = json.loads(proc.stdout)
-        if isinstance(result, dict) and result.get("mode") in MODES:
-            return result
+        return proc.stdout
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         _log.warning("Framing worker unavailable (%s)", type(exc).__name__)
     finally:
         _SLOTS.release()
+    return None
+
+
+def healthy() -> bool:
+    """Deploy probe. The isolated child checks all four models and denies network access."""
+    return bool(_run(b"", "--check"))
+
+
+def analyze(data: bytes) -> dict | None:
+    """Return coarse observations. None means unavailable, distinct from an ambiguous photo."""
+    if not data or len(data) > _MAX_BYTES:
+        return None
+    try:
+        result = json.loads(_run(data) or b"null")
+    except ValueError:
+        return None
+    if isinstance(result, dict) and result.get("mode") in MODES:
+        return result
     return None
 
 
@@ -72,6 +85,20 @@ def attach(target, aid, image_id, pixels=None):
     except Exception as exc:
         # A missing model must never roll back a successful consent, import or paid look.
         _log.warning("Skipping framing on attachment (%s)", type(exc).__name__)
+
+
+def after_save(aid, tid, image_id, look_id=None):
+    """A job must never write an old twin snapshot back after running inference.
+    Commit the normal receipt first, then conditionally patch only the eligible photo.
+    """
+    from ..video import pipeline
+    target = {}
+    attach(target, aid, image_id)
+    if "framing" in target:
+        try:
+            pipeline._store().set_twin_framing(aid, tid, look_id, target["framing"])
+        except Exception as exc:
+            _log.warning("Framing update deferred (%s)", type(exc).__name__)
 
 
 def pin(scene, twin, image_id, image):

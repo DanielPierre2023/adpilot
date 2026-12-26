@@ -125,3 +125,34 @@ test("expired leases and failed images defer without starving other accounts", a
   await expire("wake");
   expect((await claim()).ticket.imageId).toBe("picturea");
 });
+
+test("late photo analysis cannot re-create, replace or revert the current twin", async () => {
+  const { t, twin, owner, get } = setup();
+  const annotate = (id = "portrait1", lookId: string | null = null) =>
+    t.mutation(api.framing.annotate, { ...key, accountId: "a", rid: rid(1), lookId, result: snapshot(id) });
+  await owner("portrait1", "a");
+  await owner("look0001", "a");
+  await twin(1, "a", { portraitId: "portrait1", voice: { status: "new" },
+    looks: [{ id: "look", imageId: "look0001", status: "ready" }] });
+  await expect(t.mutation(api.framing.annotate, { accountId: "a", rid: rid(1),
+    lookId: null, result: snapshot("portrait1") })).rejects.toThrow();
+  expect(await annotate()).toBe(true);
+  expect(await annotate("look0001", "wrong")).toBe(false);
+  expect(await annotate("look0001", "look")).toBe(true);
+  expect(await get(1, "a")).toMatchObject({ voice: { status: "new" },
+    framing: snapshot("portrait1"), looks: [{ framing: snapshot("look0001") }] });
+  await twin(1, "a", { portraitId: "portrait2" });
+  expect(await annotate()).toBe(false);
+  expect(await annotate("look0001", "look")).toBe(false);
+  await twin(1, "a", { portraitId: "portrait1", consent: {} });
+  expect(await annotate()).toBe(false);
+  await twin(1, "a", { portraitId: "portrait1" });
+  await owner("portrait1", "b");
+  expect(await annotate()).toBe(false);
+  await owner("portrait1", "a");
+  await twin(1, "a", { portraitId: "portrait1", status: "deleted" });
+  expect(await annotate()).toBe(false);
+  await t.mutation(api.records.deleteRecord, { ...key, collection: "twins", rid: rid(1), accountId: "a" });
+  expect(await annotate()).toBe(false);
+  expect(await get(1, "a")).toBeNull();
+});

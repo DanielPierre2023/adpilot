@@ -124,3 +124,21 @@ def test_private_framing_lifetime(tenv, monkeypatch):
     assert result["portrait"]["auto_direction"] is None
     assert c.get(path).json()["looks"][0]["auto_direction"] == "desk"
     assert len(calls) == 3
+
+
+def test_deletion_during_analysis_stays_deleted(tenv, monkeypatch):
+    from adpilot import twin
+    from adpilot.twin import framing
+
+    monkeypatch.setattr(framing, "analyze", lambda _: None)
+    t, mid = _ready_twin(tenv)
+    aid, tid = tenv["aid"], t["id"]
+
+    def delete_while_analyzing(data):
+        assert twin.delete(aid, tid)
+        return {"mode": "desk"}
+
+    monkeypatch.setattr(framing, "analyze", delete_while_analyzing)
+    framing.after_save(aid, tid, mid)
+    assert twin.get(aid, tid) is None
+    assert tenv["cust"].get("/twins/" + tid).status_code == 404

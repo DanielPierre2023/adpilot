@@ -28,6 +28,42 @@ async function platformRow(ctx: Ctx, collection: string, rid: string) {
     q.eq("collection", collection).eq("rid", rid).eq("accountId", "__platform__")).unique();
 }
 
+function eligible(accountId: string, rid: string, twin: any) {
+  return /^[a-z0-9_-]{1,64}$/.test(accountId) && !["__platform__", "housecast"].includes(accountId)
+    && /^tw[0-9a-f]{20}$/.test(rid) && twin?.accountId === accountId && twin.id === rid
+    && twin.status === "ready" && Number.isFinite(twin.consent?.verifiedAt)
+    && twin.consent.verifiedAt > 0;
+}
+
+// Only patch the selected image on the current record. A late job cannot
+// restore a deleted twin, undo a replacement or roll back a voice change.
+export const annotate = mutation({
+  args: { auth: v.optional(v.string()), accountId: v.string(), rid: v.string(),
+          lookId: v.union(v.null(), v.string()), result: profile },
+  returns: v.boolean(),
+  handler: async (ctx, { auth, accountId, rid, lookId, result }) => {
+    assertBackend(auth);
+    const row = await ctx.db.query("records").withIndex("by_collection_rid", q =>
+      q.eq("collection", "twins").eq("rid", rid).eq("accountId", accountId)).unique();
+    if (!row || !eligible(accountId, rid, row.data)) return false;
+    const owner = (await platformRow(ctx, "media_owner", result.imageId))?.data;
+    if (owner?.owner !== accountId || owner.kind !== "image") return false;
+    const data = { ...row.data };
+    if (lookId === null) {
+      if (data.portraitId !== result.imageId || data.framing?.version > 1) return false;
+      data.framing = result;
+    } else {
+      if (!Array.isArray(data.looks)) return false;
+      const index = data.looks.findIndex((look: any) => look?.id === lookId
+        && (look.status ?? "ready") === "ready" && look.imageId === result.imageId);
+      if (index < 0 || data.looks[index].framing?.version > 1) return false;
+      data.looks = data.looks.map((look: any, i: number) => i === index ? { ...look, framing: result } : look);
+    }
+    await ctx.db.patch(row._id, { data });
+    return true;
+  },
+});
+
 async function step(ctx: Ctx, state: State) {
   // At most four records, each with a portrait and at most 12 active looks.
   const page = await ctx.db.query("records")
@@ -36,10 +72,7 @@ async function step(ctx: Ctx, state: State) {
   let skip = state.skipped;
   for (const row of page.page) {
     const { data: twin, accountId, rid } = row;
-    if (!/^[a-z0-9_-]{1,64}$/.test(accountId) || ["__platform__", "housecast"].includes(accountId)
-        || !/^tw[0-9a-f]{20}$/.test(rid) || twin?.accountId !== accountId || twin.id !== rid
-        || twin.status !== "ready" || !Number.isFinite(twin.consent?.verifiedAt)
-        || twin.consent.verifiedAt <= 0) continue;
+    if (!eligible(accountId, rid, twin)) continue;
     const looks = Array.isArray(twin.looks) ? twin.looks : [];
     let ready = 0;
     for (let slot = -1; slot < looks.length && ready < 12; slot++) {
