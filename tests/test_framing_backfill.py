@@ -89,3 +89,85 @@ class BackfillTests(unittest.TestCase):
         warn.assert_called_once_with("Framing backfill deferred (%s)", "RuntimeError")
         self.assertNotIn("sensitive", str(warn.call_args))
         self.assertFalse(self.requests)
+
+
+def page(**kwargs):
+    return dict({"current": 0, "pending": 0, "neutral": 0, "blocked": 0, "unverified": 0, "cursor": None},
+                **kwargs)
+
+
+class CoverageTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import Mock
+        self.db = Mock(backend_key="local")
+        self.enterContext(patch.object(backfill, "_store", return_value=self.db))
+        self.enterContext(patch.object(backfill.framing, "profile", side_effect=AssertionError("unexpected analysis")))
+        self.db._client = httpx.Client(transport=httpx.MockTransport(self.reject_read))
+        self.addCleanup(self.db._mutation.assert_not_called)
+
+    def reject_read(self, request):
+        self.fail("coverage must not read any photo")
+
+    def test_paged_counts_include_neutral_but_no_identifiers(self):
+        from unittest.mock import call
+        self.db._query.side_effect = [page(current=3.0, neutral=1, cursor="internal", unverified=1),
+                                     page(current=2, neutral=1, accountId="private")]
+        self.assertEqual(backfill.coverage(), {"status": "complete", "current": 5, "neutral": 2, "pending": 0,
+                                               "blocked": 0, "unverified": 1})
+        self.assertEqual(self.db._query.call_args_list, [
+            call("framing:coverage", {"cursor": None}), call("framing:coverage", {"cursor": "internal"})])
+
+    def test_pending_on_final_page(self):
+        self.db._query.side_effect = [page(current=4, cursor="next"), page(pending=1)]
+        self.assertEqual(backfill.coverage()["status"], "pending")
+
+    def test_blocked_never_counts_as_complete(self):
+        self.db._query.return_value = page(current=10, blocked=1)
+        self.assertEqual(backfill.coverage()["status"], "blocked")
+
+    def test_no_verified_images_is_distinct_from_complete(self):
+        self.db._query.return_value = page(unverified=5)
+        self.assertEqual(backfill.coverage()["status"], "empty")
+
+    def test_time_budget_cannot_certify_a_partial_report(self):
+        self.db._query.return_value = page(current=3, cursor="next")
+        with patch.object(backfill.time, "monotonic", side_effect=[100, 101, 106]):
+            self.assertEqual(backfill.coverage(), {"status": "partial"})
+        self.db._query.assert_called_once()
+
+    def test_invalid_page_and_cursor_do_not_leak_or_pass(self):
+        for bad in (page(cursor="loop"), page(neutral=2, current=1), page(blocked=-1),
+                    page(pending=0.1), page(current=True), {"current": 5}, None):
+            with self.subTest(page=bad), patch.object(backfill._log, "warning"):
+                self.db._client = httpx.Client(transport=httpx.MockTransport(self.reject_read))
+                self.db._query.return_value = bad
+                self.assertEqual(backfill.coverage(), {"status": "unavailable"})
+
+    def test_missing_auth_does_not_send_request(self):
+        self.db.backend_key = ""
+        self.assertEqual(backfill.coverage(), {"status": "unavailable"})
+        self.db._query.assert_not_called()
+
+    def test_no_sensitive_error_details(self):
+        self.db._query.side_effect = RuntimeError("private content")
+        with patch.object(backfill._log, "warning") as warn:
+            self.assertEqual(backfill.coverage(), {"status": "unavailable"})
+        warn.assert_called_once_with("Framing coverage unavailable (%s)", "RuntimeError")
+
+
+class ScheduleTests(unittest.TestCase):
+    def test_regular_idle_ticks_and_periodic_busy_fallback_after_response(self):
+        from unittest.mock import Mock
+        for result, minute, expected in [({"ran": 0}, 19, True), ({"ran": 1}, 19, False),
+                                         ({"skipped": 1}, 19, False), ({"ran": 3}, 20, True)]:
+            background = Mock()
+            with self.subTest(minute=minute, result=result), patch.object(backfill, "run_idle") as run:
+                backfill.schedule(background, result, minute*60 + 12)
+                run.assert_not_called()
+                if expected:
+                    background.add_task.assert_called_once_with(backfill._after_jobs)
+                    with patch.object(backfill.time, "time", return_value=2000):
+                        background.add_task.call_args.args[0]()
+                    run.assert_called_once_with(2025)
+                else:
+                    background.add_task.assert_not_called()

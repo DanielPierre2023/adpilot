@@ -249,3 +249,39 @@ def test_get_job_is_tenant_scoped_over_http(env, monkeypatch):
     assert b.get(f"/jobs/{j['id']}").status_code == 404
     assert TestClient(app).get(f"/jobs/{j['id']}").status_code == 401
     assert a.get("/jobs/..%2F..%2Fetc").status_code == 404
+
+
+def test_coverage_is_optional_and_cron_authenticated(env, monkeypatch):
+    from adpilot.twin import backfill
+
+    calls = []
+    def report():
+        calls.append(True)
+        return {"status": "complete", "current": 5}
+
+    monkeypatch.setattr(backfill, "coverage", report)
+    c = TestClient(_app(monkeypatch, ADPILOT_CRON_SECRET="cron-test"))
+    path = "/ops/readyz?coverage=1"
+    assert c.get(path, headers={"X-Cron-Secret": "wrong"}).status_code == 401
+    headers = {"X-Cron-Secret": "cron-test"}
+    assert "framing_coverage" not in c.get("/ops/readyz", headers=headers).json()
+    assert not calls
+    assert c.get(path, headers=headers).json()["framing_coverage"] == {"status": "complete", "current": 5}
+    assert len(calls) == 1
+
+
+def test_only_authenticated_scheduler_runs_framing_after_jobs(env, monkeypatch):
+    from adpilot.twin import backfill
+
+    events = []
+    def idle(**kwargs):
+        events.append("jobs")
+        return {"ran": 0, "skipped": 0}
+
+    monkeypatch.setattr(env, "run_pending", idle)
+    monkeypatch.setattr(backfill, "run_idle", lambda deadline: events.append("framing"))
+    c = TestClient(_app(monkeypatch, ADPILOT_CRON_SECRET="cron-test"))
+    assert c.post("/jobs/run", headers={"X-Cron-Secret": "wrong"}).status_code == 401
+    assert not events
+    assert c.post("/jobs/run", headers={"X-Cron-Secret": "cron-test"}).json() == {"ran": 0, "skipped": 0}
+    assert events == ["jobs", "framing"]

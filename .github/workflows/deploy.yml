@@ -72,13 +72,21 @@ jobs:
           fi
           # the new container version rolls out over a few minutes
           for i in $(seq 1 30); do
-            if curl -fsS --max-time 20 -H "X-Cron-Secret: $ADPILOT_CRON_SECRET" "$URL/ops/readyz?framing=1" -o readyz.json; then
+            if curl -fsS --max-time 25 -H "X-Cron-Secret: $ADPILOT_CRON_SECRET" "$URL/ops/readyz?framing=1&coverage=1" -o readyz.json; then
               if python3 - <<'PY'
           import json, sys
           d = json.load(open("readyz.json"))
           keys = ("ready", "status", "backend", "version", "framing_ready", "backend_key_configured", "auth_secret_configured",
                   "encryption_key_configured", "public_origin_configured", "email_provider", "ratelimit_backend")
           print({k: d.get(k) for k in keys})
+          # Only print a fixed status. Counts stay private. A pending upload
+          # or a bounded scan is not an outage and cannot establish coverage.
+          coverage = (d.get("framing_coverage") or {}).get("status")
+          if coverage not in ("complete", "empty", "pending", "blocked", "partial", "unavailable"):
+              sys.exit(1)  # previous container still serving
+          print("Avatar coverage check:", coverage)
+          if coverage != "complete":
+              print("::warning::Full coverage of existing avatars is unconfirmed")
           sys.exit(0 if d.get("ready") and d.get("backend_key_configured") and d.get("framing_ready") is True else 1)
           PY
               then exit 0; fi

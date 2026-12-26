@@ -14,7 +14,7 @@ import os
 import time
 from typing import Optional
 
-from fastapi import Body, Depends, HTTPException, Request
+from fastapi import BackgroundTasks, Body, Depends, HTTPException, Request
 
 from .. import jobs
 from .deps import (check_brand_access, current_account_id, new_router, optional_user, register_public_path,
@@ -27,7 +27,8 @@ RUN_BUDGET_S = 25.0
 
 
 @router.post("/jobs/run")
-def jobs_run(request: Request, body: Optional[dict] = Body(None), _u=Depends(optional_user)):
+def jobs_run(request: Request, background_tasks: BackgroundTasks,
+             body: Optional[dict] = Body(None), _u=Depends(optional_user)):
     want = os.environ.get("ADPILOT_CRON_SECRET", "").strip()
     got = (request.headers.get("x-cron-secret") or "").strip()
     if not want:
@@ -38,11 +39,10 @@ def jobs_run(request: Request, body: Optional[dict] = Body(None), _u=Depends(opt
         limit = int((body or {}).get("limit", 10))
     except (TypeError, ValueError):
         raise HTTPException(400, "limit must be a number")
-    deadline = time.time() + RUN_BUDGET_S
-    result = jobs.run_pending(limit=max(1, min(50, limit)), deadline=deadline)
-    if not result.get("ran") and not result.get("skipped"):
-        from ..twin.backfill import run_idle
-        run_idle(deadline)
+    started = time.time()
+    result = jobs.run_pending(limit=max(1, min(50, limit)), deadline=started + RUN_BUDGET_S)
+    from ..twin.backfill import schedule
+    schedule(background_tasks, result, started)
     return result
 
 

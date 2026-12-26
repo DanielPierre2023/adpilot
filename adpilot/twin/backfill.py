@@ -1,4 +1,4 @@
-"""One private, unmetered photo on an idle, authenticated cron tick."""
+"""One private photo per scheduled tick and read-only coverage verification."""
 from __future__ import annotations
 
 import logging
@@ -9,6 +9,7 @@ from . import framing
 
 _log = logging.getLogger(__name__)
 _next_check = 0.0  # Per-process optimization only. Convex owns the lease and cursor.
+_COUNTS = ("current", "pending", "neutral", "blocked", "unverified")
 
 
 def _store():
@@ -17,6 +18,64 @@ def _store():
 
     store = get_store()
     return store if isinstance(store, ConvexStore) else None
+
+
+def coverage() -> dict:
+    """Scan saved bindings, not claim counts. No media or cursor leaves this function.
+
+    Only the authenticated operator route requests this scan. Bound the total
+    work even for large installations. A partial scan can never report success.
+    """
+    deadline = time.monotonic() + 5
+    try:
+        store = _store()
+        if not store or not store.backend_key:
+            return {"status": "unavailable"}
+        cursor = None
+        seen = set()
+        counts = dict.fromkeys(_COUNTS, 0)
+        with store._client as client:
+            client.timeout = 1.5
+            for _ in range(64):
+                if time.monotonic() >= deadline:
+                    break
+                page = store._query("framing:coverage", {"cursor": cursor})
+                for field in _COUNTS:
+                    n = page[field]
+                    if type(n) not in (int, float) or not 0 <= n <= 1_000_000 or int(n) != n:
+                        raise ValueError("Invalid coverage count")
+                    counts[field] += int(n)
+                if page["neutral"] > page["current"]:
+                    raise ValueError("Invalid neutral count")
+                cursor = page["cursor"]
+                if cursor is None:
+                    if counts["blocked"]:
+                        state = "blocked"
+                    elif counts["pending"]:
+                        state = "pending"
+                    else:
+                        state = "complete" if counts["current"] else "empty"
+                    return {"status": state, **counts}
+                if not isinstance(cursor, str) or not cursor or cursor in seen:
+                    raise ValueError("Invalid coverage cursor")
+                seen.add(cursor)
+        return {"status": "partial"}
+    except Exception as exc:
+        _log.warning("Framing coverage unavailable (%s)", type(exc).__name__)
+        return {"status": "unavailable"}
+
+
+def schedule(background, result, started):
+    """Run after the response. Reserve an occasional tick even on a busy queue."""
+    busy = result.get("ran") or result.get("skipped")
+    if not busy or int(started // 60) % 10 == 0:
+        background.add_task(_after_jobs)
+
+
+def _after_jobs():
+    # Start a fresh bounded window after higher-priority job processing.
+    # Concurrent workers still share a single Convex lease.
+    run_idle(time.time() + 25)
 
 
 def _read(store, image_id, deadline):
