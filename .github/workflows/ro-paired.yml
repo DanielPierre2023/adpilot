@@ -31,7 +31,7 @@ jobs:
       - name: Open isolated staging inbox for the signed packet
         env:
           STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
-          STAGING_CF_TOKEN: ${{ secrets.STAGING_CF_TOKEN }}
+          SHARED_WORKERS_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != '' && vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN || '' }}
         run: python -m scripts.ro_stage create
       - uses: actions/upload-artifact@v4
         with:
@@ -47,7 +47,7 @@ jobs:
         if: always()
         env:
           STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
-          STAGING_CF_TOKEN: ${{ secrets.STAGING_CF_TOKEN }}
+          SHARED_WORKERS_TOKEN: ${{ vars.STAGING_ACCOUNT_ID != '' && vars.STAGING_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID && secrets.CLOUDFLARE_API_TOKEN || '' }}
         run: python -m scripts.ro_stage remove
       - name: Compare both engines on five matched inputs
         id: compare

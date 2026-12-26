@@ -20,7 +20,9 @@ def main():
     work = Path(os.environ["RUNNER_TEMP"])/'paired'
     script = "adpilot-staging-ro-"+run
     url = f'https://api.cloudflare.com/client/v4/accounts/{account}/workers/scripts/{script}'
-    headers = {'Authorization': 'Bearer '+os.environ['STAGING_CF_TOKEN']}
+    if not os.environ.get('SHARED_WORKERS_TOKEN'):
+        sys.exit("Not configured as shared staging Workers account")
+    headers = {'Authorization': 'Bearer '+os.environ['SHARED_WORKERS_TOKEN']}
     def call(method, suffix='', **args):
         return requests.request(method,url+suffix,headers=headers,timeout=40,allow_redirects=False,**args)
     def require(r,operation):
@@ -30,6 +32,11 @@ def main():
             except Exception:
                 code = 0
             sys.exit(f"Temporary staging {operation} failed HTTP {r.status_code} / {code}")
+    identity=requests.get(f'https://api.cloudflare.com/client/v4/accounts/{account}/workers/subdomain',
+                          headers=headers,timeout=15,allow_redirects=False)
+    require(identity,'identity')
+    if identity.json()['result']['subdomain'] != 'daniel-dobos' or not re.fullmatch('adpilot-staging-ro-[0-9]{8,18}',script):
+        sys.exit("Wrong staging target")
     def absent():
         listing = requests.get(url.rsplit("/", 1)[0],headers=headers,timeout=25,allow_redirects=False)
         require(listing,"check")
