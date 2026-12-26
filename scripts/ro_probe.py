@@ -104,16 +104,22 @@ def main():
     root=Path(os.environ['RUNNER_TEMP'])/'paired'
     report={'step':'start'}
     try:
-        probe(os.environ.pop('STAGING_WAVESPEED_API_KEY'),report)
+        from scripts.ro_voice_result import find
+        key=os.environ.pop('STAGING_WAVESPEED_API_KEY')
+        probe(key,report)
+        find(root,key,report)
     except Exception as exc:
         report['failure']=type(exc).__name__
     (root/'probe.json').write_text(json.dumps(report))
     out=root/'outputs'
     out.mkdir(mode=0o700)
     (out/'status.json').write_text(json.dumps(report))
+    if (root/'recovered.wav').exists():
+        (out/'speech.wav').write_bytes((root/'recovered.wav').read_bytes())
     ex.collect(root)
     (root/'results.bin').rename(root/'precheck.bin')
     (out/'status.json').unlink()
+    (out/'speech.wav').unlink(missing_ok=True)
     out.rmdir()
     if report['step']!='ready':
         sys.exit('Precheck stopped at '+report['step']+'. No inference submitted.')

@@ -21,7 +21,7 @@ from adpilot.video.fetch import fetch_media
 _LOOKS = (("01-News", "desk"), ("02-Cafe", "cafe"), ("03-Full-body", "wide"),
           ("04-Portrait", "close"), ("05-Podcast", "podcast"))
 _MODELS = (("standard", "heygen/avatar-iv"), ("premium", "bytedance/omni-human-2.0"))
-_LIMIT = Decimal("5.00")
+_LIMIT = Decimal("4.90")  # Prior speech was capped at 0.10 USD.
 _RESERVE = {"premium": Decimal("0.45"), "standard": Decimal("0.25")}
 _IN_FLIGHT = 3
 

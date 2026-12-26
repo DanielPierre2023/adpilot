@@ -53,6 +53,11 @@ def voice_body(provider, reference):
     return body
 
 
+def duration_unbounded(data):
+    with wave.open(io.BytesIO(data),"rb") as wav:
+        return wav.getnframes()/wav.getframerate()
+
+
 def duration(data):
     with wave.open(io.BytesIO(data),"rb") as wav:
         if wav.getnchannels()!=1 or wav.getsampwidth()!=2 or not 16000<=wav.getframerate()<=48000:
@@ -82,34 +87,52 @@ def speak(root, key):
         opening=pairs._balance(provider,key)
         if opening < SPEECH_LIMIT:
             raise ValueError
-        step("upload_reference")
-        reference_url=ro_probe.upload(provider,reference,"audio/wav",key,report)
-        body=voice_body(provider,reference_url)
-        step("quote")
-        price,net=quote(provider,key,VOICE,body,report)
-        report.update(list_usd=str(price),quoted_usd=str(net))
-        step("submitting")
-        # No retry or model fallback after submitting the paid voice request.
-        job=provider._submit_json(VOICE,body,key)
-        step("voice_pending")
-        for _ in range(50):
-            try:
-                result=provider.poll(job,key)
-            except Exception:
-                time.sleep(4)
-                continue
-            if result.state=="done":
-                if not str(result.url).startswith("https://"):
-                    raise ValueError
-                break
-            if result.state!="pending":
-                raise ValueError
-            time.sleep(4)
+        from scripts.ro_voice_result import pcm
+        cached=root/'recovered.wav'
+        reference_url=None
+        if cached.exists():
+            audio=cached.read_bytes()
+            report['prior_speech']=True
+            report["quoted_usd"]="0.005"
         else:
-            raise TimeoutError
-        step("receive_speech")
-        audio=fetch_media(result.url,timeout=20,deadline=36,max_bytes=1200000)
-        if audio==reference:
+            report["prior_speech"]=False
+            step("upload_reference")
+            reference_url=ro_probe.upload(provider,reference,"audio/wav",key,report)
+            body=voice_body(provider,reference_url)
+            step("quote")
+            price,net=quote(provider,key,VOICE,body,report)
+            report.update(list_usd=str(price),quoted_usd=str(net))
+            if price>Decimal("0.02"):
+                raise ValueError
+            step("submitting")
+            # No retry or model fallback after submitting the paid voice request.
+            job=provider._submit_json(VOICE,body,key)
+            step("voice_pending")
+            for _ in range(50):
+                try:
+                    result=provider.poll(job,key)
+                except Exception:
+                    time.sleep(4)
+                    continue
+                if result.state=="done":
+                    if not str(result.url).startswith("https://"):
+                        raise ValueError
+                    break
+                if result.state!="pending":
+                    raise ValueError
+                time.sleep(4)
+            else:
+                raise TimeoutError
+            step("receive_speech")
+            audio=fetch_media(result.url,timeout=20,deadline=36,max_bytes=3000000)
+            step("decode")
+            report["same_source_file"]=audio==reference
+            audio=pcm(audio,report)
+        (out/"speech.wav").write_bytes(audio)
+        report["seconds"]=duration_unbounded(audio)
+        step("validate_audio")
+        if audio==pcm(reference,{}) or report.get("same_source_file"):
+            report["same_as_reference"]=True
             raise ValueError
         secs=duration(audio)
         (out/"speech.wav").write_bytes(audio)
