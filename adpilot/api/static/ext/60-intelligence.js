@@ -956,6 +956,7 @@
       [['evidence', 300], ['product', 120], ['market', 2], ['valid_until', 10]].forEach(function (item) {
         var k = item[0], label = T('ip.proof.' + k);
         inputs[k] = h('input', { type: k === 'valid_until' ? 'date' : 'text', value: c[k] || '',
+          placeholder: { evidence: 'SKU-42 / 2026-03', product: 'Pro Plus', market: 'RO', valid_until: '2030-06-30' }[k],
           maxlength: item[1], 'aria-label': label + ' · ' + c.text });
         row.appendChild(field(label, inputs[k]));
       });

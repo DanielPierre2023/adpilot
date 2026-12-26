@@ -192,6 +192,8 @@ def test_tiktok_without_the_stats_scope_reports_the_permission(monkeypatch):
 # --------------------------------------------------------------------------- #
 def test_scorecard_route_reads_once_an_hour_and_merges_manual_figures(env, monkeypatch):
     app, admin, owner, aid = env
+    # The route uses the live UTC clock. Keep all six fixtures in its rolling 28-day window.
+    monkeypatch.setitem(globals(), "NOW", datetime.now(timezone.utc))
     _brand(owner, "acme")
     from adpilot.publish import connections
 
