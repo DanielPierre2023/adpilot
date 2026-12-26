@@ -135,7 +135,7 @@ def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
         save()
         provider = vr.WaveSpeedProvider()
         opening = _balance(provider, key)
-        if opening < required:
+        if opening <= 0:
             raise ValueError
         report["state"] = "quote"
         save()
@@ -150,19 +150,34 @@ def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
             body = provider.twin_avatar_body(item["model"], photos[i], audio_url, prompt, "9:16")
             if body.get("audio") != audio_url or body.get("image") != photos[i]:
                 raise ValueError
-            code, reply = vr._http("POST", provider.BASE + "/model/price", headers=provider._hdr(key),
-                                   json_body={"model_id": item["model"], "input": body}, timeout=30)
+            for attempt in range(3):
+                code, reply = vr._http("POST", provider.BASE + "/model/price", headers=provider._hdr(key),
+                                       json_body={"model_id": item["model"], "input": body}, timeout=30)
+                if isinstance(reply, dict) and reply.get("code") in (4006,4007) and attempt < 2:
+                    time.sleep(6)
+                    continue
+                break
             if code != 200 or reply["code"] != 200:
                 raise ValueError
             data = reply["data"]
             price = Decimal(str(data["price"]))
             net = Decimal(str(data["discounted_price"]))
             if (data["currency"] != "USD" or data["model_id"] != item["model"]
-                    or not 0 < price <= reserves[name] or not 0 <= net <= price):
+                    or not price.is_finite() or not net.is_finite()
+                    or not 0 < price <= Decimal("1.00") or not 0 <= net <= price):
                 raise ValueError
+            reserves[name] = max(price, Decimal(item["quoted_usd"]))
             bodies[name] = body
             item["quoted_usd"] = str(net)
         report["quoted_usd"] = str(sum(Decimal(item["quoted_usd"]) for item in jobs.values()))
+        required = sum(reserves.values())
+        # Small headroom for account-side rounding, only when already funded.
+        if required + Decimal("0.10") <= min(opening, Decimal("4.95")):
+            reserves = {name: v + Decimal("0.01") for name, v in reserves.items()}
+            required = sum(reserves.values())
+        report["reserved_usd"] = str(required)
+        if required > min(_LIMIT, Decimal("4.95"), opening):
+            raise ValueError
         remaining = sorted(jobs)
         pending = {}
         stopped = False

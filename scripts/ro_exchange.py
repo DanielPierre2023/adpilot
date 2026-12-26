@@ -109,21 +109,41 @@ def render(root):
         raise ValueError
     outputs = root / 'outputs'
     outputs.mkdir()
-    from scripts.ro_pairs import _inputs, _balance, _RESERVE
-    from scripts.ro_history import BATCH, trusted
+    from scripts.ro_pairs import _inputs, _balance
+    from scripts.ro_history import BATCH
+    from scripts.ro_probe import upload
     from adpilot.providers.video_router import WaveSpeedProvider
+    from decimal import Decimal
     import hashlib
-    audio, pictures = _inputs(root / 'inputs')
-    if hashlib.sha256(b''.join(pictures + [audio])).hexdigest() != BATCH:
-        raise ValueError
-    provider = WaveSpeedProvider()
-    if _balance(provider, key) < len(pictures) * sum(_RESERVE.values()):
-        raise ValueError
-    urls = [provider._upload(data, 'image/webp', key, 'twin') for data in pictures]
-    urls.append(provider._upload(audio, 'audio/wav', key, 'speech'))
-    if len(set(urls)) != 6 or not all(trusted(url) for url in urls):
-        raise ValueError
-    run(root / 'inputs', outputs, key, matched=urls)
+    import json
+    report={'step':'validation'}
+    try:
+        audio, pictures = _inputs(root / 'inputs')
+        if hashlib.sha256(b''.join(pictures + [audio])).hexdigest() != BATCH:
+            raise ValueError
+        report['step']='funds'
+        ready = json.loads((root/'probe.json').read_text())
+        provider = WaveSpeedProvider()
+        threshold = Decimal(ready['required_usd'])
+        if (ready['step']!='ready' or not 0<threshold<=Decimal('4.95')
+                or _balance(provider, key)<threshold):
+            raise ValueError
+        urls=[]
+        for i,picture in enumerate(pictures):
+            report['step']='webp_'+str(i+1)
+            urls.append(upload(provider,picture,'image/webp',key,report))
+        report['step']='audio'
+        urls.append(upload(provider,audio,'audio/wav',key,report))
+        if len(set(urls))!=6:
+            raise ValueError
+        report['step']='quote'
+        run(root / 'inputs', outputs, key, matched=urls)
+    except Exception as exc:
+        status=outputs/'status.json'
+        if not status.exists() or not status.stat().st_size:
+            report.update(failure=type(exc).__name__)
+            status.write_text(json.dumps(report))
+        raise
     if len(list(outputs.glob('*.mp4'))) != 10:
         raise ValueError
 
