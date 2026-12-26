@@ -1,0 +1,1 @@
+One reviewed staging batch. The active runner verifies the signature against the exact synthesized file and its original run.
