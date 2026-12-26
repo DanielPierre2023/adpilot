@@ -22,7 +22,7 @@ _LOOKS = (("01-News", "desk"), ("02-Cafe", "cafe"), ("03-Full-body", "wide"),
           ("04-Portrait", "close"), ("05-Podcast", "podcast"))
 _MODELS = (("standard", "heygen/avatar-iv"), ("premium", "bytedance/omni-human-2.0"))
 _LIMIT = Decimal("5.00")
-_RESERVE = Decimal("0.50")  # Per submission, including any delayed debits.
+_RESERVE = {"premium": Decimal("0.45"), "standard": Decimal("0.25")}
 _IN_FLIGHT = 3
 
 
@@ -121,19 +121,21 @@ def run(inputs: Path, outputs: Path, key: str) -> dict:
             complexity = "complex" if tier == "premium" else "standard"
             price = Decimal(str(catalog.usd("avatar", complexity, 4)))
             if (catalog.pick("avatar", complexity).id != model
-                    or not price.is_finite() or not 0 < price <= _RESERVE):
+                    or not price.is_finite() or not 0 < price <= _RESERVE[tier]):
                 raise ValueError
             for i, (_, direction) in enumerate(_LOOKS, 1):
                 jobs[f"{i:02}-{tier}.mp4"] = dict(state="waiting", quoted_usd=str(price),
                                                  direction=direction, model=model)
         report["quoted_usd"] = str(sum(Decimal(item["quoted_usd"]) for item in jobs.values()))
-        if len(jobs) * _RESERVE > _LIMIT:
+        reserves = {name: _RESERVE[name[3:-4]] for name in jobs}
+        required = sum(reserves.values())
+        if required > _LIMIT:
             raise ValueError
         report["state"] = "balance_check"
         save()
         provider = vr.WaveSpeedProvider()
         opening = _balance(provider, key)
-        if opening < _LIMIT:
+        if opening < required:
             raise ValueError
         report["state"] = "upload"
         audio_url = provider._upload(audio, "audio/wav", key, "speech")
@@ -148,8 +150,9 @@ def run(inputs: Path, outputs: Path, key: str) -> dict:
             report["observed_balance_drop_usd"] = str(drop)
             # Refuse unexpected balance changes, including top-ups. Keep the
             # full allowance reserved even if a deduction hasn't appeared yet.
-            reserved = (len(jobs) - len(remaining)) * _RESERVE
-            if not 0 <= drop <= reserved or current < len(remaining) * _RESERVE:
+            outstanding = sum(reserves[n] for n in remaining)
+            reserved = required - outstanding
+            if not 0 <= drop <= reserved or current < outstanding:
                 raise ValueError
 
         with ThreadPoolExecutor(max_workers=_IN_FLIGHT) as pool:

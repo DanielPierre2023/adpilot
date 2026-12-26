@@ -24,9 +24,15 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements.lock
           python -c "from scripts import ro_pairs, ro_exchange"
+          python -m scripts.ro_rehearse
       - id: init
         name: Create ephemeral recipient
         run: python -m scripts.ro_exchange init
+      - name: Open isolated staging inbox for the signed packet
+        env:
+          STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
+          STAGING_CF_TOKEN: ${{ secrets.STAGING_CF_TOKEN }}
+        run: python -m scripts.ro_stage create
       - uses: actions/upload-artifact@v4
         with:
           name: recipient-${{ steps.init.outputs.channel }}
@@ -37,6 +43,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -m scripts.ro_exchange receive
+      - name: Remove isolated staging inbox before rendering
+        if: always()
+        env:
+          STAGING_ACCOUNT_ID: ${{ vars.STAGING_ACCOUNT_ID }}
+          STAGING_CF_TOKEN: ${{ secrets.STAGING_CF_TOKEN }}
+        run: python -m scripts.ro_stage remove
       - name: Compare both engines on five matched inputs
         id: compare
         env:
