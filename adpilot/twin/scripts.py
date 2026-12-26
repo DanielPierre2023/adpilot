@@ -223,6 +223,11 @@ def scene_hash(rec: dict, sc: dict, twin: Optional[dict], *, legacy: bool = Fals
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
 
 
+def _recorded_at(rec, render):
+    """Keep the age of footage separate from the start of a new assembly."""
+    return render.get("recordedAt", (rec.get("render") or {}).get("startedAt") or rec.get("createdAt") or 0) or 0
+
+
 def _matches(rec, sc, twin):
     """Preserve already paid default footage, including interrupted assemblies."""
     r = sc.get("render") or {}
@@ -232,7 +237,7 @@ def _matches(rec, sc, twin):
         return True
     # Old jobs stored the voice tier but no voice ID. Do not mark the
     # footage current after a new consent recording or voice replacement.
-    recorded = (rec.get("render") or {}).get("startedAt") or rec.get("createdAt") or 0
+    recorded = _recorded_at(rec, r)
     replaced = max(((twin or {}).get("consent") or {}).get("verifiedAt") or 0,
                    ((twin or {}).get("voice") or {}).get("createdAt") or 0)
     return (replaced <= recorded and sc.get("direction", "default") == "default"
@@ -490,7 +495,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
     usd = 0.0
     blocks = 0
     chars_units = 0
-    broll_n = 0
+    broll_scenes = []
     for index, (sc, e) in enumerate(zip(rec["scenes"], est["scenes"])):
         if e["reused"]:
             continue
@@ -501,7 +506,7 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
             chars_units += max(1, -(-len(sc["text"]) // 1000))
             usd += speech_cost_usd(twin, len(sc["text"]))
         if sc.get("broll") and secs >= BROLL_S + 2:
-            broll_n += 1
+            broll_scenes.append(index)
             usd += _provider().cost_usd(BROLL_S, "draft")
     if usd and not pl._house_budget_ok(aid, usd):
         raise ent.QuotaExceeded("The monthly video spend cap is reached — try again next period.", code="house_budget")
@@ -515,17 +520,27 @@ def start_render(aid: str, rec: dict, twin: dict, *, assembly_only: bool = False
             r = ent.reserve(aid, "speech", chars_units, quality=speech_rung(twin), byo=False,
                             meta={"route": "twins/render", "script": rec["id"]})
             reservations["speech"] = r.id
-        if broll_n:
-            r = ent.reserve(aid, "video", broll_n, quality="broll", duration_s=BROLL_S, byo=False,
+        if broll_scenes:
+            r = ent.reserve(aid, "video", len(broll_scenes), quality="broll", duration_s=BROLL_S, byo=False,
                             meta={"route": "twins/render", "script": rec["id"]})
             reservations["broll"] = r.id
     except Exception:
         _release_all(aid, reservations, "twin render could not be reserved")
         raise
     previous = dict(rec)
+    # Pin the best known recording date before replacing startedAt. Otherwise
+    # a legacy scene rejected during estimation can look fresh to the worker.
+    # Leave the old record intact for rollback if enqueue fails.
+    scenes = []
+    for sc in rec["scenes"]:
+        old = sc.get("render") or {}
+        if old.get("videoId") and "recordedAt" not in old:
+            sc = dict(sc, render=dict(old, recordedAt=_recorded_at(rec, old)))
+        scenes.append(sc)
     rec.update(status="rendering", error=None, reservations=reservations, creditsUsed=None,
+               scenes=scenes,
                render={"faces": [face_image_id(twin, sc.get("lookId")) for sc in rec["scenes"]], "stage": "scene", "scene": 0, "step": "speech", "progress": 0, "sub": None, "used": {},
-                       "settled": False, "startedAt": time.time(), "usd": 0.0},
+                       "brollScenes": broll_scenes, "settled": False, "startedAt": time.time(), "usd": 0.0},
                renderSeq=int(rec.get("renderSeq") or 0) + 1)
     try:
         if (rec.get("language") or "").lower()[:2] == "ro":
@@ -611,13 +626,45 @@ def _talk_prompt(sc: dict, language: str = "", twin: Optional[dict] = None) -> s
     return direction.prompt(sc, language, twin) or TALK_PROMPT
 
 
+def _scene_duration(length):
+    from ..video.assemble import FPS
+
+    # Round up to a frame so the last consonant is never cut off.
+    # Decoding at 8 kHz may round a frame boundary up by one sample.
+    return max(.5, math.ceil((length - 1 / 8000) * FPS) / FPS)
+
+
+def _broll_eligible(rec, index, aid):
+    """A padded avatar must not buy an unreserved or unusable cutaway."""
+    from .. import gallery
+    from .timing import narration
+
+    rd = rec["render"]
+    planned = rd.get("brollScenes") or []
+    sc = rec["scenes"][index]
+    if (not sc.get("broll") or index not in planned or not (rec.get("reservations") or {}).get("broll")
+            or (rd.get("used") or {}).get("broll", 0) >= len(planned)):
+        return False
+    # Measure the actual take just as assembly does, including shared takes.
+    audio_id = sc["render"].get("audioId")
+    audio = gallery.load_audio(audio_id) if pl._owned(audio_id, aid) else None
+    if not audio:
+        return False
+    with tempfile.TemporaryDirectory(prefix="twin-cutaway-") as directory:
+        path = os.path.join(directory, "speech.mp3")
+        with open(path, "wb") as stream:
+            stream.write(audio)
+        length, _ = narration(path, "")
+    return _scene_duration(length) >= BROLL_S + 2
+
+
 @jobs.register(JOB_RENDER)
 def run_render(ctx: jobs.JobContext) -> dict:
     from .. import gallery
     from ..providers import catalog
     from ..providers import video_router as vr
     from ..video.fetch import fetch_media
-    from ..video.presenter import _seconds_of
+    from ..video.presenter import _mime, _seconds_of
     from . import face_image_id, get as get_twin, speech_cost_usd, submit_speech
 
     aid = pl._aid(ctx.account_id)
@@ -758,7 +805,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 if not pl._house_budget_ok(aid, usd):
                     fail("The house spend ceiling is reached.")
                 language = rec.get("language") or ""
-                sub = p.submit_twin_avatar(model.id, image, "image/png", audio, _talk_prompt(sc, language, twin),
+                sub = p.submit_twin_avatar(model.id, image, _mime(image), audio, _talk_prompt(sc, language, twin),
                                            _avatar_aspect(rec), key)
                 pl._record_spend(aid, usd)
                 rd["usd"] = float(rd.get("usd") or 0) + usd
@@ -781,7 +828,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                     raise RuntimeError("could not store the footage")
                 secs = _seconds_of(data, ".mp4") or float(sc["render"].get("seconds") or 0)
                 sc["render"].update(videoId=saved[0], url=saved[1], seconds=round(secs, 2), brollId=None)
-                if sc.get("broll") and secs >= BROLL_S + 2:
+                if i in (rd.get("brollScenes") or []) and secs >= BROLL_S + 2:
                     rd.update(step="broll", sub=None)
                     save(milestone(14), f"finding B-roll for scene {i + 1}")
                     continue
@@ -791,7 +838,7 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 continue
             if step == "broll":
                 usd = p.cost_usd(BROLL_S, "draft")
-                if not pl._house_budget_ok(aid, usd):
+                if not _broll_eligible(rec, i, aid) or not pl._house_budget_ok(aid, usd):
                     sc["render"]["hash"] = scene_hash(rec, sc, twin)        # ship without the cutaway
                     rd.update(scene=i + 1, step="speech", sub=None)
                     save()
@@ -899,9 +946,7 @@ def _assemble_all(rec: dict, twin: dict, aid: str, ctx: jobs.JobContext) -> dict
                     with open(bp, "wb") as f:
                         f.write(broll)
             length, words = narration(ap, sc["text"], language="ro" if is_ro else "")
-            # Round up to a frame so the last consonant is never cut off.
-            # Decoding at 8 kHz may round a frame boundary up by one sample.
-            seconds = max(.5, math.ceil((length - 1 / 8000) * FPS) / FPS)
+            seconds = _scene_duration(length)
             trim = 0.
             if is_ro:
                 speech = romanian.levels(ap)
