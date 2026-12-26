@@ -78,6 +78,7 @@ C = {
         "create_campaign_kit": ("Startet die Generierung eines Kampagnen-Kits (Texte und Bilder) für eine Marke; "
                                 "liefert einen Job (202)."),
         "get_job": "Status und Ergebnis eines Kampagnen-Kit-Jobs.",
+        "list_localizations": "Bis zu 30 freigegebene Videoübersetzungen für eine Marke auflisten. Den Markenslug im Parameter brand übergeben. Die Ergebnisse enthalten nur Metadaten.",
         "list_creatives": "Neueste Creatives (Texte und Bild-URLs), optional für eine Marke.",
         "request_approval": "Bittet den Kunden um Freigabe; liefert die Freigabe und einen signierten Prüf-Link.",
         "schedule_post": ("Plant einen organischen Beitrag (zurückgehalten, wenn der Kunde eine Freigabe "

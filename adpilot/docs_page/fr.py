@@ -70,6 +70,7 @@ C = {
         "create_campaign_kit": ("Lance la génération d'un kit de campagne (textes et images) pour une marque ; renvoie "
                                 "une tâche (202)."),
         "get_job": "Statut et résultat d'une tâche de kit de campagne.",
+        "list_localizations": "Lister jusqu’à 30 traductions vidéo approuvées pour une marque. Indiquez son identifiant court dans le paramètre brand. Seules les métadonnées sont renvoyées.",
         "list_creatives": "Créations récentes (textes et URL des images), éventuellement pour une seule marque.",
         "request_approval": ("Demande au client d'approuver des éléments ; renvoie l'approbation et un lien de "
                              "relecture signé."),

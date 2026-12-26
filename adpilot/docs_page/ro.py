@@ -76,6 +76,7 @@ C = {
         "create_campaign_kit": ("Pornește generarea unui kit de campanie (texte și imagini) pentru un brand; "
                                 "returnează un job (202)."),
         "get_job": "Starea și rezultatul unui job de kit de campanie.",
+        "list_localizations": "Listează până la 30 de traduceri video aprobate pentru un singur brand. Trimite identificatorul scurt în parametrul brand. Rezultatele conțin doar metadate.",
         "list_creatives": "Reclamele recente (texte și URL-urile imaginilor), opțional pentru un singur brand.",
         "request_approval": ("Cere clientului să aprobe anumite elemente; returnează aprobarea și un link de revizuire "
                              "semnat."),
