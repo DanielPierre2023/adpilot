@@ -1,6 +1,8 @@
 """Romanian scene timing. Soundtrack evidence alone cannot certify mouth motion."""
+import io
 import subprocess
 import unicodedata
+import wave
 
 import numpy as np
 
@@ -13,6 +15,51 @@ def normalize_speech(text):
 
 class Rejected(Exception):
     pass
+
+
+def prepare_turbo_wav(data: bytes) -> tuple[bytes, float]:
+    """Make one mono take for the avatar, timing and final mix before persisting it."""
+    try:
+        with wave.open(io.BytesIO(data), "rb") as src:
+            rate, frames = src.getframerate(), src.getnframes()
+            # The longest supported presenter scene is ten minutes. Never
+            # accept a truncated container or take a prefix of a longer clip.
+            if (src.getnchannels() not in (1, 2) or src.getsampwidth() != 2
+                    or not 8000 <= rate <= 96000 or not 0 < frames <= rate * 600
+                    or int.from_bytes(data[4:8], "little") + 8 != len(data)):
+                raise ValueError
+        proc = subprocess.run([ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror",
+                               "-protocol_whitelist", "pipe", "-f", "wav", "-i", "pipe:0",
+                               "-vn", "-t", "601", "-ac", "1", "-ar", "24000", "-f", "s16le", "pipe:1"],
+                              input=data, capture_output=True, timeout=60, check=True)
+        pcm = np.frombuffer(proc.stdout, dtype="<i2")
+        if abs(len(pcm) - frames * 24000 / rate) > 1:
+            raise ValueError
+    except (wave.Error, EOFError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        raise Rejected("Cannot read the Romanian voice recording.") from exc
+
+    # Work in 10 ms bins. Exclude silence, DC and isolated clicks before
+    # paying for animation. Use all activity, even faint attacks, for edges.
+    blocks = pcm[:len(pcm)//240*240].reshape(-1, 240).astype(np.float32)
+    rms = np.sqrt(np.mean(blocks * blocks, axis=1))
+    active = np.flatnonzero(rms > max(50, rms.max(initial=0) * .015))
+    audible = np.flatnonzero(blocks.std(axis=1) > 50)
+    if not len(active) or not np.any(audible[2:] - audible[:-2] == 2):
+        raise Rejected("The Romanian recording has no sustained audible speech.")
+    # Keep 240 ms before the onset and 260 ms after the last voiced bin.
+    # Energy alone can miss a quiet word. Only discard digital silence,
+    # including the final incomplete bin, and never shorten internal pauses.
+    start = max(0, (int(active[0]) - 24) * 240)
+    end = min(len(pcm), (int(active[-1]) + 27) * 240)
+    if pcm[:start].any():
+        start = 0
+    if pcm[end:].any():
+        end = len(pcm)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as dst:
+        dst.setparams((1, 2, 24000, 0, "NONE", "NONE"))
+        dst.writeframes(pcm[start:end].tobytes())
+    return out.getvalue(), (end - start) / 24000
 
 
 def levels(path):

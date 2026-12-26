@@ -821,10 +821,15 @@ def run_render(ctx: jobs.JobContext) -> dict:
                 audio = fetch_media(out.url)
                 if not audio:
                     raise RuntimeError("the speech could not be downloaded")
+                secs = None
+                if (rd["sub"].get("model") == "heygen/voice/turbo"
+                        and re.match(r"ro(?:[-_]|$)", rec.get("language") or "", re.I)
+                        and (audio.startswith(b"RIFF") or audio[8:12] == b"WAVE")):
+                    audio, secs = romanian.prepare_turbo_wav(audio)
                 saved = gallery.save_audio(audio, aid, durable=True)
                 if not saved:
                     raise RuntimeError("could not store the speech")
-                secs = _seconds_of(audio, ".mp3") or scene_seconds(sc["text"])
+                secs = secs or _seconds_of(audio, ".mp3") or scene_seconds(sc["text"])
                 sc["render"].update(audioId=saved[0], seconds=secs,
                                     speechSeconds=secs, takeSeq=rec.get("renderSeq"))
                 rd.update(step="avatar", sub=None)
