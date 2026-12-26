@@ -72,6 +72,7 @@ C = {
         "list_brands": "The brands the key can use.",
         "create_campaign_kit": "Start generating a campaign kit (copy and images) for a brand; returns a job (202).",
         "get_job": "Status and result of a campaign-kit job.",
+        "list_localizations": "List up to 30 approved video translations for one brand. Supply the brand slug in brand. Results contain metadata only.",
         "list_creatives": "Recent creatives (copy and image URLs), optionally for one brand.",
         "request_approval": "Ask the client to approve items; returns the approval and a signed review link.",
         "schedule_post": "Schedule an organic post (held for approval when the client requires sign-off).",

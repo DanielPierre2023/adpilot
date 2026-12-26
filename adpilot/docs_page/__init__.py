@@ -45,6 +45,7 @@ API_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/api/v1/campaign-kits", "create_campaign_kit"),
     ("GET", "/api/v1/jobs/{job_id}", "get_job"),
     ("GET", "/api/v1/creatives", "list_creatives"),
+    ("GET", "/api/v1/localizations", "list_localizations"),
     ("POST", "/api/v1/approvals", "request_approval"),
     ("POST", "/api/v1/posts", "schedule_post"),
 )
@@ -52,6 +53,7 @@ API_ROUTES: tuple[tuple[str, str, str], ...] = (
 MCP_TOOLS: tuple[tuple[str, str], ...] = (
     ("list_brands", "list_brands"), ("create_campaign_kit", "create_campaign_kit"), ("get_job", "get_job"),
     ("list_creatives", "list_creatives"), ("request_approval", "request_approval"),
+    ("list_localizations", "list_localizations"),
     ("schedule_post", "schedule_post"),
 )
 KEY_ROUTES: tuple[tuple[str, str], ...] = (

@@ -60,6 +60,7 @@ def test_catalog_revocation(tenant):
         "list_brands",
         "get_job",
         "list_creatives",
+        "list_localizations",
     }
     policy(owner)
     tools = c.get("/api/v1/tool-catalog", headers=headers).json()["tools"]

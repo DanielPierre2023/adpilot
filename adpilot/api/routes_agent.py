@@ -62,7 +62,7 @@ class ActionIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
     brand: str = Field(min_length=1, max_length=80)
-    action: Literal["remix_static", "score_variant", "team_intent", "plan_preview"]
+    action: Literal["remix_static", "score_variant", "team_intent", "plan_preview", "localization_studio"]
     args: dict = Field(default_factory=dict)
     chat_id: Optional[str] = Field(default=None, pattern=r"^chat[a-f0-9]{24}$")
 

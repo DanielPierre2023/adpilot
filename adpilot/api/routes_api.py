@@ -122,6 +122,11 @@ def api_job(job_id: str, p=Depends(api_key)):
     return _call(svc.get_job, p, job_id)
 
 
+@router.get("/api/v1/localizations")
+def api_localizations(brand: str, p=Depends(api_key)):
+    return {"versions": _call(svc.list_localizations, p, brand)}
+
+
 @router.get("/api/v1/creatives")
 def api_creatives(brand: Optional[str] = None, limit: int = 12, p=Depends(api_key)):
     return {"creatives": _call(svc.list_creatives, p, brand, limit)}
@@ -189,6 +194,10 @@ def mcp_server():
                           "created) marking generated copy and pictures (EU AI Act Art. 50(2)).")
     async def get_job(job_id: str) -> dict:
         return await _run(svc.get_job, job_id)
+
+    @srv.tool(description="List approved video language versions for a brand. Read only.")
+    async def list_localizations(brand: str) -> dict:
+        return {"versions": await _run(svc.list_localizations, brand)}
 
     @srv.tool(description="Recent generated creatives (copy + image URLs), optionally for one brand, each with "
                           "its machine-readable 'provenance' record (EU AI Act Art. 50(2)).")

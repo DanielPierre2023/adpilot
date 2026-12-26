@@ -103,6 +103,7 @@ TOOLS = registry(
     [
         Tool("list_brands", "read", "free", "brand", Strict),
         Tool("get_job", "read", "free", "job", Job),
+        Tool("list_localizations", "read", "free", "creative", Branded),
         Tool("list_creatives", "read", "free", "creative", Creatives),
         Tool("create_campaign_kit", "generate", "metered", "brand", Kit),
         Tool("request_approval", "approvals", "workflow", "creative", Review),

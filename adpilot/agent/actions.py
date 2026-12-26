@@ -26,15 +26,16 @@ from ..models import MAX_PLATFORMS, Objective, Platform
 from . import cards, skills
 from .context import Context
 
-ACTIONS = ("remix_static", "score_variant", "team_intent", "plan_preview")
+ACTIONS = ("remix_static", "score_variant", "team_intent", "plan_preview", "localization_studio")
 # which skill may propose which action (phase-2 skills: none)
-FOR_SKILL = {"variator": ("remix_static", "score_variant"), "recreate": ("remix_static", "score_variant"),
+FOR_SKILL = {"localize": ("localization_studio",), "variator": ("remix_static", "score_variant"), "recreate": ("remix_static", "score_variant"),
              "brief": ("team_intent", "plan_preview")}
 # the view that shows the result
-OPEN_VIEW = {"remix_static": "remix", "score_variant": "studio", "team_intent": "team", "plan_preview": "workspace"}
+OPEN_VIEW = {"localization_studio": "localization", "remix_static": "remix", "score_variant": "studio", "team_intent": "team", "plan_preview": "workspace"}
 NEEDS_SELECTION_CODE = "agent_needs_selection"
 
 _RULES = {
+    "localization_studio": "localization_studio {} — open subtitle and voice review without generating media",
     "remix_static": "remix_static {\"prompt\": <what changes, 3-400 chars>, \"aspect\": <\"\"|\"1:1\"|\"4:5\"|\"9:16\"|\"16:9\">} "
                     "— a new still from the selected creative's picture, logo and kit kept (the picture id is "
                     "filled in by the studio)",
@@ -98,7 +99,7 @@ class PlanPreviewArgs(_Strict):
     request_id: Optional[str] = Field(None, pattern=r"^[a-zA-Z0-9_-]{8,96}$")
 
 
-ARGS = {"remix_static": RemixStaticArgs, "score_variant": ScoreVariantArgs, "team_intent": TeamIntentArgs,
+ARGS = {"localization_studio": _Strict, "remix_static": RemixStaticArgs, "score_variant": ScoreVariantArgs, "team_intent": TeamIntentArgs,
         "plan_preview": PlanPreviewArgs}
 
 
@@ -120,7 +121,7 @@ def estimate(action: str, args: Optional[dict] = None) -> int:
         return ent.credits_for("image", 1, quality="remix")
     if action in ("score_variant", "team_intent"):
         return ent.credits_for("copy", 1)              # metered LLM work: 0 credits on every plan
-    if action == "plan_preview":
+    if action in ("plan_preview", "localization_studio"):
         return 0
     raise ValueError("unknown action")
 
@@ -186,6 +187,10 @@ def run(action: str, parsed: BaseModel, *, brand: str, user: dict, aid: str, req
     from ..api.deps import require_active_account, require_perm
 
     out = {"action": action, "open_view": OPEN_VIEW[action], "estimate_credits": estimate(action)}
+    if action == "localization_studio":
+        require_perm("campaigns.manage")(user)
+        require_active_account(user)
+        return {**out, "status": "done", "result": {"brand": brand}}
     if action == "remix_static":
         from ..api import routes_remix as rr
 

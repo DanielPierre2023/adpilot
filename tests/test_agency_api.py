@@ -183,7 +183,7 @@ def test_mcp_server_tools_are_scoped_to_the_key(env, monkeypatch):
                                       "clientInfo": {"name": "t", "version": "1"}})
     assert r.status_code == 200 and r.json()["result"]["serverInfo"]["name"] == "AdPilot"
     tools = {t["name"] for t in _mcp(c, read, "tools/list").json()["result"]["tools"]}
-    assert tools == {"list_brands", "create_campaign_kit", "get_job", "list_creatives", "request_approval",
+    assert tools == {"list_localizations", "list_brands", "create_campaign_kit", "get_job", "list_creatives", "request_approval",
                      "schedule_post"}
     out = _mcp(c, read, "tools/call", {"name": "list_brands", "arguments": {}}).json()["result"]
     assert not out["isError"] and "acme" in out["content"][0]["text"]

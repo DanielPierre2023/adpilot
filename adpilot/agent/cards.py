@@ -37,7 +37,7 @@ class ActionCard(_Strict):
     whatever the model wrote is replaced before the card reaches the screen."""
     type: Literal["action"] = "action"
     title: str = Field(min_length=1, max_length=200)
-    action: Literal["remix_static", "score_variant", "team_intent", "plan_preview"]
+    action: Literal["remix_static", "score_variant", "team_intent", "plan_preview", "localization_studio"]
     args: dict = Field(default_factory=dict)
     estimate_credits: int = Field(default=0, ge=0, le=100000)
 

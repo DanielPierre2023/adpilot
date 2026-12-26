@@ -20,6 +20,7 @@ from . import (  # one module per line keeps track merges conflict-free
     routes_private_tools,
     routes_intel,
     routes_intelligence,
+    routes_localization,
     routes_jobs,
     routes_media,
     routes_networks,
@@ -52,6 +53,7 @@ ROUTERS: list = [
     routes_public.router,         # public legal pages: /legal /terms /privacy /cookies /accessibility /withdraw /report
     routes_seo.router,            # /robots.txt, /sitemap.xml (public pages x languages)
     routes_intel.router,          # /brands/{slug}/intel, /intel/product-lock|router|llm-usage
+    routes_localization.router,  # editable language versions and captioned MP4s
     routes_video.router,          # POST /video (async), /videos/{id} editor + render, /video/file (Range)
     routes_static.router,         # /static/*, /app/extensions.js (studio extension bundle)
     routes_billing.router,        # /billing/checkout|portal|webhook|summary, email verification
