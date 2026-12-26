@@ -20,15 +20,14 @@ def main():
         w.writeframes(bytes(172800))
     for i, name in enumerate(ex.NAMES[:-1]):
         Image.new("RGB", (1536, 2048), (0, 40 * i, 0)).save(folder / name, lossless=True)
-    records, uploads = [], []
-
-    def upload(method, url, *, headers, data, **kw):
-        assert method == "POST"
-        uploads.append(headers["Content-Type"])
-        return 200, {"code": 200, "data": {"download_url": f"https://unit.invalid/{len(uploads)}"}}
+    records, quotes = [], []
 
     def mock(method, url, *, json_body=None, **kw):
-        if method == 'POST':
+        if url.endswith("/model/price"):
+            quotes.append(json_body)
+            data = dict(currency="USD", model_id=json_body["model_id"], price=0.15, discounted_price=0.15)
+        elif method == 'POST':
+            assert len(quotes) == 10
             assert url.endswith(('/heygen/avatar-iv', '/bytedance/omni-human-2.0'))
             records.append((url, json_body))
             data = {"id": "mockedtest" + str(len(records))}
@@ -39,11 +38,12 @@ def main():
             data = {"status": "completed", "outputs": ["https://unit.invalid/movie"]}
         return 200, {"code": 200, "data": data}
 
-    with (patch.object(vr, "_http_bytes", upload), patch.object(vr, "_http", mock),
+    with (patch.object(vr, "_http_bytes", side_effect=AssertionError), patch.object(vr, "_http", mock),
           patch.object(ro_pairs, 'fetch_media', side_effect=lambda *a, **k: b'0000ftyp' + os.urandom(2000000))):
-        report = ro_pairs.run(folder, root / 'outputs', 'mocked')
+        matched = [f"https://unit.invalid/{i}" for i in [2,3,4,5,6,1]]
+        report = ro_pairs.run(folder, root / 'outputs', 'mocked', matched=matched)
     assert report["state"] == "complete" and len(records) == 10
-    assert uploads == ["audio/wav"] + ["image/webp"] * 5
+    assert len(quotes) == 10
     assert {body["audio"] for _, body in records} == {"https://unit.invalid/1"}
     for i in range(2, 7):
         pair = [(u,b) for u,b in records if b['image'] == 'https://unit.invalid/' + str(i)]

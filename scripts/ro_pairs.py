@@ -1,7 +1,7 @@
 """Private staging comparison. The caller authorizes one batch and secures its I/O.
 
-Never invoke on import or from the production queue. Only the original WebPs and
-one WAV go to the provider. A balance delta is account-wide, not a job invoice.
+Never invoke on import or from the production queue. Only reuse verified provider URLs to the
+original WebPs and one WAV. A balance delta is account-wide, not a job invoice.
 """
 import io
 import json
@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image
 
 from adpilot.providers import catalog, video_router as vr
-from adpilot.twin.scripts import _talk_prompt
+from adpilot.twin.direction import prompt as _talk_prompt
 from adpilot.video.fetch import fetch_media
 
 
@@ -96,7 +96,7 @@ def _collect(provider, job, key, path, deadline):
     return "timed_out"
 
 
-def run(inputs: Path, outputs: Path, key: str) -> dict:
+def run(inputs: Path, outputs: Path, key: str, *, matched: list[str]) -> dict:
     """One batch per fresh output directory. Keep status.json on partial failure."""
     outputs.mkdir(mode=0o700, parents=True, exist_ok=True)
     if outputs.is_symlink() or any(outputs.iterdir()):
@@ -116,7 +116,7 @@ def run(inputs: Path, outputs: Path, key: str) -> dict:
     try:
         if not key or not key.strip():
             raise ValueError
-        audio, pictures = _inputs(inputs)
+        _inputs(inputs)
         for tier, model in _MODELS:
             complexity = "complex" if tier == "premium" else "standard"
             price = Decimal(str(catalog.usd("avatar", complexity, 4)))
@@ -137,9 +137,32 @@ def run(inputs: Path, outputs: Path, key: str) -> dict:
         opening = _balance(provider, key)
         if opening < required:
             raise ValueError
-        report["state"] = "upload"
-        audio_url = provider._upload(audio, "audio/wav", key, "speech")
-        photos = {}
+        report["state"] = "quote"
+        save()
+        if len(matched) != 6 or len(set(matched)) != 6:
+            raise ValueError
+        photos, audio_url = matched[:-1], matched[-1]
+        bodies = {}
+        for name, item in jobs.items():
+            i = int(name[:2]) - 1
+            prompt = _talk_prompt({"text": "Bună dimineața! Mă plimb prin Micro 3.",
+                                   "direction": item["direction"]}, "ro")
+            body = provider.twin_avatar_body(item["model"], photos[i], audio_url, prompt, "9:16")
+            if body.get("audio") != audio_url or body.get("image") != photos[i]:
+                raise ValueError
+            code, reply = vr._http("POST", provider.BASE + "/model/price", headers=provider._hdr(key),
+                                   json_body={"model_id": item["model"], "input": body}, timeout=30)
+            if code != 200 or reply["code"] != 200:
+                raise ValueError
+            data = reply["data"]
+            price = Decimal(str(data["price"]))
+            net = Decimal(str(data["discounted_price"]))
+            if (data["currency"] != "USD" or data["model_id"] != item["model"]
+                    or not 0 < price <= reserves[name] or not 0 <= net <= price):
+                raise ValueError
+            bodies[name] = body
+            item["quoted_usd"] = str(net)
+        report["quoted_usd"] = str(sum(Decimal(item["quoted_usd"]) for item in jobs.values()))
         remaining = sorted(jobs)
         pending = {}
         stopped = False
@@ -162,17 +185,10 @@ def run(inputs: Path, outputs: Path, key: str) -> dict:
                        and not any(f.done() for f in pending)):
                     name = remaining[0]
                     item = jobs[name]
-                    i = int(name[:2]) - 1
                     try:
                         if time.monotonic() >= deadline - 120:
                             raise TimeoutError
-                        if i not in photos:
-                            photos[i] = provider._upload(pictures[i], "image/webp", key, "twin")
-                        prompt = _talk_prompt({"text": "Bună dimineața! Mă plimb prin Micro 3.",
-                                               "direction": item["direction"]}, "ro")
-                        body = provider.twin_avatar_body(item["model"], photos[i], audio_url, prompt, "9:16")
-                        if body.get("audio") != audio_url or body.get("image") != photos[i]:
-                            raise ValueError
+                        body = bodies[name]
                         check_spend()
                         report["state"] = "running"
                         item["state"] = "submitting"
